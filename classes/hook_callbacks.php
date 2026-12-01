@@ -47,10 +47,19 @@ class hook_callbacks {
      * 5. There is a stored return context for the current course (came from a plan view)
      * return_button.js then keeps it hidden inside iframes (H5P, etc.).
      *
+     * Nothing runs while the site is being installed or upgraded: core dispatches this hook from
+     * the web installer's own pages, before the config table exists, so a get_config() there
+     * throws and takes the installer down; during an upgrade the custom field tables may not yet
+     * match the code that would provision them.
+     *
      * @param before_footer_html_generation $hook
      */
     public static function before_footer_html_generation(before_footer_html_generation $hook): void {
-        global $PAGE;
+        global $CFG, $PAGE;
+
+        if (during_initial_install() || !empty($CFG->upgraderunning)) {
+            return;
+        }
 
         // Provision missing custom fields (admins only, throttled per session; see helper::ensure_all_fields()).
         if (get_config('core_competency', 'enabled')) {
