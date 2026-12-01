@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the web installer stopped on its environment page while the plugin was present
+
+Version `2025100621`.
+
+- Core renders the web installer's pages with a footer, and the plugin's footer callback read its settings there,
+  before the configuration table exists: the environment check ended in "Table "config" does not exist" and a
+  fresh site could not be installed from the browser. The callback now does nothing while the site is being
+  installed or upgraded. The command-line installer prints no footer and was never affected.
+
 ### Design System: the filter line's funnel and eraser (D107, D109, D110)
 
 Version `2025100620`.
