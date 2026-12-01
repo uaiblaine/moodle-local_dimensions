@@ -18,6 +18,7 @@ namespace local_dimensions\external;
 
 use core_competency\api as competencyapi;
 use local_dimensions\task\process_enrol_method;
+
 /**
  * The status toggle acts only on courses the template's competencies are linked to.
  *
