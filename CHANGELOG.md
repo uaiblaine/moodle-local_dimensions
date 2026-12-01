@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: version.php declares the Moodle version it requires
+
+- `$plugin->requires = 2025100600`, the first build of the branch `$plugin->supported` names; the file had none, so
+  core accepted the plugin on any Moodle version. The readiness test now checks that `requires` falls in the lowest
+  supported branch, along with two string checks (every string the plugin names exists in `lang/en`, and `lang/pt_br`
+  has the same keys and placeholders), as the fleet template does.
+
 ### Fixed: the web installer stopped on its environment page while the plugin was present
 
 Version `2025100621`.
