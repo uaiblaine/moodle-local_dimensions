@@ -58,6 +58,6 @@ jobs:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_502_STABLE
       plugin-dependencies: |
-        uaiblaine/moodle-enrol_apply,master
+        uaiblaine/moodle-enrol_apply,frozen/moodle-501-502
         uaiblaine/moodle-block_dimensions,MOODLE_502_STABLE
         uaiblaine/moodle-local_unlistedcourses,MOODLE_502_STABLE
