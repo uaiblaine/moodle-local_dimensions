@@ -17,6 +17,7 @@
 namespace local_dimensions;
 
 use core_course\customfield\course_handler;
+
 /**
  * Course chip values honour each custom field's visibility for the viewer.
  *
