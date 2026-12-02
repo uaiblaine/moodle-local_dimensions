@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
+  repository: many sites install straight from GitHub. The package for the Moodle plugins
+  directory stays English-only and is built apart.
+
 ### Fixed: version.php declares the Moodle version it requires
 
 - `$plugin->requires = 2026042000`, the first build of the branch `$plugin->supported` names; the file had none, so
