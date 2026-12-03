@@ -10,6 +10,7 @@
 # release zips. The plugins directory's English-only package is built on request
 # with `mdl release-check --marketplace`, never by export-ignoring a language here.
 
+/.camp                export-ignore
 docs                  export-ignore
 .mdlshield           export-ignore
 mutations             export-ignore
