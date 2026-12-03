@@ -10,6 +10,7 @@
 # directory accepts only English strings in a package, and translations reach
 # sites through AMOS.
 
+/.camp                export-ignore
 docs                  export-ignore
 .mdlshield           export-ignore
 mutations             export-ignore
