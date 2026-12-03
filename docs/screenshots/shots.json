@@ -1,0 +1,51 @@
+[
+  {
+    "name": "plan-overview",
+    "user": "demo.student",
+    "theme": "boost",
+    "url": "/local/dimensions/view-plan.php?id=11",
+    "caption": "A learning plan in its own colours, with the filter line and each competency's related courses",
+    "camp": true
+  },
+  {
+    "name": "hub-competencies",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9",
+    "caption": "The competency hub: a framework's tree with its rules, and the selected competency's links and counters",
+    "camp": true,
+    "actions": [
+      {
+        "click": "[aria-controls=\"local-dimensions-central-displayopts\"]"
+      },
+      {
+        "click": "[data-action=\"toggle\"][data-id=\"85\"]"
+      },
+      {
+        "click": "[data-action=\"select\"][data-id=\"86\"]"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x1400",
+    "clip": "[data-region=\"structure\"]",
+    "pad": 16
+  },
+  {
+    "name": "tracker",
+    "user": "demo.student",
+    "theme": "boost",
+    "url": "/local/dimensions/view-competency.php?id=36&competencyid=86",
+    "caption": "The competency tracker: the courses that build one competency, with their sections and progress",
+    "camp": true
+  },
+  {
+    "name": "hub-plans",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=plans&contexttype=coursecat&categoryid=15&templateid=9",
+    "caption": "Plan templates in the hub, with their counters, display settings and competencies",
+    "camp": true
+  }
+]
