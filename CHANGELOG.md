@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: link-style buttons carry no underline
+
+Version `2026100549`.
+
+- The actions drawn as a link that stands on its own no longer show an underline, at rest or under the pointer, in
+  light or dark mode: "Clear all" of the filter line (ink at rest, brand ink under the pointer), the chip's remove
+  button, the drag handles, the Structure tree's chevrons, "Show more" and the chevrons in the links, related
+  competencies and framework browser dialogues, the dialogue footers' "open the page" links, the enrolment tab's
+  toggles and "Show more", and the workspace panel's link buttons. The pointer now changes their ink. The remove
+  buttons that carry the danger colour keep it. A link inside running text keeps its underline.
+- A course card's title keeps no underline at rest in dark mode again: core's rule for the links of the page's
+  regions became heavier on 2026-12-03 and outweighed the plugin's.
 ### Fixed: the web installer stopped on its environment page while the plugin was present
 
 Version `2026100548`.

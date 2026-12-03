@@ -3032,8 +3032,17 @@ body {
     color: var(--local-dimensions-ink);
     font-size: 0.82rem;
     font-weight: 600;
-    text-decoration: underline;
+    text-decoration: none;
     cursor: pointer;
+}
+
+/* "Clear all" is an action standing on its own (design system D175, D176): ink at rest, brand ink under the
+   pointer, no underline in either state. It is a plain button, not a .btn-link, so neither core's dark-mode
+   underline of a region's links nor Bootstrap's .btn-link:hover reaches it; link_buttons_css_test fails if the
+   template draws it as one. */
+.local-dimensions-line-clearall:hover {
+    color: var(--local-dimensions-brand-ink);
+    text-decoration: none;
 }
 
 /* ---- The rows that scroll sideways: a fade on the side that hides something ---------------------
@@ -3753,19 +3762,21 @@ body {
     box-shadow: var(--local-dimensions-card-shadow-hover);
 }
 
-/* Core's dark mode underlines every link of #region-main at (1,6,1) (`[data-bs-theme="dark"] #region-main
-   a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)`), and a plugin's sheet is
-   compiled before the theme's, so a tie loses. These rules, at (1,7,1) and (1,8,1), put the title's rest back and
-   keep the hover's and the keyboard's underline. They name no colour mode: the plugin's only mode rules are its
-   token activation pair (colour_tokens_test), and the title rests without an underline in both modes. */
-#region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
+/* Core's dark mode underlines every link of #region-main at (1,8,1) (`[data-bs-theme="dark"] #region-main
+   a:not(.btn:not(.btn-link)):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(.btn-icon)`;
+   (1,6,1) before core's change of 2026-12-03), and a plugin's sheet is compiled before the theme's, so a tie loses.
+   These rules sit under the page's #page as well as #region-main, which is two ids against core's one, at (2,7,1)
+   and (2,8,1): they put the title's rest back and keep the hover's and the keyboard's underline. They name no
+   colour mode: the plugin's only mode rules are its token activation pair (colour_tokens_test), and the title
+   rests without an underline in both modes. */
+#page #region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
 .local-dimensions-course-card-lg .local-dimensions-course-name-lg a.local-dimensions-course-link[href]:not(.btn) {
     text-decoration: none;
 }
 
-#region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
+#page #region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
 .local-dimensions-course-card-lg:hover .local-dimensions-course-name-lg a.local-dimensions-course-link[href]:not(.btn),
-#region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
+#page #region-main .local-dimensions-courses-section .local-dimensions-courses-scroll
 .local-dimensions-course-card-lg .local-dimensions-course-name-lg a.local-dimensions-course-link[href]:not(.btn):focus-visible {
     text-decoration: underline;
 }
@@ -11363,4 +11374,49 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
     .local-dimensions-journey .local-dimensions-journey-body {
         grid-column: 2;
     }
+}
+
+/* Link buttons: the actions the hub and the central pages draw as a link that stands on its own (a `.btn-link`, a
+   chip's remove, a drag handle, a tree's chevron; design system D175). Neither state is underlined: the pointer
+   changes the ink to the link's hover colour and the focus ring marks the keyboard. A link inside running text is
+   not one of them and keeps core's underline, so every selector names the plugin's own region or class.
+   Weight: core's dark mode underlines a `.btn-link` of #region-main at (1,8,1) (`button.btn-link` at (1,7,1)) and
+   Bootstrap underlines every `.btn-link` on hover at (0,2,0). The page's controls sit under two ids; a dialogue is
+   appended to `body`, outside both core's regions, so its controls hang from `.modal`. A control that carries
+   `text-danger` keeps that colour (an `!important` utility) and loses its underline only. The controls that carry
+   `text-decoration-none` already have none and are not listed.
+   {@see \local_dimensions\local\link_buttons_css_test}, which lists every `.btn-link` the tree draws and holds the
+   weights. */
+#page-wrapper #page .local-dimensions-central-chip-remove,
+#page-wrapper #page .local-dimensions-central-plan-drag,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle,
+#page-wrapper #page .local-dimensions-enrol .btn-link,
+#page-wrapper #page .local-dimensions-hubv2 .btn-link,
+.modal .local-dimensions-central-links .btn-link,
+.modal .local-dimensions-central-related .btn-link,
+.modal .local-dimensions-cb-scroll .btn-link,
+.modal .local-dimensions-modal-footer-links .btn-link {
+    text-decoration: none;
+}
+
+#page-wrapper #page .local-dimensions-central-chip-remove:hover,
+#page-wrapper #page .local-dimensions-central-chip-remove:focus,
+#page-wrapper #page .local-dimensions-central-plan-drag:hover,
+#page-wrapper #page .local-dimensions-central-plan-drag:focus,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle:hover,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle:focus,
+#page-wrapper #page .local-dimensions-enrol .btn-link:hover,
+#page-wrapper #page .local-dimensions-enrol .btn-link:focus,
+#page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,
+#page-wrapper #page .local-dimensions-hubv2 .btn-link:focus,
+.modal .local-dimensions-central-links .btn-link:hover,
+.modal .local-dimensions-central-links .btn-link:focus,
+.modal .local-dimensions-central-related .btn-link:hover,
+.modal .local-dimensions-central-related .btn-link:focus,
+.modal .local-dimensions-cb-scroll .btn-link:hover,
+.modal .local-dimensions-cb-scroll .btn-link:focus,
+.modal .local-dimensions-modal-footer-links .btn-link:hover,
+.modal .local-dimensions-modal-footer-links .btn-link:focus {
+    color: var(--local-dimensions-accent-hover);
+    text-decoration: none;
 }
