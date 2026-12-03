@@ -1,0 +1,40 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Competency Dimensions
+summary: Moodle's competency frameworks and learning plans, managed from one hub and shown to learners at a glance.
+description: |
+  See your learning path in a new dimension. Competency Dimensions puts Moodle's own competency
+  frameworks and learning plans on one hub for managers and turns each plan into something a
+  learner can read at a glance. It creates no database tables: everything it shows and edits is
+  Moodle's own competency data and custom fields.
+
+  - **The Competency hub** gathers frameworks, competencies, rules, course and activity links,
+    plan templates, participants and cohort roles on one screen, every edit in a modal. It opens
+    at the site level or inside a course category, so a category manager runs that category alone.
+  - **Two learner views**: the *Full plan overview* (every competency of the plan with its
+    courses, activities, rating and evidence) and the *Competency tracker* (the courses of one
+    competency as cards with live section progress), both with search, favourites and filters.
+  - **A visual identity per plan and per competency**: colours checked for contrast, card and
+    background images, tags, a type label and a display mode, all as Moodle custom fields.
+  - **Report builder sources** for competencies, links, ratings, plans and evidence.
+
+  Requires core competencies enabled. No required plugin; `enrol_apply`, `local_unlistedcourses`
+  and `customfield_picture` are used when present. One branch per Moodle version: 4.5, 5.1, 5.2
+  and 5.3. Personal data: no tables of its own; five user preferences (the learner views' layout,
+  favourite competencies, folded headers), exported and deleted through the Privacy API.
+labels:
+  - fully-free
+links:
+  docs: https://uaiblaine.github.io/moodle-local_dimensions-docs/
+  issues: https://github.com/uaiblaine/moodle-local_dimensions/issues
+  changelog: https://github.com/uaiblaine/moodle-local_dimensions/blob/MOODLE_503_STABLE/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-plan-overview.png
+    caption: "A learning plan in its own colours, with the filter line and each competency's related courses"
+  - path: docs/screenshots/camp/02-hub-competencies.png
+    caption: "The competency hub: a framework's tree with its rules, and the selected competency's links and counters"
+  - path: docs/screenshots/camp/03-tracker.png
+    caption: "The competency tracker: the courses that build one competency, with their sections and progress"
+  - path: docs/screenshots/camp/04-hub-plans.png
+    caption: "Plan templates in the hub, with their counters, display settings and competencies"
