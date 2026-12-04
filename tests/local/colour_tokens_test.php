@@ -324,8 +324,10 @@ final class colour_tokens_test extends \basic_testcase {
      *
      * A ratchet asserted for equality, so raising it fails the test and so does adding an
      * unresolvable pairing. Lower it only together with the change that made a pairing resolvable.
+     * The filter line's hovered "Clear all" is one (design system D176, brand ink under the pointer): a link
+     * button paints no ground, and neither does the row it sits on.
      */
-    private const UNRESOLVED_BUDGET = 19;
+    private const UNRESOLVED_BUDGET = 20;
 
     /**
      * @var array Rules painted with an admin-chosen colour, inside which no mode token may appear.

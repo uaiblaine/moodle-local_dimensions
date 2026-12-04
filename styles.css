@@ -2981,8 +2981,17 @@ body {
     color: var(--local-dimensions-ink);
     font-size: 0.82rem;
     font-weight: 600;
-    text-decoration: underline;
+    text-decoration: none;
     cursor: pointer;
+}
+
+/* "Clear all" is an action standing on its own (design system D175, D176): ink at rest, brand ink under the
+   pointer, no underline in either state. It is a plain button, not a .btn-link, so neither a dark-mode underline of
+   a region's links nor Bootstrap's .btn-link:hover reaches it; link_buttons_css_test fails if the template draws it
+   as one. */
+.local-dimensions-line-clearall:hover {
+    color: var(--local-dimensions-brand-ink);
+    text-decoration: none;
 }
 
 /* ---- The rows that scroll sideways: a fade on the side that hides something ---------------------
@@ -9055,4 +9064,47 @@ body.local-dimensions-bs4.local-dimensions-central-page .modal .modal-header .bt
 body.local-dimensions-bs4.local-dimensions-viewplan .modal .modal-header .btn-close > span,
 body.local-dimensions-bs4.local-dimensions-viewcompetency .modal .modal-header .btn-close > span {
     display: none;
+}
+
+/* Link buttons: the actions the central pages draw as a link that stands on its own (a `.btn-link`, a chip's
+   remove, a drag handle, a tree's chevron; design system D175). Neither state is underlined: the pointer changes the
+   ink to the link's hover colour and the focus ring marks the keyboard. A link inside running text is not one of
+   them and keeps its underline, so every selector names the plugin's own region or class.
+   Weight: Bootstrap underlines every `.btn-link` on hover at (0,2,0). This branch's core has no dark mode; Moodle
+   5.3.1+'s underlines a `.btn-link` of #region-main at (1,8,1) (`button.btn-link` at (1,7,1)), and a theme that
+   carries that rule finds the page's controls under two ids already. A dialogue is appended to `body`, outside
+   core's regions, so its controls hang from `.modal`. A control that carries `text-danger` keeps that colour (an
+   `!important` utility) and loses its underline only. The controls that carry `text-decoration-none` already have
+   none and are not listed.
+   {@see \local_dimensions\local\link_buttons_css_test}, which lists every `.btn-link` the tree draws and holds the
+   weights. */
+#page-wrapper #page .local-dimensions-central-chip-remove,
+#page-wrapper #page .local-dimensions-central-plan-drag,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle,
+#page-wrapper #page .local-dimensions-enrol .btn-link,
+.modal .local-dimensions-central-links .btn-link,
+.modal .local-dimensions-central-related .btn-link,
+.modal .local-dimensions-cb-scroll .btn-link,
+.modal .local-dimensions-modal-footer-links .btn-link {
+    text-decoration: none;
+}
+
+#page-wrapper #page .local-dimensions-central-chip-remove:hover,
+#page-wrapper #page .local-dimensions-central-chip-remove:focus,
+#page-wrapper #page .local-dimensions-central-plan-drag:hover,
+#page-wrapper #page .local-dimensions-central-plan-drag:focus,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle:hover,
+#page-wrapper #page .local-dimensions-central-structure-node-toggle:focus,
+#page-wrapper #page .local-dimensions-enrol .btn-link:hover,
+#page-wrapper #page .local-dimensions-enrol .btn-link:focus,
+.modal .local-dimensions-central-links .btn-link:hover,
+.modal .local-dimensions-central-links .btn-link:focus,
+.modal .local-dimensions-central-related .btn-link:hover,
+.modal .local-dimensions-central-related .btn-link:focus,
+.modal .local-dimensions-cb-scroll .btn-link:hover,
+.modal .local-dimensions-cb-scroll .btn-link:focus,
+.modal .local-dimensions-modal-footer-links .btn-link:hover,
+.modal .local-dimensions-modal-footer-links .btn-link:focus {
+    color: var(--local-dimensions-accent-hover);
+    text-decoration: none;
 }
