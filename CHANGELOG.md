@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Version `2026042022`. The actions drawn as a link that stands on its own no longer show an underline, at rest or under
+  the pointer, in light or dark mode: "Clear all" of the filter line (ink at rest, brand ink under the pointer), the
+  chip's remove button, the drag handles, the Structure tree's chevrons, "Show more" and the chevrons in the links,
+  related competencies and framework browser dialogues, the dialogue footers' "open the page" links, and the
+  enrolment tab's toggles and "Show more". The pointer now changes their ink. The remove buttons that carry the danger
+  colour keep it. A link inside running text keeps its underline.
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.
