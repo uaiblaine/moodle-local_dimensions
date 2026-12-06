@@ -53,7 +53,7 @@ jobs:
   # test_ci_checks_out_unlistedcourses_where_it_exists fails the build if the line is dropped.
   ci-502:
     name: Moodle 5.02
-    uses: uaiblaine/moodle-workflows/.github/workflows/moodle-plugin-ci.yml@main
+    uses: uaiblaine/moodle-workflows/.github/workflows/moodle-plugin-ci.yml@bef510a95c8dfa84cb58d171fd58b888a02a5222 # main 2026-11-20
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_502_STABLE
