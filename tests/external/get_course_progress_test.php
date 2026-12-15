@@ -400,6 +400,78 @@ final class get_course_progress_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off an activity name holding a tag reaches the card as its text, and the response
+     * passes its PARAM_TEXT check.
+     *
+     * Off, format_string() keeps the tag even with escaping off, and one tag in a PARAM_TEXT field fails the whole
+     * response, every other course included.
+     *
+     * @return void
+     */
+    public function test_an_activity_name_holding_a_tag_is_plain_with_tags_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $course = $this->getDataGenerator()->create_course([
+            'format' => 'singleactivity',
+            'enablecompletion' => 1,
+        ]);
+        $this->set_singleactivity_type((int) $course->id, 'page');
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id,
+            'name' => 'Aula 1',
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $DB->set_field('page', 'name', '<b>Aula</b> 1', ['id' => $page->id]);
+        rebuild_course_cache((int) $course->id, true);
+
+        $this->link_competency((int) $course->id);
+        $this->setUser($user);
+        $row = $this->cleaned_row_for((int) $course->id);
+
+        $this->assertSame(\local_dimensions\constants::CARDMODE_ACTIVITY, $row['cardmode']);
+        $this->assertSame('Aula 1', $row['activity']['name']);
+    }
+
+    /**
+     * With formatstringstriptags off a section's own name, stored as core's form stores it in that state, reaches
+     * the card decoded once and without its tag, on the section card and in the section list.
+     *
+     * @return void
+     */
+    public function test_a_section_name_is_plain_with_tags_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $course = $this->getDataGenerator()->create_course([
+            'numsections' => 0,
+            'enablecompletion' => 1,
+        ]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        foreach (['First', 'Second'] as $name) {
+            $this->getDataGenerator()->create_module('page', [
+                'course' => $course->id,
+                'name' => $name,
+                'completion' => COMPLETION_TRACKING_MANUAL,
+            ]);
+        }
+        $DB->set_field('course_sections', 'name', '<b>Aula</b> 1 R&amp;D', ['course' => $course->id, 'section' => 0]);
+        rebuild_course_cache((int) $course->id, true);
+
+        $this->link_competency((int) $course->id);
+        $this->setUser($user);
+        $row = $this->cleaned_row_for((int) $course->id);
+
+        $this->assertSame(\local_dimensions\constants::CARDMODE_SECTION, $row['cardmode']);
+        $this->assertTrue($row['section']['hasownname']);
+        $this->assertSame('Aula 1 R&D', $row['section']['name']);
+        $this->assertSame('Aula 1 R&D', $row['sections'][0]['name']);
+    }
+
+    /**
      * A one-section course reports the section shape and carries the section's URL.
      *
      * @return void

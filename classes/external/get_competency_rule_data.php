@@ -37,6 +37,7 @@ use core_competency\plan;
 use core_competency\user_competency;
 use core_competency\user_competency_plan;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\plan_access;
 
 /**
@@ -168,13 +169,13 @@ class get_competency_rule_data extends external_api {
         $hasgrade = !empty($grade) && !empty($gradename);
 
         // Plain spellings: accordion.js escapes each value once as it builds the HTML.
-        $formatoptions = ['context' => $childcomp->get_context(), 'escape' => false];
+        $childcontext = $childcomp->get_context();
 
         return [
             'id' => $childcomp->get('id'),
-            'shortname' => format_string($childcomp->get('shortname'), true, $formatoptions),
+            'shortname' => plaintext::format($childcomp->get('shortname'), $childcontext),
             'hasgrade' => $hasgrade,
-            'gradename' => format_string($gradename, true, $formatoptions),
+            'gradename' => plaintext::format($gradename, $childcontext),
             'isproficient' => $isproficient,
         ];
     }

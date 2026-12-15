@@ -31,6 +31,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: link a competency to a course module.
@@ -91,7 +92,7 @@ class link_competency_module extends external_api {
 
         return [
             'cmid' => (int) $cm->id,
-            'name' => $cm->get_formatted_name(['escape' => false]),
+            'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
             'modname' => $cm->modname,
             'iconurl' => $cm->get_icon_url()->out(false),
             'ruleoutcome' => (int) $link->get('ruleoutcome'),

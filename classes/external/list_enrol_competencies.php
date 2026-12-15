@@ -33,6 +33,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\enrol_methods;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: paginated competencies of a template, counting only courses the user may configure.
@@ -132,7 +133,7 @@ class list_enrol_competencies extends external_api {
             $competencyid = (int) $competency->get('id');
             // Plain spelling: the tab renders it through double stashes and str parameters, and the
             // name filter below must match what the user sees, not its escaped form.
-            $shortname = format_string($competency->get('shortname'), true, ['context' => $context, 'escape' => false]);
+            $shortname = plaintext::format($competency->get('shortname'), $context);
             if ($needle !== '' && strpos(self::normalize($shortname), $needle) === false) {
                 continue;
             }
@@ -203,7 +204,7 @@ class list_enrol_competencies extends external_api {
             }
             $categories[$catid] = [
                 'id' => $catid,
-                'name' => format_string((string) $course->categoryname, true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format((string) $course->categoryname, $context),
             ];
         }
         \core_collator::asort_array_of_arrays_by_key($categories, 'name');

@@ -28,6 +28,7 @@ namespace local_dimensions\output;
 use core_competency\competency;
 use core_competency\competency_framework;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * What the Competencies tab hands the React workspace (js/esm/src/hubv2/Hub.tsx) in its Outline, Map and
@@ -612,7 +613,7 @@ final class hub_map {
      * @return array Keys: tag1, tag2, type; each a list of strings.
      */
     public static function appearance_options(): array {
-        $plain = ['context' => \context_system::instance(), 'escape' => false];
+        $system = \context_system::instance();
         $options = [];
         foreach (['tag1', 'tag2', 'type'] as $name) {
             $field = helper::find_field_by_shortname(
@@ -620,7 +621,7 @@ final class hub_map {
                 helper::AREA_COMPETENCY
             );
             $labels = $field ? helper::select_raw_options($field) : [];
-            $options[$name] = array_map(static fn(string $label): string => format_string($label, true, $plain), $labels);
+            $options[$name] = array_map(static fn(string $label): string => plaintext::format($label, $system), $labels);
         }
         return $options;
     }
@@ -642,7 +643,6 @@ final class hub_map {
      */
     public static function framework_facts(competency_framework $framework, int $competencycount, bool $canmanage): array {
         $context = $framework->get_context();
-        $plain = ['context' => $context, 'escape' => false];
 
         $terms = competency_framework::get_taxonomies_list();
         // The persistent's getter for 'taxonomies' is competency_framework::get_taxonomies(): an array of the
@@ -656,12 +656,12 @@ final class hub_map {
 
         return [
             'id' => (int) $framework->get('id'),
-            'shortname' => format_string($framework->get('shortname'), true, $plain),
+            'shortname' => plaintext::format($framework->get('shortname'), $context),
             'idnumber' => (string) $framework->get('idnumber'),
             'competencycount' => $competencycount,
             'canmanage' => $canmanage,
             'visible' => (bool) $framework->get('visible'),
-            'contextname' => $context->get_context_name(false, false, false),
+            'contextname' => plaintext::from_formatted($context->get_context_name(false, false, false)),
             'scale' => self::scale_facts($framework),
             'taxonomies' => $taxonomies,
             'taxonomyfallback' => (string) $terms[competency_framework::TAXONOMY_COMPETENCY],
@@ -703,13 +703,13 @@ final class hub_map {
             $id = $index + 1;
             $values[] = [
                 'id' => $id,
-                'name' => format_string(trim((string) $name), true, ['context' => $system, 'escape' => false]),
+                'name' => plaintext::format(trim((string) $name), $system),
                 'isdefault' => !empty($marks[$id]->scaledefault),
                 'proficient' => !empty($marks[$id]->proficient),
             ];
         }
         return [
-            'name' => format_string((string) $scale->name, true, ['context' => $system, 'escape' => false]),
+            'name' => plaintext::format((string) $scale->name, $system),
             'values' => $values,
         ];
     }

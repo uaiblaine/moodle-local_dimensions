@@ -32,6 +32,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use tool_cohortroles\cohort_role_assignment;
 
 /**
@@ -107,11 +108,7 @@ class list_template_cohort_roles extends external_api {
             \context_helper::preload_from_record($cohort);
             $cohorts[] = [
                 'cohortid' => (int) $cohort->id,
-                'name' => format_string(
-                    $cohort->name,
-                    true,
-                    ['context' => \context::instance_by_id($cohort->contextid), 'escape' => false]
-                ),
+                'name' => plaintext::format($cohort->name, \context::instance_by_id($cohort->contextid)),
                 'members' => (int) $cohort->members,
             ];
         }

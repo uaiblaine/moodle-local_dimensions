@@ -30,6 +30,7 @@ use renderer_base;
 use moodle_url;
 use local_dimensions\calculator;
 use local_dimensions\constants;
+use local_dimensions\local\plaintext;
 use local_dimensions\scss_manager;
 
 /**
@@ -167,7 +168,7 @@ class view_competency_page implements renderable, templatable {
             /* fullname lands in a triple stash, so it keeps the escaped spelling; the label lands in
                a double-stashed aria-label, so it is built from the plain one. */
             $coursecontext = \core\context\course::instance($cid);
-            $plainname = format_string($course->fullname, true, ['context' => $coursecontext, 'escape' => false]);
+            $plainname = plaintext::format($course->fullname, $coursecontext);
             $data['courses'][] = [
                 'courseid' => $course->id,
                 'fullname' => format_string($course->fullname, true, ['context' => $coursecontext]),

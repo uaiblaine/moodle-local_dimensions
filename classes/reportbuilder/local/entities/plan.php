@@ -24,6 +24,7 @@ use core_reportbuilder\local\entities\base;
 use core_reportbuilder\local\filters\{boolean_select, date, number, select, text};
 use core_reportbuilder\local\helpers\{database, format};
 use core_reportbuilder\local\report\{column, filter};
+use local_dimensions\local\plaintext;
 use local_dimensions\reportbuilder\local\helpers\link;
 use moodle_url;
 use stdClass;
@@ -169,7 +170,7 @@ class plan extends base {
                 }
                 return link::to_page(
                     new moodle_url('/admin/tool/lp/plan.php', ['id' => $row->id]),
-                    format_string($name, true, ['escape' => false])
+                    plaintext::format($name)
                 );
             });
 
