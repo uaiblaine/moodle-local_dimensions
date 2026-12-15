@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the CI sibling check finds the pinned reusable workflow
+
+Version `2026100551`.
+
+- `colour_tokens_test::test_ci_checks_out_the_family_sibling` recognises the reusable-workflow job whether
+  `ci.yml` calls `moodle-plugin-ci.yml@main` or a commit-pinned `moodle-plugin-ci.yml@<sha>`. Since the
+  workflow was pinned to a commit it matched no job and failed on its own empty-list guard. The test still
+  requires every such job to check out `block_dimensions` under `plugin-dependencies`.
+- The same test names the job that drops the sibling (`ci-503`) instead of "unnamed job".
+
 ### Changed: the favourite star takes its dark colour from the theme
 
 Version `2026100550`.
