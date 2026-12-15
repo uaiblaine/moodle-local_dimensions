@@ -33,7 +33,7 @@ import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
 import {escapeHtml} from 'local_dimensions/central/escape';
-import {getString} from 'core/str';
+import {getString, getStrings} from 'core/str';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
 import {show as showCompetencyBrowser} from 'local_dimensions/central/competency_browser';
 import {show as showParticipants} from 'local_dimensions/central/participants_manager';
@@ -235,9 +235,18 @@ const deleteTemplate = async(pane, id, name, plancount) => {
     }])[0].then(() => reloadPane(pane)).catch(notifyError);
 
     if (hasplans) {
+        // An integer count: the first string holds markup and is printed with a triple stash.
+        const count = parseInt(plancount, 10) || 0;
+        const [inplanslabel, unlinknote, deleteplansnote] = await getStrings([
+            {key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},
+            {key: 'managetemplates_delete_unlink_note', component: 'local_dimensions', param: count},
+            {key: 'managetemplates_delete_deleteplans_note', component: 'local_dimensions', param: count},
+        ]);
         const {html} = await Templates.renderForPromise('local_dimensions/delete_template_modal', {
             name: name,
-            plancount: Number(plancount) || 0,
+            inplanslabel: inplanslabel,
+            unlinknote: unlinknote,
+            deleteplansnote: deleteplansnote,
         });
         const modal = await ModalDeleteCancel.create({
             title: getString('managetemplates_delete', 'local_dimensions'),

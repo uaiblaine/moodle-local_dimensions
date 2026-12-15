@@ -40,6 +40,7 @@
       or ended card opens)
     * formatted_start_date (string) - The course start date a card in the none state shows, empty
       when it names no date (no date chip then)
+    * availableatlabel (string) - Client-built: the available_at string made from that date
     * islearnmore (bool) - Client-derived: learn-more mode on a card in the none state, so the
       "Learn more" button replaces the message box
     * showlockeddate (bool) - Client-derived: show the start date of a card in the none state
@@ -47,7 +48,8 @@
       state's own icon)
     * hascontinue (bool) - Whether a section is under way, so the Continue shortcut renders
     * continueurl (string) - URL of the section the learner left off at
-    * continuename (string) - Name of that section, for the accessible label
+    * continuelabel (string) - Client-built: the continue_to string made from that section's name,
+      the Continue link's accessible label
     * courseurl (string) - URL to the course page (for "Learn more" button), empty for a course the viewer may not be told about
       (the message box then)
     * learnmorebuttoncolor (string) - Hex color for the "Learn more" button background
@@ -60,9 +62,15 @@
       renders
     * sectionpercentage (int) - Client-derived: the one section's own percentage, shown by
       the section body's ring
+    * sectionpercentagelabel (string) - Client-built: the aria_completion_percentage string made
+      from that percentage, the ring's accessible label
     * sectiondasharray (string) - Client-derived: that percentage as an arc length on the
       shared r=12 ring, so the section body and the timeline draw the same geometry
-    * sections (array) - Array of section objects with progress data, drawn by the timeline
+    * sections (array) - Array of section objects with progress data, drawn by the timeline; the
+      module adds to each its ring's label (percentagelabel) and its link's label (viewlabel)
+
+    Every label built from a value is made by local_dimensions/competency_view with core/str from
+    the plain value and printed here escaped once: the str helper would print its lang string unescaped.
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -88,9 +96,10 @@
             "openslabel": ""
         },
         "formatted_start_date": "01/02/2026",
+        "availableatlabel": "Opens 01/02/2026",
         "hascontinue": false,
         "continueurl": "",
-        "continuename": "",
+        "continuelabel": "Continue: Section 1",
         "islearnmore": false,
         "showlockeddate": false,
         "customicon": "",
@@ -101,10 +110,13 @@
         "istimeline": true,
         "sectionpercentage": 0,
         "sectiondasharray": "0.00",
+        "sectionpercentagelabel": "Section progress: 0%",
         "sections": [
             {
                 "name": "Section 1",
                 "percentage": 100,
+                "percentagelabel": "Section progress: 100%",
+                "viewlabel": "View section: Section 1",
                 "has_activities": true,
                 "url": "",
                 "is_completed": true,
@@ -164,7 +176,7 @@
             {{#formatted_start_date}}
                 <div class="local-dimensions-locked-date">
                     <i class="fa fa-calendar" aria-hidden="true"></i>
-                    {{#str}}available_at, local_dimensions, {{formatted_start_date}}{{/str}}
+                    {{availableatlabel}}
                 </div>
             {{/formatted_start_date}}
         {{/showlockeddate}}
@@ -238,7 +250,7 @@
              aria-valuenow="{{sectionpercentage}}"
              aria-valuemin="0"
              aria-valuemax="100"
-             aria-label="{{#str}}aria_completion_percentage, local_dimensions, {{sectionpercentage}}{{/str}}">
+             aria-label="{{sectionpercentagelabel}}">
             <svg class="local-dimensions-progress-ring" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
                 <circle class="local-dimensions-progress-ring__bg" cx="16" cy="16" r="12" />
                 <circle class="local-dimensions-progress-ring__progress" cx="16" cy="16" r="12"
@@ -296,7 +308,7 @@
 
                     {{^is_completed}}
                         {{#is_started}}
-                             <div class="local-dimensions-progress-ring-container" role="progressbar" aria-valuenow="{{percentage}}" aria-valuemin="0" aria-valuemax="100" aria-label="{{#str}}aria_completion_percentage, local_dimensions, {{percentage}}{{/str}}">
+                             <div class="local-dimensions-progress-ring-container" role="progressbar" aria-valuenow="{{percentage}}" aria-valuemin="0" aria-valuemax="100" aria-label="{{percentagelabel}}">
                                 <svg class="local-dimensions-progress-ring" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
                                    <circle class="local-dimensions-progress-ring__bg" cx="16" cy="16" r="12" />
                                    <circle class="local-dimensions-progress-ring__progress" cx="16" cy="16" r="12"
@@ -321,7 +333,7 @@
             <div class="local-dimensions-timeline-content">
                 {{#locked}}
                     {{#url}}
-                        <a href="{{url}}" class="text-muted" aria-label="{{#str}}view_section, local_dimensions, {{name}}{{/str}}">{{name}}</a>
+                        <a href="{{url}}" class="text-muted" aria-label="{{viewlabel}}">{{name}}</a>
                     {{/url}}
                     {{^url}}
                         <span class="text-muted">{{name}}</span>
@@ -330,7 +342,7 @@
 
                 {{^locked}}
                     {{#url}}
-                    <a href="{{url}}" aria-label="{{#str}}view_section, local_dimensions, {{name}}{{/str}}">{{name}}</a>
+                    <a href="{{url}}" aria-label="{{viewlabel}}">{{name}}</a>
                     {{/url}}
                     {{^url}}
                     <span>{{name}}</span>
@@ -344,7 +356,7 @@
         once every section is done, because there is then nothing to continue. }}
     {{#hascontinue}}
     {{^locked}}
-    <a href="{{continueurl}}" class="local-dimensions-continue" aria-label="{{#str}}continue_to, local_dimensions, {{continuename}}{{/str}}">
+    <a href="{{continueurl}}" class="local-dimensions-continue" aria-label="{{continuelabel}}">
         <i class="fa fa-play-circle" aria-hidden="true"></i>{{#str}}continue_label, local_dimensions{{/str}}
     </a>
     {{/locked}}

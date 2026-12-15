@@ -26,7 +26,9 @@
     * hasrule (bool) · ispoints (bool) · showerror (bool) · haschildren (bool) · requiredpoints (int)
     * outcomes (array) {value, label, selected}
     * ruletypes (array) {type, name, selected}
-    * children (array) {id, shortname, points, required}
+    * children (array) {id, shortname, points, required, pointslabel, requiredlabel}: the two labels are
+      tool_lp's pointsgivenfor and aisrequired, built by the module from the plain short name and printed
+      here escaped once (the str helper would print the lang string itself unescaped)
 
     Example context (json):
     {
@@ -44,8 +46,10 @@
             {"type": "core_competency\\competency_rule_points", "name": "Points", "selected": true}
         ],
         "children": [
-            {"id": 7, "shortname": "Listening", "points": 1, "required": true},
-            {"id": 9, "shortname": "Speaking", "points": 1, "required": false}
+            {"id": 7, "shortname": "Listening", "points": 1, "required": true,
+             "pointslabel": "Points given for 'Listening'", "requiredlabel": "'Listening' is required"},
+            {"id": 9, "shortname": "Speaking", "points": 1, "required": false,
+             "pointslabel": "Points given for 'Speaking'", "requiredlabel": "'Speaking' is required"}
         ]
     }
 }}
@@ -85,14 +89,14 @@
                     <th scope="row">{{shortname}}</th>
                     <td>
                         <label class="visually-hidden" for="local-dimensions-rule-points-{{id}}">
-                            {{#str}}pointsgivenfor, tool_lp, {{shortname}}{{/str}}
+                            {{pointslabel}}
                         </label>
                         <input type="number" min="0" value="{{points}}" name="points" class="form-control"
                                id="local-dimensions-rule-points-{{id}}">
                     </td>
                     <td>
                         <label class="visually-hidden" for="local-dimensions-rule-required-{{id}}">
-                            {{#str}}aisrequired, tool_lp, {{shortname}}{{/str}}
+                            {{requiredlabel}}
                         </label>
                         <input type="checkbox" value="1" name="required" id="local-dimensions-rule-required-{{id}}"
                                {{#required}}checked{{/required}}>

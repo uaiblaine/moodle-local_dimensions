@@ -78,6 +78,8 @@ final class progress_card_body_test extends \advanced_testcase {
             'locked' => true,
             'state' => $this->state('none', ['label' => 'No enrolment available']),
             'formatted_start_date' => '15 Jan 2031',
+            // The module builds the chip's sentence from the date (competency_view.js addCardLabels()).
+            'availableatlabel' => get_string('available_at', 'local_dimensions', '15 Jan 2031'),
             'is_future_date' => true,
             'islearnmore' => false,
             'showlockeddate' => true,
