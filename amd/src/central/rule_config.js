@@ -77,9 +77,10 @@ const parseConfig = (ruleconfig) => {
  * @param {Array} children Child competencies ({id, shortname}).
  * @param {Array} rulesModules Available rule modules ({type, name}).
  * @param {Array} outcomelabels Localised outcome labels in OUTCOMES order.
+ * @param {Array} childlabels Per child, in children order, its points label then its required label.
  * @return {Object}
  */
-const buildContext = (competency, children, rulesModules, outcomelabels) => {
+const buildContext = (competency, children, rulesModules, outcomelabels, childlabels) => {
     const currenttype = competency.ruletype || '';
     const currentoutcome = Number(competency.ruleoutcome || 0);
     const parsed = parseConfig(competency.ruleconfig);
@@ -99,9 +100,16 @@ const buildContext = (competency, children, rulesModules, outcomelabels) => {
             name: module.name,
             selected: module.type === currenttype,
         })),
-        children: children.map((child) => {
+        children: children.map((child, index) => {
             const cfg = parsed.byid[Number(child.id)] || {points: 0, required: false};
-            return {id: child.id, shortname: child.shortname, points: cfg.points, required: cfg.required};
+            return {
+                id: child.id,
+                shortname: child.shortname,
+                points: cfg.points,
+                required: cfg.required,
+                pointslabel: childlabels[index * 2],
+                requiredlabel: childlabels[index * 2 + 1],
+            };
         }),
     };
 };
@@ -144,7 +152,12 @@ const readPointsConfig = (pointsEl) => {
 export const show = async(competency, children, rulesModules) => {
     const outcomelabels = await getStrings(OUTCOMES.map((outcome) => ({key: outcome.key, component: 'tool_lp'})));
     const title = await getString('competencyrule', 'tool_lp');
-    const context = buildContext(competency, children, rulesModules, outcomelabels);
+    // Each child's two control labels, made from its plain short name: the template prints them escaped once.
+    const childlabels = children.length ? await getStrings(children.flatMap((child) => [
+        {key: 'pointsgivenfor', component: 'tool_lp', param: child.shortname},
+        {key: 'aisrequired', component: 'tool_lp', param: child.shortname},
+    ])) : [];
+    const context = buildContext(competency, children, rulesModules, outcomelabels, childlabels);
     const {html} = await Templates.renderForPromise('local_dimensions/central/rule_config', context);
 
     const modal = await ModalSaveCancel.create({title, body: html});

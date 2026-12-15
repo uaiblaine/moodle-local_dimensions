@@ -38,13 +38,18 @@
     * selectedtemplateid (int) · selectedtemplatename (string) · selectedtemplatevisible (bool)
     * headertextcolor (string) · headerbgstop0 (string) · headerbgstop48 (string) · headerbgstop100 (string)
     * selectedtemplatehasduedate (bool) · selectedtemplateduedate (string)
-    * selectedtemplatedisplaymode (string) · selectedtemplatehasdisplaymode (bool)
-    * selectedtemplatetype (string) · selectedtemplatehastype (bool)
+    * selectedtemplatedisplaymode (string) · selectedtemplatedisplaymodechip (string) · selectedtemplatehasdisplaymode (bool)
+    * selectedtemplatetype (string) · selectedtemplatetypechip (string) · selectedtemplatelisttitle (string)
+      · selectedtemplatehastype (bool)
     * selectedtemplatetag1 (string) · selectedtemplatehastag1 (bool)
     * selectedtemplatetag2 (string) · selectedtemplatehastag2 (bool)
     * selectedtemplateplancount (int) · selectedtemplatecohortcount (int)
     * competencyids (string) · CSV of the active filter competency ids
-    * competencyfilters (array) {id, label} · filteredbycompetency (bool)
+    * competencyfilters (array) {id, label, removelabel} · filteredbycompetency (bool)
+
+    The chip, list-title and remove-button texts built from a value are lang strings the tab class
+    makes from the plain value, printed here escaped once: the str helper would print the lang string
+    itself unescaped.
     * hascompetencies (bool) · competencies (array) {id, shortname, idnumber, taxonomy, path,
       frameworktag, frameworkid, first, last}
     * excludeids (string) · comma-separated ids already on the template (browse-modal exclusion)
@@ -59,8 +64,8 @@
         "needscategoryselection": false,
         "competencyids": "7,9",
         "competencyfilters": [
-            {"id": 7, "label": "Communication"},
-            {"id": 9, "label": "Teamwork"}
+            {"id": 7, "label": "Communication", "removelabel": "Remove Communication from the filter"},
+            {"id": 9, "label": "Teamwork", "removelabel": "Remove Teamwork from the filter"}
         ],
         "filteredbycompetency": true,
         "hastemplates": true,
@@ -94,12 +99,15 @@
         },
         "selectedtemplatehastype": true,
         "selectedtemplatetype": "Modules",
+        "selectedtemplatetypechip": "Competency label: Modules",
+        "selectedtemplatelisttitle": "Modules of the plan",
         "selectedtemplatehastag1": true,
         "selectedtemplatetag1": "Year 1",
         "selectedtemplatehastag2": true,
         "selectedtemplatetag2": "Intermediate",
         "selectedtemplatehasdisplaymode": true,
         "selectedtemplatedisplaymode": "Plan overview",
+        "selectedtemplatedisplaymodechip": "Display format: Plan overview",
         "selectedtemplatevisible": true,
         "selectedtemplatehasduedate": true,
         "selectedtemplateduedate": "31 December 2025",
@@ -220,7 +228,7 @@
                                 {{label}}
                                 <button type="button" class="btn btn-link p-0 ms-1 local-dimensions-central-chip-remove"
                                         data-action="remove-filter-competency" data-id="{{id}}"
-                                        aria-label="{{#str}}central_plans_removefilter, local_dimensions, {{label}}{{/str}}">
+                                        aria-label="{{removelabel}}">
                                     <i class="fa fa-times" aria-hidden="true"></i>
                                 </button>
                             </span>
@@ -351,12 +359,12 @@
                         <div class="local-dimensions-central-plans-chips">
                             {{#selectedtemplatehasdisplaymode}}
                             <span class="local-dimensions-central-plans-chip local-dimensions-central-plans-chip-accent">
-                                <i class="fa fa-eye" aria-hidden="true"></i>{{#str}}central_plans_displayformat, local_dimensions, {{selectedtemplatedisplaymode}}{{/str}}
+                                <i class="fa fa-eye" aria-hidden="true"></i>{{selectedtemplatedisplaymodechip}}
                             </span>
                             {{/selectedtemplatehasdisplaymode}}
                             {{#selectedtemplatehastype}}
                             <span class="local-dimensions-central-plans-chip local-dimensions-central-plans-chip-glass">
-                                <i class="fa fa-tag" aria-hidden="true"></i>{{#str}}central_plans_labelchip, local_dimensions, {{selectedtemplatetype}}{{/str}}
+                                <i class="fa fa-tag" aria-hidden="true"></i>{{selectedtemplatetypechip}}
                             </span>
                             {{/selectedtemplatehastype}}
                             {{#selectedtemplatehasduedate}}
@@ -386,7 +394,7 @@
                     <div class="local-dimensions-central-plans-list-header">
                         <span class="local-dimensions-central-plans-list-gripspace" aria-hidden="true"></span>
                         <span class="local-dimensions-central-plans-list-title">
-                            {{#selectedtemplatehastype}}{{#str}}central_plans_competencylistlabelled, local_dimensions, {{selectedtemplatetype}}{{/str}}{{/selectedtemplatehastype}}{{^selectedtemplatehastype}}{{#str}}central_plans_competencylist, local_dimensions{{/str}}{{/selectedtemplatehastype}}
+                            {{#selectedtemplatehastype}}{{selectedtemplatelisttitle}}{{/selectedtemplatehastype}}{{^selectedtemplatehastype}}{{#str}}central_plans_competencylist, local_dimensions{{/str}}{{/selectedtemplatehastype}}
                         </span>
                         <span class="local-dimensions-central-plans-list-col">{{#str}}central_plans_colstructure, local_dimensions{{/str}}</span>
                         <span class="local-dimensions-central-plans-list-col local-dimensions-central-plans-list-col-actions">{{#str}}actions{{/str}}</span>
