@@ -26,8 +26,8 @@
   font-family:var(--font);color:var(--lk-text);background:var(--lk-surface-2);margin:0;padding:22px;line-height:1.5;
 }
 /* ---- The same token set on a dark host page. 30 of the 34 are core's own --bs-* values
-     flipping under [data-bs-theme="dark"]; only shadow, scrim and favourite are written
-     by the plugin. ---- */
+     flipping under [data-bs-theme="dark"]; only shadow and scrim are written by the
+     plugin, and favourite keeps its light hue unless the family theme declares one. ---- */
 .lk-dark{
   --lk-page:#1d2125;--lk-surface:#1d2125;--lk-surface-2:#292e33;--lk-surface-3:#343a40;
   --lk-text:#dee2e6;--lk-text-2:rgba(222,226,230,.75);--lk-muted:rgba(222,226,230,.75);
@@ -41,7 +41,7 @@
   --lk-info-ink:#66b3c0;--lk-info-tint:#001a1e;--lk-info-edge:#004d5a;
   --lk-neutral-ink:#e2e5e9;--lk-neutral-tint:#292a2c;--lk-neutral-edge:#7c7f83;
   --lk-focus-ring:#fff;--lk-shadow:rgba(0,0,0,.55);--lk-scrim:rgba(29,33,37,.72);
-  --lk-favourite:#fd7e14;
+  --lk-favourite:#e8590c;
   background:var(--lk-page);color:var(--lk-text);border-radius:10px;padding:12px 14px;
 }
 .lk-tok h1{font-size:17px;font-weight:700;margin:0 0 2px;}
@@ -80,7 +80,7 @@
 
   <div class="callout">
     <div class="t">What changed, and why the columns below are two views of one thing</div>
-    <p class="note" style="margin-top:0;">30 of the 34 tokens are written <code>var(--bs-NEW, var(--BS4-OLD, #literal))</code>. Moodle 4.5 declares none of those <code>--bs-*</code> names and Moodle 5.1/5.2 declare none of the Bootstrap 4 legacy names, so exactly one rung resolves per branch. Moodle 5.1/5.2 already compile a full <code>[data-bs-theme="dark"]</code> token block, so <b>those 30 are dark-correct with no dark rule at all</b> — the dark column is core's own measured output, not a second palette this plugin maintains. Only <code>shadow</code>, <code>scrim</code> and <code>favourite</code> carry a plugin-authored dark value, and they are the entire contents of the plugin's one activation rule.</p>
+    <p class="note" style="margin-top:0;">30 of the 34 tokens are written <code>var(--bs-NEW, var(--BS4-OLD, #literal))</code>. Moodle 4.5 declares none of those <code>--bs-*</code> names and Moodle 5.1/5.2 declare none of the Bootstrap 4 legacy names, so exactly one rung resolves per branch. Moodle 5.1/5.2 already compile a full <code>[data-bs-theme="dark"]</code> token block, so <b>those 30 are dark-correct with no dark rule at all</b> — the dark column is core's own measured output, not a second palette this plugin maintains. Only <code>shadow</code> and <code>scrim</code> carry a plugin-authored dark value, and they are the entire contents of the plugin's one activation rule.</p>
   </div>
 
   <h2>Core palette — surfaces, line, ink, accent</h2>
@@ -112,7 +112,7 @@
         <div class="tk"><span class="sw" style="background:#6fa7d9"></span><span class="nm">accent</span><span class="hex">#6fa7d9</span></div>
         <div class="tk"><span class="sw" style="background:#8cb9e1"></span><span class="nm">accent-hover</span><span class="hex">#8cb9e1</span></div>
         <div class="tk"><span class="sw" style="background:#fff"></span><span class="nm">focus-ring</span><span class="hex">#fff</span></div>
-        <div class="tk"><span class="sw" style="background:#fd7e14"></span><span class="nm">favourite <span class="flag keep">plugin-owned</span></span><span class="hex">#fd7e14</span></div>
+        <div class="tk"><span class="sw" style="background:#e8590c"></span><span class="nm">favourite <span class="flag keep">plugin-owned</span></span><span class="hex">#e8590c</span></div>
       </div>
     </div>
   </div>
@@ -132,7 +132,7 @@
       <span class="pair" style="background:var(--lk-warning-tint);color:var(--lk-warning-ink);border-color:var(--lk-warning-edge)">Rated, not complete</span>
     </div>
   </div>
-  <p class="note"><b>Orange survives in exactly one role</b>, the favourites star, and it is one of the three tokens the plugin still owns outright: <code>#e8590c</code> light, <code>#fd7e14</code> dark. It needs a plugin-authored dark value because no single star hue clears 3:1 against both <code>#fff</code> and <code>#343a40</code> — core's own <code>--bs-warning</code> measures 1.95:1 on white. The star also no longer carries its state in colour alone: it swaps glyph between <code>fa-star</code> and <code>fa-star-o</code>, which is WCAG 1.4.1 and is pinned by a test.</p>
+  <p class="note"><b>Orange survives in exactly one role</b>, the favourites star, reading <code>var(--dimensions-favourite, #e8590c)</code>: <code>#e8590c</code> in both modes, 3.58:1 on <code>#fff</code> and 3.21:1 on <code>#343a40</code>, and the family theme's colour where theme_dimensions declares one (Design System D198: an icon keeps its hue, and no plugin authors a dark-only colour for it). Core's own <code>--bs-warning</code> measures 1.95:1 on white. The star also no longer carries its state in colour alone: it swaps glyph between <code>fa-star</code> and <code>fa-star-o</code>, which is WCAG 1.4.1 and is pinned by a test.</p>
 
   <h2>Evidence and status pills — the six tone families</h2>
   <p class="note" style="margin-top:0;">One definition per category, each core's own <code>-text-emphasis</code> / <code>-bg-subtle</code> / <code>-border-subtle</code> triple, so a plugin chip is byte-for-byte a core alert on the same page. <b>file</b> and <b>other</b> merged into one neutral: their two old greys measured 1.03:1 against each other, a distinction no eye can make. <b>rule</b> took over the previously unused info/cyan family, replacing an orphan purple that belonged to no family at all.</p>
