@@ -47,6 +47,7 @@
     * viewstatejson (string) - The whole resolved view state, for the client to seed from
     * favouritesjson (string) - The whole stored favourites map, for the client to merge into
     * nonfavouritecount (int) - How many competencies are not favourited
+    * nonfavouritelabel (string) - The ghost card's title, the fav_ghost string the renderable builds from that count
     * haschipfilters, chipfilters - Chip-filter model
     * line (object) - The filter line's context (local_dimensions/filter_line)
     * hascustomcss, customcss - Compiled template SCSS
@@ -108,6 +109,7 @@
         "viewstatejson": "{}",
         "favouritesjson": "{}",
         "nonfavouritecount": 0,
+        "nonfavouritelabel": "0 more to explore",
         "opencompetencyid": 0,
         "actions": {
             "planid": 10,
@@ -291,7 +293,7 @@
                         <i class="fa fa-plus" aria-hidden="true"></i>
                     </span>
                     <span class="local-dimensions-ghost-body">
-                        <span class="local-dimensions-ghost-title" data-ghost-count>{{#str}}fav_ghost, local_dimensions, {{nonfavouritecount}}{{/str}}</span>
+                        <span class="local-dimensions-ghost-title" data-ghost-count>{{nonfavouritelabel}}</span>
                         <span class="local-dimensions-ghost-text">{{#str}}fav_ghost_note, local_dimensions{{/str}}</span>
                     </span>
                 </button>

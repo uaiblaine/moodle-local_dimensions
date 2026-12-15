@@ -355,6 +355,52 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
             var loaderStrings = {};
 
             /**
+             * Put the card's labels built from a value on its context: the start date's line, the rings'
+             * accessible labels, each section link's and the Continue link's.
+             *
+             * Each is the lang string made here from the plain value, which the template prints escaped
+             * once; the str helper would print the lang string itself unescaped.
+             *
+             * @param {Object} data Result payload from get_course_progress, completed by renderCourse.
+             * @return {Promise} Resolves once every label is on the context.
+             */
+            function addCardLabels(data) {
+                var requests = [];
+                var setters = [];
+                var add = function(key, param, setter) {
+                    requests.push({key: key, component: 'local_dimensions', param: param});
+                    setters.push(setter);
+                };
+                add('aria_completion_percentage', data.sectionpercentage, function(text) {
+                    data.sectionpercentagelabel = text;
+                });
+                if (data.formatted_start_date) {
+                    add('available_at', data.formatted_start_date, function(text) {
+                        data.availableatlabel = text;
+                    });
+                }
+                if (data.hascontinue) {
+                    add('continue_to', data.continuename, function(text) {
+                        data.continuelabel = text;
+                    });
+                }
+                (data.sections || []).forEach(function(section) {
+                    add('aria_completion_percentage', section.percentage || 0, function(text) {
+                        section.percentagelabel = text;
+                    });
+                    add('view_section', section.name, function(text) {
+                        section.viewlabel = text;
+                    });
+                });
+                return Str.get_strings(requests).then(function(strings) {
+                    strings.forEach(function(text, index) {
+                        setters[index](text);
+                    });
+                    return data;
+                });
+            }
+
+            /**
              * Render a single course's progress data into its container.
              *
              * @param {Object} data Result payload from get_course_progress.
@@ -412,9 +458,12 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
                 data.courseurl = data.course_url || '';
                 data.learnmorebuttoncolor = learnmorebuttoncolor;
 
-                return Templates.render('local_dimensions/progress_card_body', data)
-                    .then(function(html, js) {
-                        Templates.replaceNodeContents(container, html, js);
+                return addCardLabels(data)
+                    .then(function() {
+                        return Templates.renderForPromise('local_dimensions/progress_card_body', data);
+                    })
+                    .then(function(rendered) {
+                        Templates.replaceNodeContents(container, rendered.html, rendered.js);
                         container.removeAttr('aria-busy');
                         container.find('[data-timeline-toggle]').on('click', function() {
                             var $toggle = $(this);
