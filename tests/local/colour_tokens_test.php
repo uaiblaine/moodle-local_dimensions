@@ -1531,10 +1531,11 @@ final class colour_tokens_test extends \basic_testcase {
             );
         }
         $offenders = [];
-        $jobs = preg_split('/\n  (?=[a-z0-9-]+:\n)/', file_get_contents($workflow));
+        $jobs = preg_split('/\n(?=  [a-z0-9-]+:\n)/', file_get_contents($workflow));
         $found = 0;
         foreach ($jobs as $job) {
-            if (!str_contains($job, 'moodle-plugin-ci.yml@main')) {
+            // The fleet pins the reusable workflow to a commit; a branch ref is accepted too.
+            if (!preg_match('/moodle-plugin-ci\.yml@(?:main|[0-9a-f]{40})\b/', $job)) {
                 continue;
             }
             $found++;
