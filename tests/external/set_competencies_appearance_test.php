@@ -814,6 +814,23 @@ final class set_competencies_appearance_test extends \advanced_testcase {
     }
 
     /**
+     * A label typed with an escaped entity is decoded once whatever formatstringstriptags says: "Tom &amp;lt;3" is
+     * the text "Tom &lt;3", never "Tom <3".
+     *
+     * @return void
+     */
+    public function test_an_option_label_is_decoded_once_whatever_formatstringstriptags_says(): void {
+        $f = $this->fixture();
+        $this->setUser($f['manager']);
+        $this->configure(constants::CFIELD_TAG2, 'options', "Tom &amp;lt;3\nOther");
+        foreach (['a' => true, 'b' => false] as $competency => $striptags) {
+            \core\di::get(\core\formatting::class)->set_striptags($striptags);
+            $data = $this->accepted($f['frameworkid'], [$f[$competency]], [self::set('tag2', '1')]);
+            $this->assertSame('Tom &lt;3', $data['competencies'][0]['fields'][0]['value'], (string) (int) $striptags);
+        }
+    }
+
+    /**
      * The cost of a call grows by a bounded number of statements per competency: four competencies against two, the
      * same field changed on each, after a call that warmed the handler's field list and the capability cache. A
      * change that multiplies the work per competency (reading the competency and its framework again for every field,

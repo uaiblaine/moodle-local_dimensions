@@ -33,6 +33,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\plan_status;
 
 /**
@@ -161,7 +162,7 @@ class list_template_participants extends external_api {
                 $context
             );
             // Plain spelling, like the cohort names: the grid writes its cells through textContent.
-            $modelname = format_string($template->get('shortname'), true, ['context' => $context, 'escape' => false]);
+            $modelname = plaintext::format($template->get('shortname'), $context);
             foreach ($records as $record) {
                 $isindividual = $record->templateid === null;
                 $cohorts = $membership[(int) $record->userid] ?? [];
@@ -209,7 +210,7 @@ class list_template_participants extends external_api {
         );
         $map = [];
         foreach ($rows as $row) {
-            $map[(int) $row->userid][] = format_string($row->name, true, ['context' => $context, 'escape' => false]);
+            $map[(int) $row->userid][] = plaintext::format($row->name, $context);
         }
         return $map;
     }

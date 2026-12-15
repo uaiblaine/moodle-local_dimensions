@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: names are plain text with "Remove HTML tags from all activity names" off
+
+Version `2026100553`.
+
+- On a site that has switched off "Remove HTML tags from all activity names" (`formatstringstriptags`),
+  `format_string()` returns HTML even with escaping off, and an activity name saved in that state is stored as
+  HTML. Names were drawn as "R&amp;D", and an activity, section, course, cohort or competency name holding a tag
+  failed the whole response of the tracker's progress service, the competency usage modal and the hub's other
+  services. Every such name is now formatted by the new `local\plaintext` helper, which strips the tags and
+  decodes the entities once; type and tag labels are decoded once too, never twice. Nothing changes with the
+  setting on. No database changes.
+- New tests: `plaintext_test`, `plaintext_usage_test` (refuses unescaped formatting outside the helper), and the
+  hub and learner name tests run under both values of the setting.
+
 ### Fixed: sentences built from a value are printed escaped once
 
 Version `2026100552`.
