@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: sentences built from a value are printed escaped once
+
+Version `2026100550`.
+
+- The seventeen sentences the templates built with the str helper from a value (the Learning plans tab's chips,
+  list title and filter buttons, the import preview's missing structures, the plan overview's ghost card, the
+  tracker card's labels, the rule modal's per-child labels and the delete-template modal's counts) are now built
+  by the tab class, the renderable or the JavaScript module from the plain value and printed escaped once (fleet
+  Design System D200, defect shape K41). The str helper printed the lang string itself unescaped, so a
+  translation or a language customisation holding a quote could break an attribute. Nothing changes on screen.
+- New tests: `string_helper_arguments_test` refuses a template whose str or cleanstr helper takes a variable,
+  and `string_helper_sinks_test` renders each sentence from a value holding both quotes, an ampersand and a
+  "<" and reads it escaped once.
+
 ### Changed: link-style buttons carry no underline
 
 Version `2026100549`.
