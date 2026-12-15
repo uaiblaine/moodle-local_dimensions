@@ -115,8 +115,13 @@ final class colour_tokens_test extends \basic_testcase {
     /** @var string The theme_dimensions family namespace: read first by every contract token, never declared here. */
     private const FAMILY = '--dimensions-';
 
-    /** @var array Token-block suffixes that are NOT in the family contract: they stay plain literals. */
-    private const NOT_IN_CONTRACT = ['favourite'];
+    /**
+     * @var array Token-block suffixes that are NOT in the family contract: they stay plain literals.
+     *
+     * Empty: favourite joined the contract as --dimensions-favourite (Design System D198), so every
+     * token-block suffix reads its family token first.
+     */
+    private const NOT_IN_CONTRACT = [];
 
     /** @var array The local-only motion tokens in the :root rule, suffix => the fallback they carry. */
     private const MOTION = [
@@ -151,8 +156,12 @@ final class colour_tokens_test extends \basic_testcase {
         'focus-width', 'locked-opacity', 'close-bg', 'close-bg-hover', 'close-edge', 'transition',
     ];
 
-    /** @var array The only three tokens the mode layer may assign, and nothing else may join them. */
-    private const DARK_OWNED = ['shadow', 'scrim', 'favourite'];
+    /**
+     * @var array The only two tokens the mode layer may assign, and nothing else may join them.
+     *
+     * Not favourite: an icon keeps its hue and its dark colour is the family theme's (Design System D198).
+     */
+    private const DARK_OWNED = ['shadow', 'scrim'];
 
     /**
      * @var string The dark activation selector, both arms, exactly as the stylesheet writes it.
@@ -1257,12 +1266,12 @@ final class colour_tokens_test extends \basic_testcase {
      *
      * The token block, and the dark redeclaration of shadow and scrim (the activation rule),
      * which would otherwise win over the theme's dark value. The
-     * contract is theme_dimensions/docs/tokens.md. Tokens outside it (favourite, icon-glyph, the
+     * contract is theme_dimensions/docs/tokens.md. Tokens outside it (icon-glyph, the
      * tabs-* family and the rest) must not read a family token, and the plugin never declares a
      * --dimensions-* name nor reads one outside the contract.
      *
      * Changes that must make it fail: unwrap one contract token; unwrap one dark redeclaration;
-     * wrap favourite; declare --dimensions-surface here.
+     * unwrap favourite; declare --dimensions-surface here.
      *
      * @return void
      */
@@ -1522,10 +1531,11 @@ final class colour_tokens_test extends \basic_testcase {
             );
         }
         $offenders = [];
-        $jobs = preg_split('/\n  (?=[a-z0-9-]+:\n)/', file_get_contents($workflow));
+        $jobs = preg_split('/\n(?=  [a-z0-9-]+:\n)/', file_get_contents($workflow));
         $found = 0;
         foreach ($jobs as $job) {
-            if (!str_contains($job, 'moodle-plugin-ci.yml@main')) {
+            // The fleet pins the reusable workflow to a commit; a branch ref is accepted too.
+            if (!preg_match('/moodle-plugin-ci\.yml@(?:main|[0-9a-f]{40})\b/', $job)) {
                 continue;
             }
             $found++;
@@ -1553,15 +1563,15 @@ final class colour_tokens_test extends \basic_testcase {
     /* --------------------------------------------------------------------------------------- */
 
     /**
-     * The mode layer may assign the three plugin-owned decorative tokens and nothing else.
+     * The mode layer may assign the two plugin-owned decorative tokens and nothing else.
      *
-     * The other 31 tokens follow core's own --bs-* values, so a wrongly firing activation block can
-     * only deepen a shadow, darken a veil and brighten a star - it cannot give the plugin a surface
+     * The other 32 tokens follow core's own --bs-* values or the family theme's, so a wrongly firing
+     * activation block can only deepen a shadow and darken a veil - it cannot give the plugin a surface
      * or an ink that core did not supply, which is the only way a plugin ends up dark on a light
      * page.
      *
-     * Changes that must make it fail: assign a surface token in the dark block; add an ordinary CSS
-     * rule inside it.
+     * Changes that must make it fail: assign a surface token in the dark block; put a dark favourite
+     * back in it (D198); add an ordinary CSS rule inside it.
      *
      * @return void
      */

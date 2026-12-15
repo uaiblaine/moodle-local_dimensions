@@ -226,13 +226,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - `styles.css` declares **34 colour tokens on `body`** (byte-identical suffixes to
   `block_dimensions`), 30 of them `var(--bs-NEW, var(--BS4-OLD, #literal))`; **a colour
   literal outside the block fails the build**, and none of those 30 gets a dark rule (core's
-  dark palette already flips them). Only `shadow`, `scrim`, `favourite` carry a plugin dark
+  dark palette already flips them). Only `shadow` and `scrim` carry a plugin dark
   value, in the one activation rule `body[data-bs-theme="dark"], [data-bs-theme="dark"] body`
   (`body` as subject keeps a navbar-scoped attribute out; `.theme-dark` is never accepted).
   The host writes `data-bs-theme`; the plugin never does (`colour_mode.php` is constants only).
   The sheet carries no `prefers-color-scheme` block (core resolves "auto" itself;
   `colour_tokens_test::test_no_prefers_color_scheme_block`).
-- **Family tokens.** Every contract token is wrapped `--local-dimensions-x: var(--dimensions-x, <own chain>)`, the dark redeclarations of `shadow` and `scrim` too (a bare dark literal would beat the theme's dark value); `favourite` stays a literal. The contract lives in `theme_dimensions/docs/tokens.md`; the plugin never declares a `--dimensions-*` name. `colour_tokens_test::test_contract_tokens_read_the_family_token_first` holds it.
+- **Family tokens.** Every contract token is wrapped `--local-dimensions-x: var(--dimensions-x, <own chain>)`, the dark redeclarations of `shadow` and `scrim` too (a bare dark literal would beat the theme's dark value). `favourite` reads `--dimensions-favourite` and has no dark line: an icon keeps its hue and the theme decides its dark colour (Design System D198). The contract lives in `theme_dimensions/docs/tokens.md`; the plugin never declares a `--dimensions-*` name. `colour_tokens_test::test_contract_tokens_read_the_family_token_first` holds it.
 - `--dimension-custombgcolor` / `--dimension-customtextcolor` are admin instance data written
   by a template onto the painted element, never tokens; a branded island reads no mode token.
 - `surface-inset` is a platter, not a ground for coloured ink; `ink-faint` only for inactive
