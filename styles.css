@@ -66,17 +66,18 @@
    var(--bs-NEW, var(--BS4-OLD, #literal)). Moodle 4.5 declares none of these --bs-* names and
    5.1/5.2 declare none of the Bootstrap 4 names, so 5.x resolves the --bs-* rung and 4.5 the
    Bootstrap 4 rung or, where there is none, the literal. The literals come from core's own light
-   palette. The other four (on-brand-fill, shadow, scrim, favourite) are plugin literals.
+   palette. The other four (on-brand-fill, shadow, scrim, favourite) end in plugin literals.
 
    WHY THERE IS ALMOST NO DARK RULE. Moodle 5.x compiles a complete [data-bs-theme="dark"]
    block for the --bs-* set, so a token chained to --bs-* is already dark-correct wherever the
-   host sets the attribute. Do not add a dark rule for any of the 30 chained tokens. Only shadow,
-   scrim and favourite get a plugin dark value, because core has no equivalent: --bs-box-shadow is
-   a whole shadow rather than a colour and has no dark value, no core token is a translucent
-   surface, and the light star (#e8590c) clears 3:1 on dark surfaces only narrowly (3.21:1 on
-   surface-inset), so dark mode takes a brighter orange. So even if the activation block fired
-   on a branch with no dark palette, the worst outcome is a deeper shadow, a darker veil and a
-   brighter star.
+   host sets the attribute. Do not add a dark rule for any of the 30 chained tokens. Only shadow
+   and scrim get a plugin dark value, because core has no equivalent: --bs-box-shadow is a whole
+   shadow rather than a colour and has no dark value, and no core token is a translucent surface.
+   The star keeps its hue (Design System D198): its dark colour is the family theme's
+   --dimensions-favourite, and without that theme the light star (#e8590c) still clears 3:1 on
+   every dark surface (3.21:1 on surface-inset, the narrowest). So even if the activation block
+   fired on a branch with no dark palette, the worst outcome is a deeper shadow and a darker
+   veil.
 
    focus-ring chains --bs-emphasis-color, not --bs-focus-ring-color: core's focus colour does not
    flip, so it fails 3:1 on a dark page, and --bs-link-color is theme-chosen and can fail too. The
@@ -139,11 +140,11 @@ body {
     --local-dimensions-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, var(--primary, #0f6cbf)));
     --local-dimensions-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
 
-    /* Tier 2 - the four core cannot supply. Only the last three get a dark value. */
+    /* Tier 2 - the four core cannot supply. Only shadow and scrim get a dark value. */
     --local-dimensions-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, var(--gray-dark, #343a40)));
     --local-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 10%));
     --local-dimensions-scrim: var(--dimensions-scrim, rgb(255 255 255 / 72%));
-    --local-dimensions-favourite: #e8590c;
+    --local-dimensions-favourite: var(--dimensions-favourite, #e8590c);
 }
 
 /* ============================================
@@ -165,15 +166,15 @@ body {
    .theme-dark and body.dark are not accepted: nothing in core 4.5 to 5.3, or in
    theme_boost_union, emits either.
 
-   Only the three plugin-owned tokens get a dark value here. The other 31 follow core's --bs-*
-   values or are mode-invariant, so this block cannot make the plugin dark on a light page.
+   Only the two plugin-owned decorative tokens, shadow and scrim, get a dark value here. The other
+   32 follow core's --bs-* values, the family theme's tokens or are mode-invariant, so this block
+   cannot make the plugin dark on a light page.
    Enforced by colour_tokens_test::test_dark_activation_block_assigns_only_plugin_owned_tokens.
    ============================================ */
 body[data-bs-theme="dark"],
 [data-bs-theme="dark"] body {
     --local-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
     --local-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
-    --local-dimensions-favourite: #fd7e14;
 }
 
 /* ============================================
