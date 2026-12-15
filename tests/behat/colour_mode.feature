@@ -55,6 +55,8 @@ Feature: The plugin's colours follow the host page and nothing else
     Then I should see "CSV file" in the "Import structure from CSV" "dialogue"
     And the ".modal.show .modal-content" element background should still match the page
 
+  # The star is the control: it keeps its hue in dark mode (Design System D198). Its dark colour is the family
+  # theme's --dimensions-favourite, which Boost does not declare, so here it resolves to the light fallback.
   Scenario: The plugin's own decorative tokens flip with the host
     Given the site has a host colour mode
     When I visit "/local/dimensions/central.php"
@@ -63,4 +65,4 @@ Feature: The plugin's colours follow the host page and nothing else
     When the page colour mode is "dark"
     Then the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)"
     And the "local-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)"
-    And the "local-dimensions-favourite" colour token should resolve to "#fd7e14"
+    And the "local-dimensions-favourite" colour token should resolve to "#e8590c"

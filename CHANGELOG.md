@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the favourite star takes its dark colour from the theme
+
+Version `2026100551`.
+
+- The star's colour token reads the family token `--dimensions-favourite` first, with `#e8590c` as its fallback,
+  and the plugin no longer gives it a dark colour of its own (fleet Design System D198: an icon keeps its hue).
+  Under theme_dimensions the theme decides the dark star: core's orange under core's dark palette, the light hue
+  under its adaptive palette. Without that theme the star keeps `#e8590c` in dark mode, which clears 3:1 on every
+  dark surface (3.21:1 on the inset surface, the narrowest). The dark activation rule now assigns only the shadow
+  and the scrim.
+
 ### Fixed: sentences built from a value are printed escaped once
 
 Version `2026100550`.
