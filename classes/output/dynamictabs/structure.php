@@ -28,6 +28,7 @@ use core_competency\api;
 use core_competency\competency;
 use core_competency\competency_framework;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\unlisted_categories;
 use local_dimensions\output\hub_map;
 
@@ -253,11 +254,7 @@ class structure extends \core\output\dynamic_tabs\base {
             // back through textContent when "show hidden" filters the list.
             $frameworkoptions[] = [
                 'id' => $id,
-                'name' => format_string(
-                    $framework->get('shortname'),
-                    true,
-                    ['context' => $framework->get_context(), 'escape' => false]
-                ),
+                'name' => plaintext::format($framework->get('shortname'), $framework->get_context()),
                 'idnumber' => (string) $framework->get('idnumber'),
                 'selected' => $id === $frameworkid,
                 'competencycount' => $competencycount,
@@ -346,7 +343,7 @@ class structure extends \core\output\dynamic_tabs\base {
             'frameworks' => $frameworkoptions,
             'selectedframeworkid' => $frameworkid,
             'selectedframeworkname' => $selected
-                ? format_string($selected->get('shortname'), true, ['context' => $selected->get_context(), 'escape' => false])
+                ? plaintext::format($selected->get('shortname'), $selected->get_context())
                 : '',
             'selectedframeworkidnumber' => $selected ? (string) $selected->get('idnumber') : '',
             'hascompetencies' => $count > 0,

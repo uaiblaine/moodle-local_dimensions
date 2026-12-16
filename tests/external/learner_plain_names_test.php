@@ -23,6 +23,7 @@ use local_dimensions\helper;
 use local_dimensions\output\view_competency_page;
 use local_dimensions\output\view_plan_summary_page;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Names on the learner pages reach the reader escaped exactly once.
@@ -60,6 +61,29 @@ final class learner_plain_names_test extends \advanced_testcase {
 
     /** @var string Section name as a rendered page must hold it. */
     private const SECTION_HTML = 'Plan &amp; do &lt; now';
+
+    /**
+     * Both values of formatstringstriptags.
+     *
+     * @return array
+     */
+    public static function striptags_provider(): array {
+        return ['tags stripped (the default)' => [1], 'tags kept' => [0]];
+    }
+
+    /**
+     * Set formatstringstriptags before the first name is formatted: format_string()'s cache key does not hold it.
+     *
+     * With it off format_string() returns HTML even with escaping off ("R&amp;D &lt; Ops"); the names must still
+     * travel as the same plain text.
+     *
+     * @param int $striptags The site's formatstringstriptags.
+     * @return void
+     */
+    private function set_striptags(int $striptags): void {
+        set_config('formatstringstriptags', $striptags);
+        \core\di::reset_container();
+    }
 
     /**
      * A competency linked to two courses with awkward names, and a learner enrolled in both.
@@ -158,10 +182,13 @@ final class learner_plain_names_test extends \advanced_testcase {
     /**
      * The accordion's course service sends every name plain: the JavaScript escapes it once.
      *
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_competency_courses_send_plain_names(): void {
+    #[DataProvider('striptags_provider')]
+    public function test_competency_courses_send_plain_names(int $striptags): void {
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $fixture = $this->create_fixture();
         // The service answers only for a competency of a plan the caller reads; no template, so no cascade.
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
@@ -201,11 +228,14 @@ final class learner_plain_names_test extends \advanced_testcase {
      * The card body is rendered by competency_view.js in the browser; rendering it here with the
      * same payload shows what the double stashes do with each spelling.
      *
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_course_progress_sends_plain_names_and_its_card_escapes_them_once(): void {
+    #[DataProvider('striptags_provider')]
+    public function test_course_progress_sends_plain_names_and_its_card_escapes_them_once(int $striptags): void {
         global $OUTPUT;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $fixture = $this->create_fixture();
         // The tracker names a plan of the learner's that holds the courses' competency.
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
@@ -256,11 +286,14 @@ final class learner_plain_names_test extends \advanced_testcase {
      * The competency name lands in a double stash, so the renderable exports it plain; the
      * hero title lands in a triple stash, so it stays escaped.
      *
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_plan_overview_prints_names_escaped_once(): void {
+    #[DataProvider('striptags_provider')]
+    public function test_plan_overview_prints_names_escaped_once(int $striptags): void {
         global $PAGE;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $this->setAdminUser();
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $ccg->create_framework(['visible' => 1]);
@@ -296,11 +329,14 @@ final class learner_plain_names_test extends \advanced_testcase {
     /**
      * The tracker's course card names the course once escaped, in its text and its label.
      *
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_tracker_course_card_names_the_course_escaped_once(): void {
+    #[DataProvider('striptags_provider')]
+    public function test_tracker_course_card_names_the_course_escaped_once(int $striptags): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $fixture = $this->create_fixture();
         $course = get_course((int) $fixture['activitycourse']->id);
         $competency = $DB->get_record('competency', ['id' => $fixture['competencyid']], '*', MUST_EXIST);
@@ -325,11 +361,14 @@ final class learner_plain_names_test extends \advanced_testcase {
     /**
      * Chip group labels are read plain, and the chip template escapes label and value once.
      *
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_chip_labels_are_plain_and_render_escaped_once(): void {
+    #[DataProvider('striptags_provider')]
+    public function test_chip_labels_are_plain_and_render_escaped_once(int $striptags): void {
         global $OUTPUT;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $cfg = $this->getDataGenerator()->get_plugin_generator('core_customfield');
         $category = $cfg->create_category(['component' => 'core_course', 'area' => 'course', 'itemid' => 0]);
         $cfg->create_field([
