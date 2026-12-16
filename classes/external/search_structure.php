@@ -31,6 +31,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: framework-scoped competency search returning each hit's ancestor path.
@@ -130,7 +131,7 @@ class search_structure extends external_api {
             $crumbs = $breadcrumbs[(int) $record->id] ?? ['path' => '', 'pathids' => []];
             $items[] = [
                 'id' => (int) $record->id,
-                'shortname' => format_string($record->shortname, true, ['context' => $fwcontext, 'escape' => false]),
+                'shortname' => plaintext::format($record->shortname, $fwcontext),
                 'idnumber' => (string) $record->idnumber,
                 'path' => $crumbs['path'],
                 'pathids' => $crumbs['pathids'],

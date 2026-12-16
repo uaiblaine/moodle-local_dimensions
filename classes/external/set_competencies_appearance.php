@@ -380,7 +380,7 @@ class set_competencies_appearance extends external_api {
             $handler->get_area(),
             $handler->get_itemid()
         );
-        $plain = ['context' => \core\context\system::instance(), 'escape' => false];
+        $system = \core\context\system::instance();
         $values = [];
         foreach ($ids as $id) {
             foreach ($controllers as $name => $field) {
@@ -390,17 +390,18 @@ class set_competencies_appearance extends external_api {
                     continue;
                 }
                 $label = helper::select_raw_options($field)[(int) $value - 1] ?? '';
-                $values[$id][$name] = $label === '' ? '' : self::plain_text(format_string($label, true, $plain));
+                $values[$id][$name] = $label === '' ? '' : helper::plain_label($label, $system);
             }
         }
         return $values;
     }
 
     /**
-     * Text a PARAM_TEXT return field accepts whatever the site's settings ({@see helper::plain_text()}): a label
-     * holding a tag would otherwise be refused by the response's own check after the transaction committed.
+     * A stored colour as text a PARAM_TEXT return field accepts ({@see helper::plain_text()}): a value holding a tag
+     * would otherwise be refused by the response's own check after the transaction committed. Labels go through
+     * {@see helper::plain_label()}.
      *
-     * @param string $text The formatted text.
+     * @param string $text The stored value.
      * @return string The plain text.
      */
     private static function plain_text(string $text): string {

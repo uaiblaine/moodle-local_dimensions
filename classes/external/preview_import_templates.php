@@ -30,6 +30,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\form\import_templates_dynamic_form;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\template_csv_serializer;
 use local_dimensions\local\template_import_analyser;
 use local_dimensions\output\central\template_import_preview;
@@ -126,12 +127,11 @@ class preview_import_templates extends external_api {
         /* The cells are the file's raw text and the returns declare PARAM_TEXT, which rejects the whole
            response when stripping tags would change a value ("<TI>", "A<B"). Tags are stripped here, in
            the plain spelling. */
-        $plain = ['context' => $context, 'escape' => false];
         $missing = [];
         foreach ($plan->get_missing_structures() as $structure) {
             $missing[] = [
-                'idnumber' => format_string((string) $structure['idnumber'], true, $plain),
-                'shortname' => format_string((string) $structure['shortname'], true, $plain),
+                'idnumber' => plaintext::format((string) $structure['idnumber'], $context),
+                'shortname' => plaintext::format((string) $structure['shortname'], $context),
             ];
         }
 

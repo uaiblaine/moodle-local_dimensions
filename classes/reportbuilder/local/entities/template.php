@@ -23,6 +23,7 @@ use core_reportbuilder\local\entities\base;
 use core_reportbuilder\local\filters\{boolean_select, date, number, text};
 use core_reportbuilder\local\helpers\format;
 use core_reportbuilder\local\report\{column, filter};
+use local_dimensions\local\plaintext;
 use local_dimensions\reportbuilder\local\helpers\link;
 use moodle_url;
 use stdClass;
@@ -168,7 +169,7 @@ class template extends base {
                     'templateid' => $row->id,
                     'pagecontextid' => $row->contextid,
                 ]);
-                return link::to_page($url, format_string($shortname, true, ['escape' => false]));
+                return link::to_page($url, plaintext::format($shortname));
             });
 
         $columns[] = (new column(

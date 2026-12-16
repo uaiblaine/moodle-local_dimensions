@@ -168,4 +168,44 @@ final class competency_usage_visibility_test extends \advanced_testcase {
         $this->assertStringNotContainsString('&amp;amp;', $html);
         $this->assertStringNotContainsString('&amp;lt;', $html);
     }
+
+    /**
+     * With formatstringstriptags off the names are the same plain text: an activity name holding a tag and names
+     * stored as core's forms store them in that state ("R&amp;D") pass the PARAM_TEXT fields, decoded once.
+     *
+     * Off, format_string() returns HTML even with escaping off, and one tag in a PARAM_TEXT field fails the whole
+     * response.
+     *
+     * @return void
+     */
+    public function test_names_are_plain_with_tags_kept(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator();
+        $ccg = $generator->get_plugin_generator('core_competency');
+
+        $framework = $ccg->create_framework();
+        $competency = $ccg->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        $competencyid = (int) $competency->get('id');
+        $course = $generator->create_course(['fullname' => 'R&amp;D', 'shortname' => 'R&amp;D 101']);
+        $page = $generator->create_module('page', ['course' => $course->id, 'name' => 'Aula 1']);
+        $DB->set_field('page', 'name', '<b>Aula</b> 1', ['id' => $page->id]);
+        rebuild_course_cache((int) $course->id, true);
+        api::add_competency_to_course((int) $course->id, $competencyid);
+        api::add_competency_to_course_module((int) $page->cmid, $competencyid);
+        $template = $ccg->create_template(['shortname' => 'R&amp;D plan']);
+        api::add_competency_to_template($template->get('id'), $competencyid);
+
+        $usage = $this->call_usage($competencyid);
+        $this->assertSame('R&D', $usage['courses'][0]['name']);
+        $this->assertSame('R&D 101', $usage['courses'][0]['shortname']);
+        $this->assertSame('Aula 1', $usage['activities'][0]['name']);
+        $this->assertSame('R&D', $usage['activities'][0]['coursename']);
+        $this->assertSame('R&D plan', $usage['templates'][0]['name']);
+    }
 }

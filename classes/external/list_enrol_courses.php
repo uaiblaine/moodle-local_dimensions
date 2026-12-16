@@ -34,6 +34,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\enrol_methods;
+use local_dimensions\local\plaintext;
 use local_dimensions\task\process_enrol_method;
 
 /**
@@ -162,12 +163,12 @@ class list_enrol_courses extends external_api {
         foreach ($courses as $course) {
             $courseid = (int) $course->id;
             // Plain spelling: the enrolment tab writes these through textContent and double stashes.
-            $plain = ['context' => \context_course::instance($courseid), 'escape' => false];
+            $coursecontext = \context_course::instance($courseid);
             $item = [
                 'courseid' => $courseid,
-                'shortname' => format_string($course->shortname, true, $plain),
-                'fullname' => format_string($course->fullname, true, $plain),
-                'categoryname' => format_string((string) $course->categoryname, true, ['context' => $context, 'escape' => false]),
+                'shortname' => plaintext::format($course->shortname, $coursecontext),
+                'fullname' => plaintext::format($course->fullname, $coursecontext),
+                'categoryname' => plaintext::format((string) $course->categoryname, $context),
                 'visible' => (bool) $course->visible,
                 'courseurl' => (new \moodle_url('/course/view.php', ['id' => $courseid]))->out(false),
             ];
