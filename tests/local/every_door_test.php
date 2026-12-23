@@ -31,15 +31,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 #[CoversNothing]
 final class every_door_test extends \basic_testcase {
-    /** @var string[] The globs that list the doors. */
-    private const array GLOBS = [
-        '*.php',
-        'cli/*.php',
-        'classes/external/*.php',
-        'classes/form/*.php',
-        'classes/output/dynamictabs/*.php',
-        'classes/task/*.php',
-    ];
+    /** @var string[] The directories whose PHP files are doors, at any depth, beside those of the plugin's root. */
+    private const array DIRECTORIES = ['cli', 'classes/external', 'classes/form', 'classes/output/dynamictabs', 'classes/task'];
 
     /** @var string The hub's admin page, whose capabilities settings.php names. */
     private const string HUB = "admin_externalpage_setup('local_dimensions_central')";
@@ -91,7 +84,8 @@ final class every_door_test extends \basic_testcase {
         'classes/output/dynamictabs/plans.php' => ["return template::can_read_context(\$resolved['context'])"],
         'classes/output/dynamictabs/structure.php' => ["return competency_framework::can_read_context(\$resolved['context'])"],
         // A task asks again, as its queuer, what the page asked.
-        'classes/task/process_enrol_method.php' => ['enrol_methods::can_configure($course, (int) $this->get_userid())'],
+        'classes/task/process_enrol_method.php' => ['enrol_methods::can_configure($course, (int) $this->get_userid())',
+            'enrol_methods::can_apply_to_course(', '$plugin->add_instance(', '$plugin->delete_instance('],
         'classes/task/sync_cohort_roles.php' => ["has_capability('moodle/role:manage'", 'api::sync_all_cohort_roles()'],
         'classes/task/sync_template_cohort.php' => ['self::refusal(', 'api::create_plans_from_template_cohort('],
     ];
@@ -142,7 +136,7 @@ final class every_door_test extends \basic_testcase {
             'helper::manageable_course_constraint('],
         'search_structure' => ['competency_framework::can_read_context($framework->get_context())'],
         'set_competencies_appearance' => ['isguestuser()', self::STRUCTURES, 'self::require_members($frameworkid, $ids)',
-            'self::require_writable('],
+            'self::require_writable(', '$writer->save('],
         'set_enrol_instance_status' => [self::TEMPLATES, 'require_capability($cap, $coursecontext)', 'enrol_methods::may_enter(',
             '$plugin->update_status('],
         'sync_template_cohort' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'sync_task::queue('],
@@ -193,10 +187,17 @@ final class every_door_test extends \basic_testcase {
      */
     public function test_every_door_is_listed(): void {
         $found = [];
-        foreach (self::GLOBS as $glob) {
-            foreach (glob(self::root() . '/' . $glob) as $file) {
-                $found[] = substr($file, strlen(self::root()) + 1);
+        $files = glob(self::root() . '/*.php');
+        foreach (self::DIRECTORIES as $directory) {
+            $tree = new \RecursiveDirectoryIterator(self::root() . '/' . $directory, \FilesystemIterator::SKIP_DOTS);
+            foreach (new \RecursiveIteratorIterator($tree) as $file) {
+                if ($file->getExtension() === 'php') {
+                    $files[] = $file->getPathname();
+                }
             }
+        }
+        foreach ($files as $file) {
+            $found[] = substr($file, strlen(self::root()) + 1);
         }
         $this->assertEqualsCanonicalizing(array_keys(self::doors()), $found);
 
@@ -210,7 +211,7 @@ final class every_door_test extends \basic_testcase {
     }
 
     /**
-     * Each door holds its gate, in code and in order, the effect it guards last where one is named.
+     * Each door holds its gate, in code and in order and nowhere earlier, the effect it guards last where one is named.
      *
      * @param string $relative The door, relative to the plugin root.
      * @return void
@@ -222,6 +223,7 @@ final class every_door_test extends \basic_testcase {
         foreach (self::doors()[$relative] as $check) {
             $found = strpos($code, $check, $offset);
             $this->assertNotFalse($found, "{$relative} does not hold {$check}, or not in its place.");
+            $this->assertSame($found, strpos($code, $check), "{$relative} reaches {$check} before what it must hold first.");
             $offset = $found + strlen($check);
         }
     }

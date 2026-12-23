@@ -55,6 +55,8 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
     const box = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const asked = useRef(0);
+    // Escape closed the results: an answer still on its way keeps them closed until the next text or visit.
+    const dismissed = useRef(false);
 
     useEffect(() => {
         const text = query.trim();
@@ -70,7 +72,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
                     if (ask === asked.current) {
                         setHits(answer);
                         // A reader who left meanwhile finds the results on coming back to the field.
-                        setOpen(box.current?.contains(document.activeElement) ?? false);
+                        setOpen(!dismissed.current && (box.current?.contains(document.activeElement) ?? false));
                     }
                     return null;
                 })
@@ -122,6 +124,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
      */
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
+            dismissed.current = true;
             setOpen(false);
         } else if (event.key === 'ArrowDown' && open && list.current) {
             event.preventDefault();
@@ -143,8 +146,10 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
             const next = event.key === 'ArrowDown' ? Math.min(index + 1, buttons.length - 1) : index - 1;
             (next < 0 ? document.getElementById(fieldid) : buttons[next])?.focus();
         } else if (event.key === 'Escape') {
-            setOpen(false);
+            // The field opens the results when it takes the focus, so they are closed after it.
             document.getElementById(fieldid)?.focus();
+            dismissed.current = true;
+            setOpen(false);
         }
     };
 
@@ -161,8 +166,14 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
                 autoComplete="off"
                 aria-expanded={shown}
                 aria-controls={listid}
-                onChange={(event) => setQuery(event.target.value)}
-                onFocus={() => setOpen(hits !== null)}
+                onChange={(event) => {
+                    dismissed.current = false;
+                    setQuery(event.target.value);
+                }}
+                onFocus={() => {
+                    dismissed.current = false;
+                    setOpen(hits !== null);
+                }}
                 onKeyDown={onKeyDown}
             />
             <div className="visually-hidden" aria-live="polite">

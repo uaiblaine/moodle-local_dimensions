@@ -382,6 +382,24 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The import sends the choice made for every decision of a row, not the first one alone.
+     *
+     * Change that must make it fail: read one checked radio of the row.
+     *
+     * @return void
+     */
+    public function test_the_import_sends_every_choice_of_a_row(): void {
+        $collect = $this->body($this->source('plans_transfer'), 'collectSelections');
+
+        $this->assertMatchesRegularExpression(
+            '/const remedies = \[\.\.\.row\.querySelectorAll\(.\$\{SELECTORS\.remedy\}:checked.\)\]'
+                . '\.map\(\(radio\) => radio\.value\);/',
+            $collect
+        );
+        $this->assertStringContainsString('remedies: remedies,', $collect);
+    }
+
+    /**
      * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
      *
      * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.

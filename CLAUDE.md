@@ -284,7 +284,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
   site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
 - **An import row that waits for a decision shows what each update would change**: the differences are in the
-  fingerprint the apply step compares, so a choice made without them is a choice nobody checked.
+  fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
+  decision it waits for (`template_import_analyser::decisions()`), never the first alone.
+- **A string `renderCompetencySummary()` asks for is brought by `view-plan.php`**: core keeps a failed fetch for the life
+  of the page, and Retry would fail for ever.
 - **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
 - **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
   a count when a use reaches the scale, never raise one.

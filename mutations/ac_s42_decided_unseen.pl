@@ -1,1 +1,1 @@
-s/&& \(\$blocked === null \|\| !empty\(\$blocked\['remedies'\]\)\)/\&\& \$blocked === null \&\& \$match['conflict'] === ''/;
+s/if \(\(int\) \$match\['id'\] > 0\) \{(\n\s*\/\/ What an update would do)/if ((int) \$match['id'] > 0 \&\& \$match['conflict'] === '') {$1/;

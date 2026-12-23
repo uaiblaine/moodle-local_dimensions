@@ -185,9 +185,10 @@ class template_import_preview implements renderable, templatable {
      *
      * @param array $item The projected item.
      * @param string $outcome An apply outcome to badge onto the row, or '' for the preview.
+     * @param string $message Why the row failed, plain text, or ''.
      * @return array
      */
-    public static function export_row(array $item, string $outcome = ''): array {
+    public static function export_row(array $item, string $outcome = '', string $message = ''): array {
         $links = [];
         foreach ($item['links'] as $link) {
             $links[] = [
@@ -220,6 +221,8 @@ class template_import_preview implements renderable, templatable {
             'hasreason' => $item['reasonlabel'] !== '',
             'detail' => $item['detail'],
             'hasdetail' => $item['detail'] !== '',
+            'alsoreasons' => $item['alsoreasons'],
+            'message' => $message,
             'selectable' => (bool) $item['selectable'],
             'preselected' => (bool) $item['preselected'],
             'checkboxid' => 'ld-tplimp-' . $item['itemkey'],
@@ -231,9 +234,10 @@ class template_import_preview implements renderable, templatable {
             'diff' => $item['diff'],
             'hasdiff' => !empty($item['diff']),
             // The differences and the reach of a row that may create a template instead are those of one choice.
-            'ifupdated' => $item['reason'] === template_import_verdict::REASON_SHORTNAMETAKEN
+            'ifupdated' => $item['matchedid'] > 0
+                && in_array(template_import_verdict::REMEDY_CREATEHERE, array_column($item['remedies'], 'remedy'), true)
                 ? get_string('central_plans_import_row_ifupdated', 'local_dimensions') : '',
-            'remedies' => self::export_remedies($item),
+            'remedygroups' => self::export_remedies($item),
             'hasremedies' => !empty($item['remedies']),
             'remaps' => self::export_remaps($item),
             'hasremaps' => !empty($item['remaps']),
@@ -252,23 +256,23 @@ class template_import_preview implements renderable, templatable {
     }
 
     /**
-     * The remedy radios of one item, each carrying the input name the browser posts back.
+     * The remedy radios of one item, a group per decision: a choice in one leaves the others alone.
      *
      * @param array $item The projected item.
      * @return array
      */
     protected static function export_remedies(array $item): array {
-        $remedies = [];
+        $groups = [];
         foreach ($item['remedies'] as $index => $remedy) {
-            $remedies[] = [
+            $groups[$remedy['group']]['remedies'][] = [
                 'remedy' => $remedy['remedy'],
                 'label' => $remedy['label'],
                 'selected' => (bool) $remedy['selected'],
-                'name' => 'ld-tplimp-remedy-' . $item['itemkey'],
+                'name' => 'ld-tplimp-remedy-' . $item['itemkey'] . '-' . $remedy['group'],
                 'id' => 'ld-tplimp-remedy-' . $item['itemkey'] . '-' . $index,
             ];
         }
-        return $remedies;
+        return array_values($groups);
     }
 
     /**

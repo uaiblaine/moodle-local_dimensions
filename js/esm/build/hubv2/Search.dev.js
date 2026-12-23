@@ -25,6 +25,7 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
   const box = useRef(null);
   const list = useRef(null);
   const asked = useRef(0);
+  const dismissed = useRef(false);
   useEffect(() => {
     const text = query.trim();
     const ask = ++asked.current;
@@ -36,7 +37,7 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
       track("search", search(frameworkid, text)).then((answer) => {
         if (ask === asked.current) {
           setHits(answer);
-          setOpen(box.current?.contains(document.activeElement) ?? false);
+          setOpen(!dismissed.current && (box.current?.contains(document.activeElement) ?? false));
         }
         return null;
       }).catch(notifyError);
@@ -62,6 +63,7 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
   }, "onBlur");
   const onKeyDown = /* @__PURE__ */ __name((event) => {
     if (event.key === "Escape") {
+      dismissed.current = true;
       setOpen(false);
     } else if (event.key === "ArrowDown" && open && list.current) {
       event.preventDefault();
@@ -76,15 +78,16 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
       const next = event.key === "ArrowDown" ? Math.min(index + 1, buttons.length - 1) : index - 1;
       (next < 0 ? document.getElementById(fieldid) : buttons[next])?.focus();
     } else if (event.key === "Escape") {
-      setOpen(false);
       document.getElementById(fieldid)?.focus();
+      dismissed.current = true;
+      setOpen(false);
     }
   }, "onListKeyDown");
   const shown = open && hits !== null;
   return /* @__PURE__ */ jsxDEV("div", { ref: box, className: "local-dimensions-hubv2-search", onBlur, children: [
     /* @__PURE__ */ jsxDEV("label", { className: "visually-hidden", htmlFor: fieldid, children: labels.hubv2_search }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-      lineNumber: 154,
+      lineNumber: 159,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -98,27 +101,33 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
         autoComplete: "off",
         "aria-expanded": shown,
         "aria-controls": listid,
-        onChange: (event) => setQuery(event.target.value),
-        onFocus: () => setOpen(hits !== null),
+        onChange: (event) => {
+          dismissed.current = false;
+          setQuery(event.target.value);
+        },
+        onFocus: () => {
+          dismissed.current = false;
+          setOpen(hits !== null);
+        },
         onKeyDown
       },
       void 0,
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-        lineNumber: 155,
+        lineNumber: 160,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: hits !== null ? fillCount(labels, "hubv2_searchresults", hits.total) : "" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-      lineNumber: 168,
+      lineNumber: 179,
       columnNumber: 13
     }),
     shown ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-search-results", children: [
       hits.items.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "text-muted small m-2", children: labels.hubv2_searchnone }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-        lineNumber: 173,
+        lineNumber: 184,
         columnNumber: 48
       }) : null,
       /* @__PURE__ */ jsxDEV("ul", { id: listid, ref: list, className: "list-unstyled mb-0", onKeyDown: onListKeyDown, children: hits.items.map((item) => /* @__PURE__ */ jsxDEV("li", { children: /* @__PURE__ */ jsxDEV(
@@ -133,12 +142,12 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-search-name", children: item.shortname }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-              lineNumber: 185,
+              lineNumber: 196,
               columnNumber: 37
             }),
             item.path ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-search-path", children: item.path }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-              lineNumber: 186,
+              lineNumber: 197,
               columnNumber: 50
             }) : null
           ]
@@ -147,26 +156,26 @@ const Search = /* @__PURE__ */ __name(({ labels, frameworkid, onChoose }) => {
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-          lineNumber: 177,
+          lineNumber: 188,
           columnNumber: 33
         }
       ) }, item.id, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-        lineNumber: 176,
+        lineNumber: 187,
         columnNumber: 29
       })) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-        lineNumber: 174,
+        lineNumber: 185,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-      lineNumber: 172,
+      lineNumber: 183,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Search.tsx",
-    lineNumber: 153,
+    lineNumber: 158,
     columnNumber: 9
   });
 }, "Search");
