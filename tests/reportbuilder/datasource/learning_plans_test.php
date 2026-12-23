@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace local_dimensions\reportbuilder\datasource;
 
+use core_reportbuilder\local\filters\date;
 use core_reportbuilder\local\filters\text;
 use core_reportbuilder\local\helpers\format;
 use core_reportbuilder\manager;
@@ -26,6 +27,7 @@ use local_dimensions\constants;
 use local_dimensions\customfield\lp_handler;
 use local_dimensions\helper;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the learning plans report source.
@@ -314,6 +316,82 @@ final class learning_plans_test extends core_reportbuilder_testcase {
             ['Unlinked plan', 'No', 'Template', 1, 1, format::percent(100.0), '', '', '', ''],
         ], array_map(static fn(array $row): array => array_slice($row, 0, 10), $content));
         $this->assertStringContainsString('/admin/tool/lp/plan.php?id=' . $linked->get('id'), $links[0]);
+    }
+
+    /**
+     * A due date filter leaves out a plan or a template with no due date, which core stores as 0.
+     *
+     * @param string $entity The entity whose due date is filtered: plan or template.
+     * @return void
+     */
+    #[DataProvider('due_date_entities')]
+    public function test_due_date_filter_leaves_out_the_undated(string $entity): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        /** @var \core_competency_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $now = \core\di::get(\core\clock::class)->time();
+        foreach (['Overdue' => $now - WEEKSECS, 'Planned' => $now + WEEKSECS, 'Undated' => 0] as $name => $duedate) {
+            // A template's due date must be in the future when it is saved, so it is set on the row.
+            $template = $generator->create_template(['shortname' => $name]);
+            $plan = $generator->create_plan([
+                'name' => $name,
+                'userid' => $this->getDataGenerator()->create_user()->id,
+                'templateid' => $template->get('id'),
+            ]);
+            $this->set_due_date($entity, (int) ($entity === 'plan' ? $plan : $template)->get('id'), $duedate);
+        }
+
+        /** @var \core_reportbuilder_generator $rbgenerator */
+        $rbgenerator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
+        $report = $rbgenerator->create_report(['name' => 'Due', 'source' => learning_plans::class, 'default' => 0]);
+        $rbgenerator->create_column([
+            'reportid' => $report->get('id'),
+            'uniqueidentifier' => 'plan:name',
+            'sortenabled' => 1,
+        ]);
+        $filter = "{$entity}:duedate";
+        $rbgenerator->create_filter(['reportid' => $report->get('id'), 'uniqueidentifier' => $filter]);
+        $listed = fn(array $values): array => array_map(
+            static fn(array $row): string => (string) reset($row),
+            $this->get_custom_report_content($report->get('id'), 0, $values)
+        );
+
+        $this->assertSame(['Overdue'], $listed(["{$filter}_operator" => date::DATE_PAST]));
+        $this->assertSame(['Overdue'], $listed([
+            "{$filter}_operator" => date::DATE_BEFORE,
+            "{$filter}_value" => 1,
+            "{$filter}_unit" => date::DATE_UNIT_DAY,
+        ]));
+        $this->assertSame(['Overdue'], $listed(["{$filter}_operator" => date::DATE_RANGE, "{$filter}_to" => $now]));
+        // The controls: the other operators answer as before, "is empty" for the undated one included.
+        $this->assertSame(['Planned'], $listed(["{$filter}_operator" => date::DATE_FUTURE]));
+        $this->assertSame(['Undated'], $listed(["{$filter}_operator" => date::DATE_EMPTY]));
+        $this->assertSame(['Overdue', 'Planned'], $listed(["{$filter}_operator" => date::DATE_NOT_EMPTY]));
+        $this->assertSame(['Overdue', 'Planned', 'Undated'], $listed(["{$filter}_operator" => date::DATE_ANY]));
+    }
+
+    /**
+     * The entities of the report with a due date.
+     *
+     * @return array
+     */
+    public static function due_date_entities(): array {
+        return ['the plan' => ['plan'], 'the template' => ['template']];
+    }
+
+    /**
+     * Store a due date, past core's own validation of it.
+     *
+     * @param string $entity plan or template.
+     * @param int $id The row.
+     * @param int $duedate The due date, 0 for none.
+     * @return void
+     */
+    private function set_due_date(string $entity, int $id, int $duedate): void {
+        global $DB;
+        $DB->set_field("competency_{$entity}", 'duedate', $duedate, ['id' => $id]);
     }
 
     /**

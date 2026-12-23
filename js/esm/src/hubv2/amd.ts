@@ -129,6 +129,9 @@ export type StructureTabModule = {
 /** Local_dimensions/central/toast: the hub's toasts, in the page's region, which outlives the workspace. */
 export type ToastModule = {add: (message: string, configuration?: Record<string, unknown>) => Promise<void>};
 
+/** Local_dimensions/central/rule_reset: the question asked before a new competency resets its parent's rule. */
+export type RuleResetModule = {confirmAdd: (parentid: number) => Promise<boolean>};
+
 /** Every AMD module the canvas may load, by its RequireJS name. */
 export interface Modules {
     'core/ajax': AjaxModule,
@@ -136,6 +139,7 @@ export interface Modules {
     'jquery': JQueryModule,
     'core_form/modalform': ModalFormModule,
     'local_dimensions/central/rule_config': RuleConfigModule,
+    'local_dimensions/central/rule_reset': RuleResetModule,
     'local_dimensions/central/competency_links': LinksModule,
     'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,

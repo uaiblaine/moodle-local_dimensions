@@ -86,7 +86,8 @@ class usercompetency_course extends base {
         ))
             ->add_joins($this->get_joins())
             ->set_type(column::TYPE_BOOLEAN)
-            ->add_field("{$alias}.proficiency")
+            // Core creates the row, unrated, when the course's competencies are listed: unrated is not proficient.
+            ->add_field("COALESCE({$alias}.proficiency, 0)", 'proficiency')
             ->set_is_sortable(true)
             ->set_callback([format::class, 'boolean_as_text']);
 
@@ -130,7 +131,7 @@ class usercompetency_course extends base {
             'proficient',
             new lang_string('proficient', 'core_competency'),
             $this->get_entity_name(),
-            "{$alias}.proficiency"
+            "COALESCE({$alias}.proficiency, 0)"
         ))->add_joins($this->get_joins());
 
         $filters[] = (new filter(

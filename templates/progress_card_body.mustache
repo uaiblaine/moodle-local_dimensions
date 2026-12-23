@@ -67,7 +67,8 @@
     * sectiondasharray (string) - Client-derived: that percentage as an arc length on the
       shared r=12 ring, so the section body and the timeline draw the same geometry
     * sections (array) - Array of section objects with progress data, drawn by the timeline; the
-      module adds to each its ring's label (percentagelabel) and its link's label (viewlabel)
+      module adds to each its ring's label (percentagelabel), its state in words (statelabel),
+      printed beside a name that is no link, and its link's label (viewlabel), which ends in it
 
     Every label built from a value is made by local_dimensions/competency_view with core/str from
     the plain value and printed here escaped once: the str helper would print its lang string unescaped.
@@ -116,7 +117,8 @@
                 "name": "Section 1",
                 "percentage": 100,
                 "percentagelabel": "Section progress: 100%",
-                "viewlabel": "View section: Section 1",
+                "statelabel": "Completed",
+                "viewlabel": "View section: Section 1, Completed",
                 "has_activities": true,
                 "url": "",
                 "is_completed": true,
@@ -206,7 +208,7 @@
         {{#tracked}}
         <span class="local-dimensions-single-status {{#completed}}local-dimensions-single-done{{/completed}}">
             {{#completed}}{{#str}}course_completed, local_dimensions{{/str}}{{/completed}}
-            {{^completed}}{{#str}}filter_not_completed, local_dimensions{{/str}}{{/completed}}
+            {{^completed}}{{#str}}item_not_completed, local_dimensions{{/str}}{{/completed}}
         </span>
         {{/tracked}}
         {{#url}}
@@ -337,6 +339,7 @@
                     {{/url}}
                     {{^url}}
                         <span class="text-muted">{{name}}</span>
+                        <span class="visually-hidden">{{statelabel}}</span>
                     {{/url}}
                 {{/locked}}
 
@@ -346,6 +349,7 @@
                     {{/url}}
                     {{^url}}
                     <span>{{name}}</span>
+                    <span class="visually-hidden">{{statelabel}}</span>
                     {{/url}}
                 {{/locked}}
             </div>

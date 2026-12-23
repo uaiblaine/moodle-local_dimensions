@@ -119,9 +119,11 @@ class list_template_participants extends external_api {
         // Plans tied to this template (linked, plus unlinked individual ones when requested).
         $where = '(p.templateid = :tid';
         $sqlparams = ['tid' => $tid];
-        if ($params['includeindividual']) {
-            $where .= ' OR (p.templateid IS NULL AND p.origtemplateid = :otid)';
-            $sqlparams['otid'] = $tid;
+        $readable = $params['includeindividual'] ? self::readable_detached_plans($tid) : [];
+        if ($readable) {
+            [$insql, $inparams] = $DB->get_in_or_equal($readable, SQL_PARAMS_NAMED, 'detached');
+            $where .= " OR (p.templateid IS NULL AND p.id $insql)";
+            $sqlparams += $inparams;
         }
         $where .= ')';
 
@@ -184,6 +186,43 @@ class list_template_participants extends external_api {
         }
 
         return ['items' => $items, 'total' => (int) $total];
+    }
+
+    /**
+     * The plans once created from the template and unlinked since, of those the current user may read.
+     *
+     * Reading the template covers the plans linked to it. An unlinked one is its owner's plan again, so it
+     * takes core's own rule for a person's plans, asked for every plan the count and the pages cover.
+     *
+     * @param int $templateid The template.
+     * @return int[] Plan ids.
+     */
+    private static function readable_detached_plans(int $templateid): array {
+        global $DB;
+
+        $ctxfields = \context_helper::get_preload_record_columns_sql('ctx');
+        $plans = $DB->get_recordset_sql(
+            "SELECT p.id, p.userid, p.status, $ctxfields
+               FROM {competency_plan} p
+               JOIN {user} u ON u.id = p.userid AND u.deleted = 0
+               JOIN {context} ctx ON ctx.instanceid = u.id AND ctx.contextlevel = :userlevel
+              WHERE p.templateid IS NULL AND p.origtemplateid = :templateid",
+            ['userlevel' => CONTEXT_USER, 'templateid' => $templateid]
+        );
+        $draftstatuses = plan::get_draft_statuses();
+        $readable = [];
+        foreach ($plans as $row) {
+            \context_helper::preload_from_record($row);
+            $userid = (int) $row->userid;
+            $canread = in_array((int) $row->status, $draftstatuses, true)
+                ? plan::can_read_user_draft($userid)
+                : plan::can_read_user($userid);
+            if ($canread) {
+                $readable[] = (int) $row->id;
+            }
+        }
+        $plans->close();
+        return $readable;
     }
 
     /**

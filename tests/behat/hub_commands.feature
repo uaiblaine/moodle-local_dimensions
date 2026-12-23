@@ -107,6 +107,10 @@ Feature: Run the Competency hub's commands from the keyboard
     And I press the down key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']]" "xpath_element"
     When I press the ctrl enter key
+    # Domain A has a rule, which core resets when it gains a child: the editor waits for the answer.
+    And I should see "Adding a new competency will remove the rule set on 'Domain A'" in the "Add competency" "dialogue"
+    And ".local-dimensions-hubv2-oeditor" "css_element" should not exist
+    And I click on "Continue" "button" in the "Add competency" "dialogue"
     Then the focused element is "Name" "field"
     And the field "ID number" matches value "LA3"
     And I type "Leaf A3"

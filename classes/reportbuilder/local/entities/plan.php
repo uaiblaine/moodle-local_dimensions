@@ -277,7 +277,8 @@ class plan extends base {
             'duedate',
             new lang_string('column_duedate', 'local_dimensions'),
             $this->get_entity_name(),
-            "{$tablealias}.duedate"
+            // No due date is stored as 0, which reads as a date before any other: NULL matches no date operator.
+            "NULLIF({$tablealias}.duedate, 0)"
         ))->add_joins($this->get_joins());
 
         $filters[] = (new filter(
