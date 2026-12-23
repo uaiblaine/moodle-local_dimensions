@@ -884,6 +884,12 @@ final class get_framework_insights_test extends \advanced_testcase {
             'planid' => $archived->get('id'),
         ]);
         $ccg->create_plan(['userid' => $learner->id, 'templateid' => $template->get('id')]);
+        // A template of both frameworks: its plans count for this one's competency, never for the other's.
+        $mixed = $ccg->create_template();
+        foreach ([$f['a'], $x] as $competencyid) {
+            $ccg->create_template_competency(['templateid' => $mixed->get('id'), 'competencyid' => $competencyid]);
+        }
+        $ccg->create_plan(['userid' => $learner->id, 'templateid' => $mixed->get('id')]);
 
         $data = $this->data($f['frameworkid']);
         $listed = array_map('intval', array_column($data['usage'], 'competencyid'));
@@ -892,6 +898,7 @@ final class get_framework_insights_test extends \advanced_testcase {
         sort($expected);
         $this->assertSame($expected, $listed);
         $this->assertSame(2, self::by_competency($data['usage'])[$f['a']]['courses'], 'Control');
+        $this->assertSame(3, self::by_competency($data['usage'])[$f['a']]['plans'], 'Control: the template of both');
         $this->assertSame([$f['c']], self::flagged($data, 'unused'));
     }
 

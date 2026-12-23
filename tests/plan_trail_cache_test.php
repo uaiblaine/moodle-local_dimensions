@@ -161,6 +161,64 @@ final class plan_trail_cache_test extends \advanced_testcase {
     }
 
     /**
+     * Only the archive of the plans asked is read from the database, not the learner's whole archive.
+     *
+     * The rows are split by plan afterwards, so reading more would change no answer, only the cost of every plan of
+     * a learner who completed many.
+     *
+     * @return void
+     */
+    public function test_only_the_archive_of_the_plans_asked_is_read(): void {
+        global $DB;
+        $userid = (int) $this->user->id;
+        $real = $DB;
+        $counter = new class ($real) {
+            /** @var int The rows get_records_sql() returned. */
+            public int $rows = 0;
+
+            /**
+             * Count the rows read through a database.
+             *
+             * @param \moodle_database $real The database.
+             */
+            public function __construct(
+                /** @var \moodle_database The database. */
+                private readonly \moodle_database $real
+            ) {
+            }
+
+            /**
+             * Pass a call on.
+             *
+             * @param string $name The method.
+             * @param array $arguments Its arguments.
+             * @return mixed
+             */
+            public function __call(string $name, array $arguments): mixed {
+                $result = $this->real->$name(...$arguments);
+                $this->rows += $name === 'get_records_sql' ? count($result) : 0;
+                return $result;
+            }
+        };
+        $complete = ['templateid' => null, 'iscomplete' => true];
+        $read = [];
+        try {
+            $DB = $counter;
+            foreach ([[$this->planid], [$this->planid, $this->templateplanid]] as $planids) {
+                plan_trail_cache::purge_all();
+                $counter->rows = 0;
+                plan_trail_cache::get_many($userid, array_fill_keys($planids, $complete));
+                $read[] = $counter->rows;
+            }
+        } finally {
+            $DB = $real;
+        }
+
+        // Control: both plans asked, both archived rows read.
+        $this->assertSame([1, 2], $read);
+    }
+
+    /**
      * A completed plan lists the competencies it was completed with, as core's plan page does.
      *
      * plan::get_competencies() lists a completed plan from the archive, so a competency added to
