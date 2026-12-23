@@ -29,8 +29,10 @@
 
 namespace local_dimensions\form;
 
+use core_competency\competency_framework;
 use local_dimensions\local\framework_csv_importer;
 use local_dimensions\local\framework_csv_serializer;
+use local_dimensions\local\unlisted_categories;
 
 /**
  * Import a competency framework CSV in a modal.
@@ -184,8 +186,45 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
             $errors['importfile'] = get_string('central_frameworks_import_invalidfile', 'local_dimensions');
         } else if (empty($parsed['framework'])) {
             $errors['importfile'] = get_string('central_frameworks_import_noframeworkrow', 'local_dimensions');
+        } else if (($problems = framework_csv_importer::row_problems($parsed)) !== '') {
+            // Escaped here: the form prints an error as HTML.
+            $errors['importfile'] = get_string('central_frameworks_import_rows', 'local_dimensions', s($problems));
+        } else {
+            $taken = $this->taken_idnumber((string) $parsed['framework']->idnumber, !empty($data['updateexisting']));
+            if ($taken !== '') {
+                $errors['importfile'] = $taken;
+            }
         }
         return $errors;
+    }
+
+    /**
+     * What to say when the file's structure ID number is another structure's, which core refuses site-wide.
+     *
+     * In update mode the structure of this context with that number is the one to update, not a collision.
+     *
+     * @param string $idnumber The structure's ID number in the file.
+     * @param bool $updateexisting Whether the import updates the structure of this context.
+     * @return string The message, as HTML, or '' when the import may go on. It names the other structure's place only for
+     *     somebody who may read it there and discover its category.
+     */
+    private function taken_idnumber(string $idnumber, bool $updateexisting): string {
+        // The query of competency_framework::validate_idnumber(), which has the last word at the save.
+        $taken = $idnumber === '' ? false : competency_framework::get_record(['idnumber' => $idnumber]);
+        if (!$taken) {
+            return '';
+        }
+        $context = $taken->get_context();
+        if ($updateexisting && (int) $context->id === (int) $this->get_context_for_dynamic_submission()->id) {
+            return '';
+        }
+        if (competency_framework::can_read_context($context) && unlisted_categories::filter_by_context([$taken])) {
+            return get_string('central_frameworks_import_idnumbertakenin', 'local_dimensions', [
+                'idnumber' => s($idnumber),
+                'place' => $context->get_context_name(false),
+            ]);
+        }
+        return get_string('central_frameworks_import_idnumbertaken', 'local_dimensions', s($idnumber));
     }
 
     /**

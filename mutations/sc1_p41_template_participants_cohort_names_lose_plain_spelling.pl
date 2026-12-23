@@ -1,1 +1,1 @@
-s/\$map\[\(int\) \$row->userid\]\[\] = format_string\(\$row->name, true, \['context' => \$context, 'escape' => false\]\);/\$map[(int) \$row->userid][] = format_string(\$row->name, true, ['context' => \$context]);/;
+s/plaintext::format\(\$row->name, \$context\)/format_string(\$row->name, true, ['context' => \$context])/;

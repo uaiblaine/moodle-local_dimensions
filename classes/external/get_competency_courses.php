@@ -183,10 +183,9 @@ class get_competency_courses extends external_api {
                 }
             }
 
-            // The calculator's percentage rather than core's progress API: its docblock says why.
-            $progress = calculator::course_completion_percentage((int) $course->id, $ownerid);
-
             $isopen = !isset($locked[(int) $course->id]);
+            // The calculator's percentage rather than core's progress API: its docblock says why. A locked card shows none.
+            $progress = $isopen ? calculator::course_completion_percentage((int) $course->id, $ownerid) : 0;
             $state = $isopen
                 ? enrolment_provider::enrolled_state((int) $course->id)
                 : ($states[(int) $course->id] ?? enrolment_provider::none_state((int) $course->id));

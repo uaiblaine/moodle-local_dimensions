@@ -190,6 +190,28 @@ define(
         }
 
         /**
+         * Show a pane's failure box, an alert whose Retry button loads the pane again.
+         *
+         * @param {HTMLElement|null} box The box
+         * @param {Error} error What failed, for the console
+         * @param {Function} retry Loads the pane again; it hides the box and shows the spinner
+         */
+        function showLoadError(box, error, retry) {
+            Log.debug('local_dimensions/accordion: a pane could not be loaded: ' + (error && error.message));
+            if (!box) {
+                return;
+            }
+            const holder = box.parentElement;
+            box.style.display = 'block';
+            // Assigned, not added: a pane closed on its failure and opened again keeps one handler.
+            box.querySelector('[data-action="retry-load"]').onclick = function() {
+                retry();
+                // The button went with the box: the pane holds the focus while it loads again.
+                Cues.focusFirst(holder);
+            };
+        }
+
+        /**
          * Render a competency's detail into a pane, fetching it only when this page has not yet.
          *
          * @param {HTMLElement} contentElement The accordion content element
@@ -232,7 +254,7 @@ define(
                 }
 
                 // Render the summary content (including course cards).
-                renderCompetencySummary(contentEl, summaryResponse, coursesResponse, planId, function() {
+                const rendered = renderCompetencySummary(contentEl, summaryResponse, coursesResponse, planId, function() {
                     return detailPanes.get(competencyId) === contentElement;
                 });
 
@@ -240,7 +262,7 @@ define(
                    request has already created any missing user competency row, so the log call
                    cannot race it to the insert. */
                 logCompetencyView(summaryResponse, competencyId, planId);
-                return null;
+                return rendered;
             }).catch(function(error) {
                 if (detailPanes.get(competencyId) !== contentElement) {
                     return;
@@ -252,10 +274,9 @@ define(
                 if (loadingEl) {
                     loadingEl.style.display = 'none';
                 }
-                if (errorEl) {
-                    errorEl.style.display = 'block';
-                }
-                Notification.exception(error);
+                showLoadError(errorEl, error, function() {
+                    loadCompetencySummary(contentElement, competencyId, planId);
+                });
             });
         }
 
@@ -363,7 +384,9 @@ define(
                 {key: 'aria_completion_percentage', component: 'local_dimensions'},
                 {key: 'evidence_hasfiles', component: 'local_dimensions'},
                 {key: 'course_card_progress', component: 'local_dimensions'},
-                {key: 'locked', component: 'local_dimensions'}
+                {key: 'locked', component: 'local_dimensions'},
+                {key: 'error_loading_rules', component: 'local_dimensions'},
+                {key: 'course_load_retry', component: 'local_dimensions'}
             ]).then(function(strings) {
                 const strMap = {
                     ratingLabel: strings[0],
@@ -456,7 +479,9 @@ define(
                     ariaSectionProgress: strings[84],
                     evidenceHasFiles: strings[85],
                     courseCardProgress: strings[86],
-                    locked: strings[87]
+                    locked: strings[87],
+                    rulesLoadError: strings[88],
+                    loadRetry: strings[89]
                 };
 
                 /* The strings can be a network round trip of their own, and a layout switch landing
@@ -816,6 +841,11 @@ define(
             html += '<span class="visually-hidden">' + escapeHtml(strMap.rulesTab) + '</span>';
             html += '</div>';
             html += '<div class="local-dimensions-rules-content" style="display:none;"></div>';
+            html += '<div class="local-dimensions-rules-error alert alert-danger" role="alert" style="display:none;">';
+            html += '<p class="mb-2">' + escapeHtml(strMap.rulesLoadError) + '</p>';
+            html += '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="retry-load">' +
+                escapeHtml(strMap.loadRetry) + '</button>';
+            html += '</div>';
             html += '</div>';
             return html;
         }
@@ -960,12 +990,20 @@ define(
             const planId = Number.parseInt(pane.dataset.planId, 10);
             const loadingEl = pane.querySelector('.local-dimensions-rules-loading');
             const contentEl = pane.querySelector('.local-dimensions-rules-content');
+            const errorEl = pane.querySelector('.local-dimensions-rules-error');
 
             if (!competencyId || !planId) {
                 if (loadingEl) {
                     loadingEl.style.display = 'none';
                 }
                 return;
+            }
+
+            if (loadingEl) {
+                loadingEl.style.display = 'block';
+            }
+            if (errorEl) {
+                errorEl.style.display = 'none';
             }
 
             const key = competencyDataKey(competencyId, planId);
@@ -1003,7 +1041,9 @@ define(
                 }
                 // Let the next activation of this pane try again.
                 pane.removeAttribute('data-rules-requested');
-                Notification.exception(error);
+                showLoadError(errorEl, error, function() {
+                    loadRulesTabIfNeeded(pane, strMap);
+                });
             });
         }
 
@@ -1305,6 +1345,12 @@ define(
             /* Set by the server on a prior-learning row only, and only for a viewer who may open
                the record; anyone else's payload has no such key. */
             const hasFiles = ev.hasfiles === true;
+            // Core's description may hold a link: the name takes its words.
+            const rowName = [
+                typeInfo.label,
+                fromExporter(ev.description).trim(),
+                ev.timecreated ? formatTimestamp(ev.timecreated, strMap.dateFormat) : ''
+            ].filter(Boolean).join(', ');
 
             /* The grid, role="button" and its handlers live on this inner element rather than on
                the <li> itself - overriding an <li>'s implicit listitem role would drop it out of
@@ -1316,7 +1362,7 @@ define(
                 html += ' role="button" tabindex="0"';
                 /* A role="button" is named by its aria-label alone, so the marker's own hidden
                    label below would never be read out here. */
-                html += ' aria-label="' + escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(typeInfo.label) +
+                html += ' aria-label="' + escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(rowName) +
                     (hasFiles ? ', ' + escapeHtml(strMap.evidenceHasFiles) : '') + '"';
             }
             html += '>';

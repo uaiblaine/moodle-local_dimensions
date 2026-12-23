@@ -85,19 +85,24 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         if ($frameworkid <= 0) {
             return $options;
         }
-        foreach (competency::get_records(['competencyframeworkid' => $frameworkid], 'path, sortorder') as $record) {
+        $children = [];
+        foreach (competency::get_records(['competencyframeworkid' => $frameworkid], 'sortorder, id') as $record) {
+            $children[(int) $record->get('parentid')][] = $record;
+        }
+        // Depth first, so each competency is listed under its own parent, as the tree draws it.
+        $pending = array_map(static fn(competency $root): array => [$root, 0], array_reverse($children[0] ?? []));
+        while ($pending) {
+            [$record, $depth] = array_pop($pending);
             $id = (int) $record->get('id');
-            $path = (string) $record->get('path');
             if ($id === $excludeid) {
                 continue;
             }
-            if ($excludeid > 0 && strpos($path, '/' . $excludeid . '/') !== false) {
-                continue;
-            }
-            $depth = max(0, count(array_filter(explode('/', trim($path, '/')), 'strlen')) - 1);
             $options[$id] = str_repeat('— ', $depth) . format_string($record->get('shortname'));
             if ($record->get('ruletype')) {
                 $this->ruledparents[$id] = plaintext::format($record->get('shortname'), $record->get_context());
+            }
+            foreach (array_reverse($children[$id] ?? []) as $child) {
+                $pending[] = [$child, $depth + 1];
             }
         }
         return $options;
@@ -234,12 +239,13 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         competency_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         competency_handler::create()->instance_form_definition($mform, $this->get_competencyid());
 
-        // Cascade explainer, naming the two cascading selects and placed right above them.
+        // Cascade explainer, a line with its help right above the cascading selects.
+        $inherit = get_string('enrollmentfilter_inherit', 'local_dimensions');
         $cascadehelp = $mform->createElement(
             'static',
             'local_dimensions_cascadehelp',
-            '',
-            get_string('cascade_help_competency', 'local_dimensions')
+            get_string('cascade_competency', 'local_dimensions'),
+            get_string('cascade_competency_note', 'local_dimensions', $inherit)
         );
         $cascadetarget = 'customfield_' . constants::CFIELD_ENROLLMENTFILTER;
         if ($mform->elementExists($cascadetarget)) {
@@ -247,6 +253,16 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         } else {
             $mform->addElement($cascadehelp);
         }
+        $mform->addHelpButton('local_dimensions_cascadehelp', 'cascade_competency', 'local_dimensions', '', false, (object) [
+            'inherit' => $inherit,
+            'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
+            'all' => get_string('enrollmentfilter_all', 'local_dimensions'),
+            'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
+            'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
+            'showdate' => get_string('showlockeddate', 'local_dimensions'),
+            'displaymode' => get_string('displaymode', 'local_dimensions'),
+            'plan' => get_string('displaymode_plan', 'local_dimensions'),
+        ]);
     }
 
     /**
@@ -375,9 +391,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         competency_handler::create()->instance_form_save_with_image($data, $id <= 0, $competencyid);
 
         \local_dimensions\competency_metadata_cache::invalidate_competency($competencyid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            \local_dimensions\scss_manager::invalidate_cache($competencyid, 'competency');
-        }
+        \local_dimensions\scss_manager::invalidate_cache($competencyid, 'competency');
 
         return ['competencyid' => $competencyid];
     }

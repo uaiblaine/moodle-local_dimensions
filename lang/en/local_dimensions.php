@@ -48,7 +48,6 @@ $string['cachedef_course_customfields'] = 'Course custom field values used by th
 $string['cachedef_fontawesome_iconmap'] = 'Font Awesome icon map for the icon picker';
 $string['cachedef_plan_trail'] = 'Plan competency trail data';
 $string['cachedef_returncontext'] = 'Session context for the course return button (returns to the plan or the competency)';
-$string['cachedef_template_courses'] = 'Valid course IDs per learning plan template';
 $string['cachedef_template_metadata'] = 'Cached learning plan template metadata for card rendering';
 $string['cachedef_template_scss'] = 'Compiled CSS from template SCSS custom fields';
 $string['cardicon'] = 'Locked card icon';
@@ -59,8 +58,37 @@ $string['cardicon_sourcecore'] = 'Core';
 $string['cardicon_sourcefablank'] = 'FA';
 $string['cardicon_sourcefabrand'] = 'FA Brand';
 $string['cardicon_sourcefasolid'] = 'FA Solid';
-$string['cascade_help'] = 'The “{$a->enrol}”, “{$a->redirect}”, “{$a->lockedcard}” and “{$a->showdate}” settings below override the global default for this plan — individual competencies can override them again, and the most specific value wins (competency, then plan, then global). The “{$a->redirect}” setting only applies — and is only shown — when “{$a->displaymode}” is “{$a->tracker}”; in the other mode, “{$a->lockedcard}” and “{$a->showdate}” take this plan’s value for every competency.';
-$string['cascade_help_competency'] = 'The appearance settings below override the plan and the global default for this competency. Leave a setting on “inherit” to use the plan’s value, or the global default when the plan also inherits.';
+$string['cascade'] = 'Where these values come from';
+$string['cascade_competency'] = 'Where these values come from';
+$string['cascade_competency_help'] = 'The settings of this section that offer "{$a->inherit}" have a value for the site, which a plan\'s template can replace and this competency can replace again.
+
+* **{$a->inherit}**: this competency uses the value of the plan\'s template, or the site\'s when the template has none of its own.
+* **Any other option**: this competency uses it, whatever the plan\'s template and the site say.
+
+**When to use each one**
+
+* The competency should behave like the others of the plan: leave "{$a->inherit}".
+* One competency is an exception, such as a single course the learner should reach at once: choose here.
+
+**Example**: the template shows only enrolled courses. With "{$a->enrol}" set here to "{$a->all}", this competency shows every course linked to it, and the plan\'s other competencies do not change.
+
+When a plan\'s "{$a->displaymode}" is "{$a->plan}", "{$a->lockedcard}" and "{$a->showdate}" use the template\'s value and "{$a->redirect}" is not used, so what you choose here for the three has no effect.';
+$string['cascade_competency_note'] = 'The settings below that offer "{$a}" follow the plan, then the site, unless you choose otherwise here.';
+$string['cascade_help'] = 'The settings of this section that offer "{$a->inherit}" have a value for the site, which this template can replace and each competency can replace again.
+
+* **{$a->inherit}**: the plans of this template use the site\'s value.
+* **Any other option**: the plans of this template use it, except in a competency that has a value of its own.
+
+**When to use each one**
+
+* The plans should behave like every other plan of the site: leave "{$a->inherit}".
+* This programme is different, such as one whose courses open later and whose cards should say when: choose here.
+* Only one competency is different: leave this one alone and choose in the competency.
+
+**Example**: the site shows every linked course. With "{$a->enrol}" set here to "{$a->enrolled}", learners with a plan of this template see only the courses they are enrolled in.
+
+"{$a->redirect}" is shown and used only while "{$a->displaymode}" is "{$a->tracker}". In the other mode, "{$a->lockedcard}" and "{$a->showdate}" take the value chosen here for every competency.';
+$string['cascade_note'] = 'The settings below that offer "{$a}" follow the site unless you choose otherwise here.';
 $string['central'] = 'Competency hub';
 $string['central_addcompetency'] = 'Add competency';
 $string['central_bar_showhiddencategories'] = 'Show hidden categories';
@@ -151,13 +179,30 @@ $string['central_frameworks_import_done'] = 'Import complete: {$a->count} compet
 $string['central_frameworks_import_emptyscale'] = 'The CSV has no scale values for the framework, so no scale can be chosen.';
 $string['central_frameworks_import_encoding'] = 'Encoding';
 $string['central_frameworks_import_file'] = 'CSV file';
+$string['central_frameworks_import_idnumbertaken'] = 'The ID number "{$a}" is already used by another structure of the site. Change it in the structure row of the CSV to import a copy.';
+$string['central_frameworks_import_idnumbertakenin'] = 'The ID number "{$a->idnumber}" is already used by a structure in "{$a->place}". Change it in the structure row of the CSV to import a copy.';
 $string['central_frameworks_import_invalidfile'] = 'The file could not be read as CSV. Check the separator and encoding, then try again.';
 $string['central_frameworks_import_noframeworkrow'] = 'The CSV has no structure row (one with the isframework column set).';
+$string['central_frameworks_import_rows'] = 'Nothing was imported. Correct these rows of the file first. {$a}';
+$string['central_frameworks_import_rows_noidnumber'] = 'Rows without an ID number, counted from the header: {$a}.';
+$string['central_frameworks_import_rows_noname'] = 'Competencies without a short name: {$a}.';
+$string['central_frameworks_import_rows_orphans'] = 'Competencies with no way to the structure, because their parent ID number matches no other row or the rows name each other as parents: {$a}.';
+$string['central_frameworks_import_rows_repeated'] = 'ID numbers used by more than one row: {$a}.';
 $string['central_frameworks_import_scalename'] = 'Competency scale: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'The framework needs a site scale that you may not create. Ask someone who manages site scales to create a scale with these items first: {$a}';
 $string['central_frameworks_import_title'] = 'Import structure from CSV';
 $string['central_frameworks_import_updateexisting'] = 'Update the existing structure with the same ID number';
-$string['central_frameworks_import_updateexisting_help'] = 'When a structure with the same ID number already exists in this context, update it in place instead of creating a new one. Competencies are matched by ID number: existing ones are updated, new ones are added, and none are removed. When this is off, a new structure is always created.';
+$string['central_frameworks_import_updateexisting_help'] = 'What happens when a structure with the ID number in the file already exists.
+
+* **Ticked**: the structure with that ID number in this context is updated in place. Its competencies are matched by ID number: existing ones take the values in the file, empty descriptions and rules included, new ones are added and none is removed. A hidden structure stays hidden.
+* **Not ticked**: a new structure is always created, so its ID number must not be in use anywhere on the site.
+
+**When to use each one**
+
+* You exported this structure, edited the file and want the changes back: tick it.
+* You want a second structure based on the first: leave it unticked and change the ID number in the structure row of the file.
+
+**Example**: with it ticked, a file whose structure row says "NURS-2026" updates the structure "NURS-2026" of this category.';
 $string['central_frameworks_importing'] = 'Importing…';
 $string['central_frameworks_items'] = 'Structures';
 $string['central_frameworks_listed'] = 'Structures listed';
@@ -258,6 +303,7 @@ $string['central_plans_filterbycompetencies'] = 'Filter by competencies';
 $string['central_plans_import'] = 'Import templates';
 $string['central_plans_import_applied'] = '{$a->written} written, {$a->skipped} not applied, {$a->failed} failed.';
 $string['central_plans_import_apply'] = 'Apply the selected rows';
+$string['central_plans_import_busy'] = 'Another template import is running. Nothing was written: wait a moment and apply the rows again.';
 $string['central_plans_import_confidence_competencyshortname'] = 'Matched by competency name';
 $string['central_plans_import_confidence_exact'] = 'Matched by ID number';
 $string['central_plans_import_confidence_frameworkshortname'] = 'Matched by structure name';
@@ -266,6 +312,7 @@ $string['central_plans_import_confidence_templateshortname'] = 'Matched by templ
 $string['central_plans_import_delimiter'] = 'CSV separator';
 $string['central_plans_import_detail_othercontext'] = 'It exists in: {$a}';
 $string['central_plans_import_detail_otherframework'] = 'This ID number now exists in: {$a}';
+$string['central_plans_import_detail_row'] = 'See row {$a}.';
 $string['central_plans_import_encoding'] = 'Encoding';
 $string['central_plans_import_file'] = 'CSV file';
 $string['central_plans_import_filegone'] = 'The uploaded file is no longer available. Upload it again.';
@@ -314,6 +361,7 @@ $string['central_plans_import_reason_cfvaluetoolong'] = 'A custom field value is
 $string['central_plans_import_reason_contextmismatch'] = 'A template with this ID number already exists, but in another context.';
 $string['central_plans_import_reason_duedatepast'] = 'The due date is in the past, which Moodle refuses on a new or changed template.';
 $string['central_plans_import_reason_duedateunparseable'] = 'The due date could not be read. Use YYYY-MM-DD, in UTC.';
+$string['central_plans_import_reason_duplicaterow'] = 'An earlier row of this file names the same template, so this one is not applied.';
 $string['central_plans_import_reason_fieldnotprovisioned'] = 'The custom fields this file carries are not set up on this site yet.';
 $string['central_plans_import_reason_fieldnotwritable'] = 'You cannot write some of the custom fields this file carries.';
 $string['central_plans_import_reason_invalidformat'] = 'The description format is not one Moodle accepts.';
@@ -330,11 +378,11 @@ $string['central_plans_import_remedy_adopt'] = 'Update the template that already
 $string['central_plans_import_remedy_clearduedate'] = 'Clear the due date';
 $string['central_plans_import_remedy_createhere'] = 'Create a separate template in this context';
 $string['central_plans_import_remedy_keepduedate'] = 'Keep the stored due date';
-$string['central_plans_import_remedy_none'] = 'Apply as it is';
 $string['central_plans_import_remedy_partial'] = 'Import only the competencies that exist here';
 $string['central_plans_import_remedy_shiftduedate'] = 'Move the due date forward by whole years until it is in the future';
 $string['central_plans_import_remedy_truncate'] = 'Shorten the name to 100 characters';
 $string['central_plans_import_row_blast'] = 'Affects {$a->openplans} open plans and {$a->frozenplans} completed plans · {$a->cohorts} cohorts · {$a->linksadded} competencies added, {$a->linkskept} kept';
+$string['central_plans_import_row_ifupdated'] = 'If you update the existing template:';
 $string['central_plans_import_row_links'] = 'Competencies';
 $string['central_plans_import_row_number'] = 'Row {$a}';
 $string['central_plans_import_row_remap'] = '{$a->column}: "{$a->value}" has no option on this site';
@@ -345,7 +393,19 @@ $string['central_plans_import_title'] = 'Import learning plan templates from CSV
 $string['central_plans_import_truncated'] = '{$a->shown} of {$a->total} rows are shown.';
 $string['central_plans_import_unknownformat'] = 'This file is not a learning plan template file. It needs a "rowtype" column, or the five columns of a Learning Plan Template Manager export.';
 $string['central_plans_import_updateexisting'] = 'Update templates that already exist here';
-$string['central_plans_import_updateexisting_help'] = 'When a template on this site matches a row — by its ID number, or failing that by its name in this context — update it in place instead of leaving it alone. When this is off, matched rows are still listed with their differences and you can apply them one by one. Nothing is ever removed: competencies already on a template that the file does not mention are kept.';
+$string['central_plans_import_updateexisting_help'] = 'What happens when a template of this context matches a row of the file: by its ID number, or by its name when the row has no ID number.
+
+* **Ticked**: the row is selected in the preview, and applying it updates the template in place. Competencies the file does not mention stay on the template.
+* **Not ticked**: the row is listed with its differences and is not selected. You can still tick it in the preview.
+
+**When to use each one**
+
+* You exported the templates, edited the file and want the changes back: tick it.
+* You are bringing new templates and want the existing ones left alone: leave it unticked.
+
+**Example**: with it ticked, a row "TPL-IND" with a new name renames the template "TPL-IND" and its open plans.
+
+Nothing is written before you apply the preview.';
 $string['central_plans_import_verdict_blocked'] = 'Blocked';
 $string['central_plans_import_verdict_conflict'] = 'Conflict';
 $string['central_plans_import_verdict_create'] = 'Create';
@@ -490,9 +550,20 @@ $string['course_load_retry'] = 'Retry';
 $string['course_loading'] = 'Loading…';
 $string['custombgcolor'] = 'Background colour';
 $string['custombgimage'] = 'Background image';
-$string['custombgimage_help'] = 'Upload an image to be displayed as the background of the hero header. Recommended formats: JPG or PNG. The image will be resized to fit the header area.';
+$string['custombgimage_help'] = 'The picture behind the title at the top of the page: the plan overview for a template, the Competency tracker for a competency.
+
+* One image, up to 10 MB: JPG, PNG or another web format.
+* It fills the header, so its edges are cropped on some screens.
+* Without a picture, the header uses the background colour.
+
+**Example**: a landscape photo 1600 pixels wide, with nothing important near the edges.';
 $string['customcard'] = 'Card image';
-$string['customcard_help'] = 'Upload an image to be displayed on the card. Recommended formats: JPG or PNG.';
+$string['customcard_help'] = 'The picture on the card of the plan or the competency, where cards are listed, such as in the Dimensions block.
+
+* One image, up to 10 MB: JPG, PNG or another web format.
+* It fills its area of the card, so its edges may be cropped.
+
+**Example**: a landscape photo 800 pixels wide, with its subject in the middle.';
 $string['customfields'] = 'Competency custom fields';
 $string['customscss'] = 'Custom SCSS';
 $string['customscss_invalid'] = 'Invalid SCSS syntax: {$a}';
@@ -548,7 +619,8 @@ $string['entityname_user_evidence'] = 'Evidence of prior learning';
 $string['entityname_usercohort'] = 'Plan owner cohort';
 $string['entityname_usercohort_rated'] = 'Rated user cohort';
 $string['entityname_usercompetency_course'] = 'Competency rating in course';
-$string['error_loading_summary'] = 'Error loading competency summary.';
+$string['error_loading_rules'] = 'The rule could not be loaded.';
+$string['error_loading_summary'] = 'The competency could not be loaded.';
 $string['errornetwork'] = 'Connection lost. Please check your network and try again.';
 $string['eventcohortroleadded'] = 'Cohort role rule added';
 $string['eventcohortroleremoved'] = 'Cohort role rule removed';
@@ -598,7 +670,7 @@ $string['evidenceaction_log'] = 'Log';
 $string['evidenceaction_override'] = 'Override the rating';
 $string['fav_ghost'] = '{$a} more to explore';
 $string['fav_ghost_note'] = 'Not favourited yet - activate to see the rest of your plan';
-$string['fav_star'] = 'Favourite';
+$string['fav_star'] = 'Favourite: {$a}';
 $string['fieldcategory_feel'] = 'Feel';
 $string['fieldcategory_look'] = 'Look';
 $string['filter_all'] = 'All';

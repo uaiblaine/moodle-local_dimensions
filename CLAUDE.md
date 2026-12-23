@@ -174,8 +174,20 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   adding a callback needs a `version.php` bump.
 - **A completed plan reads `{competency_usercompplan}`** (the archive) scoped to the plan, under
   a separate cache key (`_c`); `invalidate_plan()` and `invalidate_user()` delete both.
+- **Unlisted courses on the learner pages** (owner, 2026-12-23): a course `local_unlistedcourses` keeps out of
+  listings is still named on the plan page and the tracker when a competency links it. That plugin is a listing rule,
+  not a permission; `helper::readable_competency_courses()` asks core alone, and `optional_unlistedcourses_test` fails
+  on a third file that names the plugin.
+- **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
+  `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
+- **A list reads per page, not per row**: a renderable or service that loops rows takes its lookups from a batch
+  (`chip_filters::get_competencies_values()`, `plan_trail_cache::get_many()`, `competency_metadata_cache::get_many()`,
+  `picture_manager::get_image_urls()`, `helper::preload_contexts()`); `competency::get_context()` and `get_scale()`
+  read the database on every call. Pinned by tests that compare `perf_get_reads()` of a small and a larger set.
+- **"Proficient" in the two report sources that inherit core's usercompetency entity** stays as core has it.
 - **Caches**: a new query over cached metadata gets its invalidation in `observer.php`, not a
-  TTL. Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
+  TTL (a definition change of a custom field included: the caches keep option labels). What core's own services
+  change without an event is not cached (`template_course_cache` stores nothing). Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
   happens in another user's request); a new definition needs a `cachedef_<name>` string whose
   words match its mode and a `version.php` bump.
 - **Audit events** need no registration; `objecttable` over a core table requires `objectid`
@@ -269,7 +281,16 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `can_access_course()`, which a guest method without a password answers.
 - **Core resets a parent's rule** on every create and move: a new door to either asks through
   `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
-- Creating plans from a template goes under `sync_template_cohort::lock_plans()`.
+- Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
+  site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
+- **An import row that waits for a decision shows what each update would change**: the differences are in the
+  fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
+  decision it waits for (`template_import_analyser::decisions()`), never the first alone.
+- **A string `renderCompetencySummary()` asks for is brought by `view-plan.php`**: core keeps a failed fetch for the life
+  of the page, and Retry would fail for ever.
+- **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
+- **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
+  a count when a use reaches the scale, never raise one.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - **No `:has()` over the `class` or `style` attribute** in a shipped sheet: plugin CSS is on every

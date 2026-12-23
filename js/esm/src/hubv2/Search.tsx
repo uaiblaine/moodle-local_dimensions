@@ -23,7 +23,7 @@
  */
 
 import {useEffect, useId, useRef, useState} from 'react';
-import type {KeyboardEvent, ReactNode} from 'react';
+import type {FocusEvent, KeyboardEvent, ReactNode} from 'react';
 import {notifyError} from './amd';
 import {track} from './pending';
 import {search} from './repository';
@@ -52,23 +52,27 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
     const [open, setOpen] = useState(false);
     const listid = useId();
     const fieldid = useId();
+    const box = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const asked = useRef(0);
+    // Escape closed the results: an answer still on its way keeps them closed until the next text or visit.
+    const dismissed = useRef(false);
 
     useEffect(() => {
         const text = query.trim();
+        // Every change of the text retires the answer still on its way, a cleared text included.
+        const ask = ++asked.current;
         if (text.length < MIN_QUERY) {
             setHits(null);
             return undefined;
         }
         const timer = window.setTimeout(() => {
-            const ask = ++asked.current;
             track('search', search(frameworkid, text))
                 .then((answer) => {
-                    // A later search has started: this answer is for a text no longer in the field.
                     if (ask === asked.current) {
                         setHits(answer);
-                        setOpen(true);
+                        // A reader who left meanwhile finds the results on coming back to the field.
+                        setOpen(!dismissed.current && (box.current?.contains(document.activeElement) ?? false));
                     }
                     return null;
                 })
@@ -76,6 +80,41 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
         }, DEBOUNCE_MS);
         return () => window.clearTimeout(timer);
     }, [query, frameworkid]);
+
+    // A press outside the search closes the results.
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+        /**
+         * Close on a press outside.
+         *
+         * @param {object} event The pointer event.
+         * @returns {void}
+         */
+        const onPointer = (event: PointerEvent): void => {
+            if (!box.current?.contains(event.target as Node | null)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('pointerdown', onPointer, true);
+        return () => document.removeEventListener('pointerdown', onPointer, true);
+    }, [open]);
+
+    /**
+     * Close the results when the focus goes to a control outside the search.
+     *
+     * Not when it goes to nothing: Safari gives a pressed button no focus, so a press on a result would close
+     * the list before it lands.
+     *
+     * @param {object} event The focus event.
+     * @returns {void}
+     */
+    const onBlur = (event: FocusEvent): void => {
+        if (event.relatedTarget && !box.current?.contains(event.relatedTarget)) {
+            setOpen(false);
+        }
+    };
 
     /**
      * Arrow down moves into the hits; Escape closes them.
@@ -85,6 +124,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
      */
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
+            dismissed.current = true;
             setOpen(false);
         } else if (event.key === 'ArrowDown' && open && list.current) {
             event.preventDefault();
@@ -106,14 +146,16 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
             const next = event.key === 'ArrowDown' ? Math.min(index + 1, buttons.length - 1) : index - 1;
             (next < 0 ? document.getElementById(fieldid) : buttons[next])?.focus();
         } else if (event.key === 'Escape') {
-            setOpen(false);
+            // The field opens the results when it takes the focus, so they are closed after it.
             document.getElementById(fieldid)?.focus();
+            dismissed.current = true;
+            setOpen(false);
         }
     };
 
     const shown = open && hits !== null;
     return (
-        <div className="local-dimensions-hubv2-search">
+        <div ref={box} className="local-dimensions-hubv2-search" onBlur={onBlur}>
             <label className="visually-hidden" htmlFor={fieldid}>{labels.hubv2_search}</label>
             <input
                 id={fieldid}
@@ -124,8 +166,14 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
                 autoComplete="off"
                 aria-expanded={shown}
                 aria-controls={listid}
-                onChange={(event) => setQuery(event.target.value)}
-                onFocus={() => setOpen(hits !== null)}
+                onChange={(event) => {
+                    dismissed.current = false;
+                    setQuery(event.target.value);
+                }}
+                onFocus={() => {
+                    dismissed.current = false;
+                    setOpen(hits !== null);
+                }}
                 onKeyDown={onKeyDown}
             />
             <div className="visually-hidden" aria-live="polite">

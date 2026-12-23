@@ -6,6 +6,98 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the last items of the December audit
+
+Version `2026100556`.
+
+Learner pages:
+
+- A competency's detail, or its Rules tab, that fails to load says so in its place with a *Retry* button, in the list
+  and in the card's dialogue. The error dialogue is gone, and the Rules tab is no longer left empty. The page brings
+  every string of the detail, so a string that could not be fetched no longer makes each new try fail.
+- Each favourites star is named by its competency, and each evidence row by its description and date: a screen reader
+  could not tell one from another.
+
+Competency hub:
+
+- The workspace's search results close on a press outside the search and when the focus leaves it; an answer that
+  arrives after the text was cleared, after Escape or after the reader left, no longer opens them. Escape inside the
+  results closes them.
+- The structure chosen in the *Structures* list is said to a screen reader, not only drawn.
+- Template import: a row offered *Update the template that already uses this name*, or a name to shorten, shows what it
+  would change on the template and the plans it reaches, and is refused when that template changed after the preview.
+- Template import: the later of two rows of one file that name the same template (one ID number, one template of the
+  site, or one name when a row has no ID number) is refused, and says which row it repeats. It used to create the
+  template twice, or to undo what the first row wrote.
+- Template import: a row that waits for several decisions (a long name, a name or ID number in use, a past due date,
+  missing competencies) shows them all and takes one answer for each; it used to show the first and fail on the next.
+  A row that failed says why.
+- Template import: a name longer than 100 characters is looked up as it is stored, so importing the file again updates
+  the template instead of adding a copy. An update whose only missing competency is not on the site is applied when the
+  template has the others, and a separate template gets every competency of its row.
+- Template import: one import is applied at a time on the site. Two people applying the same file no longer create each
+  template twice; the second waits up to ten seconds, then is told to try again.
+- The template and competency forms say in one line which settings are inherited, with a help that explains each choice.
+  The help of the two pictures and of *Update templates that already exist here* follows the same shape.
+
+No database changes. New strings: `cascade`, `cascade_note`, `cascade_competency`, `cascade_competency_help`,
+`cascade_competency_note`, `central_plans_import_busy`, `central_plans_import_detail_row`,
+`central_plans_import_reason_duplicaterow`, `central_plans_import_row_ifupdated`, `error_loading_rules`;
+`cascade_help_competency` and `central_plans_import_remedy_none` are gone. `local_dimensions_apply_import_templates`
+takes `remedies`, a list, in the place of `remedy`, and `fav_star` takes the competency's name. New tests: `every_door_test` (every page,
+service, form, tab and task found in the tree has its gate stated), `scale_ratchet_test` (the Design System's scales:
+today's exceptions are listed and can only go down) and `Search.test.tsx`. New gates: `mutations/audit_2026_12_c.conf`;
+the 54 gates that matched nothing any more, and one that matched in part, are anchored on the code that does their job now.
+
+### Fixed: what a page reads per row, and the low findings of the December audit
+
+Version `2026100555`.
+
+Cost:
+
+- The plan overview reads the frameworks, scales, tags and chip values of all its rows at once: a plan of 8 rated
+  competencies costs what a plan of 2 does (it was about ten statements more per competency, on every view).
+- New `plan_trail_cache::get_many()`: the trails of several plans of a user in at most three statements.
+- The card images of a cold metadata cache, of competencies and of templates, are listed together.
+- The hub's count of learning plans per competency adds up counts per template instead of building a row per plan and
+  competency; whoever is only told "used" or "not used" gets a check for existence.
+- The tree, a competency's course links and the course picker ask in the statement which courses the manager manages,
+  instead of loading every course they manage and sending the ids back.
+- The lists of a template's cohorts and participants, the hub's template and structure lists and the number of
+  templates in the tree read their counts and contexts together. The user picker reads the user table once per search.
+- A locked course card no longer has its progress worked out, and queueing enrolment actions holds the site's lock only
+  while it queues.
+
+Competency hub:
+
+- A course counts as managed only for somebody who can still enter it: a teacher whose enrolment is suspended or over
+  no longer sees it in the tree's numbers, the links or the picker. A background enrolment action asks the same
+  again once it holds its lock.
+- An enrolment action whose attempts are used up no longer leaves the course on "Processing": it can be asked again.
+- Structure import: a taken ID number is an error on the file, which says where only to who may know; a competency
+  whose parent is not in the file, a row without a short name or an ID number and an ID number two rows have are
+  refused in one message that names the rows, instead of dropped; an update leaves a hidden structure hidden, and
+  empties the description or the rule the file has emptied.
+- Duplicating a template leaves its ID number with the original, so a CSV update still finds one template.
+- Template import: a row asked for twice is written once, and an unlisted category is not named.
+- A drag whose move fails puts the competency back; the parent list of the competency form is in tree order; attaching
+  a cohort that was attached already is not logged again.
+- The category entry asks for the login before it looks the category up.
+
+Learner pages:
+
+- The *Return to plan* button follows the links at once: the list of courses is no longer stored for an hour.
+- Custom CSS edited while *Enable custom SCSS* is off shows when it is switched on again, and renaming an option of a
+  custom field reaches the cards and filters at once; deleting the SCSS field takes its CSS off the pages.
+- The children of an "all children" rule come in the structure's order.
+
+Reports: a completed plan's competencies carry the order core archived.
+
+No database changes. The `template_courses` cache and its string are gone, with `template_course_cache`'s two purge
+methods and `helper::manageable_course_ids()`. New strings: `central_frameworks_import_idnumbertaken`,
+`central_frameworks_import_idnumbertakenin`, `central_frameworks_import_rows` and its four sentences. New gates:
+`mutations/audit_2026_12_b.conf`; thirteen older gates re-anchored.
+
 ### Fixed: data that misled or was lost, and the keyboard focus on the learner pages
 
 Version `2026100554`.

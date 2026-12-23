@@ -1,1 +1,1 @@
-s/'shortname' => format_string\(\$course->shortname, true, \['context' => \$coursecontext, 'escape' => false\]\),/'shortname' => format_string(\$course->shortname, true, ['context' => \$coursecontext]),/;
+s/plaintext::format\(\$course->shortname, \$coursecontext\)/format_string(\$course->shortname, true, ['context' => \$coursecontext])/;

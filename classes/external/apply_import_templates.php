@@ -66,7 +66,12 @@ class apply_import_templates extends external_api {
                     'itemkey' => new external_value(PARAM_ALPHANUM, 'The projected item key'),
                     'verdict' => new external_value(PARAM_ALPHA, 'The verdict the operator was shown'),
                     'fingerprint' => new external_value(PARAM_ALPHANUM, 'The projection fingerprint they decided on'),
-                    'remedy' => new external_value(PARAM_ALPHA, 'The chosen remedy', VALUE_DEFAULT, 'none'),
+                    'remedies' => new external_multiple_structure(
+                        new external_value(PARAM_ALPHA, 'A chosen remedy'),
+                        'The choice made for each decision the row waits for',
+                        VALUE_DEFAULT,
+                        []
+                    ),
                     'links' => new external_multiple_structure(
                         new external_value(PARAM_ALPHANUM, 'A ticked competency link item key'),
                         'The competency links to write',
@@ -158,7 +163,7 @@ class apply_import_templates extends external_api {
                 'message' => $result['message'],
                 'html' => $item === null ? '' : $output->render_from_template(
                     'local_dimensions/central/plans_import_row',
-                    template_import_preview::export_row($item, $result['outcome'])
+                    template_import_preview::export_row($item, $result['outcome'], $result['message'])
                 ),
             ];
         }

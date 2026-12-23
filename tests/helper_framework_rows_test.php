@@ -94,4 +94,78 @@ final class helper_framework_rows_test extends \advanced_testcase {
         $this->assertContains((int) $visible->get('id'), $idsall);
         $this->assertContains((int) $hidden->get('id'), $idsall);
     }
+
+    /**
+     * The tree's number of templates costs the same for two and for eight categories, and the list of structures
+     * one read more per category; only a manager's row says whether it may be deleted.
+     *
+     * @return void
+     */
+    public function test_the_reads_do_not_grow_with_the_categories(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework();
+        $sets = [];
+        foreach (['few' => 2, 'many' => 8] as $label => $size) {
+            $parent = $dg->create_category();
+            $competency = $ccg->create_competency(['competencyframeworkid' => $framework->get('id')]);
+            for ($i = 0; $i < $size; $i++) {
+                $contextid = \context_coursecat::instance($dg->create_category(['parent' => $parent->id])->id)->id;
+                $listed = $ccg->create_framework(['contextid' => $contextid]);
+                for ($child = 0; $child < $i; $child++) {
+                    $ccg->create_competency(['competencyframeworkid' => $listed->get('id')]);
+                }
+                $template = $ccg->create_template(['contextid' => $contextid]);
+                $ccg->create_template_competency([
+                    'templateid' => $template->get('id'),
+                    'competencyid' => $competency->get('id'),
+                ]);
+            }
+            $sets[$label] = [\context_coursecat::instance($parent->id), $competency, $size];
+        }
+        // Reads structures and templates everywhere, and manages none.
+        $reader = $dg->create_user();
+        $roleid = $dg->create_role();
+        foreach (['competencyview', 'templateview'] as $capability) {
+            assign_capability('moodle/competency:' . $capability, CAP_ALLOW, $roleid, \context_system::instance()->id);
+        }
+        role_assign($roleid, $reader->id, \context_system::instance()->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($reader);
+
+        $lists = [
+            'structures' => static fn($context) => helper::framework_rows($context, false, 'children'),
+            'tree' => static fn($context, $competency) => helper::structure_nodes(
+                [$competency],
+                $framework,
+                $framework->get_context()
+            ),
+        ];
+        $reads = [];
+        foreach ($sets as $label => [$context, $competency, $size]) {
+            foreach ($lists as $list => $read) {
+                $read($context, $competency);
+                \context_helper::reset_caches();
+                $context = \context_coursecat::instance($context->instanceid);
+                $framework->get_context();
+                $before = $DB->perf_get_reads();
+                $rows = $read($context, $competency);
+                $reads[$list][$label] = $DB->perf_get_reads() - $before;
+                if ($list === 'structures') {
+                    $counts = array_column($rows, 'competencycount');
+                    sort($counts);
+                    $this->assertSame(range(0, $size - 1), $counts);
+                    $this->assertSame([false], array_values(array_unique(array_column($rows, 'deletable'))));
+                } else {
+                    $this->assertSame($size, $rows[0]['templatecount']);
+                }
+            }
+        }
+        $this->assertSame($reads['tree']['few'], $reads['tree']['many'], 'Tree: ' . json_encode($reads));
+        // Each name is formatted in its own category, whose filter settings core reads one category at a time.
+        $this->assertSame(6, $reads['structures']['many'] - $reads['structures']['few'], 'Structures: ' . json_encode($reads));
+    }
 }

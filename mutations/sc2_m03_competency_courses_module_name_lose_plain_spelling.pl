@@ -1,1 +1,1 @@
-s/'name' => \$cm->get_formatted_name\(\['escape' => false\]\),/'name' => \$cm->get_formatted_name(),/;
+s/plaintext::from_formatted\(\$cm->get_formatted_name\(\['escape' => false\]\)\)/\$cm->get_formatted_name()/;

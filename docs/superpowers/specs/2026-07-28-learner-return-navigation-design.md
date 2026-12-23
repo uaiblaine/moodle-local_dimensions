@@ -272,8 +272,8 @@ hitting `singlecourseredirect` are still dropped into the course with nothing, b
 the redirect is evaluated against the viewer while the write is gated on the owner.
 `view-plan.php`'s course set ignores `c.visible` and enrolment while the tracker's
 applies both, so a hidden course in the template gets a plan button and never a
-competency one. `template_course_cache` still carries a one-hour TTL with
-delete-only invalidation. The pill's cache write is not suppressed by `related`,
+competency one. `template_course_cache` carried a one-hour TTL with
+delete-only invalidation until 2026100555, and stores nothing since. The pill's cache write is not suppressed by `related`,
 only its own button is: opening the new tab still stamps the tracker's URL onto
 every course of the related competency, gated only on the feature switch and plan
 ownership. `returncontext` is a session cache, not a tab-scoped one, so a tracker

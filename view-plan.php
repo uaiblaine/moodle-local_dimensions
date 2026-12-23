@@ -56,8 +56,7 @@ $pagetitle = format_string($plan->get('name'));
 $PAGE->set_title($pagetitle);
 $PAGE->set_heading('');
 
-// Store this page as the return URL for the plan's courses (one cache entry per template;
-// a plan without a template is queried directly).
+// Store this page as the return URL for the courses linked to the plan's competencies now.
 // Own-plan only: a manager/teacher reviewing someone else's plan must not get
 // their session's return buttons repointed at that plan on every template course.
 if (
@@ -162,6 +161,24 @@ $PAGE->requires->string_for_js('rules_filter_label', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_filter_all', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_filter_required', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_sr_alert', 'local_dimensions');
+
+/* The rest of what a competency's detail asks for (accordion.js, renderCompetencySummary()). All of it comes with the
+   page: core keeps a string it failed to fetch as failed for the life of the page, and Retry could never succeed. */
+$PAGE->requires->strings_for_js([
+    'access_content', 'activities_count', 'activities_count_one', 'aria_completion_percentage', 'available_at',
+    'course_card_progress', 'course_completed', 'course_load_retry', 'error_loading_rules', 'evidence_author',
+    'evidence_date', 'evidence_details', 'evidence_grade', 'evidence_journey', 'evidence_link', 'evidence_note',
+    'evidence_open_link', 'evidence_position', 'evidence_rule_completed', 'evidence_rule_reviewsent',
+    'evidence_rule_sendreview', 'evidence_rule_stale', 'evidence_rule_viewrule', 'evidence_type_rule',
+    'evidence_view_details', 'go_to_activity', 'item_not_completed', 'learn_more', 'locked', 'outcome_complete',
+    'outcome_recommend', 'proficiency', 'proficient', 'progress_tab', 'related_content', 'rules_sr_inprogress',
+    'rules_sr_proficient', 'rules_sr_progress', 'rules_sr_progress_items', 'rules_sr_todo', 'scale_about',
+    'show_less', 'show_more', 'status_notyetproficient', 'status_notyetrated', 'taxonomy_def_behaviour',
+    'taxonomy_def_competency', 'taxonomy_def_concept', 'taxonomy_def_domain', 'taxonomy_def_indicator',
+    'taxonomy_def_level', 'taxonomy_def_outcome', 'taxonomy_def_practice', 'taxonomy_def_proficiency',
+    'taxonomy_def_skill', 'taxonomy_def_value', 'view_detailed_progress',
+], 'local_dimensions');
+$PAGE->requires->string_for_js('strftimedatefullshort', 'core_langconfig');
 
 $PAGE->requires->js_call_amd('local_dimensions/accordion', 'init', [$accordionsettings]);
 
