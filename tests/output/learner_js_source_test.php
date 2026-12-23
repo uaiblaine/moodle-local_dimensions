@@ -583,4 +583,175 @@ final class learner_js_source_test extends \basic_testcase {
             $this->assertStringNotContainsString('video', $selector);
         }
     }
+
+    /**
+     * An activity row says its type and its state in the link's content, with no aria-label hiding them.
+     *
+     * An aria-label replaces everything inside the link, so the completion badge went unsaid with it.
+     *
+     * @return void
+     */
+    public function test_an_activity_row_says_its_type_and_state(): void {
+        $source = $this->code($this->js_source('accordion'));
+        $row = $this->function_body($source, 'renderActivityRow');
+
+        $this->assertStringNotContainsString('aria-label', $row);
+        $this->assert_in_order($row, [
+            'fa fa-lock', 'state = strMap.locked;',
+            'local-dimensions-act-done', 'state = strMap.courseCompleted;',
+            'local-dimensions-act-todo', 'state = strMap.notCompleted;',
+            "marker += '<span class=\"visually-hidden\">' + escapeHtml(state) + '</span>';",
+        ]);
+        $this->assertStringContainsString("'<span class=\"visually-hidden\">' + escapeHtml(activity.modtype) + ':</span>'", $row);
+
+        $slots = $this->string_slots($source);
+        $this->assertSame('locked', $slots['locked']);
+        $this->assertSame('course_completed', $slots['courseCompleted']);
+        $this->assertSame('item_not_completed', $slots['notCompleted']);
+    }
+
+    /**
+     * A section's state is put into words, in the template's order of icons, and ends its link's name.
+     *
+     * @return void
+     */
+    public function test_a_section_says_its_state(): void {
+        $source = $this->code($this->js_source('competency_view'));
+
+        $this->assert_in_order($this->function_body($source, 'sectionStateKey'), [
+            'if (section.locked) {', "return 'locked';",
+            'if (section.is_completed) {', "return 'course_completed';",
+            'if (section.is_started) {', "return 'aria_completion_percentage';",
+            "return section.has_activities ? 'item_not_completed' : 'no_completion_tracking';",
+        ]);
+        $this->assert_in_order($source, [
+            'add(sectionStateKey(section), section.percentage || 0, function(text) {',
+            'section.statelabel = text;',
+            "section.viewlabel = (section.locked ? section.name : text) + ', ' + section.statelabel;",
+        ]);
+    }
+
+    /**
+     * The focus helper picks an element that can hold the focus, and says when the focus was lost.
+     *
+     * @return void
+     */
+    public function test_the_focus_helper_never_leaves_the_focus_on_the_body(): void {
+        $source = $this->code($this->js_source('learner_cues'));
+
+        $this->assertStringContainsString(
+            'candidates.find((candidate) => candidate && drawn(candidate) && !candidate.disabled);',
+            $source
+        );
+        $this->assertStringContainsString(
+            'return !active || active === document.body || active.disabled === true || !drawn(active);',
+            $source
+        );
+        $this->assert_in_order($source, ["target.setAttribute('tabindex', '-1');", 'target.focus();']);
+    }
+
+    /**
+     * Every control of the plan page that goes with its own press hands the focus on.
+     *
+     * Changes that must make it fail: drop one of the calls, or make it before the control has gone.
+     *
+     * @return void
+     */
+    public function test_the_plan_page_hands_the_focus_on(): void {
+        $source = $this->code($this->js_source('accordion'));
+
+        // The star of a row the favourites filter hides, and the line's star that hides itself.
+        $this->assertMatchesRegularExpression(
+            "/applyFilter\(\);\s*if \(item && item\.classList\.contains\('local-dimensions-hidden'\)\) \{"
+                . "\s*focusAfterUnstar\(item\);/",
+            $source
+        );
+        $this->assertMatchesRegularExpression('/star\.click\(\);\s*Cues\.focusFirst\(\.\.\.lineTargets\(\)\);/', $source);
+        $this->assert_in_order($this->function_body($source, 'focusAfterUnstar'), [
+            'items.slice(at + 1).concat(items.slice(0, at).reverse()).find(',
+            "Cues.focusFirst(row && row.querySelector('[data-fav-star]'), ...lineTargets());",
+        ]);
+
+        // The evidence dialogue waits for the new body.
+        $this->assert_in_order($source, [
+            "modal.setBody(Templates.render('local_dimensions/evidence_detail_modal', context));",
+            'speakEvidenceStep(modal, step, context.pagerlabel);',
+            'modal.getBodyPromise().then(function() {',
+            'if (Cues.focusWasLost()) {',
+            'Cues.focusFirst(...(step > 0 ? buttons.reverse() : buttons));',
+            'Cues.dialogueStatus(root).textContent = position;',
+        ]);
+        // The competency dialogue: the same button of the new pager, or the other at either end.
+        $this->assert_in_order($source, [
+            'showCompetencyInModal(modal, target, planId, true);',
+            'Cues.focusFirst(stepButton(offset), stepButton(-offset));',
+        ]);
+        // The review request: the sentence that took the button's place, or the button after a failure.
+        $this->assertMatchesRegularExpression(
+            '/button\.replaceWith\(sent\);\s*if \(held\) \{\s*Cues\.focusFirst\(sent\);/',
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            '/button\.disabled = false;\s*if \(held\) \{\s*Cues\.focusFirst\(button\);\s*\}\s*Notification\.exception\(e\);/',
+            $source
+        );
+    }
+
+    /**
+     * A tracker card's retry gives the focus to the card, and only then loads it again.
+     *
+     * @return void
+     */
+    public function test_a_tracker_cards_retry_keeps_the_focus_on_the_card(): void {
+        $this->assertMatchesRegularExpression(
+            "/Cues\.focusFirst\(container\.closest\('\.local-dimensions-course-card-wrapper'\)\[0\]\);\s*retryFn\(\);/",
+            $this->code($this->js_source('competency_view'))
+        );
+    }
+
+    /**
+     * A dialogue's pager speaks from outside the body it replaces.
+     *
+     * @return void
+     */
+    public function test_a_dialogues_position_is_spoken_outside_its_body(): void {
+        $cues = $this->code($this->js_source('learner_cues'));
+        $this->assertStringContainsString("setAttribute('role', 'status')", $cues);
+
+        $accordion = $this->code($this->js_source('accordion'));
+        $this->assertStringContainsString('Cues.dialogueStatus(root[0]);', $accordion);
+        $this->assertStringContainsString('if (stepped && position.isConnected) {', $accordion);
+
+        global $CFG;
+        $evidence = (string) file_get_contents($CFG->dirroot . '/local/dimensions/templates/evidence_detail_modal.mustache');
+        $this->assertStringNotContainsString('aria-live', $evidence);
+    }
+
+    /**
+     * The filters' count is spoken after the reader's change, never for what the page does while loading.
+     *
+     * @return void
+     */
+    public function test_only_the_readers_filters_speak_their_count(): void {
+        $accordion = $this->code($this->js_source('accordion'));
+        $this->assertStringContainsString('let countSpeaks = false;', $accordion);
+        $this->assertMatchesRegularExpression('/if \(countSpeaks\) \{\s*Cues\.announceCount\(COUNT_STRINGS,/', $accordion);
+        $this->assertMatchesRegularExpression('/openRequested\(planId\);\s*countSpeaks = true;/', $accordion);
+
+        $tracker = $this->code($this->js_source('competency_view'));
+        $this->assertMatchesRegularExpression(
+            '/if \(quiet !== true\) \{\s*Cues\.announceCount\(COUNT_STRINGS, visible > 0 \? visible : null\);/',
+            $tracker
+        );
+        $this->assertSame(2, substr_count($tracker, 'applyCardFilters(true);'));
+        // A timer hands its callback arguments of its own in some browsers, so it never names the function itself.
+        $this->assertStringNotContainsString('setTimeout(applyCardFilters', $tracker);
+
+        $this->assert_in_order($this->code($this->js_source('learner_cues')), [
+            'window.clearTimeout(waiting.timer);',
+            "count === null ? ''",
+            'if (line && waiting.timer === timer) {',
+            'line.textContent = text;',
+        ]);
+    }
 }

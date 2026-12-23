@@ -27,12 +27,15 @@ namespace local_dimensions\external;
 use context_coursecat;
 use core_competency\api;
 use core_external\external_api;
+use local_dimensions\helper;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
 
 /**
  * Hidden templates stay with those who manage them, and names go out plain for double stashes.
  */
 #[CoversClass(\local_dimensions\external\competency_usage::class)]
+#[CoversMethod(\local_dimensions\helper::class, 'structure_nodes')]
 final class competency_usage_visibility_test extends \advanced_testcase {
     /** @var string Web service under test. */
     private const WSNAME = 'local_dimensions_competency_usage';
@@ -110,12 +113,21 @@ final class competency_usage_visibility_test extends \advanced_testcase {
         $this->setUser($viewer);
         $templates = $this->call_usage($competencyid)['templates'];
         $this->assertSame(['Open plan'], array_column($templates, 'name'));
+        // The number on the tree's row says as much as the list it opens.
+        $count = fn(): int => helper::structure_nodes([$competency], $framework, $categorycontext)[0]['templatecount'];
+        $this->assertSame(1, $count());
 
         $this->setUser($manager);
         $templates = $this->call_usage($competencyid)['templates'];
         $visibility = array_combine(array_column($templates, 'name'), array_column($templates, 'visible'));
         ksort($visibility);
         $this->assertSame(['Hidden plan' => false, 'Open plan' => true], $visibility);
+        $this->assertSame(2, $count());
+
+        // Reading competencies is not reading plans.
+        $this->setUser($this->create_category_user($categorycontext, ['competencyview']));
+        $this->assertSame([], $this->call_usage($competencyid)['templates']);
+        $this->assertSame(0, $count());
     }
 
     /**

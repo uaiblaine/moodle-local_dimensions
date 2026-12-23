@@ -19,7 +19,10 @@ declare(strict_types=1);
 namespace local_dimensions\reportbuilder\datasource;
 
 use core_competency\api;
+use core_competency\competency_framework;
 use core_competency\plan;
+use core_competency\user_competency_plan;
+use core_reportbuilder\local\filters\boolean_select;
 use core_reportbuilder\tests\core_reportbuilder_testcase;
 use local_dimensions\reportbuilder\local\helpers\rating;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -131,9 +134,51 @@ final class learning_plan_competencies_test extends core_reportbuilder_testcase 
 
         $this->assertEquals([
             ['Active plan', 'Alpha', 'Yes', 'Yes', 'B', 'B'],
-            ['Active plan', 'Beta', 'Yes', '', '', ''],
+            ['Active plan', 'Beta', 'Yes', 'No', '', ''],
             ['Done plan', 'Gamma', 'No', 'Yes', 'D', 'A'],
         ], array_map('array_values', $this->get_custom_report_content($reportid)));
+    }
+
+    /**
+     * "Proficient" reads a competency nobody rated as not proficient, on an open and on a completed plan.
+     *
+     * Beta is unrated on "Active plan"; Delta is unrated in the archive of "Done plan". The learning plans
+     * report counts both the same way.
+     *
+     * @return void
+     */
+    public function test_proficient_filter_counts_the_unrated_as_not_proficient(): void {
+        $this->resetAfterTest();
+        $reportid = $this->create_fixture();
+        /** @var \core_competency_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $done = plan::get_record(['name' => 'Done plan'], MUST_EXIST);
+        $delta = $generator->create_competency([
+            'competencyframeworkid' => competency_framework::get_record(['shortname' => 'Framework'], MUST_EXIST)->get('id'),
+            'shortname' => 'Delta',
+        ]);
+        $generator->create_user_competency_plan([
+            'userid' => $done->get('userid'),
+            'competencyid' => $delta->get('id'),
+            'planid' => $done->get('id'),
+            'grade' => null,
+            'proficiency' => null,
+        ]);
+        // The precondition: nobody rated Delta, so the archive holds no answer at all.
+        $archived = user_competency_plan::get_record(['competencyid' => $delta->get('id')], MUST_EXIST);
+        $this->assertNull($archived->get('proficiency'));
+
+        $filter = 'plan_competency:proficient';
+        $this->getDataGenerator()->get_plugin_generator('core_reportbuilder')
+            ->create_filter(['reportid' => $reportid, 'uniqueidentifier' => $filter]);
+        $listed = fn(int $operator): array => array_map(
+            static fn(array $row): array => array_slice(array_values($row), 0, 2),
+            $this->get_custom_report_content($reportid, 0, ["{$filter}_operator" => $operator])
+        );
+
+        $this->assertSame([['Active plan', 'Beta'], ['Done plan', 'Delta']], $listed(boolean_select::NOT_CHECKED));
+        $this->assertSame([['Active plan', 'Alpha'], ['Done plan', 'Gamma']], $listed(boolean_select::CHECKED));
+        $this->assertCount(4, $listed(boolean_select::ANY_VALUE));
     }
 
     /**

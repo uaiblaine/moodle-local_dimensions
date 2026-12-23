@@ -1,0 +1,181 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Says which completion rules core is about to reset, before a competency is added or gets another parent.
+ *
+ * core_competency\api::create_competency() resets the rule of the parent, and set_parent_competency() those of
+ * the old parent and of the new one, whatever they were, and nothing brings a rule back. The two confirmations
+ * read the parents again when asked, since another manager may have set a rule meanwhile, and ask nothing when
+ * there is none. The classic list and the workspace (js/esm/src/hubv2/Hub.tsx) add through confirmAdd(); the
+ * workspace's own move confirmation says the same sentences from js/esm/src/hubv2/move.ts: keep the two in step.
+ *
+ * @module     local_dimensions/central/rule_reset
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import Ajax from 'core/ajax';
+import Notification from 'core/notification';
+import {getString} from 'core/str';
+import {escapeHtml} from 'local_dimensions/central/escape';
+import {notifyError} from 'local_dimensions/central/errors';
+
+/** @type {Object} The form's notice (templates/central/parent_rule_notice.mustache) and the select it follows. */
+const SELECTORS = {
+    notice: '[data-region="parent-rule-notice"]',
+    parent: 'select[name="parentid"]',
+};
+
+/**
+ * The name of a competency that has a rule now.
+ *
+ * @param {Number} id The competency; 0 for the top level.
+ * @return {Promise<String|null>} Its plain name, null when it has no rule, is gone or is the top level.
+ */
+const ruledName = async(id) => {
+    if (!(id > 0)) {
+        return null;
+    }
+    const answer = await Ajax.call([{
+        methodname: 'local_dimensions_get_structure_node',
+        args: {competencyid: id},
+    }])[0];
+    return answer.found && answer.node && answer.node.ruletype ? answer.node.shortname : null;
+};
+
+/**
+ * Ask a question whose dialogue is saved or closed.
+ *
+ * @param {String} title The dialogue's title.
+ * @param {String} question The question, HTML.
+ * @param {String} label The save button's words.
+ * @return {Promise<Boolean>} Whether it was saved.
+ */
+const ask = (title, question, label) => Notification.saveCancelPromise(title, question, label).then(() => true, () => false);
+
+/**
+ * Ask before a competency is added under a parent whose rule that resets.
+ *
+ * @param {Number} parentid The parent; 0 for the top level.
+ * @return {Promise<Boolean>} Whether to go on: true at once when the parent has no rule.
+ */
+export const confirmAdd = async(parentid) => {
+    const name = await ruledName(parentid);
+    if (name === null) {
+        return true;
+    }
+    const [title, question, label] = await Promise.all([
+        getString('addcompetency', 'tool_lp'),
+        getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name)),
+        getString('continue', 'core'),
+    ]);
+    return ask(title, `<p>${question}</p>`, label);
+};
+
+/**
+ * Ask before a competency moves away from a parent, or under one, whose rule that resets.
+ *
+ * @param {String} name The competency's plain name.
+ * @param {Number} oldparentid Its parent now; 0 for the top level.
+ * @param {Number} newparentid The new parent; 0 for the top level.
+ * @param {String} newparentname The new parent's plain name.
+ * @return {Promise<Boolean>} Whether to go on: true at once when neither has a rule.
+ */
+export const confirmMove = async(name, oldparentid, newparentid, newparentname) => {
+    const [oldname, newname] = await Promise.all([ruledName(oldparentid), ruledName(newparentid)]);
+    if (oldname === null && newname === null) {
+        return true;
+    }
+    const safe = escapeHtml(name);
+    const [title, question, oldnote, newnote, label] = await Promise.all([
+        getString('hubv2_movetitle', 'local_dimensions'),
+        newparentid > 0
+            ? getString('hubv2_moveconfirm', 'local_dimensions', {name: safe, parent: escapeHtml(newparentname)})
+            : getString('hubv2_moveconfirmroot', 'local_dimensions', safe),
+        oldname === null ? '' : getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname)),
+        newname === null ? '' : getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname)),
+        getString('hubv2_move', 'local_dimensions'),
+    ]);
+    const body = [question, oldnote, newnote].filter((line) => line !== '').map((line) => `<p>${line}</p>`).join('');
+    return ask(title, body, label);
+};
+
+/**
+ * The sentences for the parent chosen in the form.
+ *
+ * @param {DOMStringMap} data The notice's data: rules (the parents with a rule, id => plain name), competencyid
+ *     (0 while adding) and parentid (the stored parent).
+ * @param {String} chosen The chosen parent's id.
+ * @return {Promise<String[]>}
+ */
+const noticeLines = (data, chosen) => {
+    const rules = JSON.parse(data.rules);
+    const adding = data.competencyid === '0';
+    if (!adding && chosen === data.parentid) {
+        return Promise.resolve([]);
+    }
+    return Promise.all([
+        adding || rules[data.parentid] === undefined
+            ? '' : getString('hubv2_moverule_oldparent', 'local_dimensions', rules[data.parentid]),
+        rules[chosen] === undefined ? '' : getString('hubv2_moverule_newparent', 'local_dimensions', rules[chosen]),
+    ]);
+};
+
+/**
+ * Keep a form's notice in step with its parent select.
+ *
+ * @param {HTMLElement} notice The notice.
+ * @param {HTMLSelectElement} select The parent select.
+ * @return {Promise<void>}
+ */
+const paintNotice = async(notice, select) => {
+    const chosen = select.value;
+    const lines = (await noticeLines(notice.dataset, chosen)).filter((line) => line !== '');
+    // Another choice made while the words were on their way paints its own.
+    if (select.value !== chosen) {
+        return;
+    }
+    notice.textContent = '';
+    if (lines.length > 0) {
+        const box = document.createElement('div');
+        box.className = 'alert alert-warning';
+        lines.forEach((line) => {
+            const paragraph = document.createElement('p');
+            paragraph.className = 'mb-0';
+            paragraph.textContent = line;
+            box.appendChild(paragraph);
+        });
+        notice.appendChild(box);
+    }
+};
+
+/**
+ * Arm the notice of every competency form on the page that has not been yet: a form is drawn again after a refusal.
+ *
+ * @return {void}
+ */
+export const initForm = () => {
+    document.querySelectorAll(SELECTORS.notice).forEach((notice) => {
+        const form = notice.closest('form');
+        const select = form ? form.querySelector(SELECTORS.parent) : null;
+        if (!select || notice.dataset.armed) {
+            return;
+        }
+        notice.dataset.armed = '1';
+        select.addEventListener('change', () => paintNotice(notice, select).catch(notifyError));
+        paintNotice(notice, select).catch(notifyError);
+    });
+};

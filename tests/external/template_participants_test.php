@@ -178,6 +178,59 @@ final class template_participants_test extends \advanced_testcase {
         $this->assertCount(1, $rows);
         $this->assertSame(0, $rows[0]['canmanage']);
     }
+
+    /**
+     * A plan unlinked from the template is listed and counted only for whoever may read its owner's plans.
+     *
+     * Both readers hold templateview in the template's category; one also holds planview over one of the three
+     * learners. A draft asks for its own capability.
+     *
+     * @return void
+     */
+    public function test_an_unlinked_plan_needs_the_right_to_read_its_owners_plans(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $categorycontext = \context_coursecat::instance((int) $this->getDataGenerator()->create_category()->id);
+        $templateid = (int) $ccg->create_template(['contextid' => $categorycontext->id])->get('id');
+        $planids = [];
+        $userids = [];
+        foreach (['linked', 'read', 'draft', 'other'] as $label) {
+            $userids[$label] = (int) $this->getDataGenerator()->create_user(['lastname' => $label])->id;
+            add_template_user_plan::execute($templateid, $userids[$label]);
+            $planids[$label] = (int) plan::get_record(['templateid' => $templateid, 'userid' => $userids[$label]])->get('id');
+            if ($label !== 'linked') {
+                unlink_template_user_plan::execute($planids[$label]);
+            }
+        }
+        $DB->set_field('competency_plan', 'status', plan::STATUS_DRAFT, ['id' => $planids['draft']]);
+
+        $viewer = $this->getDataGenerator()->create_user();
+        $templaterole = $this->getDataGenerator()->create_role();
+        assign_capability('moodle/competency:templateview', CAP_ALLOW, $templaterole, $categorycontext->id);
+        role_assign($templaterole, (int) $viewer->id, $categorycontext->id);
+        $listed = function (int $limitnum = 50) use ($templateid): array {
+            $list = list_template_participants::execute($templateid, 0, '', true, 0, $limitnum);
+            return [$list['total'], array_column($list['items'], 'planid')];
+        };
+
+        $this->setUser($viewer);
+        $this->assertSame([1, [$planids['linked']]], $listed());
+
+        $planrole = $this->getDataGenerator()->create_role();
+        assign_capability('moodle/competency:planview', CAP_ALLOW, $planrole, \context_system::instance()->id);
+        foreach (['read', 'draft'] as $label) {
+            role_assign($planrole, (int) $viewer->id, \context_user::instance($userids[$label])->id);
+        }
+        $this->assertSame([2, [$planids['linked'], $planids['read']]], $listed());
+        // The total is of the readable ones on a short page too.
+        $this->assertSame([2, [$planids['linked']]], $listed(1));
+
+        assign_capability('moodle/competency:planviewdraft', CAP_ALLOW, $planrole, \context_system::instance()->id);
+        $this->assertSame([3, [$planids['draft'], $planids['linked'], $planids['read']]], $listed());
+    }
+
     /**
      * A learner holding only planmanageown may unlink and delete their own plan, as core and the
      * grid's canmanage allow, and neither on someone else's.

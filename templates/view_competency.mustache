@@ -68,6 +68,8 @@
     {{/line}}
     <div data-region="local-dimensions-tracker"
          data-viewstate="{{viewstatejson}}">
+        {{! How many courses the filters leave, written by local_dimensions/learner_cues. }}
+        <div class="visually-hidden" role="status" data-region="local-dimensions-line-count"></div>
         {{> local_dimensions/course_grid}}
         {{! Outside the grid's region, and never a card wrapper: the filters hide those. }}
         <div id="local-dimensions-viewcompetency-noresults" class="local-dimensions-empty" role="status" hidden>

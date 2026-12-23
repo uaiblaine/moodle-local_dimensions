@@ -102,6 +102,8 @@ final class enrol_methods_test extends \advanced_testcase {
         foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
             assign_capability($cap, CAP_ALLOW, $courseroleid, $syscontext->id);
         }
+        // No enrolment, so the role itself must open the course, as a manager's does.
+        assign_capability('moodle/course:view', CAP_ALLOW, $courseroleid, $syscontext->id);
         foreach ($capcourses as $course) {
             role_assign($courseroleid, $user->id, \context_course::instance($course->id)->id);
         }
@@ -528,6 +530,63 @@ final class enrol_methods_test extends \advanced_testcase {
         );
         $this->assertCount(0, $result['pendingcourseids']);
         $this->assertTrue((bool) $result['items'][0]['configured']);
+    }
+
+    /**
+     * When the task ends the poll answers with the details of the instance it created, as the list does.
+     *
+     * The site requires an enrolment key: both answers say the self enrolment asks for one, neither gives it
+     * away, and the pane is told in advance that a key will be generated.
+     *
+     * @return void
+     */
+    public function test_a_finished_self_enrolment_is_reported_with_its_state_role_and_key(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $fixture = $this->build_fixture();
+        $courseaid = (int) $fixture['coursea']->id;
+        $bootstrap = fn(): array => list_enrol_competencies::execute($fixture['templateid'], 0, false, true)['bootstrap'];
+        $this->assertFalse($bootstrap()['selfneedskey'], 'Control: the site asks for no key');
+        set_config('requirepassword', 1, 'enrol_self');
+        $this->assertTrue($bootstrap()['selfneedskey']);
+
+        queue_enrol_action::execute(
+            $fixture['templateid'],
+            $fixture['cohortid'],
+            process_enrol_method::METHOD_SELF,
+            $fixture['studentroleid'],
+            process_enrol_method::ACTION_APPLY,
+            [$courseaid]
+        );
+        $this->runAdhocTasks(process_enrol_method::class);
+
+        $key = (string) $DB->get_field('enrol', 'password', ['courseid' => $courseaid, 'enrol' => 'self',
+            'customint5' => $fixture['cohortid']], MUST_EXIST);
+        $this->assertNotSame('', $key);
+        $rolename = \local_dimensions\helper::plain_role_names([$fixture['studentroleid']])[$fixture['studentroleid']];
+        foreach ([process_enrol_method::METHOD_SELF => true, process_enrol_method::METHOD_COHORT => false] as $method => $done) {
+            $poll = \core_external\external_api::clean_returnvalue(
+                get_enrol_queue_status::execute_returns(),
+                get_enrol_queue_status::execute($fixture['templateid'], $fixture['cohortid'], $method, [$courseaid])
+            );
+            $item = $poll['items'][0];
+            $this->assertSame($done, $item['configured'], $method);
+            $this->assertSame($done, $item['active'], $method);
+            $this->assertSame($done ? $rolename : '', $item['rolename'], $method);
+            $this->assertSame($done, $item['haskey'], $method);
+            $this->assertSame($done, $item['configuredsince'] !== '', $method);
+            $this->assertStringNotContainsString($key, json_encode($poll));
+        }
+
+        $list = \core_external\external_api::clean_returnvalue(
+            list_enrol_courses::execute_returns(),
+            list_enrol_courses::execute($fixture['templateid'], $fixture['comp1id'], $fixture['cohortid'])
+        );
+        $row = array_column($list['items'], null, 'courseid')[$courseaid];
+        $this->assertTrue($row['selfactive']);
+        $this->assertTrue($row['selfhaskey']);
+        $this->assertStringNotContainsString($key, json_encode($list));
     }
 
     /**

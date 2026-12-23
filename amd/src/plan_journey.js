@@ -36,6 +36,7 @@ import Ajax from 'core/ajax';
 import Log from 'core/log';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
+import {focusFirst, focusWasLost} from 'local_dimensions/learner_cues';
 
 /** @type {Object} The frame's hooks, written by templates/plan_journey.mustache. */
 const SELECTORS = {
@@ -353,11 +354,29 @@ const paint = async(page, ticket) => {
 };
 
 /**
+ * Give the focus back once a pressed button's page has arrived: to that button's successor, or to what it brought.
+ *
+ * "Load more" is disabled while it loads and goes with the last page, "Try again" goes with its message.
+ *
+ * @param {Number} before How many records were drawn before the page.
+ * @return {void}
+ */
+const restoreFocus = (before) => {
+    if (!focusWasLost()) {
+        return;
+    }
+    const drawn = Array.from(frame.list.querySelectorAll('button[data-competency-id]')).slice(before);
+    focusFirst(frame.region.querySelector(SELECTORS.retry), frame.more, ...drawn, frame.region);
+};
+
+/**
  * Ask for the next page (the first when nothing is loaded) and paint it if it is still the latest request.
  *
+ * @param {Boolean} pressed Whether a button of the frame asked, so the focus comes back to the frame.
  * @return {Promise<void>}
  */
-const load = async() => {
+const load = async(pressed) => {
+    const before = loaded.entries;
     const ticket = ++seq;
     const pending = new Pending('local_dimensions/plan_journey:load');
     frame.error.hidden = true;
@@ -384,6 +403,9 @@ const load = async() => {
         }
         Log.debug('local_dimensions/plan_journey: page not loaded: ' + (error && error.message));
     } finally {
+        if (pressed && ticket === seq) {
+            restoreFocus(before);
+        }
         pending.resolve();
     }
 };
@@ -420,10 +442,10 @@ export const arm = (root, options) => {
     }
 
     frame.more.addEventListener('click', () => {
-        load();
+        load(true);
     });
     region.querySelector(SELECTORS.retry).addEventListener('click', () => {
-        load();
+        load(true);
     });
     frame.list.addEventListener('click', (event) => {
         const button = event.target instanceof Element ? event.target.closest('button[data-competency-id]') : null;
@@ -446,7 +468,7 @@ export const show = () => {
     frame.region.hidden = false;
     if (!loaded.started) {
         loaded.started = true;
-        load();
+        load(false);
     }
     return true;
 };
