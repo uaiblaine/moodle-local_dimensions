@@ -28,11 +28,10 @@ import ModalForm from 'core_form/modalform';
 import ModalDeleteCancel from 'core/modal_delete_cancel';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
-import {askDelete, oneAtATime} from 'local_dimensions/central/question';
+import {askDelete, askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
@@ -211,24 +210,46 @@ const openForm = async(pane, formclass, args, titlekey, titlecomponent) => {
 };
 
 /**
+ * The three sentences about a template's plans in its deletion's modal.
+ *
+ * @param {Number} count How many plans it has, at least one. An integer: the first sentence holds markup and is printed
+ *     with a triple stash.
+ * @return {Promise<String[]>} How many use it, what unlinking them does and what deleting them does.
+ */
+const templatePlanWords = (count) => {
+    if (count === 1) {
+        return getStrings([
+            {key: 'managetemplates_delete_inplans_one', component: 'local_dimensions'},
+            {key: 'managetemplates_delete_unlink_note_one', component: 'local_dimensions'},
+            {key: 'managetemplates_delete_deleteplans_note_one', component: 'local_dimensions'},
+        ]);
+    }
+    return getStrings([
+        {key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},
+        {key: 'managetemplates_delete_unlink_note', component: 'local_dimensions', param: count},
+        {key: 'managetemplates_delete_deleteplans_note', component: 'local_dimensions', param: count},
+    ]);
+};
+
+/**
  * Delete a template, asking how to handle its learning plans when it has any.
  *
- * With plans, a delete/cancel modal names the template, shows the real plan
- * count and spells out the consequence of each choice: unlink (default — the
- * plans keep existing without a template) or delete the learner plans.
+ * With plans, a delete/cancel modal names the template, shows how many plans it
+ * has now, which the page may not know, and spells out the consequence of each
+ * choice: unlink (default — the plans keep existing without a template) or
+ * delete the learner plans.
  * One press at a time: a second one while it is asked or carried out does nothing.
  *
  * @param {HTMLElement} pane
  * @param {String|Number} id
  * @param {String} name
- * @param {String|Number} plancount Number of learner plans created from the template.
  * @return {Promise<void>}
  */
-const deleteTemplate = oneAtATime(async(pane, id, name, plancount) => {
+const deleteTemplate = oneAtATime(async(pane, id, name) => {
     const templateid = Number(id);
-    const hasplans = await Ajax.call([{
-        methodname: 'core_competency_template_has_related_data',
-        args: {id: templateid},
+    const {plancount} = await Ajax.call([{
+        methodname: 'local_dimensions_template_delete_check',
+        args: {templateid: templateid},
     }])[0];
 
     const remove = (deleteplans) => Ajax.call([{
@@ -236,14 +257,8 @@ const deleteTemplate = oneAtATime(async(pane, id, name, plancount) => {
         args: {id: templateid, deleteplans: deleteplans},
     }])[0].then(() => reloadPane(pane)).catch(notifyError);
 
-    if (hasplans) {
-        // An integer count: the first string holds markup and is printed with a triple stash.
-        const count = parseInt(plancount, 10) || 0;
-        const [inplanslabel, unlinknote, deleteplansnote] = await getStrings([
-            {key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},
-            {key: 'managetemplates_delete_unlink_note', component: 'local_dimensions', param: count},
-            {key: 'managetemplates_delete_deleteplans_note', component: 'local_dimensions', param: count},
-        ]);
+    if (plancount > 0) {
+        const [inplanslabel, unlinknote, deleteplansnote] = await templatePlanWords(plancount);
         const {html} = await Templates.renderForPromise('local_dimensions/delete_template_modal', {
             name: name,
             inplanslabel: inplanslabel,
@@ -295,9 +310,7 @@ const removeCompetency = async(pane, id, name) => {
         getString('central_removecompetency_confirm', 'local_dimensions', escapeHtml(name)),
         getString('remove'),
     ]);
-    try {
-        await Notification.saveCancelPromise(title, body, removelabel);
-    } catch (e) {
+    if (!await askSave(title, body, removelabel)) {
         return;
     }
     await Ajax.call([{
@@ -757,7 +770,7 @@ const ACTION_HANDLERS = {
         'tool_lp'
     ),
     'delete-template': (pane, region, target) =>
-        deleteTemplate(pane, target.dataset.id, target.dataset.name || '', target.dataset.plancount || 0)
+        deleteTemplate(pane, target.dataset.id, target.dataset.name || '')
             .catch(notifyError),
     'remove-competency': (pane, region, target) =>
         removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError),

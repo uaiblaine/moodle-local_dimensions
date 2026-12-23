@@ -141,6 +141,7 @@ final class every_door_test extends \basic_testcase {
         'set_enrol_instance_status' => [self::TEMPLATES, 'require_capability($cap, $coursecontext)', 'enrol_methods::may_enter(',
             '$plugin->update_status('],
         'sync_template_cohort' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'sync_task::queue('],
+        'template_delete_check' => [self::TEMPLATES, 'helper::count_plans_by_template('],
         // Core asks: the function named here refuses the caller in the object's own context.
         'delete_template_user_plan' => ['api::delete_plan('],
         'get_user_competency_summary_in_plan' => [self::LEARNER, 'external::data_for_user_competency_summary_in_plan('],

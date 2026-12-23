@@ -25,10 +25,10 @@
 
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
+import {askSave} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -193,9 +193,7 @@ const onRemove = async(state, row) => {
         getString('central_roles_remove_confirm', 'local_dimensions', escapeHtml(rolename)),
         getString('remove'),
     ]);
-    try {
-        await Notification.saveCancelPromise(title, body, removelabel);
-    } catch (e) {
+    if (!await askSave(title, body, removelabel)) {
         return;
     }
     await Ajax.call([{

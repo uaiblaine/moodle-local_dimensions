@@ -8,6 +8,13 @@ choice** (unlink, the default; or delete the plans). With no plans, the flow fal
 `deleteCancelPromise`. The checked radio becomes the `deleteplans` argument of
 `core_competency_delete_template`.
 
+> **Resync 2026-12-23.** The gate is the plugin's own service, `local_dimensions_template_delete_check`,
+> asked on the press: it answers how many plans the template has **now**, and that number decides which
+> dialogue opens and is the one the sentences name. The button no longer carries `data-plancount`, the
+> three sentences have a form for one plan, and the no-plans path asks through `askDelete()` of
+> `question.js`, in the same core dialogue. Where the text below says `has_related_data`, `data-plancount`
+> or `deleteCancelPromise`, read it as the state before that date.
+
 - **Mustache:** [`delete_template_modal.mustache`](../../../templates/delete_template_modal.mustache)
   (73) — **at the root of `templates/`, not in `templates/central/`**; it is the **only** modal in this
   kit outside `central/`. Trigger in [`plans.mustache`](../../../templates/central/plans.mustache) (`:481-485`)
