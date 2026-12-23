@@ -16,7 +16,7 @@
 /**
  * Hand-written, narrow declarations of the vendored React Flow module (xyflow.js beside this file).
  *
- * Only what the canvas uses, in the shape @xyflow/react 13.0.3 declares it
+ * Only what the canvas uses, in the shape @xyflow/react 13.1.0 declares it
  * (node_modules/@xyflow/react/dist/index.d.ts and @xyflow/system/dist/index.d.ts of that release).
  * The real declarations are not vendored: they span two packages and some 4,000 lines, and core's
  * build compiles every .ts under js/esm/src, which is why this file and the module live outside it.
