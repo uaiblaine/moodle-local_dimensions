@@ -53,14 +53,21 @@ $tree = [
         ['1.4', 'Desenvolvimento profissional contínuo em ambientes digitais de aprendizagem', ['Planeja a própria formação']],
     ]],
     ['2', 'Recursos digitais', [
-        ['2.1', 'Seleção de recursos', ['Avalia a confiabilidade da fonte', 'Verifica a licença de uso', 'Considera a acessibilidade']],
+        ['2.1', 'Seleção de recursos', [
+            'Avalia a confiabilidade da fonte',
+            'Verifica a licença de uso',
+            'Considera a acessibilidade',
+        ]],
         ['2.2', 'Criação e modificação', ['Produz materiais próprios', 'Remixa recursos abertos']],
         ['2.3', 'Gestão, proteção e compartilhamento', ['Protege dados pessoais dos estudantes']],
     ]],
     ['3', 'Ensino e aprendizagem', [
         ['3.1', 'Ensino', ['Planeja a mediação', 'Orquestra atividades síncronas e assíncronas']],
         ['3.2', 'Orientação', ['Acompanha o progresso individual']],
-        ['3.3', 'Aprendizagem colaborativa', ['Propõe trabalho em grupo com papéis claros', 'Avalia a contribuição de cada pessoa']],
+        ['3.3', 'Aprendizagem colaborativa', [
+            'Propõe trabalho em grupo com papéis claros',
+            'Avalia a contribuição de cada pessoa',
+        ]],
         ['3.4', 'Aprendizagem autorregulada', []],
     ]],
     ['4', 'Avaliação', [
