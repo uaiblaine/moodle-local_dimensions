@@ -226,7 +226,8 @@ What core refuses stays picked; everything else is released when the action is d
 
 **Move to…** in the menu or the palette opens a dialogue to choose the new parent from a tree of the
 framework or by searching; it cannot offer the competency itself or one of its descendants, marks the
-current parent, and says which parent's rule core will reset before the move is confirmed. The
+current parent, and says which parent's rule core will reset before the move is confirmed. Adding a
+competency under a parent that has a rule asks first, because core resets that rule too. The
 outline's **Display options** (identifiers, taxonomy) are the classic list's, saved in the same
 preference.
 
@@ -265,7 +266,9 @@ import and export. Each row counts its competencies. The same actions are on the
 ### Competencies and their rules
 
 The classic view of the Competencies tab shows one framework as a lazy tree with search-and-reveal and drag-and-drop
-to reorder and reparent. *Show competency rule* puts each parent's completion rule beside it as a
+to reorder and reparent. Core resets a parent's completion rule when a child is added under it or
+moves in or out: adding and dragging ask first when there is a rule to lose, and the competency form
+names the rules the chosen parent resets. *Show competency rule* puts each parent's completion rule beside it as a
 chip ("All children are complete", "Points required are met"); *Show taxonomy* and *Show
 identifiers* add the rest. Selecting a competency opens its detail: its label, ID number,
 tags, how many courses, activities and learning plans use it, its description and its related
@@ -316,7 +319,9 @@ of department can review the plans of the people they look after. The status col
 
 *Enrolment methods* applies or removes **cohort sync** or **cohort-restricted self enrolment**
 across all the courses linked to the plan's competencies, as background tasks with a live status
-per course.
+per course. Only courses the person can enter and configure are offered. A self enrolment is created
+enabled and open to the cohort alone; on a site that requires enrolment keys it gets a generated key,
+which the tab mentions and never shows: it is in the method's settings in the course.
 
 The hub also logs the administrative decisions core never does (cohort attach and detach, links,
 duplication, bulk enrolment actions) as regular Moodle events in the standard log.
@@ -585,6 +590,9 @@ reports*). Each source is offered only while competencies are enabled.
 
 - **Ratings** are named from the competency's scale (its own or its framework's). Each scale is
   read once per request, so a large report costs no query per row.
+- **"Proficient"** reads a competency nobody has rated as "No" in *Learning plan competencies* and
+  *Competency ratings in courses*, as the count of *Learning plans* does.
+- **Due date filters** leave out plans and templates without a due date; "Is empty" finds them.
 - **Dimensions custom fields** appear as columns, filters and conditions: tags, type, the template
   identifier and every field an administrator adds. The fields that only style or steer the
   learner pages (colours, images, custom SCSS, display settings) are left out.

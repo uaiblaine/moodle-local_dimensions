@@ -382,6 +382,130 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The add and move questions read the parents again, stay silent without a rule, and escape every name.
+     *
+     * core_competency\api::create_competency() and set_parent_competency() reset the rules without a word.
+     *
+     * @return void
+     */
+    public function test_the_rule_questions_read_the_parents_again(): void {
+        $source = $this->source('rule_reset');
+
+        $this->assert_in_order($this->body($source, 'ruledName'), [
+            'if (!(id > 0)) {',
+            "methodname: 'local_dimensions_get_structure_node'",
+            'answer.found && answer.node && answer.node.ruletype ? answer.node.shortname : null;',
+        ]);
+        $this->assert_in_order($this->body($source, 'confirmAdd'), [
+            'await ruledName(parentid);',
+            'if (name === null) {',
+            'return true;',
+            "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
+            'return ask(',
+        ]);
+        $this->assert_in_order($this->body($source, 'confirmMove'), [
+            'Promise.all([ruledName(oldparentid), ruledName(newparentid)]);',
+            'if (oldname === null && newname === null) {',
+            'return true;',
+            'escapeHtml(name)',
+            'escapeHtml(newparentname)',
+            "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
+            "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
+            'return ask(',
+        ]);
+        $this->assertStringContainsString('.then(() => true, () => false);', $source);
+    }
+
+    /**
+     * The classic list asks before the create form opens and before a dragged node changes its parent, and puts
+     * a node kept where it was back in its place.
+     *
+     * @return void
+     */
+    public function test_the_classic_list_asks_before_a_rule_is_reset(): void {
+        $source = $this->source('structure');
+
+        $this->assertMatchesRegularExpression(
+            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0\)\) \{\s*return;\s*\}'
+                . '\s*const form = new ModalForm\(/',
+            $this->body($source, 'openForm')
+        );
+        $this->assert_in_order($this->body($source, 'reparentNode'), [
+            'const goon = await RuleReset.confirmMove(',
+            'Number(row.dataset.parentid),',
+            'if (!goon) {',
+            'return false;',
+            "methodname: 'core_competency_set_parent_competency'",
+        ]);
+        $this->assertSame(1, substr_count($source, "'core_competency_set_parent_competency'"));
+        $this->assertMatchesRegularExpression('/if \(!moved\) \{\s*putNodeBack\(node, home\);/', $source);
+    }
+
+    /**
+     * The workspace asks the same question before both of its ways of creating a competency.
+     *
+     * @return void
+     */
+    public function test_the_workspace_asks_before_a_rule_is_reset(): void {
+        $source = $this->code((string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/Hub.tsx'));
+
+        $this->assertStringContainsString(
+            "parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);",
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            "/if \(!node && !await mayAddUnder\(args\.parentid\)\) \{\s*return;\s*\}\s*const ModalForm = /",
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            "/if \(!await mayAddUnder\(parent\)\) \{\s*return;\s*\}\s*await track\('editor', openCreate\(parent, after\)\);/",
+            $source
+        );
+        // The editor for a new competency opens there, and again only after one was created from it.
+        $this->assertSame(1, substr_count($source, 'openCreate(parent, after)'));
+        $this->assertSame(1, preg_match_all('/createCompetency\(framework\.id/', $source));
+    }
+
+    /**
+     * The form's notice names the stored parent only while editing and moving, and writes text, never HTML.
+     *
+     * @return void
+     */
+    public function test_the_forms_rule_notice_follows_the_chosen_parent(): void {
+        $source = $this->source('rule_reset');
+
+        $this->assert_in_order($this->body($source, 'noticeLines'), [
+            "const adding = data.competencyid === '0';",
+            'if (!adding && chosen === data.parentid) {',
+            'adding || rules[data.parentid] === undefined',
+            'rules[chosen] === undefined',
+        ]);
+        $paint = $this->body($source, 'paintNotice');
+        $this->assert_in_order($paint, ['await noticeLines(', 'if (select.value !== chosen) {', 'paragraph.textContent = line;']);
+        $this->assertStringNotContainsString('innerHTML', $source);
+        $this->assertStringContainsString("select.addEventListener('change', ", $source);
+    }
+
+    /**
+     * A finished enrolment method paints the state, role, date and key the server reports, before the row is drawn.
+     *
+     * @return void
+     */
+    public function test_a_finished_method_paints_what_the_server_says(): void {
+        $source = $this->source('enrol_methods');
+
+        $this->assert_in_order($this->body($source, 'poll'), [
+            'setRowStatus(row, method, status);',
+            'setRowDetails(row, method, item);',
+            'paintRow(state, row);',
+        ]);
+        $details = $this->body($source, 'setRowDetails');
+        $this->assertStringContainsString("const active = item?.active ? '1' : '0';", $details);
+        $this->assertStringContainsString("selfKey: item?.haskey ? '1' : '0'", $details);
+        $this->assertStringContainsString("(state.selfneedskey ? ' ' + state.labels.hintselfkey : '')", $source);
+    }
+
+    /**
      * The code of a module under amd/src/central, without its comments.
      *
      * @param string $module The module name, without the extension.

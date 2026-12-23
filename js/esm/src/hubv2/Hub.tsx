@@ -1073,6 +1073,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Whether a competency may be added under a parent: core resets the parent's rule, so one that has a rule
+     * now is asked about first.
+     *
+     * @param {number} parent The parent, ROOT for the top level.
+     * @returns {Promise} Resolves with whether to go on.
+     */
+    const mayAddUnder = async(parent: number): Promise<boolean> =>
+        parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);
+
+    /**
      * Open the competency form: an edit of a competency, or a new child (of the framework with null).
      *
      * @param {object|null} node The competency to edit, or null.
@@ -1085,6 +1095,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             : {competencyframeworkid: framework.id, id: 0, parentid: parent ? parent.id : ROOT};
         const title = labels[node ? 'tool_lp:editcompetency' : 'tool_lp:addcompetency'];
         (async() => {
+            if (!node && !await mayAddUnder(args.parentid)) {
+                return;
+            }
             const ModalForm = await load('core_form/modalform');
             const form = new ModalForm({formClass: FORM_CLASS, args, modalConfig: {title}});
             form.addEventListener(form.events.FORM_SUBMITTED, (event) => {
@@ -1858,26 +1871,41 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     /**
      * Open the outline's inline editor for a new competency: a sibling right after another, or the
-     * first child of a parent, whose branch is opened first.
+     * first child of a parent, whose branch is opened first. The question about the parent's rule comes before
+     * the editor: the siblings created on from it find the rule gone and are not asked again.
      *
      * @param {number} parent The new competency's parent, ROOT for the top level.
      * @param {number|null} after The sibling it follows, or null for a first child.
      * @returns {void}
      */
     const startCreate = (parent: number, after: number | null): void => {
-        track('editor', (async() => {
-            if (after !== null) {
-                await reach(after);
-            } else if (parent !== ROOT) {
-                await reach(parent);
-                if (treeRef.current.nodes[parent]?.haschildren && !hasBranch(treeRef.current, parent)) {
-                    await loadPage(parent, false);
-                }
-                commit((current) => setExpanded(current, parent, true));
+        (async() => {
+            if (!await mayAddUnder(parent)) {
+                return;
             }
-            editorSerial.current++;
-            setEditor({mode: 'create', parent, after, serial: editorSerial.current});
-        })()).catch(notifyError);
+            await track('editor', openCreate(parent, after));
+        })().catch(notifyError);
+    };
+
+    /**
+     * Draw the inline editor for a new competency, its row's branch loaded and opened.
+     *
+     * @param {number} parent The new competency's parent, ROOT for the top level.
+     * @param {number|null} after The sibling it follows, or null for a first child.
+     * @returns {Promise} Resolves once the editor is set.
+     */
+    const openCreate = async(parent: number, after: number | null): Promise<void> => {
+        if (after !== null) {
+            await reach(after);
+        } else if (parent !== ROOT) {
+            await reach(parent);
+            if (treeRef.current.nodes[parent]?.haschildren && !hasBranch(treeRef.current, parent)) {
+                await loadPage(parent, false);
+            }
+            commit((current) => setExpanded(current, parent, true));
+        }
+        editorSerial.current++;
+        setEditor({mode: 'create', parent, after, serial: editorSerial.current});
     };
 
     /**

@@ -213,4 +213,26 @@ final class plan_journey_js_source_test extends \basic_testcase {
             'amd/build/plan_journey is not this source: rebuild it with grunt amd and commit the build.'
         );
     }
+
+    /**
+     * "Load more" and "Try again" give the focus back once their page has arrived, and nothing else takes it.
+     *
+     * @return void
+     */
+    public function test_a_pressed_button_gives_the_focus_back(): void {
+        $source = $this->code($this->js_source('plan_journey'));
+
+        $this->assertSame(2, substr_count($source, 'load(true);'));
+        $this->assertSame(1, substr_count($source, 'load(false);'));
+        $this->assertMatchesRegularExpression(
+            '/if \(pressed && ticket === seq\) \{\s*restoreFocus\(before\);/',
+            $this->body($source, 'load')
+        );
+        $restore = $this->body($source, 'restoreFocus');
+        $this->assertMatchesRegularExpression('/if \(!focusWasLost\(\)\) \{\s*return;/', $restore);
+        $this->assertStringContainsString(
+            'focusFirst(frame.region.querySelector(SELECTORS.retry), frame.more, ...drawn, frame.region);',
+            $restore
+        );
+    }
 }
