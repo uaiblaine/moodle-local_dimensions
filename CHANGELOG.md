@@ -35,19 +35,22 @@ Version `2026100559`.
 - The question before a structure is deleted has its own words for a structure with one competency and with none.
 - Deleting a plan template: how many learner plans it has is asked when *Delete* is pressed. The question named the number
   the page had been drawn with, and the deletion reaches every plan of that moment. It has its own words for one plan.
+  With a completed plan, *Unlink* was offered, already chosen, and ended in an error, as Moodle does not unlink a
+  completed plan: it is now disabled with that reason, nothing is chosen beforehand, and *Delete* waits for a choice.
 - A question that could not be loaded is reported, on every screen of the hub. Before, nothing was said, and in the list
   and the workspace adding, moving and deleting stopped answering until the page was loaded again; so did a page the
   browser brought back with the back button while a question was on its way. A participant's plan that could not be
   deleted is reported too.
 
 No database changes. New strings: `central_frameworks_delete_confirm_none`, `central_frameworks_delete_confirm_one`,
-`central_frameworks_import_rows_format`, `central_frameworks_import_rows_line`,
+`central_frameworks_import_rows_format`, `central_frameworks_import_rows_line`, `managetemplates_delete_choose`,
+`managetemplates_delete_completed`, `managetemplates_delete_completed_one`,
 `managetemplates_delete_deleteplans_note_one`, `managetemplates_delete_inplans_one`,
 `managetemplates_delete_unlink_note_one`. New read web services, each with the same checks as core's deletion:
 `local_dimensions_framework_delete_check` answers `candelete` and `competencycount`,
-`local_dimensions_template_delete_check` answers `plancount`. New module `local_dimensions/central/question`.
-`helper::framework_rows()` and `hub_map::framework_facts()` no longer say `deletable`. New gates in
-`mutations/browser_pass_2026_12.conf`.
+`local_dimensions_template_delete_check` answers `plancount` and `completedcount`. New module
+`local_dimensions/central/question`. `helper::framework_rows()` and `hub_map::framework_facts()` no longer say
+`deletable`. New gates in `mutations/browser_pass_2026_12.conf`.
 
 ### Changed: React Flow 13.1.0
 

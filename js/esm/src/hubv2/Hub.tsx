@@ -2649,6 +2649,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         const onShow = (event: PageTransitionEvent): void => {
             if (event.persisted) {
                 asking.current = null;
+                removing.current = null;
             }
         };
         window.addEventListener('pageshow', onShow);

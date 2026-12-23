@@ -378,6 +378,7 @@ final class readonly_session_test extends \advanced_testcase {
                 break;
             case 'template_delete_check':
                 $this->assertSame(1, (int) $data['plancount'], $name);
+                $this->assertSame(0, (int) $data['completedcount'], $name);
                 break;
             case 'get_framework_insights':
                 $this->assertSame($f['frameworkid'], (int) $data['frameworkid'], $name);

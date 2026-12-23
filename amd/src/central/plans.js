@@ -232,12 +232,29 @@ const templatePlanWords = (count) => {
 };
 
 /**
+ * Why a template's plans cannot be unlinked: core refuses it for a completed one.
+ *
+ * @param {Number} count How many plans are completed.
+ * @return {Promise<String>} The sentence, empty with none.
+ */
+const completedPlanWords = (count) => {
+    if (count === 0) {
+        return Promise.resolve('');
+    }
+    if (count === 1) {
+        return getString('managetemplates_delete_completed_one', 'local_dimensions');
+    }
+    return getString('managetemplates_delete_completed', 'local_dimensions', count);
+};
+
+/**
  * Delete a template, asking how to handle its learning plans when it has any.
  *
  * With plans, a delete/cancel modal names the template, shows how many plans it
  * has now, which the page may not know, and spells out the consequence of each
  * choice: unlink (default — the plans keep existing without a template) or
- * delete the learner plans.
+ * delete the learner plans. With a completed plan unlinking is not offered and
+ * nothing is chosen beforehand: Delete waits for a choice.
  * One press at a time: a second one while it is asked or carried out does nothing.
  *
  * @param {HTMLElement} pane
@@ -247,7 +264,7 @@ const templatePlanWords = (count) => {
  */
 const deleteTemplate = oneAtATime(async(pane, id, name) => {
     const templateid = Number(id);
-    const {plancount} = await Ajax.call([{
+    const {plancount, completedcount} = await Ajax.call([{
         methodname: 'local_dimensions_template_delete_check',
         args: {templateid: templateid},
     }])[0];
@@ -259,11 +276,16 @@ const deleteTemplate = oneAtATime(async(pane, id, name) => {
 
     if (plancount > 0) {
         const [inplanslabel, unlinknote, deleteplansnote] = await templatePlanWords(plancount);
+        const [completednote, chooselabel] = await Promise.all([
+            completedPlanWords(completedcount),
+            getString('managetemplates_delete_choose', 'local_dimensions'),
+        ]);
         const {html} = await Templates.renderForPromise('local_dimensions/delete_template_modal', {
             name: name,
             inplanslabel: inplanslabel,
             unlinknote: unlinknote,
             deleteplansnote: deleteplansnote,
+            completednote: completednote,
         });
         const modal = await ModalDeleteCancel.create({
             title: getString('managetemplates_delete', 'local_dimensions'),
@@ -272,12 +294,21 @@ const deleteTemplate = oneAtATime(async(pane, id, name) => {
             removeOnClose: true,
         });
         modal.getRoot().addClass('local-dimensions-modal');
+        const missing = modal.getRoot()[0].querySelector('[data-region="delete-template-missing"]');
+        modal.getRoot()[0].addEventListener('change', () => {
+            missing.textContent = '';
+        });
         // Core reports the choice before the closing, which also comes with Escape, the cross and a click outside.
         const deleteplans = await new Promise((resolve) => {
-            modal.getRoot().on(ModalEvents.delete, () => {
+            modal.getRoot().on(ModalEvents.delete, (event) => {
                 const checked = modal.getRoot()[0]
                     .querySelector('input[name="local-dimensions-delete-template-choice"]:checked');
-                resolve(!!checked && checked.value === 'delete');
+                if (!checked) {
+                    event.preventDefault();
+                    missing.textContent = chooselabel;
+                    return;
+                }
+                resolve(checked.value === 'delete');
             });
             modal.getRoot().on(ModalEvents.hidden, () => resolve(null));
         });

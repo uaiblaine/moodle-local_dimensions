@@ -60,7 +60,7 @@ class local_dimensions_generator extends component_generator_base {
     }
 
     /**
-     * Create a learner's active plan of a template, named after it.
+     * Create a learner's plan of a template, named after it, active unless the record says otherwise.
      *
      * @param array $record templateid and userid, and any other plan field.
      * @return \core_competency\plan

@@ -1,1 +1,1 @@
-s/if \(event\.persisted\) \{\s*asking\.current = null;\s*\}//;
+s/asking\.current = null;\n(\s*)removing\.current = null;/removing.current = null;/;
