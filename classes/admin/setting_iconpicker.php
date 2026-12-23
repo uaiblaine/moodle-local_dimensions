@@ -167,21 +167,6 @@ class setting_iconpicker extends \admin_setting_configtext {
      * @return string The FA class (e.g. "fa-wand-magic-sparkles") or empty string
      */
     private function lookup_core_icon_class($identifier) {
-        global $CFG;
-
-        // Try Boost Union first.
-        $boostunionlocallib = $CFG->dirroot . '/theme/boost_union/locallib.php';
-        if (file_exists($boostunionlocallib)) {
-            require_once($boostunionlocallib);
-            if (function_exists('theme_boost_union_build_fa_icon_map')) {
-                $iconmap = theme_boost_union_build_fa_icon_map();
-                if (isset($iconmap[$identifier]['class'])) {
-                    return $iconmap[$identifier]['class'];
-                }
-            }
-        }
-
-        // Fallback: Moodle core icon system.
         try {
             $theme = \core\output\theme_config::load('boost');
             $iconsystem = \core\output\icon_system_fontawesome::instance($theme->get_icon_system());

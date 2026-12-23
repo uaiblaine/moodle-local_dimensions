@@ -833,10 +833,11 @@ Cache **keys must avoid `:`** (unsafe in file-store paths). This plugin's keys:
 teacher's rating, course evidence) happens in another user's request, which cannot reach the
 learner's session cache. A cache cannot be searched by key prefix, so `invalidate_user()` lists
 the user's plans and deletes both keys of each. `fontawesome_iconmap` holds the icon picker's
-core fallback map (Boost Union caches its own) with no TTL: it changes only with core code, and
-an upgrade purges every cache. Each definition needs a `cachedef_<name>` lang string whose words
-match its mode (`tests/cache_definition_names_test.php`), and a new definition needs a
-`version.php` bump, or `cache::make()` reparses the definitions and raises a developer notice.
+map with no TTL: it is built from core alone (its icon map and `lib/bundles/fontawesome`), so it
+changes only with core code, and an upgrade purges every cache. Each definition needs a
+`cachedef_<name>` lang string whose words match its mode (`tests/cache_definition_names_test.php`),
+and a new definition needs a `version.php` bump, or `cache::make()` reparses the definitions and
+raises a developer notice.
 
 ## Mustache templates
 Every `templates/*.mustache` needs an `Example context (json):` block in its

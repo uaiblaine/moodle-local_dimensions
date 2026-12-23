@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed: template files that were refused, and errors behind two search fields
 
-Version `2026100559`.
+Version `2026100561`.
 
 - Template import: a row that names its description's format was refused, whatever the format ("The description format is
   not one Moodle accepts"), so every file made by *Export* came back blocked. The four formats Moodle has are taken again;
@@ -51,6 +51,15 @@ No database changes. New strings: `central_frameworks_delete_confirm_none`, `cen
 `local_dimensions_template_delete_check` answers `plancount` and `completedcount`. New module
 `local_dimensions/central/question`. `helper::framework_rows()` and `hub_map::framework_facts()` no longer say
 `deletable`. New gates in `mutations/browser_pass_2026_12.conf`.
+
+### Fixed: the icon picker offers Font Awesome again
+
+Version `2026100560`.
+
+- *Locked card icon* listed only the 408 icons Moodle itself maps: the 1,962 solid and 530 brand icons of Font Awesome
+  were missing. Boost Union 5.3 moved the function the plugin took the list from, and Moodle 5.3 moved the Font Awesome
+  file the plugin read without it. The list now comes from Moodle alone, whatever theme is installed, with the same icons
+  and the blank one. An icon already chosen keeps showing, and the upgrade clears the short list from the cache.
 
 ### Changed: React Flow 13.1.0
 
