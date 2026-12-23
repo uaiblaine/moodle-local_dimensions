@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: React Flow 13.1.0
+
+Version `2026100558`.
+
+- The vendored React Flow moves from 13.0.3 to 13.1.0 (`@xyflow/system` 1.0.2, zustand 5.1.1), built by the recipe of
+  `js/esm/vendor/xyflow/README.md`; the module exports the same nineteen names. Of what the release changes, the
+  Competency hub's map gains one fix: a modifier key whose release the browser never reported (Shift or Cmd after a
+  macOS screenshot shortcut in Chrome) no longer stays held. The release also chooses a node's description by whether
+  keyboard support is on; the map gives both descriptions the same words, so what a screen reader hears is unchanged.
+  Its stylesheet change is to the attribution, which the map does not draw.
+
 ### Fixed: what a look at the pages in a browser found
 
 Version `2026100557`.
