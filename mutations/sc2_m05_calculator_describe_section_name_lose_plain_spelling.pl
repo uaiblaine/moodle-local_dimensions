@@ -1,1 +1,1 @@
-s/'name' => \$ownname !== '' \? format_string\(\$ownname, true, \['context' => \$context, 'escape' => false\]\) : '',/'name' => \$ownname !== '' ? format_string(\$ownname, true, ['context' => \$context]) : '',/;
+s/plaintext::format\(\$ownname, \$context\)/format_string(\$ownname, true, ['context' => \$context])/;

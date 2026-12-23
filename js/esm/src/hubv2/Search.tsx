@@ -23,7 +23,7 @@
  */
 
 import {useEffect, useId, useRef, useState} from 'react';
-import type {KeyboardEvent, ReactNode} from 'react';
+import type {FocusEvent, KeyboardEvent, ReactNode} from 'react';
 import {notifyError} from './amd';
 import {track} from './pending';
 import {search} from './repository';
@@ -52,23 +52,25 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
     const [open, setOpen] = useState(false);
     const listid = useId();
     const fieldid = useId();
+    const box = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const asked = useRef(0);
 
     useEffect(() => {
         const text = query.trim();
+        // Every change of the text retires the answer still on its way, a cleared text included.
+        const ask = ++asked.current;
         if (text.length < MIN_QUERY) {
             setHits(null);
             return undefined;
         }
         const timer = window.setTimeout(() => {
-            const ask = ++asked.current;
             track('search', search(frameworkid, text))
                 .then((answer) => {
-                    // A later search has started: this answer is for a text no longer in the field.
                     if (ask === asked.current) {
                         setHits(answer);
-                        setOpen(true);
+                        // A reader who left meanwhile finds the results on coming back to the field.
+                        setOpen(box.current?.contains(document.activeElement) ?? false);
                     }
                     return null;
                 })
@@ -76,6 +78,41 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
         }, DEBOUNCE_MS);
         return () => window.clearTimeout(timer);
     }, [query, frameworkid]);
+
+    // A press outside the search closes the results.
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+        /**
+         * Close on a press outside.
+         *
+         * @param {object} event The pointer event.
+         * @returns {void}
+         */
+        const onPointer = (event: PointerEvent): void => {
+            if (!box.current?.contains(event.target as Node | null)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('pointerdown', onPointer, true);
+        return () => document.removeEventListener('pointerdown', onPointer, true);
+    }, [open]);
+
+    /**
+     * Close the results when the focus goes to a control outside the search.
+     *
+     * Not when it goes to nothing: Safari gives a pressed button no focus, so a press on a result would close
+     * the list before it lands.
+     *
+     * @param {object} event The focus event.
+     * @returns {void}
+     */
+    const onBlur = (event: FocusEvent): void => {
+        if (event.relatedTarget && !box.current?.contains(event.relatedTarget)) {
+            setOpen(false);
+        }
+    };
 
     /**
      * Arrow down moves into the hits; Escape closes them.
@@ -113,7 +150,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
 
     const shown = open && hits !== null;
     return (
-        <div className="local-dimensions-hubv2-search">
+        <div ref={box} className="local-dimensions-hubv2-search" onBlur={onBlur}>
             <label className="visually-hidden" htmlFor={fieldid}>{labels.hubv2_search}</label>
             <input
                 id={fieldid}

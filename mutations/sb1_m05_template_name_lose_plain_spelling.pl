@@ -1,1 +1,1 @@
-s/'name' => format_string\(\$template->get\('shortname'\), true, \[\n                    'context' => \$template->get_context\(\),\n                    'escape' => false,\n                \]\),/'name' => format_string(\$template->get('shortname'), true, [\n                    'context' => \$template->get_context(),\n                ]),/;
+s/plaintext::format\(\$template->get\('shortname'\), \$template->get_context\(\)\)/format_string(\$template->get('shortname'), true, ['context' => \$template->get_context()])/;

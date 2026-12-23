@@ -1,1 +1,1 @@
-s/\$crumbs\[\] = format_string\(\$names\[\$ancestorid\]->shortname, true, \['context' => \$context, 'escape' => false\]\);/\$crumbs[] = format_string(\$names[\$ancestorid]->shortname, true, ['context' => \$context]);/;
+s/plaintext::format\(\$names\[\$ancestorid\]->shortname, \$context\)/format_string(\$names[\$ancestorid]->shortname, true, ['context' => \$context])/;

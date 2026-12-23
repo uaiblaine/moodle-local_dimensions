@@ -1,1 +1,1 @@
-s/'shortname' => format_string\(\n                    \$comp->get\('shortname'\),\n                    true,\n                    \['context' => \$comp->get_context\(\), 'escape' => false\]\n                \),/'shortname' => format_string(\n                    \$comp->get('shortname'),\n                    true,\n                    ['context' => \$comp->get_context()]\n                ),/;
+s/plaintext::format\(\$comp->get\('shortname'\), \$context\)/format_string(\$comp->get('shortname'), true, ['context' => \$context])/;

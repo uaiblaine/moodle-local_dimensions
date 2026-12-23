@@ -18,6 +18,7 @@ namespace local_dimensions\external;
 
 use core_competency\template;
 use core_external\external_api;
+use local_dimensions\held_lock_factory;
 use local_dimensions\helper;
 use local_dimensions\local\template_csv_serializer;
 use local_dimensions\local\template_import_analyser;
@@ -123,6 +124,41 @@ final class apply_import_templates_test extends \advanced_testcase {
 
         $this->expectException(\required_capability_exception::class);
         apply_import_templates::execute($draftitemid, (int) \context_system::instance()->id, 'comma', 'UTF-8', false, []);
+    }
+
+    /**
+     * An import is refused, with its own message and nothing written, while another one holds the lock.
+     *
+     * @return void
+     */
+    public function test_an_import_is_refused_while_another_runs(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->prepare_site();
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-5', 'shortname' => 'Waiting'],
+        ]);
+        $selections = $this->tick($csv, ['t0']);
+        $contextid = (int) \context_system::instance()->id;
+        $draftitemid = $this->upload($csv);
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $CFG->lock_factory = '\\local_dimensions\\held_lock_factory';
+        held_lock_factory::$held = ['template_import'];
+        try {
+            apply_import_templates::execute($draftitemid, $contextid, 'comma', 'UTF-8', false, $selections);
+            $this->fail('An import ran beside another one.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('central_plans_import_busy', $e->errorcode);
+        } finally {
+            held_lock_factory::$held = [];
+        }
+        $this->assertFalse($DB->record_exists('competency_template', ['shortname' => 'Waiting']));
+
+        // Control: the same request once the other import has ended.
+        $result = apply_import_templates::execute($draftitemid, $contextid, 'comma', 'UTF-8', false, $selections);
+        $this->assertSame(1, $result['counts']['created']);
+        $this->assertTrue($DB->record_exists('competency_template', ['shortname' => 'Waiting']));
     }
 
     /**

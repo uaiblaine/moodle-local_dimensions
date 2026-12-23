@@ -100,10 +100,33 @@ class template_csv_importer {
      * An item is written once per call: the later selections of the same item are skipped, since the
      * projection they are checked against was made before the first was written.
      *
+     * One import runs at a time on the site, the projection included: neither a template's name nor its ID number is
+     * unique in the database, so two imports of one file would both see a row that matches nothing and create it twice.
+     * The lock is the site's because an ID number is looked up in every context.
+     *
      * @param array $selections Each an array of itemkey, verdict, fingerprint, remedy and links.
      * @return array Each an array of itemkey, outcome, message and templateid.
+     * @throws \moodle_exception central_plans_import_busy when another import is still running; nothing is written.
      */
     public function apply(array $selections): array {
+        $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')->get_lock('template_import', 10);
+        if (!$lock) {
+            throw new \moodle_exception('central_plans_import_busy', 'local_dimensions');
+        }
+        try {
+            return $this->apply_locked($selections);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Project the file and write the selections, under the import lock.
+     *
+     * @param array $selections See apply().
+     * @return array See apply().
+     */
+    private function apply_locked(array $selections): array {
         $analyser = new template_import_analyser($this->parsed, $this->target, $this->updateexisting);
         $this->plan = $analyser->analyse();
 

@@ -18,6 +18,7 @@ namespace local_dimensions\local;
 
 use local_dimensions\customfield\lp_handler;
 use local_dimensions\helper;
+use local_dimensions\output\central\template_import_preview;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -221,6 +222,77 @@ final class template_import_analyser_test extends \advanced_testcase {
         $this->assertContains(template_import_verdict::REMEDY_CREATEHERE, $remedies);
         $this->assertTrue($item['selectable']);
         $this->assertFalse($item['preselected']);
+    }
+
+    /**
+     * Updating the template that uses the name is offered with what it would change and whom it reaches, and the
+     * decision is bound to them.
+     *
+     * Changes that must make it fail: return the conflict before the differences are worked out.
+     *
+     * @return void
+     */
+    public function test_adopting_a_template_shows_what_it_changes(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Induction', 'description' => 'Stored']);
+        $templateid = (int) $stored->get('id');
+        $site['generator']->create_plan([
+            'userid' => $this->getDataGenerator()->create_user()->id,
+            'templateid' => $templateid,
+            'status' => \core_competency\plan::STATUS_ACTIVE,
+        ]);
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-IND', 'shortname' => 'Induction',
+             'description' => 'From the file'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-IND', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C1', 'sortorder' => '0'],
+        ]);
+
+        $item = $this->first_item($this->analyse($csv, \context_system::instance(), false));
+        $this->assertSame(template_import_verdict::REASON_SHORTNAMETAKEN, $item['reason'], $this->describe($item));
+        $changes = array_column($item['diff'], null, 'field');
+        $this->assertSame(['field' => 'description', 'from' => 'Stored', 'to' => 'From the file'], $changes['description']);
+        $this->assertSame('TPL-IND', $changes['template_idnumber']['to']);
+        $this->assertSame(1, $item['blast']['openplans']);
+        $this->assertSame(1, $item['blast']['linksadded']);
+
+        // The row says so, under the choice it belongs to.
+        $row = template_import_preview::export_row($item);
+        $this->assertTrue($row['hasdiff']);
+        $this->assertSame(get_string('central_plans_import_row_ifupdated', 'local_dimensions'), $row['ifupdated']);
+
+        // Another manager edits the template: the decision was made on something else.
+        $stored->set('description', 'Edited since');
+        $stored->update();
+        $after = $this->first_item($this->analyse($csv, \context_system::instance(), false));
+        $this->assertNotSame($item['fingerprint'], $after['fingerprint']);
+    }
+
+    /**
+     * A row whose name must be shortened shows what it changes on the template its ID number matches.
+     *
+     * @return void
+     */
+    public function test_shortening_a_name_shows_what_it_changes(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Short', 'description' => '']);
+        $this->set_template_idnumber((int) $stored->get('id'), 'TPL-L');
+        $long = str_repeat('a', template_import_analyser::SHORTNAME_MAXLENGTH + 5);
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-L', 'shortname' => $long],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-L', 'shortname' => ''],
+        ]);
+
+        $items = array_values($this->analyse($csv, \context_system::instance(), true)->get_items());
+        $this->assertSame(template_import_verdict::REASON_SHORTNAMETOOLONG, $items[0]['reason']);
+        $this->assertSame([[
+            'field' => 'shortname',
+            'from' => 'Short',
+            'to' => str_repeat('a', template_import_analyser::SHORTNAME_MAXLENGTH),
+        ]], $items[0]['diff']);
+        // Control: a row nothing can apply shows no change.
+        $this->assertSame(template_import_verdict::REASON_SHORTNAMEMISSING, $items[1]['reason']);
+        $this->assertSame([], $items[1]['diff']);
     }
 
     /**

@@ -281,7 +281,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `can_access_course()`, which a guest method without a password answers.
 - **Core resets a parent's rule** on every create and move: a new door to either asks through
   `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
-- Creating plans from a template goes under `sync_template_cohort::lock_plans()`.
+- Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
+  site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
+- **An import row that waits for a decision shows what each update would change**: the differences are in the
+  fingerprint the apply step compares, so a choice made without them is a choice nobody checked.
+- **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
+- **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
+  a count when a use reaches the scale, never raise one.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - **No `:has()` over the `class` or `style` attribute** in a shipped sheet: plugin CSS is on every
