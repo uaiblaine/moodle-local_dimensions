@@ -308,6 +308,28 @@ final class template_import_analyser_test extends \advanced_testcase {
     }
 
     /**
+     * Two names that differ in case alone are one template where the site's database compares them without case, and
+     * two where it does not: the next import looks them up that way.
+     *
+     * @return void
+     */
+    public function test_names_are_compared_as_the_database_does(): void {
+        global $DB;
+        $site = $this->prepare_site();
+        $site['generator']->create_template(['shortname' => 'CASE']);
+        $found = $DB->record_exists('competency_template', ['shortname' => 'case']);
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'shortname' => 'By name'],
+            ['rowtype' => 'template', 'shortname' => 'by NAME'],
+        ]);
+
+        $items = array_values($this->analyse($csv, \context_system::instance(), true)->get_items());
+
+        $this->assertTrue($items[0]['selectable']);
+        $this->assertSame(!$found, $items[1]['selectable'], $this->describe($items[1]));
+    }
+
+    /**
      * A row whose name is taken by a template that another row updates may only create its own.
      *
      * @return void
