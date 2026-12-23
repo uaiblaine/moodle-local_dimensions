@@ -89,6 +89,18 @@ class plan_competency extends base {
     }
 
     /**
+     * SQL for whether the competency is proficient in the plan, 0 when it was never rated.
+     *
+     * The same reading as the proficient count of {@see plan::stats_join()}: keep them in step, or the
+     * two reports disagree about a competency nobody rated.
+     *
+     * @return string
+     */
+    private function proficient_sql(): string {
+        return "COALESCE({$this->plan_value_sql('proficiency')}, 0)";
+    }
+
+    /**
      * Native columns for the entity.
      *
      * @return column[]
@@ -126,7 +138,7 @@ class plan_competency extends base {
         ))
             ->add_joins($this->get_joins())
             ->set_type(column::TYPE_BOOLEAN)
-            ->add_field($this->plan_value_sql('proficiency'), 'proficiency')
+            ->add_field($this->proficient_sql(), 'proficiency')
             ->set_is_sortable(true)
             ->set_callback([format::class, 'boolean_as_text']);
 
@@ -167,7 +179,7 @@ class plan_competency extends base {
             'proficient',
             new lang_string('proficient', 'core_competency'),
             $this->get_entity_name(),
-            $this->plan_value_sql('proficiency')
+            $this->proficient_sql()
         ))->add_joins($this->get_joins());
 
         $filters[] = (new filter(

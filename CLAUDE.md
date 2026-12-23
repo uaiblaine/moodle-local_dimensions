@@ -220,6 +220,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   viewer holds `competencyview`, rule children); `require_owner_readable()` before describing
   the owner. The tracker describes the plan OWNER (filter, progress, completion) while the lock,
   enrol and pending state are the VIEWER's. Specs `sec_scope`, `sec_courses`, `followups_T1/T2`.
+- **Focus and speech on the learner pages** (`amd/src/learner_cues.js`): a control that goes with its own press
+  hands the focus on through `focusFirst()` (named candidates, in order), and what answers later asks
+  `focusWasLost()` first; a dialogue's pager speaks in `dialogueStatus()`, outside the body it replaces; the
+  filters' count goes to `[data-region="local-dimensions-line-count"]`, never spoken for what the page does
+  while loading. The plan's list is no live region.
 - **Enrolment state of the cards** (`local\enrolment_provider`, stage 5c; design record
   `moodle-dev/docs/enrolment-status-matrix/`): the rule lives in `local_unlistedcourses`, never
   here. `enrolment_provider_core` is FROZEN; `enrolment_provider_unlisted` only translates the
@@ -259,6 +264,12 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - Lang keys: `<key>` + `<key>_desc` for settings, `cachedef_<name>`, `dimensions:<capname>`;
   `tests/lang_string_references_test.php` checks every literal key exists in both files, so
   grep before deleting one.
+- **Who configures enrolment in a course**: `enrol_methods::can_configure()` (capabilities and
+  `may_enter()`), never the capabilities alone, which survive a suspended enrolment, and never
+  `can_access_course()`, which a guest method without a password answers.
+- **Core resets a parent's rule** on every create and move: a new door to either asks through
+  `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
+- Creating plans from a template goes under `sync_template_cohort::lock_plans()`.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - **No `:has()` over the `class` or `style` attribute** in a shipped sheet: plugin CSS is on every

@@ -6,6 +6,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: data that misled or was lost, and the keyboard focus on the learner pages
+
+Version `2026100554`.
+
+Reports:
+
+- A due date filter ("In the past", "Before", a range) no longer lists plans and templates without a due date,
+  which core stores as 0.
+- "Proficient" reads a competency nobody has rated as "No", in the column and the filter, in *Learning plan
+  competencies* and *Competency ratings in courses*. A "No" filter used to leave them out, while the *Learning
+  plans* report counted them as not proficient.
+
+Competency hub:
+
+- **A completion rule is not reset without a word.** Core removes the rule of a competency when a child is added
+  under it or moves in or out. Adding a child or a sibling (list and workspace) and dragging in the list now ask
+  first when a parent has a rule at that moment, and the competency form says which rules the chosen parent resets.
+- **Self enrolment applied to a cohort is open to it at once**, whatever the site's defaults for a new course. On
+  a site that requires enrolment keys a key is generated, as enrol_self does for a new course; the tab says so
+  before and after, and never shows the key, which is in the method's settings in the course.
+- When a background enrolment action ends, its row shows the role, the date and the state of the method that was
+  created, without a reload.
+- Enrolment methods are read, queued and changed only for somebody who can still enter the course: a teacher whose
+  enrolment is suspended or over keeps the role, and is refused now.
+- The number of learning plans on a competency counts the templates its list shows: those the reader may read,
+  hidden ones only for a manager, and none in a category `local_unlistedcourses` withholds. The list leaves those
+  out too.
+- A plan unlinked from its template is listed among the participants only for somebody who may read its owner's
+  plans.
+- Plans of one template are created by one background run at a time, a single plan added by hand included, so a
+  person in two cohorts no longer gets two plans.
+
+Learner pages:
+
+- No activity of a section the learner cannot open is named in the plan's course cards, as on the course page.
+- The state of an activity and of a section (completed, not completed, locked, a percentage) and the type of an
+  activity are said to a screen reader, not only drawn. A locked section's link is named by its section.
+- The focus stays on the page when a control goes with its own press: the star of a row the favourites filter
+  hides, the pagers of the evidence and competency dialogues, *Request review*, a card's *Retry*, and the
+  Journey's *Load more* and *Try again*.
+- A change of the filters says how many competencies or courses are left. The plan's list is no longer a live
+  region, which had whole rows read out.
+
+No database changes. New strings: `central_enrol_haskey`, `central_enrol_hint_selfkey`, `item_not_completed`,
+`line_count_competencies`, `line_count_courses` and their singular forms; `filter_not_completed` is gone. New gates:
+`mutations/audit_2026_12_a.conf`.
+
 ### Fixed: names are plain text with "Remove HTML tags from all activity names" off
 
 Version `2026100553`.

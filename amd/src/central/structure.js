@@ -46,6 +46,7 @@ import {initMasterResizer} from 'local_dimensions/central/pane_resizer';
 import {reloadPane} from 'local_dimensions/central/tabs';
 import * as ActionFooter from 'local_dimensions/central/action_footer';
 import * as Preferences from 'local_dimensions/central/preferences';
+import * as RuleReset from 'local_dimensions/central/rule_reset';
 import {setUrlParams, urlCompetencyId} from 'local_dimensions/central/deeplink';
 import * as Frameworks from 'local_dimensions/central/frameworks';
 
@@ -813,19 +814,22 @@ const refreshNode = async(pane, id) => {
 /**
  * Open the competency modal form. On success, editing an existing competency refreshes just
  * that node in place (keeping the tree expansion + selection); creating one reloads the tab so
- * the new node appears.
+ * the new node appears. Adding under a parent with a completion rule asks first: core resets it.
  *
  * @param {HTMLElement} pane
  * @param {Object} args
  * @param {String} titlekey
  */
 const openForm = async(pane, args, titlekey) => {
+    const editingid = Number(args.id) || 0;
+    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0)) {
+        return;
+    }
     const form = new ModalForm({
         formClass: FORM_CLASS,
         args,
         modalConfig: {title: await getString(titlekey, 'tool_lp')},
     });
-    const editingid = Number(args.id) || 0;
     form.addEventListener(form.events.FORM_SUBMITTED, () => {
         if (editingid > 0) {
             refreshNode(pane, editingid).catch(notifyError);
@@ -1062,12 +1066,13 @@ const openNodeMoveModal = async(pane, node) => {
  * The level change cascades indentation and taxonomy through the whole subtree, so
  * a server re-render is the only honest refresh: the pane reloads and the moved
  * node is revealed (branch expanded, selected, flashed) at its new location.
- * Core appends the node at the end of the new parent's children.
+ * Core appends the node at the end of the new parent's children, and resets the rule of the parent it leaves
+ * and of the one it joins: when either has one, the move asks first.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} node The dragged [data-node] wrapper.
  * @param {HTMLElement|null} parentnode The new parent node, or null for the root level.
- * @return {Promise<void>}
+ * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules.
  */
 const reparentNode = async(pane, node, parentnode) => {
     const row = node.querySelector(SELECTORS.row);
@@ -1079,14 +1084,45 @@ const reparentNode = async(pane, node, parentnode) => {
         pathids.unshift(Number(ancestor.dataset.node));
         ancestor = ancestor.parentElement.closest(SELECTORS.node);
     }
+    const parentid = parentnode ? Number(parentnode.dataset.node) : 0;
+    const parentrow = parentnode ? parentnode.querySelector(SELECTORS.row) : null;
+    const goon = await RuleReset.confirmMove(
+        row.dataset.name || '',
+        Number(row.dataset.parentid),
+        parentid,
+        (parentrow && parentrow.dataset.name) || ''
+    );
+    if (!goon) {
+        return false;
+    }
     await Ajax.call([{
         methodname: 'core_competency_set_parent_competency',
-        args: {competencyid: id, parentid: parentnode ? Number(parentnode.dataset.node) : 0},
+        args: {competencyid: id, parentid: parentid},
     }])[0];
     await reloadPane(pane);
     const fresh = document.querySelector(SELECTORS.region);
     if (fresh) {
         await revealNode(fresh, id, pathids);
+    }
+    return true;
+};
+
+/**
+ * Put a dragged node back where its drag started: the drag's preview may have moved it among its siblings.
+ *
+ * @param {HTMLElement} node The node.
+ * @param {Number} index Its index among its siblings when the drag started.
+ * @return {void}
+ */
+const putNodeBack = (node, index) => {
+    const others = nodeSiblings(node).filter((sibling) => sibling !== node);
+    if (index < 0 || others.length === 0) {
+        return;
+    }
+    if (others[index]) {
+        others[index].before(node);
+    } else {
+        others[others.length - 1].after(node);
     }
 };
 
@@ -1228,7 +1264,13 @@ const initTreeDrag = (region, pane) => {
         const target = dropinto;
         clearDropHints();
         if (target) {
-            reparentNode(pane, node, target === 'root' ? null : target).catch(notifyError);
+            const home = startindex;
+            reparentNode(pane, node, target === 'root' ? null : target).then((moved) => {
+                if (!moved) {
+                    putNodeBack(node, home);
+                }
+                return null;
+            }).catch(notifyError);
             return;
         }
         const endindex = nodeSiblings(node).indexOf(node);
@@ -1307,9 +1349,10 @@ const handleDetailAction = (region, pane, event, frameworkid) => {
             competencyframeworkid: frameworkid,
             id: activeRow.dataset.id,
             parentid: activeRow.dataset.parentid,
-        }, 'editcompetency');
+        }, 'editcompetency').catch(notifyError);
     } else if (event.target.closest(SELECTORS.addChild)) {
-        openForm(pane, {competencyframeworkid: frameworkid, parentid: activeRow.dataset.id, id: 0}, 'addcompetency');
+        openForm(pane, {competencyframeworkid: frameworkid, parentid: activeRow.dataset.id, id: 0}, 'addcompetency')
+            .catch(notifyError);
     } else if (event.target.closest(SELECTORS.rules)) {
         // The footer disables the button for a competency without children; the guard keeps that true here.
         if (activeRow.dataset.haschildren === '1') {
@@ -1664,7 +1707,7 @@ export const init = () => {
         }
         if (event.target.closest(SELECTORS.addBtn)) {
             const parentid = activeRow ? activeRow.dataset.id : 0;
-            openForm(pane, {competencyframeworkid: frameworkid, parentid, id: 0}, 'addcompetency');
+            openForm(pane, {competencyframeworkid: frameworkid, parentid, id: 0}, 'addcompetency').catch(notifyError);
             return;
         }
         if (!activeRow) {

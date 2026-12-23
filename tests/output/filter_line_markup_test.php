@@ -403,4 +403,31 @@ final class filter_line_markup_test extends \advanced_testcase {
         include(dirname(__DIR__, 2) . '/lang/' . $lang . '/local_dimensions.php');
         return $string;
     }
+
+    /**
+     * Each page has one spoken line for the filters' count, before its rows, and the plan's list is no live region.
+     *
+     * A live list has every row it shows, hides or fills read out.
+     *
+     * @return void
+     */
+    public function test_the_count_is_spoken_by_a_line_of_its_own(): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_plan();
+        $this->setUser($fixture['user']);
+        $plan = $this->render_plan($fixture['plan']);
+        $this->setAdminUser();
+        $tracker = $this->render_tracker();
+
+        $list = $this->tag($plan, 'aria-label="' . get_string('plan_competencies', 'local_dimensions') . '"');
+        $this->assertStringContainsString('role="list"', $list);
+        $this->assertStringNotContainsString('aria-live', $list);
+        $grid = 'id="local-dimensions-viewcompetency-grid"';
+        foreach (['plan' => [$plan, $list], 'tracker' => [$tracker, $grid]] as $page => [$html, $rows]) {
+            $line = $this->tag($html, 'data-region="local-dimensions-line-count"');
+            $this->assertStringContainsString('role="status"', $line, $page);
+            $this->assertStringContainsString('visually-hidden', $line, $page);
+            $this->assertLessThan(strpos($html, $rows), strpos($html, $line), $page);
+        }
+    }
 }
