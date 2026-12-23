@@ -28,7 +28,8 @@
  * Usage: the following "local_dimensions > frameworks" exist, with columns shortname, idnumber
  * and category (the course category's idnumber), plus an optional scale (the scale's name);
  * "local_dimensions > templates" requires shortname and category; "local_dimensions > template plans"
- * creates a learner's active plan of a template, with columns template (its shortname) and user.
+ * creates a learner's plan of a template, with columns template (its shortname) and user, active unless
+ * the optional status says complete.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -58,9 +59,22 @@ class behat_local_dimensions_generator extends behat_generator_base {
                 'singular' => 'template plan',
                 'datagenerator' => 'template_plan',
                 'required' => ['template', 'user'],
-                'switchids' => ['template' => 'templateid', 'user' => 'userid'],
+                'switchids' => ['template' => 'templateid', 'user' => 'userid', 'status' => 'status'],
             ],
         ];
+    }
+
+    /**
+     * The value of a plan's status, from its name.
+     *
+     * @param string $name active or complete.
+     * @return int
+     */
+    protected function get_status_id(string $name): int {
+        return match ($name) {
+            'active' => \core_competency\plan::STATUS_ACTIVE,
+            'complete' => \core_competency\plan::STATUS_COMPLETE,
+        };
     }
 
     /**

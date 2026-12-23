@@ -486,7 +486,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'if (plancount > 0) {',
             'templatePlanWords(plancount)',
             'await new Promise((resolve) => {',
-            'on(ModalEvents.delete, () => {',
+            'on(ModalEvents.delete, (event) => {',
             'on(ModalEvents.hidden, () => resolve(null));',
             'await remove(',
         ]);
@@ -588,6 +588,34 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * With a completed plan the template's dialogue says why unlinking is not there, and Delete without a choice deletes
+     * nothing and says so.
+     *
+     * @return void
+     */
+    public function test_a_templates_deletion_needs_a_choice(): void {
+        $plans = $this->source('plans');
+        $this->assert_in_order($this->body($plans, 'completedPlanWords'), [
+            'if (count === 0) {',
+            "return Promise.resolve('');",
+            'if (count === 1) {',
+            "getString('managetemplates_delete_completed_one', 'local_dimensions')",
+            "getString('managetemplates_delete_completed', 'local_dimensions', count)",
+        ]);
+        $delete = $this->between($plans, 'const deleteTemplate = ', "\n});");
+        $this->assert_in_order($delete, [
+            'const {plancount, completedcount} = await',
+            'completedPlanWords(completedcount)',
+            'completednote: completednote,',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/on\(ModalEvents\.delete, \(event\) => \{.*?if \(!checked\) \{\s*event\.preventDefault\(\);\s*'
+                . 'missing\.textContent = chooselabel;\s*return;\s*\}\s*resolve\(checked\.value === \'delete\'\);/s',
+            $delete
+        );
+    }
+
+    /**
      * A second press on what adds a competency, or a second drop, opens no second question and no second form.
      *
      * Both ask the server for the parents' rules first. An addition is over once its form is on the page. A move is let
@@ -614,7 +642,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $hub
         );
         $this->assertMatchesRegularExpression(
-            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*\}\s*\};\s*'
+            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*removing\.current = null;\s*\}\s*\};\s*'
                 . "window\.addEventListener\('pageshow', onShow\);/",
             $hub
         );

@@ -100,14 +100,14 @@ final class template_delete_check_test extends \advanced_testcase {
         $other = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_template();
         $this->add_plan((int) $other->get('id'));
         $listed = helper::count_plans_by_template([$f['templateid']])[$f['templateid']] ?? 0;
-        $this->assertSame(['error' => false, 'data' => ['plancount' => 0]], $this->check($f['templateid']));
+        $this->assertSame(['error' => false, 'data' => ['plancount' => 0, 'completedcount' => 0]], $this->check($f['templateid']));
         $this->assertFalse(api::template_has_related_data($f['templateid']));
 
         // After the page was drawn.
         $this->assertSame(0, $listed, 'Control: what the page says');
         $this->add_plan($f['templateid']);
         $this->add_plan($f['templateid'], plan::STATUS_COMPLETE);
-        $this->assertSame(['error' => false, 'data' => ['plancount' => 2]], $this->check($f['templateid']));
+        $this->assertSame(['error' => false, 'data' => ['plancount' => 2, 'completedcount' => 1]], $this->check($f['templateid']));
         $this->assertTrue(api::template_has_related_data($f['templateid']));
 
         // Asking deletes nothing, and the deletion that takes the plans takes that many.
@@ -115,6 +115,37 @@ final class template_delete_check_test extends \advanced_testcase {
         $before = plan::count_records();
         $this->assertTrue(api::delete_template($f['templateid'], true));
         $this->assertSame($before - 2, plan::count_records());
+    }
+
+    /**
+     * Core refuses to delete a template and keep its plans while one of them is completed, and only then.
+     *
+     * The dialogue takes that choice away on this fact: were core to unlink a completed plan, the choice should be
+     * given back.
+     *
+     * @return void
+     */
+    public function test_core_unlinks_no_completed_plan(): void {
+        $f = $this->fixture();
+        $this->add_plan($f['templateid']);
+        $this->add_plan($f['templateid'], plan::STATUS_COMPLETE);
+        $this->assertSame(1, $this->check($f['templateid'])['data']['completedcount']);
+        try {
+            api::delete_template($f['templateid'], false);
+            $this->fail('Core unlinked a completed plan.');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('Only draft or active plan can be unlinked', $e->getMessage());
+        }
+
+        // Control: the same deletion with plans of every other status.
+        $other = (int) $this->getDataGenerator()->get_plugin_generator('core_competency')->create_template()->get('id');
+        $statuses = [plan::STATUS_DRAFT, plan::STATUS_ACTIVE, plan::STATUS_WAITING_FOR_REVIEW, plan::STATUS_IN_REVIEW];
+        foreach ($statuses as $status) {
+            $this->add_plan($other, $status);
+        }
+        $this->assertSame(['plancount' => 4, 'completedcount' => 0], $this->check($other)['data']);
+        $this->assertTrue(api::delete_template($other, false));
+        $this->assertSame(4, plan::count_records(['origtemplateid' => $other]));
     }
 
     /**
@@ -144,7 +175,8 @@ final class template_delete_check_test extends \advanced_testcase {
             $this->setUser($user);
             $response = $this->check($f['templateid']);
             $this->assertSame($refusal, $response['error'] ? $response['exception']->errorcode : null, $who);
-            $this->assertSame($refusal === null ? ['plancount' => 1] : null, $response['data'] ?? null, $who);
+            $answer = $refusal === null ? ['plancount' => 1, 'completedcount' => 0] : null;
+            $this->assertSame($answer, $response['data'] ?? null, $who);
             // The same people core lets delete it.
             $this->assertSame($refusal === null, (new template($f['templateid']))->can_manage(), $who);
         }
