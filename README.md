@@ -254,7 +254,7 @@ the map, `local/dimensions/hubv2.php`, redirects to the map view for whoever the
 administration entry admits.
 
 The workspace is a React component built into one file, `js/esm/build/bundle.js`, which inlines
-**React Flow** (`@xyflow/react` 13.0.3, MIT), vendored under `js/esm/vendor/xyflow` and declared in
+**React Flow** (`@xyflow/react` 13.1.0, MIT), vendored under `js/esm/vendor/xyflow` and declared in
 `thirdpartylibs.xml`; its README says how it was built. Nothing needs to be installed on the site.
 
 ### Structures (classic view)
@@ -627,7 +627,7 @@ no branch.
 
 - Core competencies enabled (`core_competency`).
 - No required plugin: `version.php` declares no dependency.
-- Bundled, not installed: React Flow (`@xyflow/react` 13.0.3, MIT) for the canvas of the
+- Bundled, not installed: React Flow (`@xyflow/react` 13.1.0, MIT) for the canvas of the
   Competencies tab's map view, vendored under `js/esm/vendor/xyflow`.
 - Optional, each reached only through a runtime guard, so the plugin installs and behaves the same
   without them:
