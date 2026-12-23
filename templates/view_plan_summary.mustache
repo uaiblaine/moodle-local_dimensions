@@ -47,7 +47,7 @@
     * favonly (bool) - Whether the favourites-only filter starts active
     * viewstatejson (string) - The whole resolved view state, for the client to seed from
     * favouritesjson (string) - The whole stored favourites map, for the client to merge into
-    * nonfavouritecount (int) - How many competencies are not favourited
+    * nonfavouritecount (int) - How many competencies of the scope painted first are not favourited
     * nonfavouritelabel (string) - The ghost card's title, the fav_ghost string the renderable builds from that count
     * haschipfilters, chipfilters - Chip-filter model
     * line (object) - The filter line's context (local_dimensions/filter_line)
@@ -290,8 +290,8 @@
             {{/competencies}}
 
             {{#showstar}}
-            {{! Shown only while the favourites filter hides something, so the learner sees that
-                the rest of the plan is held back; activating it clears the filter. It sits inside
+            {{! Shown only while the favourites filter hides something the other filters would show, so the
+                learner sees what is held back; activating it clears the filter. It sits inside
                 the list so the grid lays it out as one more cell, but must not carry
                 local-dimensions-accordion-item, whose display the filter forces. }}
             <div class="local-dimensions-ghost-slot" role="listitem" data-ghost-slot hidden>

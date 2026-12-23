@@ -398,8 +398,6 @@ body {
     display: block;
     margin-top: 0.25rem;
     font-size: 0.625rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--local-dimensions-ink-muted);
 }
 
@@ -2385,6 +2383,11 @@ body {
     color: var(--local-dimensions-ink-muted);
 }
 
+/* The empty field has no eraser, so its placeholder takes the eraser's room. */
+.local-dimensions-line-search .local-dimensions-search-input:placeholder-shown {
+    padding-right: 0.75rem;
+}
+
 .local-dimensions-line-search .local-dimensions-search-input:focus {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
@@ -2906,8 +2909,6 @@ body {
     color: var(--local-dimensions-ink-muted);
     font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
 }
 
 .local-dimensions-line-option {
@@ -8679,6 +8680,16 @@ a.local-dimensions-central-links-badge-warn:focus {
  */
 .local-dimensions-enrol-group [data-region='chevron'] {
     transition: transform 0.2s ease;
+}
+
+/* The toggle gives way to the row, and a long name wraps, so the course count stays in the frame. */
+.local-dimensions-enrol-group [data-action='enrol-toggle'],
+.local-dimensions-enrol-group .local-dimensions-enrol-name {
+    min-width: 0;
+}
+
+.local-dimensions-enrol-group .local-dimensions-enrol-name {
+    overflow-wrap: anywhere;
 }
 
 .local-dimensions-enrol-group [data-action='enrol-toggle'][aria-expanded='true'] [data-region='chevron'] {

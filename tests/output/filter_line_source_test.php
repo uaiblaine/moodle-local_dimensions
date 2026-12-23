@@ -178,6 +178,32 @@ final class filter_line_source_test extends \basic_testcase {
     }
 
     /**
+     * The two-line step shows the short placeholder, every other step the full one, and the empty field gives it the
+     * eraser's room.
+     *
+     * Changes that must make it fail: the full words at every step, which the narrow field cuts; the short ones kept
+     * once the line is wide again; the eraser's room kept while there is nothing to erase.
+     *
+     * @return void
+     */
+    public function test_the_placeholder_fits_the_field(): void {
+        $this->assertMatchesRegularExpression(
+            '~TRIES\.some\(.*?field\.placeholder = state\.step === TWO_LINES \? field\.dataset\.placeholderShort'
+                . ' : parts\.placeholder;~s',
+            $this->body('fit')
+        );
+        $this->assertStringContainsString('parts.placeholder = field.placeholder;', $this->body('arm'));
+        $this->assertStringContainsString(
+            'data-placeholder-short="{{#str}}line_search_short, local_dimensions{{/str}}"',
+            (string) file_get_contents($this->plugin_root() . '/templates/filter_line.mustache')
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.local-dimensions-line-search \.local-dimensions-search-input:placeholder-shown \{\s*padding-right: 0\.75rem;~',
+            (string) file_get_contents($this->plugin_root() . '/styles.css')
+        );
+    }
+
+    /**
      * The search grows over the line at the third and fourth steps, and closes back to its opener quietly.
      *
      * Changes that must make it fail: the morph at the first two steps; the close giving the focus to
@@ -223,6 +249,63 @@ final class filter_line_source_test extends \basic_testcase {
             $keys
         );
         $this->assertStringContainsString('closeSearch(true);', $this->body('onLineKey'), 'Escape from the close button too.');
+    }
+
+    /**
+     * A press outside the line folds the search as its click arrives: the chip row the fold brings moves the list, and
+     * a list that moves between the press and the release loses the click.
+     *
+     * Changes that must make it fail: the fold run on the press or on the focus leaving; the click not ending the
+     * wait, or a click made by code ending it; a release that waits for ever, or not at all; Tab, the context menu or
+     * a cancelled press left waiting; a waiting fold closing a search opened again; a chip replaced under its press.
+     *
+     * @return void
+     */
+    public function test_a_press_folds_the_search_only_as_its_click_arrives(): void {
+        $this->assertStringContainsString('const CLICK_WAIT = 400;', $this->source());
+        $this->assertMatchesRegularExpression(
+            '~^\s*if \(!press\.on\) \{\s*change\(\);\s*return;\s*\}\s*press\.waiting = change;~',
+            $this->body('afterPress')
+        );
+        $this->assertMatchesRegularExpression(
+            '~clearTimeout\(press\.timer\);\s*press\.on = false;\s*if \(press\.waiting\) \{\s*press\.waiting\(\);\s*\}'
+                . '\s*forget\(\);~',
+            $this->body('endPress')
+        );
+        $this->assertMatchesRegularExpression(
+            '~^\s*closeList\(\);\s*afterPress\(\(\) => closeSearch\(false\)\);\s*$~',
+            $this->body('foldSearch')
+        );
+
+        // Both ways out of the line go through it.
+        $this->assertMatchesRegularExpression(
+            "~line\.addEventListener\('focusout', .*?\n        foldSearch\(\);\n    \}\);~s",
+            $this->body('listenSearch')
+        );
+        $this->assertStringNotContainsString('closeSearch(false)', $this->body('listenSearch'));
+        $this->assertMatchesRegularExpression(
+            '~if \(\(state\.open \|\| state\.searching\) && !line\.contains\(target\)\) \{\s*foldSearch\(\);~',
+            $this->body('listenLayers')
+        );
+
+        // What begins and what ends a press, captured.
+        $listen = $this->body('listenPress');
+        $this->assertMatchesRegularExpression("~'pointerdown', \(\) => \{[^}]*press\.on = true;\s*\}, true\);~", $listen);
+        $this->assertMatchesRegularExpression(
+            "~'pointerup', \(\) => \{[^}]*press\.timer = window\.setTimeout\(endPress, CLICK_WAIT\);\s*\}, true\);~",
+            $listen
+        );
+        $this->assertMatchesRegularExpression(
+            "~'click', \(event\) => \{\s*if \(event\.isTrusted\) \{\s*endPress\(\);\s*\}\s*\}, true\);~",
+            $listen
+        );
+        $this->assertStringContainsString("document.addEventListener('contextmenu', endPress, true);", $listen);
+        $this->assertStringContainsString("document.addEventListener('pointercancel', endPress, true);", $listen);
+        $this->assertMatchesRegularExpression("~if \(event\.key === 'Tab'\) \{\s*endPress\(\);\s*\}\s*\}, true\);~", $listen);
+        $this->assertStringContainsString('listenPress();', $this->body('arm'));
+
+        $this->assertMatchesRegularExpression('~forget\(\);.*if \(morphs\(\)~s', $this->body('openSearch'));
+        $this->assertStringContainsString('chip: before ? before.chip : chipOf(param, words)', $this->body('paintChips'));
     }
 
     /**

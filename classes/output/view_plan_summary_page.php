@@ -587,8 +587,12 @@ class view_plan_summary_page implements renderable, templatable {
         ]);
         $data['favonly'] = $showfavourites && $view['favonly'] && $data['hasfavourites'];
         $data['favouritesjson'] = json_encode((object) $favourites['map']);
-        $data['nonfavouritecount'] = count(array_filter($data['competencies'], fn($c) => empty($c['isfavourite'])));
-        // The ghost card's title, printed escaped once; accordion.js rewrites it with the same string as stars change.
+        // What releasing the star would bring under the scope painted, the rule accordion.js applies to every filter.
+        $data['nonfavouritecount'] = count(array_filter(
+            $data['competencies'],
+            fn($c) => empty($c['isfavourite']) && !($data['filter_is_incomplete'] && $c['isproficient'])
+        ));
+        // The ghost card's title, printed escaped once; accordion.js rewrites it with the same string as the filters change.
         $data['nonfavouritelabel'] = get_string('fav_ghost', 'local_dimensions', $data['nonfavouritecount']);
 
         $data['competencycount'] = count($data['competencies']);
