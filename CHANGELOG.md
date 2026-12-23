@@ -33,12 +33,21 @@ Version `2026100559`.
 - Adding a competency under one with a rule, or moving one, in the list and in the workspace: a second press or drop
   while the rules were being read asked, or opened the form, twice. It does nothing now.
 - The question before a structure is deleted has its own words for a structure with one competency and with none.
+- Deleting a plan template: how many learner plans it has is asked when *Delete* is pressed. The question named the number
+  the page had been drawn with, and the deletion reaches every plan of that moment. It has its own words for one plan.
+- A question that could not be loaded is reported, on every screen of the hub. Before, nothing was said, and in the list
+  and the workspace adding, moving and deleting stopped answering until the page was loaded again; so did a page the
+  browser brought back with the back button while a question was on its way. A participant's plan that could not be
+  deleted is reported too.
 
 No database changes. New strings: `central_frameworks_delete_confirm_none`, `central_frameworks_delete_confirm_one`,
-`central_frameworks_import_rows_format`, `central_frameworks_import_rows_line`. New read web service
-`local_dimensions_framework_delete_check`: the same checks as core's deletion, and two answers, `candelete` and
-`competencycount`. New module `local_dimensions/central/question`. `helper::framework_rows()` and
-`hub_map::framework_facts()` no longer say `deletable`. New gates in `mutations/browser_pass_2026_12.conf`.
+`central_frameworks_import_rows_format`, `central_frameworks_import_rows_line`,
+`managetemplates_delete_deleteplans_note_one`, `managetemplates_delete_inplans_one`,
+`managetemplates_delete_unlink_note_one`. New read web services, each with the same checks as core's deletion:
+`local_dimensions_framework_delete_check` answers `candelete` and `competencycount`,
+`local_dimensions_template_delete_check` answers `plancount`. New module `local_dimensions/central/question`.
+`helper::framework_rows()` and `hub_map::framework_facts()` no longer say `deletable`. New gates in
+`mutations/browser_pass_2026_12.conf`.
 
 ### Changed: React Flow 13.1.0
 

@@ -288,7 +288,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
-    const asking = useRef(false);
+    const asking = useRef<object | null>(null);
     // The parents whose first page is on its way, and those whose next page is: a repeated key asks once.
     const [loadingBranches, setLoadingBranches] = useState<number[]>([]);
     const opening = useRef(new Set<number>());
@@ -958,11 +958,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (asking.current) {
             return false;
         }
-        asking.current = true;
+        const run = {};
+        asking.current = run;
         try {
             return await ask();
         } finally {
-            asking.current = false;
+            if (asking.current === run) {
+                asking.current = null;
+            }
         }
     };
 
@@ -979,11 +982,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         // A new parent gone meanwhile is named as the canvas knew it; core refuses the move then.
         const known = target === ROOT ? null : {shortname: treeRef.current.nodes[target]?.shortname ?? '', ruletype: null};
         const question = moveBody(labels, source.shortname, oldparent, newparent ?? known);
-        const notification = await load('core/notification');
+        const dialogue = await load('local_dimensions/central/question');
         setImpact(moveImpact(source.parentid, target));
-        return notification
-            .saveCancelPromise(labels.hubv2_movetitle, question, labels.hubv2_move)
-            .then(() => true, () => false)
+        return dialogue
+            .askSave(labels.hubv2_movetitle, question, labels.hubv2_move)
             .finally(() => setImpact(NO_IMPACT));
     };
 
@@ -2635,6 +2637,23 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             setEditor(null);
         }
     }, [panes.outline]);
+
+    // A page the browser brings back from memory asks again: core never settles a request the page left behind.
+    useEffect(() => {
+        /**
+         * Let go of what was being asked when the page was left.
+         *
+         * @param {object} event The pageshow event.
+         * @returns {void}
+         */
+        const onShow = (event: PageTransitionEvent): void => {
+            if (event.persisted) {
+                asking.current = null;
+            }
+        };
+        window.addEventListener('pageshow', onShow);
+        return () => window.removeEventListener('pageshow', onShow);
+    }, []);
 
     // Escape leaves the move mode, wherever the focus is.
     useEffect(() => {

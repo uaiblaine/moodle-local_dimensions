@@ -226,7 +226,7 @@ templates that contain **all** the chosen competencies survive (`dynamictabs/pla
 | `PLN-DETAIL-TITLE` | template name | heading | `plans.mustache:300` | `selectedtemplatename` | `<h2>` |
 | `PLN-STATUS` | "Enabled" / "Hidden" | badge | `plans.mustache:301-306` | `selectedtemplatevisible` | `is-enabled` (str `central_plans_enabled`) or `is-disabled` (str `hidden, tool_lp`); colours at `styles.css:6240-6248` |
 | `PLN-DETAIL-COUNT` | "Competencies {N}" | pill | `plans.mustache:309-312` | `competencycount` | `count($competencies)` (`dynamictabs/plans.php:332`) |
-| `PLN-COUNT-PLANS` | "Plans {N}" | pill | `plans.mustache:314-317` | `selectedtemplateplancount` | `helper::count_plans_by_template` (`dynamictabs/plans.php:324-326`); it also feeds `PLN-DELETE`'s `data-plancount` |
+| `PLN-COUNT-PLANS` | "Plans {N}" | pill | `plans.mustache:314-317` | `selectedtemplateplancount` | `helper::count_plans_by_template` (`dynamictabs/plans.php:324-326`) |
 | `PLN-COUNT-COHORTS` | "Cohorts {N}" | pill | `plans.mustache:319-322` | `selectedtemplatecohortcount` | `helper::count_cohorts_by_template` (`dynamictabs/plans.php:327-329`) |
 | `PLN-DETAIL-GEAR` | Display options | icon button | `plans.mustache:325-330` | `data-action="display-options"` | `fa-cog`; **the tab's second gear**; `panels.plansdetail` preference (`plans.js:695-703`) |
 | `PLN-DISP-OPTS` | `[no label]` | collapsible panel | `plans.mustache:333-354` | `data-region="display-options-panel"` | `role="group"`; switches in the dark variant (`-switch-dark`) because they sit **on top of the gradient** |
@@ -285,7 +285,7 @@ closing at `:489`). Core's raw pattern (`btn py-0 d-flex flex-column`): icon abo
 | `PLN-BROWSE` | Add competency | footer button | `plans.mustache:495-498` | `data-action="browse-frameworks"` | `fa-plus`; str `central_addcompetency`. Opens `MOD.BROWSER` (`plans.js:713`) — **it absorbed the retired `PLN-ADD`'s job**; the `excludeids` (`dynamictabs/plans.php:333`) stops what is already in the template being offered again. **Only door** to this modal |
 | `PLN-PARTICIPANTS` | Manage participants | footer button | `plans.mustache:499-502` | `data-action="manage-participants"` | `fa-users`; opens `MOD.PART` (`plans.js:716`). **Only door** — and it is from inside it that `MOD.ENROL` exists |
 | `PLN-DUPLICATE` | Duplicate template | footer button | `plans.mustache:503-506` | `data-action="duplicate-template"` | `fa-clone`; the **plugin's** WS `local_dimensions_duplicate_template` (not core's), which also copies the lp-area custom fields, the embedded files and the card images (`plans.js:605-616`); it **selects the copy** by writing the new id into the dataset **before** the reload (`:612-615`) |
-| `PLN-DELETE` | Delete template | footer button | `plans.mustache:507-511` | `data-action="delete-template"` | `fa-trash`; carries `data-name` and `data-plancount` (`:508`); **two paths** — see the rules below |
+| `PLN-DELETE` | Delete template | footer button | `plans.mustache:507-511` | `data-action="delete-template"` | `fa-trash`; carries `data-name` (`:508`); **two paths** — see the rules below |
 
 ## Modals reached
 
@@ -313,10 +313,9 @@ itself.
 ## Business rules (verified in the code)
 
 - **Deletion has two paths, and the gate is the server, not the dataset.** `deleteTemplate`
-  (`plans.js:224-262`) does **not** trust `data-plancount` to decide: it asks the WS
-  `core_competency_template_has_related_data` (`:225-228`). Only if **the server** says there are
-  plans does `MOD.DELPLANS` open (`:235-252`), and then `data-plancount` is used **only** to display
-  the number (`:238`). With no plans it falls through to a plain `deleteCancelPromise` (`:254-260`).
+  (`plans.js`) asks the WS `local_dimensions_template_delete_check` how many plans the template has
+  now. Only if **the server** says there are plans does `MOD.DELPLANS` open, naming that number; with
+  no plans it asks through `askDelete()` (`question.js`).
   The radio chooses between unlinking (default) and deleting the learner's plans (`:246-250`).
 - **Reordering has three paths and all of them are in-place — none reloads the pane.**
   `moveCompetency` (`plans.js:626-651`, in-place stated explicitly in the comment at `:643`),
