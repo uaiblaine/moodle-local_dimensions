@@ -163,9 +163,10 @@ const Palette = (props: PaletteProps): ReactNode => {
                     ref={field}
                     type="text"
                     className="local-dimensions-hubv2-palette-input"
-                    // Two tokens on purpose: the first is the role in force, and theme_boost/aria, which drives every
-                    // [role="combobox"] with a handler of its own, does not match the pair.
-                    role="combobox searchbox"
+                    // The space at the end is on purpose. It is no part of the role, but theme_boost/aria, which drives
+                    // every [role="combobox"] with a handler of its own, does not match it. Not a second role: axe reads
+                    // the attribute whole.
+                    role="combobox "
                     aria-label={labels.hubv2_palette_field}
                     placeholder={labels.hubv2_palette_field}
                     aria-autocomplete="list"

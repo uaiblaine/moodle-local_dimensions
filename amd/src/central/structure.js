@@ -37,6 +37,7 @@ import Templates from 'core/templates';
 import {show as showRuleConfigModal} from 'local_dimensions/central/rule_config';
 import {open as openLinksModal} from 'local_dimensions/central/competency_links';
 import {open as openRelatedModal} from 'local_dimensions/central/related_competencies';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import * as DeleteCheck from 'local_dimensions/central/delete_check';
 import {getString} from 'core/str';
@@ -815,12 +816,13 @@ const refreshNode = async(pane, id) => {
  * Open the competency modal form. On success, editing an existing competency refreshes just
  * that node in place (keeping the tree expansion + selection); creating one reloads the tab so
  * the new node appears. Adding under a parent with a completion rule asks first: core resets it.
+ * One press at a time, until the form is on the page.
  *
  * @param {HTMLElement} pane
  * @param {Object} args
  * @param {String} titlekey
  */
-const openForm = async(pane, args, titlekey) => {
+const openForm = oneAtATime(async(pane, args, titlekey) => {
     const editingid = Number(args.id) || 0;
     if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0)) {
         return;
@@ -837,8 +839,8 @@ const openForm = async(pane, args, titlekey) => {
             reloadPane(pane).catch(notifyError);
         }
     });
-    form.show();
-};
+    await form.show();
+});
 
 /**
  * Tell why a competency cannot be deleted.
@@ -856,12 +858,12 @@ const showDeleteBlocked = async(name, answer) => {
 };
 
 /**
- * Confirm and delete the active competency.
+ * Confirm and delete the active competency, one press at a time.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} row
  */
-const confirmDelete = async(pane, row) => {
+const confirmDelete = oneAtATime(async(pane, row) => {
     // The row carries the plain name, and every dialogue body below is HTML.
     const name = escapeHtml(row.dataset.name || '');
     const id = Number(row.dataset.id);
@@ -873,8 +875,7 @@ const confirmDelete = async(pane, row) => {
             return;
         }
         const [title, question] = await Promise.all([getString('delete'), DeleteCheck.confirmBody(name, answer)]);
-        const confirmed = await Notification.deleteCancelPromise(title, question).then(() => true, () => false);
-        if (!confirmed) {
+        if (!await askDelete(title, question)) {
             return;
         }
         const [success] = await Promise.all(
@@ -894,7 +895,7 @@ const confirmDelete = async(pane, row) => {
     } catch (error) {
         notifyError(error);
     }
-};
+});
 
 /**
  * Persist a rule config via core_competency_update_competency, then update the node in place.

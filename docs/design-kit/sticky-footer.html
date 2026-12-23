@@ -114,7 +114,7 @@ code{font-family:var(--font-mono);font-size:10.5px;background:var(--mds-bg-surfa
   <code>edit</code> and <code>addchild</code> open the
   <b>same</b> <code>ModalForm</code> (<code>structure.js:798</code>) with different args; hence 7 buttons, 6 with a
   pill, and only <b>5 distinct modals</b> in this tab. <code>delete</code> is the only one with no modal of its own:
-  it goes to core's <code>Notification.deleteCancelPromise</code>.
+  it goes to core's Delete and Cancel dialogue (<code>askDelete</code> of <code>question.js</code>).
 </div>
 
 <div class="h">Structures tab · <span class="tag">central/frameworks_footer_actions.mustache</span> · 4 actions · acts on the selected row</div>
@@ -131,8 +131,8 @@ code{font-family:var(--font-mono);font-size:10.5px;background:var(--mds-bg-surfa
   It is the <b>leanest variant in modals</b>: only <code>edit</code> opens one (<code>frameworks.js:173</code>).
   <code>visibility</code> and <code>duplicate</code> are <b>direct Ajax + pane reload</b>, with no dialog at all
   (<code>frameworks.js:339-345</code> and <code>:354-356</code>);
-  <code>delete</code> goes through core's confirm (<code>:407</code>) and through a <code>Notification.alert</code>
-  when the row is not <code>deletable</code> (<code>:397-398</code>). The <code>visibility</code> icon toggles
+  <code>delete</code> asks the server first, then goes through core's confirm, or through a
+  <code>Notification.alert</code> when the structure cannot be deleted (<code>confirmDelete</code>). The <code>visibility</code> icon toggles
   <code>fa-eye</code>/<code>fa-eye-slash</code>
   according to the <code>visible</code> context. The other 2 modals in this tab (import CSV, export CSV) do <b>not
   come from the footer</b> — they are header buttons.
@@ -200,7 +200,7 @@ code{font-family:var(--font-mono);font-size:10.5px;background:var(--mds-bg-surfa
   (<code>structure.js:1225</code>, from the detail's <code>show-usage</code> metric), competency detail
   (<code>competency_detail.js:277</code>) and move competency from the plan's kebab
   (<code>plans.js:558</code>).
-  Core's confirms (<code>deleteCancelPromise</code>, <code>alert</code>) do not enter this count: the hub does not
+  Core's confirms (its Delete and Cancel dialogue, <code>alert</code>) do not enter this count: the hub does not
   build them.
   <br><b>The parallel door does not weaken the rule — it sharpens it.</b> The header button <b>creates</b> a new
   entity; the footer one <b>edits the selected one</b>. Taking the footer one away does not orphan the modal:

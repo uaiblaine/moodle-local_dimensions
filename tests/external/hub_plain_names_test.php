@@ -751,7 +751,7 @@ final class hub_plain_names_test extends \advanced_testcase {
             ],
             // The delete's confirm is the one sink; both callers hand it the plain name (row data, the canvas's
             // props), pinned below, so it is escaped exactly once.
-            'frameworks' => ['/\{name: escapeHtml\(name\), count: count\}/'],
+            'frameworks' => ['/deleteQuestion\(escapeHtml\(name\), answer\.competencycount\)/'],
             'cohort_manager' => ['/const name = escapeHtml\(row\.querySelector\(\'th\'\)\.textContent\);/'],
             'roles_manager' => ['/getString\(\'central_roles_remove_confirm\', \'local_dimensions\', escapeHtml\(rolename\)\)/'],
             'participants_users' => [

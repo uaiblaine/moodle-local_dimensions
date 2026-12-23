@@ -523,6 +523,42 @@ final class framework_csv_importer_test extends \advanced_testcase {
     }
 
     /**
+     * A structure's row with no ID number and a bad format is named by its row in the file, in the import and in the form.
+     *
+     * @return void
+     */
+    public function test_a_row_without_an_id_number_is_named_by_its_line(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $csv = $this->with_format($this->source_csv(), 'SKILL', 'html');
+        $named = framework_csv_importer::row_problems(framework_csv_serializer::parse($csv));
+        $this->assertSame(get_string('central_frameworks_import_rows_format', 'local_dimensions', 'SKILL'), $named, 'Control');
+
+        // The structure's row moved to the end, so that its place in the file is not the first one; no name either.
+        $lines = explode("\n", trim($csv));
+        $row = str_getcsv($lines[1], ',', '"', '');
+        $this->assertSame('SKILL', $row[1]);
+        $row[1] = '';
+        $row[2] = '';
+        unset($lines[1]);
+        $lines[] = implode(',', array_map(static fn(string $cell): string => '"' . str_replace('"', '""', $cell) . '"', $row));
+        $parsed = framework_csv_serializer::parse(implode("\n", $lines) . "\n");
+        $expected = get_string(
+            'central_frameworks_import_rows_format',
+            'local_dimensions',
+            get_string('central_frameworks_import_rows_line', 'local_dimensions', count($lines))
+        );
+        $this->assertStringContainsString((string) count($lines), $expected);
+        $this->assertSame($expected, framework_csv_importer::row_problems($parsed));
+        try {
+            (new framework_csv_importer($parsed, \context_system::instance(), false))->import();
+            $this->fail('The row was imported.');
+        } catch (\moodle_exception $e) {
+            $this->assertStringContainsString($expected, $e->getMessage());
+        }
+    }
+
+    /**
      * An empty format cell says nothing: what is created gets core's own default, HTML, and what is updated keeps the
      * format it has.
      *

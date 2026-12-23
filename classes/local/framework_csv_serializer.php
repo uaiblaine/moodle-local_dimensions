@@ -267,6 +267,7 @@ class framework_csv_serializer {
             if ($isframework !== '' && $isframework !== '0') {
                 // The isframework column (position 12) is truthy → this is the framework row.
                 $framework = (object) [
+                    'rownumber' => $rownumber,
                     'idnumber' => shorten_text(clean_param($get(1), PARAM_TEXT), 100),
                     'shortname' => shorten_text(clean_param($get(2), PARAM_TEXT), 100),
                     'description' => clean_param($get(3), PARAM_RAW),
