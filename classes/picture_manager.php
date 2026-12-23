@@ -319,31 +319,76 @@ class picture_manager {
      * @return string|null The image URL or null if not found.
      */
     public static function get_image_url(string $area, int $instanceid, string $type = 'bgimage'): ?string {
-        $filearea = self::get_filearea($area, $type);
-        $context = context_system::instance();
+        return self::get_image_urls($area, [$instanceid], $type)[$instanceid] ?? null;
+    }
 
-        $fs = get_file_storage();
-        $files = $fs->get_area_files(
-            $context->id,
+    /**
+     * Get the URLs of the stored images of several competencies or templates, in one statement.
+     *
+     * @param string $area 'competency' or 'lp'.
+     * @param array $instanceids The competency or template IDs.
+     * @param string $type 'bgimage' or 'cardimage'.
+     * @return array Instance id => image URL, only for the instances with an image.
+     */
+    public static function get_image_urls(string $area, array $instanceids, string $type = 'bgimage'): array {
+        return self::area_image_urls(
+            context_system::instance()->id,
             self::COMPONENT,
-            $filearea,
-            $instanceid,
-            '',
-            false
+            self::get_filearea($area, $type),
+            $instanceids
         );
+    }
 
-        if (empty($files)) {
-            return null;
+    /**
+     * Get the URLs of the images customfield_picture stores for several instances.
+     *
+     * Its files are keyed by the data row and sit in that row's context, so there is one statement per
+     * distinct context: a framework's or a category's, never one per instance.
+     *
+     * @param array $records Instance id => customfield_data row of the picture field, with dataid and contextid.
+     * @return array Instance id => image URL, only for the instances with an image.
+     */
+    public static function get_external_image_urls(array $records): array {
+        $bycontext = [];
+        foreach ($records as $instanceid => $record) {
+            if (!empty($record->dataid) && !empty($record->contextid)) {
+                $bycontext[(int) $record->contextid][(int) $record->dataid] = $instanceid;
+            }
         }
+        $urls = [];
+        foreach ($bycontext as $contextid => $instances) {
+            $found = self::area_image_urls($contextid, 'customfield_picture', 'file', array_keys($instances));
+            foreach ($found as $dataid => $url) {
+                $urls[$instances[$dataid]] = $url;
+            }
+        }
+        return $urls;
+    }
 
-        $file = reset($files);
-        return moodle_url::make_pluginfile_url(
-            $file->get_contextid(),
-            $file->get_component(),
-            $file->get_filearea(),
-            $file->get_itemid(),
-            $file->get_filepath(),
-            $file->get_filename()
-        )->out();
+    /**
+     * The URL of the first file of each item of a file area, in one statement.
+     *
+     * @param int $contextid The files' context.
+     * @param string $component The files' component.
+     * @param string $filearea The file area.
+     * @param array $itemids The item ids to look for.
+     * @return array Item id => file URL, only for the items with a file.
+     */
+    private static function area_image_urls(int $contextid, string $component, string $filearea, array $itemids): array {
+        if (!$itemids) {
+            return [];
+        }
+        $urls = [];
+        foreach (get_file_storage()->get_area_files($contextid, $component, $filearea, $itemids, '', false) as $file) {
+            $urls[(int) $file->get_itemid()] ??= moodle_url::make_pluginfile_url(
+                $file->get_contextid(),
+                $file->get_component(),
+                $file->get_filearea(),
+                $file->get_itemid(),
+                $file->get_filepath(),
+                $file->get_filename()
+            )->out();
+        }
+        return $urls;
     }
 }

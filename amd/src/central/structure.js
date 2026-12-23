@@ -1072,7 +1072,7 @@ const openNodeMoveModal = async(pane, node) => {
  * @param {HTMLElement} pane
  * @param {HTMLElement} node The dragged [data-node] wrapper.
  * @param {HTMLElement|null} parentnode The new parent node, or null for the root level.
- * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules.
+ * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules. Rejects only when it did not move.
  */
 const reparentNode = async(pane, node, parentnode) => {
     const row = node.querySelector(SELECTORS.row);
@@ -1099,10 +1099,16 @@ const reparentNode = async(pane, node, parentnode) => {
         methodname: 'core_competency_set_parent_competency',
         args: {competencyid: id, parentid: parentid},
     }])[0];
-    await reloadPane(pane);
-    const fresh = document.querySelector(SELECTORS.region);
-    if (fresh) {
-        await revealNode(fresh, id, pathids);
+    try {
+        await reloadPane(pane);
+        const fresh = document.querySelector(SELECTORS.region);
+        if (fresh) {
+            await revealNode(fresh, id, pathids);
+        }
+    } catch (error) {
+        // The move is saved and only its drawing failed: ask for the tree again, never for the old place.
+        notifyError(error);
+        await reloadPane(pane).catch(() => null);
     }
     return true;
 };
@@ -1270,7 +1276,11 @@ const initTreeDrag = (region, pane) => {
                     putNodeBack(node, home);
                 }
                 return null;
-            }).catch(notifyError);
+            }).catch((error) => {
+                // Refused or never answered: the row must not stay where nothing saved it.
+                putNodeBack(node, home);
+                notifyError(error);
+            });
             return;
         }
         const endindex = nodeSiblings(node).indexOf(node);

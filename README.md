@@ -261,7 +261,12 @@ The workspace is a React component built into one file, `js/esm/build/bundle.js`
 
 The classic hub's Structures tab lists the frameworks: each is created and edited natively, with
 scale configuration, duplication, a visibility toggle, a delete that asks for a reason, and CSV
-import and export. Each row counts its competencies. The same actions are on the workspace's root.
+import and export. Each row counts its competencies. An import with *Update the existing structure*
+writes the file over the structure of the same ID number: a description or a completion rule the file
+leaves empty is emptied, a hidden structure stays hidden, and no competency is removed. A file with a
+competency whose parent it does not have, with a row without an ID number or a short name, or with an ID
+number two rows have, and a new structure whose ID number the site already uses, are refused before
+anything is written. The same actions are on the workspace's root.
 
 ### Competencies and their rules
 
@@ -296,7 +301,7 @@ configured, or offers to create it. A course linked without an activity says so.
 Templates are managed master-detail: the list (search, *New template*, a filter by competency) and
 the selected template drawn in its own colours, with its counters, display format, competency
 label, due date, tags and competencies. Templates are created and edited in modals, duplicated in
-full (custom fields, embedded files and images included), and given competencies through a picker
+full (custom fields, embedded files and images included; the ID number stays with the original), and given competencies through a picker
 with a framework browser. They also travel between sites as **CSV** (competency links and the
 plugin's own custom fields included); the import shows a **dry-run preview**, with every row's
 projected outcome, its field differences and its effect on existing learner plans, before anything
@@ -462,6 +467,9 @@ application where `enrol_apply` is installed), an application already lodged, an
 starts later, or the date the course opens. With *Use the enrolment rules of Unlisted courses* on,
 where `local_unlistedcourses` is installed, the cards also show its states (waiting list, suspended
 or ended enrolment, prerequisite course) with its rules; this plugin keeps no copy of them.
+A course that plugin leaves out of the site's lists is still shown when a competency of the plan is
+linked to it: *unlisted* is a rule for lists, not a permission, and the link was made on purpose. Entering
+the course stays the enrolment's decision.
 
 <p>
 <img src="docs/screenshots/phone-tracker.png" alt="The Competency tracker on a phone: the scope, the search folded into an icon and Filters on one line, a course card with its sections and Continue, and the Return to plan button" width="300">

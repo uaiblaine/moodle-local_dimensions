@@ -49,11 +49,14 @@ use local_dimensions\output\hub_map;
  * preference.
  */
 $pagecontextid = optional_param('pagecontextid', 0, PARAM_INT);
+if ($pagecontextid) {
+    // Before the lookup, so a visitor who is not logged in gets one answer for every context id.
+    require_login(null, false);
+}
 $entrycontext = helper::central_entry_context($pagecontextid);
 $locked = $entrycontext !== null && $entrycontext->contextlevel === CONTEXT_COURSECAT;
 
 if ($locked) {
-    require_login(null, false);
     api::require_enabled();
     helper::require_central_category($entrycontext);
     $PAGE->set_context($entrycontext);

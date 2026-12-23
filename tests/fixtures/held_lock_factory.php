@@ -38,6 +38,9 @@ class held_lock_factory implements \core\lock\lock_factory {
     /** @var string[] The keys another process holds. */
     public static array $held = [];
 
+    /** @var \Closure|null What another process does while the caller waits for its next lock; run once. */
+    public static ?\Closure $meanwhile = null;
+
     /** @var string[] The keys granted so far. */
     public static array $taken = [];
 
@@ -87,6 +90,10 @@ class held_lock_factory implements \core\lock\lock_factory {
     public function get_lock($resource, $timeout, $maxlifetime = 86400) {
         if (in_array($resource, self::$held, true)) {
             return false;
+        }
+        if ($meanwhile = self::$meanwhile) {
+            self::$meanwhile = null;
+            $meanwhile();
         }
         self::$taken[] = $resource;
         return new \core\lock\lock($resource, $this);

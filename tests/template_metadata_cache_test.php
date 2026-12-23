@@ -346,4 +346,69 @@ final class template_metadata_cache_test extends \advanced_testcase {
         $this->assertSame(constants::SINGLECOURSEREDIRECT_INHERIT, $inherit['singlecourseredirect_raw']);
         $this->assertTrue($inherit['singlecourseredirect']);
     }
+
+    /**
+     * Cold metadata of two and of eight templates costs the same number of reads, with the card images of
+     * both stores: the plugin's own first, customfield_picture's for a template without one.
+     *
+     * @return void
+     */
+    public function test_cold_card_images_are_listed_together(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_LP);
+        // A field row of customfield_picture's type: the plugin itself need not be installed for its files to be read.
+        $category = $DB->get_field('customfield_field', 'categoryid', [
+            'id' => helper::find_field_by_shortname(constants::CFIELD_TAG1, helper::AREA_LP)->get('id'),
+        ]);
+        $DB->delete_records('customfield_field', ['categoryid' => $category, 'shortname' => constants::CFIELD_CUSTOMCARD]);
+        $fieldid = $DB->insert_record('customfield_field', (object) [
+            'shortname' => constants::CFIELD_CUSTOMCARD, 'name' => 'Card', 'type' => 'picture', 'categoryid' => $category,
+            'configdata' => '{}', 'sortorder' => 99, 'timecreated' => 0, 'timemodified' => 0,
+        ]);
+        $cgen = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $syscontextid = \core\context\system::instance()->id;
+        $fs = get_file_storage();
+        $ids = [];
+        $expected = [];
+        for ($i = 0; $i < 8; $i++) {
+            $ids[] = $id = (int) $cgen->create_template()->get('id');
+            $dataid = $DB->insert_record('customfield_data', (object) [
+                'fieldid' => $fieldid, 'instanceid' => $id, 'value' => '', 'valueformat' => 0, 'valuetrust' => 0,
+                'contextid' => $syscontextid, 'timecreated' => 0, 'timemodified' => 0,
+            ]);
+            if ($i % 4 !== 3) {
+                $fs->create_file_from_string([
+                    'contextid' => $syscontextid, 'component' => 'customfield_picture', 'filearea' => 'file',
+                    'itemid' => $dataid, 'filepath' => '/', 'filename' => "legacy$i.png",
+                ], 'x');
+                $expected[$id] = "legacy$i.png";
+            }
+            if ($i % 2 === 0) {
+                $fs->create_file_from_string([
+                    'contextid' => $syscontextid, 'component' => 'local_dimensions',
+                    'filearea' => picture_manager::FILEAREA_TEMPLATE_CARD,
+                    'itemid' => $id, 'filepath' => '/', 'filename' => "own$i.png",
+                ], 'x');
+                $expected[$id] = "own$i.png";
+            }
+        }
+
+        template_metadata_cache::purge_all();
+        $before = $DB->perf_get_reads();
+        template_metadata_cache::get_metadata_for_many(array_slice($ids, 0, 2));
+        $few = $DB->perf_get_reads() - $before;
+        template_metadata_cache::purge_all();
+        $before = $DB->perf_get_reads();
+        $batch = template_metadata_cache::get_metadata_for_many($ids);
+        $this->assertSame($few, $DB->perf_get_reads() - $before);
+
+        template_metadata_cache::purge_all();
+        foreach ($ids as $id) {
+            $url = $batch[$id]['templatecardimageurl'];
+            $this->assertSame($expected[$id] ?? '', basename((string) $url));
+            $this->assertSame($url, template_metadata_cache::get_template_metadata($id)['templatecardimageurl']);
+        }
+    }
 }

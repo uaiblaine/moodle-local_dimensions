@@ -86,7 +86,8 @@ class framework_csv_importer {
      * Import the framework and its competency tree.
      *
      * @return array{frameworkid: int, competencycount: int}
-     * @throws \moodle_exception When the CSV carries no framework row, or needs a site scale the user may not create.
+     * @throws \moodle_exception When the CSV carries no framework row or a row the import would drop, or needs a
+     *     site scale the user may not create.
      */
     public function import(): array {
         global $DB;
@@ -97,6 +98,11 @@ class framework_csv_importer {
         $fw = $this->parsed['framework'] ?? null;
         if (!$fw) {
             throw new \moodle_exception('central_frameworks_import_noframeworkrow', 'local_dimensions');
+        }
+
+        $problems = self::row_problems($this->parsed);
+        if ($problems !== '') {
+            throw new \moodle_exception('central_frameworks_import_rows', 'local_dimensions', '', $problems);
         }
 
         \core_php_time_limit::raise();
@@ -119,7 +125,62 @@ class framework_csv_importer {
         }
         $transaction->allow_commit();
 
+        // After the commit: a page rendered in between would store the old values again, and the compiled SCSS never expires.
+        foreach ($this->idnumbermap as $competency) {
+            $competencyid = (int) $competency->get('id');
+            competency_metadata_cache::invalidate_competency($competencyid);
+            scss_manager::invalidate_cache($competencyid, 'competency');
+        }
+
         return ['frameworkid' => (int) $framework->get('id'), 'competencycount' => $this->competencycount];
+    }
+
+    /**
+     * What is wrong with the rows the import would drop, each with whatever is under it, without a word.
+     *
+     * The one rule of the form and of the importer: a row needs an ID number no other row has, a short name and a
+     * chain of parents to the structure.
+     *
+     * @param array $parsed Output of framework_csv_serializer::parse().
+     * @return string The sentences naming the rows, as plain text, or '' when every row can be imported.
+     */
+    public static function row_problems(array $parsed): string {
+        $nameless = array_filter($parsed['competencies'], static fn(\stdClass $row): bool => $row->shortname === '');
+        $problems = [
+            'central_frameworks_import_rows_noidnumber' => $parsed['noidnumber'],
+            'central_frameworks_import_rows_repeated' => $parsed['repeated'],
+            'central_frameworks_import_rows_noname' => array_keys($nameless),
+            'central_frameworks_import_rows_orphans' => self::orphans($parsed['competencies']),
+        ];
+        $sentences = [];
+        foreach (array_filter($problems) as $key => $rows) {
+            $sentences[] = get_string($key, 'local_dimensions', implode(', ', $rows));
+        }
+        return implode(' ', $sentences);
+    }
+
+    /**
+     * The ID numbers of the parsed competencies no chain of parents links to the structure.
+     *
+     * Either a parent's ID number matches no row, or the rows name each other in a circle. add_children()
+     * never reaches them, so the import would drop them, and everything under them, without a word.
+     *
+     * @param array $competencies The competencies of framework_csv_serializer::parse(), keyed by ID number.
+     * @return array ID numbers.
+     */
+    private static function orphans(array $competencies): array {
+        $children = [];
+        foreach ($competencies as $competency) {
+            $children[(string) $competency->parentidnumber][] = (string) $competency->idnumber;
+        }
+        $reached = [];
+        $pending = $children[''] ?? [];
+        while ($pending) {
+            $idnumber = array_pop($pending);
+            $reached[$idnumber] = true;
+            array_push($pending, ...($children[$idnumber] ?? []));
+        }
+        return array_map(strval(...), array_keys(array_diff_key($competencies, $reached)));
     }
 
     /**
@@ -155,8 +216,7 @@ class framework_csv_importer {
         }
         foreach ($this->parsed['competencies'] as $record) {
             if (
-                self::is_importable($record)
-                && $record->scalevalues !== ''
+                $record->scalevalues !== ''
                 && !isset($existingidnumbers[(string) $record->idnumber])
             ) {
                 $needed[] = $record->scalevalues;
@@ -172,18 +232,6 @@ class framework_csv_importer {
                 throw new \moodle_exception('central_frameworks_import_scalenotallowed', 'local_dimensions', '', $scalevalues);
             }
         }
-    }
-
-    /**
-     * Whether create_competency() will write the row (it skips rows without an idnumber or shortname).
-     *
-     * Shared with assert_scales_available() so a row that is never created never asks for a scale.
-     *
-     * @param \stdClass $record Parsed competency record.
-     * @return bool
-     */
-    private static function is_importable(\stdClass $record): bool {
-        return $record->idnumber !== '' && $record->shortname !== '';
     }
 
     /**
@@ -251,7 +299,6 @@ class framework_csv_importer {
         $record->description = $fw->description;
         // Preserve the parsed format (0 = FORMAT_MOODLE is valid); ?: would flip it to HTML.
         $record->descriptionformat = (int) $fw->descriptionformat;
-        $record->visible = 1;
         if ($fw->taxonomies !== '') {
             $record->taxonomies = $fw->taxonomies;
         }
@@ -268,6 +315,8 @@ class framework_csv_importer {
             api::update_framework($record);
             return competency_framework::get_record(['id' => $existing->get('id')]);
         }
+        // Only a new structure is made visible: an update leaves it hidden when its managers hid it.
+        $record->visible = 1;
         $record->contextid = $this->context->id;
         return api::create_framework($record);
     }
@@ -293,12 +342,9 @@ class framework_csv_importer {
      * @param \stdClass $record The parsed competency record.
      * @param competency|null $parent The created/updated parent, or null for a root.
      * @param competency_framework $framework The target framework.
-     * @return competency|null The persisted competency, or null when the row is unusable.
+     * @return competency The persisted competency.
      */
-    private function create_competency(\stdClass $record, ?competency $parent, competency_framework $framework): ?competency {
-        if (!self::is_importable($record)) {
-            return null;
-        }
+    private function create_competency(\stdClass $record, ?competency $parent, competency_framework $framework): competency {
         $parentid = $parent ? (int) $parent->get('id') : 0;
         $existing = $this->updateexisting ? ($this->existingbyidnumber[$record->idnumber] ?? null) : null;
 
@@ -306,7 +352,8 @@ class framework_csv_importer {
         $comp->competencyframeworkid = (int) $framework->get('id');
         $comp->shortname = $record->shortname;
         $comp->idnumber = $record->idnumber;
-        if ($record->description !== '') {
+        if ($record->description !== '' || $existing) {
+            // An update takes an emptied cell as it is: the file is the structure as somebody left it.
             $comp->description = $record->description;
             $comp->descriptionformat = $record->descriptionformat;
         }
@@ -359,15 +406,12 @@ class framework_csv_importer {
         }
         $formdata = (object) (['id' => $competencyid] + helper::customfields_to_formdata($record->cf));
         competency_handler::create()->instance_form_save($formdata, $isnew);
-        competency_metadata_cache::invalidate_competency($competencyid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            scss_manager::invalidate_cache($competencyid, 'competency');
-        }
     }
 
     /**
      * Apply the completion rule attached to a competency (and its children), remapping the
-     * config's embedded competency ids through the exportid map.
+     * config's embedded competency ids through the exportid map. In an update, a row with no rule
+     * takes away the one the competency has.
      *
      * @param \stdClass $record The parsed competency record.
      */
@@ -386,6 +430,12 @@ class framework_csv_importer {
                 $comp->set('ruleoutcome', (int) $record->ruleoutcome);
                 $comp->update();
             }
+        } else if (!empty($record->createdcomp) && $record->createdcomp->get('ruletype') !== null) {
+            $comp = $record->createdcomp;
+            $comp->set('ruletype', null);
+            $comp->set('ruleconfig', null);
+            $comp->set('ruleoutcome', competency::OUTCOME_NONE);
+            $comp->update();
         }
         foreach ($record->children as $child) {
             $this->set_rules($child);
