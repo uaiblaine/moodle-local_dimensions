@@ -281,6 +281,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `can_access_course()`, which a guest method without a password answers.
 - **Core resets a parent's rule** on every create and move: a new door to either asks through
   `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
+- **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
+  `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. A deletion asks with `askDelete()`, never core's
+  `deleteCancelPromise()`, which does not settle on Escape, the cross or a click outside and would leave the flag up for
+  good (core's `saveCancelPromise()` does settle). Gates: `mutations/browser_pass_2026_12.conf`.
 - Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
   site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
 - **An import row that waits for a decision shows what each update would change**: the differences are in the

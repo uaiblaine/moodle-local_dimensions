@@ -56,7 +56,7 @@ footer**. The toolbar carries the counter ("· N hidden") and **three** header a
 
 | ID | Label | Type | Origin | Data | Rule / notes |
 | --- | --- | --- | --- | --- | --- |
-| `FWK-ROW` | `[no label]` | card (wrapper) | `frameworks_row.mustache:41-45` | `data-framework="{id}"` | carries `frameworkid`, `name`, `count`, `visible`, `deletable`; the `is-hidden` class (`:41`) has been a state hook with no CSS since 2026-07-15 (the `opacity: 0.6` was removed for blocking AA; see the rules below — searching for `is-hidden` in `styles.css` returns nothing). The JS row selector is `[data-framework]` (`frameworks.js:45`) |
+| `FWK-ROW` | `[no label]` | card (wrapper) | `frameworks_row.mustache:41-45` | `data-framework="{id}"` | carries `frameworkid`, `name`, `visible`; the `is-hidden` class (`:41`) has been a state hook with no CSS since 2026-07-15 (the `opacity: 0.6` was removed for blocking AA; see the rules below — searching for `is-hidden` in `styles.css` returns nothing). The JS row selector is `[data-framework]` (`frameworks.js:45`) |
 | `FWK-ROW-SELECT` | `[no label]` | button | `frameworks_row.mustache:46` | `data-action="select-framework"` | **the whole card is a button**: `selectFramework` marks it `.active` and publishes the footer (`frameworks.js:428-445`). The `data-action` is **decorative** — the handler matches through `closest('[data-framework]')` (`:481-484`), not through the action |
 | `FWK-ROW-NAME` | name | text | `frameworks_row.mustache:49` | `shortname` | 17px/700 (`styles.css:5609-5614`) |
 | `FWK-ROW-ID` | idnumber | mono chip | `frameworks_row.mustache:50` | `idnumber` | only when `idnumber` (`styles.css:5589-5600`) |
@@ -125,11 +125,13 @@ a toast fired from inside it renders **above** the dialogue (the house pattern; 
 
 ## Business rules (verified in the code)
 
-- **Deletion has two gates, and the second does not trust the first.** `deleteFramework` refuses
-  early when `data-deletable !== '1'` (`frameworks.js:367-370`), confirms with `deleteCancelPromise`
-  (`:407`) and **still** treats `success === false` from core's WS as a block (`:415-418`). The
-  dataset is a snapshot of the render; between render and click the structure may have come into
-  use. `deletable` comes out of `competency::can_all_be_deleted()` (`helper.php:2911`).
+- **Deletion has two gates, and the second does not trust the first.** On the press, `confirmDelete`
+  (`frameworks.js`) asks the service `local_dimensions_framework_delete_check`, which answers with
+  `competency::can_all_be_deleted()` and the number of competencies the question names; a refusal is
+  said at once. After the question (`askDelete` of `question.js`) it **still** treats
+  `success === false` from core's WS as a block. The card carries neither answer: it is a snapshot of
+  the render, and the structure may have come into use or grown since. One press at a time
+  (`oneAtATime`).
 - **`hashiddenframeworks` is a dead key on this tab.** `dynamictabs/frameworks.php:140` exports it,
   but `frameworks.mustache` **does not use it** anywhere — the toggle's gate became "is
   `showhiddentoggle` null or not" (`:149`). The name's only other occurrences are the docblock and

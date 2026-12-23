@@ -411,7 +411,7 @@ final class filter_line_source_test extends \basic_testcase {
         foreach (
             [
                 "parts.listbox.setAttribute('role', 'listbox');",
-                "field.setAttribute('role', 'combobox searchbox');",
+                "field.setAttribute('role', 'combobox ');",
                 "field.setAttribute('aria-autocomplete', 'list');",
                 "field.setAttribute('aria-controls', parts.listbox.id);",
             ] as $line
@@ -428,7 +428,9 @@ final class filter_line_source_test extends \basic_testcase {
      * Theme_boost's own combobox handler matches no combobox of the plugin, each of which answers its keys itself.
      *
      * The handler finds [role="combobox"] exactly, and on Enter with no option marked its own way it throws. The role
-     * is therefore two tokens, the first of which a browser applies.
+     * therefore ends in a space, which a browser drops when it splits the attribute into tokens. A second token would
+     * keep the handler away too, but axe reads the attribute whole and reports every aria-* of the field as a critical
+     * failure.
      *
      * @return void
      */
@@ -443,18 +445,23 @@ final class filter_line_source_test extends \basic_testcase {
         );
         $alone = [];
         $paired = [];
+        $spaced = [];
         foreach ($files as $file) {
             $source = (string) file_get_contents($file);
             // An attribute or its setter, not the selector a comment quotes.
             if (preg_match('/(?:(?<!\[)role=|\'role\', )[\'"]combobox[\'"]/', $source)) {
                 $alone[] = basename($file);
             }
-            if (preg_match('/[\'"]combobox searchbox[\'"]/', $source)) {
+            if (preg_match('/[\'"](?:combobox\s+[a-z]+|[a-z]+\s+combobox)\s*[\'"]/', $source)) {
                 $paired[] = basename($file);
+            }
+            if (preg_match('/[\'"]combobox [\'"]/', $source)) {
+                $spaced[] = basename($file);
             }
         }
         $this->assertSame([], $alone, 'Comboboxes theme_boost would drive');
-        $this->assertSame(['filter_line.js', 'Palette.tsx'], $paired, 'Control: the comboboxes the scan sees');
+        $this->assertSame([], $paired, 'Comboboxes axe reports');
+        $this->assertSame(['filter_line.js', 'Palette.tsx'], $spaced, 'Control: the comboboxes the scan sees');
     }
 
     /**

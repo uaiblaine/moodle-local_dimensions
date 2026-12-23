@@ -36,6 +36,7 @@ import ModalForm from 'core_form/modalform';
 import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -408,17 +409,34 @@ export const duplicate = (id) =>
 const duplicateFramework = (pane, id) => duplicate(id).then(() => reloadPane(pane));
 
 /**
+ * The question before a structure is deleted.
+ *
+ * @param {String} name The structure's name, already escaped for HTML.
+ * @param {Number} count How many competencies go with it.
+ * @return {Promise<String>} HTML.
+ */
+const deleteQuestion = (name, count) => {
+    if (count === 0) {
+        return getString('central_frameworks_delete_confirm_none', 'local_dimensions', name);
+    }
+    if (count === 1) {
+        return getString('central_frameworks_delete_confirm_one', 'local_dimensions', name);
+    }
+    return getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count});
+};
+
+/**
  * Delete a framework after a cascade confirm, or explain why it is blocked.
  *
- * Whether core would refuse is asked now, before the question: the page that lists the framework may be old.
+ * Whether core would refuse, and how many competencies go, are asked now, before the question: the page that lists the
+ * framework may be old.
  *
  * @param {Object} framework What the confirmation names.
  * @param {Number} framework.id The framework id.
  * @param {String} framework.name Its name, the plain spelling.
- * @param {Number} framework.count How many competencies it holds.
- * @return {Promise<Boolean>} Whether core deleted it.
+ * @return {Promise<Boolean>} Whether core deleted it; false at once while another deletion is asked or carried out.
  */
-export const confirmDelete = async({id, name, count}) => {
+export const confirmDelete = oneAtATime(async({id, name}) => {
     const answer = await Ajax.call([{
         methodname: 'local_dimensions_framework_delete_check',
         args: {frameworkid: Number(id)},
@@ -430,11 +448,9 @@ export const confirmDelete = async({id, name, count}) => {
     // The name is the plain spelling and the confirm body is HTML.
     const [title, body] = await Promise.all([
         getString('delete'),
-        getString('central_frameworks_delete_confirm', 'local_dimensions', {name: escapeHtml(name), count: count}),
+        deleteQuestion(escapeHtml(name), answer.competencycount),
     ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
+    if (!await askDelete(title, body)) {
         return false;
     }
     const success = await Ajax.call([{
@@ -446,7 +462,7 @@ export const confirmDelete = async({id, name, count}) => {
         return false;
     }
     return true;
-};
+});
 
 /**
  * Delete a framework after a cascade confirm, or explain why it is blocked, then refresh the pane.
@@ -459,7 +475,6 @@ const deleteFramework = async(pane, row) => {
     const deleted = await confirmDelete({
         id: Number(row.dataset.framework),
         name: row.dataset.name,
-        count: row.dataset.count,
     });
     if (deleted) {
         await reloadPane(pane);
