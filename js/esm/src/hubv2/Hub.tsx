@@ -2111,7 +2111,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         id: framework.id,
                         name: framework.shortname,
                         count: countRef.current,
-                        deletable: framework.deletable,
                     });
                     if (deleted) {
                         show(tab.nextFramework(framework.id), false);

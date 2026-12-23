@@ -400,6 +400,26 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * Whether a structure may be deleted is asked on the press, before the confirmation, and never read from the page.
+     *
+     * @return void
+     */
+    public function test_a_structures_deletion_is_asked_on_the_press(): void {
+        $source = $this->source('frameworks');
+        $confirm = $this->between($source, 'export const confirmDelete = async(', "\n};");
+
+        $this->assert_in_order($confirm, [
+            "methodname: 'local_dimensions_framework_delete_check'",
+            'if (!answer.candelete) {',
+            "getString('central_frameworks_delete_blocked', 'local_dimensions')",
+            'return false;',
+            'Notification.deleteCancelPromise(title, body);',
+            "methodname: 'core_competency_delete_competency_framework'",
+        ]);
+        $this->assertStringNotContainsString('deletable', $source);
+    }
+
+    /**
      * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
      *
      * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.

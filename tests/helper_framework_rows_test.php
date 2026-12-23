@@ -28,7 +28,7 @@ use PHPUnit\Framework\Attributes\CoversMethod;
 #[CoversMethod(\local_dimensions\helper::class, 'framework_rows')]
 final class helper_framework_rows_test extends \advanced_testcase {
     /**
-     * framework_rows reports competency count, visibility and deletability.
+     * framework_rows reports competency count and visibility, and works out nothing about a deletion.
      *
      * @return void
      */
@@ -54,11 +54,11 @@ final class helper_framework_rows_test extends \advanced_testcase {
         $this->assertArrayHasKey((int) $empty->get('id'), $byid);
         $this->assertSame(0, $byid[(int) $empty->get('id')]['competencycount']);
         $this->assertFalse($byid[(int) $empty->get('id')]['visible']);
-        $this->assertTrue($byid[(int) $empty->get('id')]['deletable']);
 
         $this->assertSame(1, $byid[(int) $used->get('id')]['competencycount']);
         $this->assertTrue($byid[(int) $used->get('id')]['visible']);
-        $this->assertFalse($byid[(int) $used->get('id')]['deletable']);
+        // Asked when Delete is pressed (framework_delete_check), never for each row.
+        $this->assertArrayNotHasKey('deletable', $byid[(int) $used->get('id')]);
     }
 
     /**
@@ -97,7 +97,7 @@ final class helper_framework_rows_test extends \advanced_testcase {
 
     /**
      * The tree's number of templates costs the same for two and for eight categories, and the list of structures
-     * one read more per category; only a manager's row says whether it may be deleted.
+     * one read more per category, for a manager as for a reader.
      *
      * @return void
      */
@@ -126,10 +126,10 @@ final class helper_framework_rows_test extends \advanced_testcase {
             }
             $sets[$label] = [\context_coursecat::instance($parent->id), $competency, $size];
         }
-        // Reads structures and templates everywhere, and manages none.
+        // Reads and manages structures everywhere: what a manager alone is offered costs nothing per row.
         $reader = $dg->create_user();
         $roleid = $dg->create_role();
-        foreach (['competencyview', 'templateview'] as $capability) {
+        foreach (['competencyview', 'competencymanage', 'templateview'] as $capability) {
             assign_capability('moodle/competency:' . $capability, CAP_ALLOW, $roleid, \context_system::instance()->id);
         }
         role_assign($roleid, $reader->id, \context_system::instance()->id);
@@ -158,7 +158,7 @@ final class helper_framework_rows_test extends \advanced_testcase {
                     $counts = array_column($rows, 'competencycount');
                     sort($counts);
                     $this->assertSame(range(0, $size - 1), $counts);
-                    $this->assertSame([false], array_values(array_unique(array_column($rows, 'deletable'))));
+                    $this->assertSame([true], array_values(array_unique(array_column($rows, 'canmanage'))));
                 } else {
                     $this->assertSame($size, $rows[0]['templatecount']);
                 }

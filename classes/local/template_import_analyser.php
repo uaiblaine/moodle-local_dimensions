@@ -515,8 +515,7 @@ class template_import_analyser {
         if ($row->duedate !== null && (string) $row->duedate !== '' && $duedate === null) {
             return ['reason' => template_import_verdict::REASON_DUEDATEUNPARSEABLE, 'detail' => ''];
         }
-        $format = $this->parse_format($row);
-        if ($format !== null && !in_array($format, [FORMAT_HTML, FORMAT_MOODLE, FORMAT_PLAIN, FORMAT_MARKDOWN], true)) {
+        if ($this->parse_format($row) === template_csv_serializer::FORMAT_INVALID) {
             return ['reason' => template_import_verdict::REASON_INVALIDFORMAT, 'detail' => ''];
         }
         if (!$this->canmanage) {
@@ -1430,10 +1429,7 @@ class template_import_analyser {
      * @return int|null
      */
     protected function parse_format(\stdClass $row): ?int {
-        if ($row->descriptionformat === null || trim((string) $row->descriptionformat) === '') {
-            return null;
-        }
-        return (int) $row->descriptionformat;
+        return template_csv_serializer::parse_format($row->descriptionformat);
     }
 
     /**

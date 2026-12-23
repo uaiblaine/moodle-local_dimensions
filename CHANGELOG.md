@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: template files that were refused, and errors behind two search fields
+
+Version `2026100559`.
+
+- Template import: a row that names its description's format was refused, whatever the format ("The description format is
+  not one Moodle accepts"), so every file made by *Export* came back blocked. The four formats Moodle has are taken again;
+  any other cell, a word included, is still refused. The preview and the write step read the cell in one place.
+- Structure import: the same rule for the description's format. An empty cell was read as Moodle auto-format, and a word
+  too: now an empty one gives a new structure or competency Moodle's own default, HTML, and leaves an updated one as it
+  is; any other cell is refused before anything is written, naming the row, in the form as in the import.
+- Enter in the search of the learner pages with no suggestion highlighted, and in the workspace's command palette, raised
+  an error in Moodle's own script, which drives every combobox of a page. It no longer drives these two, which answer
+  their keys themselves.
+- Filter line of both learner pages: a chip that holds the keyboard focus keeps it when the line is painted again. After a
+  filter was removed, a change of the line's width dropped the focus on the page.
+- Plan overview, favourites only: the words on the card at the end of the list no longer promise the rest of the plan when
+  the filters in force let only a part of it through.
+- Competency hub, *Structures*: whether a structure can be deleted is asked when *Delete* is pressed, not for every row of
+  the list, which cost two or more statements each and was old by the time somebody pressed.
+
+No database changes. New string: `central_frameworks_import_rows_format`. New read web service
+`local_dimensions_framework_delete_check`: the same checks as core's deletion,
+and one answer. `helper::framework_rows()` and `hub_map::framework_facts()` no longer say `deletable`. New gates in
+`mutations/browser_pass_2026_12.conf`.
+
 ### Changed: React Flow 13.1.0
 
 Version `2026100558`.
