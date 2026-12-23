@@ -107,6 +107,9 @@ class template_import_verdict {
     /** @var string A template matched but "update existing" is off. */
     const string REASON_UPDATEEXISTINGOFF = 'updateexistingoff';
 
+    /** @var string An earlier row of the file names the same template. */
+    const string REASON_DUPLICATEROW = 'duplicaterow';
+
     /** @var string No template row in the file carries this link row's parent key. */
     const string REASON_NOPARENT = 'noparent';
 
@@ -148,9 +151,6 @@ class template_import_verdict {
 
     /** @var string Not resolved. */
     const string CONFIDENCE_NONE = 'none';
-
-    /** @var string Apply the row as it stands. */
-    const string REMEDY_NONE = 'none';
 
     /** @var string Drop the past due date instead of blocking on it. */
     const string REMEDY_CLEARDUEDATE = 'clearduedate';
@@ -215,7 +215,7 @@ class template_import_verdict {
             self::REASON_SHORTNAMEMISSING, self::REASON_INVALIDFORMAT, self::REASON_STRUCTUREMISSING,
             self::REASON_NOCAPABILITY, self::REASON_FIELDNOTPROVISIONED, self::REASON_FIELDNOTWRITABLE,
             self::REASON_CFVALUETOOLONG, self::REASON_VALIDATIONFAILED, self::REASON_UPDATEEXISTINGOFF,
-            self::REASON_NOPARENT,
+            self::REASON_DUPLICATEROW, self::REASON_NOPARENT,
         ];
     }
 
@@ -251,7 +251,7 @@ class template_import_verdict {
      */
     public static function remedies(): array {
         return [
-            self::REMEDY_NONE, self::REMEDY_CLEARDUEDATE, self::REMEDY_SHIFTDUEDATE, self::REMEDY_KEEPDUEDATE,
+            self::REMEDY_CLEARDUEDATE, self::REMEDY_SHIFTDUEDATE, self::REMEDY_KEEPDUEDATE,
             self::REMEDY_TRUNCATE, self::REMEDY_PARTIAL, self::REMEDY_ADOPT, self::REMEDY_CREATEHERE,
         ];
     }
@@ -380,6 +380,7 @@ class template_import_verdict {
             self::REASON_CFVALUETOOLONG => 'central_plans_import_reason_cfvaluetoolong',
             self::REASON_VALIDATIONFAILED => 'central_plans_import_reason_validationfailed',
             self::REASON_UPDATEEXISTINGOFF => 'central_plans_import_reason_updateexistingoff',
+            self::REASON_DUPLICATEROW => 'central_plans_import_reason_duplicaterow',
             self::REASON_NOPARENT => 'central_plans_import_reason_noparent',
             default => '',
         };
@@ -453,7 +454,6 @@ class template_import_verdict {
      */
     public static function remedy_label(string $remedy): string {
         $key = match ($remedy) {
-            self::REMEDY_NONE => 'central_plans_import_remedy_none',
             self::REMEDY_CLEARDUEDATE => 'central_plans_import_remedy_clearduedate',
             self::REMEDY_SHIFTDUEDATE => 'central_plans_import_remedy_shiftduedate',
             self::REMEDY_KEEPDUEDATE => 'central_plans_import_remedy_keepduedate',

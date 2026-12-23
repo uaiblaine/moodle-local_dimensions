@@ -110,6 +110,35 @@ describe('Search', () => {
         expect(hit()).toBeNull();
     });
 
+    it('keeps a late answer closed after Escape, until the reader types again', async() => {
+        let answer: (value: unknown) => void = () => undefined;
+        asked.mockReturnValue(new Promise((resolve) => {
+            answer = resolve;
+        }));
+        const field = typed('comm');
+        await settle();
+        fireEvent.keyDown(field, {key: 'Escape'});
+        await act(async() => answer(HIT));
+        expect(hit()).toBeNull();
+        asked.mockResolvedValue(HIT);
+        fireEvent.change(field, {target: {value: 'commu'}});
+        await settle();
+        expect(hit()).not.toBeNull();
+    });
+
+    it('stays closed when Escape in the results gives the focus back to the field', async() => {
+        const field = typed('comm');
+        await settle();
+        act(() => (hit() as HTMLElement).focus());
+        fireEvent.keyDown(hit() as HTMLElement, {key: 'Escape'});
+        expect(document.activeElement).toBe(field);
+        expect(hit()).toBeNull();
+        // Control: leaving and coming back shows them again.
+        act(() => screen.getByText('outline').focus());
+        act(() => field.focus());
+        expect(hit()).not.toBeNull();
+    });
+
     it('keeps a late answer closed when the reader has left, and shows it when they come back', async() => {
         let answer: (value: unknown) => void = () => undefined;
         asked.mockReturnValue(new Promise((resolve) => {

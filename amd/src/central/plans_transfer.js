@@ -285,7 +285,7 @@ const toggleGroup = (button) => {
  * Read the operator's choices off the rendered rows.
  *
  * Only choices travel: an item key, the verdict and fingerprint the row was drawn with, the
- * chosen remedy, the ticked competency keys and any option remaps (a field token and the chosen
+ * chosen remedies, the ticked competency keys and any option remaps (a field token and the chosen
  * option of this site). No ids: the server re-derives everything else from the file and the
  * database.
  *
@@ -299,7 +299,8 @@ const collectSelections = (body) => {
         if (!check || !check.checked) {
             return;
         }
-        const remedy = row.querySelector(`${SELECTORS.remedy}:checked`);
+        // One choice per decision the row waits for: each has radios of its own.
+        const remedies = [...row.querySelectorAll(`${SELECTORS.remedy}:checked`)].map((radio) => radio.value);
         const links = [];
         row.querySelectorAll(SELECTORS.link).forEach((link) => {
             const linkcheck = link.querySelector(SELECTORS.linkCheck);
@@ -315,7 +316,7 @@ const collectSelections = (body) => {
             itemkey: row.dataset.itemkey,
             verdict: row.dataset.verdict,
             fingerprint: row.dataset.fingerprint,
-            remedy: remedy ? remedy.value : 'none',
+            remedies: remedies,
             links: links,
             remaps: remaps,
         });

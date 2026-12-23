@@ -72,7 +72,7 @@ $string['cascade_competency_help'] = 'The settings of this section that offer "{
 
 **Example**: the template shows only enrolled courses. With "{$a->enrol}" set here to "{$a->all}", this competency shows every course linked to it, and the plan\'s other competencies do not change.
 
-When a plan\'s "{$a->displaymode}" is "{$a->plan}", "{$a->lockedcard}" and "{$a->showdate}" use the template\'s value and what you choose here has no effect.';
+When a plan\'s "{$a->displaymode}" is "{$a->plan}", "{$a->lockedcard}" and "{$a->showdate}" use the template\'s value and "{$a->redirect}" is not used, so what you choose here for the three has no effect.';
 $string['cascade_competency_note'] = 'The settings below that offer "{$a}" follow the plan, then the site, unless you choose otherwise here.';
 $string['cascade_help'] = 'The settings of this section that offer "{$a->inherit}" have a value for the site, which this template can replace and each competency can replace again.
 
@@ -312,6 +312,7 @@ $string['central_plans_import_confidence_templateshortname'] = 'Matched by templ
 $string['central_plans_import_delimiter'] = 'CSV separator';
 $string['central_plans_import_detail_othercontext'] = 'It exists in: {$a}';
 $string['central_plans_import_detail_otherframework'] = 'This ID number now exists in: {$a}';
+$string['central_plans_import_detail_row'] = 'See row {$a}.';
 $string['central_plans_import_encoding'] = 'Encoding';
 $string['central_plans_import_file'] = 'CSV file';
 $string['central_plans_import_filegone'] = 'The uploaded file is no longer available. Upload it again.';
@@ -360,6 +361,7 @@ $string['central_plans_import_reason_cfvaluetoolong'] = 'A custom field value is
 $string['central_plans_import_reason_contextmismatch'] = 'A template with this ID number already exists, but in another context.';
 $string['central_plans_import_reason_duedatepast'] = 'The due date is in the past, which Moodle refuses on a new or changed template.';
 $string['central_plans_import_reason_duedateunparseable'] = 'The due date could not be read. Use YYYY-MM-DD, in UTC.';
+$string['central_plans_import_reason_duplicaterow'] = 'An earlier row of this file names the same template, so this one is not applied.';
 $string['central_plans_import_reason_fieldnotprovisioned'] = 'The custom fields this file carries are not set up on this site yet.';
 $string['central_plans_import_reason_fieldnotwritable'] = 'You cannot write some of the custom fields this file carries.';
 $string['central_plans_import_reason_invalidformat'] = 'The description format is not one Moodle accepts.';
@@ -376,7 +378,6 @@ $string['central_plans_import_remedy_adopt'] = 'Update the template that already
 $string['central_plans_import_remedy_clearduedate'] = 'Clear the due date';
 $string['central_plans_import_remedy_createhere'] = 'Create a separate template in this context';
 $string['central_plans_import_remedy_keepduedate'] = 'Keep the stored due date';
-$string['central_plans_import_remedy_none'] = 'Apply as it is';
 $string['central_plans_import_remedy_partial'] = 'Import only the competencies that exist here';
 $string['central_plans_import_remedy_shiftduedate'] = 'Move the due date forward by whole years until it is in the future';
 $string['central_plans_import_remedy_truncate'] = 'Shorten the name to 100 characters';

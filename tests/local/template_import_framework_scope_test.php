@@ -200,19 +200,14 @@ final class template_import_framework_scope_test extends \advanced_testcase {
     private function apply(string $csv, \context $target): array {
         $item = $this->analyse($csv, $target)->get_item('t0');
         $this->assertSame(template_import_verdict::VERDICT_CREATE, $item['verdict']);
-        $remedy = template_import_verdict::REMEDY_NONE;
-        foreach ($item['remedies'] as $offered) {
-            if (!empty($offered['selected'])) {
-                $remedy = $offered['remedy'];
-            }
-        }
+        $selected = array_filter($item['remedies'], fn(array $offered): bool => $offered['selected']);
 
         $importer = new template_csv_importer(template_csv_serializer::parse($csv), $target, false);
         return $importer->apply([[
             'itemkey' => 't0',
             'verdict' => $item['verdict'],
             'fingerprint' => $item['fingerprint'],
-            'remedy' => $remedy,
+            'remedies' => array_column($selected, 'remedy'),
             'links' => array_keys($item['links']),
         ]]);
     }
