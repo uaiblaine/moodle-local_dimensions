@@ -117,7 +117,7 @@ export type FrameworksModule = {
     setVisibility: (id: number, visible: boolean) => Promise<unknown>,
     duplicate: (id: number) => Promise<unknown>,
     exportFramework: (id: number) => Promise<void>,
-    confirmDelete: (framework: {id: number, name: string, count: number, deletable: boolean}) => Promise<boolean>,
+    confirmDelete: (framework: {id: number, name: string, count: number}) => Promise<boolean>,
 };
 
 /** Local_dimensions/central/structure: the Competencies tab, which shows a framework by reloading its pane. */

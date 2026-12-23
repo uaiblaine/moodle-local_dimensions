@@ -410,15 +410,20 @@ const duplicateFramework = (pane, id) => duplicate(id).then(() => reloadPane(pan
 /**
  * Delete a framework after a cascade confirm, or explain why it is blocked.
  *
+ * Whether core would refuse is asked now, before the question: the page that lists the framework may be old.
+ *
  * @param {Object} framework What the confirmation names.
  * @param {Number} framework.id The framework id.
  * @param {String} framework.name Its name, the plain spelling.
  * @param {Number} framework.count How many competencies it holds.
- * @param {Boolean} framework.deletable Whether the server found every competency deletable.
  * @return {Promise<Boolean>} Whether core deleted it.
  */
-export const confirmDelete = async({id, name, count, deletable}) => {
-    if (!deletable) {
+export const confirmDelete = async({id, name, count}) => {
+    const answer = await Ajax.call([{
+        methodname: 'local_dimensions_framework_delete_check',
+        args: {frameworkid: Number(id)},
+    }])[0];
+    if (!answer.candelete) {
         Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
         return false;
     }
@@ -455,7 +460,6 @@ const deleteFramework = async(pane, row) => {
         id: Number(row.dataset.framework),
         name: row.dataset.name,
         count: row.dataset.count,
-        deletable: row.dataset.deletable === '1',
     });
     if (deleted) {
         await reloadPane(pane);

@@ -136,21 +136,27 @@ class framework_csv_importer {
     }
 
     /**
-     * What is wrong with the rows the import would drop, each with whatever is under it, without a word.
+     * What is wrong with the rows the import would drop, each with whatever is under it, or could not write.
      *
-     * The one rule of the form and of the importer: a row needs an ID number no other row has, a short name and a
-     * chain of parents to the structure.
+     * The one rule of the form and of the importer: a row needs an ID number no other row has, a short name, a chain
+     * of parents to the structure and, where it names one, a description format core has.
      *
      * @param array $parsed Output of framework_csv_serializer::parse().
      * @return string The sentences naming the rows, as plain text, or '' when every row can be imported.
      */
     public static function row_problems(array $parsed): string {
         $nameless = array_filter($parsed['competencies'], static fn(\stdClass $row): bool => $row->shortname === '');
+        $rows = array_merge(array_filter([$parsed['framework'] ?? null]), array_values($parsed['competencies']));
+        $misformatted = array_filter(
+            $rows,
+            static fn(\stdClass $row): bool => $row->descriptionformat === template_csv_serializer::FORMAT_INVALID
+        );
         $problems = [
             'central_frameworks_import_rows_noidnumber' => $parsed['noidnumber'],
             'central_frameworks_import_rows_repeated' => $parsed['repeated'],
             'central_frameworks_import_rows_noname' => array_keys($nameless),
             'central_frameworks_import_rows_orphans' => self::orphans($parsed['competencies']),
+            'central_frameworks_import_rows_format' => array_column($misformatted, 'idnumber'),
         ];
         $sentences = [];
         foreach (array_filter($problems) as $key => $rows) {
@@ -297,8 +303,10 @@ class framework_csv_importer {
         $record->shortname = $fw->shortname;
         $record->idnumber = $fw->idnumber;
         $record->description = $fw->description;
-        // Preserve the parsed format (0 = FORMAT_MOODLE is valid); ?: would flip it to HTML.
-        $record->descriptionformat = (int) $fw->descriptionformat;
+        if ($fw->descriptionformat !== null) {
+            // 0 is a format too (FORMAT_MOODLE). An empty cell leaves core's default, or the stored format.
+            $record->descriptionformat = $fw->descriptionformat;
+        }
         if ($fw->taxonomies !== '') {
             $record->taxonomies = $fw->taxonomies;
         }
@@ -355,7 +363,9 @@ class framework_csv_importer {
         if ($record->description !== '' || $existing) {
             // An update takes an emptied cell as it is: the file is the structure as somebody left it.
             $comp->description = $record->description;
-            $comp->descriptionformat = $record->descriptionformat;
+            if ($record->descriptionformat !== null) {
+                $comp->descriptionformat = $record->descriptionformat;
+            }
         }
 
         if ($existing) {

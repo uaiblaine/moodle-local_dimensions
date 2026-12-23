@@ -3522,7 +3522,7 @@ class helper {
      * @param string $includes Core's scope word: 'self' for the context alone, 'children' for its descendants too.
      * @return array List of ['id' => int, 'shortname' => string, 'idnumber' => string,
      *               'description' => string, 'competencycount' => int, 'visible' => bool,
-     *               'deletable' => bool, 'canmanage' => bool].
+     *               'canmanage' => bool].
      */
     public static function framework_rows(\context $context, bool $includehidden = false, string $includes = 'self'): array {
         $rows = [];
@@ -3539,7 +3539,6 @@ class helper {
                 continue;
             }
             $id = (int) $framework->get('id');
-            $canmanage = competency_framework::can_manage_context($framework->get_context());
             // Plain single-line text: the card clips it with an ellipsis and repeats it in a title
             // tooltip.
             $description = content_to_text(
@@ -3554,9 +3553,7 @@ class helper {
                 'description' => shorten_text($description, 300),
                 'competencycount' => $counts[$id] ?? 0,
                 'visible' => (bool) $framework->get('visible'),
-                // Read only by the Delete action, which a manager alone is offered.
-                'deletable' => $canmanage && competency::can_all_be_deleted(competency::get_ids_by_frameworkid($id)),
-                'canmanage' => $canmanage,
+                'canmanage' => competency_framework::can_manage_context($framework->get_context()),
             ];
         }
         return $rows;

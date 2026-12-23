@@ -264,9 +264,9 @@ scale configuration, duplication, a visibility toggle, a delete that asks for a 
 import and export. Each row counts its competencies. An import with *Update the existing structure*
 writes the file over the structure of the same ID number: a description or a completion rule the file
 leaves empty is emptied, a hidden structure stays hidden, and no competency is removed. A file with a
-competency whose parent it does not have, with a row without an ID number or a short name, or with an ID
-number two rows have, and a new structure whose ID number the site already uses, are refused before
-anything is written. The same actions are on the workspace's root.
+competency whose parent it does not have, with a row without an ID number or a short name, with an ID
+number two rows have, or with a description format Moodle does not have, and a new structure whose ID
+number the site already uses, are refused before anything is written. The same actions are on the workspace's root.
 
 ### Competencies and their rules
 
