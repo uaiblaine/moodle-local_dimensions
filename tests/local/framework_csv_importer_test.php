@@ -167,7 +167,7 @@ final class framework_csv_importer_test extends \advanced_testcase {
      *
      * @param string $fwscale Framework scale values.
      * @param string $compscale Competency scale values ('' inherits the framework's).
-     * @param string $compshortname Competency shortname ('' makes the importer skip the row).
+     * @param string $compshortname Competency shortname ('' makes the importer refuse the file).
      * @return array The parsed CSV.
      */
     private function parsed_with_scales(string $fwscale, string $compscale, string $compshortname = 'Scale C'): array {
@@ -260,11 +260,11 @@ final class framework_csv_importer_test extends \advanced_testcase {
     }
 
     /**
-     * A row the importer never creates does not make a category manager need its scale.
+     * A row without a short name is refused for that, before the import asks whether its scale may be created.
      *
      * @return void
      */
-    public function test_a_row_that_is_not_imported_does_not_need_its_scale(): void {
+    public function test_a_nameless_row_is_refused_before_its_scale_is_asked(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
@@ -273,13 +273,20 @@ final class framework_csv_importer_test extends \advanced_testcase {
         $context = \context_coursecat::instance($category->id);
         $this->become_category_competency_manager($context);
 
-        // The only row with an unknown scale has no shortname, so create_competency() skips it.
-        $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New', '');
         $before = $this->write_counts();
-        $result = (new framework_csv_importer($parsed, $context, false))->import();
-
-        $this->assertSame(0, $result['competencycount']);
-        $this->assertSame($before[2], $this->write_counts()[2]);
+        $codes = [];
+        foreach (['', 'Named'] as $shortname) {
+            $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New', $shortname);
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail('Imported');
+            } catch (\moodle_exception $e) {
+                $codes[] = $e->errorcode;
+            }
+        }
+        // Control: the named row is refused for its scale.
+        $this->assertSame(['central_frameworks_import_rows', 'central_frameworks_import_scalenotallowed'], $codes);
+        $this->assertSame($before, $this->write_counts());
     }
 
     /**
@@ -481,13 +488,13 @@ final class framework_csv_importer_test extends \advanced_testcase {
                 (new framework_csv_importer($parsed, $context, false))->import();
                 $this->fail("Imported with $label");
             } catch (\moodle_exception $e) {
-                $this->assertSame('central_frameworks_import_orphans', $e->errorcode, $label);
+                $this->assertSame('central_frameworks_import_rows', $e->errorcode, $label);
                 $this->assertStringContainsString('CM-W', $e->getMessage());
             }
             $this->assertSame($before, $this->write_counts(), $label);
         }
         $this->assertSame(2, (new framework_csv_importer($good, $context, false))->import()['competencycount'], 'Control');
-        $this->assertSame([], framework_csv_importer::orphans($good['competencies']));
+        $this->assertSame('', framework_csv_importer::row_problems($good));
     }
 
     /**
@@ -516,5 +523,57 @@ final class framework_csv_importer_test extends \advanced_testcase {
 
         $this->assertFalse(\cache::make('local_dimensions', 'competency_metadata')->get($competencyid));
         $this->assertFalse(\cache::make('local_dimensions', 'competency_scss')->get('css_' . $competencyid));
+    }
+
+    /**
+     * A row the import would drop is refused with everything else, each kind named in one message: no short name
+     * (and with it whatever is under it), no ID number, an ID number two rows have. An empty row is no row.
+     *
+     * @return void
+     */
+    public function test_rows_the_import_would_drop_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $config = '[{"scaleid":"0"},{"id":2,"scaledefault":1,"proficient":1}]';
+        $csv = static function (array $rows) use ($config): string {
+            $lines = [
+                framework_csv_serializer::CORE_HEADERS,
+                ['', 'DROP', 'Structure', '', '1', 'No,Yes', $config, '', '', '', '', '', '1', 'competency'],
+            ];
+            foreach ($rows as [$parent, $idnumber, $shortname]) {
+                $lines[] = array_pad([$parent, $idnumber, $shortname], 14, '');
+            }
+            return implode("\n", array_map(static fn(array $row): string => implode(',', array_map(
+                static fn($cell): string => '"' . str_replace('"', '""', $cell) . '"',
+                $row
+            )), $lines)) . "\n";
+        };
+        $good = [['', 'A', 'Parent'], ['A', 'A1', 'Child'], ['', 'B', 'Other'], ['', '', '']];
+        $cases = [
+            'no short name' => [[0, ['', 'A', '']], ['A']],
+            'no ID number' => [[1, ['A', '', 'Child']], ['4', 'Child']],
+            'neither' => [[1, ['A', '', '']], ['4']],
+            'a repeated ID number' => [[2, ['', 'A1', 'Other']], ['A1']],
+        ];
+        $before = $this->write_counts();
+        foreach ($cases as $label => [[$position, $row], $named]) {
+            try {
+                (new framework_csv_importer(
+                    framework_csv_serializer::parse($csv(array_replace($good, [$position => $row]))),
+                    $context,
+                    false
+                ))->import();
+                $this->fail("Imported with $label");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_rows', $e->errorcode, $label);
+                foreach ($named as $name) {
+                    $this->assertMatchesRegularExpression('/\b' . $name . '\b/', $e->getMessage(), $label);
+                }
+            }
+            $this->assertSame($before, $this->write_counts(), $label);
+        }
+        $result = (new framework_csv_importer(framework_csv_serializer::parse($csv($good)), $context, false))->import();
+        $this->assertSame(3, $result['competencycount'], 'Control');
     }
 }

@@ -32,7 +32,8 @@ Competency hub:
   again once it holds its lock.
 - An enrolment action whose attempts are used up no longer leaves the course on "Processing": it can be asked again.
 - Structure import: a taken ID number is an error on the file, which says where only to who may know; a competency
-  whose parent is not in the file is refused instead of dropped; an update leaves a hidden structure hidden, and
+  whose parent is not in the file, a row without a short name or an ID number and an ID number two rows have are
+  refused in one message that names the rows, instead of dropped; an update leaves a hidden structure hidden, and
   empties the description or the rule the file has emptied.
 - Duplicating a template leaves its ID number with the original, so a CSV update still finds one template.
 - Template import: a row asked for twice is written once, and an unlisted category is not named.
@@ -44,14 +45,14 @@ Learner pages:
 
 - The *Return to plan* button follows the links at once: the list of courses is no longer stored for an hour.
 - Custom CSS edited while *Enable custom SCSS* is off shows when it is switched on again, and renaming an option of a
-  custom field reaches the cards and filters at once.
+  custom field reaches the cards and filters at once; deleting the SCSS field takes its CSS off the pages.
 - The children of an "all children" rule come in the structure's order.
 
 Reports: a completed plan's competencies carry the order core archived.
 
 No database changes. The `template_courses` cache and its string are gone, with `template_course_cache`'s two purge
 methods and `helper::manageable_course_ids()`. New strings: `central_frameworks_import_idnumbertaken`,
-`central_frameworks_import_idnumbertakenin`, `central_frameworks_import_orphans`. New gates:
+`central_frameworks_import_idnumbertakenin`, `central_frameworks_import_rows` and its four sentences. New gates:
 `mutations/audit_2026_12_b.conf`; thirteen older gates re-anchored.
 
 ### Fixed: data that misled or was lost, and the keyboard focus on the learner pages
