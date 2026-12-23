@@ -1,1 +1,1 @@
-s/            \$iconmap = self::build_icon_map_fallback\(\);\n            \$cache->set\('iconmap', \$iconmap\);\n/            \$iconmap = self::build_icon_map_fallback();\n/;
+s/            \$iconmap = self::compose_icon_map\(\);\n            \$cache->set\('iconmap', \$iconmap\);\n/            \$iconmap = self::compose_icon_map();\n/;

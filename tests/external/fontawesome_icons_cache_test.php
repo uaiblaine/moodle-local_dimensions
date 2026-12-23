@@ -20,11 +20,11 @@ use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * The icon picker's core fallback map is read from its cache and built only on a miss.
+ * The icon picker's map holds every icon core ships, is read from its cache and built only on a miss.
  *
- * Without Boost Union the map is built from core's icon map and a parse of Font Awesome's SCSS
- * variables, and every picker search asks for it. A site with Boost Union installed never
- * reaches the fallback, so the tests skip there.
+ * The map is built from core's icon map and a parse of the Font Awesome bundle's SCSS variables, and
+ * every picker search asks for it. Core can move that bundle, and the map is then left with core's
+ * own icons alone, so a test names icons that only the bundle holds.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -38,29 +38,58 @@ final class fontawesome_icons_cache_test extends \advanced_testcase {
     ];
 
     /**
-     * Skip where Boost Union supplies the map, then log in as admin for the web service.
+     * Log in as admin for the web service.
      *
      * @return void
      */
     protected function setUp(): void {
-        global $CFG;
-
         parent::setUp();
-        if (
-            file_exists($CFG->dirroot . '/theme/boost_union/lib.php')
-            && file_exists($CFG->dirroot . '/theme/boost_union/locallib.php')
-        ) {
-            $this->markTestSkipped('Boost Union is installed, and its own map replaces the fallback this test reads.');
-        }
         $this->resetAfterTest();
         $this->setAdminUser();
     }
 
     /**
+     * The map holds the solid and the brand icons of Font Awesome beside core's own, and the blank one.
+     *
+     * Changes that must make it fail: read the variables file from another place; drop the solid or the
+     * brand list; key a brand icon as a solid one; drop the blank icon.
+     *
+     * @return void
+     */
+    public function test_the_map_holds_the_font_awesome_icons(): void {
+        \cache::make('local_dimensions', 'fontawesome_iconmap')->purge();
+
+        $this->assertContains(
+            ['name' => 'local_dimensions:fa-address-book', 'class' => 'fa-address-book', 'source' => 'fasolid'],
+            $this->search('address-book')
+        );
+        $this->assertContains(
+            ['name' => 'local_dimensions:fab-github', 'class' => 'fa-github', 'source' => 'fabrand'],
+            $this->search('github')
+        );
+        $this->assertContains(
+            ['name' => 'local_dimensions:fa-fw', 'class' => 'fa-fw', 'source' => 'fablank'],
+            $this->search('fa-fw')
+        );
+    }
+
+    /**
+     * The whole list fits the service's limit, or the picker's arrow would show a warning instead of the icons.
+     *
+     * Change that must make it fail: lower MAX_RESULTS below the number of icons core ships.
+     *
+     * @return void
+     */
+    public function test_the_whole_list_fits_the_limit(): void {
+        $this->assertGreaterThan(count($this->search('i/')), count($this->search('')));
+        $this->assertFalse($this->call('')['overflow']);
+    }
+
+    /**
      * A search reads the cached map, and nothing is built beside it.
      *
-     * Changes that must make it fail: return build_icon_map_fallback() directly from
-     * build_icon_map(); rebuild whenever the fallback is reached, ignoring what get() returned.
+     * Changes that must make it fail: return compose_icon_map() directly from build_icon_map();
+     * compose the map again, ignoring what get() returned.
      *
      * @return void
      */
@@ -109,9 +138,19 @@ final class fontawesome_icons_cache_test extends \advanced_testcase {
      * @return array The icons returned.
      */
     private function search(string $query): array {
+        return $this->call($query)['icons'];
+    }
+
+    /**
+     * Call the web service and return its whole answer.
+     *
+     * @param string $query The search text.
+     * @return array The answer: icons, maxicons and overflow.
+     */
+    private function call(string $query): array {
         $_POST['sesskey'] = sesskey();
         $response = external_api::call_external_function('local_dimensions_get_fontawesome_icons', ['query' => $query]);
         $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
-        return $response['data']['icons'];
+        return $response['data'];
     }
 }
