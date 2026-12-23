@@ -447,6 +447,8 @@ class template_import_analyser {
      * @return array Row index => the resolve_identity() result plus repeats, the row number it repeats or 0.
      */
     protected function resolve_identities(): array {
+        global $DB;
+
         $rows = $this->parsed['templates'] ?? [];
         $matches = array_map(fn(\stdClass $row): array => $this->resolve_identity($row) + ['repeats' => 0], $rows);
 
@@ -456,7 +458,9 @@ class template_import_analyser {
         foreach ($rows as $index => $row) {
             $number = (int) $row->rownumber;
             $idnumber = (string) $row->templateidnumber;
+            // As the lookup by name compares: MariaDB and MySQL find "plan" for "Plan", PostgreSQL does not.
             $name = $this->stored_name($row);
+            $name = $DB->get_dbfamily() === 'mysql' ? \core_text::strtolower($name) : $name;
             $id = (int) $matches[$index]['id'];
             $repeats = $idnumber === '' ? 0 : ($byidnumber[$idnumber] ?? 0);
             if ($id > 0 && $matches[$index]['conflict'] === '') {
