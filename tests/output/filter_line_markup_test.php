@@ -366,6 +366,7 @@ final class filter_line_markup_test extends \advanced_testcase {
         $words = [
             'line_search_courses' => ['Search courses…', 'Buscar cursos…'],
             'line_search_competencies' => ['Search competencies…', 'Buscar competências…'],
+            'line_search_short' => ['Search…', 'Buscar…'],
             'line_clear_text' => ['Clear text', 'Limpar texto'],
             'line_close_search' => ['Close search', 'Fechar busca'],
             'line_filters' => ['Filters', 'Filtros'],

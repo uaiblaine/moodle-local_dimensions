@@ -290,7 +290,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   of the page, and Retry would fail for ever.
 - **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
 - **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
-  a count when a use reaches the scale, never raise one.
+  a count when a use reaches the scale, never raise one. The same test fails on any `text-transform: uppercase`.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - **No `:has()` over the `class` or `style` attribute** in a shipped sheet: plugin CSS is on every
@@ -326,7 +326,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `amd/src/filter_line.js` presents and folds, the page module (`accordion`, `competency_view`)
   filters and answers `countFor`/`items`; every hook is a data attribute of
   `templates/filter_line.mustache`, pinned by `filter_line_markup_test` and
-  `filter_line_source_test`; gates in `mutations/gates.conf`. Its code is written to travel to the
+  `filter_line_source_test`; gates in `mutations/gates.conf`. A change of layout caused by a press waits for its click
+  (`afterPress()`). Its code is written to travel to the
   405/501/502 branches: no 8.3-only syntax, plugin-owned class names, no Bootstrap data-API.
 - The 4.5 compatibility code exists only on `MOODLE_405_STABLE` (and, dead, on 501 and 502): the
   Bootstrap 4 utility polyfill at the tail of `styles.css`, gated on `body.local-dimensions-bs4`;
