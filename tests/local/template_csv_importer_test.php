@@ -20,6 +20,7 @@ use core_competency\template;
 use core_competency\template_competency;
 use core_external\external_api;
 use local_dimensions\external\apply_import_templates;
+use local_dimensions\held_lock_factory;
 use local_dimensions\helper;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -480,6 +481,64 @@ final class template_csv_importer_test extends \advanced_testcase {
         return implode(',', array_map(static function ($cell): string {
             return '"' . str_replace('"', '""', (string) $cell) . '"';
         }, $cells));
+    }
+
+    /**
+     * Updating the template that uses the name is refused when that template changed after the preview.
+     *
+     * @return void
+     */
+    public function test_an_adopted_template_that_changed_is_not_written(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Induction', 'description' => 'Stored']);
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-I', 'shortname' => 'Induction', 'description' => 'From the file'],
+        ]);
+        $selections = $this->tick($csv, false, ['t0']);
+        $this->assertSame(template_import_verdict::REMEDY_ADOPT, $selections[0]['remedy']);
+        $stored->set('description', 'Edited since');
+        $stored->update();
+
+        $results = $this->apply($csv, false, $selections);
+        $this->assertSame(template_import_verdict::OUTCOME_CHANGED, $results[0]['outcome']);
+        $this->assertSame('Edited since', (new template($stored->get('id')))->get('description'));
+
+        // Control: the same choice, made on what is there now, is written.
+        $results = $this->apply($csv, false, $this->tick($csv, false, ['t0']));
+        $this->assertSame(template_import_verdict::OUTCOME_UPDATED, $results[0]['outcome']);
+        $this->assertSame('From the file', (new template($stored->get('id')))->get('description'));
+    }
+
+    /**
+     * An import that ends while this one waits for the lock is seen: its row is not created again.
+     *
+     * Changes that must make it fail: analyse the file before the lock is taken.
+     *
+     * @return void
+     */
+    public function test_an_import_running_at_the_same_time_creates_no_second_template(): void {
+        global $CFG, $DB;
+        $this->prepare_site();
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-A', 'shortname' => 'Once'],
+        ]);
+        $selections = $this->tick($csv, false, ['t0']);
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $CFG->lock_factory = '\\local_dimensions\\held_lock_factory';
+        held_lock_factory::$taken = [];
+        $other = [];
+        held_lock_factory::$meanwhile = function () use (&$other, $csv, $selections): void {
+            $other = $this->apply($csv, false, $selections);
+        };
+        try {
+            $results = $this->apply($csv, false, $selections);
+        } finally {
+            held_lock_factory::$meanwhile = null;
+        }
+
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $other[0]['outcome'] ?? 'no import ran meanwhile');
+        $this->assertSame(template_import_verdict::OUTCOME_CHANGED, $results[0]['outcome']);
+        $this->assertSame(1, $DB->count_records('competency_template', ['shortname' => 'Once']));
     }
 
     /**

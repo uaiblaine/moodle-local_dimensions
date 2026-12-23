@@ -1,1 +1,1 @@
-s/\$row = \[\n                    'cmid' => \(int\) \$cm->id,\n                    'name' => \$cm->get_formatted_name\(\['escape' => false\]\),/\$row = [\n                    'cmid' => (int) \$cm->id,\n                    'name' => \$cm->get_formatted_name(),/;
+s/(\$row = \[\s+'cmid' => \(int\) \$cm->id,\s+'name' => )plaintext::from_formatted\(\$cm->get_formatted_name\(\['escape' => false\]\)\)/$1\$cm->get_formatted_name()/;

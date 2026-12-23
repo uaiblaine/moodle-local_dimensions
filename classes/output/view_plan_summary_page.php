@@ -541,6 +541,8 @@ class view_plan_summary_page implements renderable, templatable {
         $favouriteids = $showfavourites ? $favourites['ids'] : [];
         foreach ($data['competencies'] as $index => $competency) {
             $data['competencies'][$index]['isfavourite'] = in_array((int) $competency['id'], $favouriteids, true);
+            // One name per star, the same in both states: the pressed state says whether it is on.
+            $data['competencies'][$index]['starlabel'] = get_string('fav_star', 'local_dimensions', $competency['shortname']);
         }
 
         /* Resolve the learner's stored chrome and apply it here rather than after paint:

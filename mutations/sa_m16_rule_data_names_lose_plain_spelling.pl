@@ -1,1 +1,1 @@
-s/\$formatoptions = \['context' => \$childcomp->get_context\(\), 'escape' => false\];/\$formatoptions = ['context' => \$childcomp->get_context()];/;
+s/plaintext::format\((.*?), \$childcontext\)/format_string($1, true, ['context' => \$childcontext])/g;

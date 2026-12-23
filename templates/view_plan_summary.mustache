@@ -29,6 +29,7 @@
     * hascompetencies (bool) - Whether there are competencies
     * competencies (array) - Array of competency objects with:
         - id, planorder, shortname (plain text), isproficient, rating, hasrating, isfavourite
+        - starlabel (string) - The star's name, the fav_star string the renderable builds from the plain name
         - sublinetext, hassublinetext, filtervaluesjson
     * candetail (bool) - Whether the viewer may open a competency's detail; false renders plain headers and a notice
     * competencycount (int) - Total competencies
@@ -82,6 +83,7 @@
                 "rating": "Not evaluated",
                 "hasrating": false,
                 "isfavourite": false,
+                "starlabel": "Favourite: Communication",
                 "sublinetext": "",
                 "hassublinetext": false,
                 "filtervaluesjson": "{}"
@@ -188,7 +190,7 @@
                             data-fav-star
                             data-competency-id="{{id}}"
                             aria-pressed="{{#isfavourite}}true{{/isfavourite}}{{^isfavourite}}false{{/isfavourite}}"
-                            aria-label="{{#str}}fav_star, local_dimensions{{/str}}">
+                            aria-label="{{starlabel}}">
                         {{! The glyph carries the state, not only the colour (WCAG 1.4.1): filled
                             star when favourited, outline star when not. block_dimensions uses the
                             same pair, and accordion.js swaps them when the star is toggled. }}
@@ -273,9 +275,12 @@
                             </div>
                             {{! AJAX loaded content will be inserted here }}
                             <div class="local-dimensions-competency-summary-content" style="display: none;"></div>
-                            {{! Error message }}
-                            <div class="local-dimensions-competency-summary-error alert alert-danger" style="display: none;">
-                                {{#str}}error_loading_summary, local_dimensions{{/str}}
+                            {{! The failure and its Retry, which accordion.js shows and gives its handler }}
+                            <div class="local-dimensions-competency-summary-error alert alert-danger" role="alert" style="display: none;">
+                                <p class="mb-2">{{#str}}error_loading_summary, local_dimensions{{/str}}</p>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="retry-load">
+                                    {{#str}}course_load_retry, local_dimensions{{/str}}
+                                </button>
                             </div>
                         </div>
                     </div>

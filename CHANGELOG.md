@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the last items of the December audit
+
+Version `2026100556`.
+
+Learner pages:
+
+- A competency's detail, or its Rules tab, that fails to load says so in its place with a *Retry* button, in the list
+  and in the card's dialogue. The error dialogue is gone, and the Rules tab is no longer left empty.
+- Each favourites star is named by its competency, and each evidence row by its description and date: a screen reader
+  could not tell one from another.
+
+Competency hub:
+
+- The workspace's search results close on a press outside the search and when the focus leaves it; an answer that
+  arrives after the text was cleared, or after the reader left, no longer opens them.
+- The structure chosen in the *Structures* list is said to a screen reader, not only drawn.
+- Template import: a row offered *Update the template that already uses this name*, or a name to shorten, shows what it
+  would change on the template and the plans it reaches, and is refused when that template changed after the preview.
+- Template import: one import is applied at a time on the site. Two people applying the same file no longer create each
+  template twice; the second waits up to ten seconds, then is told to try again.
+- The template and competency forms say in one line which settings are inherited, with a help that explains each choice.
+  The help of the two pictures and of *Update templates that already exist here* follows the same shape.
+
+No database changes. New strings: `cascade`, `cascade_note`, `cascade_competency`, `cascade_competency_help`,
+`cascade_competency_note`, `central_plans_import_busy`, `central_plans_import_row_ifupdated`, `error_loading_rules`;
+`cascade_help_competency` is gone and `fav_star` takes the competency's name. New tests: `every_door_test` (every page,
+service, form, tab and task found in the tree has its gate stated), `scale_ratchet_test` (the Design System's scales:
+today's exceptions are listed and can only go down) and `Search.test.tsx`. New gates: `mutations/audit_2026_12_c.conf`;
+the 54 gates that matched nothing any more, and one that matched in part, are anchored on the code that does their job now.
+
 ### Fixed: what a page reads per row, and the low findings of the December audit
 
 Version `2026100555`.

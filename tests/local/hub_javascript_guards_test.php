@@ -382,6 +382,27 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
+     *
+     * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.
+     *
+     * @return void
+     */
+    public function test_the_chosen_structure_is_said(): void {
+        $source = $this->source('frameworks');
+
+        $this->assertStringContainsString("select: '[data-action=\"select-framework\"]',", $source);
+        $this->assert_in_order($this->body($source, 'selectFramework'), [
+            "node.querySelector(SELECTORS.select).removeAttribute('aria-current');",
+            "row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');",
+        ]);
+        // Every card has the button both lines read.
+        $card = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/frameworks_row.mustache');
+        $this->assertSame(1, substr_count($card, '<button type="button" class="local-dimensions-central-fwcard-select" '
+            . 'data-action="select-framework">'));
+    }
+
+    /**
      * The add and move questions read the parents again, stay silent without a rule, and escape every name.
      *
      * core_competency\api::create_competency() and set_parent_competency() reset the rules without a word.
