@@ -3540,16 +3540,13 @@ define(
          */
         function applyFilter() {
             const criteria = currentCriteria();
-            const favonly = criteria.favonly;
+            // What the list would show with the star released, every other filter still in force.
+            const released = Object.assign({}, criteria, {favonly: false});
             const accordionItems = document.querySelectorAll('.local-dimensions-accordion-item');
             let visiblecount = 0;
-            let nonfavcount = 0;
+            let heldcount = 0;
 
             accordionItems.forEach(function(item) {
-                if (!item.classList.contains('local-dimensions-favourite')) {
-                    nonfavcount++;
-                }
-
                 if (passes(item, criteria)) {
                     item.style.display = '';
                     item.classList.remove('local-dimensions-hidden');
@@ -3557,14 +3554,18 @@ define(
                 } else {
                     item.style.display = 'none';
                     item.classList.add('local-dimensions-hidden');
+                    if (passes(item, released)) {
+                        heldcount++;
+                    }
                 }
             });
 
             /* The ghost card and the no-results block are both empty-state messages, so only
-               one may show: in favourites-only mode the ghost is the more useful of the two,
-               because it names the filter that is hiding everything. */
-            const showghost = favonly && nonfavcount > 0;
-            updateGhost(showghost, nonfavcount);
+               one may show: while the star alone holds rows back the ghost is the more useful of
+               the two, because pressing it brings them; when another filter hides everything it
+               would bring nothing, and the no-results block says so. */
+            const showghost = heldcount > 0;
+            updateGhost(showghost, heldcount);
 
             const noresults = document.getElementById('local-dimensions-viewplan-noresults');
             if (noresults) {
@@ -3587,7 +3588,7 @@ define(
          * Show or hide the ghost card and refresh its count.
          *
          * @param {boolean} show Whether the card belongs on screen at all
-         * @param {number} count How many competencies are not favourited
+         * @param {number} count How many rows pressing it brings, under the other filters in force
          */
         function updateGhost(show, count) {
             const slot = document.querySelector('[data-ghost-slot]');

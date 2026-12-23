@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: what a look at the pages in a browser found
+
+Version `2026100557`.
+
+- Plan overview, favourites only: the card at the end of the list says how many competencies its press brings under the
+  other filters in force. Under *To do* it counted the completed ones as well ("8 more to explore", and four came). When
+  the press would bring nothing, the card is not shown and the page says that nothing matches the filters.
+- Filter line of both learner pages: on a narrow screen the search field says *Search…*, which fits, instead of a longer
+  text cut in the middle; the field's name for a screen reader is the full one, as before. The empty field no longer
+  keeps room for the button that clears it.
+- With a text in the search and the line narrow enough to fold it into its icon (about 460 to 600 pixels), the first press
+  on a competency or a course did nothing: the search folded under the press, the row of filters in force appeared and
+  the list moved away before the release. The search now folds as the click arrives.
+- Headings of the search's suggestions, and the label of the colour contrast panel, are in sentence case.
+- Competency hub, *Enrolment methods*: the number of courses beside a competency stays inside the frame on a phone, and a
+  long name wraps.
+
+No database changes. New string: `line_search_short`. `scale_ratchet_test` now fails on any text in capitals. New gates:
+`mutations/browser_pass_2026_12.conf`.
+
 ### Fixed: the last items of the December audit
 
 Version `2026100556`.
