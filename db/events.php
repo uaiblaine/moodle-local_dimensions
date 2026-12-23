@@ -61,4 +61,20 @@ $observers = [
         'eventname' => \core\event\competency_evidence_created::class,
         'callback' => \local_dimensions\observer::class . '::evidence_created',
     ],
+    [
+        'eventname' => \core_customfield\event\field_created::class,
+        'callback' => \local_dimensions\observer::class . '::customfield_changed',
+    ],
+    [
+        'eventname' => \core_customfield\event\field_updated::class,
+        'callback' => \local_dimensions\observer::class . '::customfield_changed',
+    ],
+    [
+        'eventname' => \core_customfield\event\field_deleted::class,
+        'callback' => \local_dimensions\observer::class . '::customfield_changed',
+    ],
+    [
+        'eventname' => \core_customfield\event\category_deleted::class,
+        'callback' => \local_dimensions\observer::class . '::customfield_changed',
+    ],
 ];

@@ -85,19 +85,24 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         if ($frameworkid <= 0) {
             return $options;
         }
-        foreach (competency::get_records(['competencyframeworkid' => $frameworkid], 'path, sortorder') as $record) {
+        $children = [];
+        foreach (competency::get_records(['competencyframeworkid' => $frameworkid], 'sortorder, id') as $record) {
+            $children[(int) $record->get('parentid')][] = $record;
+        }
+        // Depth first, so each competency is listed under its own parent, as the tree draws it.
+        $pending = array_map(static fn(competency $root): array => [$root, 0], array_reverse($children[0] ?? []));
+        while ($pending) {
+            [$record, $depth] = array_pop($pending);
             $id = (int) $record->get('id');
-            $path = (string) $record->get('path');
             if ($id === $excludeid) {
                 continue;
             }
-            if ($excludeid > 0 && strpos($path, '/' . $excludeid . '/') !== false) {
-                continue;
-            }
-            $depth = max(0, count(array_filter(explode('/', trim($path, '/')), 'strlen')) - 1);
             $options[$id] = str_repeat('— ', $depth) . format_string($record->get('shortname'));
             if ($record->get('ruletype')) {
                 $this->ruledparents[$id] = plaintext::format($record->get('shortname'), $record->get_context());
+            }
+            foreach (array_reverse($children[$id] ?? []) as $child) {
+                $pending[] = [$child, $depth + 1];
             }
         }
         return $options;
@@ -375,9 +380,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         competency_handler::create()->instance_form_save_with_image($data, $id <= 0, $competencyid);
 
         \local_dimensions\competency_metadata_cache::invalidate_competency($competencyid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            \local_dimensions\scss_manager::invalidate_cache($competencyid, 'competency');
-        }
+        \local_dimensions\scss_manager::invalidate_cache($competencyid, 'competency');
 
         return ['competencyid' => $competencyid];
     }

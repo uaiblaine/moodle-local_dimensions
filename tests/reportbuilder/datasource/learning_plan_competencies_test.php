@@ -322,4 +322,24 @@ final class learning_plan_competencies_test extends core_reportbuilder_testcase 
         $this->datasource_stress_test_columns_aggregation(learning_plan_competencies::class);
         $this->datasource_stress_test_conditions(learning_plan_competencies::class, 'plan:name');
     }
+
+    /**
+     * A completed plan's competencies carry the order core archived, as a live plan's carry the template's.
+     *
+     * @return void
+     */
+    public function test_a_completed_plan_keeps_its_order(): void {
+        $this->resetAfterTest();
+        $reportid = $this->create_template_change_fixture();
+        /** @var \core_reportbuilder_generator $rbgenerator */
+        $rbgenerator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
+        $rbgenerator->create_column(['reportid' => $reportid, 'uniqueidentifier' => 'plan_competency:sortorder']);
+
+        $orders = ['Completed plan' => [], 'Live plan' => []];
+        foreach (array_map('array_values', $this->get_custom_report_content($reportid)) as [$plan, $name, $order]) {
+            $orders[$plan][$name] = (int) $order;
+        }
+        $this->assertGreaterThan($orders['Completed plan']['Alpha'], $orders['Completed plan']['Beta']);
+        $this->assertGreaterThan($orders['Live plan']['Beta'], $orders['Live plan']['Delta'], 'Control');
+    }
 }

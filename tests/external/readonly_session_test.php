@@ -79,7 +79,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 final class readonly_session_test extends \advanced_testcase {
     /** @var string[] The plugin's application-mode cache definitions (db/caches.php), purged before every call. */
     private const CACHES = [
-        'template_courses',
         'template_metadata',
         'competency_metadata',
         'template_scss',

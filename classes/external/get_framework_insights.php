@@ -172,7 +172,7 @@ class get_framework_insights extends external_api {
         }
 
         $level = self::usage_level($context);
-        $usage = $level === self::USAGE_NONE ? [] : self::usage_counts($fwid);
+        $usage = $level === self::USAGE_NONE ? [] : self::usage_counts($fwid, $level === self::USAGE_EXACT);
         [$relations, $pairs] = self::relation_counts($fwid);
         $colours = self::colours($fwid);
 
@@ -320,16 +320,15 @@ class get_framework_insights extends external_api {
     /**
      * Count, per competency of the framework, the courses, activities, templates and plans using it.
      *
-     * Four statements whatever the framework's size. Plans are those plan::get_by_user_and_competency()
-     * finds, without its user: a competency of the plan itself, an archived rating of a completed
-     * plan, or a competency of the template the plan is based on. An activity being deleted is not
+     * Four statements whatever the framework's size. An activity being deleted is not
      * counted (modinfo, which core's lists read, leaves it out).
      *
      * @param int $fwid The framework id.
+     * @param bool $exact Whether the plans are counted; false finds out only which competencies have one, as 1.
      * @return array Competency id => ['courses' => int, 'modules' => int, 'templates' => int,
      *               'plans' => int], only for the competencies with a use.
      */
-    private static function usage_counts(int $fwid): array {
+    private static function usage_counts(int $fwid, bool $exact): array {
         global $DB;
 
         $counts = [];
@@ -370,32 +369,115 @@ class get_framework_insights extends external_api {
             ['fw' => $fwid]
         ), 'templates');
 
-        // Mirrors plan::get_by_user_and_competency(), user aside: three ways a plan holds a competency.
-        $add($DB->get_records_sql_menu(
-            'SELECT u.competencyid, COUNT(DISTINCT u.planid)
-               FROM (
-                     SELECT pc.competencyid, pc.planid
-                       FROM {' . plan_competency::TABLE . '} pc
-                       JOIN {' . competency::TABLE . '} c1 ON c1.id = pc.competencyid
-                      WHERE c1.competencyframeworkid = :fw1
-                      UNION
-                     SELECT ucp.competencyid, ucp.planid
-                       FROM {' . user_competency_plan::TABLE . '} ucp
-                       JOIN {' . competency::TABLE . '} c2 ON c2.id = ucp.competencyid
-                      WHERE c2.competencyframeworkid = :fw2
-                      UNION
-                     SELECT tc.competencyid, p.id AS planid
-                       FROM {' . plan::TABLE . '} p
-                       JOIN {' . template_competency::TABLE . '} tc ON tc.templateid = p.templateid
-                       JOIN {' . competency::TABLE . '} c3 ON c3.id = tc.competencyid
-                      WHERE c3.competencyframeworkid = :fw3
-                    ) u
-           GROUP BY u.competencyid',
-            ['fw1' => $fwid, 'fw2' => $fwid, 'fw3' => $fwid]
-        ), 'plans');
+        $add($exact ? self::plan_counts($fwid) : self::plan_presence($fwid), 'plans');
 
         ksort($counts);
         return $counts;
+    }
+
+    /**
+     * Count the learning plans holding each competency of the framework.
+     *
+     * Plans are those {@see \core_competency\plan::get_by_user_and_competency()} finds, without its user: a
+     * competency of the template the plan is based on, one of the plan itself, or an archived rating of a
+     * completed plan. Most plans hold theirs through a template, and a plan has one template, so the plans
+     * are counted once per template and the counts added over the templates holding a competency, instead of
+     * building a row per plan and competency. The other two ways count only the plans the ways before them
+     * did not.
+     *
+     * @param int $fwid The framework id.
+     * @return array Competency id => number of plans, only for the competencies with one.
+     */
+    private static function plan_counts(int $fwid): array {
+        global $DB;
+
+        $plan = '{' . plan::TABLE . '}';
+        $competency = '{' . competency::TABLE . '}';
+        $templatecomp = '{' . template_competency::TABLE . '}';
+        $plancomp = '{' . plan_competency::TABLE . '}';
+        // DISTINCT: core puts no unique index on a template's competencies.
+        return $DB->get_records_sql_menu(
+            "SELECT u.competencyid, SUM(u.total)
+               FROM (
+                     SELECT held.competencyid, SUM(pt.total) AS total
+                       FROM (
+                             SELECT DISTINCT tc.competencyid, tc.templateid
+                               FROM $templatecomp tc
+                               JOIN $competency c1 ON c1.id = tc.competencyid
+                              WHERE c1.competencyframeworkid = :fw1
+                            ) held
+                       JOIN (
+                             SELECT p.templateid, COUNT(1) AS total
+                               FROM $plan p
+                              WHERE p.templateid IN (
+                                    SELECT tc4.templateid
+                                      FROM $templatecomp tc4
+                                      JOIN $competency c4 ON c4.id = tc4.competencyid
+                                     WHERE c4.competencyframeworkid = :fw4
+                                    )
+                           GROUP BY p.templateid
+                            ) pt ON pt.templateid = held.templateid
+                   GROUP BY held.competencyid
+                      UNION ALL
+                     SELECT pc.competencyid, COUNT(1) AS total
+                       FROM $plancomp pc
+                       JOIN $competency c2 ON c2.id = pc.competencyid
+                      WHERE c2.competencyframeworkid = :fw2
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM $plan p2
+                              JOIN $templatecomp tc2 ON tc2.templateid = p2.templateid
+                             WHERE p2.id = pc.planid AND tc2.competencyid = pc.competencyid
+                            )
+                   GROUP BY pc.competencyid
+                      UNION ALL
+                     SELECT ucp.competencyid, COUNT(DISTINCT ucp.planid) AS total
+                       FROM {" . user_competency_plan::TABLE . "} ucp
+                       JOIN $competency c3 ON c3.id = ucp.competencyid
+                      WHERE c3.competencyframeworkid = :fw3
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM $plan p3
+                              JOIN $templatecomp tc3 ON tc3.templateid = p3.templateid
+                             WHERE p3.id = ucp.planid AND tc3.competencyid = ucp.competencyid
+                            )
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM $plancomp pc3
+                             WHERE pc3.planid = ucp.planid AND pc3.competencyid = ucp.competencyid
+                            )
+                   GROUP BY ucp.competencyid
+                    ) u
+           GROUP BY u.competencyid",
+            ['fw1' => $fwid, 'fw2' => $fwid, 'fw3' => $fwid, 'fw4' => $fwid]
+        );
+    }
+
+    /**
+     * The competencies of the framework some learning plan holds, in the three ways plan_counts() counts.
+     *
+     * @param int $fwid The framework id.
+     * @return array Competency id => 1, only for the competencies a plan holds.
+     */
+    private static function plan_presence(int $fwid): array {
+        global $DB;
+
+        return $DB->get_records_sql_menu(
+            'SELECT c.id, 1 AS present
+               FROM {' . competency::TABLE . '} c
+              WHERE c.competencyframeworkid = :fw
+                AND (
+                    EXISTS (
+                        SELECT 1
+                          FROM {' . template_competency::TABLE . '} tc
+                          JOIN {' . plan::TABLE . '} p ON p.templateid = tc.templateid
+                         WHERE tc.competencyid = c.id
+                    )
+                    OR EXISTS (SELECT 1 FROM {' . plan_competency::TABLE . '} pc WHERE pc.competencyid = c.id)
+                    OR EXISTS (SELECT 1 FROM {' . user_competency_plan::TABLE . '} ucp WHERE ucp.competencyid = c.id)
+                )',
+            ['fw' => $fwid]
+        );
     }
 
     /**

@@ -35,7 +35,6 @@ use local_dimensions\customfield\lp_handler;
 use local_dimensions\event\template_imported;
 use local_dimensions\helper;
 use local_dimensions\scss_manager;
-use local_dimensions\template_course_cache;
 use local_dimensions\template_metadata_cache;
 
 /**
@@ -98,6 +97,9 @@ class template_csv_importer {
      * view of the file against the site, and building it per item would both cost N times as much
      * and let two selections be checked against two different states.
      *
+     * An item is written once per call: the later selections of the same item are skipped, since the
+     * projection they are checked against was made before the first was written.
+     *
      * @param array $selections Each an array of itemkey, verdict, fingerprint, remedy and links.
      * @return array Each an array of itemkey, outcome, message and templateid.
      */
@@ -106,8 +108,14 @@ class template_csv_importer {
         $this->plan = $analyser->analyse();
 
         $results = [];
+        $seen = [];
         foreach ($selections as $selection) {
             $itemkey = (string) ($selection['itemkey'] ?? '');
+            if (isset($seen[$itemkey])) {
+                $results[] = $this->result($itemkey, template_import_verdict::OUTCOME_SKIPPED, 0);
+                continue;
+            }
+            $seen[$itemkey] = true;
             $item = $this->plan->get_item($itemkey);
             $refusal = $this->refuse($item, $selection);
             if ($refusal !== null) {
@@ -234,7 +242,7 @@ class template_csv_importer {
             return $this->result($itemkey, template_import_verdict::OUTCOME_FAILED, 0, $e->getMessage());
         }
 
-        $this->invalidate_caches($templateid, $added > 0);
+        $this->invalidate_caches($templateid);
         $outcome = $isnew ? template_import_verdict::OUTCOME_CREATED : template_import_verdict::OUTCOME_UPDATED;
         $this->log_template($templateid, $outcome, $itemkey, $added);
         return $this->result($itemkey, $outcome, $templateid);
@@ -429,17 +437,11 @@ class template_csv_importer {
      * permanently.
      *
      * @param int $templateid The template that was written.
-     * @param bool $linkschanged Whether its competency links changed.
      * @return void
      */
-    protected function invalidate_caches(int $templateid, bool $linkschanged): void {
+    protected function invalidate_caches(int $templateid): void {
         template_metadata_cache::invalidate_template($templateid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            scss_manager::invalidate_cache($templateid, helper::AREA_LP);
-        }
-        if ($linkschanged) {
-            template_course_cache::invalidate_template($templateid);
-        }
+        scss_manager::invalidate_cache($templateid, helper::AREA_LP);
     }
 
     /**

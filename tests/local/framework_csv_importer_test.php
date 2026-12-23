@@ -414,4 +414,107 @@ final class framework_csv_importer_test extends \advanced_testcase {
         (new framework_csv_importer($parsed, \context_system::instance(), false))->import();
         $this->assertGreaterThan($before, count($DB->get_fieldset_sql($sql, $params)));
     }
+
+    /**
+     * An update leaves a hidden structure hidden, and takes an emptied description and rule as they are; a new
+     * structure is visible.
+     *
+     * @return void
+     */
+    public function test_an_update_keeps_hiding_and_takes_emptied_cells(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $csv = $this->source_csv();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+        $framework = new competency_framework($id);
+        $this->assertTrue((bool) $framework->get('visible'), 'A new structure is visible');
+        $framework->set('visible', 0);
+        $framework->update();
+        $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+        $root->set('description', 'Described');
+        $root->set('ruletype', \core_competency\competency_rule_all::class);
+        $root->set('ruleoutcome', competency::OUTCOME_EVIDENCE);
+        $root->update();
+
+        // Control: the file as exported now keeps both.
+        $current = framework_csv_serializer::parse(framework_csv_serializer::export_framework($id, false)['content']);
+        (new framework_csv_importer($current, $context, true))->import();
+        $root = competency::get_record(['id' => $root->get('id')]);
+        $this->assertSame('Described', $root->get('description'));
+        $this->assertSame(\core_competency\competency_rule_all::class, $root->get('ruletype'));
+
+        // The first file has no rule, and its description is emptied here.
+        $emptied = framework_csv_serializer::parse($csv);
+        $emptied['competencies']['CM']->description = '';
+        (new framework_csv_importer($emptied, $context, true))->import();
+        $root = competency::get_record(['id' => $root->get('id')]);
+        $this->assertSame('', $root->get('description'));
+        $this->assertNull($root->get('ruletype'));
+        $this->assertSame(competency::OUTCOME_NONE, (int) $root->get('ruleoutcome'));
+        $this->assertFalse((bool) (new competency_framework($id))->get('visible'), 'Still hidden');
+    }
+
+    /**
+     * A file with a competency no chain of parents links to the structure is refused whole, by the import and by
+     * the form, naming the rows; the same file with the parent corrected is imported.
+     *
+     * @return void
+     */
+    public function test_competencies_without_a_way_to_the_structure_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $good = framework_csv_serializer::parse($this->source_csv());
+        $cases = [
+            'a parent the file does not have' => ['CM-W' => 'GONE'],
+            'a circle' => ['CM' => 'CM-W'],
+        ];
+        $before = $this->write_counts();
+        foreach ($cases as $label => $parents) {
+            $parsed = $good;
+            $parsed['competencies'] = array_map(static fn($row) => clone $row, $good['competencies']);
+            foreach ($parents as $idnumber => $parent) {
+                $parsed['competencies'][$idnumber]->parentidnumber = $parent;
+            }
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail("Imported with $label");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_orphans', $e->errorcode, $label);
+                $this->assertStringContainsString('CM-W', $e->getMessage());
+            }
+            $this->assertSame($before, $this->write_counts(), $label);
+        }
+        $this->assertSame(2, (new framework_csv_importer($good, $context, false))->import()['competencycount'], 'Control');
+        $this->assertSame([], framework_csv_importer::orphans($good['competencies']));
+    }
+
+    /**
+     * What a page stored while the import was running is dropped once it is committed.
+     *
+     * @return void
+     */
+    public function test_the_caches_are_cleared_after_the_commit(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $csv = $this->source_csv();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+        $competencyid = (int) competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM-W'])->get('id');
+
+        // Standing in for the page: it stores what it read before the commit, after each clearing inside the import.
+        \core\event\manager::phpunit_replace_observers([[
+            'eventname' => '*',
+            'callback' => static function () use ($competencyid): void {
+                \cache::make('local_dimensions', 'competency_metadata')->set($competencyid, ['tag1' => 'Stale']);
+                \cache::make('local_dimensions', 'competency_scss')->set('css_' . $competencyid, 'stale');
+            },
+            'priority' => -1000,
+        ]]);
+        (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, true))->import();
+
+        $this->assertFalse(\cache::make('local_dimensions', 'competency_metadata')->get($competencyid));
+        $this->assertFalse(\cache::make('local_dimensions', 'competency_scss')->get('css_' . $competencyid));
+    }
 }

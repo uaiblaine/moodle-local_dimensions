@@ -351,4 +351,96 @@ final class plan_trail_cache_test extends \advanced_testcase {
         $this->assertSame(1, $this->proficiency(plan_trail_cache::get_trail_data($this->planid, $userid, null)));
         $this->assertSame(0, $this->proficiency(plan_trail_cache::get_trail_data($this->planid, $userid, null, true)));
     }
+
+    /**
+     * The trails of several plans say what the single reading says of each, in as many reads for two
+     * plans as for eight, and each is then served from the cache whichever way it is asked for.
+     *
+     * @return void
+     */
+    public function test_many_plans_are_read_together(): void {
+        global $DB;
+        $userid = (int) $this->user->id;
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $plans = [
+            $this->planid => ['templateid' => null, 'iscomplete' => false],
+            $this->templateplanid => ['templateid' => $this->templateid, 'iscomplete' => true],
+        ];
+        $few = $plans;
+        for ($i = 0; $i < 3; $i++) {
+            // Two competencies in the reverse of their id order, so an order lost by the batch shows.
+            $second = (int) $ccg->create_competency([
+                'competencyframeworkid' => $DB->get_field('competency', 'competencyframeworkid', ['id' => $this->competencyid]),
+            ])->get('id');
+            $template = (int) $ccg->create_template()->get('id');
+            $ccg->create_template_competency(['templateid' => $template, 'competencyid' => $second]);
+            $ccg->create_template_competency(['templateid' => $template, 'competencyid' => $this->competencyid]);
+            $templated = (int) $ccg->create_plan(['userid' => $userid, 'templateid' => $template])->get('id');
+            $plans[$templated] = ['templateid' => $template, 'iscomplete' => false];
+            $manual = (int) $ccg->create_plan(['userid' => $userid])->get('id');
+            $ccg->create_plan_competency(['planid' => $manual, 'competencyid' => $second]);
+            $plans[$manual] = ['templateid' => null, 'iscomplete' => false];
+        }
+        // A plan with nothing in it is still answered.
+        $empty = (int) $ccg->create_plan(['userid' => $userid])->get('id');
+        $plans[$empty] = ['templateid' => null, 'iscomplete' => false];
+
+        $single = [];
+        foreach ($plans as $planid => $plan) {
+            $single[$planid] = plan_trail_cache::get_trail_data($planid, $userid, $plan['templateid'], $plan['iscomplete']);
+        }
+        $this->assertSame(['total' => 0, 'competencies' => []], $single[$empty]);
+        plan_trail_cache::purge_all();
+
+        // One plan of each kind.
+        $few[$templated] = $plans[$templated];
+        $before = $DB->perf_get_reads();
+        plan_trail_cache::get_many($userid, $few);
+        $fewreads = $DB->perf_get_reads() - $before;
+        plan_trail_cache::purge_all();
+        $before = $DB->perf_get_reads();
+        $many = plan_trail_cache::get_many($userid, $plans);
+        $this->assertSame($fewreads, $DB->perf_get_reads() - $before);
+        $this->assertSame(3, $fewreads, 'One statement per kind of plan');
+        ksort($many);
+        ksort($single);
+        $this->assertSame($single, $many);
+
+        $before = $DB->perf_get_reads();
+        $this->assertEquals($many, plan_trail_cache::get_many($userid, $plans));
+        $this->assertSame(
+            $single[$this->templateplanid],
+            plan_trail_cache::get_trail_data($this->templateplanid, $userid, $this->templateid, true)
+        );
+        $this->assertSame($before, $DB->perf_get_reads(), 'Served from the cache');
+        $this->assertSame([], plan_trail_cache::get_many($userid, []));
+    }
+
+    /**
+     * Two plans sharing a template each get their trail, and another learner's rating is not read.
+     *
+     * @return void
+     */
+    public function test_plans_sharing_a_template_each_get_the_owners_ratings(): void {
+        $userid = (int) $this->user->id;
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $other = $this->getDataGenerator()->create_user();
+        $ccg->create_user_competency([
+            'userid' => $other->id,
+            'competencyid' => $this->competencyid,
+            'grade' => 4,
+            'proficiency' => 1,
+        ]);
+        $shared = ['templateid' => $this->templateid, 'iscomplete' => false];
+        $secondid = (int) $ccg->create_plan(['userid' => $userid, 'templateid' => $this->templateid])->get('id');
+
+        $trails = plan_trail_cache::get_many($userid, [$this->templateplanid => $shared, $secondid => $shared]);
+        $this->assertSame(0, $this->proficiency($trails[$this->templateplanid]));
+        $this->assertSame(0, $this->proficiency($trails[$secondid]));
+
+        // Control: the same template, asked for the other learner.
+        $otherplanid = (int) $ccg->create_plan(['userid' => $other->id, 'templateid' => $this->templateid])->get('id');
+        $trails = plan_trail_cache::get_many((int) $other->id, [$otherplanid => $shared]);
+        $this->assertSame(1, $this->proficiency($trails[$otherplanid]));
+    }
 }

@@ -481,4 +481,31 @@ final class template_csv_importer_test extends \advanced_testcase {
             return '"' . str_replace('"', '""', (string) $cell) . '"';
         }, $cells));
     }
+
+    /**
+     * A row asked for twice in one request is written once.
+     *
+     * @return void
+     */
+    public function test_a_repeated_selection_is_written_once(): void {
+        global $DB;
+        $this->prepare_site();
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-A', 'shortname' => 'Once'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-B', 'shortname' => 'Other'],
+        ]);
+        $selections = $this->tick($csv, false, ['t0', 't1']);
+
+        $results = $this->apply($csv, false, [$selections[0], $selections[0], $selections[1]]);
+
+        $this->assertSame(
+            [
+                template_import_verdict::OUTCOME_CREATED,
+                template_import_verdict::OUTCOME_SKIPPED,
+                template_import_verdict::OUTCOME_CREATED,
+            ],
+            array_column($results, 'outcome')
+        );
+        $this->assertSame(1, $DB->count_records('competency_template', ['shortname' => 'Once']));
+    }
 }

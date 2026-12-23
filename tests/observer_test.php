@@ -452,8 +452,7 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
-     * After a template_deleted event, both template_metadata and template_courses
-     * caches must be cleared and customfield_data must be removed.
+     * After a template_deleted event, the template_metadata cache must be cleared and customfield_data removed.
      */
     public function test_template_deleted_clears_all_caches(): void {
         global $DB;
@@ -462,9 +461,7 @@ final class observer_test extends \advanced_testcase {
         $id = (int) $template->get('id');
 
         $metacache = \cache::make('local_dimensions', 'template_metadata');
-        $coursecache = \cache::make('local_dimensions', 'template_courses');
         $metacache->set($id, ['sentinel' => true]);
-        $coursecache->set($id, [42]);
 
         $handler = lp_handler::create();
         $contextid = $handler->get_instance_context($id)->id;
@@ -497,7 +494,6 @@ final class observer_test extends \advanced_testcase {
         api::delete_template($id);
 
         $this->assertFalse($metacache->get($id), 'template_metadata cache should be invalidated on delete.');
-        $this->assertFalse($coursecache->get($id), 'template_courses cache should be invalidated on delete.');
         $this->assertEquals(
             0,
             $DB->count_records('customfield_data', ['instanceid' => $id, 'fieldid' => $fieldid]),
@@ -538,5 +534,73 @@ final class observer_test extends \advanced_testcase {
 
         $this->assertSame(0, $this->count_images(helper::AREA_LP, $deleted));
         $this->assertSame(2, $this->count_images(helper::AREA_LP, $kept));
+    }
+
+    /**
+     * With custom SCSS off, an edit still clears the compiled CSS: it has no lifetime, and the feature may
+     * be switched on again.
+     */
+    public function test_the_compiled_css_is_cleared_while_the_feature_is_off(): void {
+        set_config('enablecustomscss', 0, 'local_dimensions');
+        $competency = $this->create_competency();
+        $template = $this->create_template();
+        $caches = [
+            'competency_scss' => [$competency, static fn($record) => api::update_competency($record)],
+            'template_scss' => [$template, static fn($record) => api::update_template($record)],
+        ];
+        foreach ($caches as $name => [$object, $update]) {
+            $cache = \cache::make('local_dimensions', $name);
+            $cache->set('css_' . $object->get('id'), 'stale');
+            $cache->set('css_999999', 'kept');
+            $record = $object->to_record();
+            $record->shortname = 'Renamed';
+            $update($record);
+            $this->assertFalse($cache->get('css_' . $object->get('id')), $name);
+            $this->assertSame('kept', $cache->get('css_999999'), "Control: $name of another item");
+        }
+    }
+
+    /**
+     * Changing the setting that switches custom SCSS drops what was compiled before, and the card images
+     * found under the previous image handler.
+     */
+    public function test_changing_a_conditional_setting_drops_what_the_caches_derived(): void {
+        $keys = [
+            'competency_scss' => 'css_1',
+            'template_scss' => 'css_1',
+            'competency_metadata' => 1,
+            'template_metadata' => 1,
+        ];
+        foreach ($keys as $name => $key) {
+            \cache::make('local_dimensions', $name)->set($key, ['stale']);
+        }
+        helper::ensure_custom_fields_on_setting_change();
+        foreach ($keys as $name => $key) {
+            $this->assertFalse(\cache::make('local_dimensions', $name)->get($key), $name);
+        }
+    }
+
+    /**
+     * Renaming an option of a custom field reaches the cards at once: the caches keep the label.
+     */
+    public function test_renaming_an_option_reaches_the_cached_labels(): void {
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $id = (int) $this->create_competency()->get('id');
+        competency_handler::create()->instance_form_save(
+            (object) ['id' => $id, 'customfield_' . constants::CFIELD_TAG1 => 1],
+            true
+        );
+        $before = competency_metadata_cache::get_competency_metadata($id)['tag1'];
+        $this->assertNotEmpty($before);
+        $course = \cache::make('local_dimensions', 'course_customfields');
+        $course->set(7, ['level' => 'Old']);
+
+        $field = helper::find_field_by_shortname(constants::CFIELD_TAG1, helper::AREA_COMPETENCY);
+        $config = $field->get('configdata');
+        $config['options'] = 'Renamed option' . substr($config['options'], strlen($before));
+        \core_customfield\api::save_field_configuration($field, (object) ['configdata' => $config]);
+
+        $this->assertSame('Renamed option', competency_metadata_cache::get_competency_metadata($id)['tag1']);
+        $this->assertFalse($course->get(7));
     }
 }

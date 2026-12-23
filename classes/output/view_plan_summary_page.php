@@ -30,6 +30,7 @@ use renderable;
 use templatable;
 use renderer_base;
 use core_competency\api;
+use core_competency\competency_framework;
 use core_competency\plan;
 use core_competency\user_competency;
 use local_dimensions\constants;
@@ -154,14 +155,55 @@ class view_plan_summary_page implements renderable, templatable {
      * spelling: the template prints it through a double stash.
      *
      * @param string $label The stored label.
-     * @param \core_competency\competency $competency The competency the label belongs to.
+     * @param \core\context $context The context of the competency the label belongs to.
      * @return string
      */
-    private static function plain_label(string $label, \core_competency\competency $competency): string {
+    private static function plain_label(string $label, \core\context $context): string {
         if ($label === '') {
             return '';
         }
-        return plaintext::format($label, $competency->get_context());
+        return plaintext::format($label, $context);
+    }
+
+    /**
+     * The context and the scale items of each competency, read once per framework and scale.
+     *
+     * core_competency\competency::get_context() and get_scale() read the framework and the scale again
+     * on every call, which on a long plan is most of the page's statements.
+     *
+     * @param \core_competency\competency[] $competencies The plan's competencies.
+     * @return array Competency id => ['context' => \core\context, 'scale' => array of scale items].
+     */
+    private static function frameworks_and_scales(array $competencies): array {
+        global $DB;
+
+        if (!$competencies) {
+            return [];
+        }
+        $frameworkids = array_unique(array_map(fn($c) => (int) $c->get('competencyframeworkid'), $competencies));
+        [$insql, $params] = $DB->get_in_or_equal($frameworkids, SQL_PARAMS_NAMED);
+        $frameworks = competency_framework::get_records_select("id $insql", $params);
+
+        // A competency without a scale of its own uses its framework's.
+        $scaleids = [];
+        foreach ($competencies as $competency) {
+            $scaleids[(int) $competency->get('id')] = (int) ($competency->get('scaleid')
+                ?? $frameworks[$competency->get('competencyframeworkid')]->get('scaleid'));
+        }
+        $items = [];
+        foreach ($DB->get_records_list('scale', 'id', array_unique($scaleids)) as $scale) {
+            $items[(int) $scale->id] = (new \grade_scale($scale, false))->load_items();
+        }
+
+        $resolved = [];
+        foreach ($competencies as $competency) {
+            $id = (int) $competency->get('id');
+            $resolved[$id] = [
+                'context' => $frameworks[$competency->get('competencyframeworkid')]->get_context(),
+                'scale' => $items[$scaleids[$id]] ?? [],
+            ];
+        }
+        return $resolved;
     }
 
     /**
@@ -407,8 +449,17 @@ class view_plan_summary_page implements renderable, templatable {
            show, as tool_lp's plan page does: an empty list would read as a plan with nothing in it. */
         $pclist = api::list_plan_competencies($this->plan->get('id'));
 
+        // Everything a row reads beside its rating comes from one read for the whole plan.
+        $listed = array_map(fn($pc) => $pc->competency, $pclist);
+        $listedids = array_map(fn($competency) => (int) $competency->get('id'), $listed);
+        $resolved = self::frameworks_and_scales($listed);
+        $metadata = $data['subline_is_text'] ? \local_dimensions\competency_metadata_cache::get_many($listedids) : [];
+        $chipvalues = \local_dimensions\chip_filters::get_competencies_values($listedids, $filtershortnames);
+
         foreach ($pclist as $pc) {
             $comp = $pc->competency;
+            $compid = (int) $comp->get('id');
+            $context = $resolved[$compid]['context'];
             $usercomp = $pc->$ucproperty;
 
             // Proficiency drives the row's completed state and its badge.
@@ -419,13 +470,9 @@ class view_plan_summary_page implements renderable, templatable {
             $hasrating = !empty($grade);
             $ratingtext = get_string('not_evaluated', 'local_dimensions');
             if ($grade) {
-                // Get scale value.
-                $scale = $comp->get_scale();
-                if ($scale) {
-                    $scalevalues = $scale->load_items();
-                    if (isset($scalevalues[$grade - 1])) {
-                        $ratingtext = self::plain_label($scalevalues[$grade - 1], $comp);
-                    }
+                $scalevalues = $resolved[$compid]['scale'];
+                if (isset($scalevalues[$grade - 1])) {
+                    $ratingtext = self::plain_label($scalevalues[$grade - 1], $context);
                 }
             }
 
@@ -438,13 +485,11 @@ class view_plan_summary_page implements renderable, templatable {
                     $sublinetext = $hasrating ? $ratingtext : '';
                     break;
                 case constants::SUBLINE_TAG1:
-                    // Tag1/tag2 are select custom fields: resolve the chosen option label.
-                    $label = \local_dimensions\helper::read_competency_select_label($comp->get('id'), constants::CFIELD_TAG1);
-                    $sublinetext = self::plain_label($label, $comp);
+                    // Tag1/tag2 are select custom fields: the metadata carries the chosen option's stored label.
+                    $sublinetext = self::plain_label((string) $metadata[$compid]['tag1'], $context);
                     break;
                 case constants::SUBLINE_TAG2:
-                    $label = \local_dimensions\helper::read_competency_select_label($comp->get('id'), constants::CFIELD_TAG2);
-                    $sublinetext = self::plain_label($label, $comp);
+                    $sublinetext = self::plain_label((string) $metadata[$compid]['tag2'], $context);
                     break;
                 case constants::SUBLINE_NONE:
                 case constants::SUBLINE_STATUS:
@@ -454,23 +499,18 @@ class view_plan_summary_page implements renderable, templatable {
                     break;
             }
 
-            // Read configured chip-filter values for this competency.
-            $filtervalues = !empty($filtershortnames)
-                ? \local_dimensions\chip_filters::get_competency_values($comp->get('id'), $filtershortnames)
-                : [];
-
             $data['competencies'][] = [
                 'id' => $comp->get('id'),
                 // The plan's own order, stamped before any sort so the client can restore it.
                 'planorder' => count($data['competencies']),
                 // Plain: the template's double stash escapes it, and the name sort compares it.
-                'shortname' => plaintext::format($comp->get('shortname'), $comp->get_context()),
+                'shortname' => plaintext::format($comp->get('shortname'), $context),
                 'isproficient' => $isproficient,
                 'rating' => $ratingtext,
                 'hasrating' => $hasrating,
                 'sublinetext' => $sublinetext,
                 'hassublinetext' => ($sublinetext !== ''),
-                'filtervaluesjson' => json_encode((object) $filtervalues),
+                'filtervaluesjson' => json_encode((object) ($chipvalues[$compid] ?? [])),
             ];
         }
 

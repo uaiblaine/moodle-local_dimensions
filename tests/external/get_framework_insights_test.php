@@ -402,6 +402,78 @@ final class get_framework_insights_test extends \advanced_testcase {
     }
 
     /**
+     * A plan holding a competency in more than one way is counted once, and every count is the number of
+     * plans core's own list finds; a manager is told only whether there is one.
+     *
+     * @return void
+     */
+    public function test_a_plan_is_counted_once_however_it_holds_the_competency(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $category = $dg->create_category();
+        $context = context_coursecat::instance((int) $category->id);
+        $fwid = (int) $ccg->create_framework(['contextid' => $context->id])->get('id');
+        $ids = [];
+        for ($i = 0; $i < 5; $i++) {
+            $ids[$i] = (int) $ccg->create_competency(['competencyframeworkid' => $fwid])->get('id');
+        }
+        $first = (int) $ccg->create_template()->get('id');
+        $second = (int) $ccg->create_template()->get('id');
+        foreach ([[$first, 0], [$first, 1], [$second, 0]] as [$templateid, $i]) {
+            $ccg->create_template_competency(['templateid' => $templateid, 'competencyid' => $ids[$i]]);
+        }
+
+        $complete = \core_competency\plan::STATUS_COMPLETE;
+        $users = [$dg->create_user(), $dg->create_user()];
+        foreach ($users as $user) {
+            $ccg->create_plan(['userid' => $user->id, 'templateid' => $first]);
+        }
+        $userid = $users[0]->id;
+        // A template's plan that also has the competency as its own, and a competency only of its own.
+        $both = (int) $ccg->create_plan(['userid' => $userid])->get('id');
+        $ccg->create_plan_competency(['planid' => $both, 'competencyid' => $ids[0]]);
+        $ccg->create_plan_competency(['planid' => $both, 'competencyid' => $ids[2]]);
+        $DB->set_field('competency_plan', 'templateid', $second, ['id' => $both]);
+        // Completed plans: archived beside the template's link, beside the plan's own, and alone.
+        $archived = (int) $ccg->create_plan(['userid' => $userid, 'templateid' => $second, 'status' => $complete])->get('id');
+        $own = (int) $ccg->create_plan(['userid' => $userid])->get('id');
+        $ccg->create_plan_competency(['planid' => $own, 'competencyid' => $ids[2]]);
+        $DB->set_field('competency_plan', 'status', $complete, ['id' => $own]);
+        foreach ([[$archived, 0], [$archived, 3], [$own, 2]] as [$planid, $i]) {
+            $ccg->create_user_competency_plan(['userid' => $userid, 'planid' => $planid, 'competencyid' => $ids[$i]]);
+        }
+
+        $plans = static fn(array $data): array => array_map(
+            static fn(int $id): int => self::by_competency($data['usage'])[$id]['plans'] ?? 0,
+            $ids
+        );
+        $expected = [];
+        foreach ($ids as $i => $id) {
+            $expected[$i] = 0;
+            foreach ($users as $user) {
+                $expected[$i] += count(\core_competency\plan::get_by_user_and_competency($user->id, $id));
+            }
+        }
+        $this->assertSame([4, 2, 2, 1, 0], $expected, 'What core lists');
+        // The same link twice, which core's table admits.
+        $link = $DB->get_record('competency_templatecomp', ['templateid' => $first, 'competencyid' => $ids[0]]);
+        unset($link->id);
+        $DB->insert_record('competency_templatecomp', $link);
+        $this->assertSame($expected, $plans($this->data($fwid)));
+
+        $manager = $dg->create_user();
+        $roleid = $dg->create_role();
+        assign_capability('moodle/competency:competencymanage', CAP_ALLOW, $roleid, $context->id);
+        role_assign($roleid, (int) $manager->id, $context->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($manager);
+        $this->assertSame([1, 1, 1, 1, 0], $plans($this->data($fwid)));
+    }
+
+    /**
      * An activity being deleted is not counted, as core's own lists leave it out; the live one is
      * the control.
      *
