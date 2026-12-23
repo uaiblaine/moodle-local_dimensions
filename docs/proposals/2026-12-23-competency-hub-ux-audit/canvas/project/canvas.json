@@ -1,0 +1,208 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T16:20:00Z"
+ },
+ "title": "Hub de Competências: auditoria de UX e mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1 · Ambas, com uma competência selecionada"
+  },
+  "Gestos.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1170,
+   "title": "2 · O nó: pairar, clicar, duplo clique"
+  },
+  "Arrastar.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1380,
+   "title": "3 · Árvore: arrastar e soltar"
+  },
+  "Painel.dc.html": {
+   "x": 0,
+   "y": 1540,
+   "w": 1640,
+   "h": 840,
+   "title": "4 · Painel: lista curta, largo, recolhido e estrutura"
+  },
+  "Selecao.dc.html": {
+   "x": 1720,
+   "y": 1540,
+   "w": 1440,
+   "h": 900,
+   "title": "5 · Seleção múltipla"
+  },
+  "Lentes.dc.html": {
+   "x": 3240,
+   "y": 1540,
+   "w": 1440,
+   "h": 900,
+   "title": "6 · Lente de uso, com o menu aberto"
+  },
+  "Verificador.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 1440,
+   "h": 900,
+   "title": "7 · Verificador: a lista leva ao nó, o nó resolve"
+  },
+  "Estados.dc.html": {
+   "x": 1520,
+   "y": 2600,
+   "w": 1440,
+   "h": 1330,
+   "title": "8 · Vazio, carregando, sem resultado e falha"
+  },
+  "Leitor.dc.html": {
+   "x": 3040,
+   "y": 2600,
+   "w": 1440,
+   "h": 900,
+   "title": "9 · Leitor, sem permissão de gerir"
+  },
+  "Grande.dc.html": {
+   "x": 0,
+   "y": 4090,
+   "w": 1440,
+   "h": 900,
+   "title": "10 · Estrutura grande: 2.008 competências"
+  },
+  "Estreito.dc.html": {
+   "x": 1520,
+   "y": 4090,
+   "w": 1760,
+   "h": 960,
+   "title": "11 · Largura estreita (390 px)"
+  },
+  "Escuro.dc.html": {
+   "x": 3360,
+   "y": 4090,
+   "w": 1440,
+   "h": 900,
+   "title": "12 · Modo escuro"
+  },
+  "Menus.dc.html": {
+   "x": 0,
+   "y": 5210,
+   "w": 1440,
+   "h": 440,
+   "title": "13 · Menus, paleta e ícone da lente"
+  },
+  "Janela.dc.html": {
+   "x": 1520,
+   "y": 5210,
+   "w": 1440,
+   "h": 900,
+   "title": "14 · Mais de 5: a lista abre em janela"
+  },
+  "Ligar.dc.html": {
+   "x": 3040,
+   "y": 5210,
+   "w": 1440,
+   "h": 1330,
+   "title": "15 · Relacionar: de um cartão a outro"
+  },
+  "Arranjos.dc.html": {
+   "x": 0,
+   "y": 6700,
+   "w": 1440,
+   "h": 1200,
+   "title": "16 · Arranjos do mapa"
+  },
+  "Regras.dc.html": {
+   "x": 1520,
+   "y": 6700,
+   "w": 1440,
+   "h": 900,
+   "title": "17 · Lente Regras: simular o que se conclui"
+  },
+  "Aparencia.dc.html": {
+   "x": 3040,
+   "y": 6700,
+   "w": 1440,
+   "h": 1340,
+   "title": "18 · Aparência: os cinco campos e o contraste"
+  },
+  "Editar.dc.html": {
+   "x": 0,
+   "y": 8200,
+   "w": 1440,
+   "h": 1400,
+   "title": "19 · Editar: o formulário completo"
+  },
+  "Estruturas.dc.html": {
+   "x": 1520,
+   "y": 8200,
+   "w": 1720,
+   "h": 820,
+   "title": "20 · Estruturas: trocar, editar, ocultar"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Gestos.dc.html",
+  "Arrastar.dc.html",
+  "Painel.dc.html",
+  "Selecao.dc.html",
+  "Lentes.dc.html",
+  "Verificador.dc.html",
+  "Estados.dc.html",
+  "Leitor.dc.html",
+  "Grande.dc.html",
+  "Estreito.dc.html",
+  "Escuro.dc.html",
+  "Menus.dc.html",
+  "Janela.dc.html",
+  "Ligar.dc.html",
+  "Arranjos.dc.html",
+  "Regras.dc.html",
+  "Aparencia.dc.html",
+  "Editar.dc.html",
+  "Estruturas.dc.html"
+ ],
+ "notes": {
+  "p1": {
+   "kind": "link",
+   "x": -3200,
+   "y": 0,
+   "w": 2880,
+   "h": 1888,
+   "href": "https://claude.ai/artifact/MGkbYKq2UYF2oozGVEZGGv",
+   "call": {
+    "server": "Artifacts",
+    "tool": "render_artifact",
+    "input": {
+     "slug": "https://claude.ai/artifact/MGkbYKq2UYF2oozGVEZGGv"
+    }
+   }
+  },
+  "t0": {
+   "x": -3200,
+   "y": -300,
+   "text": "Protótipo: use aqui ou abra em outra aba",
+   "kind": "title1",
+   "maxW": 2880
+  },
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Hub de competências: como a área de trabalho deve ficar",
+   "kind": "title1",
+   "maxW": 4500
+  }
+ },
+ "designSystems": []
+}
