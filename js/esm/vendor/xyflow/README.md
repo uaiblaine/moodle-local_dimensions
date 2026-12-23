@@ -10,9 +10,9 @@ and its per-file build would treat the library as a plugin source.
 
 | Package | Version | Licence |
 |---|---|---|
-| @xyflow/react | 13.0.3 | MIT, (c) 2019-2025 webkid GmbH |
-| @xyflow/system | 1.0.1 | MIT, (c) 2019-2025 webkid GmbH |
-| zustand | 5.1.0 | MIT |
+| @xyflow/react | 13.1.0 | MIT, (c) 2019-2025 webkid GmbH |
+| @xyflow/system | 1.0.2 | MIT, (c) 2019-2025 webkid GmbH |
+| zustand | 5.1.1 | MIT |
 | react-compiler-runtime | 1.0.0 | MIT, (c) Meta |
 | classcat | 5.0.5 | MIT |
 | d3-zoom, d3-drag, d3-selection, d3-transition, d3-interpolate, d3-color, d3-dispatch, d3-ease, d3-timer | 3.x | ISC, (c) Mike Bostock |
@@ -64,7 +64,7 @@ declares besides the bundling itself.
 
 ```sh
 mkdir xyflow-build && cd xyflow-build
-npm init -y && npm install @xyflow/react@13.0.3 esbuild@0.25.12
+npm init -y && npm install @xyflow/react@13.1.0 esbuild@0.25.12
 # entry.mjs: export {ReactFlow, ReactFlowProvider, ... the names above} from '@xyflow/react';
 # build.mjs:
 #   import * as esbuild from 'esbuild';
@@ -86,7 +86,7 @@ npm init -y && npm install @xyflow/react@13.0.3 esbuild@0.25.12
 #       format: 'esm', external: ['react', 'react/*', 'react-dom', 'react-dom/*'],
 #       plugins: [reactRequireBridge, leftoverMarker], minify: true, legalComments: 'none',
 #       define: {'process.env.NODE_ENV': '"production"'},
-#       banner: {js: '/*! @xyflow/react 13.0.3 (MIT, (c) 2019-2025 webkid GmbH), bundled with ... */'}});
+#       banner: {js: '/*! @xyflow/react 13.1.0 (MIT, (c) 2019-2025 webkid GmbH), bundled with ... */'}});
 node build.mjs
 rg -c 'typeof require|[^a-zA-Z_$.]require\(' out/xyflow.js   # must print nothing
 rg -c 'TO[D]O' out/xyflow.js                                # must print nothing
