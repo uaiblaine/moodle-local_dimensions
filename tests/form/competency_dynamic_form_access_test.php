@@ -158,4 +158,36 @@ final class competency_dynamic_form_access_test extends \advanced_testcase {
             $this->assertArrayNotHasKey($plain, $rules, $case);
         }
     }
+
+    /**
+     * The parent list draws the tree: each competency under its own parent, siblings in their order, and the
+     * competency being edited left out with everything under it.
+     *
+     * @return void
+     */
+    public function test_the_parents_are_listed_as_a_tree(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $fwid = (int) $lpg->create_framework()->get('id');
+        $ids = [];
+        foreach (['A' => 0, 'B' => 0, 'B1' => 'B', 'A1' => 'A', 'A1x' => 'A1', 'A2' => 'A'] as $name => $parent) {
+            $ids[$name] = (int) $lpg->create_competency([
+                'competencyframeworkid' => $fwid,
+                'shortname' => $name,
+                'parentid' => $parent ? $ids[$parent] : 0,
+            ])->get('id');
+        }
+        $listed = function (array $data): array {
+            $form = $this->open_form($data);
+            $select = (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form)->getElement('parentid');
+            return array_slice(array_map(static fn(array $option): string => $option['text'], $select->_options), 1);
+        };
+
+        $this->assertSame(
+            ['A', '— A1', '— — A1x', '— A2', 'B', '— B1'],
+            $listed(['id' => 0, 'competencyframeworkid' => $fwid])
+        );
+        $this->assertSame(['A', '— A2', 'B', '— B1'], $listed(['id' => $ids['A1'], 'competencyframeworkid' => $fwid]));
+    }
 }

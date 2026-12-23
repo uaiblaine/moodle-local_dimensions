@@ -86,7 +86,8 @@ class framework_csv_importer {
      * Import the framework and its competency tree.
      *
      * @return array{frameworkid: int, competencycount: int}
-     * @throws \moodle_exception When the CSV carries no framework row, or needs a site scale the user may not create.
+     * @throws \moodle_exception When the CSV carries no framework row or a competency under a parent it does not
+     *     have, or needs a site scale the user may not create.
      */
     public function import(): array {
         global $DB;
@@ -97,6 +98,11 @@ class framework_csv_importer {
         $fw = $this->parsed['framework'] ?? null;
         if (!$fw) {
             throw new \moodle_exception('central_frameworks_import_noframeworkrow', 'local_dimensions');
+        }
+
+        $orphans = self::orphans($this->parsed['competencies']);
+        if ($orphans) {
+            throw new \moodle_exception('central_frameworks_import_orphans', 'local_dimensions', '', implode(', ', $orphans));
         }
 
         \core_php_time_limit::raise();
@@ -119,7 +125,38 @@ class framework_csv_importer {
         }
         $transaction->allow_commit();
 
+        // After the commit: a page rendered in between would store the old values again, and the compiled SCSS never expires.
+        foreach ($this->idnumbermap as $competency) {
+            $competencyid = (int) $competency->get('id');
+            competency_metadata_cache::invalidate_competency($competencyid);
+            scss_manager::invalidate_cache($competencyid, 'competency');
+        }
+
         return ['frameworkid' => (int) $framework->get('id'), 'competencycount' => $this->competencycount];
+    }
+
+    /**
+     * The ID numbers of the parsed competencies no chain of parents links to the structure.
+     *
+     * Either a parent's ID number matches no row, or the rows name each other in a circle. add_children()
+     * never reaches them, so the import would drop them, and everything under them, without a word.
+     *
+     * @param array $competencies The competencies of framework_csv_serializer::parse(), keyed by ID number.
+     * @return array ID numbers.
+     */
+    public static function orphans(array $competencies): array {
+        $children = [];
+        foreach ($competencies as $competency) {
+            $children[(string) $competency->parentidnumber][] = (string) $competency->idnumber;
+        }
+        $reached = [];
+        $pending = $children[''] ?? [];
+        while ($pending) {
+            $idnumber = array_pop($pending);
+            $reached[$idnumber] = true;
+            array_push($pending, ...($children[$idnumber] ?? []));
+        }
+        return array_map(strval(...), array_keys(array_diff_key($competencies, $reached)));
     }
 
     /**
@@ -251,7 +288,6 @@ class framework_csv_importer {
         $record->description = $fw->description;
         // Preserve the parsed format (0 = FORMAT_MOODLE is valid); ?: would flip it to HTML.
         $record->descriptionformat = (int) $fw->descriptionformat;
-        $record->visible = 1;
         if ($fw->taxonomies !== '') {
             $record->taxonomies = $fw->taxonomies;
         }
@@ -268,6 +304,8 @@ class framework_csv_importer {
             api::update_framework($record);
             return competency_framework::get_record(['id' => $existing->get('id')]);
         }
+        // Only a new structure is made visible: an update leaves it hidden when its managers hid it.
+        $record->visible = 1;
         $record->contextid = $this->context->id;
         return api::create_framework($record);
     }
@@ -306,7 +344,8 @@ class framework_csv_importer {
         $comp->competencyframeworkid = (int) $framework->get('id');
         $comp->shortname = $record->shortname;
         $comp->idnumber = $record->idnumber;
-        if ($record->description !== '') {
+        if ($record->description !== '' || $existing) {
+            // An update takes an emptied cell as it is: the file is the structure as somebody left it.
             $comp->description = $record->description;
             $comp->descriptionformat = $record->descriptionformat;
         }
@@ -359,15 +398,12 @@ class framework_csv_importer {
         }
         $formdata = (object) (['id' => $competencyid] + helper::customfields_to_formdata($record->cf));
         competency_handler::create()->instance_form_save($formdata, $isnew);
-        competency_metadata_cache::invalidate_competency($competencyid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            scss_manager::invalidate_cache($competencyid, 'competency');
-        }
     }
 
     /**
      * Apply the completion rule attached to a competency (and its children), remapping the
-     * config's embedded competency ids through the exportid map.
+     * config's embedded competency ids through the exportid map. In an update, a row with no rule
+     * takes away the one the competency has.
      *
      * @param \stdClass $record The parsed competency record.
      */
@@ -386,6 +422,12 @@ class framework_csv_importer {
                 $comp->set('ruleoutcome', (int) $record->ruleoutcome);
                 $comp->update();
             }
+        } else if (!empty($record->createdcomp) && $record->createdcomp->get('ruletype') !== null) {
+            $comp = $record->createdcomp;
+            $comp->set('ruletype', null);
+            $comp->set('ruleconfig', null);
+            $comp->set('ruleoutcome', competency::OUTCOME_NONE);
+            $comp->update();
         }
         foreach ($record->children as $child) {
             $this->set_rules($child);

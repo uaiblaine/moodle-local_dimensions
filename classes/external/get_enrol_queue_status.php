@@ -103,16 +103,9 @@ class get_enrol_queue_status extends external_api {
             }
         }
         $pendingids = [];
-        foreach (\core\task\manager::get_adhoc_tasks(process_enrol_method::class) as $task) {
-            $data = $task->get_custom_data();
-            if (empty($data->courseid) || empty($data->method) || empty($data->cohortid)) {
-                continue;
-            }
-            $courseid = (int) $data->courseid;
-            if ((string) $data->method !== $params['method'] || (int) $data->cohortid !== $params['cohortid']) {
-                continue;
-            }
-            if (isset($linked[$courseid]) && !isset($pendingids[$courseid])) {
+        $pending = process_enrol_method::pending_map();
+        foreach (array_keys($linked) as $courseid) {
+            if (isset($pending[process_enrol_method::key($courseid, $params['method'], $params['cohortid'])])) {
                 $pendingids[$courseid] = true;
             }
         }

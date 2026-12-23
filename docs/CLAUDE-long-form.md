@@ -237,8 +237,8 @@ classes/
   observer.php               core_competency event observers (cache + cleanup)
   calculator.php             Real-time course/section progress
   constants.php              CFIELD_* shortnames + shared constants
-  *_cache.php                MUC loader wrappers (template/competency metadata,
-                             template_course, plan_trail)
+  *_cache.php                MUC loader wrappers (template/competency metadata, plan_trail);
+                             template_course_cache keeps its name and stores nothing
   scss_manager.php           Per-template/competency SCSS compile + cache
   picture_manager.php        Card image handling (builtin vs customfield_picture)
   chip_filters.php           Custom-field-driven chip filter model

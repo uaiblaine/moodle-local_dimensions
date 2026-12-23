@@ -84,7 +84,8 @@ class search_assignable_users extends external_api {
      * @param string $query Search text.
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
-     * @return array Keys: items (list of {id, fullname, identity}), total (int).
+     * @return array Keys: items (list of {id, fullname, identity}), total (int, one above the last row of the
+     *     page when more users match, not how many do).
      */
     public static function execute(int $templateid, string $query = '', int $limitfrom = 0, int $limitnum = 25): array {
         global $CFG, $DB, $USER;
@@ -121,7 +122,8 @@ class search_assignable_users extends external_api {
         // Active users only, minus everyone who already has a plan created from this template.
         $where = 'u.deleted = 0 AND u.suspended = 0 AND u.confirmed = 1 AND u.id <> :guestid';
         $sqlparams = ['guestid' => (int) $CFG->siteguest, 'templateid' => (int) $template->get('id')];
-        $where .= ' AND u.id NOT IN (SELECT p.userid FROM {competency_plan} p WHERE p.templateid = :templateid)';
+        $where .= ' AND NOT EXISTS (
+                        SELECT 1 FROM {competency_plan} p WHERE p.templateid = :templateid AND p.userid = u.id)';
 
         // Only users the caller may create a plan for (planmanage in the user's context), as core's
         // tool_lp user search filters: templatemanage alone would expose the whole site directory,
@@ -148,13 +150,13 @@ class search_assignable_users extends external_api {
             $where .= ' AND (' . implode(' OR ', $likes) . ')';
         }
 
-        $total = (int) $DB->count_records_sql("SELECT COUNT(1) FROM {user} u WHERE $where", $sqlparams);
-
         $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
         $identityselects = '';
         foreach ($identityfields as $field) {
             $identityselects .= ', u.' . $field;
         }
+        /* One row more than the page says whether others follow, which is all the picker asks of the total: no index
+           helps a "contains" search, so counting every match would read the user table a second time. */
         $records = $DB->get_records_sql(
             "SELECT u.id, $namefields $identityselects
                FROM {user} u
@@ -162,11 +164,12 @@ class search_assignable_users extends external_api {
            ORDER BY u.lastname ASC, u.firstname ASC, u.id ASC",
             $sqlparams,
             $limitfrom,
-            $limitnum
+            $limitnum + 1
         );
+        $total = $limitfrom + count($records);
 
         $items = [];
-        foreach ($records as $record) {
+        foreach (array_slice($records, 0, $limitnum) as $record) {
             $identity = [];
             foreach ($identityfields as $field) {
                 $value = (string) ($record->$field ?? '');
@@ -196,7 +199,7 @@ class search_assignable_users extends external_api {
                 'fullname' => new external_value(PARAM_RAW, 'User full name'),
                 'identity' => new external_value(PARAM_RAW, 'Identity fields shown next to the name (may be empty)'),
             ])),
-            'total' => new external_value(PARAM_INT, 'Total matches'),
+            'total' => new external_value(PARAM_INT, 'Matches up to the end of the page, one more when others follow'),
         ]);
     }
 }

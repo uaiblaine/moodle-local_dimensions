@@ -92,21 +92,19 @@ class search_linkable_courses extends external_api {
         \core_competency\api::require_enabled();
         require_capability('moodle/competency:competencyview', $frameworkcontext);
 
-        $manageable = helper::manageable_course_ids();
-        if ($manageable === []) {
+        $scope = helper::manageable_course_constraint('c.id', 'mc');
+        if ($scope === null) {
             return ['items' => [], 'total' => 0];
         }
 
-        // Build WHERE: visible, not the site course, not already linked, optionally restricted to manageable ids.
+        // Build WHERE: visible, not the site course, not already linked, restricted to the manageable courses.
         $where = 'c.id <> :siteid AND c.visible = 1';
         $sqlparams = ['siteid' => SITEID, 'competencyid' => $competencyid];
-        $where .= ' AND c.id NOT IN (SELECT cc.courseid FROM {competency_coursecomp} cc WHERE cc.competencyid = :competencyid)';
+        $where .= ' AND NOT EXISTS (
+                        SELECT 1 FROM {competency_coursecomp} cc WHERE cc.competencyid = :competencyid AND cc.courseid = c.id)';
 
-        if ($manageable !== null) {
-            [$insql, $inparams] = $DB->get_in_or_equal($manageable, SQL_PARAMS_NAMED, 'mc');
-            $where .= " AND c.id $insql";
-            $sqlparams += $inparams;
-        }
+        $where .= $scope[0];
+        $sqlparams += $scope[1];
         if ($query !== '') {
             $like = helper::sql_like_ai('c.fullname', ':q1')
                 . ' OR ' . helper::sql_like_ai('c.shortname', ':q2')
@@ -121,7 +119,7 @@ class search_linkable_courses extends external_api {
         $total = (int) $DB->count_records_sql("SELECT COUNT(1) FROM {course} c WHERE $where", $sqlparams);
 
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, c.shortname FROM {course} c WHERE $where ORDER BY c.fullname ASC",
+            "SELECT c.id, c.fullname, c.shortname FROM {course} c WHERE $where ORDER BY c.fullname ASC, c.id ASC",
             $sqlparams,
             $limitfrom,
             $limitnum

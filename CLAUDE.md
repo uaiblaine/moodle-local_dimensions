@@ -174,8 +174,20 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   adding a callback needs a `version.php` bump.
 - **A completed plan reads `{competency_usercompplan}`** (the archive) scoped to the plan, under
   a separate cache key (`_c`); `invalidate_plan()` and `invalidate_user()` delete both.
+- **Unlisted courses on the learner pages** (owner, 2026-12-23): a course `local_unlistedcourses` keeps out of
+  listings is still named on the plan page and the tracker when a competency links it. That plugin is a listing rule,
+  not a permission; `helper::readable_competency_courses()` asks core alone, and `optional_unlistedcourses_test` fails
+  on a third file that names the plugin.
+- **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
+  `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
+- **A list reads per page, not per row**: a renderable or service that loops rows takes its lookups from a batch
+  (`chip_filters::get_competencies_values()`, `plan_trail_cache::get_many()`, `competency_metadata_cache::get_many()`,
+  `picture_manager::get_image_urls()`, `helper::preload_contexts()`); `competency::get_context()` and `get_scale()`
+  read the database on every call. Pinned by tests that compare `perf_get_reads()` of a small and a larger set.
+- **"Proficient" in the two report sources that inherit core's usercompetency entity** stays as core has it.
 - **Caches**: a new query over cached metadata gets its invalidation in `observer.php`, not a
-  TTL. Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
+  TTL (a definition change of a custom field included: the caches keep option labels). What core's own services
+  change without an event is not cached (`template_course_cache` stores nothing). Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
   happens in another user's request); a new definition needs a `cachedef_<name>` string whose
   words match its mode and a `version.php` bump.
 - **Audit events** need no registration; `objecttable` over a core table requires `objectid`

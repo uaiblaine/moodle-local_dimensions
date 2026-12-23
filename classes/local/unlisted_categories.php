@@ -24,6 +24,8 @@
 
 namespace local_dimensions\local;
 
+use local_dimensions\helper;
+
 /**
  * The guarded way to local_unlistedcourses' category rule, for the hub's category surfaces.
  *
@@ -88,6 +90,8 @@ class unlisted_categories {
      * @return array The same array, keys kept, minus the objects in a withheld category.
      */
     public static function filter_by_context(array $items): array {
+        // The callers of a whole list ask each item's context again right after.
+        helper::preload_contexts(array_map(static fn($item): int => (int) $item->get('contextid'), $items));
         $categoryids = [];
         foreach ($items as $item) {
             $context = $item->get_context();

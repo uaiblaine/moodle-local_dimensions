@@ -69,7 +69,7 @@ class competency_metadata_cache {
         }
 
         self::debug('cache miss for competency ' . $competencyid);
-        $payload = self::fetch_competency_metadata($competencyid);
+        $payload = self::fetch_many([$competencyid])[$competencyid];
         $cache->set($competencyid, $payload);
         return $payload;
     }
@@ -136,55 +136,7 @@ class competency_metadata_cache {
     }
 
     /**
-     * Build metadata payload for a single competency from database/custom fields.
-     *
-     * @param int $competencyid Competency ID.
-     * @return array<string, mixed>
-     */
-    private static function fetch_competency_metadata(int $competencyid): array {
-        global $DB;
-
-        $payload = self::empty_payload();
-
-        $timemodified = $DB->get_field('competency', 'timemodified', ['id' => $competencyid]);
-        $payload['timemodified'] = $timemodified ? (int)$timemodified : 0;
-
-        $shortnames = self::get_shortnames();
-
-        [$insql, $inparams] = $DB->get_in_or_equal($shortnames, SQL_PARAMS_NAMED);
-        $params = [
-            'instanceid' => $competencyid,
-            'component' => 'local_dimensions',
-            'area' => 'competency',
-        ] + $inparams;
-
-        // Direct query on core's customfield tables: one round trip for every field's value,
-        // intvalue and configdata. Revisit it if core changes that schema again (5.1 added
-        // component, area and itemid to customfield_data).
-        $sql = "SELECT f.shortname,
-                       f.configdata,
-                       d.id AS dataid,
-                       d.contextid,
-                       d.value,
-                       d.intvalue
-                  FROM {customfield_field} f
-                  JOIN {customfield_category} c ON c.id = f.categoryid
-             LEFT JOIN {customfield_data} d ON d.fieldid = f.id AND d.instanceid = :instanceid
-                 WHERE c.component = :component
-                   AND c.area = :area
-                   AND f.shortname $insql";
-
-        $records = $DB->get_records_sql($sql, $params);
-        $byshortname = [];
-        foreach ($records as $record) {
-            $byshortname[$record->shortname] = $record;
-        }
-
-        return self::build_payload_from_records($competencyid, $byshortname, $payload);
-    }
-
-    /**
-     * Fetch metadata for multiple competencies in a single bulk query.
+     * Fetch metadata for several competencies, in a number of statements that does not grow with them.
      *
      * @param int[] $competencyids Competency IDs.
      * @return array<int, array<string, mixed>> Keyed by competency ID.
@@ -207,7 +159,8 @@ class competency_metadata_cache {
         [$instsql, $instparams] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED, 'inst');
 
         // Direct query on core's customfield tables: one round trip for all fields of all the
-        // requested competencies. See fetch_competency_metadata() about the schema.
+        // requested competencies. Revisit it if core changes that schema again (5.1 added
+        // component, area and itemid to customfield_data).
         $sql = "SELECT d.id AS dataid,
                        d.instanceid,
                        f.shortname,
@@ -236,41 +189,30 @@ class competency_metadata_cache {
             $grouped[(int)$record->instanceid][$record->shortname] = $record;
         }
 
-        // Build payload for each competency.
+        // Built-in card images first, then customfield_picture's for the competencies without one.
+        $images = picture_manager::is_builtin_mode()
+            ? picture_manager::get_image_urls('competency', $competencyids, 'cardimage')
+            : [];
+        $images += picture_manager::get_external_image_urls(
+            array_filter(array_map(
+                static fn(array $byshortname): ?\stdClass => $byshortname[constants::CFIELD_CUSTOMCARD] ?? null,
+                array_diff_key($grouped, $images)
+            ))
+        );
+
         foreach ($competencyids as $id) {
-            $payload = self::empty_payload();
-            $payload['timemodified'] = isset($timerecords[$id]) ? (int)$timerecords[$id]->timemodified : 0;
             $byshortname = $grouped[$id] ?? [];
-            $results[$id] = self::build_payload_from_records($id, $byshortname, $payload);
+            $results[$id] = [
+                'tag1' => self::get_select_value($byshortname, constants::CFIELD_TAG1),
+                'tag2' => self::get_select_value($byshortname, constants::CFIELD_TAG2),
+                'bgcolor' => self::get_color_value($byshortname, constants::CFIELD_CUSTOMBGCOLOR),
+                'textcolor' => self::get_color_value($byshortname, constants::CFIELD_CUSTOMTEXTCOLOR),
+                'cardimageurl' => $images[$id] ?? null,
+                'timemodified' => isset($timerecords[$id]) ? (int)$timerecords[$id]->timemodified : 0,
+            ];
         }
 
         return $results;
-    }
-
-    /**
-     * Build the payload array from custom field records.
-     *
-     * @param int $competencyid Competency ID.
-     * @param array $byshortname Records keyed by shortname.
-     * @param array $payload Base payload to populate.
-     * @return array<string, mixed>
-     */
-    private static function build_payload_from_records(int $competencyid, array $byshortname, array $payload): array {
-        $payload['tag1'] = self::get_select_value($byshortname, constants::CFIELD_TAG1);
-        $payload['tag2'] = self::get_select_value($byshortname, constants::CFIELD_TAG2);
-        $payload['bgcolor'] = self::get_color_value($byshortname, constants::CFIELD_CUSTOMBGCOLOR);
-        $payload['textcolor'] = self::get_color_value($byshortname, constants::CFIELD_CUSTOMTEXTCOLOR);
-
-        // Built-in mode first, then legacy external customfield_picture fallback.
-        if (picture_manager::is_builtin_mode()) {
-            $payload['cardimageurl'] = picture_manager::get_image_url('competency', $competencyid, 'cardimage');
-        }
-
-        if (empty($payload['cardimageurl'])) {
-            $payload['cardimageurl'] = self::get_external_card_image_url($byshortname, constants::CFIELD_CUSTOMCARD);
-        }
-
-        return $payload;
     }
 
     /**
@@ -356,48 +298,6 @@ class competency_metadata_cache {
         }
 
         return $value;
-    }
-
-    /**
-     * Get card image URL from legacy customfield_picture storage.
-     *
-     * @param array $records Records keyed by shortname.
-     * @param string $shortname Field shortname.
-     * @return string|null
-     */
-    private static function get_external_card_image_url(array $records, string $shortname): ?string {
-        if (empty($records[$shortname])) {
-            return null;
-        }
-
-        $record = $records[$shortname];
-        if (empty($record->dataid) || empty($record->contextid)) {
-            return null;
-        }
-
-        $fs = get_file_storage();
-        $files = $fs->get_area_files(
-            (int)$record->contextid,
-            'customfield_picture',
-            'file',
-            (int)$record->dataid,
-            '',
-            false
-        );
-
-        if (empty($files)) {
-            return null;
-        }
-
-        $file = reset($files);
-        return \moodle_url::make_pluginfile_url(
-            $file->get_contextid(),
-            $file->get_component(),
-            $file->get_filearea(),
-            $file->get_itemid(),
-            $file->get_filepath(),
-            $file->get_filename()
-        )->out();
     }
 
     /**

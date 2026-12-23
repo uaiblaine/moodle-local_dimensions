@@ -114,8 +114,7 @@ class observer {
     /**
      * Observer for learning plan template deleted event.
      *
-     * Removes associated custom field data and built-in images, and invalidates caches (including the
-     * cached list of valid course IDs for the template).
+     * Removes associated custom field data and built-in images, and invalidates caches.
      *
      * @param \core\event\base $event
      */
@@ -136,7 +135,7 @@ class observer {
         self::delete_customfield_data($instanceid, helper::AREA_LP);
         picture_manager::delete_instance_files(helper::AREA_LP, $instanceid);
 
-        self::invalidate_template_caches($instanceid, true);
+        self::invalidate_template_caches($instanceid);
     }
 
     /**
@@ -258,28 +257,36 @@ class observer {
             return;
         }
         competency_metadata_cache::invalidate_competency($competencyid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            scss_manager::invalidate_cache($competencyid, 'competency');
-        }
+        scss_manager::invalidate_cache($competencyid, 'competency');
     }
 
     /**
      * Invalidate template-scoped caches.
      *
-     * @param int  $templateid
-     * @param bool $includecourses Also invalidate the template_courses cache (delete only).
+     * @param int $templateid
      */
-    protected static function invalidate_template_caches(int $templateid, bool $includecourses = false): void {
+    protected static function invalidate_template_caches(int $templateid): void {
         if ($templateid <= 0) {
             return;
         }
         template_metadata_cache::invalidate_template($templateid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            scss_manager::invalidate_cache($templateid, 'lp');
-        }
-        if ($includecourses) {
-            template_course_cache::invalidate_template($templateid);
-        }
+        scss_manager::invalidate_cache($templateid, 'lp');
+    }
+
+    /**
+     * Observer for the changes of a custom field's own definition, whichever area it belongs to.
+     *
+     * The three caches keep the label of the chosen option, which the field holds and not the instance, so
+     * renaming or reordering the options changes what every instance says. Fields are edited rarely: the
+     * caches are purged whole.
+     *
+     * @param \core\event\base $event One of core_customfield's field_created, field_updated, field_deleted or
+     *     category_deleted.
+     */
+    public static function customfield_changed(\core\event\base $event): void {
+        template_metadata_cache::purge_all();
+        competency_metadata_cache::purge_all();
+        \cache::make('local_dimensions', 'course_customfields')->purge();
     }
 
     /**

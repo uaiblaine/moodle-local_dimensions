@@ -675,11 +675,17 @@ class helper {
      * Updated-callback target for admin settings that toggle conditional fields.
      *
      * Set on `imagehandler` and `enablecustomscss` in settings.php, so the fields those settings
-     * make conditional are provisioned as soon as they change.
+     * make conditional are provisioned as soon as they change. What the caches derived under the old
+     * setting is dropped: the compiled SCSS has no lifetime of its own.
      */
     public static function ensure_custom_fields_on_setting_change(): void {
         self::ensure_custom_fields_exist(self::AREA_LP);
         self::ensure_custom_fields_exist(self::AREA_COMPETENCY);
+        \cache::make('local_dimensions', 'template_scss')->purge();
+        \cache::make('local_dimensions', 'competency_scss')->purge();
+        // Their card image is the one the image handler in force found.
+        template_metadata_cache::purge_all();
+        competency_metadata_cache::purge_all();
     }
 
     /**
@@ -2550,22 +2556,40 @@ class helper {
      * @return array<int, int> templateid => linked cohort count
      */
     public static function count_cohorts_by_template(array $templateids): array {
+        return self::count_rows_by('competency_templatecohort', 'templateid', $templateids);
+    }
+
+    /**
+     * Count the competencies of each template, as api::count_competencies_in_template() does for one.
+     *
+     * @param int[] $templateids Template IDs, of templates the caller has already found readable.
+     * @return array<int, int> templateid => number of competencies
+     */
+    public static function count_competencies_by_template(array $templateids): array {
+        return self::count_rows_by(\core_competency\template_competency::TABLE, 'templateid', $templateids);
+    }
+
+    /**
+     * Count a table's rows per value of one of its id columns, in one statement per thousand ids.
+     *
+     * @param string $table The table, named in code.
+     * @param string $column The id column, named in code.
+     * @param array $ids The ids to count for.
+     * @return array<int, int> id => number of rows; an id with none is absent.
+     */
+    private static function count_rows_by(string $table, string $column, array $ids): array {
         global $DB;
 
-        $templateids = array_values(array_unique(array_filter(array_map('intval', $templateids))));
-        if (empty($templateids)) {
-            return [];
-        }
-
         $counts = [];
-        foreach (array_chunk($templateids, 1000) as $chunk) {
-            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'tpl');
-            $sql = "SELECT templateid, COUNT(id) AS cnt
-                      FROM {competency_templatecohort}
-                     WHERE templateid $insql
-                  GROUP BY templateid";
-            foreach ($DB->get_records_sql($sql, $params) as $row) {
-                $counts[(int)$row->templateid] = (int)$row->cnt;
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'id');
+            $rows = $DB->get_records_sql_menu(
+                "SELECT $column, COUNT(1) FROM {" . $table . "} WHERE $column $insql GROUP BY $column",
+                $params
+            );
+            foreach ($rows as $id => $count) {
+                $counts[(int) $id] = (int) $count;
             }
         }
         return $counts;
@@ -3003,46 +3027,32 @@ class helper {
             $haschildren[(int) $pid] = true;
         }
 
-        // Resolve the viewer's manageable-course scope once; both the course-link and
-        // activity-link counts reuse it (null = site admin / no restriction, [] = none).
-        $manageable = self::manageable_course_ids();
-
         // Batch: linked-course counts, scoped to the courses the viewer may manage.
         $counts = [];
-        if ($manageable !== []) {
+        $scope = self::manageable_course_constraint('cc.courseid', 'mgc');
+        if ($scope !== null) {
             [$csql, $cparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'cid');
-            $where = "competencyid $csql";
-            if ($manageable !== null) {
-                [$ccsql, $ccparams] = $DB->get_in_or_equal($manageable, SQL_PARAMS_NAMED, 'mgc');
-                $where .= " AND courseid $ccsql";
-                $cparams += $ccparams;
-            }
             $counts = $DB->get_records_sql_menu(
-                "SELECT competencyid, COUNT(1)
-                   FROM {competency_coursecomp}
-                  WHERE $where
-               GROUP BY competencyid",
-                $cparams
+                "SELECT cc.competencyid, COUNT(1)
+                   FROM {competency_coursecomp} cc
+                  WHERE cc.competencyid $csql $scope[0]
+               GROUP BY cc.competencyid",
+                $cparams + $scope[1]
             );
         }
 
         // Batch: linked-activity counts, scoped to the modules in courses the viewer may manage.
         $actcounts = [];
-        if ($manageable !== []) {
+        $scope = self::manageable_course_constraint('cm.course', 'mgm');
+        if ($scope !== null) {
             [$msql, $mparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'mid');
-            $where = "mc.competencyid $msql";
-            if ($manageable !== null) {
-                [$mcsql, $mcparams] = $DB->get_in_or_equal($manageable, SQL_PARAMS_NAMED, 'mgm');
-                $where .= " AND cm.course $mcsql";
-                $mparams += $mcparams;
-            }
             $actcounts = $DB->get_records_sql_menu(
                 "SELECT mc.competencyid, COUNT(1)
                    FROM {competency_modulecomp} mc
                    JOIN {course_modules} cm ON cm.id = mc.cmid
-                  WHERE $where
+                  WHERE mc.competencyid $msql $scope[0]
                GROUP BY mc.competencyid",
-                $mparams
+                $mparams + $scope[1]
             );
         }
 
@@ -3153,6 +3163,7 @@ class helper {
         }
         $rows->close();
 
+        self::preload_contexts(array_keys($bycontext));
         $categoryids = [];
         $manageable = [];
         foreach (array_keys($bycontext) as $contextid) {
@@ -3175,6 +3186,29 @@ class helper {
             }
         }
         return $counts;
+    }
+
+    /**
+     * Load several contexts in one statement, so that context::instance_by_id() then reads none of them.
+     *
+     * @param array $contextids Context ids.
+     * @return void
+     */
+    public static function preload_contexts(array $contextids): void {
+        global $DB;
+
+        $contextids = array_unique(array_filter(array_map('intval', $contextids)));
+        // A single one is read by whoever asks for it, usually from the context cache.
+        if (count($contextids) < 2) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($contextids, SQL_PARAMS_NAMED, 'ctx');
+        $fields = \context_helper::get_preload_record_columns_sql('ctx');
+        $rows = $DB->get_recordset_sql("SELECT $fields FROM {context} ctx WHERE ctx.id $insql", $params);
+        foreach ($rows as $row) {
+            \context_helper::preload_from_record($row);
+        }
+        $rows->close();
     }
 
     /**
@@ -3360,53 +3394,87 @@ class helper {
     }
 
     /**
-     * Ids of courses where the current user may manage course competencies.
+     * Build a SQL constraint restricting a course-id column to the courses where the current user manages
+     * course competencies.
      *
-     * Returns null when the user is a site admin (no restriction — every course is manageable),
-     * an empty array when the user manages none, or the list of manageable course ids otherwise.
+     * Where they hold the capability, and may enter the course as staff:
+     * {@see \local_dimensions\local\enrol_methods::may_enter()} says why the capability alone does not answer (core
+     * keeps the role of a suspended enrolment), and this is its rule as SQL, so keep the two in step. It is put
+     * in the statement itself: what is bound is the context paths the user's roles reach, never a list of
+     * courses, which for a manager with a role at the site is every course there is. Returns one of:
+     * - ['', []]                          no restriction (site admin): every row matches;
+     * - null                              the user holds it nowhere: the caller returns an empty result;
+     * - [" AND EXISTS (...)", $params]    restricted to the manageable courses.
      *
-     * @return array|null Manageable course ids, or null for "no restriction".
-     */
-    public static function manageable_course_ids(): ?array {
-        global $USER;
-        if (is_siteadmin()) {
-            return null;
-        }
-        $courses = get_user_capability_course(
-            'moodle/competency:coursecompetencymanage',
-            $USER->id,
-            true,
-            'shortname'
-        );
-        if ($courses === false) {
-            return [];
-        }
-        return array_map(static fn($course): int => (int) $course->id, $courses);
-    }
-
-    /**
-     * Build a SQL constraint restricting a course-id column to the courses the current user may manage.
-     *
-     * Wraps manageable_course_ids() into a reusable WHERE fragment. Returns one of:
-     * - ['', []]                            no restriction (site admin) — every row matches;
-     * - null                                the user manages no course — the caller returns an empty result;
-     * - [" AND <column> <insql>", $params]  restricted to the manageable course ids.
-     *
-     * @param string $column Fully-qualified course-id column (e.g. 'courseid' or 'cc.courseid').
+     * @param string $column Fully-qualified course-id column (e.g. 'cc.courseid').
      * @param string $prefix Unique named-parameter prefix to avoid collisions with the caller's params.
      * @return array|null [sql fragment, params], or null when the user manages no course.
      */
     public static function manageable_course_constraint(string $column, string $prefix): ?array {
-        global $DB;
-        $manageable = self::manageable_course_ids();
-        if ($manageable === null) {
+        global $USER;
+        if (is_siteadmin()) {
             return ['', []];
         }
-        if ($manageable === []) {
+        $now = time();
+        $params = [
+            $prefix . 'level' => CONTEXT_COURSE,
+            $prefix . 'user' => (int) $USER->id,
+            $prefix . 'active' => ENROL_USER_ACTIVE,
+            $prefix . 'enabled' => ENROL_INSTANCE_ENABLED,
+            $prefix . 'start' => $now,
+            $prefix . 'end' => $now,
+        ];
+        $manage = self::context_condition('moodle/competency:coursecompetencymanage', $prefix . 'm', $params);
+        if ($manage === null) {
             return null;
         }
-        [$insql, $params] = $DB->get_in_or_equal($manageable, SQL_PARAMS_NAMED, $prefix);
-        return [" AND $column $insql", $params];
+        $viewhidden = self::context_condition('moodle/course:viewhiddencourses', $prefix . 'h', $params) ?? '1 = 0';
+        $view = self::context_condition('moodle/course:view', $prefix . 'v', $params) ?? '1 = 0';
+        return [
+            " AND EXISTS (
+                    SELECT 1
+                      FROM {context} x
+                      JOIN {course} xc ON xc.id = x.instanceid
+                     WHERE x.contextlevel = :{$prefix}level
+                       AND x.instanceid = $column
+                       AND ($manage)
+                       AND (xc.visible = 1 OR ($viewhidden))
+                       AND (($view) OR EXISTS (
+                            SELECT 1
+                              FROM {enrol} xe
+                              JOIN {user_enrolments} xue ON xue.enrolid = xe.id
+                             WHERE xe.courseid = xc.id
+                               AND xe.status = :{$prefix}enabled
+                               AND xue.userid = :{$prefix}user
+                               AND xue.status = :{$prefix}active
+                               AND xue.timestart <= :{$prefix}start
+                               AND (xue.timeend = 0 OR xue.timeend > :{$prefix}end)
+                       )))",
+            $params,
+        ];
+    }
+
+    /**
+     * The condition on a context, under the alias x, for the current user to hold a capability there.
+     *
+     * The one core's get_user_capability_course() selects its courses with, with named placeholders.
+     *
+     * @param string $capability The capability.
+     * @param string $prefix Unique named-parameter prefix.
+     * @param array $params The statement's parameters; this condition's are added.
+     * @return string|null The condition, or null when the user holds the capability nowhere.
+     */
+    private static function context_condition(string $capability, string $prefix, array &$params): ?string {
+        global $USER;
+        [$condition, $paths] = \core\access\get_user_capability_course_helper::get_sql((int) $USER->id, $capability);
+        if (!$condition) {
+            return null;
+        }
+        $next = 0;
+        return preg_replace_callback('/\?/', static function () use ($prefix, $paths, &$next, &$params): string {
+            $params[$prefix . $next] = $paths[$next];
+            return ':' . $prefix . $next++;
+        }, $condition);
     }
 
     /**
@@ -3456,12 +3524,17 @@ class helper {
         $frameworks = unlisted_categories::filter_by_context(
             api::list_frameworks('shortname', 'ASC', 0, 0, $context, $includes, !$includehidden)
         );
+        $counts = self::count_rows_by(
+            competency::TABLE,
+            'competencyframeworkid',
+            array_map(static fn($framework): int => (int) $framework->get('id'), $frameworks)
+        );
         foreach ($frameworks as $framework) {
             if (!competency_framework::can_read_context($framework->get_context())) {
                 continue;
             }
             $id = (int) $framework->get('id');
-            $competencyids = competency::get_ids_by_frameworkid($id);
+            $canmanage = competency_framework::can_manage_context($framework->get_context());
             // Plain single-line text: the card clips it with an ellipsis and repeats it in a title
             // tooltip.
             $description = content_to_text(
@@ -3474,10 +3547,11 @@ class helper {
                 'shortname' => plaintext::format($framework->get('shortname'), $framework->get_context()),
                 'idnumber' => (string) $framework->get('idnumber'),
                 'description' => shorten_text($description, 300),
-                'competencycount' => count($competencyids),
+                'competencycount' => $counts[$id] ?? 0,
                 'visible' => (bool) $framework->get('visible'),
-                'deletable' => competency::can_all_be_deleted($competencyids),
-                'canmanage' => competency_framework::can_manage_context($framework->get_context()),
+                // Read only by the Delete action, which a manager alone is offered.
+                'deletable' => $canmanage && competency::can_all_be_deleted(competency::get_ids_by_frameworkid($id)),
+                'canmanage' => $canmanage,
             ];
         }
         return $rows;
@@ -3734,11 +3808,14 @@ class helper {
                   FROM {customfield_data} d
                   JOIN {customfield_field} f ON f.id = d.fieldid
                   JOIN {customfield_category} c ON c.id = f.categoryid
-                 WHERE c.component = :component AND c.area = :area AND d.instanceid = :instanceid";
+                 WHERE c.component = :component AND c.area = :area AND d.instanceid = :instanceid
+                       AND f.shortname <> :identity";
+        // The ID number tells one template from another in the CSV import, so a copy starts without one.
         $rows = $DB->get_records_sql($sql, [
             'component' => 'local_dimensions',
             'area' => self::AREA_LP,
             'instanceid' => $sourceid,
+            'identity' => constants::CFIELD_TEMPLATE_IDNUMBER,
         ]);
         foreach ($rows as $row) {
             $fieldtype = $row->fieldtype;
