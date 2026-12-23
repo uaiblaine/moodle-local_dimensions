@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the icon picker offers Font Awesome again
+
+Version `2026100560`.
+
+- *Locked card icon* listed only the 408 icons Moodle itself maps: the 1,962 solid and 530 brand icons of Font Awesome
+  were missing. Boost Union 5.3 moved the function the plugin took the list from, and Moodle 5.3 moved the Font Awesome
+  file the plugin read without it. The list now comes from Moodle alone, whatever theme is installed, with the same icons
+  and the blank one. An icon already chosen keeps showing, and the upgrade clears the short list from the cache.
+
 ### Changed: React Flow 13.1.0
 
 Version `2026100558`.

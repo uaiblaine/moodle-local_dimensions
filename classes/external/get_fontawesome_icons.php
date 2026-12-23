@@ -34,8 +34,7 @@ use core\context\system as context_system;
 /**
  * External API to get FontAwesome icons.
  *
- * Reuses theme_boost_union_build_fa_icon_map() if available,
- * otherwise falls back to Moodle core icon map + FontAwesome SCSS parsing.
+ * The icons are the ones core maps and every solid and brand icon of the Font Awesome bundle core ships.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -132,7 +131,7 @@ class get_fontawesome_icons extends external_api {
                 new external_single_structure([
                     'name' => new external_value(PARAM_TEXT, 'The icon name/identifier'),
                     'class' => new external_value(PARAM_TEXT, 'The FontAwesome CSS class'),
-                    'source' => new external_value(PARAM_ALPHA, 'The icon source (core, fasolid, fabrand)'),
+                    'source' => new external_value(PARAM_ALPHA, 'The icon source (core, fasolid, fabrand, fablank)'),
                 ])
             ),
             'maxicons' => new external_value(PARAM_INT, 'Maximum icons limit'),
@@ -141,71 +140,35 @@ class get_fontawesome_icons extends external_api {
     }
 
     /**
-     * Builds the icon map using Boost Union if available, otherwise from core.
+     * The icon map, composed once and then read from the cache.
      *
-     * Boost Union caches its own map; the core fallback is cached in the fontawesome_iconmap
-     * definition under the key iconmap. Boost Union's brand keys are renamed; see normalize_brand_keys().
+     * Kept in the fontawesome_iconmap definition under the key iconmap.
      *
      * @return array The icon map [name => ['class' => '...', 'source' => '...']]
      */
     private static function build_icon_map() {
-        global $CFG;
-
-        // Try to use Boost Union's comprehensive icon map builder.
-        $boostunionlib = $CFG->dirroot . '/theme/boost_union/lib.php';
-        $boostunionlocallib = $CFG->dirroot . '/theme/boost_union/locallib.php';
-
-        if (file_exists($boostunionlib) && file_exists($boostunionlocallib)) {
-            require_once($boostunionlib);
-            require_once($boostunionlocallib);
-            if (function_exists('theme_boost_union_build_fa_icon_map')) {
-                $rawmap = theme_boost_union_build_fa_icon_map();
-                return self::normalize_brand_keys($rawmap);
-            }
-        }
-
-        // Fallback: build from Moodle core + FontAwesome SCSS. Cached, since each search would otherwise rebuild it.
         $cache = \cache::make('local_dimensions', 'fontawesome_iconmap');
         $iconmap = $cache->get('iconmap');
         if ($iconmap === false) {
-            $iconmap = self::build_icon_map_fallback();
+            $iconmap = self::compose_icon_map();
             $cache->set('iconmap', $iconmap);
         }
         return $iconmap;
     }
 
     /**
-     * Normalize brand icon keys to use :fab- prefix instead of :fa-.
+     * Composes the icon map from core alone: its icon system and the Font Awesome bundle it ships.
      *
-     * Boost Union keys brand icons as theme_boost_union:fa-xxx, the same prefix as
-     * solid icons, and marks them only with source 'fabrand'. The key becomes :fab-xxx
-     * so the stored identifier alone tells brand from solid when the icon is rendered.
+     * Brand icons are keyed :fab-xxx and solid ones :fa-xxx, so the stored identifier alone tells
+     * the two apart when the icon is rendered.
      *
-     * @param array $iconmap The raw icon map.
-     * @return array The normalized icon map.
+     * @return array The icon map [name => ['class' => '...', 'source' => '...']]
      */
-    private static function normalize_brand_keys(array $iconmap): array {
-        $normalized = [];
-        foreach ($iconmap as $key => $icon) {
-            if ($icon['source'] === 'fabrand' && strpos($key, ':fa-') !== false && strpos($key, ':fab-') === false) {
-                $newkey = str_replace(':fa-', ':fab-', $key);
-                $normalized[$newkey] = $icon;
-            } else {
-                $normalized[$key] = $icon;
-            }
-        }
-        return $normalized;
-    }
-
-    /**
-     * Fallback icon map builder using Moodle core icon system and FontAwesome SCSS.
-     *
-     * @return array The icon map
-     */
-    private static function build_icon_map_fallback() {
+    private static function compose_icon_map() {
         global $CFG;
 
-        $iconmap = [];
+        // The blank icon is in no Font Awesome list; it leaves the disc of the card empty.
+        $iconmap = ['local_dimensions:fa-fw' => ['class' => 'fa-fw', 'source' => 'fablank']];
 
         // Step 1: Get Moodle core icon mappings.
         try {
@@ -224,8 +187,8 @@ class get_fontawesome_icons extends external_api {
             debugging('Failed to load core icon map: ' . $e->getMessage(), DEBUG_DEVELOPER);
         }
 
-        // Step 2: Parse FontAwesome icons from SCSS variables file.
-        $variablesfile = $CFG->dirroot . '/theme/boost/scss/fontawesome/_variables.scss';
+        // Step 2: Parse FontAwesome icons from SCSS variables file. The bundle is outside the public directory.
+        $variablesfile = $CFG->root . '/lib/bundles/fontawesome/scss/_variables.scss';
         if (file_exists($variablesfile)) {
             $content = file_get_contents($variablesfile);
 
@@ -261,6 +224,8 @@ class get_fontawesome_icons extends external_api {
                     }
                 }
             }
+        } else {
+            debugging('The Font Awesome icon list was not found at ' . $variablesfile, DEBUG_DEVELOPER);
         }
 
         return $iconmap;
