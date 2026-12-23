@@ -13,7 +13,7 @@ html,body{height:100%;margin:0}
 .guide button:hover{background:#343a40}
 .proto .ws{flex:1 1 auto;min-height:0;margin:12px}
 .proto .bar{position:relative;z-index:12}
-.fw{flex:0 1 330px;min-width:0}.fw svg{margin-left:auto}
+.fwg{display:flex;gap:4px;flex:0 1 372px;min-width:0}.fw{flex:1 1 auto;min-width:0}.fw>svg:last-child{margin-left:auto}.fw .st svg{margin:0}.fwg .ib{flex:none;width:36px;min-width:36px;height:40px;border:1px solid var(--cline);border-radius:8px}
 .find input{flex:1 1 auto;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;outline:0}
 .find:focus-within{outline:3px solid var(--ring);outline-offset:0}
 .wrap{position:relative;flex:1 1 160px;min-width:0}
@@ -43,7 +43,7 @@ label.gut input{position:absolute;opacity:0;width:16px;height:16px;margin:0;curs
 label.gut .box{opacity:0}.row:hover label.gut .box,.row:focus-visible label.gut .box,.picking label.gut .box,.card:hover label.gut .box,label.gut .box.on{opacity:1}
 .rt{display:none;gap:2px;margin-right:-4px}.rt .ib{min-width:28px;height:28px;padding:0 6px}.rt .btn{height:28px;padding:0 8px;margin-right:2px}
 .row:hover .rt,.row.here .rt{display:inline-flex}.row:hover .rt~.rm,.row.here .rt~.rm{display:none}
-.row[data-id=root] .rt{display:inline-flex}.row[data-id=root] .rt .ib:last-child{display:none}.row[data-id=root]:hover .rt .ib:last-child,.row[data-id=root].cur .rt .ib:last-child{display:inline-flex}
+.row[data-id=root] .rt{display:inline-flex}.row[data-id=root] .rt .ib:first-child{display:none}.row[data-id=root]:hover .rt .ib:first-child,.row[data-id=root].cur .rt .ib:first-child{display:inline-flex}
 .rm{display:inline-flex;align-items:center;gap:6px;flex:none}
 .dragging .row{cursor:grabbing}.dragging .row:hover{background:none}.dragging .row.cur{background:none;box-shadow:none}.dragging .row.into,.dragging .row.into:hover{background:var(--in-t);box-shadow:inset 0 0 0 1px var(--in-e)}
 .ghosted{opacity:.4}
@@ -110,7 +110,7 @@ label.gut .box{opacity:0}.row:hover label.gut .box,.row:focus-visible label.gut 
 .utabs{display:flex;gap:4px;flex:none;padding:0 16px;border-bottom:1px solid var(--line)}.utabs button{padding:10px 12px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font-weight:500}.utabs button.on{border-color:var(--accent);color:var(--ink);font-weight:600}.utabs small{color:var(--muted);font-weight:600}
 .ubar{display:flex;align-items:center;gap:12px;flex:none;padding:12px 20px}.ubar .find{flex:1 1 auto}
 .uscroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 20px 12px}.uscroll table{width:100%;border-collapse:collapse}.uscroll th{position:sticky;top:0;z-index:1;padding:8px 8px 8px 0;background:var(--raised);color:var(--muted);font-size:12px;font-weight:600;text-align:start;border-bottom:1px solid var(--line)}.uscroll th button{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:inherit;font-weight:600}.uscroll td{height:40px;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}.uscroll .r{text-align:end;padding-right:0}.none{padding:32px 0;text-align:center;color:var(--muted)}
-.hits{display:grid;gap:2px}.sws{display:flex;flex-wrap:wrap;gap:8px}.sws button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:8px;color:#fff}
+.hits{display:grid;gap:2px}
 .modal .list li{gap:8px}.modal .list .m{display:inline-flex;gap:4px}
 /* Over the panes. */
 .proto .dock{right:12px}.dock .btn{height:40px}.picking .zoom{bottom:80px}
@@ -118,10 +118,11 @@ label.gut .box{opacity:0}.row:hover label.gut .box,.row:focus-visible label.gut 
 .toasts{position:fixed;z-index:80;left:50%;bottom:84px;max-width:calc(100vw - 24px);transform:translateX(-50%)}.toasts .toast{position:static}
 .over{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-end;background:rgba(0,0,0,.4)}.over .panel{width:100%;max-height:82%;border-radius:16px 16px 0 0;background:var(--raised);box-shadow:var(--lg)}
 .peek{position:absolute;z-index:9;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;background:var(--raised);box-shadow:var(--lg);text-align:start}.peek small,.peek b{display:block}.peek small{color:var(--muted)}.peek b{font-size:16px;font-weight:600}
-@media(max-width:1180px){.bar .wd,.guide .wd{display:none}.fw{flex-basis:230px}}
-@media(max-width:959px){.proto .ws{margin:0;border:0;border-radius:0}.bar{flex-wrap:wrap}.fw{flex:1 1 100%}.wrap{order:3;flex:1 1 100%}.bar .seg{flex:1 1 auto}.bar .seg button{flex:1 1 auto}.guide{padding:0 8px;gap:6px}.guide>b{display:none}.try ol{grid-auto-flow:row;gap:6px}.proto .zoom{bottom:80px}.linkbar{flex-wrap:wrap;width:calc(100% - 24px);justify-content:space-between}.dock{flex-wrap:wrap;bottom:12px}.dock strong{flex:1 1 100%}.legend{display:none}}
+@media(max-width:1180px){.bar .wd,.guide .wd{display:none}.fwg{flex-basis:276px}}
+@media(max-width:959px){.proto .ws{margin:0;border:0;border-radius:0}.bar{flex-wrap:wrap}.fwg{flex:1 1 100%}.wrap{order:3;flex:1 1 100%}.bar .seg{flex:1 1 auto}.bar .seg button{flex:1 1 auto}.guide{padding:0 8px;gap:6px}.guide>b{display:none}.try ol{grid-auto-flow:row;gap:6px}.proto .zoom{bottom:80px}.linkbar{flex-wrap:wrap;width:calc(100% - 24px);justify-content:space-between}.dock{flex-wrap:wrap;bottom:12px}.dock strong{flex:1 1 100%}.legend{display:none}}
 @media(pointer:coarse){.rt .ib,.tools .ib{min-width:40px;height:40px}.proto .tools{height:46px}.tools .btn{height:40px}}
 @media(prefers-reduced-motion:reduce){.proto *,.modal *{transition:none!important}}
 @media(max-width:1330px){.guide .wd{display:none}}
 .sim:not(.on) svg{opacity:0}.sim:not(.on):hover svg{opacity:.45}.rf .hit{border-color:var(--in-i)}.rf .hit .tx span{color:var(--in-i)}.rf .hit .pg i{background:var(--in-i)}
-@media(max-width:480px){.word-w{display:none}}
+.map[data-slim="1"] .word-w{display:none}
+.proto .find input:focus-visible{outline:0}

@@ -14,7 +14,7 @@ P = {
  'map':'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
  'both':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/>','check':'<path d="m4 7 1.5 1.5L8 6M4 16l1.5 1.5L8 15M12 7h8M12 16h8"/>',
  'cmd':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 10 3 2-3 2M12 15h5"/>','full':'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>','exit':'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
- 'help':'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .8-1 1.7M12 17h.01"/>','lens':'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+ 'help':'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .8-1 1.7M12 17h.01"/>','lens':'<rect x="3" y="4" width="8" height="7" rx="1.500" fill="currentColor"/><rect x="13" y="4" width="8" height="7" rx="1.500"/><rect x="3" y="13" width="8" height="7" rx="1.500"/><rect x="13" y="13" width="8" height="7" rx="1.500" fill="currentColor" fill-opacity=".45"/>','gl':'<circle cx="6" cy="14.500" r="3.500"/><circle cx="18" cy="14.500" r="3.500"/><path d="M9.500 14c1.500-1.200 3.500-1.200 5 0M2.500 13.500 4.500 6h2.500M21.500 13.500 19.500 6H17"/>','mark':'<path d="m9 14 8.500-9.500 3 3L12 17zM9 14l-2 4 1 .5L12 17M4 21h9"/>',
  'pen':'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>','plus':'<path d="M12 5v14M5 12h14"/>','minus':'<path d="M5 12h14"/>','dots':'<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.4"/>',
  'link':'<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>','rule':'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.500 5.500C12 6.500 12 12 15.500 12M8.500 18.500C12 17.500 12 12 15.500 12"/>',
  'rel':'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>','trash':'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -32,13 +32,14 @@ def nav(who='AU'): return f'<nav class="nav" aria-label="Site"><b>Campus</b><spa
 ADM='<nav class="adm" aria-label="Administração">'+''.join(f'<span class="{"on" if t=="Competências" else ""}">{t}</span>' for t in ('Geral','Usuários','Cursos','Notas','Competências','Plugins','Aparência','Servidor','Relatórios'))+'</nav>'
 def head(title='Central de competências', adm=True):
     return (ADM if adm else '')+f'<header class="head"><h1>{title}</h1><nav class="tabs" aria-label="Seções"><a class="on" href="#" aria-current="page">Competências</a><a href="#">Planos de aprendizagem</a></nav></header>'
+FWM=ib('dots','Ações da estrutura',st='flex:none;width:36px;min-width:36px;height:40px;border:1px solid var(--cline);border-radius:8px')
 def bar(view='Ambas', ctx='Sistema', fw='Competências digitais docentes', n='43', found='29', reader=False, lens='', chkon=False):
     cells = ''.join(f'<button type="button" class="{"on" if v==view else ""}" aria-pressed="{str(v==view).lower()}">{ic(i)}{v}</button>' for v,i in (('Árvore','tree'),('Mapa','map'),('Ambas','both')))
-    lensb = f'<button type="button" class="ib {"on" if lens else ""}" aria-label="Lente">{ic("lens")}{e("Lente: "+lens) if lens else "Lente"}{ic("down","s")}</button>'
+    lensb = f'<button type="button" class="ib {"on" if lens else ""}" aria-label="Lente">{ic({"uso":"link","regras":"rule"}.get(lens,"lens"))}{e("Lente: "+lens) if lens else "Lente"}{ic("down","s")}</button>'
     chk = f'<button type="button" class="ib {"on" if chkon else ""}">{ic("check")}Verificar{f"<span class=\'cnt num\'>{found}</span>" if found else ""}</button>'
     return f'''<div class="bar">
 {f'<span class="ctl" style="border-color:transparent;padding:0 8px">{ic("globe")}{ctx}</span>' if reader else f'<button type="button" class="ctl" aria-label="Contexto: {ctx}">{ic("globe")}{ctx}{ic("down","s")}</button>'}
-<button type="button" class="ctl" style="flex:0 1 300px;min-width:0" aria-label="Estrutura"><b>{e(fw)}</b><span class="m num">{n}</span><span class="grow"></span>{ic('down','s')}</button>
+<span style="display:flex;gap:4px;flex:0 1 {300 if reader else 336}px;min-width:0"><button type="button" class="ctl" style="flex:1 1 auto;min-width:0" aria-label="Estrutura"><b>{e(fw)}</b><span class="m num">{n}</span><span class="grow"></span>{ic('down','s')}</button>{'' if reader else FWM}</span>
 <label class="find" style="flex:1 1 180px;min-width:0">{ic('search')}<span>Buscar competência</span></label>
 <div class="seg" role="group" aria-label="Visão">{cells}</div>
 <div class="cap">{lensb}{chk}<span class="vsep"></span>{ib('cmd','Comandos')}{ib('help','Atalhos de teclado')}{ib('full','Expandir a área de trabalho')}</div></div>'''
@@ -56,7 +57,7 @@ def rowtools(full=False):
     if full: return f'<span style="display:inline-flex;gap:2px;align-items:center;margin-right:-4px">{btn("Editar","pen","p","height:28px;padding:0 8px")}{ib("plus","Adicionar filha",st=TB)}{ib("link","Vincular cursos e atividades",st=TB)}{ib("rule","Definir regra",st=TB)}<span class="vsep"></span>{ib("dots","Mais ações",st=TB)}</span>'
     return f'<span style="display:inline-flex;gap:2px;margin-right:-4px">{ib("pen","Editar",st=TB)}{ib("plus","Adicionar filha",st=TB)}{ib("dots","Mais ações",st=TB)}</span>'
 def rootrow(name='Competências digitais docentes', cls='', reader=False, term='domínio', tools=None, st='', gut=True):
-    t = '' if reader else (tools or ib('plus',f'Adicionar {term}',st=TB+';margin-right:-4px'))
+    t = '' if reader else (tools or f'<span style="display:inline-flex;gap:2px;margin-right:-4px">{ib("plus","Adicionar "+term,st=TB)}{ib("dots","Ações da estrutura",st=TB)}</span>')
     return f'<div class="row l1 {cls}" style="{st}">{"" if reader or not gut else "<span class=gut></span>"}<span style="flex:none;width:0;margin-right:-6px"></span><span style="display:inline-flex;width:16px;justify-content:center;color:var(--muted)">{ic("root")}</span><span class="n" style="margin-left:2px">{e(name)}</span><span class="grow"></span>{t}</div>'
 def rows(cur='2.1', picks=None, lens=None, reader=False, warn=()):
     p = (lambda k: None) if picks is None else (lambda k: k in picks)
@@ -88,7 +89,7 @@ def tools(x,y,full=True):
 def zoom(st='', kind='Colunas', link=False, area=False, pct='100%', short=False, reader=False):
     if short: kind = ''
     if reader: return re.sub(r'<button type="button" class="ib " aria-pressed="false">.*?</button></div>', '</div>', zoom(st, kind, pct=pct, short=short).replace(ib("area","Marcar por área",cls=""), ''))
-    return f'<div class="cap zoom" role="toolbar" aria-label="Mapa" style="{st}">{ib("minus","Reduzir")}<span class="num" style="min-width:44px;text-align:center;color:var(--muted)">{pct}</span>{ib("plus","Ampliar")}<span class="vsep"></span>{ib("aim","Enquadrar tudo")}{ib("mini","Minimapa")}{ib("area","Marcar por área",cls="on" if area else "")}<span class="vsep"></span><button type="button" class="ib" aria-haspopup="menu">{ic("layout")}{kind}{ic("down","s")}</button><button type="button" class="ib {"on" if link else ""}" aria-pressed="{str(link).lower()}">{ic("ligar")}{"" if short else "Ligar"}</button></div>'
+    return f'<div class="cap zoom" role="toolbar" aria-label="Mapa" style="{st}">{ib("minus","Reduzir")}<span class="num" style="min-width:44px;text-align:center;color:var(--muted)">{pct}</span>{ib("plus","Ampliar")}<span class="vsep"></span>{ib("aim","Enquadrar tudo")}{ib("mini","Minimapa")}{ib("area","Marcar por área",cls="on" if area else "")}<span class="vsep"></span><button type="button" class="ib" aria-haspopup="menu">{ic("layout")}{kind}{ic("down","s")}</button><button type="button" class="ib {"on" if link else ""}" aria-pressed="{str(link).lower()}">{ic("ligar")}{"" if short else "Relacionar"}</button></div>'
 Y1=[52,152,252,352,452]
 def mapmain(cur='2.1', tool=True, picks=None, sub=None, extra='', x1=16, x2=316, w=232, cls=None, stl=None, short=False, reader=False):
     nm=[('Envolvimento profissional','1','HUBUX-1','4'),('Recursos digitais','2',f'HUBUX-2 {R}','3'),('Ensino e aprendizagem','3','HUBUX-3','4'),('Avaliação','4','HUBUX-4','3'),('Empoderamento dos estudantes','5','HUBUX-5','2')]
@@ -117,7 +118,7 @@ RULE='<div class="sec"><h3>Como se conclui</h3><p class="big">Somar 5 pontos nas
 desc=lambda n: f'<div class="sec"><h3>Descrição</h3><p>O que se espera da pessoa em “{n}”, e como isso se observa.</p></div>'
 DESC=desc('Seleção de recursos')
 RELS='<div class="sec"><h3>Relacionadas</h3><a class="lk" href="#">Acessibilidade e inclusão</a> <span class="sub">em Empoderamento dos estudantes</span></div>'
-FOLDS=fold('Escala','Padrão, 2 níveis')+fold('Aparência',f'{SW}Unidades')+fold('Política de validade','Técnica')
+FOLDS=fold('Escala','Padrão, 2 níveis')+fold('Aparência',f'{SW}Aprovado, 5,35:1')+fold('Política de validade','Técnica')
 def ptop(eye, close='hide'): return f'<div class="top"><span class="eye grow">{eye}</span>{ib("aim","Mostrar na árvore e no mapa")}{ib(close,"Ocultar o painel")}</div>'
 def panel(body, w=360, st=''): return f'<aside class="panel" aria-label="Detalhes" style="width:{w}px;{st}">{body}</aside>'
 def phead(eye='Competência · HUBUX-2.1', name='Seleção de recursos', path='Recursos digitais'): return f'<div class="ph">{ptop(eye)}<h2>{name}</h2><p class="path">{path}</p></div>'

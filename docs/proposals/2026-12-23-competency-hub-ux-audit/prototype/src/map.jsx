@@ -193,8 +193,8 @@ const Zoom = ({app, mini, setMini, area, setArea}) => {
             <IB n="mini" label="Minimapa" on={mini} aria-pressed={mini} onClick={() => setMini(!mini)} />
             {app.manage && !app.link ? <IB n="area" label="Marcar por área" on={area} aria-pressed={area} onClick={() => setArea(!area)} /> : null}
             <span className="vsep" />
-            <IB n="layout" label="Arranjo do mapa" tip={false} aria-haspopup="menu" onClick={(e) => setMenu(under(e))}><span className="word-w">{kind}</span><Icon n="down" s /></IB>
-            {app.manage ? <IB n="ligar" label="Ligar competências" tip={false} on={!!app.link} aria-pressed={!!app.link} onClick={() => app.setLink(app.link ? null : 'rel')}><span className="word-w">Ligar</span></IB> : null}
+            <IB n="layout" label="Arranjo do mapa" title="Arranjo do mapa" tip={false} aria-haspopup="menu" onClick={(e) => setMenu(under(e))}><span className="word-w">{kind}</span><Icon n="down" s /></IB>
+            {app.manage ? <IB n="ligar" label="Relacionar competências" title="Relacionar competências" tip={false} on={!!app.link} aria-pressed={!!app.link} onClick={() => app.setLink(app.link ? null : 'rel')}><span className="word-w">Relacionar</span></IB> : null}
             {menu ? <Menu at={menu} label="Arranjo do mapa" onClose={() => setMenu(null)} items={[
                 ...KINDS_OF_MAP.map(([k, text]) => ({text, icon: {columns: 'tree', down: 'map', board: 'both', net: 'rel'}[k], checked: app.kind === k, run: () => app.setKind(k)})),
                 null, {text: 'Expandir tudo', icon: 'expand', run: () => app.openAll(true)}, {text: 'Recolher tudo', icon: 'collapse', run: () => app.openAll(false)}]} /> : null}
@@ -211,6 +211,12 @@ const Canvas = ({app}) => {
     const [area, setArea] = useState(false);
     const box = area && app.manage && !link;
     const wrap = useRef(null);
+    // A narrow map keeps its toolbar on one line: the two words go, the icons and their names stay.
+    useEffect(() => {
+        const look = new ResizeObserver(([e]) => { e.target.dataset.slim = e.contentRect.width < 500 ? '1' : ''; });
+        look.observe(wrap.current);
+        return () => look.disconnect();
+    }, []);
     const plan = useMemo(() => arrange(kind, doc, rows), [kind, doc, rows]);
     const from = useRef({});
     const hold = useRef(null);
@@ -357,7 +363,7 @@ const Canvas = ({app}) => {
     const heads = kind === 'columns' ? [...new Set(rows.map((r) => r.depth))].filter((d) => d > 0) : [];
     const top = Math.min(...Object.values(plan.at).map((p) => p.y));
     const base = app.top === ROOT ? 0 : path(doc, app.top).length + 1;
-    const levels = ['Domínio', 'Competência', 'Indicador', 'Indicador'];
+    const {levels} = app.fw;
     // While a connector is dragged, a closed branch opens under it.
     const hoverId = useConnection((s) => (s.inProgress && s.toNode && s.toNode.id !== s.fromNode.id ? s.toNode.id : null));
     useEffect(() => {
@@ -412,8 +418,8 @@ const Canvas = ({app}) => {
             </ReactFlow>
             {link ? (
                 <div className="linkbar">
-                    <Seg label="O que ligar" value={link} onChange={app.setLink} options={[['rel', 'Relacionar', 'rel'], ['parent', 'Mudar de pai', 'map']]} />
-                    <span className="say">{app.from ? <>{link === 'rel' ? 'Agora clique com quem ligar ' : 'Agora clique no novo pai de '}<b>{doc.nodes[app.from].name}</b></>
+                    <Seg label="O que fazer" value={link} onChange={app.setLink} options={[['rel', 'Relacionar', 'rel'], ['parent', 'Mudar de pai', 'map']]} />
+                    <span className="say">{app.from ? <>{link === 'rel' ? 'Agora clique com quem relacionar ' : 'Agora clique no novo pai de '}<b>{doc.nodes[app.from].name}</b></>
                         : link === 'rel' ? 'Arraste de um cartão a outro, ou clique nos dois' : 'Arraste o ponto cinza da filha até o novo pai, ou clique na filha e depois no pai'}</span>
                     <Btn onClick={() => app.setLink(null)}>Pronto</Btn>
                 </div>

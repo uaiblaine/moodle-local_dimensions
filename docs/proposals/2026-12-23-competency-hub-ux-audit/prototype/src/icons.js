@@ -18,6 +18,7 @@ export const ICONS = {
  "full": "<path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/>",
  "exit": "<path d=\"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5\"/>",
  "help": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .8-1 1.7M12 17h.01\"/>",
+ "cards": "<rect x=\"3\" y=\"4\" width=\"8\" height=\"7\" rx=\"1.500\" fill=\"currentColor\"/><rect x=\"13\" y=\"4\" width=\"8\" height=\"7\" rx=\"1.500\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"7\" rx=\"1.500\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"7\" rx=\"1.500\" fill=\"currentColor\" fill-opacity=\".45\"/>",
  "lens": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 3a9 9 0 0 1 0 18z\" fill=\"currentColor\"/>",
  "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16zM13 7l4 4\"/>",
  "plus": "<path d=\"M12 5v14M5 12h14\"/>",

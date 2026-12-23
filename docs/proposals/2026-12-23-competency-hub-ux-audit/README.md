@@ -10,12 +10,13 @@ administration part of the hub in its new views (Tree, Map, Both). Learning plan
 | `parity.md` | the classic view's actions against the new view's, with file and line on both sides |
 | `plan.md` | the stages, their gates, and the decisions that are the owner's |
 | `react-flow.md` | the second round: what React Flow's catalogue adds, arrangements, relating by connector, long lists |
+| `react-migration.md` | what moves to React now that only 5.3 and later count, what stays core's, and why |
 | `prototype/` | the interactive prototype's sources and build script (`dist/` is built, not kept) |
 | `captures/` | the pages as they were on 2026-12-23 |
-| `canvas/` | the seventeen boards (`project/`), their pictures (`png/`) and the scripts that write them (`build.py`, `boards.py`) |
+| `canvas/` | the twenty boards (`project/`), their pictures (`png/`) and the scripts that write them (`parts.mjs`, `build.py`, `boards.py`) |
 | `seed/` | the demonstration data's script |
 
-The boards are on a canvas of their own: <https://claude.ai/artifact/BWgxkdSY2jMLGr1wt7Vzmc>. The prototype, with six guided
+The boards are on a canvas of their own: <https://claude.ai/artifact/BWgxkdSY2jMLGr1wt7Vzmc>. The prototype, with eight guided
 starts on sample data: <https://claude.ai/artifact/MGkbYKq2UYF2oozGVEZGGv>.
 
 **How it was measured.** m503b, local_dimensions 2026100557, theme_dimensions 2026100718, 1440 by 900,
@@ -95,6 +96,10 @@ Severity: **high** stops or misleads a task, **medium** slows it on every use, *
 | U20 | On a phone the three panes stack | At 390 px the workspace is 2,314 px long and the actions start near 1,980 (capture 14). 110 px of keyboard hints show on a touch screen | high | Tree or Map, one at a time; the details in a bottom sheet | 11; S7 |
 | U21 | The dock covers the zoom buttons and the tree's last rows | Capture 05 | medium | The canvas toolbar moves above the dock; the panes gain the dock's height as padding | 5; S6 |
 | U22 | Dark mode works, but selection fades | Checked by setting `data-bs-theme` in the page. The tint is `rgb(0, 14, 0)` on a dark ground, so current and picked rows look like holes (capture 16) | medium | The edge carries the state, in both modes | 12; S6 |
+| U23 | The appearance of several is set blind | The dialogue shows a bare ratio, and only when both colours are set (`BulkDialogs.tsx:200-217`). A text colour changed alone meets a different background in each competency, and nothing measures it | medium | The form's contrast panel, measuring each competency as it would be saved, with a suggestion that serves all | 18; S6 |
+| U24 | A framework's own actions are hard to find | They are in the menu of the tree's or map's first item, shown on hover or once it is selected; the list that changes framework offers none. Found by the owner on the first boards too | high | A menu always in sight beside the framework's name; edit and hide on each row of the list | 20; S5 |
+| U25 | In Portuguese the form's behaviour section is called "Aparência" and its appearance section "Visual" | `lang/pt_br/local_dimensions.php:674-675`. The names are written to the site when it is installed, so new words reach new sites only | low | "Comportamento" and "Aparência"; an existing site renames its own | 19; S0 |
+| U26 | Labels break inside words beside the contrast panel | "Backgr / ound / colour" in the form at 800 px, seen on m503b | low | Labels above their fields in that section | 19; R1 |
 
 The decisions of November that this audit changes are listed in `plan.md`, section 3.
 
@@ -142,7 +147,7 @@ the registry (`commands.ts`); "proposed" is counted on the boards.
 | Canvas tools grouped in a corner | **Take** | Zoom, fit, minimap, expand all |
 | Pill-shaped bars and round buttons | Leave | The Design System has no pill on a control |
 | Free placement of nodes | Leave | A competency's place is its parent and its order. A saved position would mean nothing, and would need a table |
-| Drawing a line from node to node | **Take**, for relations | A mode of its own, "Connect" (`react-flow.md`, section 3). For the hierarchy it is a second choice on the same bar |
+| Drawing a line from node to node | **Take**, for relations | A mode of its own, "Relate" (`react-flow.md`, section 3). For the hierarchy it is a second choice on the same bar |
 | A "+" at the end of the output | Leave | That edge already opens the children; two controls would compete |
 | Run, pause, execution data | Leave | Nothing runs here |
 

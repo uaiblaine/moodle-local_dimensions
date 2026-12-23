@@ -1,28 +1,36 @@
 import {React, createRoot, useCallback, useEffect, useMemo, useRef, useState} from './vendor.js';
-import {ROOT, large, small} from './data.js';
+import {FRAMEWORKS, ROOT, large, old, rootOf, small} from './data.js';
 import * as M from './model.js';
 import {Btn, IB, Icon, Menu, Seg, Splitter, under} from './ui.jsx';
 import {Tree} from './tree.jsx';
 import {FlowMap} from './map.jsx';
 import {Panel, UsageDialog} from './panel.jsx';
-import {DeleteDialog, EditDialog, KeysDialog, LookDialog, MoveDialog, PickDialog} from './dialogs.jsx';
+import {DeleteDialog, EditDialog, KeysDialog, MoveDialog, PickDialog} from './dialogs.jsx';
+import {LookDialog} from './look.jsx';
+import {FrameworkDelete, FrameworkDialog, FrameworkPicker} from './framework.jsx';
+
+const DOCS = {small, large, old};
 
 /** The guided starts: each opens the prototype in a state, and says what to try in it. */
 const GUIDES = [
     ['no', 'Nó e painel', {view: 'both', cur: '2.1', open: ['2']}, ['Passe o mouse num cartão: três ações aparecem. Clique: a barra fica, com mais duas. Duplo clique: edita.',
         'No painel, clique em 38 Cursos: abre em janela, com busca. Agora selecione “Criação e modificação” e clique em 5 Cursos: abre ali mesmo.',
         'Arraste a divisa do painel, ou use Tab até ela e as setas. O botão » esconde o painel.']],
-    ['arrastar', 'Arrastar na árvore', {view: 'tree', cur: '2.2', open: ['2', '3']}, ['Arraste “Orientação” para outra posição entre as irmãs.',
+    ['arrastar', 'Arrastar', {view: 'tree', cur: '2.2', open: ['2', '3']}, ['Arraste “Orientação” para outra posição entre as irmãs.',
         'Arraste “Ensino” para cima de “Avaliação” e espere: o ramo fechado abre.', 'Arraste “Seleção de recursos” para fora de “Recursos digitais”: como há regra, ele pergunta antes.',
         'Pelo teclado: Alt com ↑ ou ↓, ou “Mover para…” no menu.']],
-    ['ligar', 'Ligar competências', {view: 'map', cur: '2.1', open: ['2', '5'], link: 'rel'}, ['Arraste de um cartão a outro para relacionar os dois. Ou clique num e depois no outro.',
+    ['ligar', 'Relacionar', {view: 'map', cur: '2.1', open: ['2', '5'], link: 'rel'}, ['Arraste de um cartão a outro para relacionar os dois. Ou clique num e depois no outro.',
         'Solte no vazio: abre a busca, para achar quem não está no mapa.', 'Clique numa linha para desfazer a relação ou ir até as pontas.',
         'Troque para “Mudar de pai” e arraste o ponto cinza de uma filha até outro pai. Solte o ponto verde de um cartão no vazio: cria uma filha ali.']],
-    ['arranjos', 'Arranjos do mapa', {view: 'map', cur: null, open: ['2', '4']}, ['No menu “Colunas”, embaixo do mapa, troque o arranjo: os cartões deslizam até o novo lugar.',
+    ['arranjos', 'Arranjos', {view: 'map', cur: null, open: ['2', '4']}, ['No menu “Colunas”, embaixo do mapa, troque o arranjo: os cartões deslizam até o novo lugar.',
         'O “Quadro por domínio” mostra a estrutura inteira de uma vez. A “Rede de relações” mostra só quem se relaciona.',
         'Afaste o zoom: os cartões viram só o nome, e depois só a cor.', 'No ⋮ de um cartão, “Ver só este ramo”. E “Marcar por área”, na barra do mapa, ou Shift com arrastar, marca várias.']],
     ['regras', 'Simular regras', {view: 'map', cur: '2.1', open: ['2', '2.1'], lens: 'rules', top: '2'}, ['Marque ✓ nas filhas de “Seleção de recursos” e veja os pontos somarem.',
         'Marque só as duas que não são obrigatórias: faltam pontos. Marque a obrigatória e ela se conclui.', 'Concluída, ela conta para “Recursos digitais”. Marque as outras duas: ali o resultado é “recomendar”, que pede a revisão e não conclui sozinho.']],
+    ['aparencia', 'Aparência e edição', {view: 'both', cur: '3.1', open: ['3', '4'], picks: ['3.2', '3.3', '4.3']}, ['Três estão marcadas. Em “Definir aparência…”, troque só a cor do texto: o painel mede cada uma com o fundo que ela já tem.',
+        'Aplique uma sugestão do painel: a cor muda até todas chegarem a 4,5:1. Tags e rótulo também mudam em lote.', 'Duplo clique num cartão abre o formulário completo, com o mesmo painel na seção Aparência. Para uma só, há “Definir aparência…” no ⋮.']],
+    ['estruturas', 'Estruturas', {view: 'both', cur: null, open: ['2']}, ['O ⋮ ao lado do nome edita a estrutura aberta, nomeia os níveis, oculta, duplica ou exporta.',
+        'Clique no nome para trocar de estrutura. Passe o mouse numa linha: dá para editar ou ocultar ali mesmo, sem sair da que está aberta.', 'Ligue “Mostrar estruturas ocultas”: a de 2021 aparece com a etiqueta Oculta. O botão do olho a mostra de novo.']],
     ['grande', 'Estrutura grande', {view: 'both', cur: 'd1.1.3', open: ['d1', 'd1.1'], big: true}, ['São 2.008 competências. Busque “7.4.2” e vá até ela.',
         'Abra ramos, afaste o zoom e veja o minimapa.', 'As relações com ramos fechados aparecem na lente Relações, presas ao cartão mais próximo.']],
 ];
@@ -39,7 +47,12 @@ const App = () => {
     const [open, setOpen] = useState(() => new Set(start.open));
     const [cur, setCur] = useState(start.cur);
     const [from, setFrom] = useState(null);
-    const [picks, setPicks] = useState(() => new Set());
+    const [picks, setPicks] = useState(() => new Set(start.picks));
+    const [fws, setFws] = useState(FRAMEWORKS);
+    const [showHidden, setShowHidden] = useState(false);
+    const [picker, setPicker] = useState(null);
+    const kept = useRef({});
+    const fwButton = useRef(null);
     const [kf, setKf] = useState(start.cur ?? ROOT);
     const [pane, setPane] = useState('map');
     const [lens, setLensRaw] = useState(start.lens ?? 'none');
@@ -73,7 +86,7 @@ const App = () => {
     const begin = useCallback((key) => {
         const s = GUIDES.find(([k]) => k === key)[2];
         setGuide(key); setSet(s.big ? 'large' : 'small'); setDoc(s.big ? large() : small()); setViewRaw(s.view); setOpen(new Set(s.open)); setCur(s.cur);
-        setKf(s.cur ?? ROOT); setPane('map'); setPicks(new Set()); setLensRaw(s.lens ?? 'none'); setLinkRaw(s.link ?? null); setKind('columns'); setTopRaw(s.top ?? ROOT); setEdge(null);
+        setKf(s.cur ?? ROOT); setPane('map'); setPicks(new Set(s.picks)); setFws(FRAMEWORKS); setShowHidden(false); setPicker(null); kept.current = {}; setLensRaw(s.lens ?? 'none'); setLinkRaw(s.link ?? null); setKind('columns'); setTopRaw(s.top ?? ROOT); setEdge(null);
         setDone(new Set()); setChecker(false); setPanel(wideNow()); setInline(null); setModal(null); setMenu(null); setToast(null); setFrom(null); setQ(''); setTips(wideNow()); setManage(true);
         past.current = []; setRun((r) => r + 1);
         history.replaceState(null, '', `#${key}`);
@@ -106,6 +119,59 @@ const App = () => {
     };
 
     const size = M.total(doc);
+    const fw = fws.find((f) => f.key === set) ?? fws[0];
+    const countOf = (f) => (f.key === set ? size : kept.current[f.key] ? M.total(kept.current[f.key]) : f.count);
+    /** Another framework in the same view; what was changed in the one left is kept while the prototype is open. */
+    const openFw = (key) => {
+        setPicker(null);
+        if (key === set) { return; }
+        kept.current[set] = doc;
+        setSet(key); setDoc(kept.current[key] ?? DOCS[key]()); setOpen(new Set()); setCur(null); setKf(ROOT); setPicks(new Set()); setTopRaw(ROOT); setKind('columns');
+        setEdge(null); setFrom(null); setLinkRaw(null); setChecker(false); setInline(null); setDone(new Set()); setQ(''); past.current = []; setRun((r) => r + 1);
+    };
+    // The list closes under the window it opens, so the focus goes back to the button that opened the list.
+    const editFw = (key) => { if (picker) { setPicker(null); fwButton.current?.focus(); } setModal({is: 'fw', fwkey: key}); };
+    const showFw = (key, visible) => {
+        const f = fws.find((x) => x.key === key);
+        setFws(fws.map((x) => (x.key === key ? {...x, visible} : x)));
+        say(visible ? `“${f.name}” voltou a aparecer` : `“${f.name}” ficou oculta: suas competências não podem ser vinculadas a cursos`, () => setFws((l) => l.map((x) => (x.key === key ? {...x, visible: !visible} : x))));
+    };
+    const saveFw = (key, v) => {
+        setModal(null);
+        if (key) {
+            setFws(fws.map((x) => (x.key === key ? {...x, ...v} : x)));
+            const named = (d) => M.change(d, [ROOT], {name: v.name, idn: v.idn});
+            if (key === set) { setDoc(named(doc)); } else { kept.current[key] = named(kept.current[key] ?? DOCS[key]()); }
+            say('Estrutura salva');
+            return;
+        }
+        const made = `f${fws.length + 1}${run}`;
+        setFws([...fws, {...v, key: made, count: 0, used: false}]);
+        kept.current[made] = {nodes: rootOf(v.name, v.idn), rel: [], next: 1};
+        openFw(made); say(`“${v.name}” criada. Comece por um domínio.`);
+    };
+    const copyFw = (key) => {
+        const f = fws.find((x) => x.key === key);
+        const made = `f${fws.length + 1}${run}`;
+        const v = {name: `${f.name} (cópia)`, idn: `${f.idn}-2`};
+        setFws([...fws, {...f, ...v, key: made, used: false}]);
+        kept.current[made] = M.change(structuredClone(key === set ? doc : kept.current[key] ?? DOCS[key]()), [ROOT], v);
+        openFw(made); say('Estrutura duplicada');
+    };
+    const dropFw = (key) => {
+        setModal(null);
+        const rest = fws.filter((x) => x.key !== key);
+        if (key === set) { openFw(rest.find((x) => x.visible).key); }
+        setFws(rest); say('Estrutura excluída');
+    };
+    const fwMenu = (key, at) => {
+        const f = fws.find((x) => x.key === key);
+        back.current = document.activeElement;
+        setMenu({at, label: `Ações da estrutura ${f.name}`, items: [{text: 'Editar estrutura…', icon: 'pen', keys: ['Alt', 'Enter'], run: () => editFw(key)}, {text: 'Nomear os níveis…', icon: 'name', run: () => editFw(key)},
+            {text: 'Configurar a escala…', icon: 'scale', run: () => later('Configurar a escala')}, ...(key === set ? [{text: 'Adicionar domínio', icon: 'plus', run: () => { setPicker(null); setModal({is: 'edit', parent: ROOT}); }}] : []), null,
+            {text: f.visible ? 'Ocultar estrutura' : 'Mostrar estrutura', icon: f.visible ? 'eyeoff' : 'eye', run: () => showFw(key, !f.visible)}, {text: 'Duplicar', icon: 'copy', run: () => copyFw(key)},
+            {text: 'Exportar CSV', icon: 'download', run: () => say('No plugin, baixa o arquivo.')}, null, {text: 'Excluir estrutura…', icon: 'trash', danger: true, run: () => { if (picker) { setPicker(null); fwButton.current?.focus(); } setModal({is: 'fwdel', fwkey: key}); }}]});
+    };
     const rows = useMemo(() => M.rowsOf(doc, open, top), [doc, open, top]);
     const treeRows = useMemo(() => (top === ROOT ? rows : M.rowsOf(doc, open)), [rows, doc, open, top]);
     const mapRows = useMemo(() => {
@@ -182,7 +248,7 @@ const App = () => {
         setCur(id === ROOT ? null : id);
         if (where === 'tree') { go.current(id); }
     };
-    const edit = (id) => (!manage ? null : id === ROOT ? say('No plugin, abre o formulário da estrutura.') : setModal({is: 'edit', id}));
+    const edit = (id) => (!manage ? null : id === ROOT ? editFw(set) : setModal({is: 'edit', id}));
     const order = (id, by) => {
         const n = doc.nodes[id];
         const i = doc.nodes[n.parent].kids.indexOf(id) + by;
@@ -190,18 +256,18 @@ const App = () => {
     };
     const openMenu = (id, at) => {
         const n = doc.nodes[id];
+        if (id === ROOT && manage) { setKf(ROOT); fwMenu(set, at); return; }
         if (!picks.size) { setCur(id === ROOT ? null : id); }
         setKf(id);
         back.current = document.activeElement;
         const kids = n.parent ? doc.nodes[n.parent].kids : [];
         const i = kids.indexOf(id);
         const only = {text: top === id ? 'Ver a estrutura inteira' : 'Ver só este ramo', icon: 'focus', off: !n.kids.length, run: () => { setTopRaw(top === id ? ROOT : id); setOpen((o) => new Set([...o, id])); if (view === 'tree') { setViewRaw(wide ? 'both' : 'map'); } }};
-        setMenu({at, label: `Ações de ${n.name}`, items: id === ROOT ? [{text: 'Editar estrutura…', icon: 'pen', run: () => edit(ROOT)}, {text: 'Adicionar domínio', icon: 'plus', run: () => setModal({is: 'edit', parent: ROOT})},
-            null, {text: 'Duplicar', icon: 'copy', run: () => say('No plugin, duplica a estrutura.')}, {text: 'Exportar CSV', icon: 'download', run: () => say('No plugin, baixa o arquivo.')}]
-            : manage ? [{text: 'Editar…', icon: 'pen', keys: ['Alt', 'Enter'], run: () => edit(id)}, {text: 'Adicionar filha', icon: 'plus', run: () => setModal({is: 'edit', parent: id})}, null,
+        setMenu({at, label: `Ações de ${n.name}`, items: manage ? [{text: 'Editar…', icon: 'pen', keys: ['Alt', 'Enter'], run: () => edit(id)}, {text: 'Adicionar filha', icon: 'plus', run: () => setModal({is: 'edit', parent: id})}, null,
                 {text: 'Mover para…', icon: 'move', run: () => setModal({is: 'move', ids: [id], parent: n.parent, index: i})},
                 {text: 'Mover para cima', icon: 'up', keys: ['Alt', '↑'], off: i < 1, run: () => order(id, -1)}, {text: 'Mover para baixo', icon: 'down', keys: ['Alt', '↓'], off: i === kids.length - 1, run: () => order(id, 1)}, null,
                 {text: 'Definir regra…', icon: 'rule', run: () => later('Definir regra')}, {text: 'Vincular cursos e atividades…', icon: 'link', run: () => later('Vincular cursos e atividades')},
+                {text: 'Definir aparência…', icon: 'pal', run: () => setModal({is: 'look', ids: [id]})},
                 {text: 'Relacionar no mapa', icon: 'ligar', run: () => { if (view === 'tree') { setViewRaw(wide ? 'both' : 'map'); } setLinkRaw('rel'); setFrom(id); setPane('map'); go.current(id); }}, only, null,
                 {text: 'Excluir…', icon: 'trash', keys: ['Del'], danger: true, run: () => setModal({is: 'delete', ids: [id]})}] : [only]});
     };
@@ -275,9 +341,10 @@ const App = () => {
         openFor: (pairs) => { setOpen((o) => new Set([...o, ...pairs.flat().flatMap((x) => M.path(doc, x))])); setEdge(null); }, setInline, usage: (id, k) => setModal({is: 'usage', id, kind: k}), close: () => setModal(null), keys,
         fold: (t) => setFolds((f) => { const n = new Set(f); if (!n.delete(t)) { n.add(t); } return n; }),
         dropped: (id, handle, at) => { if (link === 'rel') { setModal({is: 'pick', from: id}); } else if (handle === 'out') { setModal({is: 'edit', parent: id}); } },
-        save: (id, parent, v) => { setModal(null); if (id) { commit(M.change(doc, [id], v), 'Competência salva'); } else { const [next, made] = M.add(doc, parent, null, v); commit(next, `${v.name} adicionada`); setOpen((o) => new Set([...o, parent, ...M.path(doc, parent)])); setCur(made); setKf(made); go.current(made); } },
+        save: (id, parent, v, look) => { setModal(null); if (id) { const next = M.relook(M.change(doc, [id], v), [id], look); commit(parent === doc.nodes[id].parent ? next : M.move(next, [id], parent, doc.nodes[parent].kids.length), 'Competência salva'); setOpen((o) => new Set([...o, ...M.path(next, id), ...(parent === ROOT ? [] : [parent, ...M.path(doc, parent)])])); } else { const [next, made] = M.add(doc, parent, null, v); commit(M.relook(next, [made], look), `${v.name} adicionada`); setOpen((o) => new Set([...o, parent, ...M.path(doc, parent)])); setCur(made); setKf(made); go.current(made); } },
         moveNow, removeNow: (ids) => { setModal(null); commit(M.remove(doc, ids), `${M.plural(ids.length, 'competência excluída', 'competências excluídas')}`); setPicks(new Set()); setCur(null); setKf(ROOT); },
-        lookNow: (ids, c) => { setModal(null); commit(M.change(doc, ids, {colour: c}), 'Aparência definida'); }};
+        lookNow: (ids, patch) => { setModal(null); commit(M.relook(doc, ids, patch), ids.length > 1 ? `Aparência definida em ${ids.length} competências` : 'Aparência definida'); },
+        fw, fws, showHidden, setShowHidden, countOf, openFw, editFw, showFw, saveFw, dropFw, fwMenu, levelOf: (id) => fw.levels[Math.min(M.path(doc, id).length, 3)]};
 
     const hits = q.trim().length > 1 ? Object.values(doc.nodes).filter((n) => n.id !== ROOT && `${n.name} ${n.idn}`.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(q.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())) : null;
     const v = !wide && view === 'both' ? 'map' : view;
@@ -292,14 +359,15 @@ const App = () => {
             {tips ? <section className="try" aria-label="O que experimentar"><ol>{text[3].map((t) => <li key={t}>{t}</li>)}</ol><IB n="x" label="Fechar" tip={false} onClick={() => setTips(false)} /></section> : null}
             <main className="ws">
                 <div className="bar">
-                    <button type="button" className="ctl fw" aria-haspopup="menu" onClick={(e) => setMenu({at: under(e), label: 'Estrutura', items: [{text: 'Competências digitais docentes', hint: 'HUBUX · 43', checked: set === 'small', run: () => begin('no')}, {text: 'S0LOAD: 2.008 competências', hint: 'S0LOAD', checked: set === 'large', run: () => begin('grande')}, null, {text: 'Nova estrutura…', icon: 'plus', run: () => say('No plugin, abre o formulário.')}, {text: 'Importar CSV…', icon: 'upload', run: () => say('No plugin, abre a importação.')}]})}>
-                        <b>{doc.nodes[ROOT].name}</b><span className="m num">{size.toLocaleString('pt-BR')}</span><Icon n="down" s /></button>
+                    <div className="fwg"><button type="button" className="ctl fw" ref={fwButton} aria-haspopup="dialog" aria-expanded={!!picker} aria-label={`Estrutura: ${doc.nodes[ROOT].name}. Trocar`} onClick={(e) => setPicker(picker ? null : under(e))}>
+                        <b>{doc.nodes[ROOT].name}</b>{fw.visible ? null : <span className="st"><Icon n="eyeoff" s />Oculta</span>}<span className="m num">{size.toLocaleString('pt-BR')}</span><Icon n="down" s /></button>
+                        {manage ? <IB n="dots" label="Ações da estrutura" className="tb" aria-haspopup="menu" onClick={(e) => fwMenu(set, under(e))} /> : null}</div>
                     <div className="find wrap"><Icon n="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar competência" aria-label="Buscar competência"
                         onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); } else if (e.key === 'Enter' && hits?.length) { reveal(hits[0].id); setQ(''); } }} />
                     {hits ? <div className="menu found"><p className="mh num">{M.plural(hits.length, 'resultado', 'resultados')}</p>{hits.slice(0, 8).map((n) => <button type="button" className="mi" key={n.id} onClick={() => { reveal(n.id); setQ(''); }}><span className="sw" style={{background: n.colour}} />{n.name}<span className="h">{n.idn}</span></button>)}</div> : null}</div>
                     <Seg label="Visão" value={v} onChange={setView} options={[['tree', 'Árvore', 'tree'], ['map', 'Mapa', 'map'], ...(wide ? [['both', 'Ambas', 'both']] : [])]} />
                     <div className="cap tools2">
-                        <IB n="lens" label="Lente" tip={false} on={lens !== 'none'} aria-haspopup="menu" onClick={(e) => setMenu({at: under(e), label: 'Lente', items: LENSES.map(([k, t, i]) => ({text: t, icon: i, checked: k === lens, run: () => setLens(k)}))})}><span className="wd">{lens === 'none' ? 'Lente' : LENSES.find(([k]) => k === lens)[1]}</span><Icon n="down" s /></IB>
+                        <IB n={lens === 'none' ? 'cards' : LENSES.find(([k]) => k === lens)[2]} label="Lente" tip={false} on={lens !== 'none'} aria-haspopup="menu" onClick={(e) => setMenu({at: under(e), label: 'Lente', items: LENSES.map(([k, t, i]) => ({text: t, icon: i, checked: k === lens, run: () => setLens(k)}))})}><span className="wd">{lens === 'none' ? 'Lente' : LENSES.find(([k]) => k === lens)[1]}</span><Icon n="down" s /></IB>
                         <IB n="check" label="Verificar" tip={false} on={checker} aria-pressed={checker} onClick={() => { setChecker(!checker); setPanel(true); setPicks(new Set()); }}><span className="wd">Verificar</span></IB>
                         <span className="vsep" />
                         <IB n={manage ? 'pen' : 'eye'} label={manage ? 'Ver como leitor' : 'Voltar a gerir'} className="tb" onClick={() => { setManage(!manage); setPicks(new Set()); setLinkRaw(null); }} />
@@ -322,10 +390,12 @@ const App = () => {
                     ) : null}
                 </div>
             </main>
+            {picker ? <FrameworkPicker app={app} at={picker} onClose={(focus) => { setPicker(null); if (focus) { fwButton.current?.focus(); } }} /> : null}
             {menu ? <Menu {...menu} onClose={(focus) => { setMenu(null); if (focus) { back.current?.focus?.({preventScroll: true}); back.current = null; } }} /> : null}
             {modal?.is === 'edit' ? <EditDialog app={app} {...modal} /> : modal?.is === 'move' ? <MoveDialog app={app} {...modal} /> : modal?.is === 'delete' ? <DeleteDialog app={app} {...modal} />
-                : modal?.is === 'usage' ? <UsageDialog app={app} {...modal} /> : modal?.is === 'look' ? <LookDialog app={app} {...modal} /> : modal?.is === 'pick' ? <PickDialog app={app} {...modal} /> : modal?.is === 'keys' ? <KeysDialog app={app} /> : null}
-            <div className="toasts" role="status">{toast ? <div className="toast"><span>{toast.text}</span>{toast.undo ? <button type="button" onClick={undo}>Desfazer</button> : null}</div> : null}</div>
+                : modal?.is === 'usage' ? <UsageDialog app={app} {...modal} /> : modal?.is === 'look' ? <LookDialog app={app} {...modal} /> : modal?.is === 'pick' ? <PickDialog app={app} {...modal} /> : modal?.is === 'keys' ? <KeysDialog app={app} />
+                : modal?.is === 'fw' ? <FrameworkDialog app={app} {...modal} /> : modal?.is === 'fwdel' ? <FrameworkDelete app={app} {...modal} /> : null}
+            <div className="toasts" role="status">{toast ? <div className="toast"><span>{toast.text}</span>{toast.undo ? <button type="button" onClick={typeof toast.undo === 'function' ? () => { toast.undo(); setToast(null); } : undo}>Desfazer</button> : null}</div> : null}</div>
         </div>
     );
 };

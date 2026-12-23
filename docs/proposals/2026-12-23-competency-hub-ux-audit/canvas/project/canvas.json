@@ -98,8 +98,8 @@
    "x": 0,
    "y": 5210,
    "w": 1440,
-   "h": 960,
-   "title": "13 · Menus e paleta"
+   "h": 440,
+   "title": "13 · Menus, paleta e ícone da lente"
   },
   "Janela.dc.html": {
    "x": 1520,
@@ -113,7 +113,7 @@
    "y": 5210,
    "w": 1440,
    "h": 1330,
-   "title": "15 · Ligar: relações por conector"
+   "title": "15 · Relacionar: de um cartão a outro"
   },
   "Arranjos.dc.html": {
    "x": 0,
@@ -128,6 +128,27 @@
    "w": 1440,
    "h": 900,
    "title": "17 · Lente Regras: simular o que se conclui"
+  },
+  "Aparencia.dc.html": {
+   "x": 3040,
+   "y": 6700,
+   "w": 1440,
+   "h": 1340,
+   "title": "18 · Aparência: os cinco campos e o contraste"
+  },
+  "Editar.dc.html": {
+   "x": 0,
+   "y": 8200,
+   "w": 1440,
+   "h": 1400,
+   "title": "19 · Editar: o formulário completo"
+  },
+  "Estruturas.dc.html": {
+   "x": 1520,
+   "y": 8200,
+   "w": 1720,
+   "h": 820,
+   "title": "20 · Estruturas: trocar, editar, ocultar"
   }
  },
  "order": [
@@ -147,7 +168,10 @@
   "Janela.dc.html",
   "Ligar.dc.html",
   "Arranjos.dc.html",
-  "Regras.dc.html"
+  "Regras.dc.html",
+  "Aparencia.dc.html",
+  "Editar.dc.html",
+  "Estruturas.dc.html"
  ],
  "notes": {
   "p1": {

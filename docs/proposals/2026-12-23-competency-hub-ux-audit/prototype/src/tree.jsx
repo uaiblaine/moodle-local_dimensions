@@ -79,7 +79,7 @@ const Row = ({r, app, drag, onDown}) => {
             <span className="grow" />
             {tools ? (
                 <span className="rt">
-                    {root ? null : app.view === 'tree' && isCur
+                    {root ? <IB n="pen" label="Editar estrutura" tabIndex={-1} onClick={() => app.edit(r.id)} /> : app.view === 'tree' && isCur
                         ? <Btn n="pen" kind="p" tabIndex={-1} onClick={() => app.edit(r.id)}>Editar</Btn>
                         : <IB n="pen" label="Editar" tabIndex={-1} onClick={() => app.edit(r.id)} />}
                     <IB n="plus" label={root ? 'Adicionar domínio' : 'Adicionar filha'} tabIndex={-1} onClick={() => app.create(r.id)} />

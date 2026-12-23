@@ -56,13 +56,18 @@ export const move = (doc, ids, parent, index) => {
     return {...doc, nodes: next};
 };
 export const change = (doc, ids, patch) => put(doc, Object.fromEntries(ids.map((id) => [id, {...doc.nodes[id], ...patch}])));
+/** An appearance laid over each competency's own: a field not in the patch stays as each one has it. */
+export const relook = (doc, ids, patch) => put(doc, Object.fromEntries(ids.map((id) => {
+    const look = {...doc.nodes[id].look, ...patch};
+    return [id, {...doc.nodes[id], look, colour: look.bg || '#8f959e'}];
+})));
 export const add = (doc, parent, index, data) => {
     const id = `n${doc.next}`;
     const p = doc.nodes[parent];
     const kids = [...p.kids];
     kids.splice(index ?? kids.length, 0, id);
     const node = {id, parent, kids: [], colour: p.colour || '#5b5f00', level: p.id === ROOT ? 'Domínio' : 'Competência', rule: null,
-        use: {cursos: [], atividades: [], modelos: []}, desc: '', ...data};
+        use: {cursos: [], atividades: [], modelos: []}, desc: '', look: {bg: '', text: '', tag1: '', tag2: '', type: ''}, ...data};
     return [{...put(doc, {[id]: node, [parent]: {...p, kids}}), next: doc.next + 1}, id];
 };
 export const remove = (doc, ids) => {

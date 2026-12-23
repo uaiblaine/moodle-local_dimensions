@@ -56,7 +56,7 @@ picture to show, the arrangements do it.
 
 ## 3. Relating by connector
 
-**Where it lives.** "Connect" on the canvas toolbar, or "Relate on the map" in a card's menu, which starts from that
+**Where it lives.** "Relate" on the canvas toolbar, or "Relate on the map" in a card's menu, which starts from that
 card. A bar at the top of the map says what a drag does, and "Done" or Escape ends it. It is a mode on purpose: outside
 it a press on a card selects, and the connectors would be one more thing on every card.
 

@@ -98,15 +98,16 @@ export const under = (e) => {
 };
 
 /** The browser's own modal dialog: it holds the focus, Escape closes it, and the focus goes back by itself. */
-export const Dialog = ({title, wide, onClose, children, foot}) => {
+export const Dialog = ({title, wide, size = '', onClose, children, foot}) => {
     const ref = useRef(null);
     useEffect(() => {
         const back = document.activeElement;
         ref.current.showModal();
-        return () => back?.focus?.();
+        (ref.current.querySelector('[data-auto]') ?? ref.current.querySelector('.b select, .b input'))?.focus();
+        return () => (back?.isConnected ? back : document.querySelector('[role=treeitem][tabindex="0"], .map.rf'))?.focus?.();
     }, []);
     return (
-        <dialog ref={ref} className={`modal ${wide ? 'wide' : ''}`} aria-label={title}
+        <dialog ref={ref} className={`modal ${wide ? 'wide' : size}`} aria-label={title}
             onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}
             onClick={(e) => (e.target === ref.current ? onClose() : null)}>
             <header><h2>{title}</h2><IB n="x" label="Fechar" tip={false} onClick={onClose} /></header>

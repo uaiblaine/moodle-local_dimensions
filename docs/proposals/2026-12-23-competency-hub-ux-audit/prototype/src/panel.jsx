@@ -1,5 +1,6 @@
 import {React, useMemo, useState} from './vendor.js';
 import {KINDS, LIMIT, ROOT} from './data.js';
+import {ratio, say as sayRatio, verdict} from './contrast.js';
 import {OUTCOME, path, plural, relatedOf} from './model.js';
 import {Btn, Dialog, IB, Icon} from './ui.jsx';
 
@@ -88,6 +89,9 @@ const Uses = ({app, n}) => {
     );
 };
 
+/** A competency's own pair of colours in a word: what the accessibility panel says of it. */
+const contrastOf = (look) => { const r = ratio(look.bg, look.text); return r === null ? 'Cores do tema' : `${verdict(r)[1]}, ${sayRatio(r)}`; };
+
 export const Panel = ({app, width, sheet}) => {
     const {doc, cur, picks, manage} = app;
     const box = (label, body) => <aside className="panel" aria-label={label} style={sheet ? undefined : {width}}>{body}</aside>;
@@ -123,12 +127,13 @@ export const Panel = ({app, width, sheet}) => {
         const ruled = Object.values(doc.nodes).filter((x) => x.rule).length;
         const line = (c, text, run) => <button type="button" className="num-l" onClick={run}><b className="num">{c}</b>{text}<Icon n="right" s /></button>;
         return box(n.name, (
-            <><div className="ph">{top(`Estrutura · ${n.idn}`)}<h2>{n.name}</h2><p className="path"><Icon n="eye" />Visível · Sistema</p></div>
+            <><div className="ph">{top(`Estrutura · ${n.idn}`)}<h2>{n.name}</h2><p className="path"><Icon n={app.fw.visible ? 'eye' : 'eyeoff'} />{app.fw.visible ? 'Visível' : 'Oculta'} · Sistema</p></div>
+                {app.fw.desc ? <div className="sec"><h3>Descrição</h3><p>{app.fw.desc}</p></div> : null}
                 <div className="sec"><h3>Situação</h3>
                     {line(app.unused.length.toLocaleString('pt-BR'), 'sem uso, no verificador', () => app.setChecker(true))}
                     {line(ruled, 'com regra, na lente Regras', () => app.setLens('rules'))}
                     {line(doc.rel.length, 'pares relacionados, na lente Relações', () => app.setLens('relations'))}</div>
-                <Fold app={app} title="Níveis" value="Domínio, Competência, Indicador"><Pairs rows={[['Nível 1', 'Domínio'], ['Nível 2', 'Competência'], ['Nível 3', 'Indicador']]} /></Fold>
+                <Fold app={app} title="Níveis" value={app.fw.levels.slice(0, 3).join(', ')}><Pairs rows={app.fw.levels.map((t, i) => [`Nível ${i + 1}`, t])} /></Fold>
                 <Fold app={app} title="Escala" value="Padrão, 2 níveis"><Pairs rows={[['Not yet competent', 'padrão'], ['Competent', 'proficiente']]} /></Fold></>
         ));
     }
@@ -140,7 +145,7 @@ export const Panel = ({app, width, sheet}) => {
     const say = r?.type === 'points' ? `${n.kids.length} filhas valem até ${pts} pontos; ${plural(must, 'é obrigatória', 'são obrigatórias')}`
         : r ? '' : 'A avaliação é manual';
     return box(n.name, (
-        <><div className="ph">{top(`${n.level} · ${n.idn}`, <IB n="aim" label="Mostrar na árvore e no mapa" className="tl" onClick={() => app.reveal(n.id)} />)}
+        <><div className="ph">{top(`${app.levelOf(n.id)} · ${n.idn}`, <IB n="aim" label="Mostrar na árvore e no mapa" className="tl" onClick={() => app.reveal(n.id)} />)}
             <h2>{n.name}</h2>
             <p className="path">{up.length ? up.map((p, i) => <React.Fragment key={p}>{i ? ' › ' : ''}{doc.nodes[p].name}</React.Fragment>) : 'Primeiro nível'}</p></div>
         {manage ? <Uses app={app} n={n} /> : null}
@@ -153,7 +158,8 @@ export const Panel = ({app, width, sheet}) => {
         ))}</ul></div> : null}
         {manage ? null : <div className="sec"><h3>Onde é usada</h3><p className="sub">Você não tem acesso ao uso desta competência.</p></div>}
         <Fold app={app} title="Escala" value="Padrão, 2 níveis"><Pairs rows={[['Not yet competent', 'padrão'], ['Competent', 'proficiente']]} /></Fold>
-        <Fold app={app} title="Aparência" value={<><span className="chip" style={{background: n.colour}} />Unidades</>}><Pairs rows={[['Fundo', <><span className="chip" style={{background: n.colour}} />{n.colour}</>], ['Texto', '#ffffff'], ['Tipo', 'Unidades']]} /></Fold>
+        <Fold app={app} title="Aparência" value={<><span className="chip" style={{background: n.colour}} />{contrastOf(n.look)}</>}><Pairs rows={[['Cor de fundo', n.look.bg ? <><span className="chip" style={{background: n.look.bg}} />{n.look.bg}</> : 'Do tema'], ['Cor do texto', n.look.text ? <><span className="chip line" style={{background: n.look.text}} />{n.look.text}</> : 'Do tema'], ['Contraste', contrastOf(n.look)],
+            ['Tag 1', n.look.tag1 || 'Nenhuma'], ['Tag 2', n.look.tag2 || 'Nenhuma'], ['Rótulo', n.look.type || 'Nenhum']]} /></Fold>
         <Fold app={app} title="Política de validade" value="Técnica"><Pairs rows={[['Tipo', 'Técnica'], ['Alertas', '60 e 30 dias antes'], ['Ao vencer', 'Registrar']]} /></Fold></>
     ));
 };
