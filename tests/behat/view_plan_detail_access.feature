@@ -34,7 +34,7 @@ Feature: Withhold competency detail from a viewer who cannot read it
     When I am on the "Draft plan" "local_dimensions > View plan" page logged in as "reviewer1"
     Then I should see "Alpha competency"
     And I should see "Competency details are not available to you."
-    And "Alpha competency" "button" should not exist
+    And "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element" should not exist
 
   @javascript
   Scenario: A draft-only reviewer's grid card opens no detail dialogue
@@ -46,5 +46,5 @@ Feature: Withhold competency detail from a viewer who cannot read it
 
   Scenario: A viewer who can read user competencies keeps the expandable detail
     When I am on the "Draft plan" "local_dimensions > View plan" page logged in as "admin"
-    Then "Alpha competency" "button" should exist
+    Then "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element" should exist
     And I should not see "Competency details are not available to you."
