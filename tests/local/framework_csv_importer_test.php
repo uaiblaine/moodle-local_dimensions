@@ -234,9 +234,13 @@ final class framework_csv_importer_test extends \advanced_testcase {
      * A category manager without site scale management cannot make the import create a site scale,
      * and nothing is written, not even the rows imported before the scale was needed.
      *
+     * Run inside a transaction of the caller, where a refusal that came after the first write could not undo it alone:
+     * the caller's transaction would no longer commit. PHPUnit opens one itself on PostgreSQL only.
+     *
      * @return void
      */
     public function test_a_category_manager_cannot_create_a_global_scale(): void {
+        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
@@ -248,6 +252,7 @@ final class framework_csv_importer_test extends \advanced_testcase {
         // The framework reuses the existing scale; the competency then needs a new one.
         $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New');
         $before = $this->write_counts();
+        $callers = $DB->start_delegated_transaction();
         try {
             (new framework_csv_importer($parsed, $context, false))->import();
             $this->fail('A new site scale must be refused.');
@@ -256,6 +261,7 @@ final class framework_csv_importer_test extends \advanced_testcase {
             $this->assertStringContainsString('Brand,New', $e->getMessage());
         }
         $this->assertSame($before, $this->write_counts());
+        $callers->allow_commit();
     }
 
     /**
