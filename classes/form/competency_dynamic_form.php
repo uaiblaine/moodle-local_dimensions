@@ -253,6 +253,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'inherit' => $inherit,
             'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
             'all' => get_string('enrollmentfilter_all', 'local_dimensions'),
+            'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
             'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
             'showdate' => get_string('showlockeddate', 'local_dimensions'),
             'displaymode' => get_string('displaymode', 'local_dimensions'),

@@ -633,6 +633,37 @@ final class learner_js_source_test extends \basic_testcase {
     }
 
     /**
+     * The page brings every string a competency's detail asks for, so none is fetched when it opens.
+     *
+     * Core keeps the promise of a string it could not fetch, rejected, for the life of the page: a detail that had
+     * to fetch one would fail again at every Retry.
+     *
+     * @return void
+     */
+    public function test_the_page_brings_every_string_of_the_detail(): void {
+        $body = $this->function_body($this->js_source('accordion'), 'renderCompetencySummary');
+        $this->assertSame(1, preg_match('/Str\.get_strings\(\[(.*?)\]\)\.then/s', $body, $list));
+        preg_match_all("/\{key: '([a-z0-9_]+)', component: '([a-z_]+)'\}/", $list[1], $asked, PREG_SET_ORDER);
+        $this->assertGreaterThan(80, count($asked));
+
+        $page = (string) file_get_contents(dirname(__DIR__, 2) . '/view-plan.php');
+        $brought = [];
+        preg_match_all("/->string_for_js\('([a-z0-9_]+)', '([a-z_]+)'\);/", $page, $single, PREG_SET_ORDER);
+        foreach ($single as $call) {
+            $brought["{$call[2]}/{$call[1]}"] = true;
+        }
+        preg_match_all("/->strings_for_js\(\[(.*?)\], '([a-z_]+)'\);/s", $page, $lists, PREG_SET_ORDER);
+        foreach ($lists as $call) {
+            preg_match_all("/'([a-z0-9_]+)'/", $call[1], $keys);
+            foreach ($keys[1] as $key) {
+                $brought["{$call[2]}/{$key}"] = true;
+            }
+        }
+        $missing = array_filter($asked, fn(array $string): bool => !isset($brought["{$string[2]}/{$string[1]}"]));
+        $this->assertSame([], array_column($missing, 1), 'Strings the page does not bring.');
+    }
+
+    /**
      * An evidence row's button is named by its own evidence: two rows of one type are two names.
      *
      * Changes that must make it fail: drop the description, or the date, from the name.

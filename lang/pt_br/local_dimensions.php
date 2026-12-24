@@ -72,7 +72,7 @@ $string['cascade_competency_help'] = 'As configurações desta seção que ofere
 
 **Exemplo**: o modelo mostra apenas os cursos com inscrição. Com "{$a->enrol}" definido aqui como "{$a->all}", esta competência mostra todos os cursos vinculados a ela, e as outras competências do plano não mudam.
 
-Quando o "{$a->displaymode}" de um plano é "{$a->plan}", "{$a->lockedcard}" e "{$a->showdate}" usam o valor do modelo, e o que você escolher aqui não tem efeito.';
+Quando o "{$a->displaymode}" de um plano é "{$a->plan}", "{$a->lockedcard}" e "{$a->showdate}" usam o valor do modelo e "{$a->redirect}" não é usado, então o que você escolher aqui para os três não tem efeito.';
 $string['cascade_competency_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o plano e depois o site, a não ser que você escolha outra opção aqui.';
 $string['cascade_help'] = 'As configurações desta seção que oferecem "{$a->inherit}" têm um valor para o site, que este modelo pode substituir e cada competência pode substituir de novo.
 
@@ -312,6 +312,7 @@ $string['central_plans_import_confidence_templateshortname'] = 'Correspondência
 $string['central_plans_import_delimiter'] = 'Separador do CSV';
 $string['central_plans_import_detail_othercontext'] = 'Ele existe em: {$a}';
 $string['central_plans_import_detail_otherframework'] = 'Este número de identificação agora existe em: {$a}';
+$string['central_plans_import_detail_row'] = 'Veja a linha {$a}.';
 $string['central_plans_import_encoding'] = 'Codificação';
 $string['central_plans_import_file'] = 'Arquivo CSV';
 $string['central_plans_import_filegone'] = 'O arquivo enviado não está mais disponível. Envie-o novamente.';
@@ -360,6 +361,7 @@ $string['central_plans_import_reason_cfvaluetoolong'] = 'Um valor de campo perso
 $string['central_plans_import_reason_contextmismatch'] = 'Já existe um modelo com este número de identificação, mas em outro contexto.';
 $string['central_plans_import_reason_duedatepast'] = 'A data de entrega está no passado, o que o Moodle recusa em um modelo novo ou alterado.';
 $string['central_plans_import_reason_duedateunparseable'] = 'Não foi possível ler a data de entrega. Use AAAA-MM-DD, em UTC.';
+$string['central_plans_import_reason_duplicaterow'] = 'Uma linha anterior deste arquivo indica o mesmo modelo, então esta não é aplicada.';
 $string['central_plans_import_reason_fieldnotprovisioned'] = 'Os campos personalizados que este arquivo carrega ainda não existem neste site.';
 $string['central_plans_import_reason_fieldnotwritable'] = 'Você não pode gravar alguns dos campos personalizados que este arquivo carrega.';
 $string['central_plans_import_reason_invalidformat'] = 'O formato da descrição não é aceito pelo Moodle.';
@@ -376,7 +378,6 @@ $string['central_plans_import_remedy_adopt'] = 'Atualizar o modelo que já usa e
 $string['central_plans_import_remedy_clearduedate'] = 'Limpar a data de entrega';
 $string['central_plans_import_remedy_createhere'] = 'Criar um modelo separado neste contexto';
 $string['central_plans_import_remedy_keepduedate'] = 'Manter a data de entrega armazenada';
-$string['central_plans_import_remedy_none'] = 'Aplicar como está';
 $string['central_plans_import_remedy_partial'] = 'Importar somente as competências que existem aqui';
 $string['central_plans_import_remedy_shiftduedate'] = 'Adiar a data de entrega em anos inteiros até que ela seja futura';
 $string['central_plans_import_remedy_truncate'] = 'Encurtar o nome para 100 caracteres';
