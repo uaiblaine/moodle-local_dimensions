@@ -22,7 +22,8 @@
  *
  * Import is two steps: an upload-only dynamic form, then a preview modal showing what the file
  * would do to this site. The preview's header refresh button re-fetches it, so frameworks imported
- * in another browser tab can be re-checked without uploading the file again.
+ * in another browser tab can be re-checked without uploading the file again. The preview stays open
+ * after a run and says what it wrote, and its Apply button is offered only while a row can still be ticked.
  *
  * @module     local_dimensions/central/plans_transfer
  * @copyright  2026 Anderson Blaine
@@ -39,11 +40,15 @@ import {getString} from 'core/str';
 import {flashRow} from 'local_dimensions/central/flash';
 import {notifyError} from 'local_dimensions/central/errors';
 import {reloadPane} from 'local_dimensions/central/tabs';
+import {focusFirst, focusWasLost} from 'local_dimensions/learner_cues';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
 import {makeSpinner, triggerDownload} from 'local_dimensions/central/download';
 import * as ModalRefresh from 'local_dimensions/central/modal_refresh';
 
 const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_templates_dynamic_form';
+
+/** The outcomes of a row that was written, as local\template_import_verdict names them. */
+const WRITTEN = ['created', 'updated'];
 
 const SELECTORS = {
     templateRow: '[data-region="template-row"]',
@@ -55,7 +60,9 @@ const SELECTORS = {
     frameworklist: '[data-region="export-frameworklist"]',
     downloadFramework: '[data-action="download-framework"]',
     groupToggle: '[data-action="toggle-group"]',
-    preview: '[data-region="import-preview"]',
+    group: '[data-region="import-group"]',
+    status: '[data-region="import-status"]',
+    statusText: '[data-region="import-statustext"]',
     row: '[data-region="import-row"]',
     itemCheck: '[data-region="item-check"]',
     linkCheck: '[data-region="link-check"]',
@@ -248,20 +255,61 @@ const makeLoadingBody = async(labelkey) => {
 };
 
 /**
+ * Offer the Apply button only while a row can still be ticked and no run is on its way.
+ *
+ * @param {Modal} modal The preview modal.
+ * @param {Object} state The preview's state, see openPreviewModal().
+ * @return {void}
+ */
+const syncApply = (modal, state) => {
+    const waiting = modal.getBody()[0].querySelector(SELECTORS.itemCheck) !== null;
+    modal.setButtonDisabled('save', state.applying || !waiting);
+};
+
+/**
+ * Rewrite the line above the rows, which says what was written.
+ *
+ * @param {HTMLElement} body The modal body.
+ * @param {Promise<String>} message The new sentence.
+ * @param {String} tone The alert tone to draw it in (success, warning or info).
+ * @return {Promise<Boolean>} Whether the line is on the page: a closed dialogue, or one that reads the file, has none.
+ */
+const sayStatus = async(body, message, tone) => {
+    const text = await message;
+    const line = body.querySelector(SELECTORS.status);
+    if (!line || !line.isConnected) {
+        return false;
+    }
+    line.classList.remove('alert-success', 'alert-warning', 'alert-info');
+    line.classList.add('alert', `alert-${tone}`);
+    line.querySelector(SELECTORS.statusText).textContent = text;
+    return true;
+};
+
+/**
  * Fetch the projection for the uploaded file and paint it into the modal body.
  *
  * @param {Modal} modal The preview modal.
- * @param {Object} settings The draft handle and parse settings the upload form returned.
+ * @param {Object} state The preview's state, see openPreviewModal().
  * @return {Promise<void>}
  */
-const refreshPreview = async(modal, settings) => {
+const refreshPreview = async(modal, state) => {
     const loading = await makeLoadingBody('central_plans_import_loading');
     modal.setBody(loading.outerHTML);
+    syncApply(modal, state);
     const result = await Ajax.call([{
         methodname: 'local_dimensions_preview_import_templates',
-        args: settings,
+        args: state.settings,
     }])[0];
     modal.setBody(result.html);
+    syncApply(modal, state);
+    if (state.written.size > 0) {
+        await sayStatus(
+            modal.getBody()[0],
+            getString('central_plans_import_writtenbefore', 'local_dimensions', state.written.size),
+            'info'
+        );
+    }
     // Modal setBody() replaces the whole body, toast region included, so re-add it after every paint.
     await addToastRegion(modal.getBody()[0]);
 };
@@ -270,15 +318,29 @@ const refreshPreview = async(modal, settings) => {
  * Expand or collapse one verdict group.
  *
  * @param {HTMLElement} button The group header button.
+ * @param {Boolean} open Whether its rows end up shown.
  * @return {void}
  */
-const toggleGroup = (button) => {
+const setGroupOpen = (button, open) => {
     const rows = document.getElementById(button.getAttribute('aria-controls'));
     if (!rows) {
         return;
     }
-    rows.hidden = !rows.hidden;
-    button.setAttribute('aria-expanded', rows.hidden ? 'false' : 'true');
+    rows.hidden = !open;
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+
+/**
+ * Open the verdict group a row is in, so what became of the row is seen.
+ *
+ * @param {HTMLElement} row The row.
+ * @return {void}
+ */
+const openGroupOf = (row) => {
+    const group = row.closest(SELECTORS.group);
+    if (group) {
+        setGroupOpen(group.querySelector(SELECTORS.groupToggle), true);
+    }
 };
 
 /**
@@ -325,8 +387,8 @@ const collectSelections = (body) => {
 };
 
 /**
- * Repaint the rows the apply touched, flashing each so the change is visible where the operator
- * is looking, and report the run.
+ * Repaint the rows the apply touched, each in its opened group and flashed, and say above them what the
+ * run did; a toast says it when the dialogue has gone.
  *
  * @param {HTMLElement} body The modal body.
  * @param {Object} response The apply web service response.
@@ -342,51 +404,92 @@ const paintResults = async(body, response) => {
         // Core's replaceNode rather than outerHTML, so filters are notified of the new content.
         // The web service returns no JS, hence the empty third argument.
         await Templates.replaceNode(row, result.html, '');
-        flashRow(body.querySelector(selector));
+        const painted = body.querySelector(selector);
+        openGroupOf(painted);
+        flashRow(painted);
     }));
     const written = response.counts.created + response.counts.updated;
-    addToast(
-        await getString('central_plans_import_applied', 'local_dimensions', {
-            written: written,
-            skipped: response.counts.skipped + response.counts.changed + response.counts.gone,
-            failed: response.counts.failed,
-        }),
-        {type: response.counts.failed > 0 ? 'warning' : 'success'}
-    );
+    const skipped = response.counts.skipped + response.counts.changed + response.counts.gone;
+    const message = getString('central_plans_import_applied', 'local_dimensions', {
+        written: written,
+        skipped: skipped,
+        failed: response.counts.failed,
+    });
+    const tone = skipped + response.counts.failed > 0 ? 'warning' : 'success';
+    if (!await sayStatus(body, message, tone)) {
+        await addToast(message, {type: tone});
+    }
+};
+
+/**
+ * After a run, bring the line that reports it into view and hand on the focus its press lost.
+ *
+ * The Apply button was disabled during the run, and stays so with nothing left to apply.
+ *
+ * @param {Modal} modal The preview modal.
+ * @return {void}
+ */
+const settleView = (modal) => {
+    if (focusWasLost()) {
+        const footer = modal.getFooter()[0];
+        focusFirst(
+            footer.querySelector(modal.getActionSelector('save')),
+            footer.querySelector(modal.getActionSelector('cancel'))
+        );
+    }
+    const line = modal.getBody()[0].querySelector(SELECTORS.status);
+    if (line) {
+        line.scrollIntoView({block: 'nearest'});
+    }
 };
 
 /**
  * Apply the ticked rows.
  *
  * @param {Modal} modal The preview modal.
- * @param {Object} settings The draft handle and parse settings.
+ * @param {Object} state The preview's state, see openPreviewModal().
  * @param {HTMLElement} pane The tab pane, reloaded once something was written.
  * @return {Promise<void>}
  */
-const applySelections = async(modal, settings, pane) => {
+const applySelections = async(modal, state, pane) => {
     const body = modal.getBody()[0];
     const selections = collectSelections(body);
     if (!selections.length) {
         addToast(await getString('central_plans_import_nothingticked', 'local_dimensions'), {type: 'warning'});
         return;
     }
-    modal.setButtonDisabled('save', true);
+    state.applying = true;
+    syncApply(modal, state);
     try {
         const response = await Ajax.call([{
             methodname: 'local_dimensions_apply_import_templates',
-            args: {...settings, selections: selections},
+            args: {...state.settings, selections: selections},
         }])[0];
+        response.results.filter((result) => WRITTEN.includes(result.outcome))
+            .forEach((result) => state.written.add(result.itemkey));
+        // A preview read again meanwhile is painted first: it would draw over the results, and it hides a toast.
+        await Promise.allSettled([state.reading]);
         await paintResults(body, response);
-        if (response.counts.created + response.counts.updated > 0 && pane) {
-            await reloadPane(pane, undefined, {quiet: true});
+        if (response.counts.created + response.counts.updated > 0) {
+            // What was written stays written, so the button that leaves no longer says "Cancel".
+            modal.setButtonText('cancel', await getString('closebuttontitle', 'core'));
+            if (pane) {
+                await reloadPane(pane, undefined, {quiet: true});
+            }
         }
     } finally {
-        modal.setButtonDisabled('save', false);
+        state.applying = false;
+        syncApply(modal, state);
+        settleView(modal);
     }
 };
 
 /**
  * Open the preview modal for an uploaded file.
+ *
+ * Its state is one object the steps share: settings (the draft handle and parse settings), written (the item
+ * keys written so far, which outlive a preview read again), applying (a run is on its way) and reading (the
+ * promise of the latest read of the file).
  *
  * @param {HTMLElement} pane The tab pane, reloaded after a successful apply.
  * @param {Object} settings The draft handle and parse settings the upload form returned.
@@ -398,23 +501,29 @@ const openPreviewModal = async(pane, settings) => {
         getString('central_plans_import_apply', 'local_dimensions'),
         makeLoadingBody('central_plans_import_loading'),
     ]);
+    const state = {settings: settings, written: new Set(), applying: false, reading: null};
     const modal = await ModalSaveCancel.create({title: title, body: loading.outerHTML, large: true});
+    const read = () => {
+        state.reading = refreshPreview(modal, state);
+        return state.reading;
+    };
     modal.getRoot().addClass('local-dimensions-modal');
     modal.setSaveButtonText(savelabel);
     modal.setRemoveOnClose(true);
     modal.getRoot().on(ModalEvents.shown, () => {
         const dialog = modal.getRoot()[0].querySelector('.modal-dialog');
-        ModalRefresh.attach(dialog, () => refreshPreview(modal, settings)).catch(notifyError);
-        refreshPreview(modal, settings).catch(notifyError);
+        ModalRefresh.attach(dialog, read).catch(notifyError);
+        read().catch(notifyError);
     });
     modal.getRoot().on('click', SELECTORS.groupToggle, (event) => {
         event.preventDefault();
-        toggleGroup(event.target.closest(SELECTORS.groupToggle));
+        const button = event.target.closest(SELECTORS.groupToggle);
+        setGroupOpen(button, button.getAttribute('aria-expanded') !== 'true');
     });
     modal.getRoot().on(ModalEvents.save, (event) => {
         // The modal stays open: the outcomes are painted onto the rows the operator was reading.
         event.preventDefault();
-        applySelections(modal, settings, pane).catch(notifyError);
+        applySelections(modal, state, pane).catch(notifyError);
     });
     modal.show();
 };

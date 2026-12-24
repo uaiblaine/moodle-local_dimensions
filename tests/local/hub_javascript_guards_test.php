@@ -400,6 +400,108 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * After an import is applied, the dialogue itself says what was written, where the reader looks.
+     *
+     * Changes that must make it fail: the line above the rows left as it was drawn; a written row's group left closed;
+     * the preview read again saying that nothing was written.
+     *
+     * @return void
+     */
+    public function test_the_import_says_what_it_wrote(): void {
+        $source = $this->source('plans_transfer');
+
+        $paint = $this->body($source, 'paintResults');
+        $this->assert_in_order($paint, [
+            'await Templates.replaceNode(row, result.html, \'\');',
+            'openGroupOf(painted);',
+            'flashRow(painted);',
+            "getString('central_plans_import_applied', 'local_dimensions', {",
+            'await sayStatus(body, message, tone)',
+        ]);
+        $this->assertStringContainsString('setGroupOpen(', $this->body($source, 'openGroupOf'));
+
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            'state.written.add(result.itemkey)',
+            'await paintResults(',
+        ]);
+        $this->assert_in_order($this->body($source, 'refreshPreview'), [
+            'modal.setBody(result.html);',
+            'if (state.written.size > 0) {',
+            "getString('central_plans_import_writtenbefore', 'local_dimensions', state.written.size)",
+        ]);
+
+        $preview = (string) file_get_contents(__DIR__ . '/../../templates/central/plans_import_preview.mustache');
+        $this->assertMatchesRegularExpression(
+            '/data-region="import-status" role="status">.*?data-region="import-statustext">'
+                . '\{\{#str\}\}central_plans_import_nothingwritten,/s',
+            $preview
+        );
+    }
+
+    /**
+     * What a run did is told even when the dialogue was closed, or read the file again, before the answer.
+     *
+     * Changes that must make it fail: no word when the line above the rows has gone; a line of a closed dialogue taken
+     * for one the reader sees; the results painted under a preview still on its way.
+     *
+     * @return void
+     */
+    public function test_a_late_answer_of_the_import_is_told(): void {
+        $source = $this->source('plans_transfer');
+
+        $this->assert_in_order($this->body($source, 'sayStatus'), [
+            'const text = await message;',
+            'if (!line || !line.isConnected) {',
+            'return false;',
+            '.textContent = text;',
+            'return true;',
+        ]);
+        $this->assert_in_order($this->body($source, 'paintResults'), [
+            'if (!await sayStatus(body, message, tone)) {',
+            'await addToast(message, {type: tone});',
+        ]);
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            "methodname: 'local_dimensions_apply_import_templates',",
+            'await Promise.allSettled([state.reading]);',
+            'await paintResults(body, response);',
+        ]);
+        $open = $this->body($source, 'openPreviewModal');
+        $this->assertStringContainsString('state.reading = refreshPreview(modal, state);', $open);
+        $this->assertSame(1, substr_count($open, 'refreshPreview('), 'Every read of the file is one a run can wait for.');
+    }
+
+    /**
+     * The import's Apply button is offered only while a row can still be ticked and no run is on its way.
+     *
+     * Changes that must make it fail: the button enabled again after every run; a run that does not hold it.
+     *
+     * @return void
+     */
+    public function test_the_import_offers_apply_only_while_a_row_waits(): void {
+        $source = $this->source('plans_transfer');
+
+        $sync = $this->body($source, 'syncApply');
+        $this->assertStringContainsString('modal.getBody()[0].querySelector(SELECTORS.itemCheck) !== null', $sync);
+        $this->assertStringContainsString("modal.setButtonDisabled('save', state.applying || !waiting);", $sync);
+        $this->assertSame(1, substr_count($source, "setButtonDisabled('save'"), 'One place decides about the button.');
+
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            'state.applying = true;',
+            'syncApply(modal, state);',
+            "methodname: 'local_dimensions_apply_import_templates',",
+            '} finally {',
+            'state.applying = false;',
+            'syncApply(modal, state);',
+        ]);
+        $this->assert_in_order($this->body($source, 'refreshPreview'), [
+            'modal.setBody(loading.outerHTML);',
+            'syncApply(modal, state);',
+            'modal.setBody(result.html);',
+            'syncApply(modal, state);',
+        ]);
+    }
+
+    /**
      * Whether a structure may be deleted is asked on the press, before the confirmation, and never read from the page.
      *
      * @return void
