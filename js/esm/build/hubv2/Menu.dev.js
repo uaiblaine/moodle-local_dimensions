@@ -11,7 +11,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * It is drawn in a layer of its own on the page's body, fixed to the viewport under its anchor's real
  * bottom (menukeys.placeMenu), so neither the map nor the outline, both of which clip what overflows them,
- * can cut it. React still delivers its events through the workspace.
+ * can cut it. One opened by a right click hangs from the pointer's place on its anchor instead, and follows it as
+ * the page scrolls. React still delivers its events through the workspace.
  *
  * @module     local_dimensions/hubv2/Menu
  * @copyright  2026 Anderson Blaine
@@ -20,23 +21,23 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ariaShortcut, shortcutCaps } from "./commands";
-import { firstActive, menuKey, placeMenu } from "./menukeys";
+import { firstActive, menuKey, placeAtPoint, placeMenu } from "./menukeys";
 const TYPE_AHEAD_PAUSE = 500;
 const boxOf = /* @__PURE__ */ __name((element) => {
   const rect = element.getBoundingClientRect();
   return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 }, "boxOf");
 const itemClass = /* @__PURE__ */ __name((item) => item.danger ? "local-dimensions-hubv2-menu-item local-dimensions-hubv2-menu-item--danger" : "local-dimensions-hubv2-menu-item", "itemClass");
-const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onRun, onClose }) => {
+const Menu = /* @__PURE__ */ __name(({ label, items, anchor, at, pane, rtl, mac, onRun, onClose }) => {
   const [active, setActive] = useState(() => firstActive(items.map((item) => ({ label: item.label, disabled: !!item.disabled }))));
   const [place, setPlace] = useState({ left: 0, top: 0 });
   const box = useRef(null);
   const buttons = useRef([]);
   const typed = useRef({ text: "", at: 0 });
-  const latest = useRef({ onClose, anchor, pane, rtl });
-  latest.current = { onClose, anchor, pane, rtl };
+  const latest = useRef({ onClose, anchor, at, pane, rtl });
+  latest.current = { onClose, anchor, at, pane, rtl };
   const position = useCallback(() => {
-    const { anchor: from, pane: around, rtl: backwards } = latest.current;
+    const { anchor: from, at: point, pane: around, rtl: backwards } = latest.current;
     const element = box.current;
     if (!element) {
       return;
@@ -45,18 +46,15 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
       latest.current.onClose(false);
       return;
     }
-    const placement = placeMenu(
-      boxOf(from),
-      { width: element.offsetWidth, height: element.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
-      around ? boxOf(around) : null,
-      backwards
-    );
+    const size = { width: element.offsetWidth, height: element.offsetHeight };
+    const view = { width: window.innerWidth, height: window.innerHeight };
+    const frombox = boxOf(from);
+    const placement = point ? placeAtPoint({ x: frombox.left + point.x, y: frombox.top + point.y }, size, view, backwards) : placeMenu(frombox, size, view, around ? boxOf(around) : null, backwards);
     setPlace({ left: placement.left, top: placement.top });
   }, []);
   useLayoutEffect(() => {
     position();
-  }, [position, items.length]);
+  }, [position, items.length, anchor, at]);
   useEffect(() => {
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
@@ -68,7 +66,8 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
   useEffect(() => {
     const onPointer = /* @__PURE__ */ __name((event) => {
       const target = event.target;
-      if (target && (box.current?.contains(target) || latest.current.anchor.contains(target))) {
+      const from = latest.current.anchor;
+      if (target && (box.current?.contains(target) || from instanceof HTMLButtonElement && from.contains(target))) {
         return;
       }
       latest.current.onClose(true);
@@ -117,7 +116,7 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
         children: items.map((item, index) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
           item.separator ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-sep", role: "separator" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-            lineNumber: 220,
+            lineNumber: 223,
             columnNumber: 39
           }) : null,
           /* @__PURE__ */ jsxDEV(
@@ -142,29 +141,29 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
               children: [
                 item.checkbox ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 241,
+                  lineNumber: 244,
                   columnNumber: 33
                 }) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 240,
+                  lineNumber: 243,
                   columnNumber: 29
                 }) : /* @__PURE__ */ jsxDEV("i", { className: `fa ${item.icon ?? "fa-circle"} local-dimensions-hubv2-menu-icon`, "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 243,
+                  lineNumber: 246,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-label", children: item.label }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 244,
+                  lineNumber: 247,
                   columnNumber: 25
                 }),
                 item.shortcut ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", "aria-hidden": "true", children: shortcutCaps(item.shortcut, mac).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 247,
+                  lineNumber: 250,
                   columnNumber: 80
                 })) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 246,
+                  lineNumber: 249,
                   columnNumber: 29
                 }) : null
               ]
@@ -173,13 +172,13 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 221,
+              lineNumber: 224,
               columnNumber: 21
             }
           )
         ] }, item.id, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 219,
+          lineNumber: 222,
           columnNumber: 17
         }))
       },
@@ -187,7 +186,7 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, pane, rtl, mac, onR
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-        lineNumber: 210,
+        lineNumber: 213,
         columnNumber: 9
       }
     ),

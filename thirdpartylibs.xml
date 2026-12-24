@@ -2,7 +2,7 @@
 <!--
     React Flow ships as one ES module with its dependencies inlined, built as
     js/esm/vendor/xyflow/README.md describes, and is bundled into js/esm/build/bundle.js.
-    xyflow.js SHA-384: sha384-vzPsMFISOu9edGjb6jdNRBvzJDygWLVACbT7XYUlJXhttH45g3xJWS7SEHpSBFXz
+    xyflow.js SHA-384: sha384-PzPxl8sN7Ntt+Qt0pgQeX+Zu7+qmywgNZRtuFxvMapVkstARVzKfwI1xgRadoC9g
 -->
 <libraries>
     <library>

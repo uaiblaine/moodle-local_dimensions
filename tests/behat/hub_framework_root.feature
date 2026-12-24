@@ -35,9 +35,11 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And I should see "Behat framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And I should see "BF1" in the "aside.local-dimensions-hubv2-panel" "css_element"
     # The controls of "A reader sees the structure's facts on the root and none of its actions".
-    And "More actions" "button" should exist in the "aside.local-dimensions-hubv2-panel" "css_element"
-    And "Add competency" "button" should exist in the "aside.local-dimensions-hubv2-panel" "css_element"
-    When I click on "Edit structure" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And "Actions of Behat framework" "button" should exist in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And "Add competency" "button" should exist in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    # The selected root is drawn twice and its toolbar once, on the side acted in.
+    And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I click on "Edit structure" "button" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed framework"
     And I click on "Save changes" "button" in the "Edit structure" "dialogue"
     Then I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
@@ -48,12 +50,12 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Given I log in as "admin"
     When I visit "/local/dimensions/central.php"
     And I should see "Visible" in the "[data-region='framework-visibility']" "css_element"
-    And I click on "More actions" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And I click on "Actions of Behat framework" "button" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And I click on "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Hide structure')]" "xpath_element"
     Then I should see "Hidden" in the "[data-region='framework-visibility']" "css_element"
     And I should see "Behat framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     # The root's menu now offers to show it again, and no longer to hide it.
-    And I click on "More actions" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And I click on "Actions of Behat framework" "button" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Show structure')]" "xpath_element" should exist
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Hide structure')]" "xpath_element" should not exist
 
@@ -117,7 +119,8 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Then I should see "Engineering framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And I should see "ENGFW" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And "Edit structure" "button" should not exist
-    And "More actions" "button" should not exist
+    And "Actions of Engineering framework" "button" should not exist
+    And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
     And "Add competency" "button" should not exist
     # Nothing to create, import or reveal: the Structures menu is not drawn.
     And "[data-region='structures-menu']" "css_element" should not exist

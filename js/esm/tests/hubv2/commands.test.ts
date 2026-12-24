@@ -25,7 +25,7 @@
  */
 
 import {
-    ACTIONS, actionState, actionsFor, ariaShortcut, shortcutAction, shortcutCaps,
+    ACTIONS, actionState, actionsFor, ariaShortcut, menuActionsFor, shortcutAction, shortcutCaps,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -92,6 +92,7 @@ describe('a reader', () => {
         const keys = [
             {key: 'ArrowUp', altKey: true}, {key: 'ArrowDown', altKey: true}, {key: 'Delete'}, {key: 'F2'},
             {key: 'Enter', ctrlKey: true}, {key: 'Enter', metaKey: true, shiftKey: true}, {key: 'Insert'},
+            {key: 'Enter', altKey: true},
         ];
         keys.forEach((key) => {
             const command = shortcutAction(key, 'outline') as ActionId;
@@ -158,6 +159,46 @@ describe('a manager', () => {
     });
 });
 
+describe('an item\'s menu', () => {
+    const ids = (given: ActionContext): ActionId[] => menuActionsFor(given).map((view) => view.spec.id);
+
+    it('holds eleven actions on a competency, the first editing and the last deleting', () => {
+        expect(ids(context())).toEqual([
+            'edit', 'rename', 'addchild', 'quicksibling', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'relate', 'delete',
+        ]);
+        expect(menuActionsFor(context())[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
+    });
+
+    it('leaves the first child and picking on the map to the palette, which offers what it did', () => {
+        const palette = offered(['node'], context());
+        expect(palette.filter((id) => !ids(context()).includes(id))).toEqual(['quickchild', 'movepick']);
+        expect(palette).toEqual(NODE_ACTIONS);
+        // The first child keeps its key.
+        expect(shortcutAction({key: 'Enter', ctrlKey: true, shiftKey: true}, 'outline')).toBe('quickchild');
+    });
+
+    it('leaves the inline editor\'s actions out where the outline is not drawn', () => {
+        expect(ids(context({layout: 'map'}))).toEqual([
+            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'relate', 'delete',
+        ]);
+    });
+
+    it('adds at the top level from the root, in the first group, beside the key that edits', () => {
+        const views = menuActionsFor(context({node: null}));
+        expect(views.map((view) => view.spec.id))
+            .toEqual(['fwedit', 'addtop', 'fwscale', 'fwhide', 'fwduplicate', 'fwexport', 'fwdelete']);
+        expect(views.slice(0, 3).map((view) => view.spec.group)).toEqual([1, 1, 1]);
+        expect(views[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
+    });
+
+    it('is empty for a reader, and while a move is being picked', () => {
+        expect(ids(context({node: node({canmanage: false})}))).toEqual([]);
+        expect(ids(context({node: null, frameworkcanmanage: false}))).toEqual([]);
+        expect(ids(context({moving: node({id: 9})}))).toEqual([]);
+        expect(ids(context({node: null, moving: node({id: 9})}))).toEqual([]);
+    });
+});
+
 describe('the workspace\'s commands', () => {
     it('offer the views other than the current one', () => {
         expect(offered(['workspace'], context({layout: 'map'})).filter((id) => id.startsWith('view')))
@@ -203,6 +244,15 @@ describe('shortcutAction', () => {
         expect(shortcutAction({key: 'Insert'}, 'outline')).toBe('quicksibling');
         ['F2', 'Insert'].forEach((key) => expect(shortcutAction({key}, 'map')).toBeNull());
         expect(shortcutAction({key: 'Enter', ctrlKey: true}, 'map')).toBeNull();
+    });
+
+    it('edits with Alt+Enter in both panes, and leaves it to the browser with any other modifier', () => {
+        expect(shortcutAction({key: 'Enter', altKey: true}, 'outline')).toBe('edit');
+        expect(shortcutAction({key: 'Enter', altKey: true}, 'map')).toBe('edit');
+        expect(shortcutAction({key: 'Enter', altKey: true, shiftKey: true}, 'outline')).toBeNull();
+        expect(shortcutAction({key: 'Enter', altKey: true, ctrlKey: true}, 'outline')).toBeNull();
+        expect(shortcutAction({key: 'Enter', altKey: true, metaKey: true}, 'map')).toBeNull();
+        expect(ariaShortcut({key: 'Enter', alt: true}, true)).toBe('Alt+Enter');
     });
 
     it('leaves Enter and Tab to the tree: neither is an authoring key', () => {

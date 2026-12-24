@@ -40,14 +40,20 @@ Feature: Run the Competency hub's commands from the keyboard
     And I press the right key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A1']]" "xpath_element"
     And I press the enter key
-    # A menu opened with the pointer gives the focus back to the row, or to the panel's button, on Escape.
+    # A menu opened with the pointer gives the focus back to the row on Escape.
     And I click on "Actions of Leaf A1" "button"
     And I press the escape key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A1']]" "xpath_element"
-    And I click on "More actions" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
-    And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete')]" "xpath_element" should exist
+    # The same from a row that is only hovered: its button goes with the pointer, the row takes the focus.
+    And I hover over the "//li[@role='treeitem'][.//span[.='Leaf A2']]" "xpath_element" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I click on "Actions of Leaf A2" "button"
+    And "//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete')]" "xpath_element" should exist
+    And "(//*[@role='menu']//button[@role='menuitem'])[11]" "xpath_element" should exist
+    And "(//*[@role='menu']//button[@role='menuitem'])[12]" "xpath_element" should not exist
     And I press the escape key
-    And the focused element is "More actions" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']]" "xpath_element"
+    # The panel describes and does not act.
+    And "button" "css_element" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
     # The selected row carries the menu's button; Enter on it opens the menu on its first action.
     When I set the focus on the "Actions of Leaf A1" "button"
     And I press the enter key
@@ -73,6 +79,31 @@ Feature: Run the Competency hub's commands from the keyboard
     And ".local-dimensions-hubv2-movedialog" "css_element" should not exist
     And I should see "Domain B" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And "//li[@role='treeitem'][.//span[.='Domain B']]/following-sibling::li[1][@aria-level='3'][.//span[.='Leaf A1']]" "xpath_element" should exist
+
+  Scenario: Alt+Enter edits the focused competency, and the focus comes back to its row
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I set the focus on the "Display options" "button"
+    # One Tab stop: from the tree's header into the tree, and the toolbar's buttons are not stops.
+    And I press the tab key
+    And I press the right key
+    And I press the down key
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']]" "xpath_element"
+    When I press the alt enter key
+    And I set the field "Short name" in the "Edit competency" "dialogue" to "Domain B edited"
+    And I click on "Save changes" "button" in the "Edit competency" "dialogue"
+    Then I should see "Domain B edited" in the ".local-dimensions-hubv2-tree" "css_element"
+    And "Edit competency" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B edited']]" "xpath_element"
+    # On the root the key opens the framework's form, and closing it gives the root's row the focus.
+    And I press the home key
+    And I press the alt enter key
+    And "Edit structure" "dialogue" should exist
+    And I click on "Cancel" "button" in the "Edit structure" "dialogue"
+    And "Edit structure" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
 
   Scenario: Alt+Down moves the focused competency below its next sibling and keeps the focus on it
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
@@ -123,7 +154,7 @@ Feature: Run the Competency hub's commands from the keyboard
     And "//li[@role='treeitem'][.//span[.='Leaf A2']]/following-sibling::li[1][.//span[.='Leaf A3']]" "xpath_element" should exist
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A3']]" "xpath_element"
 
-  Scenario: A reader sees no menu button, and the command keys change nothing
+  Scenario: A reader sees no toolbar, and the command keys change nothing
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
@@ -134,8 +165,12 @@ Feature: Run the Competency hub's commands from the keyboard
     And I press the enter key
     And I should see "Domain A" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     Then "Actions of Domain A" "button" should not exist
-    And "More actions" "button" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
-    And "Edit" "button" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
+    And I hover over the "//li[@role='treeitem'][.//span[.='Domain B']]" "xpath_element" in the ".local-dimensions-hubv2-tree" "css_element"
+    And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
+    And "Edit" "button" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
+    And I press the alt enter key
+    And "Edit competency" "dialogue" should not exist
     When I press the alt down key
     Then "//li[@role='treeitem'][.//span[.='Domain A']]/following-sibling::li[1][.//span[.='Domain B']]" "xpath_element" should exist
     And I press the ctrl enter key

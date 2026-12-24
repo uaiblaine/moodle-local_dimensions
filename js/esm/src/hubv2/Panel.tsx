@@ -14,20 +14,17 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The panel beside the outline and the map: the selected competency's details and actions, or the
- * framework's when nothing is selected, and the controls of the move mode while it lasts.
+ * The panel beside the outline and the map: the selected competency's details, or the framework's when
+ * nothing is selected, and the controls of the move mode while it lasts.
  *
  * Every related competency is listed in words, each a button that reveals it in both panes; the map
  * draws, besides, a dotted edge to those it shows. A relation is never said by the drawing alone.
  *
- * Its buttons are the action registry's (commands.ts), the same list and the same decision the node's
- * menu and the command palette draw from: "Edit" and "Add child", then "More actions", which opens the
- * node's own menu under itself (the destructive action lives there, last). With nothing selected the root is
+ * It only describes: the item itself acts (Toolbar.tsx, its menu, its keys). With nothing selected the root is
  * selected, and the panel shows the framework: its name, ID number, context, visibility (a status label), scale
  * with the values the framework counts as proficient, the taxonomy term of each level, the competencies' total
- * and the summary (summary.ts), which the palette's command brings into view; then the framework's own actions
- * ("Edit structure", then "More actions", the root's menu) and "Add competency". During a move it shows what the
- * move needs.
+ * and the summary (summary.ts), which the palette's command brings into view. During a move it shows what the
+ * move needs, which no item does.
  *
  * A lens shown puts its section first (its sentence, legend and list, LensPanel.tsx), above whatever is selected;
  * the checker, while open, is the panel's whole content until its close button or a selection closes it.
@@ -52,18 +49,11 @@ import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import type {Framework, PanelSection, PathItem, StructureNode, Usage} from './types';
 
-/** What the panel's buttons do: run an action of the registry, open the node's menu, reveal a relation. */
+/** What the panel's buttons do: run an action of the move, reveal a relation. */
 export type PanelActions = {
     run: (id: ActionId) => void,
-    menu: (anchor: HTMLElement) => void,
     reveal: (item: PathItem) => void,
 };
-
-/** The actions the panel draws as buttons; every other one is in "More actions". */
-const PANEL_BUTTONS: ActionId[] = ['edit', 'addchild'];
-
-/** The framework's action the root's panel draws as its button; the rest are in "More actions". */
-const FRAMEWORK_BUTTONS: ActionId[] = ['fwedit'];
 
 /** The panel's props. */
 export type PanelProps = {
@@ -75,14 +65,8 @@ export type PanelProps = {
     usage: Usage | null,
     related: PathItem[],
     moving: StructureNode | null,
-    // The registry's actions offered here: on the selected competency, on the move, at the top level.
-    nodeactions: ActionView[],
-    // Whether the node's menu is open from the panel's "More actions".
-    menuopen: boolean,
+    // The registry's actions on the move in progress.
     moveactions: ActionView[],
-    topactions: ActionView[],
-    // The registry's actions on the framework, offered on the root.
-    frameworkactions: ActionView[],
     summary: SummaryLine[],
     // The summary's heading, which the palette's "Framework summary" focuses.
     summaryRef: RefObject<HTMLHeadingElement | null>,
@@ -156,39 +140,6 @@ const UsageLists = ({labels, usage}: {labels: Labels, usage: Usage | null}): Rea
 };
 
 /**
- * The Bootstrap classes of an action's button: the first of the list is the primary one, a destructive
- * one is drawn as such.
- *
- * @param {object} view The action.
- * @param {boolean} first Whether it is the list's first.
- * @returns {string} The classes.
- */
-const buttonClass = (view: ActionView, first: boolean): string => {
-    if (view.spec.danger) {
-        return 'btn btn-sm btn-outline-danger';
-    }
-    return first ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary';
-};
-
-/**
- * The "More actions" button, which opens the selection's menu under itself.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The button.
- */
-const MoreButton = ({labels, open, menu}: {labels: Labels, open: boolean, menu: (anchor: HTMLElement) => void}): ReactNode => (
-    <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={(event) => menu(event.currentTarget)}
-    >
-        {labels.hubv2_moreactions}<i className="fa fa-chevron-down ms-1" aria-hidden="true" />
-    </button>
-);
-
-/**
  * The classes of the framework's visibility label: the success tone while visible, the neutral one while hidden.
  *
  * @param {boolean} visible Whether the framework is visible.
@@ -250,35 +201,6 @@ const FrameworkFacts = ({labels, framework}: {labels: Labels, framework: Framewo
 );
 
 /**
- * The buttons of a list of actions, each with its icon; a disabled one says why when it can.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The buttons.
- */
-const ActionButtons = ({labels, views, run, secondary = false}: {
-    labels: Labels,
-    views: ActionView[],
-    run: (id: ActionId) => void,
-    // Whether the surface's primary action is elsewhere, so none of these takes the solid fill.
-    secondary?: boolean,
-}): ReactNode => (
-    <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
-        {views.map((view, index) => (
-            <button
-                key={view.spec.id}
-                type="button"
-                className={buttonClass(view, index === 0 && !secondary)}
-                disabled={view.state === 'disabled'}
-                title={view.state === 'disabled' && view.spec.id === 'rule' ? labels.central_rule_nochildren : undefined}
-                onClick={() => run(view.spec.id)}
-            >
-                <i className={`fa ${view.spec.icon} me-1`} aria-hidden="true" />{labels[view.spec.label]}
-            </button>
-        ))}
-    </div>
-);
-
-/**
  * The move mode's controls: what to do next, and the move's own actions (top level, cancel).
  *
  * @param {object} props The props.
@@ -292,7 +214,14 @@ const MoveSection = ({labels, moving, views, run}: {
 }): ReactNode => (
     <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-movesec">
         <p className="mb-2">{fill(labels.hubv2_movepick, moving.shortname)}</p>
-        <ActionButtons labels={labels} views={views} run={run} />
+        <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
+            {views.map((view, index) => (
+                <button key={view.spec.id} type="button" onClick={() => run(view.spec.id)}
+                    className={index === 0 ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'}>
+                    <i className={`fa ${view.spec.icon} me-1`} aria-hidden="true" />{labels[view.spec.label]}
+                </button>
+            ))}
+        </div>
     </section>
 );
 
@@ -349,8 +278,8 @@ export const CompanionSections = ({labels, state}: {labels: Labels, state?: Sect
  * @returns {ReactNode} The panel.
  */
 const Panel = (props: PanelProps): ReactNode => {
-    const {labels, framework, count, node, path, usage, related, moving, nodeactions, menuopen, moveactions, topactions,
-        frameworkactions, summary, summaryRef, actions, lens, checker, sections} = props;
+    const {labels, framework, count, node, path, usage, related, moving, moveactions, summary, summaryRef, actions, lens,
+        checker, sections} = props;
     const movesection = moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null;
 
     if (checker) {
@@ -383,23 +312,6 @@ const Panel = (props: PanelProps): ReactNode => {
                     </dl>
                     <p className="text-muted small mb-0">{labels.hubv2_noselection}</p>
                 </section>
-                {frameworkactions.length > 0 ? (
-                    <section className="local-dimensions-hubv2-sec">
-                        <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_actions}</h4>
-                        <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
-                            <ActionButtons labels={labels}
-                                views={frameworkactions.filter((view) => FRAMEWORK_BUTTONS.includes(view.spec.id))}
-                                run={actions.run} />
-                            <MoreButton labels={labels} open={menuopen} menu={actions.menu} />
-                        </div>
-                    </section>
-                ) : null}
-                {topactions.length > 0 ? (
-                    <section className="local-dimensions-hubv2-sec">
-                        <ActionButtons labels={labels} views={topactions} run={actions.run}
-                            secondary={frameworkactions.length > 0} />
-                    </section>
-                ) : null}
             </aside>
         );
     }
@@ -487,17 +399,6 @@ const Panel = (props: PanelProps): ReactNode => {
                     </ul>
                 ) : null}
             </section>
-
-            {nodeactions.length > 0 ? (
-                <section className="local-dimensions-hubv2-sec">
-                    <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_actions}</h4>
-                    <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
-                        <ActionButtons labels={labels} views={nodeactions.filter((view) => PANEL_BUTTONS.includes(view.spec.id))}
-                            run={actions.run} />
-                        <MoreButton labels={labels} open={menuopen} menu={actions.menu} />
-                    </div>
-                </section>
-            ) : null}
 
             <CompanionSections labels={labels} state={sections} />
         </aside>

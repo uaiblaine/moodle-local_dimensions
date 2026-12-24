@@ -105,9 +105,8 @@ card with its colour, name, taxonomy or rule and a count,
 parent-child edges in the rule's colour under a competency with a rule, and dotted edges to the
 selected competency's related ones. The tree loads lazily (25 children at a time), pans and zooms,
 and has an overview map. The panel beside it shows the selected competency (path, where it is used,
-scale and rule, appearance, description, related competencies) and its actions, which are the hub's
-own dialogues: add (the panel's own button, which knows the selection, takes the place of the tab's),
-edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
+scale and rule, appearance, description, related competencies). The item's actions are the hub's
+own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
 on the map, by click or Enter; the confirmation names the current or new parent whose rule core
 resets), move up or down, and delete. The panel lists every related competency in words, each a
 button that reveals it; the map also draws a dotted edge to those it shows. The map is one Tab stop
@@ -124,9 +123,10 @@ deletes through the same check and dialogues.
 
 The framework is the root of the outline and of the map. Selected (as it is when nothing else is), the
 panel shows its name, ID number, context (the site or the category), visibility, scale with the
-values it counts as proficient and its default one, the taxonomy term of each level and its summary;
-then **Edit structure** and **More actions**, the root's menu: **Configure scale**, **Hide structure**
-or **Show structure**, **Duplicate**, **Export to CSV** and **Delete structure**. They are the
+values it counts as proficient and its default one, the taxonomy term of each level and its summary.
+The root's toolbar holds **Edit structure** and **Add competency** (its row always shows the "+"), and its
+menu, besides, **Configure scale**, **Hide structure** or **Show structure**, **Duplicate**, **Export to
+CSV** and **Delete structure**. The framework's are the
 Structures tab's own dialogues and services, offered to whoever manages competencies in the
 framework's context. After an edit, the scale, the visibility or a duplicate the tab shows the same
 framework again with the branches that were open and the selection; a duplicate's copy is listed in
@@ -178,15 +178,21 @@ address (`&lens=usage`, `rules`, `relations`).
 
 #### Commands and keys of the workspace
 
-Every action is in three places that run the same thing: the panel (**Edit**, **Add child**, and **More
-actions**, which opens the node's menu under it), the node's menu and the command palette. A viewer who may not manage a competency is offered none of them on it, and its keys
-do nothing; core checks the right again on every change.
+Every action is in three places that run the same thing: the item's own toolbar, the item's menu and the
+command palette. The panel only describes. Hovering a card or a row shows its toolbar: **Edit**, **Add
+child** and the "more" button, which opens the menu. On the selected item it stays, and on the map, or in
+the Tree view, **Link courses and activities** and **Set the rule** join it; beside each other, the tree
+and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
+toolbar is hidden while competencies are picked and while a move is being picked. Every action of it is
+in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
+and its keys and gestures do nothing; core checks the right again on every change.
 
 | Where | Key | What it does |
 |---|---|---|
 | Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency and the framework summary |
 | | F8, Shift+F8 | The next or the previous finding of the structure check, revealed and selected |
-| On an item of the outline or the map | Shift+F10 or the context-menu key | The item's menu (also the "more" button on the selected row or card); on the root, the framework's |
+| On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
+| | Alt+Enter, or a double click | The item's edit form; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
 | | Delete | Delete the competency, after the usual check and confirmation |
 | On a row of the outline | F2 | Rename the competency in place |

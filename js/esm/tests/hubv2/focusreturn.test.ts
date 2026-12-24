@@ -37,12 +37,6 @@ describe('focusReturn', () => {
         expect(focusReturn({kind: 'item', pane: 'map'}, null, outlineonly)).toEqual({kind: 'item', pane: 'outline'});
     });
 
-    it('gives it back to the control that opened the layer while it is on the page', () => {
-        expect(focusReturn({kind: 'control', connected: true}, 'map', both)).toEqual({kind: 'control'});
-        // Control: the same control gone goes to the pane that last had the focus.
-        expect(focusReturn({kind: 'control', connected: false}, 'map', both)).toEqual({kind: 'item', pane: 'map'});
-    });
-
     it('gives a layer opened by another layer to the selected item of the pane that last had the focus', () => {
         expect(focusReturn({kind: 'layer'}, 'map', both)).toEqual({kind: 'item', pane: 'map'});
         expect(focusReturn({kind: 'layer'}, 'outline', both)).toEqual({kind: 'item', pane: 'outline'});

@@ -55,7 +55,6 @@ export const KEYS = [
     'hubv2_a11y_position',
     'hubv2_a11y_related',
     'hubv2_a11y_rule',
-    'hubv2_actions',
     'hubv2_actionsof',
     'hubv2_appearance',
     'hubv2_assessment',

@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {firstActive, menuKey, placeMenu} from '../../src/hubv2/menukeys';
+import {firstActive, menuKey, placeAtPoint, placeMenu} from '../../src/hubv2/menukeys';
 
 const items = [
     {label: 'Edit', disabled: false},
@@ -115,5 +115,26 @@ describe('placeMenu', () => {
         const tall = placeMenu({left: 500, top: 390, right: 532, bottom: 410}, {width: 220, height: 700}, view, null, false);
         expect(tall.top).toBeGreaterThanOrEqual(8);
         expect(tall.top + 700).toBeLessThanOrEqual(800 - 8 + 0.5);
+    });
+});
+
+describe('placeAtPoint', () => {
+    const view = {width: 1000, height: 800};
+    const size = {width: 220, height: 300};
+
+    it('opens with its corner at the pointer, towards the text\'s end', () => {
+        expect(placeAtPoint({x: 300, y: 200}, size, view, false)).toEqual({left: 300, top: 200, above: false});
+        expect(placeAtPoint({x: 300, y: 200}, size, view, true)).toEqual({left: 300 - 220, top: 200, above: false});
+    });
+
+    it('takes the pointer\'s other side where the viewport ends', () => {
+        expect(placeAtPoint({x: 900, y: 750}, size, view, false)).toEqual({left: 900 - 220, top: 750 - 300, above: true});
+        expect(placeAtPoint({x: 50, y: 200}, size, view, true).left).toBe(50);
+    });
+
+    it('stays inside the viewport when neither side fits', () => {
+        const place = placeAtPoint({x: 100, y: 400}, {width: 220, height: 700}, view, false);
+        expect(place.top).toBe(800 - 8 - 700);
+        expect(place.above).toBe(false);
     });
 });
