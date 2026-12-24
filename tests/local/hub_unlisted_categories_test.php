@@ -314,4 +314,33 @@ final class hub_unlisted_categories_test extends advanced_testcase {
         }
         $this->fail('Expected a refusal');
     }
+
+    /**
+     * The hub's page gives a visitor who is not logged in one answer, whatever context the address names.
+     *
+     * @return void
+     */
+    public function test_a_visitor_gets_one_answer_for_every_context(): void {
+        global $CFG, $DB, $OUTPUT, $PAGE, $SITE, $USER;
+        $this->resetAfterTest();
+        $f = $this->fixture();
+        $this->setUser(null);
+        $answers = [];
+        $ids = [
+            'unlisted' => context_coursecat::instance((int) $f['secret']->id)->id,
+            'missing' => (int) $DB->get_field_sql('SELECT MAX(id) FROM {context}') + 100,
+        ];
+        $cwd = getcwd();
+        chdir(__DIR__ . '/../..');
+        foreach ($ids as $label => $id) {
+            $_GET['pagecontextid'] = $id;
+            $answers[$label] = $this->refusal(static function () use ($CFG, $DB, $OUTPUT, $PAGE, $SITE, $USER): void {
+                require(__DIR__ . '/../../central.php');
+            });
+        }
+        chdir($cwd);
+        unset($_GET['pagecontextid']);
+        $this->assertNotSame('invalidcontext', $answers['unlisted']);
+        $this->assertSame($answers['unlisted'], $answers['missing']);
+    }
 }

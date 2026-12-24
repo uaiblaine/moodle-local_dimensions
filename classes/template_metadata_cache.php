@@ -91,9 +91,8 @@ class template_metadata_cache {
      *
      * Cache hits are honoured one-by-one; only the missing IDs hit the database,
      * via one customfield_data SELECT (chunked at 1000 to stay under DB
-     * placeholder limits) plus one timemodified SELECT. Picture URLs remain
-     * per-template (the file storage API has no cheap batch path) but those are
-     * stored back into MUC so subsequent reads hit cache.
+     * placeholder limits), one timemodified SELECT and one or two file
+     * listings for the card images.
      *
      * Use this when rendering a list of templates (e.g. the Plans tab) to
      * avoid N cache reads + N SQL misses on a cold cache.
@@ -183,7 +182,16 @@ class template_metadata_cache {
             }
         }
 
-        $usebuiltinpictures = picture_manager::is_builtin_mode();
+        // Built-in card images first, then customfield_picture's for the templates without one.
+        $images = picture_manager::is_builtin_mode()
+            ? picture_manager::get_image_urls('lp', $missing, 'cardimage')
+            : [];
+        $images += picture_manager::get_external_image_urls(
+            array_filter(array_map(
+                static fn(array $byshortname): ?\stdClass => $byshortname[constants::CFIELD_CUSTOMCARD] ?? null,
+                array_diff_key($byinstance, $images)
+            ))
+        );
 
         foreach ($missing as $id) {
             $byshortname = $byinstance[$id];
@@ -207,19 +215,9 @@ class template_metadata_cache {
                     array_keys(constants::singlecourseredirect_options()),
                     constants::SINGLECOURSEREDIRECT_INHERIT
                 ),
-                'templatecardimageurl' => null,
+                'templatecardimageurl' => $images[$id] ?? null,
                 'timemodified' => $timemodifiedmap[$id],
             ];
-
-            if ($usebuiltinpictures) {
-                $payload['templatecardimageurl'] = picture_manager::get_image_url('lp', $id, 'cardimage');
-            }
-            if (empty($payload['templatecardimageurl'])) {
-                $payload['templatecardimageurl'] = self::get_external_card_image_url(
-                    $byshortname,
-                    constants::CFIELD_CUSTOMCARD
-                );
-            }
 
             $cache->set($id, $payload);
             $result[$id] = self::normalise_payload($payload);
@@ -340,8 +338,10 @@ class template_metadata_cache {
             $payload['templatecardimageurl'] = picture_manager::get_image_url('lp', $templateid, 'cardimage');
         }
 
-        if (empty($payload['templatecardimageurl'])) {
-            $payload['templatecardimageurl'] = self::get_external_card_image_url($byshortname, constants::CFIELD_CUSTOMCARD);
+        if (empty($payload['templatecardimageurl']) && isset($byshortname[constants::CFIELD_CUSTOMCARD])) {
+            $payload['templatecardimageurl'] = picture_manager::get_external_image_urls(
+                [$templateid => $byshortname[constants::CFIELD_CUSTOMCARD]]
+            )[$templateid] ?? null;
         }
 
         return $payload;
@@ -492,48 +492,6 @@ class template_metadata_cache {
             return '';
         }
         return trim((string)$records[$shortname]->value);
-    }
-
-    /**
-     * Get card image URL from legacy customfield_picture storage.
-     *
-     * @param array $records Records keyed by shortname.
-     * @param string $shortname Field shortname.
-     * @return string|null
-     */
-    private static function get_external_card_image_url(array $records, string $shortname): ?string {
-        if (empty($records[$shortname])) {
-            return null;
-        }
-
-        $record = $records[$shortname];
-        if (empty($record->dataid) || empty($record->contextid)) {
-            return null;
-        }
-
-        $fs = get_file_storage();
-        $files = $fs->get_area_files(
-            (int)$record->contextid,
-            'customfield_picture',
-            'file',
-            (int)$record->dataid,
-            '',
-            false
-        );
-
-        if (empty($files)) {
-            return null;
-        }
-
-        $file = reset($files);
-        return \moodle_url::make_pluginfile_url(
-            $file->get_contextid(),
-            $file->get_component(),
-            $file->get_filearea(),
-            $file->get_itemid(),
-            $file->get_filepath(),
-            $file->get_filename()
-        )->out();
     }
 
     /**

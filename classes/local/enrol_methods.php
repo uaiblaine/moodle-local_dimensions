@@ -175,6 +175,7 @@ class enrol_methods {
      * may view it without an enrolment.
      *
      * Not can_access_course(): that also admits whoever a guest method without a password lets in.
+     * {@see helper::manageable_course_constraint()} asks the same of a whole list in SQL: keep them in step.
      *
      * @param \stdClass $course Course record with id and visible.
      * @param int $userid User.

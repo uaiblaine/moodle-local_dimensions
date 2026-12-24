@@ -112,13 +112,18 @@ class process_enrol_method extends \core\task\adhoc_task {
      * Map of pending (queued or still running) combinations, keyed by key().
      *
      * Includes failed-and-retrying tasks on purpose: the combination stays "processing" until
-     * its task completes for good, so it cannot be re-queued meanwhile.
+     * its task completes for good, so it cannot be re-queued meanwhile. A task with no attempt left
+     * never runs again by itself, though core keeps its row for weeks, so it is no longer pending: the
+     * manager can ask again, and core revives the row of an identical request.
      *
      * @return array Map of combination key => true (test membership with isset).
      */
     public static function pending_map(): array {
         $map = [];
         foreach (\core\task\manager::get_adhoc_tasks(self::class) as $task) {
+            if ($task->get_attempts_available() <= 0) {
+                continue;
+            }
             $data = $task->get_custom_data();
             if (empty($data->courseid) || empty($data->method) || empty($data->cohortid)) {
                 continue;
@@ -191,14 +196,6 @@ class process_enrol_method extends \core\task\adhoc_task {
         if (!enrol_is_enabled($method)) {
             return;
         }
-        $course = $DB->get_record('course', ['id' => $courseid]);
-        if (!$course || !$DB->record_exists('cohort', ['id' => $cohortid])) {
-            return;
-        }
-        $context = \context_course::instance($courseid);
-        if (!enrol_methods::can_configure($course, (int) $this->get_userid())) {
-            return;
-        }
         $plugin = enrol_get_plugin($method);
         if (!$plugin) {
             return;
@@ -211,6 +208,15 @@ class process_enrol_method extends \core\task\adhoc_task {
             throw new \moodle_exception('central_enrol_busy', 'local_dimensions');
         }
         try {
+            // Read under the lock: the wait is long enough for the course, the cohort or the requester's role to go.
+            $course = $DB->get_record('course', ['id' => $courseid]);
+            if (!$course || !$DB->record_exists('cohort', ['id' => $cohortid])) {
+                return;
+            }
+            if (!enrol_methods::can_configure($course, (int) $this->get_userid())) {
+                return;
+            }
+            $context = \context_course::instance($courseid);
             if ($action === self::ACTION_APPLY) {
                 $this->apply($plugin, $course, $method, $cohortid, $roleid, $templateid, $context);
             } else {

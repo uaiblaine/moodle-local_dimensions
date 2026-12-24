@@ -48,7 +48,6 @@ $string['cachedef_course_customfields'] = 'Course custom field values used by th
 $string['cachedef_fontawesome_iconmap'] = 'Font Awesome icon map for the icon picker';
 $string['cachedef_plan_trail'] = 'Plan competency trail data';
 $string['cachedef_returncontext'] = 'Session context for the course return button (returns to the plan or the competency)';
-$string['cachedef_template_courses'] = 'Valid course IDs per learning plan template';
 $string['cachedef_template_metadata'] = 'Cached learning plan template metadata for card rendering';
 $string['cachedef_template_scss'] = 'Compiled CSS from template SCSS custom fields';
 $string['cardicon'] = 'Locked card icon';
@@ -151,13 +150,26 @@ $string['central_frameworks_import_done'] = 'Import complete: {$a->count} compet
 $string['central_frameworks_import_emptyscale'] = 'The CSV has no scale values for the framework, so no scale can be chosen.';
 $string['central_frameworks_import_encoding'] = 'Encoding';
 $string['central_frameworks_import_file'] = 'CSV file';
+$string['central_frameworks_import_idnumbertaken'] = 'The ID number "{$a}" is already used by another structure of the site. Change it in the structure row of the CSV to import a copy.';
+$string['central_frameworks_import_idnumbertakenin'] = 'The ID number "{$a->idnumber}" is already used by a structure in "{$a->place}". Change it in the structure row of the CSV to import a copy.';
 $string['central_frameworks_import_invalidfile'] = 'The file could not be read as CSV. Check the separator and encoding, then try again.';
 $string['central_frameworks_import_noframeworkrow'] = 'The CSV has no structure row (one with the isframework column set).';
+$string['central_frameworks_import_orphans'] = 'Nothing was imported: the file has no way from these competencies to the structure, because their parent ID number matches no other row or the rows name each other as parents. Correct the parent ID number of: {$a}';
 $string['central_frameworks_import_scalename'] = 'Competency scale: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'The framework needs a site scale that you may not create. Ask someone who manages site scales to create a scale with these items first: {$a}';
 $string['central_frameworks_import_title'] = 'Import structure from CSV';
 $string['central_frameworks_import_updateexisting'] = 'Update the existing structure with the same ID number';
-$string['central_frameworks_import_updateexisting_help'] = 'When a structure with the same ID number already exists in this context, update it in place instead of creating a new one. Competencies are matched by ID number: existing ones are updated, new ones are added, and none are removed. When this is off, a new structure is always created.';
+$string['central_frameworks_import_updateexisting_help'] = 'What happens when a structure with the ID number in the file already exists.
+
+* **Ticked**: the structure with that ID number in this context is updated in place. Its competencies are matched by ID number: existing ones take the values in the file, empty descriptions and rules included, new ones are added and none is removed. A hidden structure stays hidden.
+* **Not ticked**: a new structure is always created, so its ID number must not be in use anywhere on the site.
+
+**When to use each one**
+
+* You exported this structure, edited the file and want the changes back: tick it.
+* You want a second structure based on the first: leave it unticked and change the ID number in the structure row of the file.
+
+**Example**: with it ticked, a file whose structure row says "NURS-2026" updates the structure "NURS-2026" of this category.';
 $string['central_frameworks_importing'] = 'Importing…';
 $string['central_frameworks_items'] = 'Structures';
 $string['central_frameworks_listed'] = 'Structures listed';

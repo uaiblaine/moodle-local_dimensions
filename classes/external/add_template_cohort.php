@@ -26,6 +26,7 @@ namespace local_dimensions\external;
 
 use core_competency\api;
 use core_competency\template;
+use core_competency\template_cohort;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
@@ -75,8 +76,13 @@ class add_template_cohort extends external_api {
         api::require_enabled();
         require_capability('moodle/competency:templatemanage', $context);
 
+        $attached = (bool) template_cohort::get_relation($template->get('id'), $params['cohortid'])->get('id');
         $relation = api::create_template_cohort($template->get('id'), $params['cohortid']);
+        // Asked again on purpose for a cohort already attached: the sync is idempotent and catches up its plans.
         sync_task::queue($template->get('id'), $params['cohortid'], (int) $USER->id);
+        if ($attached) {
+            return ['success' => true];
+        }
 
         // Core fires no event for the template-cohort relation; log the decision.
         \local_dimensions\event\template_cohort_added::create([
