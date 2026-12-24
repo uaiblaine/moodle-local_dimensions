@@ -28,10 +28,10 @@
  */
 
 import Ajax from 'core/ajax';
-import Notification from 'core/notification';
 import {getString} from 'core/str';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {notifyError} from 'local_dimensions/central/errors';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 
 /** @type {Object} The form's notice (templates/central/parent_rule_notice.mustache) and the select it follows. */
 const SELECTORS = {
@@ -57,16 +57,6 @@ const ruledName = async(id) => {
 };
 
 /**
- * Ask a question whose dialogue is saved or closed.
- *
- * @param {String} title The dialogue's title.
- * @param {String} question The question, HTML.
- * @param {String} label The save button's words.
- * @return {Promise<Boolean>} Whether it was saved.
- */
-const ask = (title, question, label) => Notification.saveCancelPromise(title, question, label).then(() => true, () => false);
-
-/**
  * Ask before a competency is added under a parent whose rule that resets.
  *
  * @param {Number} parentid The parent; 0 for the top level.
@@ -82,11 +72,12 @@ export const confirmAdd = async(parentid) => {
         getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name)),
         getString('continue', 'core'),
     ]);
-    return ask(title, `<p>${question}</p>`, label);
+    return askSave(title, `<p>${question}</p>`, label);
 };
 
 /**
  * Ask before a competency moves away from a parent, or under one, whose rule that resets.
+ * One question at a time: a move dropped while another is asked about is refused.
  *
  * @param {String} name The competency's plain name.
  * @param {Number} oldparentid Its parent now; 0 for the top level.
@@ -94,7 +85,7 @@ export const confirmAdd = async(parentid) => {
  * @param {String} newparentname The new parent's plain name.
  * @return {Promise<Boolean>} Whether to go on: true at once when neither has a rule.
  */
-export const confirmMove = async(name, oldparentid, newparentid, newparentname) => {
+export const confirmMove = oneAtATime(async(name, oldparentid, newparentid, newparentname) => {
     const [oldname, newname] = await Promise.all([ruledName(oldparentid), ruledName(newparentid)]);
     if (oldname === null && newname === null) {
         return true;
@@ -110,8 +101,8 @@ export const confirmMove = async(name, oldparentid, newparentid, newparentname) 
         getString('hubv2_move', 'local_dimensions'),
     ]);
     const body = [question, oldnote, newnote].filter((line) => line !== '').map((line) => `<p>${line}</p>`).join('');
-    return ask(title, body, label);
-};
+    return askSave(title, body, label);
+});
 
 /**
  * The sentences for the parent chosen in the form.

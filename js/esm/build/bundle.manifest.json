@@ -7,17 +7,17 @@
         "src/hubv2/Dialog.tsx": "0550a5c560288cabd7331c920ecc87b4bd732cab",
         "src/hubv2/Dock.tsx": "8472d0c94ad49c8399bf5d7e645bde35080eaa77",
         "src/hubv2/Editor.tsx": "42be1ad95fb22950af8dc19aed5807fb2abdc52b",
-        "src/hubv2/Hub.tsx": "57b69cae4a0b90fad9f459e19c2e679d8da13125",
+        "src/hubv2/Hub.tsx": "be9c8734347903b06d2154310f2d6970ad04ae13",
         "src/hubv2/LensPanel.tsx": "9f66f4863d61905d554ba4c44a5769fefe95c822",
         "src/hubv2/Menu.tsx": "3a8986d2653fed1832829e8261aebb24244c137d",
         "src/hubv2/MoveDialog.tsx": "564372217cf927fa66d082cb4a2966e1dbc786c9",
         "src/hubv2/Nodes.tsx": "e844ac4584e49b5b1c15a6ae4978ea63c1adeaf6",
         "src/hubv2/Outline.tsx": "d5f7099825b1a8b7cc296988de32253c7dfd90ef",
-        "src/hubv2/Palette.tsx": "e0435345582f03a07e244d20da799bbfef547183",
+        "src/hubv2/Palette.tsx": "839bc7a8ae56aef67892d119bd590019292bcebf",
         "src/hubv2/Panel.tsx": "8d5567c1f591937c51f19a07e05f306ef8a26494",
         "src/hubv2/Search.tsx": "bca54493e4aa912d4844281851c5a3183deded6c",
         "src/hubv2/Splitter.tsx": "8bea335ed7b7bf9195fe84dad2bfb51ec6e5d00c",
-        "src/hubv2/amd.ts": "b23c5797b88d5766400738e9cf29635a3282f06d",
+        "src/hubv2/amd.ts": "afab3aced7ed01003e5e6227e7e39617aea6b50e",
         "src/hubv2/bulk.ts": "f38f06674980d95c2e86721d4fb90004a7f353b1",
         "src/hubv2/carry.ts": "0fff7f6801539a128842036c069ac65ebb93d355",
         "src/hubv2/columns.ts": "14035af1814689b0caaec9706587e7de8bd2a3dd",
@@ -52,6 +52,6 @@
         "src/hubv2/strings.ts": "b9cc8b14761dc8c87897b2f3a260b0e03b981a56",
         "src/hubv2/summary.ts": "1fc1e887dac4aec1766dd18b86ad54ab7adf1e13",
         "src/hubv2/tree.ts": "49ae9880ad5a8c6da029b3073e3010fc37be3630",
-        "src/hubv2/types.ts": "07aa865c163f6aaf668ba91feab395096c624913"
+        "src/hubv2/types.ts": "94fa45a82a17876ad2b85fcb0be6b84f68440b70"
     }
 }

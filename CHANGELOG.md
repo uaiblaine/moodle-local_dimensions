@@ -6,6 +6,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: template files that were refused, and errors behind two search fields
+
+Version `2026100561`.
+
+- Template import: a row that names its description's format was refused, whatever the format ("The description format is
+  not one Moodle accepts"), so every file made by *Export* came back blocked. The four formats Moodle has are taken again;
+  any other cell, a word included, is still refused. The preview and the write step read the cell in one place.
+- Structure import: the same rule for the description's format. An empty cell was read as Moodle auto-format, and a word
+  too: now an empty one gives a new structure or competency Moodle's own default, HTML, and leaves an updated one as it
+  is; any other cell is refused before anything is written, naming the row, in the form as in the import. The
+  structure's own row is named by its place in the file when it has no ID number.
+- Enter in the search of the learner pages with no suggestion highlighted, and in the workspace's command palette, raised
+  an error in Moodle's own script, which drives every combobox of a page. It no longer drives these two, which answer
+  their keys themselves; Moodle's accessibility checker (axe) finds nothing wrong in how they say so.
+- Filter line of both learner pages: a chip that holds the keyboard focus keeps it when the line is painted again. After a
+  filter was removed, a change of the line's width dropped the focus on the page.
+- Plan overview, favourites only: the words on the card at the end of the list no longer promise the rest of the plan when
+  the filters in force let only a part of it through.
+- Competency hub, *Structures*: whether a structure can be deleted is asked when *Delete* is pressed, not for every row of
+  the list, which cost two or more statements each and was old by the time somebody pressed. The number of competencies
+  in the question is asked at the same time: it was the one the page had been drawn with.
+- Deleting a structure, a competency or a plan template: a second press on *Delete* while the server was being asked
+  opened a second question. It does nothing now. In the workspace, closing the question about a competency with Escape,
+  its cross or a click outside left the competency marked as being deleted; it is now the same as *Cancel*.
+- Adding a competency under one with a rule, or moving one, in the list and in the workspace: a second press or drop
+  while the rules were being read asked, or opened the form, twice. It does nothing now.
+- The question before a structure is deleted has its own words for a structure with one competency and with none.
+- Deleting a plan template: how many learner plans it has is asked when *Delete* is pressed. The question named the number
+  the page had been drawn with, and the deletion reaches every plan of that moment. It has its own words for one plan.
+  With a completed plan, *Unlink* was offered, already chosen, and ended in an error, as Moodle does not unlink a
+  completed plan: it is now disabled with that reason, nothing is chosen beforehand, and *Delete* waits for a choice.
+- A question that could not be loaded is reported, on every screen of the hub. Before, nothing was said, and in the list
+  and the workspace adding, moving and deleting stopped answering until the page was loaded again; so did a page the
+  browser brought back with the back button while a question was on its way. A participant's plan that could not be
+  deleted is reported too.
+
+No database changes. New strings: `central_frameworks_delete_confirm_none`, `central_frameworks_delete_confirm_one`,
+`central_frameworks_import_rows_format`, `central_frameworks_import_rows_line`, `managetemplates_delete_choose`,
+`managetemplates_delete_completed`, `managetemplates_delete_completed_one`,
+`managetemplates_delete_deleteplans_note_one`, `managetemplates_delete_inplans_one`,
+`managetemplates_delete_unlink_note_one`. New read web services, each with the same checks as core's deletion:
+`local_dimensions_framework_delete_check` answers `candelete` and `competencycount`,
+`local_dimensions_template_delete_check` answers `plancount` and `completedcount`. New module
+`local_dimensions/central/question`. `helper::framework_rows()` and `hub_map::framework_facts()` no longer say
+`deletable`. New gates in `mutations/browser_pass_2026_12.conf`.
+
 ### Fixed: the icon picker offers Font Awesome again
 
 Version `2026100560`.

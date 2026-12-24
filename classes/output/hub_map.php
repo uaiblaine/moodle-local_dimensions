@@ -638,8 +638,7 @@ final class hub_map {
      * @param int $competencycount How many competencies it holds.
      * @param bool $canmanage Whether the viewer manages competencies in the framework's context.
      * @return array Keys: id, shortname, idnumber, competencycount, canmanage, visible, contextname, scale (name,
-     *     values: id, name, isdefault, proficient), taxonomies (string[], level 1 first), taxonomyfallback,
-     *     deletable.
+     *     values: id, name, isdefault, proficient), taxonomies (string[], level 1 first), taxonomyfallback.
      */
     public static function framework_facts(competency_framework $framework, int $competencycount, bool $canmanage): array {
         $context = $framework->get_context();
@@ -665,9 +664,6 @@ final class hub_map {
             'scale' => self::scale_facts($framework),
             'taxonomies' => $taxonomies,
             'taxonomyfallback' => (string) $terms[competency_framework::TAXONOMY_COMPETENCY],
-            // Whether core would delete it now; the delete action asks core again, which refuses when it no longer may.
-            'deletable' => $canmanage
-                && competency::can_all_be_deleted(competency::get_ids_by_frameworkid((int) $framework->get('id'))),
         ];
     }
 

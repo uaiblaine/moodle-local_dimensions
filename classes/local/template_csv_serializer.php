@@ -50,6 +50,9 @@ use local_dimensions\helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class template_csv_serializer {
+    /** @var int What parse_format() answers for a cell that names no text format core accepts. */
+    const int FORMAT_INVALID = -1;
+
     /** @var string The rowtype value marking a template row. */
     const string ROWTYPE_TEMPLATE = 'template';
 
@@ -291,6 +294,24 @@ class template_csv_serializer {
             }
         }
         return null;
+    }
+
+    /**
+     * Parse a descriptionformat cell: the one place that says which text formats an import takes.
+     *
+     * Core defines its formats as strings ('1' for HTML), so the cell is compared as text: a strict comparison of a
+     * number matches none of them. Anything else, a word included, is refused rather than read as 0 (FORMAT_MOODLE).
+     *
+     * @param string|null $value The raw cell, null when the file has no such column.
+     * @return int|null The format, null when the cell says nothing, or FORMAT_INVALID.
+     */
+    public static function parse_format(?string $value): ?int {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        $formats = [FORMAT_HTML, FORMAT_MOODLE, FORMAT_PLAIN, FORMAT_MARKDOWN];
+        return in_array($value, $formats, true) ? (int) $value : self::FORMAT_INVALID;
     }
 
     /**

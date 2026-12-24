@@ -55,3 +55,49 @@ Feature: Manage learning plans from the Competency hub
     And I click on "Delete template" "button"
     And I click on "Delete" "button" in the "Delete" "dialogue"
     Then I should not see "Disposable"
+
+  Scenario: Deleting a template names how many learner plans it has now
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | learner1 | Lea       | Rner     |
+    And the following "core_competency > templates" exist:
+      | shortname |
+      | Used once |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link"
+    And I click on "Used once" "button"
+    # Created after the page was drawn: the question counts it all the same.
+    And the following "local_dimensions > template plans" exist:
+      | template  | user     |
+      | Used once | learner1 |
+    When I click on "Delete template" "button"
+    Then I should see "This template is used in 1 learner plan." in the "Delete template" "dialogue"
+    And I should see "The plan will continue to exist, without a template." in the "Delete template" "dialogue"
+    When I click on "Delete" "button" in the "Delete template" "dialogue"
+    Then I should not see "Used once"
+
+  Scenario: A template with a completed plan is deleted only with its plans, once that is chosen
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | learner1 | Lea       | Rner     |
+      | learner2 | Leo       | Rned     |
+    And the following "core_competency > templates" exist:
+      | shortname |
+      | Finished  |
+    And the following "local_dimensions > template plans" exist:
+      | template | user     | status   |
+      | Finished | learner1 | active   |
+      | Finished | learner2 | complete |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link"
+    And I click on "Finished" "button"
+    When I click on "Delete template" "button"
+    Then I should see "1 plan is completed" in the "Delete template" "dialogue"
+    And the "input[name='local-dimensions-delete-template-choice'][value='unlink']" "css_element" should be disabled
+    # Nothing is chosen: Delete says so, and the dialogue stays.
+    When I click on "Delete" "button" in the "Delete template" "dialogue"
+    Then I should see "Nothing was deleted." in the "Delete template" "dialogue"
+    When I click on "input[name='local-dimensions-delete-template-choice'][value='delete']" "css_element"
+    Then I should not see "Nothing was deleted." in the "Delete template" "dialogue"
+    When I click on "Delete" "button" in the "Delete template" "dialogue"
+    Then I should not see "Finished"

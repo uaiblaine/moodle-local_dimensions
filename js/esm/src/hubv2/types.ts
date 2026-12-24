@@ -77,8 +77,6 @@ export type Framework = {
     scale: {name: string, values: ScaleValue[]},
     taxonomies: string[],
     taxonomyfallback: string,
-    // Whether core would delete it when the page was built; the delete asks core again.
-    deletable: boolean,
 };
 
 /** The commands not about one framework: creating or importing one in the tab's context, and the scales page. */

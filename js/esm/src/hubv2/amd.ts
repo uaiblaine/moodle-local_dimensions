@@ -39,8 +39,6 @@ export type AjaxModule = {call: (requests: AjaxRequest[]) => Promise<unknown>[]}
 
 /** The part of core/notification the canvas uses. */
 export type NotificationModule = {
-    deleteCancelPromise: (title: string, question: string, deleteLabel?: string) => Promise<unknown>,
-    saveCancelPromise: (title: string, question: string, saveLabel: string) => Promise<unknown>,
     alert: (title: string | null, message: string) => Promise<unknown>,
 };
 
@@ -117,7 +115,7 @@ export type FrameworksModule = {
     setVisibility: (id: number, visible: boolean) => Promise<unknown>,
     duplicate: (id: number) => Promise<unknown>,
     exportFramework: (id: number) => Promise<void>,
-    confirmDelete: (framework: {id: number, name: string, count: number, deletable: boolean}) => Promise<boolean>,
+    confirmDelete: (framework: {id: number, name: string}) => Promise<boolean>,
 };
 
 /** Local_dimensions/central/structure: the Competencies tab, which shows a framework by reloading its pane. */
@@ -132,6 +130,12 @@ export type ToastModule = {add: (message: string, configuration?: Record<string,
 /** Local_dimensions/central/rule_reset: the question asked before a new competency resets its parent's rule. */
 export type RuleResetModule = {confirmAdd: (parentid: number) => Promise<boolean>};
 
+/** Local_dimensions/central/question: core's two dialogues, answered however they are closed; reject when one did not load. */
+export type QuestionModule = {
+    askDelete: (title: string, question: string) => Promise<boolean>,
+    askSave: (title: string, question: string, label: string) => Promise<boolean>,
+};
+
 /** Every AMD module the canvas may load, by its RequireJS name. */
 export interface Modules {
     'core/ajax': AjaxModule,
@@ -140,6 +144,7 @@ export interface Modules {
     'core_form/modalform': ModalFormModule,
     'local_dimensions/central/rule_config': RuleConfigModule,
     'local_dimensions/central/rule_reset': RuleResetModule,
+    'local_dimensions/central/question': QuestionModule,
     'local_dimensions/central/competency_links': LinksModule,
     'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,

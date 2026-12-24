@@ -411,7 +411,7 @@ final class filter_line_source_test extends \basic_testcase {
         foreach (
             [
                 "parts.listbox.setAttribute('role', 'listbox');",
-                "field.setAttribute('role', 'combobox');",
+                "field.setAttribute('role', 'combobox ');",
                 "field.setAttribute('aria-autocomplete', 'list');",
                 "field.setAttribute('aria-controls', parts.listbox.id);",
             ] as $line
@@ -422,6 +422,46 @@ final class filter_line_source_test extends \basic_testcase {
             "field.setAttribute('aria-activedescendant', options[state.active].id);",
             $this->body('activate')
         );
+    }
+
+    /**
+     * Theme_boost's own combobox handler matches no combobox of the plugin, each of which answers its keys itself.
+     *
+     * The handler finds [role="combobox"] exactly, and on Enter with no option marked its own way it throws. The role
+     * therefore ends in a space, which a browser drops when it splits the attribute into tokens. A second token would
+     * keep the handler away too, but axe reads the attribute whole and reports every aria-* of the field as a critical
+     * failure.
+     *
+     * @return void
+     */
+    public function test_core_drives_no_combobox_of_the_plugin(): void {
+        $root = dirname(__DIR__, 2);
+        $files = array_merge(
+            glob($root . '/amd/src/*.js'),
+            glob($root . '/amd/src/central/*.js'),
+            glob($root . '/js/esm/src/hubv2/*.tsx'),
+            glob($root . '/templates/*.mustache'),
+            glob($root . '/templates/central/*.mustache')
+        );
+        $alone = [];
+        $paired = [];
+        $spaced = [];
+        foreach ($files as $file) {
+            $source = (string) file_get_contents($file);
+            // An attribute or its setter, not the selector a comment quotes.
+            if (preg_match('/(?:(?<!\[)role=|\'role\', )[\'"]combobox[\'"]/', $source)) {
+                $alone[] = basename($file);
+            }
+            if (preg_match('/[\'"](?:combobox\s+[a-z]+|[a-z]+\s+combobox)\s*[\'"]/', $source)) {
+                $paired[] = basename($file);
+            }
+            if (preg_match('/[\'"]combobox [\'"]/', $source)) {
+                $spaced[] = basename($file);
+            }
+        }
+        $this->assertSame([], $alone, 'Comboboxes theme_boost would drive');
+        $this->assertSame([], $paired, 'Comboboxes axe reports');
+        $this->assertSame(['filter_line.js', 'Palette.tsx'], $spaced, 'Control: the comboboxes the scan sees');
     }
 
     /**
@@ -521,6 +561,28 @@ final class filter_line_source_test extends \basic_testcase {
         $this->assertStringContainsString('parts.clearall.hidden = chips.length < 2;', $paint);
         $this->assertStringContainsString('parts.chips.hidden = chips.length === 0;', $paint);
         $this->assertStringContainsString("cross.className = 'fa fa-times';", $this->body('chipOf'), 'A chip has a cross.');
+    }
+
+    /**
+     * A chip that holds the focus keeps it through every later paint: the row is written only when its chips change,
+     * and what stays in it is given the focus back.
+     *
+     * The line paints its chips again whenever its width changes, and a button taken out of the page, even to be put
+     * back at once, loses the focus to the body.
+     *
+     * Changes that must make it fail: write the row on every paint; leave the focus where the change put it.
+     *
+     * @return void
+     */
+    public function test_a_later_paint_leaves_the_focus_on_its_chip(): void {
+        $this->assertMatchesRegularExpression(
+            '~const nodes = chips\.map\(\(entry\) => entry\.chip\);\s*const drawn = parts\.chiplist\.children;\s*'
+                . 'if \(drawn\.length !== nodes\.length \|\| nodes\.some\(\(node, at\) => node !== drawn\[at\]\)\) \{\s*'
+                . 'const held = document\.activeElement;\s*parts\.chiplist\.replaceChildren\(\.\.\.nodes\);\s*'
+                . 'quietly\(nodes\.includes\(held\) \? held : null\);\s*\}~',
+            $this->body('paintChips')
+        );
+        $this->assertSame(1, substr_count($this->code(), 'chiplist.replaceChildren('), 'The row is written in one place.');
     }
 
     /**

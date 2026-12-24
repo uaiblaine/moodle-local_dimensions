@@ -400,6 +400,272 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * Whether a structure may be deleted is asked on the press, before the confirmation, and never read from the page.
+     *
+     * @return void
+     */
+    public function test_a_structures_deletion_is_asked_on_the_press(): void {
+        $source = $this->source('frameworks');
+        $confirm = $this->between($source, 'export const confirmDelete = oneAtATime(async(', "\n});");
+
+        $this->assert_in_order($confirm, [
+            "methodname: 'local_dimensions_framework_delete_check'",
+            'if (!answer.candelete) {',
+            "getString('central_frameworks_delete_blocked', 'local_dimensions')",
+            'return false;',
+            'deleteQuestion(escapeHtml(name), answer.competencycount)',
+            'if (!await askDelete(title, body)) {',
+            'return false;',
+            "methodname: 'core_competency_delete_competency_framework'",
+        ]);
+        $this->assertStringNotContainsString('deletable', $source);
+        // A sentence of its own for a structure with none and with one.
+        $this->assert_in_order($this->body($source, 'deleteQuestion'), [
+            'if (count === 0) {',
+            "getString('central_frameworks_delete_confirm_none', 'local_dimensions', name)",
+            'if (count === 1) {',
+            "getString('central_frameworks_delete_confirm_one', 'local_dimensions', name)",
+            "getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count})",
+        ]);
+        // Neither page that lists the structure hands over the number it was drawn with.
+        $root = dirname(__DIR__, 2);
+        $this->assertStringNotContainsString('dataset.count', $source);
+        $this->assertStringNotContainsString(
+            'data-count',
+            (string) file_get_contents($root . '/templates/central/frameworks_row.mustache')
+        );
+        $hub = $this->code((string) file_get_contents($root . '/js/esm/src/hubv2/Hub.tsx'));
+        $this->assertStringNotContainsString('count', $this->between($hub, 'frameworks.confirmDelete({', '});'));
+    }
+
+    /**
+     * A second press on Delete while the first is asked or carried out opens no second question, and the next one does.
+     *
+     * Each deletion here asks the server before its dialogue, so the button is still within reach when the call is out.
+     *
+     * Changes that must make it fail: a deletion that does not go through the wrapper; the flag not tested, or kept
+     * after a failure or on a page the browser brings back from memory, whose requests core never settles; a dialogue
+     * closed with Escape, its cross or a click outside, or one that failed to load, that settles nothing.
+     *
+     * @return void
+     */
+    public function test_a_second_press_opens_no_second_question(): void {
+        $source = $this->source('question');
+        $this->assertMatchesRegularExpression(
+            '/if \(running\) \{\s*return false;\s*\}\s*const run = \{\};\s*running = run;\s*'
+                . 'try \{\s*return await task\(\.\.\.args\);\s*\} finally \{\s*if \(running === run\) \{\s*running = null;/',
+            $this->body($source, 'oneAtATime')
+        );
+        $this->assertMatchesRegularExpression(
+            "/addEventListener\('pageshow', \(event\) => \{\s*if \(event\.persisted\) \{\s*running = null;/",
+            $this->body($source, 'oneAtATime')
+        );
+        $this->assert_in_order($this->between($source, 'const ask = ', "\n});"), [
+            'open(() => resolve(true), () => resolve(false))',
+            'on(ModalEvents.hidden, () => resolve(false))',
+            '.catch(reject);',
+        ]);
+        // No label for the deletion: core writes any other value, null included, over the button's own text.
+        $this->assertStringContainsString('Notification.deleteCancel(title, question, undefined, yes, no)', $source);
+        $this->assertStringContainsString('Notification.saveCancel(title, question, label, yes, no)', $source);
+
+        $deletions = [
+            'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
+            'structure' => ['confirmDelete', 'DeleteCheck.check(id)'],
+            'plans' => ['deleteTemplate', 'local_dimensions_template_delete_check'],
+        ];
+        foreach ($deletions as $module => [$function, $asked]) {
+            $source = $this->source($module);
+            $this->assert_in_order(
+                $this->between($source, "const {$function} = oneAtATime(async(", "\n});"),
+                [$asked, 'await askDelete(']
+            );
+        }
+        // With plans, the template's own dialogue: the press is over when it is closed, whichever way, and carried out.
+        $this->assert_in_order($this->between($this->source('plans'), 'const deleteTemplate = ', "\n});"), [
+            'if (plancount > 0) {',
+            'templatePlanWords(plancount)',
+            'await new Promise((resolve) => {',
+            'on(ModalEvents.delete, (event) => {',
+            'on(ModalEvents.hidden, () => resolve(null));',
+            'await remove(',
+        ]);
+
+        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
+        $this->assert_in_order($this->between($hub, 'const remove = (node: StructureNode): void => {', "\n    };"), [
+            'askOnce(async() => {',
+            'deleteCheck(node.id)',
+            '.askDelete(',
+            '}).catch(notifyError);',
+        ]);
+    }
+
+    /**
+     * The plugin asks through its own module alone: a question core asks through a promise of its own is never
+     * answered when its dialogue does not load, nor, for a deletion, when it is closed without a button.
+     *
+     * @return void
+     */
+    public function test_no_question_goes_through_cores_promises(): void {
+        $root = dirname(__DIR__, 2);
+        $files = [];
+        foreach (['/amd/src', '/js/esm/src'] as $folder) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . $folder)) as $file) {
+                if (in_array($file->getExtension(), ['js', 'ts', 'tsx'], true)) {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+        $cores = [];
+        $own = [];
+        foreach ($files as $path) {
+            $source = $this->code((string) file_get_contents($path));
+            if (preg_match('/\b(?:save|delete)Cancel(?:Promise)?\b/', $source)) {
+                $cores[] = basename($path);
+            }
+            if (preg_match('/\bask(?:Save|Delete)\(/', $source)) {
+                $own[] = basename($path);
+            }
+        }
+        $this->assertSame(['question.js'], $cores);
+        // Control: the scan reads both folders, and every module that asks.
+        sort($own);
+        $this->assertSame([
+            'Hub.tsx', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
+            'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js', 'rule_reset.js',
+            'structure.js',
+        ], $own);
+    }
+
+    /**
+     * A question that did not load is told to whoever pressed, not taken for a refusal.
+     *
+     * @return void
+     */
+    public function test_a_question_that_did_not_load_is_told(): void {
+        $participants = $this->source('participants_users');
+        $this->assertStringContainsString('deletePlan(state, row).catch(notifyError);', $participants);
+        $this->assert_in_order($this->body($participants, 'deletePlan'), [
+            'await askSave(',
+            'if (goon) {',
+            "'local_dimensions_delete_template_user_plan'",
+        ]);
+        $callers = [
+            'cohort_manager' => ['removeCohort(state, row).catch(notifyError);', 'if (!await askSave('],
+            'roles_manager' => ['onRemove(state, row).catch(notifyError);', 'if (!await askSave('],
+            'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
+            'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
+                'if (!await askSave('],
+            'related_competencies' => ["removeRelated(state, event.target.closest('[data-relatedid]')).catch(notifyError);",
+                'if (!await askDelete('],
+            'competency_links' => ["removeCourse(state, event.target.closest('[data-courseid]')).catch(notifyError);",
+                'if (!await askDelete('],
+        ];
+        foreach ($callers as $module => $fragments) {
+            foreach ($fragments as $fragment) {
+                $this->assertStringContainsString($fragment, $this->source($module), $module);
+            }
+        }
+    }
+
+    /**
+     * The words about a template's plans are those of the server's number, with a sentence of their own for one.
+     *
+     * @return void
+     */
+    public function test_a_templates_plans_are_counted_on_the_press(): void {
+        $plans = $this->source('plans');
+        $this->assertStringNotContainsString('dataset.plancount', $plans);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/plans.mustache');
+        $this->assertStringNotContainsString('data-plancount', $template);
+        $this->assert_in_order($this->body($plans, 'templatePlanWords'), [
+            'if (count === 1) {',
+            "{key: 'managetemplates_delete_inplans_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_unlink_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_deleteplans_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},",
+        ]);
+    }
+
+    /**
+     * With a completed plan the template's dialogue says why unlinking is not there, and Delete without a choice deletes
+     * nothing and says so.
+     *
+     * @return void
+     */
+    public function test_a_templates_deletion_needs_a_choice(): void {
+        $plans = $this->source('plans');
+        $this->assert_in_order($this->body($plans, 'completedPlanWords'), [
+            'if (count === 0) {',
+            "return Promise.resolve('');",
+            'if (count === 1) {',
+            "getString('managetemplates_delete_completed_one', 'local_dimensions')",
+            "getString('managetemplates_delete_completed', 'local_dimensions', count)",
+        ]);
+        $delete = $this->between($plans, 'const deleteTemplate = ', "\n});");
+        $this->assert_in_order($delete, [
+            'const {plancount, completedcount} = await',
+            'completedPlanWords(completedcount)',
+            'completednote: completednote,',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/on\(ModalEvents\.delete, \(event\) => \{.*?if \(!checked\) \{\s*event\.preventDefault\(\);\s*'
+                . 'missing\.textContent = chooselabel;\s*return;\s*\}\s*resolve\(checked\.value === \'delete\'\);/s',
+            $delete
+        );
+    }
+
+    /**
+     * A second press on what adds a competency, or a second drop, opens no second question and no second form.
+     *
+     * Both ask the server for the parents' rules first. An addition is over once its form is on the page. A move is let
+     * go once it is answered: the next one, while the first is being saved, is another move and is not dropped.
+     *
+     * Changes that must make it fail: an addition or a move that does not go through the wrapper; the form not waited
+     * for; the workspace's flag not tested, or kept after a failure.
+     *
+     * @return void
+     */
+    public function test_a_second_press_adds_and_moves_once(): void {
+        $structure = $this->source('structure');
+        $this->assert_in_order($this->between($structure, 'const openForm = oneAtATime(async(', "\n});"), [
+            'await RuleReset.confirmAdd(',
+            'await form.show();',
+        ]);
+        $rules = $this->source('rule_reset');
+        $this->assertStringContainsString('export const confirmMove = oneAtATime(async(', $rules);
+
+        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
+        $this->assertMatchesRegularExpression(
+            '/if \(asking\.current\) \{\s*return false;\s*\}\s*const run = \{\};\s*asking\.current = run;\s*'
+                . 'try \{\s*return await ask\(\);\s*\} finally \{\s*if \(asking\.current === run\) \{\s*asking\.current = null;/',
+            $hub
+        );
+        $this->assertMatchesRegularExpression(
+            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*removing\.current = null;\s*\}\s*\};\s*'
+                . "window\.addEventListener\('pageshow', onShow\);/",
+            $hub
+        );
+        $form = $this->between($hub, 'const openForm = (', "\n    };");
+        $this->assert_in_order($form, [
+            'askOnce(async() => {',
+            'await mayAddUnder(',
+            'await form.show();',
+            '}).catch(notifyError);',
+        ]);
+        $create = $this->between($hub, 'const startCreate = (', "\n    };");
+        $this->assert_in_order($create, ['askOnce(async() => {', 'await mayAddUnder(', '}).catch(notifyError);']);
+        $this->assert_in_order($this->between($hub, 'const moveUnder = (', "\n    };"), [
+            'if (confirm && !await askOnce(() => askMove(source, target))) {',
+            'return;',
+            'endMove(false);',
+            'setParent(',
+        ]);
+        $this->assertStringContainsString('freshParent(target)', $this->between($hub, 'const askMove = async(', "\n    };"));
+        $this->assertSame(2, substr_count($hub, 'freshParent(source.parentid)') + substr_count($hub, 'freshParent(target)'));
+    }
+
+    /**
      * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
      *
      * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.
@@ -440,7 +706,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'if (name === null) {',
             'return true;',
             "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
-            'return ask(',
+            'return askSave(',
         ]);
         $this->assert_in_order($this->body($source, 'confirmMove'), [
             'Promise.all([ruledName(oldparentid), ruledName(newparentid)]);',
@@ -450,9 +716,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'escapeHtml(newparentname)',
             "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
             "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
-            'return ask(',
+            'return askSave(',
         ]);
-        $this->assertStringContainsString('.then(() => true, () => false);', $source);
     }
 
     /**
@@ -574,7 +839,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * The body of a const-declared arrow function, from the line after its opening brace to its closing one.
      *
      * The modules close a function with a brace at the declaration's own indent followed by a
-     * semicolon, so the first such line after the declaration ends it.
+     * semicolon, with a parenthesis between the two when the function is an argument (oneAtATime()), so the first
+     * such line after the declaration ends it.
      *
      * @param string $source The module source.
      * @param string $name The function name.
@@ -583,7 +849,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     private function body(string $source, string $name, string $indent = ''): string {
         $pattern = '/\n' . $indent . '(?:export )?const ' . preg_quote($name, '/')
-            . ' = (?:async)?\(?[^\n]*?\)? => \{\n(.*?)\n' . $indent . '\};/s';
+            . ' = (?:async)?\(?[^\n]*?\)? => \{\n(.*?)\n' . $indent . '\}\)?;/s';
         $this->assertSame(1, preg_match($pattern, $source, $match), "Function {$name} was not found.");
         return $match[1];
     }

@@ -287,6 +287,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const selectionAsk = useRef(0);
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
+    // Whether something is on its way to its dialogue or in it (askOnce).
+    const asking = useRef<object | null>(null);
     // The parents whose first page is on its way, and those whose next page is: a repeated key asks once.
     const [loadingBranches, setLoadingBranches] = useState<number[]>([]);
     const opening = useRef(new Set<number>());
@@ -946,6 +948,48 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, []);
 
     /**
+     * Run what asks the server before its dialogue, one at a time: a second press meanwhile, when the control is still
+     * within reach, does nothing. The same rule as oneAtATime() of amd/src/central/question.js.
+     *
+     * @param {Function} ask What asks; its promise settles once it is over, whichever way.
+     * @returns {Promise} Resolves with its answer, or with false at once while another is not over.
+     */
+    const askOnce = async<T, >(ask: () => Promise<T>): Promise<T | false> => {
+        if (asking.current) {
+            return false;
+        }
+        const run = {};
+        asking.current = run;
+        try {
+            return await ask();
+        } finally {
+            if (asking.current === run) {
+                asking.current = null;
+            }
+        }
+    };
+
+    /**
+     * Ask before a move picked on the map, naming the rules core resets, read afresh.
+     *
+     * @param {object} source The competency.
+     * @param {number} target The new parent, ROOT for the top level.
+     * @returns {Promise} Resolves with whether to move it.
+     */
+    const askMove = async(source: StructureNode, target: number): Promise<boolean> => {
+        const parents = Promise.all([freshParent(source.parentid), freshParent(target)]);
+        const [oldparent, newparent] = await track('move', parents);
+        // A new parent gone meanwhile is named as the canvas knew it; core refuses the move then.
+        const known = target === ROOT ? null : {shortname: treeRef.current.nodes[target]?.shortname ?? '', ruletype: null};
+        const question = moveBody(labels, source.shortname, oldparent, newparent ?? known);
+        const dialogue = await load('local_dimensions/central/question');
+        setImpact(moveImpact(source.parentid, target));
+        return dialogue
+            .askSave(labels.hubv2_movetitle, question, labels.hubv2_move)
+            .finally(() => setImpact(NO_IMPACT));
+    };
+
+    /**
      * Give a competency a new parent: the one move both ways of choosing the parent end in.
      *
      * Refused before any request when the target is the competency or one of its descendants, or its
@@ -967,21 +1011,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         (async() => {
-            if (confirm) {
-                const parents = Promise.all([freshParent(source.parentid), freshParent(target)]);
-                const [oldparent, newparent] = await track('move', parents);
-                // A new parent gone meanwhile is named as the canvas knew it; core refuses the move then.
-                const known = target === ROOT ? null : {shortname: treeRef.current.nodes[target]?.shortname ?? '', ruletype: null};
-                const question = moveBody(labels, source.shortname, oldparent, newparent ?? known);
-                const notification = await load('core/notification');
-                setImpact(moveImpact(source.parentid, target));
-                const confirmed = await notification
-                    .saveCancelPromise(labels.hubv2_movetitle, question, labels.hubv2_move)
-                    .then(() => true, () => false)
-                    .finally(() => setImpact(NO_IMPACT));
-                if (!confirmed) {
-                    return;
-                }
+            if (confirm && !await askOnce(() => askMove(source, target))) {
+                return;
             }
             endMove(false);
             await track('move', (async() => {
@@ -1094,7 +1125,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             ? {competencyframeworkid: framework.id, id: node.id, parentid: node.parentid}
             : {competencyframeworkid: framework.id, id: 0, parentid: parent ? parent.id : ROOT};
         const title = labels[node ? 'tool_lp:editcompetency' : 'tool_lp:addcompetency'];
-        (async() => {
+        askOnce(async() => {
             if (!node && !await mayAddUnder(args.parentid)) {
                 return;
             }
@@ -1121,7 +1152,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 })()).catch(notifyError);
             });
             await form.show();
-        })().catch(notifyError);
+        }).catch(notifyError);
     };
 
     /**
@@ -1249,8 +1280,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const remove = (node: StructureNode): void => {
-        (async() => {
+        askOnce(async() => {
             const notification = await load('core/notification');
+            const dialogue = await load('local_dimensions/central/question');
             // Set before any dialogue opens: the dialogue reports its closing before its promise settles, and
             // that closing would otherwise ask for the lists of a competency that is going away.
             removing.current = node.id;
@@ -1273,9 +1305,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 return;
             }
             setImpact(deleteImpact(treeRef.current, node.id));
-            const confirmed = await notification
-                .deleteCancelPromise(labels.hubv2_delete, confirmBody(labels, node.shortname, check))
-                .then(() => true, () => false)
+            const confirmed = await dialogue
+                .askDelete(labels.hubv2_delete, confirmBody(labels, node.shortname, check))
+                .catch((error: unknown) => {
+                    removing.current = null;
+                    throw error;
+                })
                 .finally(() => setImpact(NO_IMPACT));
             if (!confirmed) {
                 removing.current = null;
@@ -1307,7 +1342,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 setCount(await countCompetencies(framework.id));
                 settled('delete');
             })());
-        })().catch(notifyError);
+        }).catch(notifyError);
     };
 
     /**
@@ -1879,12 +1914,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const startCreate = (parent: number, after: number | null): void => {
-        (async() => {
+        askOnce(async() => {
             if (!await mayAddUnder(parent)) {
                 return;
             }
             await track('editor', openCreate(parent, after));
-        })().catch(notifyError);
+        }).catch(notifyError);
     };
 
     /**
@@ -2110,8 +2145,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     const deleted = await frameworks.confirmDelete({
                         id: framework.id,
                         name: framework.shortname,
-                        count: countRef.current,
-                        deletable: framework.deletable,
                     });
                     if (deleted) {
                         show(tab.nextFramework(framework.id), false);
@@ -2604,6 +2637,24 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             setEditor(null);
         }
     }, [panes.outline]);
+
+    // A page the browser brings back from memory asks again: core never settles a request the page left behind.
+    useEffect(() => {
+        /**
+         * Let go of what was being asked when the page was left.
+         *
+         * @param {object} event The pageshow event.
+         * @returns {void}
+         */
+        const onShow = (event: PageTransitionEvent): void => {
+            if (event.persisted) {
+                asking.current = null;
+                removing.current = null;
+            }
+        };
+        window.addEventListener('pageshow', onShow);
+        return () => window.removeEventListener('pageshow', onShow);
+    }, []);
 
     // Escape leaves the move mode, wherever the focus is.
     useEffect(() => {
