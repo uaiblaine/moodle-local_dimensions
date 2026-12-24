@@ -122,7 +122,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
      * An outline row never overflows its pane, and its name is the last thing to give way.
      *
      * The list scrolls vertically only; each row clips what is left after its indent; the meta shrinks
-     * a hundred times faster than the name, which truncates with an ellipsis. With the meta at
+     * a million times faster than the name, which truncates with an ellipsis. With the meta at
      * `flex: none`, a rule's label pushed the name out of a 264 px outline.
      *
      * Change that must make it fail: set .local-dimensions-hubv2-ometa back to `flex: none`.
@@ -148,7 +148,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             $this->assertStringContainsString($declaration, $name);
         }
         $meta = $rule('.local-dimensions-hubv2-ometa');
-        $this->assertStringContainsString('flex: 0 100 auto;', $meta);
+        $this->assertStringContainsString('flex: 0 1000000 auto;', $meta);
         $this->assertStringContainsString('min-width: 0;', $meta);
         // The rule is a mark in the row: its label is never drawn there, only said in the description.
         $outline = $this->source('js/esm/src/hubv2/Outline.tsx');
