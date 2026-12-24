@@ -1,0 +1,1 @@
+s/!\$written && \$link/\$link/;

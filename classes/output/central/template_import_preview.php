@@ -182,12 +182,30 @@ class template_import_preview implements renderable, templatable {
      * it built itself: the row is the repaint unit, so its context must be buildable without a
      * whole preview around it.
      *
+     * A written row has nothing left to decide: it says what happened, with no verdict, no reason and
+     * nothing to tick or choose, so the dialogue offers to apply only what still waits.
+     *
      * @param array $item The projected item.
      * @param string $outcome An apply outcome to badge onto the row, or '' for the preview.
      * @param string $message Why the row failed, plain text, or ''.
      * @return array
      */
     public static function export_row(array $item, string $outcome = '', string $message = ''): array {
+        $written = in_array($outcome, [
+            template_import_verdict::OUTCOME_CREATED,
+            template_import_verdict::OUTCOME_UPDATED,
+        ], true);
+        if ($written) {
+            $item = array_merge($item, [
+                'selectable' => false,
+                'reasonlabel' => '',
+                'detail' => '',
+                'alsoreasons' => [],
+                'remedies' => [],
+                'remaps' => [],
+            ]);
+        }
+
         $links = [];
         foreach ($item['links'] as $link) {
             $links[] = [
@@ -199,7 +217,7 @@ class template_import_preview implements renderable, templatable {
                 'confidencelabel' => $link['confidencelabel'],
                 'detail' => $link['detail'],
                 'hasdetail' => $link['detail'] !== '',
-                'selectable' => (bool) $link['selectable'],
+                'selectable' => !$written && $link['selectable'],
                 'preselected' => (bool) $link['preselected'],
                 'checkboxid' => 'ld-tplimp-' . $link['itemkey'],
             ];
@@ -210,6 +228,7 @@ class template_import_preview implements renderable, templatable {
             'itemkey' => $item['itemkey'],
             'fingerprint' => $item['fingerprint'] ?? '',
             'verdict' => $item['verdict'],
+            'written' => $written,
             'verdictlabel' => $item['verdictlabel'],
             'verdictbadge' => $item['verdictbadge'],
             'rownumber' => $item['rownumber'],
