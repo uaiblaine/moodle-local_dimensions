@@ -27,6 +27,7 @@ namespace local_dimensions\external;
 use core_competency\api;
 use core_competency\competency_framework;
 use core_external\external_api;
+use local_dimensions\helper;
 
 /**
  * Tests that the question asked before a structure is deleted answers as core's deletion does, to the same people.
@@ -87,14 +88,42 @@ final class framework_delete_check_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         api::add_competency_to_course($course->id, $f['competencyid']);
 
-        $this->assertSame(['error' => false, 'data' => ['candelete' => false]], $this->check($f['frameworkid']));
+        $this->assertSame(
+            ['error' => false, 'data' => ['candelete' => false, 'competencycount' => 1]],
+            $this->check($f['frameworkid'])
+        );
         $this->assertFalse(api::delete_framework($f['frameworkid']));
 
         api::remove_competency_from_course($course->id, $f['competencyid']);
-        $this->assertSame(['error' => false, 'data' => ['candelete' => true]], $this->check($f['frameworkid']));
+        $this->assertSame(
+            ['error' => false, 'data' => ['candelete' => true, 'competencycount' => 1]],
+            $this->check($f['frameworkid'])
+        );
         // Asking deletes nothing.
         $this->assertTrue(competency_framework::record_exists($f['frameworkid']));
         $this->assertTrue(api::delete_framework($f['frameworkid']));
+    }
+
+    /**
+     * The question names how many competencies go now, at every level, not how many the page listed.
+     *
+     * @return void
+     */
+    public function test_the_count_is_the_one_of_now(): void {
+        $f = $this->fixture();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $elsewhere = $ccg->create_framework(['contextid' => $f['context']->id]);
+        $ccg->create_competency(['competencyframeworkid' => $elsewhere->get('id')]);
+        $listed = array_column(helper::framework_rows($f['context']), 'competencycount', 'id');
+        $this->assertSame(1, (int) $listed[$f['frameworkid']], 'Control: what the page says');
+
+        // After the page: one competency beside the first and one under it.
+        $ccg->create_competency(['competencyframeworkid' => $f['frameworkid']]);
+        $ccg->create_competency(['competencyframeworkid' => $f['frameworkid'], 'parentid' => $f['competencyid']]);
+        $this->assertSame(
+            ['error' => false, 'data' => ['candelete' => true, 'competencycount' => 3]],
+            $this->check($f['frameworkid'])
+        );
     }
 
     /**

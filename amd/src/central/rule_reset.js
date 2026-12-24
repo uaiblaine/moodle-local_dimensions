@@ -32,6 +32,7 @@ import Notification from 'core/notification';
 import {getString} from 'core/str';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {notifyError} from 'local_dimensions/central/errors';
+import {oneAtATime} from 'local_dimensions/central/question';
 
 /** @type {Object} The form's notice (templates/central/parent_rule_notice.mustache) and the select it follows. */
 const SELECTORS = {
@@ -87,6 +88,7 @@ export const confirmAdd = async(parentid) => {
 
 /**
  * Ask before a competency moves away from a parent, or under one, whose rule that resets.
+ * One question at a time: a move dropped while another is asked about is refused.
  *
  * @param {String} name The competency's plain name.
  * @param {Number} oldparentid Its parent now; 0 for the top level.
@@ -94,7 +96,7 @@ export const confirmAdd = async(parentid) => {
  * @param {String} newparentname The new parent's plain name.
  * @return {Promise<Boolean>} Whether to go on: true at once when neither has a rule.
  */
-export const confirmMove = async(name, oldparentid, newparentid, newparentname) => {
+export const confirmMove = oneAtATime(async(name, oldparentid, newparentid, newparentname) => {
     const [oldname, newname] = await Promise.all([ruledName(oldparentid), ruledName(newparentid)]);
     if (oldname === null && newname === null) {
         return true;
@@ -111,7 +113,7 @@ export const confirmMove = async(name, oldparentid, newparentid, newparentname) 
     ]);
     const body = [question, oldnote, newnote].filter((line) => line !== '').map((line) => `<p>${line}</p>`).join('');
     return ask(title, body, label);
-};
+});
 
 /**
  * The sentences for the parent chosen in the form.

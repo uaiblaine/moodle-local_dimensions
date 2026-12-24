@@ -150,12 +150,16 @@ class framework_csv_importer {
             $rows,
             static fn(\stdClass $row): bool => $row->descriptionformat === template_csv_serializer::FORMAT_INVALID
         );
+        // Only the structure's own row can be without an ID number here: parse() keeps no such competency.
+        $badformats = array_map(static fn(\stdClass $row): string => $row->idnumber !== ''
+            ? $row->idnumber
+            : get_string('central_frameworks_import_rows_line', 'local_dimensions', $row->rownumber), $misformatted);
         $problems = [
             'central_frameworks_import_rows_noidnumber' => $parsed['noidnumber'],
             'central_frameworks_import_rows_repeated' => $parsed['repeated'],
             'central_frameworks_import_rows_noname' => array_keys($nameless),
             'central_frameworks_import_rows_orphans' => self::orphans($parsed['competencies']),
-            'central_frameworks_import_rows_format' => array_column($misformatted, 'idnumber'),
+            'central_frameworks_import_rows_format' => $badformats,
         ];
         $sentences = [];
         foreach (array_filter($problems) as $key => $rows) {
