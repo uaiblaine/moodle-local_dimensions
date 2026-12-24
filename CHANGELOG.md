@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: solid links under an accessibility plugin's colours
+
+- Under a light colour scheme of `local_accessibility`, the text of *Return to plan* and of the links drawn as solid
+  buttons on the learner's cards (*Enrol*, *Learn more*, the one that opens the evidence page) was dark blue on the
+  brand's colour, 1.91:1 in its Cream. They keep the ink of their fill. Where that plugin highlights links, they take its
+  colours, as every other link does. The plugin stays optional.
+
 ### Changed: in the hub, the item itself acts
 
 Version `2026100564`.
