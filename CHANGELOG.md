@@ -15,6 +15,8 @@ Version `2026100564`.
   takes its word and *Link courses and activities* and *Set the rule* join it. In a row they take the place of the
   counts and marks; on a card they keep their size at any zoom. The framework's root has *Edit structure* and *Add
   competency*, and its row always shows the "+".
+- Where the tree is narrow, as beside the map on a 1366 px screen, a row shows only its menu button (and the root its
+  "+"): three buttons would hide its name and stand on its middle, where a click selects it.
 - With the tree and the map side by side, the selected competency shows its actions on one side only: where the pointer
   is on it, or where you last acted. They are hidden while competencies are ticked for a bulk action and while a new
   parent is being picked, and a reader never sees them.

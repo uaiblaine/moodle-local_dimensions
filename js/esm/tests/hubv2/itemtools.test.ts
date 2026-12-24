@@ -142,6 +142,29 @@ describe('the framework\'s toolbar', () => {
     });
 });
 
+describe('a row of a narrow tree', () => {
+    const row: ToolbarAsk = {...rest, pane: 'outline', home: 'outline', narrow: true};
+
+    it('holds "More" alone, hovered or selected, and nothing at rest', () => {
+        expect(held(context(), {...row, hovered: true})).toEqual([]);
+        expect(itemTools(context(), {...row, selected: true})).toEqual({actions: [], primary: null, replaces: true});
+        expect(held(context(), row)).toBeNull();
+        // Control: the same row with room.
+        expect(held(context(), {...row, narrow: false, hovered: true})).toEqual(['edit', 'addchild']);
+    });
+
+    it('keeps the "+" on the root', () => {
+        [row, {...row, hovered: true}, {...row, selected: true}].forEach((ask) => {
+            expect(held(root(), ask)).toEqual(['addtop']);
+        });
+    });
+
+    it('gives a reader nothing', () => {
+        expect(held(context({node: node({canmanage: false})}), {...row, selected: true})).toBeNull();
+        expect(held(root({frameworkcanmanage: false}), {...row, selected: true})).toBeNull();
+    });
+});
+
 describe('every button of a toolbar', () => {
     it('has its action in the item\'s menu, in the same state, so the keyboard reaches it', () => {
         const leaf = context({node: node({haschildren: false})});

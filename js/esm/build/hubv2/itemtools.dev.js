@@ -48,6 +48,9 @@ const itemTools = /* @__PURE__ */ __name((context, ask) => {
   if (actions.length === 0) {
     return null;
   }
+  if (ask.narrow) {
+    return { actions: actions.filter((view) => view.spec.id === "addtop"), primary: null, replaces: shown };
+  }
   return { actions, primary: wide ? primaryOf(actions, context, ask.pane) : null, replaces: shown };
 }, "itemTools");
 export {

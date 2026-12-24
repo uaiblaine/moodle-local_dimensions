@@ -183,8 +183,9 @@ command palette. The panel only describes. Hovering a card or a row shows its to
 child** and the "more" button, which opens the menu. On the selected item it stays, and on the map, or in
 the Tree view, **Link courses and activities** and **Set the rule** join it; beside each other, the tree
 and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
-toolbar is hidden while competencies are picked and while a move is being picked. Every action of it is
-in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
+toolbar is hidden while competencies are picked and while a move is being picked. A row of a narrow tree
+shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
+it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
 and its keys and gestures do nothing; core checks the right again on every change.
 
 | Where | Key | What it does |

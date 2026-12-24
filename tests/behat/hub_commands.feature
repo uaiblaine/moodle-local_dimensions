@@ -48,8 +48,8 @@ Feature: Run the Competency hub's commands from the keyboard
     And I hover over the "//li[@role='treeitem'][.//span[.='Leaf A2']]" "xpath_element" in the ".local-dimensions-hubv2-tree" "css_element"
     And I click on "Actions of Leaf A2" "button"
     And "//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete')]" "xpath_element" should exist
-    And "(//*[@role='menu']//button[@role='menuitem'])[11]" "xpath_element" should exist
-    And "(//*[@role='menu']//button[@role='menuitem'])[12]" "xpath_element" should not exist
+    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[11]" "xpath_element" should exist
+    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[12]" "xpath_element" should not exist
     And I press the escape key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']]" "xpath_element"
     # The panel describes and does not act.

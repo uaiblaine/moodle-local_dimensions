@@ -36,6 +36,12 @@ export const OUTLINE_WIDTH = {initial: 264, minimum: 200, maximum: 560, step: 24
 /** How much of the panes' width the map always keeps, in pixels. */
 export const MAP_RESERVE = 320;
 
+/**
+ * How much wider the outline has to be for a row's whole toolbar on a coarse pointer: twice the 36 px its three buttons
+ * gain there, so they stay as far from the row's middle.
+ */
+const COARSE_EXTRA = 72;
+
 /** The localStorage key of the outline's width, named as the hub's other pane widths are. */
 export const STORAGE_KEY = 'local_dimensions_hubv2_outline_width';
 
@@ -62,6 +68,17 @@ export const clampWidth = (width: number, available: number): number => {
     const value = Number.isFinite(width) ? width : OUTLINE_WIDTH.initial;
     return Math.round(Math.min(Math.max(value, OUTLINE_WIDTH.minimum), upperBound(available)));
 };
+
+/**
+ * Whether the outline is too narrow for its rows to carry their whole toolbar (itemtools.ts): more than a key step under
+ * its default width, the buttons take the name's room and the row's middle, where a click means to select it.
+ *
+ * @param {number} width The width the outline is drawn at, 0 when unknown.
+ * @param {boolean} coarse Whether the pointer is a finger, for which the buttons are larger.
+ * @returns {boolean} Whether it is.
+ */
+export const isNarrow = (width: number, coarse: boolean): boolean =>
+    width > 0 && Math.round(width) < OUTLINE_WIDTH.initial - OUTLINE_WIDTH.step + (coarse ? COARSE_EXTRA : 0);
 
 /**
  * The width a key on the splitter asks for, or null for a key it does not use.

@@ -49,6 +49,8 @@ export type ToolbarAsk = {
     hovered: boolean,
     // The pane the selected item's toolbar is pinned in (toolbarHome).
     home: Pane | null,
+    // Whether the pane is too narrow for a row to carry the toolbar beside its name (outlinewidth.isNarrow).
+    narrow?: boolean,
 };
 
 /** An item's toolbar; "More" always follows the actions. */
@@ -136,6 +138,10 @@ export const itemTools = (context: ActionContext, ask: ToolbarAsk): ItemTools | 
         .filter((view) => view.state !== 'hidden');
     if (actions.length === 0) {
         return null;
+    }
+    if (ask.narrow) {
+        // "More" alone, whose menu holds them all; the root's row keeps the "+" it always offers.
+        return {actions: actions.filter((view) => view.spec.id === 'addtop'), primary: null, replaces: shown};
     }
     return {actions, primary: wide ? primaryOf(actions, context, ask.pane) : null, replaces: shown};
 };
