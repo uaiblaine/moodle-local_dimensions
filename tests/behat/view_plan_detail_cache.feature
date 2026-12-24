@@ -42,7 +42,7 @@ Feature: Reuse fetched competency detail on the plan overview
   Scenario: A competency shown again renders from fetched data, and a review request fetches it again
     When I am on the "Behat plan" "local_dimensions > View plan" page logged in as "student1"
     And I click on "Cards" "button" in the "[data-region='local-dimensions-line-view']" "css_element"
-    And I click on "Alpha competency" "button"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     Then I should see "Course one" in the "Alpha competency" "dialogue"
     When I click on "Rules" "button" in the "Alpha competency" "dialogue"
     Then I should see "Alpha child" in the "Alpha competency" "dialogue"
@@ -74,12 +74,12 @@ Feature: Reuse fetched competency detail on the plan overview
 
   Scenario: The list pane rebuilt by a layout switch fills its rules tab from fetched data
     When I am on the "Behat plan" "local_dimensions > View plan" page logged in as "student1"
-    And I click on "Alpha competency" "button"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     And I click on "Rules" "button"
     Then I should see "Alpha child"
     When I click on "Cards" "button" in the "[data-region='local-dimensions-line-view']" "css_element"
     And I click on "List" "button" in the "[data-region='local-dimensions-line-view']" "css_element"
-    And I click on "Alpha competency" "button"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     And I click on "Rules" "button"
     Then I should see "Alpha child"
     And the page should have called the "local_dimensions_get_user_competency_summary_in_plan" web service "1" time
