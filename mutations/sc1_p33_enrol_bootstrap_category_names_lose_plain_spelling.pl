@@ -1,1 +1,1 @@
-s/'name' => format_string\(\(string\) \$course->categoryname, true, \['context' => \$context, 'escape' => false\]\),/'name' => format_string((string) \$course->categoryname, true, ['context' => \$context]),/;
+s/plaintext::format\(\(string\) \$course->categoryname, \$context\)/format_string((string) \$course->categoryname, true, ['context' => \$context])/;

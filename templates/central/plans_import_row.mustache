@@ -32,6 +32,7 @@
     * selectable (bool) · preselected (bool) · checkboxid (string) · selectlabel (string)
     * hasoutcome (bool) · outcomelabel (string) · outcomebadge (string) · set only on a repaint
     * hasdiff (bool) · diff (array) {field, from, to}
+    * ifupdated (string) - what the differences and the reach are said to depend on, or empty
     * hasremedies (bool) · remedies (array) {remedy, label, selected, name, id}
     * hasremaps (bool) · remaps (array) of token, value, id, label and an options list of
       value and label · the nested braces are spelled out here on purpose: a literal double
@@ -64,6 +65,7 @@
         "outcomebadge": "bg-success text-white",
         "hasdiff": true,
         "diff": [{"field": "shortname", "from": "Induction", "to": "Induction plan"}],
+        "ifupdated": "If you update the existing template:",
         "hasremedies": false,
         "remedies": [],
         "hasremaps": true,
@@ -104,6 +106,7 @@
     {{/hasreason}}
 
     {{#hasdiff}}
+    {{#ifupdated}}<span class="local-dimensions-tplimport-sublabel">{{ifupdated}}</span>{{/ifupdated}}
     <ul class="local-dimensions-tplimport-diff">
         {{#diff}}
         <li><span class="local-dimensions-tplimport-field">{{field}}</span>
@@ -166,6 +169,6 @@
     {{/haslinks}}
 
     {{#hasblast}}
-    <p class="local-dimensions-tplimport-blast">{{blastlabel}}</p>
+    <p class="local-dimensions-tplimport-blast">{{#ifupdated}}{{ifupdated}} {{/ifupdated}}{{blastlabel}}</p>
     {{/hasblast}}
 </div>

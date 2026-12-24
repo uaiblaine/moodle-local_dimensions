@@ -45,6 +45,7 @@ const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_framework_dynamic_form
 const SELECTORS = {
     region: '[data-region="frameworks"]',
     row: '[data-framework]',
+    select: '[data-action="select-framework"]',
 };
 
 /** @type {Boolean} Whether the document-level scale-config delegation is wired (once per page). */
@@ -433,8 +434,13 @@ const dispatchFrameworksAction = (target) => {
  */
 const selectFramework = (region, row) => {
     activeFrameworkRow = row;
-    region.querySelectorAll(SELECTORS.row).forEach((node) => node.classList.remove('active'));
+    region.querySelectorAll(SELECTORS.row).forEach((node) => {
+        node.classList.remove('active');
+        node.querySelector(SELECTORS.select).removeAttribute('aria-current');
+    });
     row.classList.add('active');
+    // Said, not only drawn: on the card's button, which is what the reader is on.
+    row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');
     if (region.dataset.canmanage !== '1') {
         ActionFooter.hide();
         return;
