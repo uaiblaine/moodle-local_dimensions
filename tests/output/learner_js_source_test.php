@@ -855,4 +855,26 @@ final class learner_js_source_test extends \basic_testcase {
             'line.textContent = text;',
         ]);
     }
+
+    /**
+     * The ghost card counts the rows its press brings: hidden now, and shown once the star is released.
+     *
+     * Changes that must make it fail: a count of every row that is not a favourite, whatever the other filters
+     * hide; the card shown when its press would bring nothing.
+     *
+     * @return void
+     */
+    public function test_the_ghost_card_counts_what_its_press_brings(): void {
+        $filter = $this->function_body($this->code($this->js_source('accordion')), 'applyFilter');
+        $this->assert_in_order($filter, [
+            'const released = Object.assign({}, criteria, {favonly: false});',
+            'if (passes(item, criteria)) {',
+            '} else {',
+            'if (passes(item, released)) {',
+            'heldcount++;',
+            'const showghost = heldcount > 0;',
+            'updateGhost(showghost, heldcount);',
+            'noresults.hidden = visiblecount > 0 || showghost;',
+        ]);
+    }
 }

@@ -756,6 +756,7 @@ $string['line_search_competencies'] = 'Buscar competências…';
 $string['line_search_competencies_label'] = 'Buscar competências';
 $string['line_search_courses'] = 'Buscar cursos…';
 $string['line_search_courses_label'] = 'Buscar cursos';
+$string['line_search_short'] = 'Buscar…';
 $string['line_show'] = 'Mostrar';
 $string['line_show_as'] = 'Exibir como';
 $string['line_suggest_competencies'] = 'Competências';

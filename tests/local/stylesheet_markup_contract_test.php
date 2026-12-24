@@ -570,4 +570,32 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 . implode('; ', $offenders)
         );
     }
+
+    /**
+     * A competency's row in the enrolment pane keeps its course count inside the frame: the toggle gives way to the row
+     * and the name wraps.
+     *
+     * A flex item is never narrower than its content unless its min-width says so, and a name kept on one line made the
+     * toggle wider than a phone's pane.
+     *
+     * Changes that must make it fail: the min-width taken off the toggle or the name; the name back on one line.
+     *
+     * @return void
+     */
+    public function test_an_enrolment_row_keeps_its_count_in_the_frame(): void {
+        $found = [];
+        foreach ($this->rules() as $rule) {
+            foreach (explode(',', $rule['selector']) as $selector) {
+                $found[trim($selector)] = array_merge($found[trim($selector)] ?? [], $this->declarations($rule['body']));
+            }
+        }
+        $toggle = $found[".local-dimensions-enrol-group [data-action='enrol-toggle']"] ?? [];
+        $name = $found['.local-dimensions-enrol-group .local-dimensions-enrol-name'] ?? [];
+        $this->assertSame('0', $toggle['min-width'] ?? null);
+        $this->assertSame('0', $name['min-width'] ?? null);
+        $this->assertSame('anywhere', $name['overflow-wrap'] ?? null);
+
+        $markup = $this->templates()[$this->plugin_root() . '/templates/central/enrol_group.mustache'];
+        $this->assertStringContainsString('<span class="local-dimensions-enrol-name fw-medium">{{name}}</span>', $markup);
+    }
 }

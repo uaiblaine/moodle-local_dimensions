@@ -497,4 +497,37 @@ final class scale_ratchet_test extends basic_testcase {
         }
         $this->assert_ratchet($off, self::OFF_SCALE_MOTION, 'OFF_SCALE_MOTION');
     }
+
+    /**
+     * Nothing is written in capitals: a label is emphasised with weight, never with case.
+     *
+     * This is the Design System's third rule everywhere (decision D7), and it has no exceptions to count down.
+     *
+     * Changes that must make it fail: a text-transform of uppercase, small capitals, or Bootstrap's text-uppercase.
+     *
+     * @return void
+     */
+    public function test_nothing_is_in_capitals(): void {
+        $found = [];
+        foreach ($this->declarations('text-transform|font-variant(?:-caps)?') as [$selector, $property, $value]) {
+            if (preg_match('/uppercase|small-caps/i', $value)) {
+                $found[] = "{$selector} { {$property}: {$value} }";
+            }
+        }
+        $root = dirname(__DIR__, 2);
+        $read = 0;
+        foreach (['templates' => 'mustache', 'amd/src' => 'js', 'js/esm/src' => 'tsx'] as $directory => $extension) {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$root}/{$directory}"));
+            foreach ($files as $file) {
+                if ($file->isFile() && $file->getExtension() === $extension) {
+                    $read++;
+                    if (preg_match('/\btext-uppercase\b|textTransform/', file_get_contents($file->getPathname()))) {
+                        $found[] = substr($file->getPathname(), strlen($root) + 1);
+                    }
+                }
+            }
+        }
+        $this->assertGreaterThanOrEqual(100, $read, 'fewer than 100 sources read: have they moved?');
+        $this->assertSame([], $found, 'Write the label in sentence case, in the string itself.');
+    }
 }
