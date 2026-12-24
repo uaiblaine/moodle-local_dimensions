@@ -107,9 +107,9 @@ class plans extends \core\output\dynamic_tabs\base {
         $templateid = (int) ($data['templateid'] ?? 0);
 
         $canmanage = has_capability('moodle/competency:templatemanage', $context);
-        // Names travel in the plain spelling: the plans template renders them through double
-        // stashes and str helper parameters, and the tab's JS reads the data-* copies back through
-        // textContent, so each is escaped exactly once.
+        // Names travel in the plain spelling: the plans template renders them, and the lang strings
+        // built from them here, through double stashes, and the tab's JS reads the data-* copies back
+        // through textContent, so each is escaped exactly once.
         $plain = ['context' => $context, 'escape' => false];
         // The export web service re-checks templateview on each template's own context; the
         // toolbar button mirrors that gate so it never offers a download the server refuses.
@@ -161,9 +161,11 @@ class plans extends \core\output\dynamic_tabs\base {
                     unset($templates[$id]);
                 }
             }
+            $label = format_string($competency->get('shortname'), true, $plain);
             $competencyfilters[] = [
                 'id' => $filterid,
-                'label' => format_string($competency->get('shortname'), true, $plain),
+                'label' => $label,
+                'removelabel' => get_string('central_plans_removefilter', 'local_dimensions', $label),
             ];
         }
         $filteredbycompetency = !empty($competencyfilters);
@@ -282,6 +284,8 @@ class plans extends \core\output\dynamic_tabs\base {
         $selectedtype = (string) ($selectedmeta['type'] ?? '');
         $selectedtag1 = (string) ($selectedmeta['tag1'] ?? '');
         $selectedtag2 = (string) ($selectedmeta['tag2'] ?? '');
+        // The plain spelling: the lang strings built from it below are printed escaped once.
+        $selectedtypeplain = format_string($selectedtype, true, $plain);
         $selecteddisplaymode = '';
         if ($selected) {
             $displaymodeid = (int) ($selectedmeta['displaymode'] ?? constants::DISPLAYMODE_COMPETENCIES);
@@ -334,13 +338,24 @@ class plans extends \core\output\dynamic_tabs\base {
                 'id' => 'local-dimensions-plans-desc-' . $templateid,
             ],
             'selectedtemplatehasdescription' => $selecteddescriptionplain !== '',
-            'selectedtemplatetype' => format_string($selectedtype, true, $plain),
+            'selectedtemplatetype' => $selectedtypeplain,
+            'selectedtemplatetypechip' => get_string('central_plans_labelchip', 'local_dimensions', $selectedtypeplain),
+            'selectedtemplatelisttitle' => get_string(
+                'central_plans_competencylistlabelled',
+                'local_dimensions',
+                $selectedtypeplain
+            ),
             'selectedtemplatehastype' => $selectedtype !== '',
             'selectedtemplatetag1' => format_string($selectedtag1, true, $plain),
             'selectedtemplatehastag1' => $selectedtag1 !== '',
             'selectedtemplatetag2' => format_string($selectedtag2, true, $plain),
             'selectedtemplatehastag2' => $selectedtag2 !== '',
             'selectedtemplatedisplaymode' => $selecteddisplaymode,
+            'selectedtemplatedisplaymodechip' => get_string(
+                'central_plans_displayformat',
+                'local_dimensions',
+                $selecteddisplaymode
+            ),
             'selectedtemplatehasdisplaymode' => $selecteddisplaymode !== '',
             'headertextcolor' => $headertextcolor,
             'headerbgstop0' => $headerbg,

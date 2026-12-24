@@ -136,7 +136,12 @@ class template_import_preview implements renderable, templatable {
             'notices' => $this->plan->get_notices(),
             'hasnotices' => !empty($this->plan->get_notices()),
             'hasmissingstructures' => !empty($missing),
-            'missingstructures' => implode(', ', $missing),
+            // Built from the file's raw text, never s()'d: the template's double stash escapes it once.
+            'missingstructureslabel' => empty($missing) ? '' : get_string(
+                'central_plans_import_missingstructures',
+                'local_dimensions',
+                implode(', ', $missing)
+            ),
             'truncated' => $shown < $counts['total'],
             'truncatedlabel' => get_string('central_plans_import_truncated', 'local_dimensions', (object) [
                 'shown' => $shown,
