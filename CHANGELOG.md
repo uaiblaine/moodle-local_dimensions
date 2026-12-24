@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the template import after it is applied, and the hub on a phone
+
+Version `2026100562`.
+
+- Template import: after *Apply the selected rows* the dialogue still said "Nothing has been written yet" and offered to
+  apply the same rows again. The line above the rows now says what the run wrote and stays there, in place of a message
+  that passed; the groups of the rows it touched open; a written row shows what became of it and has nothing left to
+  tick; the button is offered only while a row waits, and *Cancel* becomes *Close*. The refresh button, which reads the
+  file against the site again, says how many templates were written so far.
+- The hub on a phone: the structure select of *Competencies* was as wide as its longest option and widened the page. It
+  now gives way, and so do the other selects that share a row: the category at the top, and in *Manage participants* the
+  cohort, role and category of the enrolment methods and the roles. The filter menu of the participants keeps its width
+  whatever the cohorts are called.
+- On a narrow screen, too: the lenses of the workspace wrap (the last one was cut), and so do the views, the name in a
+  competency filter of *Learning plans* and the structure beside a plan's competency.
+- *Courses & activities*: the prompt of the course search is shorter, since Moodle makes the field as wide as its prompt.
+
+No database changes. New string: `central_plans_import_writtenbefore`. New gates in
+`mutations/browser_pass_2026_12.conf`.
+
 ### Fixed: template files that were refused, and errors behind two search fields
 
 Version `2026100561`.

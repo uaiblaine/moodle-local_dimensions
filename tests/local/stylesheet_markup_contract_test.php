@@ -601,4 +601,126 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
         $markup = $this->templates()[$this->plugin_root() . '/templates/central/enrol_group.mustache'];
         $this->assertStringContainsString('<span class="local-dimensions-enrol-name fw-medium">{{name}}</span>', $markup);
     }
+
+    /**
+     * The declarations of every rule outside an at-rule, by single selector.
+     *
+     * @return array Selector => array of lower-case property => value.
+     */
+    private function base_declarations(): array {
+        $found = [];
+        foreach ($this->rules() as $rule) {
+            if ($rule['nested']) {
+                continue;
+            }
+            foreach (explode(',', $rule['selector']) as $selector) {
+                $found[trim($selector)] = array_merge($found[trim($selector)] ?? [], $this->declarations($rule['body']));
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * No select of the hub makes its screen wider than a phone.
+     *
+     * Moodle draws a select as wide as its longest option, and its max-width of 100% counts for nothing while the browser
+     * works out how narrow a flex item may be: every item of a row between the row and the select says min-width: 0.
+     *
+     * Changes that must make it fail: the min-width taken off an item, or a select put in a row without one.
+     *
+     * @return void
+     */
+    public function test_a_select_never_widens_its_row(): void {
+        $css = $this->base_declarations();
+        $isrow = static function (array $classes) use ($css): bool {
+            $display = '';
+            $direction = '';
+            foreach ($classes as $class) {
+                $display = $css['.' . $class]['display'] ?? $display;
+                $direction = $css['.' . $class]['flex-direction'] ?? $direction;
+            }
+            return (in_array('d-flex', $classes, true) || str_contains($display, 'flex')) && $direction !== 'column'
+                && !in_array('flex-column', $classes, true);
+        };
+
+        $checked = 0;
+        foreach ($this->templates() as $path => $markup) {
+            if (!str_contains($path, '/central/') || !str_contains($markup, 'form-select')) {
+                continue;
+            }
+            $dom = new \DOMDocument();
+            $previous = libxml_use_internal_errors(true);
+            $dom->loadHTML('<?xml encoding="UTF-8"><div>' . preg_replace('/\{\{.*?\}\}/s', '', $markup) . '</div>');
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+            foreach ((new \DOMXPath($dom))->query('//select[contains(@class, "form-select")]') as $select) {
+                for ($item = $select->parentNode; $item->parentNode instanceof \DOMElement; $item = $item->parentNode) {
+                    $classes = preg_split('/\s+/', $item->getAttribute('class'));
+                    if (in_array('dropdown-menu', $classes, true)) {
+                        // The menu leaves the row: its own width holds what is in it.
+                        break;
+                    }
+                    if (!$isrow(preg_split('/\s+/', $item->parentNode->getAttribute('class')))) {
+                        continue;
+                    }
+                    $checked++;
+                    $widths = array_filter(array_map(static fn(string $class): ?string =>
+                        $css['.' . $class]['min-width'] ?? null, $classes), static fn(?string $width): bool => $width !== null);
+                    $this->assertSame('0', end($widths), basename($path) . ': ' . $select->getAttribute('id')
+                        . ' is in a row whose item "' . $item->getAttribute('class') . '" is as wide as its longest option.');
+                }
+            }
+        }
+        $this->assertGreaterThanOrEqual(10, $checked, 'The rows were not found, so nothing was checked.');
+
+        $this->assertSame('18rem', $css['.local-dimensions-participants-filters']['width'] ?? null);
+    }
+
+    /**
+     * What the hub draws on one line gives way on a phone: the bars' switches, and the labels that hold a name.
+     *
+     * Changes that must make it fail: any of these declarations taken away.
+     *
+     * @return void
+     */
+    public function test_the_hubs_single_line_controls_give_way(): void {
+        $css = $this->base_declarations();
+        $this->assertSame('wrap', $css['.local-dimensions-central-viewswitch']['flex-wrap'] ?? null);
+        $this->assertSame('wrap', $css['.local-dimensions-hubv2-lensswitch']['flex-wrap'] ?? null);
+        $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-lensswitch']['flex'] ?? null);
+        $this->assertSame('wrap', $css['.local-dimensions-hubv2-lensswitch .local-dimensions-hubv2-seg']['flex-wrap'] ?? null);
+
+        $chip = $css['.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent'] ?? [];
+        $this->assertSame('normal', $chip['white-space'] ?? null);
+        $this->assertSame('anywhere', $chip['overflow-wrap'] ?? null);
+
+        $structure = $css['.local-dimensions-central-plans-module-struct'] ?? [];
+        $this->assertSame('45%', $structure['max-width'] ?? null);
+        $this->assertSame('anywhere', $structure['overflow-wrap'] ?? null);
+        $this->assertArrayNotHasKey('white-space', $structure);
+
+        $narrow = array_filter($this->rules(), fn(array $rule): bool => $rule['nested']
+            && $rule['selector'] === '.local-dimensions-central-structure-fwselect'
+            && ($this->declarations($rule['body'])['min-width'] ?? null) === '0');
+        $this->assertCount(1, $narrow, 'On a phone the structure select has no width of its own to keep.');
+    }
+
+    /**
+     * The prompt inside a picker fits a phone: Moodle gives the field a min-width of one digit per character of it.
+     *
+     * Change that must make it fail: a prompt of a picker longer than 32 characters.
+     *
+     * @return void
+     */
+    public function test_a_pickers_prompt_fits_a_phone(): void {
+        $keys = ['central_links_addcourse_placeholder', 'managecompetencies_category_placeholder', 'central_searchcompetency',
+            'central_participants_add', 'central_roles_selectuser', 'central_cohorts_add'];
+        foreach (['en', 'pt_br'] as $lang) {
+            $string = [];
+            include($this->plugin_root() . "/lang/{$lang}/local_dimensions.php");
+            foreach ($keys as $key) {
+                $this->assertLessThanOrEqual(32, mb_strlen($string[$key]), "{$lang}: {$key}");
+            }
+        }
+    }
 }

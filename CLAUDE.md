@@ -291,6 +291,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **An import row that waits for a decision shows what each update would change**: the differences are in the
   fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
   decision it waits for (`template_import_analyser::decisions()`), never the first alone.
+- **A dialogue that stays open after it wrote says so itself**, never in a toast alone, and `syncApply()` of
+  `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked.
+- **A `form-select` in a row**: every flex item around it says `min-width: 0`
+  (`local-dimensions-central-selectfield`), as Boost draws a select as wide as its longest option; a picker's prompt has
+  at most 32 characters, as core gives the field that many digits of width. `stylesheet_markup_contract_test` holds both.
 - **A string `renderCompetencySummary()` asks for is brought by `view-plan.php`**: core keeps a failed fetch for the life
   of the page, and Retry would fail for ever.
 - **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
