@@ -176,17 +176,42 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * Only a transport failure is routed to the connection-lost toast.
      *
-     * core/ajax rejects a dropped connection with jQuery's bare errorThrown, a string. Everything
-     * else is an object that must reach the exception dialogue, including a script's own TypeError
-     * and core/ajax's Error('missing response'), neither of which carries an errorcode.
+     * core/ajax rejects a dropped connection with jQuery's bare errorThrown, an empty string, and an HTTP
+     * error with its status text; core's REST helper rejects with fetch's TypeError or a status text. A
+     * status text that is a refusal, and every other object, must reach the exception dialogue, a script's
+     * own TypeError and core/ajax's Error('missing response') included.
      *
      * @return void
      */
     public function test_only_a_transport_failure_counts_as_a_network_error(): void {
-        $check = $this->body($this->source('errors'), 'isNetworkError');
-        $this->assertMatchesRegularExpression('/return typeof error === \'string\' \|\| !error;\s*$/', $check);
-        $this->assertStringNotContainsString('errorcode', $check);
-        $this->assertStringNotContainsString("typeof error === 'object'", $check);
+        $source = $this->source('errors');
+        $check = $this->body($source, 'isNetworkError');
+        // A refusal's status text reaches the dialogue. A timeout, an aborted request and a 5xx stay connectivity failures.
+        $this->assertStringContainsString(
+            'return TRANSPORT_STATUS_TEXTS.includes(error);',
+            $check,
+            'A bare string that is no timeout or 5xx status text is counted as a lost connection.'
+        );
+        $texts = $this->between($source, 'const TRANSPORT_STATUS_TEXTS = [', '];');
+        foreach (['timeout', 'Request Timeout', 'Bad Gateway', 'Service Unavailable', 'Gateway Timeout', 'Gateway Time-out'] as $text) {
+            $this->assertStringContainsString("'{$text}'", $texts, "The status text '{$text}' is not a connectivity failure.");
+        }
+        foreach (['Bad Request', 'Forbidden', 'Not Found'] as $text) {
+            $this->assertStringNotContainsString("'{$text}'", $texts, "The refusal '{$text}' is a connectivity failure.");
+        }
+        $this->assertStringContainsString(
+            "Notification.exception(typeof error === 'string' ? new Error(error) : error);",
+            $this->body($source, 'notifyError'),
+            'A refusal that arrives as a bare string is not shown.'
+        );
+        $this->assertStringContainsString('isFetchFailure(error)', $check, 'The dropped-connection shape is not checked.');
+        $this->assertStringContainsString("typeof error === 'string'", $check, 'A string rejection is not classified.');
+
+        $fetch = $this->body($source, 'isFetchFailure');
+        $this->assertStringContainsString('instanceof TypeError', $fetch, 'A fetch failure is not required to be a TypeError.');
+        foreach (['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed'] as $message) {
+            $this->assertStringContainsString("'{$message}'", $fetch, "The engine message '{$message}' is not matched.");
+        }
     }
 
     /**
