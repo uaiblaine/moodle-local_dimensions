@@ -20,17 +20,21 @@
     Body of the delete-template confirmation modal shown when the template
     still has learner plans. Names the template, states the real plan count
     and spells out the consequence of each choice: unlink (default — the
-    plans keep existing without a template) or delete the plans.
+    plans keep existing without a template) or delete the plans. Core does not
+    unlink a completed plan: with one, unlinking is disabled with its reason and
+    nothing is chosen beforehand.
     Used inside a core/modal_delete_cancel via Templates.renderForPromise(); the JS in
-    local_dimensions/central/plans reads the checked radio on delete.
+    local_dimensions/central/plans reads the checked radio on delete, and says in the
+    alert region that a choice is missing when there is none.
 
     Context variables required:
     * name (string) - Template short name.
     * inplanslabel (string) - managetemplates_delete_inplans made from the plan count, as HTML.
     * unlinknote (string) - managetemplates_delete_unlink_note made from the plan count.
     * deleteplansnote (string) - managetemplates_delete_deleteplans_note made from the plan count.
+    * completednote (string) - managetemplates_delete_completed made from the count of completed plans; empty with none.
 
-    local_dimensions/central/plans builds the three strings from an integer count before rendering.
+    local_dimensions/central/plans builds the four strings from integer counts before rendering.
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -40,7 +44,8 @@
         "name": "Onboarding plan",
         "inplanslabel": "This template is used in <strong>12 learner plans</strong>.",
         "unlinknote": "The 12 plans will continue to exist, without a template.",
-        "deleteplansnote": "Removes the 12 learner plans — irreversible."
+        "deleteplansnote": "Removes the 12 learner plans — irreversible.",
+        "completednote": "Not available: 2 plans are completed, and Moodle does not unlink a completed plan."
     }
 }}
 <div class="local-dimensions-delete-template-modal">
@@ -56,16 +61,23 @@
     <fieldset class="local-dimensions-delete-template-options">
         <legend class="visually-hidden">{{#str}} managetemplates_delete_options, local_dimensions {{/str}}</legend>
         <label class="local-dimensions-delete-template-option">
-            <input type="radio" name="local-dimensions-delete-template-choice" value="unlink" checked>
+            <input type="radio" name="local-dimensions-delete-template-choice" value="unlink"{{^completednote}} checked{{/completednote}}{{#completednote}} disabled aria-describedby="local-dimensions-delete-template-reason"{{/completednote}}>
             <span class="local-dimensions-delete-template-option-text">
                 <span class="local-dimensions-delete-template-option-title">
                     {{#str}} managetemplates_delete_unlink, local_dimensions {{/str}}
                 </span>
+                {{^completednote}}
                 <span class="local-dimensions-delete-template-option-note">
                     {{unlinknote}}
                 </span>
+                {{/completednote}}
             </span>
         </label>
+        {{#completednote}}
+        <p id="local-dimensions-delete-template-reason" class="local-dimensions-delete-template-reason">
+            {{completednote}}
+        </p>
+        {{/completednote}}
         <label class="local-dimensions-delete-template-option">
             <input type="radio" name="local-dimensions-delete-template-choice" value="delete">
             <span class="local-dimensions-delete-template-option-text">
@@ -78,4 +90,5 @@
             </span>
         </label>
     </fieldset>
+    <div role="alert" class="local-dimensions-delete-template-missing text-danger" data-region="delete-template-missing"></div>
 </div>

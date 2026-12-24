@@ -387,4 +387,46 @@ final class string_helper_sinks_test extends \advanced_testcase {
         $this->assertSame([s($unlink), s($deleteplans)], $notes[1]);
         $this->assert_escaped_once($html);
     }
+
+    /**
+     * With a completed plan, unlinking is shown and cannot be chosen, its reason tied to it, and nothing is chosen
+     * beforehand; without one, unlinking is the choice made, as before.
+     *
+     * @return void
+     */
+    public function test_delete_template_modal_takes_unlinking_away_for_a_completed_plan(): void {
+        global $OUTPUT;
+        $this->resetAfterTest();
+        $context = [
+            'name' => 'T',
+            'inplanslabel' => 'I',
+            'unlinknote' => 'Kept.',
+            'deleteplansnote' => 'D',
+            'completednote' => '',
+        ];
+        $radio = fn(string $html, string $value): string
+            => $this->capture('~(<input type="radio"[^>]* value="' . $value . '"[^>]*>)~', $html);
+
+        $html = $OUTPUT->render_from_template('local_dimensions/delete_template_modal', $context);
+        $this->assertMatchesRegularExpression('~ checked>$~', $radio($html, 'unlink'));
+        $this->assertDoesNotMatchRegularExpression('~disabled|aria-describedby~', $radio($html, 'unlink'));
+        $this->assertStringContainsString('Kept.', $html);
+        $this->assertStringNotContainsString('local-dimensions-delete-template-reason', $html);
+
+        $reason = get_string('managetemplates_delete_completed_one', 'local_dimensions');
+        $html = $OUTPUT->render_from_template('local_dimensions/delete_template_modal', ['completednote' => $reason] + $context);
+        $this->assertMatchesRegularExpression(
+            '~ disabled aria-describedby="local-dimensions-delete-template-reason">$~',
+            $radio($html, 'unlink')
+        );
+        $this->assertStringNotContainsString('checked', $html);
+        $this->assertStringNotContainsString('disabled', $radio($html, 'delete'));
+        $this->assertStringNotContainsString('Kept.', $html);
+        $this->assertSame(
+            s($reason),
+            $this->capture('~<p id="local-dimensions-delete-template-reason"[^>]*>\s*([^<]*?)\s*</p>~', $html)
+        );
+        // Where the dialogue says that a choice is missing: there from the start, so that it is announced.
+        $this->assertMatchesRegularExpression('~<div role="alert"[^>]* data-region="delete-template-missing"></div>~', $html);
+    }
 }
