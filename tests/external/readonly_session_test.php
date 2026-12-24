@@ -412,7 +412,7 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame([$f['course1']], self::ids($data['items'], 'courseid'), $name);
                 break;
             case 'get_enrol_queue_status':
-                $this->assertSame([['courseid' => $f['course1'], 'configured' => true]], $data['items'], $name);
+                $this->assertSame([$f['course1'] => true], array_column($data['items'], 'configured', 'courseid'), $name);
                 break;
             case 'search_categories':
                 $this->assertSame([$f['categoryid']], self::ids($data['items'], 'id'), $name);

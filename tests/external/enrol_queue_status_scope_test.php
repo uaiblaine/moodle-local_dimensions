@@ -87,6 +87,7 @@ final class enrol_queue_status_scope_test extends \advanced_testcase {
         foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
             assign_capability($cap, CAP_ALLOW, $enrolroleid, $syscontext->id);
         }
+        assign_capability('moodle/course:view', CAP_ALLOW, $enrolroleid, $syscontext->id);
         foreach ([$allowed, $outside] as $course) {
             role_assign($enrolroleid, (int) $user->id, \context_course::instance($course->id)->id);
         }
@@ -138,8 +139,8 @@ final class enrol_queue_status_scope_test extends \advanced_testcase {
         $this->assertFalse($response['error'], json_encode($response));
         // The control: the allowed, linked course still reports its configured instance.
         $this->assertSame(
-            [['courseid' => $fixture['allowedid'], 'configured' => true]],
-            $response['data']['items']
+            [$fixture['allowedid'] => true],
+            array_column($response['data']['items'], 'configured', 'courseid')
         );
     }
 

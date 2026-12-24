@@ -130,12 +130,13 @@ class get_enrol_queue_status extends external_api {
         $tracked = array_keys(array_intersect_key($candidates, $allowed));
         $pendingids = array_intersect_key($pendingids, $allowed);
         $statuses = enrol_methods::status_map($tracked, $params['cohortid']);
+        $details = enrol_methods::status_details($statuses);
         $items = [];
         foreach ($tracked as $courseid) {
             $items[] = [
                 'courseid' => $courseid,
                 'configured' => (bool) $statuses[$courseid][$params['method']]->configured,
-            ];
+            ] + $details[$courseid][$params['method']];
         }
         return ['pendingcourseids' => array_keys($pendingids), 'items' => $items];
     }
@@ -153,6 +154,10 @@ class get_enrol_queue_status extends external_api {
             'items' => new external_multiple_structure(new external_single_structure([
                 'courseid' => new external_value(PARAM_INT, 'Course id'),
                 'configured' => new external_value(PARAM_BOOL, 'Whether the method is configured now'),
+                'configuredsince' => new external_value(PARAM_TEXT, 'Configured-since date, or empty'),
+                'active' => new external_value(PARAM_BOOL, 'Whether the instance is enabled'),
+                'rolename' => new external_value(PARAM_TEXT, 'Role the instance assigns, or empty'),
+                'haskey' => new external_value(PARAM_BOOL, 'Whether a self enrolment asks for an enrolment key'),
             ])),
         ]);
     }

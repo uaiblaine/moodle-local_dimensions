@@ -25,9 +25,9 @@ define(
     ['core/ajax', 'core/templates', 'core/notification', 'core/str', 'core/modal', 'core/log',
         'local_dimensions/collapsible_description', 'local_dimensions/chip_filters',
         'local_dimensions/learner_prefs', 'local_dimensions/central/modal_expander', 'local_dimensions/filter_line',
-        'core/pending', 'local_dimensions/plan_journey'],
+        'core/pending', 'local_dimensions/plan_journey', 'local_dimensions/learner_cues'],
     function(Ajax, Templates, Notification, Str, Modal, Log, CollapsibleDescription, ChipFilters,
-        LearnerPrefs, ModalExpander, Line, Pending, Journey) {
+        LearnerPrefs, ModalExpander, Line, Pending, Journey, Cues) {
         'use strict';
 
         /* Which pane holds each competency's detail, rendered or on its way. It describes the DOM,
@@ -59,6 +59,12 @@ define(
 
         /* The filter line's favourites star: one aria-pressed toggle, the favourites-only filter. */
         const STAR_SELECTOR = '[data-region="local-dimensions-line-star"]';
+
+        /* What the count of the rows left is spoken with. */
+        const COUNT_STRINGS = {one: 'line_count_competencies_one', many: 'line_count_competencies'};
+
+        /* Whether a change of the list is the reader's: false until init() has applied the stored view. */
+        let countSpeaks = false;
 
         /* The chip filters' container on this page, which the panel's counts are painted into. */
         const CHIP_CONTAINER_ID = 'local-dimensions-viewplan-chip-filters';
@@ -351,12 +357,13 @@ define(
                 {key: 'learn_more', component: 'local_dimensions'},
                 {key: 'available_at', component: 'local_dimensions'},
                 {key: 'course_completed', component: 'local_dimensions'},
-                {key: 'filter_not_completed', component: 'local_dimensions'},
+                {key: 'item_not_completed', component: 'local_dimensions'},
                 {key: 'go_to_activity', component: 'local_dimensions'},
                 {key: 'access_content', component: 'local_dimensions'},
                 {key: 'aria_completion_percentage', component: 'local_dimensions'},
                 {key: 'evidence_hasfiles', component: 'local_dimensions'},
-                {key: 'course_card_progress', component: 'local_dimensions'}
+                {key: 'course_card_progress', component: 'local_dimensions'},
+                {key: 'locked', component: 'local_dimensions'}
             ]).then(function(strings) {
                 const strMap = {
                     ratingLabel: strings[0],
@@ -448,7 +455,8 @@ define(
                     accessContent: strings[83],
                     ariaSectionProgress: strings[84],
                     evidenceHasFiles: strings[85],
-                    courseCardProgress: strings[86]
+                    courseCardProgress: strings[86],
+                    locked: strings[87]
                 };
 
                 /* The strings can be a network round trip of their own, and a layout switch landing
@@ -1604,6 +1612,7 @@ define(
             }).then(function(modal) {
                 const root = modal.getRoot();
                 root.addClass('local-dimensions-modal');
+                Cues.dialogueStatus(root[0]);
 
                 // Delegated on the root, so the handler survives each body re-render.
                 root.on('click', '[data-ev-prev], [data-ev-next]', function(e) {
@@ -1613,12 +1622,36 @@ define(
                         return;
                     }
                     current = next;
-                    modal.setBody(Templates.render('local_dimensions/evidence_detail_modal',
-                        buildEvidenceModalContext(evidenceData[current], current, total, strMap, scaleConfig)));
+                    const context = buildEvidenceModalContext(evidenceData[current], current, total, strMap, scaleConfig);
+                    modal.setBody(Templates.render('local_dimensions/evidence_detail_modal', context));
+                    speakEvidenceStep(modal, step, context.pagerlabel);
                 });
 
                 modal.show();
                 return modal;
+            }).catch(Notification.exception);
+        }
+
+        /**
+         * After a step of the evidence dialogue, give the focus back to its pager and say the new position.
+         *
+         * The body took the pressed button with it, so the focus waits for the new one's.
+         *
+         * @param {Object} modal The dialogue
+         * @param {number} step 1 for the next record, -1 for the previous
+         * @param {string} position The new position, spoken from outside the body
+         */
+        function speakEvidenceStep(modal, step, position) {
+            const root = modal.getRoot()[0];
+            modal.getBodyPromise().then(function() {
+                const buttons = ['[data-ev-prev]', '[data-ev-next]'].map(function(selector) {
+                    return root.querySelector(selector);
+                });
+                if (Cues.focusWasLost()) {
+                    Cues.focusFirst(...(step > 0 ? buttons.reverse() : buttons));
+                }
+                Cues.dialogueStatus(root).textContent = position;
+                return null;
             }).catch(Notification.exception);
         }
 
@@ -1949,10 +1982,20 @@ define(
                     const sent = document.createElement('p');
                     sent.className = 'local-dimensions-ev-stale-sent';
                     sent.textContent = strMap.evidenceRuleReviewSent;
+                    // Disabling the button may already have dropped the focus: asked before it goes.
+                    const held = Cues.focusWasLost();
                     button.replaceWith(sent);
+                    if (held) {
+                        Cues.focusFirst(sent);
+                    }
                     return null;
                 }).catch(function(e) {
+                    const held = Cues.focusWasLost();
                     button.disabled = false;
+                    if (held) {
+                        // Before the error's dialogue, which gives the focus back to whatever holds it now.
+                        Cues.focusFirst(button);
+                    }
                     Notification.exception(e);
                 });
             };
@@ -2132,6 +2175,9 @@ define(
          * A restricted activity keeps its row but carries the course URL, because that is the
          * page where core explains the restriction; the server has already resolved that.
          *
+         * The icons are decoration: the activity's type and its state are hidden text, so the link's
+         * name, which is its content, says them and what completing the activity does.
+         *
          * @param {Object} activity One entry of a course's activities array
          * @param {Object} strMap Language strings map
          * @return {string} HTML for the row
@@ -2139,28 +2185,36 @@ define(
         function renderActivityRow(activity, strMap) {
             const name = activity.name || '';
             const hasLink = !!activity.url;
-            const label = activity.modtype ? activity.modtype + ': ' + name : name;
             let marker = '';
+            let state = '';
 
             if (activity.locked) {
                 marker = '<i class="fa fa-lock" aria-hidden="true"></i>';
+                state = strMap.locked;
             } else if (activity.has_completion && activity.is_completed) {
                 marker = '<i class="fa fa-check-circle local-dimensions-act-done" aria-hidden="true"></i>';
+                state = strMap.courseCompleted;
             } else if (activity.has_completion) {
                 marker = '<i class="fa fa-circle-o local-dimensions-act-todo" aria-hidden="true"></i>';
+                state = strMap.notCompleted;
+            }
+            if (state) {
+                marker += '<span class="visually-hidden">' + escapeHtml(state) + '</span>';
             }
 
             let html = '<li class="local-dimensions-course-act' +
                 (activity.locked ? ' local-dimensions-course-act-locked' : '') + '">';
             html += hasLink
-                ? '<a class="local-dimensions-course-act-row" href="' + escapeHtml(activity.url) +
-                    '" aria-label="' + escapeHtml(label) + '">'
+                ? '<a class="local-dimensions-course-act-row" href="' + escapeHtml(activity.url) + '">'
                 : '<span class="local-dimensions-course-act-row">';
             html += '<span class="local-dimensions-course-act-icon activityiconcontainer smaller ' +
                 escapeHtml(activity.purpose || '') + '">' +
                 '<img class="activityicon" src="' + escapeHtml(activity.iconurl) + '" alt="" loading="lazy">' +
                 '</span>';
             html += '<span class="local-dimensions-course-act-main">';
+            if (activity.modtype) {
+                html += '<span class="visually-hidden">' + escapeHtml(activity.modtype) + ':</span>';
+            }
             html += '<span class="local-dimensions-course-act-name">' + escapeHtml(name) + '</span>';
             html += renderOutcomeBadge(activity.ruleoutcome, strMap);
             html += '</span>';
@@ -3140,6 +3194,7 @@ define(
 
             // The competency the address named, once every row is armed and filtered.
             openRequested(planId);
+            countSpeaks = true;
         }
 
         /**
@@ -3471,6 +3526,9 @@ define(
             if (noresults) {
                 noresults.hidden = visiblecount > 0 || showghost;
             }
+            if (countSpeaks) {
+                Cues.announceCount(COUNT_STRINGS, noresults && !noresults.hidden ? null : visiblecount);
+            }
 
             // The panel counts what each chip would leave, and the line follows the list.
             ChipFilters.paintCounts(CHIP_CONTAINER_ID, function(chip) {
@@ -3563,7 +3621,35 @@ define(
         }
 
         /**
-         * Wire the favourites controls: the per-row stars, the toolbar toggle and the ghost.
+         * Where the focus goes once the favourites filter has hidden the row whose star was pressed.
+         *
+         * The star of the next row on screen, else of the one before, else the line's own, else the search.
+         *
+         * @param {HTMLElement} item The row that went
+         */
+        function focusAfterUnstar(item) {
+            const items = Array.prototype.slice.call(document.querySelectorAll('.local-dimensions-accordion-item'));
+            const at = items.indexOf(item);
+            const row = items.slice(at + 1).concat(items.slice(0, at).reverse()).find(function(other) {
+                return !other.classList.contains('local-dimensions-hidden');
+            });
+            Cues.focusFirst(row && row.querySelector('[data-fav-star]'), ...lineTargets());
+        }
+
+        /**
+         * The line's controls that take the focus of one that went: its star, then its search.
+         *
+         * @return {Array}
+         */
+        function lineTargets() {
+            return [
+                document.querySelector(STAR_SELECTOR),
+                Line.focusTarget(document.querySelector('.local-dimensions-search-input'))
+            ];
+        }
+
+        /**
+         * Wire the favourites controls: the per-row stars, the line's star and the ghost.
          *
          * A star toggle does not re-sort, even under "Favourites first": rows jumping away from
          * the pointer are worse than an order that settles on the next visit.
@@ -3598,6 +3684,9 @@ define(
                     }
                     syncFavouriteToggle();
                     applyFilter();
+                    if (item && item.classList.contains('local-dimensions-hidden')) {
+                        focusAfterUnstar(item);
+                    }
                 });
             });
 
@@ -3618,6 +3707,7 @@ define(
                 ghost.addEventListener('click', function() {
                     if (isFavouritesOnly()) {
                         star.click();
+                        Cues.focusFirst(...lineTargets());
                     }
                 });
             }
@@ -3917,7 +4007,8 @@ define(
                     }).catch(Notification.exception);
                 }
 
-                showCompetencyInModal(modal, item, planId);
+                Cues.dialogueStatus(root);
+                showCompetencyInModal(modal, item, planId, false);
                 return null;
             }).catch(Notification.exception);
         }
@@ -3931,8 +4022,9 @@ define(
          * @param {Object} modal The open modal
          * @param {HTMLElement} item The accordion item whose detail to show
          * @param {number} planId The plan id
+         * @param {boolean} stepped Whether the pager brought it here, so its position is spoken
          */
-        function showCompetencyInModal(modal, item, planId) {
+        function showCompetencyInModal(modal, item, planId, stepped) {
             const competencyId = Number.parseInt(item.dataset.competencyId, 10);
             const content = document.getElementById('competency-content-' + competencyId);
             const shell = content && content.querySelector('.local-dimensions-accordion-body');
@@ -3948,7 +4040,7 @@ define(
                so the copy carries the loading placeholder and its translated strings but no rendered
                ids; the pager must be the live element, or its late labels would land on a detached copy. */
             modalbody.textContent = '';
-            modalbody.appendChild(buildModalPager(item, modal, planId));
+            modalbody.appendChild(buildModalPager(item, modal, planId, stepped));
             modalbody.appendChild(shell.cloneNode(true));
 
             /* The clone is a new pane, so it always renders; a competency this page has already
@@ -3975,9 +4067,10 @@ define(
          * @param {HTMLElement} item The item the modal is opening for
          * @param {Object} modal The open modal, refilled when the learner steps
          * @param {number} planId The plan id
+         * @param {boolean} stepped Whether the pager brought the dialogue here
          * @return {HTMLElement}
          */
-        function buildModalPager(item, modal, planId) {
+        function buildModalPager(item, modal, planId, stepped) {
             const items = visibleItems();
             const index = items.indexOf(item);
             const pager = document.createElement('div');
@@ -3990,6 +4083,7 @@ define(
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'local-dimensions-modal-step';
+                button.dataset.step = String(offset);
                 const glyph = document.createElement('i');
                 glyph.className = 'fa ' + icon;
                 glyph.setAttribute('aria-hidden', 'true');
@@ -4000,7 +4094,13 @@ define(
                     button.disabled = true;
                 } else {
                     button.addEventListener('click', function() {
-                        showCompetencyInModal(modal, target, planId);
+                        const root = modal.getRoot()[0];
+                        const stepButton = function(way) {
+                            return root.querySelector('.local-dimensions-modal-step[data-step="' + way + '"]');
+                        };
+                        showCompetencyInModal(modal, target, planId, true);
+                        // The same button of the new pager, or the other one at either end.
+                        Cues.focusFirst(stepButton(offset), stepButton(-offset));
                     });
                 }
                 Str.get_string(key, 'local_dimensions').then(function(label) {
@@ -4017,6 +4117,12 @@ define(
                 total: items.length
             }).then(function(text) {
                 position.textContent = text;
+                // A pager another step has replaced says nothing.
+                if (stepped && position.isConnected) {
+                    const title = item.querySelector('.local-dimensions-accordion-title');
+                    Cues.dialogueStatus(modal.getRoot()[0]).textContent =
+                        (title ? title.textContent.trim() + ', ' : '') + text;
+                }
                 return null;
             }).catch(Notification.exception);
 

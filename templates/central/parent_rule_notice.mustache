@@ -1,0 +1,38 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_dimensions/central/parent_rule_notice
+
+    The place under the competency form's parent select where local_dimensions/central/rule_reset says
+    which completion rules saving with the chosen parent resets. Empty while it resets none.
+
+    Context variables required:
+    * competencyid (int) - The competency being edited, 0 while adding one
+    * parentid (int) - Its stored parent, 0 for the top level
+    * rulesjson (string) - The framework's competencies with a rule, JSON: id => plain name
+
+    @copyright  2026 Anderson Blaine
+    @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "competencyid": 12,
+        "parentid": 7,
+        "rulesjson": "{\"7\": \"Domain A\"}"
+    }
+}}
+<div role="status" data-region="parent-rule-notice" data-competencyid="{{competencyid}}" data-parentid="{{parentid}}" data-rules="{{rulesjson}}"></div>

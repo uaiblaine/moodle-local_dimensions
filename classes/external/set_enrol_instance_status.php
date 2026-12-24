@@ -69,8 +69,11 @@ class set_enrol_instance_status extends external_api {
      * @param string $method 'cohort' or 'self'.
      * @param bool $enabled Requested state.
      * @return array Keys: configured (bool), active (bool).
+     * @throws \required_capability_exception When the caller lacks a capability, or a way into the course.
      */
     public static function execute(int $templateid, int $courseid, int $cohortid, string $method, bool $enabled): array {
+        global $USER;
+
         $params = self::validate_parameters(self::execute_parameters(), [
             'templateid' => $templateid,
             'courseid' => $courseid,
@@ -106,6 +109,10 @@ class set_enrol_instance_status extends external_api {
         $coursecontext = \context_course::instance($params['courseid']);
         foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
             require_capability($cap, $coursecontext);
+        }
+        // The same person with a suspended or ended enrolment still holds them ({@see enrol_methods::can_configure()}).
+        if (!enrol_methods::may_enter(get_course($params['courseid']), (int) $USER->id)) {
+            throw new \required_capability_exception($coursecontext, 'moodle/course:view', 'nopermissions', '');
         }
 
         // A method disabled on the site enrols nobody whatever its instances say, as on the queue service.
