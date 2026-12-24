@@ -434,7 +434,7 @@ final class template_import_analyser_test extends \advanced_testcase {
 
         // The service hands the importer's message over.
         $service = (string) file_get_contents(dirname(__DIR__, 2) . '/classes/external/apply_import_templates.php');
-        $this->assertStringContainsString("export_row(\$item, \$result['outcome'], \$result['message'])", $service);
+        $this->assertStringContainsString("export_row(\$item, \$result['outcome'], \$result['message'], ", $service);
     }
 
     /**

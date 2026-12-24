@@ -24,6 +24,7 @@
 
 namespace local_dimensions\output\central;
 
+use local_dimensions\local\template_import_analyser;
 use local_dimensions\local\template_import_plan;
 use local_dimensions\local\template_import_verdict;
 use renderable;
@@ -183,33 +184,21 @@ class template_import_preview implements renderable, templatable {
      * whole preview around it.
      *
      * A written row has nothing left to decide: it says what happened, with no verdict, no reason and
-     * nothing to tick or choose, so the dialogue offers to apply only what still waits. One created beside
-     * the template it matched also drops the differences and the reach, which are that template's.
+     * nothing to tick or choose, so the dialogue offers to apply only what still waits.
      *
      * @param array $item The projected item.
      * @param string $outcome An apply outcome to badge onto the row, or '' for the preview.
      * @param string $message Why the row failed, plain text, or ''.
+     * @param array $ticked The item keys of the competency links the operator ticked, for a written row.
      * @return array
      */
-    public static function export_row(array $item, string $outcome = '', string $message = ''): array {
+    public static function export_row(array $item, string $outcome = '', string $message = '', array $ticked = []): array {
         $written = in_array($outcome, [
             template_import_verdict::OUTCOME_CREATED,
             template_import_verdict::OUTCOME_UPDATED,
         ], true);
         if ($written) {
-            $item = array_merge($item, [
-                'selectable' => false,
-                'reasonlabel' => '',
-                'detail' => '',
-                'alsoreasons' => [],
-                'remedies' => [],
-                'remaps' => [],
-            ]);
-        }
-        if ($outcome === template_import_verdict::OUTCOME_CREATED && $item['matchedid'] > 0) {
-            // Both describe an update of the matched template, which this run left alone.
-            $item['diff'] = [];
-            $item['blast'] = array_fill_keys(array_keys($item['blast']), 0);
+            $item = self::as_written($item, $outcome, $ticked);
         }
 
         $links = [];
@@ -277,6 +266,62 @@ class template_import_preview implements renderable, templatable {
                 'linkskept' => $blast['linkskept'],
             ]),
         ];
+    }
+
+    /**
+     * A written item without what the projection said and the run did not do.
+     *
+     * The projection is made before any choice: its differences carry the file's due date and option labels, its
+     * links every competency that could be added. What a choice replaced is left out, never shown as written.
+     *
+     * @param array $item The projected item.
+     * @param string $outcome OUTCOME_CREATED or OUTCOME_UPDATED.
+     * @param array $ticked The item keys of the competency links the operator ticked.
+     * @return array
+     */
+    protected static function as_written(array $item, string $outcome, array $ticked): array {
+        $replaced = array_column($item['remaps'], 'token');
+        if (in_array('duedate', array_column($item['remedies'], 'group'), true)) {
+            $replaced[] = 'duedate';
+        }
+        $item['diff'] = array_values(array_filter(
+            $item['diff'],
+            static fn(array $change): bool => !in_array($change['field'], $replaced, true)
+        ));
+
+        $offered = array_filter($item['links'], static fn(array $link): bool => (bool) $link['selectable']);
+        $left = array_diff_key($offered, array_flip($ticked));
+        $item['links'] = array_diff_key($item['links'], $left);
+        $item['blast']['linksadded'] = count($offered) - count($left);
+
+        if ($outcome === template_import_verdict::OUTCOME_CREATED && $item['matchedid'] > 0) {
+            // The differences, the reach and the competencies it had are the matched template's, left alone here.
+            $item['diff'] = [];
+            $item['blast'] = array_fill_keys(array_keys($item['blast']), 0);
+            foreach ($item['links'] as $linkkey => $link) {
+                if ($link['status'] === template_import_verdict::LINK_ALREADYLINKED) {
+                    $status = $link['confidence'] === template_import_verdict::CONFIDENCE_EXACT
+                        ? template_import_verdict::LINK_MATCHED
+                        : template_import_verdict::LINK_MATCHEDFALLBACK;
+                    $item['links'][$linkkey] = array_merge($link, [
+                        'status' => $status,
+                        'statuslabel' => template_import_verdict::link_status_label($status),
+                        'statusbadge' => template_import_verdict::link_status_badge($status),
+                    ]);
+                }
+            }
+        }
+
+        return array_merge($item, [
+            // A longer name is only ever written shortened.
+            'shortname' => \core_text::substr($item['shortname'], 0, template_import_analyser::SHORTNAME_MAXLENGTH),
+            'selectable' => false,
+            'reasonlabel' => '',
+            'detail' => '',
+            'alsoreasons' => [],
+            'remedies' => [],
+            'remaps' => [],
+        ]);
     }
 
     /**
