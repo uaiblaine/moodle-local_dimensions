@@ -37,15 +37,16 @@
  * mount when the server found it in this framework (props.reveal).
  *
  * Commands, not gestures: every action is in the action registry (commands.ts) and runs through one
- * function here (runAction), whether the panel's button, a node's menu (Menu.tsx, the "more" button or
- * Shift+F10), the command palette (Palette.tsx, Ctrl+K while the focus is in the workspace) or a key on
- * an item (Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
+ * function here (runAction), whether an item's toolbar (Toolbar.tsx, on hover and on the selected item), its
+ * menu (Menu.tsx, the toolbar's "More", a right click or Shift+F10), the command palette (Palette.tsx, Ctrl+K
+ * while the focus is in the workspace), a double click or a key on an item (Alt+Enter edits, as the double click
+ * does; Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
  * editor, Editor.tsx) asked for it. A competency moves under a new parent by picking it in a pane or
  * through "Move to" (MoveDialog.tsx); both end in moveUnder.
  *
- * The framework is the tree's root: selected (nothing else is), the panel shows it and its own actions, the
+ * The framework is the tree's root: selected (nothing else is), the panel shows it. Its own actions are the
  * Structures tab's, run by that tab's AMD functions (amd/src/central/frameworks.js, through amd.ts) from the
- * root's panel, its menu and the palette. An action that changes the framework reloads the tab's pane, so
+ * root's toolbar, its menu and the palette. An action that changes the framework reloads the tab's pane, so
  * everything the server says of it is fresh; the opened branches and the selection survive the reload
  * (carry.ts). Above the map's columns, the taxonomy term of each level (ColumnHeads.tsx).
  *
@@ -65,10 +66,10 @@
  */
 
 import {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode} from 'react';
+import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {
-    LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, isMac, shortcutAction, shortcutCaps,
-    specOf,
+    LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, isMac, menuActionsFor, shortcutAction,
+    shortcutCaps, specOf,
 } from './commands';
 import type {ActionContext, ActionId, ActionState, ActionView, KeyCommand, Shortcut} from './commands';
 import {AppearanceDialog, DeleteDialog} from './BulkDialogs';
@@ -86,6 +87,10 @@ import {CheckButton, Checker, LensSection, LensSwitch} from './LensPanel';
 import {focusReturn} from './focusreturn';
 import type {LayerOrigin, Pane} from './focusreturn';
 import {suggestIdnumber} from './idnumber';
+import {isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
+import type {Press} from './gestures';
+import {itemTools, toolbarHome} from './itemtools';
+import type {ItemTools} from './itemtools';
 import Menu from './Menu';
 import type {MenuItem} from './Menu';
 import MoveDialog from './MoveDialog';
@@ -118,7 +123,7 @@ import type {Picked} from './multiselect';
 import {LAYOUT_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
-import {OUTLINE_WIDTH, clampWidth, storeWidth, storedWidth} from './outlinewidth';
+import {OUTLINE_WIDTH, clampWidth, isNarrow, storeWidth, storedWidth} from './outlinewidth';
 import type {CanvasEdge, CanvasNode} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {blockedBody, confirmBody} from './deletion';
@@ -169,21 +174,8 @@ const MINIMAP = {width: 140, height: 96};
  */
 const FIT: FitViewOptions = {padding: {top: '56px', right: '32px', bottom: '140px', left: '32px'}, maxZoom: 1};
 
-/**
- * The item whose row and card carry the "more" button: the selected competency when it has actions, the root
- * (ROOT) when nothing is selected and the framework has actions, else none.
- *
- * @param {number|null} selected The selected competency, or null for the root.
- * @param {Array} nodeactions The actions offered on the selected competency.
- * @param {Array} frameworkactions The actions offered on the framework.
- * @returns {number|null} The competency, ROOT, or null.
- */
-const menuTarget = (selected: number | null, nodeactions: ActionView[], frameworkactions: ActionView[]): number | null => {
-    if (selected !== null) {
-        return nodeactions.length > 0 ? selected : null;
-    }
-    return frameworkactions.length > 0 ? ROOT : null;
-};
+/** The height a card's toolbar takes above the card, in pixels, which a card brought into view leaves free. */
+const TOOLBAR_ROOM = 32;
 
 /** The id of the canvas's description: the levels its columns are, in words. */
 const COLUMNS_ID = 'local-dimensions-hubv2-columns';
@@ -213,10 +205,27 @@ type BulkLayer = {kind: 'appearance'} | {kind: 'move'} | {kind: 'delete', ids: n
 type EditorState = {mode: 'rename', id: number} | {mode: 'create', parent: number, after: number | null, serial: number};
 
 /**
- * A node's menu while it is open: the competency, the element it hangs from, and where it was opened (an
- * item of a pane, by a key or its "more" button, or the panel's "More actions" button).
+ * An item's menu while it is open: the competency (ROOT for the framework), its pane, the element it hangs from (the
+ * item, or its toolbar's "More") and, for a right click, where on the item the pointer was.
  */
-type MenuState = {id: number, anchor: HTMLElement, origin: Pane | 'panel'};
+type MenuState = {id: number, pane: Pane, anchor: HTMLElement, at?: {x: number, y: number}};
+
+/**
+ * The item whose menu is open in a pane.
+ *
+ * @param {object|null} menu The open menu.
+ * @param {string} pane The pane.
+ * @returns {number|null} The competency, ROOT for the framework, or null for none.
+ */
+const menuIn = (menu: MenuState | null, pane: Pane): number | null => (menu && menu.pane === pane ? menu.id : null);
+
+/**
+ * The key of an item's row and card.
+ *
+ * @param {number} id The competency, or ROOT.
+ * @returns {string} The key.
+ */
+const itemKey = (id: number): string => (id === ROOT ? FRAMEWORK_ID : competencyKey(id));
 
 /**
  * The words of a refusal from the server, as core/ajax rejects with it.
@@ -229,6 +238,19 @@ const messageOf = (error: unknown): string => {
         return error.message;
     }
     return String(error);
+};
+
+/**
+ * The card a press on the map is on: a competency's or the framework's, never a "load more" node.
+ *
+ * @param {object} event The mouse event.
+ * @returns {object|null} Its competency (ROOT for the framework) and its element, or null.
+ */
+const cardAt = (event: ReactMouseEvent): {id: number, element: HTMLElement} | null => {
+    const element = (event.target as HTMLElement).closest<HTMLElement>(NODE_SELECTOR);
+    const key = element?.dataset.id ?? '';
+    const id = key === FRAMEWORK_ID ? ROOT : competencyOf(key);
+    return element && id !== null ? {id, element} : null;
 };
 
 /** The class of each layout's root, written whole so the stylesheet test finds it. */
@@ -298,6 +320,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const expandRun = useRef(0);
     const [notice, setNotice] = useState('');
     const [outlineWidth, setOutlineWidth] = useState(() => clampWidth(storedWidth(), 0));
+    const [narrowRows, setNarrowRows] = useState(false);
     const panesBox = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
@@ -322,6 +345,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const mac = useMemo(isMac, []);
     // The pane that last had the focus: where a layer opened from another layer gives it back.
     const lastPane = useRef<Pane | null>(null);
+    // Where the selected item's toolbar is pinned (itemtools.toolbarHome): the pane last acted in, and the selected
+    // item's drawing the pointer is on. The last press on an item tells a double click (gestures.ts).
+    const [acted, setActed] = useState<Pane | null>(null);
+    const [hover, setHover] = useState<{id: number, pane: Pane} | null>(null);
+    const pressed = useRef<Press | null>(null);
     // A branch just opened on the map, whose children the viewport is to bring into view once drawn, and
     // the end of the pending token that spans the gap from the click or key to that move (pending.ts).
     const revealing = useRef<number | null>(null);
@@ -832,7 +860,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (!position || !canvas) {
             return;
         }
-        const target = panTarget({...position, ...CARD}, flow.getViewport(), canvas.view, canvas.obstacles);
+        const viewport = flow.getViewport();
+        // The toolbar keeps its size, so the room it takes above the card grows as the map is zoomed out.
+        const room = framework.canmanage ? TOOLBAR_ROOM / viewport.zoom : 0;
+        const box = {x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room};
+        const target = panTarget(box, viewport, canvas.view, canvas.obstacles);
         if (target) {
             flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), duration: motionDuration(200)}).catch(() => null);
         }
@@ -1059,6 +1091,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const activate = (id: number, from: 'outline' | 'map'): void => {
+        actIn(from);
         const action = activation(movingRef.current, id);
         if (action.type === 'pick') {
             pickParent(action.parent);
@@ -2222,7 +2255,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     /**
      * Run an action of the registry on a competency (or on the workspace): the one implementation the
-     * panel, the menus, the palette and the keys reach. The registry's decision is read again here, so
+     * toolbars, the menus, the palette, the gestures and the keys reach. The registry's decision is read again here, so
      * no place can run what the registry refuses.
      *
      * @param {string} id The action.
@@ -2250,50 +2283,164 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * The actions a menu offers: the competency's, or the framework's on the root (ROOT).
      *
      * @param {number} id The competency, or ROOT.
-     * @returns {Array} The offered actions.
+     * @returns {Array} The offered actions; none for a competency the tree no longer holds.
      */
-    const menuActions = (id: number): ActionView[] =>
-        (id === ROOT ? actionsFor(['framework'], contextFor(null)) : actionsFor(['node'], contextFor(id)));
-
-    /**
-     * Open a competency's menu under an element of a pane, when it has an action to offer.
-     *
-     * @param {number} id The competency.
-     * @param {HTMLElement} anchor The element the menu hangs from.
-     * @param {string} origin Where it was opened from: a pane, or the panel's button.
-     * @returns {boolean} Whether it opened.
-     */
-    const openMenu = (id: number, anchor: HTMLElement, origin: Pane | 'panel'): boolean => {
-        if (menuActions(id).length === 0) {
-            return false;
-        }
-        setMenu((current) => (current && current.id === id && current.anchor === anchor ? null : {id, anchor, origin}));
-        return true;
+    const menuActions = (id: number): ActionView[] => {
+        const context = contextFor(id);
+        return id === ROOT || context.node ? menuActionsFor(context) : [];
     };
 
     /**
-     * Give the focus back after a layer closed (focusreturn.focusReturn): to the control that opened it,
-     * or to an item, in the pane the decision names.
+     * Give the focus back after a layer closed, to an item in the pane focusreturn.focusReturn names.
      *
      * @param {object} origin What opened the layer.
-     * @param {HTMLElement|null} control The control that opened it, if one did.
      * @param {string} key The item's key.
      * @returns {void}
      */
-    const giveFocusBack = (origin: LayerOrigin, control: HTMLElement | null, key: string): void => {
+    const giveFocusBack = (origin: LayerOrigin, key: string): void => {
         const target = focusReturn(origin, lastPane.current, panesRef.current);
-        if (target.kind === 'control' && control) {
-            control.focus();
-        } else if (target.kind === 'item' && target.pane === 'outline') {
+        if (target.kind === 'none') {
+            return;
+        }
+        if (target.pane === 'outline') {
             outlineStop.focusKey(key);
-        } else if (target.kind === 'item') {
+        } else {
             mapStop.focusKey(key, false);
         }
     };
 
     /**
-     * Close the open menu and give the focus back to what opened it: the item it belongs to (the row or
-     * node that owns the pane's Tab stop, also when its "more" button opened it), or the panel's button.
+     * Note a pane as the one the person last acted in: the selected item's toolbar is pinned there.
+     *
+     * @param {string} pane The pane.
+     * @returns {void}
+     */
+    const actIn = (pane: Pane): void => {
+        lastPane.current = pane;
+        setActed(pane);
+        setHover(null);
+    };
+
+    /**
+     * Take the pointer coming to an item or leaving it: on the selected one, its toolbar shows where the pointer is.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} pane The pane.
+     * @param {boolean} on Whether it came.
+     * @returns {void}
+     */
+    const hoverItem = (id: number, pane: Pane, on: boolean): void => {
+        if (!on) {
+            setHover(null);
+        } else if (id === (selectedRef.current ?? ROOT)) {
+            setHover({id, pane});
+        }
+    };
+
+    /**
+     * A press on an item as gestures.ts reads it.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {object} event The click.
+     * @returns {object} The press.
+     */
+    const pressOf = (id: number, event: ReactMouseEvent): Press =>
+        ({id, x: event.clientX, y: event.clientY, at: event.timeStamp, moving: movingRef.current !== null});
+
+    /**
+     * Remember a click on an item, unless a control inside it was clicked.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {object} event The click.
+     * @returns {void}
+     */
+    const notePress = (id: number, event: ReactMouseEvent): void => {
+        if (!ownsPress(event.target as Element)) {
+            pressed.current = pressAfter(pressed.current, pressOf(id, event));
+        }
+    };
+
+    /**
+     * Open an item's form: the competency's, or the framework's on the root.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @returns {void}
+     */
+    const editItem = (id: number): void => (id === ROOT ? runAction('fwedit', null) : runAction('edit', id));
+
+    /**
+     * Open an item's form on a double click, unless the first click of it chose the new parent of a move.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @returns {void}
+     */
+    const doubled = (id: number): void => {
+        const moved = pressed.current?.moving ?? false;
+        pressed.current = null;
+        if (!moved) {
+            editItem(id);
+        }
+    };
+
+    /**
+     * Take a double click on an item: a control inside it, or one held with a key that picks, is not one.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {object} event The double click.
+     * @returns {void}
+     */
+    const onDouble = (id: number, event: ReactMouseEvent): void => {
+        if (!ownsPress(event.target as Element) && !event.ctrlKey && !event.metaKey) {
+            doubled(id);
+        }
+    };
+
+    /**
+     * Open an item's menu at the pointer on a right click; where it has nothing to offer, or in a text field, the
+     * browser's own menu stays.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} pane The pane.
+     * @param {HTMLElement} item The row or the card.
+     * @param {object} event The right click.
+     * @returns {void}
+     */
+    const onContext = (id: number, pane: Pane, item: HTMLElement, event: ReactMouseEvent): void => {
+        if (isTextField(event.target as Element) || menuActions(id).length === 0) {
+            return;
+        }
+        event.preventDefault();
+        const box = item.getBoundingClientRect();
+        setMenu({id, pane, anchor: item, at: {x: event.clientX - box.left, y: event.clientY - box.top}});
+    };
+
+    /**
+     * Take a press on an item's toolbar. The item takes the focus before its action opens anything, so a dialogue
+     * gives it back to the item: the button may be gone by then.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} pane The pane.
+     * @param {string} action The action, or `menu`.
+     * @param {object} event The click.
+     * @returns {void}
+     */
+    const onTool = (id: number, pane: Pane, action: ActionId | 'menu', event: ReactMouseEvent<HTMLElement>): void => {
+        if (isSecondPress(pressed.current, pressOf(id, event))) {
+            doubled(id);
+            return;
+        }
+        const anchor = event.currentTarget;
+        if (action === 'menu') {
+            setMenu((current) => (current && current.anchor === anchor ? null : {id, pane, anchor}));
+            return;
+        }
+        (pane === 'outline' ? outlineStop : mapStop).focusKey(itemKey(id), false);
+        runAction(action, id === ROOT ? null : id);
+    };
+
+    /**
+     * Close the open menu and give the focus back to the item it belongs to, the row or node that owns the pane's
+     * Tab stop, also when its toolbar opened it.
      *
      * @param {boolean} outside Whether a press outside the menu closed it.
      * @returns {void}
@@ -2304,16 +2451,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         setMenu(null);
-        const origin: LayerOrigin = current.origin === 'panel'
-            ? {kind: 'control', connected: current.anchor.isConnected}
-            : {kind: 'item', pane: current.origin};
         /**
-         * Give the focus back to the item, or to the panel's button.
+         * Give the focus back to the item.
          *
          * @returns {void}
          */
-        const back = (): void =>
-            giveFocusBack(origin, current.anchor, current.id === ROOT ? FRAMEWORK_ID : competencyKey(current.id));
+        const back = (): void => giveFocusBack({kind: 'item', pane: current.pane}, itemKey(current.id));
         if (!outside) {
             back();
             return;
@@ -2332,8 +2475,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     /**
      * Act on a command key pressed on the root (the framework's item) of a pane: Ctrl+Shift+Enter in the outline
-     * opens the editor for a new first top-level competency; the menu key opens the framework's menu on it,
-     * selecting the root first.
+     * opens the editor for a new first top-level competency; Alt+Enter opens the framework's form; the menu key opens
+     * the framework's menu on it, selecting the root first.
      *
      * @param {string} command The command.
      * @param {HTMLElement} element The focused item.
@@ -2346,11 +2489,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             startCreate(ROOT, null);
             return true;
         }
+        if (command === 'edit' && actionState('fwedit', contextFor(null)) === 'enabled') {
+            editItem(ROOT);
+            return true;
+        }
         if (command === 'menu' && menuActions(ROOT).length > 0) {
             if (selectedRef.current !== null) {
                 choose(null);
             }
-            setMenu({id: ROOT, anchor: element, origin: from});
+            setMenu({id: ROOT, anchor: element, pane: from});
             return true;
         }
         return false;
@@ -2378,13 +2525,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return false;
         }
         if (command === 'menu') {
-            if (actionsFor(['node'], contextFor(id)).length === 0) {
+            if (menuActions(id).length === 0) {
                 return false;
             }
             if (selectedRef.current !== id) {
                 choose(id);
             }
-            setMenu({id, anchor: element, origin: from});
+            setMenu({id, anchor: element, pane: from});
             return true;
         }
         const context = contextFor(id);
@@ -2442,7 +2589,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const restoreFocus = (): void => {
-        giveFocusBack({kind: 'layer'}, null, entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
+        giveFocusBack({kind: 'layer'}, entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
     };
 
     /**
@@ -2601,22 +2748,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     const actions: PanelActions = {
         /**
-         * Run one of the panel's actions on the selected competency.
+         * Run one of the move's actions.
          *
          * @param {string} id The action.
          * @returns {void}
          */
         run: (id) => runAction(id, selectedRef.current),
-        /**
-         * Open the selected competency's menu, or the framework's on the root, under the panel's "More actions"
-         * button.
-         *
-         * @param {HTMLElement} anchor The button.
-         * @returns {void}
-         */
-        menu: (anchor) => {
-            openMenu(selectedRef.current ?? ROOT, anchor, 'panel');
-        },
         reveal: revealItem,
     };
 
@@ -2942,6 +3079,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
     }, [layout]);
 
+    // Measured, not read from outlineWidth: where the panes stack, the outline is as wide as the page.
+    useEffect(() => {
+        const list = listRef.current;
+        if (!list) {
+            return undefined;
+        }
+        const observer = new ResizeObserver(() =>
+            setNarrowRows(isNarrow(list.getBoundingClientRect().width, window.matchMedia('(pointer: coarse)').matches)));
+        observer.observe(list);
+        return () => observer.disconnect();
+    }, [layout]);
+
     /**
      * Take a width from the splitter, and keep it when the key or the drop that made it ends.
      *
@@ -2992,25 +3141,52 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             .finally(() => done?.());
     }, [graph, flow, rtl]);
 
-    // The registry's decision for the selected competency: the panel's buttons, and whether its row and
-    // its card carry the "more" button.
+    // The registry's decision for the selected competency, which the palette, the dock and the move's controls read.
     const selectedcontext = contextFor(selected);
-    const nodeactions = actionsFor(['node'], selectedcontext);
-    const frameworkactions = actionsFor(['framework'], selectedcontext);
-    const menuFor = menuTarget(selected, nodeactions, frameworkactions);
-    const menuOpen = menu ? menu.id : null;
-    const openMenuRef = useRef(openMenu);
-    openMenuRef.current = openMenu;
+    // The toolbar moves with an open menu as it does with the pointer, so the menu never hangs from nothing.
+    const home = toolbarHome(acted, menu ?? hover, selected ?? ROOT, panes);
     /**
-     * Open a map card's menu under its "more" button; stable, so the cards are not drawn again for it.
+     * An item's toolbar in a pane (itemtools.itemTools).
      *
-     * @param {number} id The competency.
-     * @param {HTMLElement} anchor The button.
+     * @param {number} id The competency, or ROOT.
+     * @param {string} pane The pane.
+     * @param {boolean} hovered Whether the pointer is on it.
+     * @returns {object|null} The toolbar, or null for none.
+     */
+    const toolsFor = (id: number, pane: Pane, hovered: boolean): ItemTools | null => {
+        const context = contextFor(id);
+        if (id !== ROOT && !context.node) {
+            return null;
+        }
+        const open = menuIn(menu, pane) === id;
+        const narrow = pane === 'outline' && narrowRows;
+        return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, narrow});
+    };
+    const latestTools = useRef({toolsFor, onTool, hoverItem});
+    latestTools.current = {toolsFor, onTool, hoverItem};
+    // A new function whenever an answer can change, which is what draws the cards again; the others stay the same.
+    const mapToolsFor = useCallback(
+        (id: number, hovered: boolean): ItemTools | null => latestTools.current.toolsFor(id, 'map', hovered),
+        [tree, framework, selected, moving, picked, home, menu, layout, count]
+    );
+    /**
+     * Take a press on a card's toolbar.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} action The action, or `menu`.
+     * @param {object} event The click.
      * @returns {void}
      */
-    const openMapMenu = useCallback((id: number, anchor: HTMLElement): void => {
-        openMenuRef.current(id, anchor, 'map');
-    }, []);
+    const onMapTool = useCallback((id: number, action: ActionId | 'menu', event: ReactMouseEvent<HTMLElement>): void =>
+        latestTools.current.onTool(id, 'map', action, event), []);
+    /**
+     * Take the pointer coming to a card or leaving it.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {boolean} on Whether it came.
+     * @returns {void}
+     */
+    const onMapHover = useCallback((id: number, on: boolean): void => latestTools.current.hoverItem(id, 'map', on), []);
 
     // The map's view, for the column headings: React Flow reports every move, and the headings listen.
     const viewportListener = useRef<((viewport: Viewport) => void) | null>(null);
@@ -3044,12 +3220,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const pickOnMap = useCallback((id: number): void => pickRef.current(id), []);
+    const mapMenu = menuIn(menu, 'map');
     const canvasActions: CanvasActions = useMemo(
         () => ({
-            labels, pagesize, rtl, toggle: toggleOnMap, loadMore, menuFor, menuOpen, openMenu: openMapMenu, multiselect,
-            pick: pickOnMap,
+            labels, pagesize, rtl, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
+            hover: onMapHover, multiselect, pick: pickOnMap,
         }),
-        [labels, pagesize, rtl, toggleOnMap, loadMore, menuFor, menuOpen, openMapMenu, multiselect, pickOnMap]
+        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, multiselect, pickOnMap]
     );
 
     const outlineActions: OutlineActions = {
@@ -3057,13 +3234,48 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * Select the competency of a row; a "load more" row selects nothing.
          *
          * @param {object} row The row.
+         * @param {object} event The click.
          * @returns {void}
          */
-        activate: (row) => {
+        activate: (row, event) => {
             if (row.kind !== 'more') {
+                notePress(row.id, event);
                 activate(row.id, 'outline');
             }
         },
+        /**
+         * Edit the item of a row double-clicked.
+         *
+         * @param {object} row The row.
+         * @param {object} event The double click.
+         * @returns {void}
+         */
+        doubleClick: (row, event) => onDouble(row.id, event),
+        /**
+         * Open the menu of a row right-clicked.
+         *
+         * @param {object} row The row.
+         * @param {object} event The right click.
+         * @returns {void}
+         */
+        rightClick: (row, event) => onContext(row.id, 'outline', event.currentTarget, event),
+        /**
+         * Take the pointer coming to a row or leaving it.
+         *
+         * @param {number} id The competency, or ROOT.
+         * @param {boolean} on Whether it came.
+         * @returns {void}
+         */
+        hover: (id, on) => hoverItem(id, 'outline', on),
+        /**
+         * Take a press on a row's toolbar.
+         *
+         * @param {number} id The competency, or ROOT.
+         * @param {string} action The action, or `menu`.
+         * @param {object} event The click.
+         * @returns {void}
+         */
+        press: (id, action, event) => onTool(id, 'outline', action, event),
         toggle,
         /**
          * Load a branch's next page and move the focus to its first new item.
@@ -3094,20 +3306,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {void}
          */
         onFocus: (event) => {
-            lastPane.current = 'outline';
+            actIn('outline');
             outlineStop.onFocus(event);
         },
         onBlur: outlineStop.onBlur,
-        /**
-         * Open the selected row's menu under its "more" button.
-         *
-         * @param {number} id The competency.
-         * @param {HTMLElement} anchor The button.
-         * @returns {void}
-         */
-        openMenu: (id, anchor) => {
-            openMenu(id, anchor, 'outline');
-        },
         toggleDisplay,
         pick,
     };
@@ -3227,19 +3429,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const node = selected !== null ? tree.nodes[selected] ?? null : null;
 
     /**
-     * The pane whose bottom decides whether a menu goes above its anchor; none for the panel's button.
-     *
-     * @param {string} origin Where the menu was opened.
-     * @returns {HTMLElement|null} The pane's element.
-     */
-    const paneOf = (origin: Pane | 'panel'): HTMLElement | null => {
-        if (origin === 'panel') {
-            return null;
-        }
-        return origin === 'outline' ? listRef.current : canvasRef.current;
-    };
-
-    /**
      * The name of an item a menu belongs to: the framework's for the root, else the competency's.
      *
      * @param {number} id The competency, or ROOT.
@@ -3273,7 +3462,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         label={fill(labels.hubv2_actionsof, menuname)}
                         items={menuItems(menu.id)}
                         anchor={menu.anchor}
-                        pane={paneOf(menu.origin)}
+                        at={menu.at}
+                        // The pane's bottom decides whether the menu goes above its anchor.
+                        pane={menu.pane === 'outline' ? listRef.current : canvasRef.current}
                         rtl={rtl}
                         mac={mac}
                         onRun={(id) => {
@@ -3489,8 +3680,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             listRef={listRef}
                             actions={outlineActions}
                             display={display}
-                            menuFor={menuFor}
-                            menuOpen={menuOpen}
+                            toolsFor={(id, hovered) => toolsFor(id, 'outline', hovered)}
+                            menuOpen={menuIn(menu, 'outline')}
                             editor={outlineEditor()}
                             hints={outlineHints()}
                             mac={mac}
@@ -3522,18 +3713,34 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             ref={canvasRef}
                             onKeyDown={(event) => walk(event, mapStop, NODE_SELECTOR, 'map')}
                             onFocus={(event) => {
-                                lastPane.current = 'map';
+                                actIn('map');
                                 mapStop.onFocus(event);
                             }}
                             onBlur={mapStop.onBlur}
                             onClickCapture={(event) => {
+                                const card = cardAt(event);
+                                if (!card) {
+                                    return;
+                                }
                                 // Ctrl+click (Cmd+click) on a card picks it, before React Flow selects the node.
-                                const card = (event.target as HTMLElement).closest<HTMLElement>(NODE_SELECTOR);
-                                const id = card && (event.ctrlKey || event.metaKey) ? competencyOf(card.dataset.id ?? '') : null;
-                                if (multiselect && id !== null) {
+                                if (multiselect && card.id !== ROOT && (event.ctrlKey || event.metaKey)) {
                                     event.preventDefault();
                                     event.stopPropagation();
-                                    pick(id);
+                                    pick(card.id);
+                                    return;
+                                }
+                                notePress(card.id, event);
+                            }}
+                            onDoubleClick={(event) => {
+                                const card = cardAt(event);
+                                if (card) {
+                                    onDouble(card.id, event);
+                                }
+                            }}
+                            onContextMenu={(event) => {
+                                const card = cardAt(event);
+                                if (card) {
+                                    onContext(card.id, 'map', card.element, event);
                                 }
                             }}
                         >
@@ -3608,11 +3815,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 usage={usage}
                 related={related}
                 moving={movingnode}
-                nodeactions={nodeactions}
-                menuopen={menu !== null && menu.origin === 'panel'}
                 moveactions={actionsFor(['move'], selectedcontext)}
-                topactions={actionsFor(['workspace'], selectedcontext).filter((view) => view.spec.id === 'addtop')}
-                frameworkactions={frameworkactions}
                 summary={summaryLines(labels, summaryFacts(tree, count), facts.summary)}
                 summaryRef={summaryRef}
                 actions={actions}

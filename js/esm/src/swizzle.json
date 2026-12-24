@@ -46,5 +46,9 @@
   "hubv2/Splitter": {
     "eject": "risky",
     "wrap": "risky"
+  },
+  "hubv2/Toolbar": {
+    "eject": "risky",
+    "wrap": "risky"
   }
 }

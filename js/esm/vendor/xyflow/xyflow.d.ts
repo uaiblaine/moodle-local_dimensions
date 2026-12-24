@@ -220,6 +220,13 @@ export declare function MiniMap(props: {pannable?: boolean, zoomable?: boolean, 
     nodeClassName?: string | ((node: Node) => string), ariaLabel?: string | null, position?: string,
     style?: CSSProperties}): ReactNode;
 
+/**
+ * A box beside a node, drawn outside the zoomed layer: it follows the node and keeps its size at any zoom. It is a
+ * portal into the canvas's renderer, so React's events still bubble to the node's component.
+ */
+export declare function NodeToolbar(props: {isVisible?: boolean, position?: Position, offset?: number,
+    align?: 'center' | 'start' | 'end', className?: string, style?: CSSProperties, children?: ReactNode}): ReactNode;
+
 /** A connection point on a node; every edge needs one at each end. */
 export declare function Handle(props: {type: 'source' | 'target', position: Position, isConnectable?: boolean,
     className?: string}): ReactNode;

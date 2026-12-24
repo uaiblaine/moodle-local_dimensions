@@ -25,15 +25,16 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * mount when the server found it in this framework (props.reveal).
  *
  * Commands, not gestures: every action is in the action registry (commands.ts) and runs through one
- * function here (runAction), whether the panel's button, a node's menu (Menu.tsx, the "more" button or
- * Shift+F10), the command palette (Palette.tsx, Ctrl+K while the focus is in the workspace) or a key on
- * an item (Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
+ * function here (runAction), whether an item's toolbar (Toolbar.tsx, on hover and on the selected item), its
+ * menu (Menu.tsx, the toolbar's "More", a right click or Shift+F10), the command palette (Palette.tsx, Ctrl+K
+ * while the focus is in the workspace), a double click or a key on an item (Alt+Enter edits, as the double click
+ * does; Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
  * editor, Editor.tsx) asked for it. A competency moves under a new parent by picking it in a pane or
  * through "Move to" (MoveDialog.tsx); both end in moveUnder.
  *
- * The framework is the tree's root: selected (nothing else is), the panel shows it and its own actions, the
+ * The framework is the tree's root: selected (nothing else is), the panel shows it. Its own actions are the
  * Structures tab's, run by that tab's AMD functions (amd/src/central/frameworks.js, through amd.ts) from the
- * root's panel, its menu and the palette. An action that changes the framework reloads the tab's pane, so
+ * root's toolbar, its menu and the palette. An action that changes the framework reloads the tab's pane, so
  * everything the server says of it is fresh; the opened branches and the selection survive the reload
  * (carry.ts). Above the map's columns, the taxonomy term of each level (ColumnHeads.tsx).
  *
@@ -60,6 +61,7 @@ import {
   actionsFor,
   ariaShortcut,
   isMac,
+  menuActionsFor,
   shortcutAction,
   shortcutCaps,
   specOf
@@ -75,6 +77,8 @@ import { countsChild, drawnSet, lensMarks, pairsOnMap } from "./lenses";
 import { CheckButton, Checker, LensSection, LensSwitch } from "./LensPanel";
 import { focusReturn } from "./focusreturn";
 import { suggestIdnumber } from "./idnumber";
+import { isSecondPress, isTextField, ownsPress, pressAfter } from "./gestures";
+import { itemTools, toolbarHome } from "./itemtools";
 import Menu from "./Menu";
 import MoveDialog from "./MoveDialog";
 import Palette from "./Palette";
@@ -101,7 +105,7 @@ import { useRoving } from "./roving";
 import { NONE, extend, keepOnly, pickGesture, pickLevel, prune, toggle as togglePicked } from "./multiselect";
 import { LAYOUT_EVENT, activation, isLayout, panesOf } from "./selection";
 import Splitter from "./Splitter";
-import { OUTLINE_WIDTH, clampWidth, storeWidth, storedWidth } from "./outlinewidth";
+import { OUTLINE_WIDTH, clampWidth, isNarrow, storeWidth, storedWidth } from "./outlinewidth";
 import { rememberLens, rememberSelection } from "./deeplink";
 import { blockedBody, confirmBody } from "./deletion";
 import { escapeHtml } from "./html";
@@ -154,12 +158,7 @@ const NODE_TYPES = { framework: FrameworkNode, competency: CompetencyNode, more:
 const ZOOM_KEYS = ["Control", "Meta"];
 const MINIMAP = { width: 140, height: 96 };
 const FIT = { padding: { top: "56px", right: "32px", bottom: "140px", left: "32px" }, maxZoom: 1 };
-const menuTarget = /* @__PURE__ */ __name((selected, nodeactions, frameworkactions) => {
-  if (selected !== null) {
-    return nodeactions.length > 0 ? selected : null;
-  }
-  return frameworkactions.length > 0 ? ROOT : null;
-}, "menuTarget");
+const TOOLBAR_ROOM = 32;
 const COLUMNS_ID = "local-dimensions-hubv2-columns";
 const EDGE_TYPES = { rule: RuleEdge };
 const NODE_SELECTOR = ".react-flow__node";
@@ -167,12 +166,20 @@ const ROW_SELECTOR = '[role="treeitem"]';
 const OVERLAYS = ".react-flow__minimap, .react-flow__controls";
 const TYPE_AHEAD_PAUSE = 500;
 const EXPAND_ALL_PARALLEL = 4;
+const menuIn = /* @__PURE__ */ __name((menu, pane) => menu && menu.pane === pane ? menu.id : null, "menuIn");
+const itemKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "itemKey");
 const messageOf = /* @__PURE__ */ __name((error) => {
   if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
     return error.message;
   }
   return String(error);
 }, "messageOf");
+const cardAt = /* @__PURE__ */ __name((event) => {
+  const element = event.target.closest(NODE_SELECTOR);
+  const key = element?.dataset.id ?? "";
+  const id = key === FRAMEWORK_ID ? ROOT : competencyOf(key);
+  return element && id !== null ? { id, element } : null;
+}, "cardAt");
 const LAYOUT_CLASSES = {
   outline: "local-dimensions-hubv2-layout-outline",
   map: "local-dimensions-hubv2-layout-map",
@@ -215,6 +222,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const expandRun = useRef(0);
   const [notice, setNotice] = useState("");
   const [outlineWidth, setOutlineWidth] = useState(() => clampWidth(storedWidth(), 0));
+  const [narrowRows, setNarrowRows] = useState(false);
   const panesBox = useRef(null);
   const canvasRef = useRef(null);
   const listRef = useRef(null);
@@ -237,6 +245,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const summaryRef = useRef(null);
   const mac = useMemo(isMac, []);
   const lastPane = useRef(null);
+  const [acted, setActed] = useState(null);
+  const [hover, setHover] = useState(null);
+  const pressed = useRef(null);
   const revealing = useRef(null);
   const revealed = useRef(null);
   const settleReveal = /* @__PURE__ */ __name(() => {
@@ -517,7 +528,10 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     if (!position || !canvas) {
       return;
     }
-    const target = panTarget({ ...position, ...CARD }, flow.getViewport(), canvas.view, canvas.obstacles);
+    const viewport = flow.getViewport();
+    const room = framework.canmanage ? TOOLBAR_ROOM / viewport.zoom : 0;
+    const box = { x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room };
+    const target = panTarget(box, viewport, canvas.view, canvas.obstacles);
     if (target) {
       flow.setCenter(target.x, target.y, { zoom: flow.getZoom(), duration: motionDuration(200) }).catch(() => null);
     }
@@ -670,6 +684,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     moveUnder(source, target, true);
   }, "pickParent");
   const activate = /* @__PURE__ */ __name((id, from) => {
+    actIn(from);
     const action = activation(movingRef.current, id);
     if (action.type === "pick") {
       pickParent(action.parent);
@@ -1436,32 +1451,80 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       runWorkspaceAction(id);
     }
   }, "runAction");
-  const menuActions = /* @__PURE__ */ __name((id) => id === ROOT ? actionsFor(["framework"], contextFor(null)) : actionsFor(["node"], contextFor(id)), "menuActions");
-  const openMenu = /* @__PURE__ */ __name((id, anchor, origin) => {
-    if (menuActions(id).length === 0) {
-      return false;
-    }
-    setMenu((current) => current && current.id === id && current.anchor === anchor ? null : { id, anchor, origin });
-    return true;
-  }, "openMenu");
-  const giveFocusBack = /* @__PURE__ */ __name((origin, control, key) => {
+  const menuActions = /* @__PURE__ */ __name((id) => {
+    const context = contextFor(id);
+    return id === ROOT || context.node ? menuActionsFor(context) : [];
+  }, "menuActions");
+  const giveFocusBack = /* @__PURE__ */ __name((origin, key) => {
     const target = focusReturn(origin, lastPane.current, panesRef.current);
-    if (target.kind === "control" && control) {
-      control.focus();
-    } else if (target.kind === "item" && target.pane === "outline") {
+    if (target.kind === "none") {
+      return;
+    }
+    if (target.pane === "outline") {
       outlineStop.focusKey(key);
-    } else if (target.kind === "item") {
+    } else {
       mapStop.focusKey(key, false);
     }
   }, "giveFocusBack");
+  const actIn = /* @__PURE__ */ __name((pane) => {
+    lastPane.current = pane;
+    setActed(pane);
+    setHover(null);
+  }, "actIn");
+  const hoverItem = /* @__PURE__ */ __name((id, pane, on) => {
+    if (!on) {
+      setHover(null);
+    } else if (id === (selectedRef.current ?? ROOT)) {
+      setHover({ id, pane });
+    }
+  }, "hoverItem");
+  const pressOf = /* @__PURE__ */ __name((id, event) => ({ id, x: event.clientX, y: event.clientY, at: event.timeStamp, moving: movingRef.current !== null }), "pressOf");
+  const notePress = /* @__PURE__ */ __name((id, event) => {
+    if (!ownsPress(event.target)) {
+      pressed.current = pressAfter(pressed.current, pressOf(id, event));
+    }
+  }, "notePress");
+  const editItem = /* @__PURE__ */ __name((id) => id === ROOT ? runAction("fwedit", null) : runAction("edit", id), "editItem");
+  const doubled = /* @__PURE__ */ __name((id) => {
+    const moved = pressed.current?.moving ?? false;
+    pressed.current = null;
+    if (!moved) {
+      editItem(id);
+    }
+  }, "doubled");
+  const onDouble = /* @__PURE__ */ __name((id, event) => {
+    if (!ownsPress(event.target) && !event.ctrlKey && !event.metaKey) {
+      doubled(id);
+    }
+  }, "onDouble");
+  const onContext = /* @__PURE__ */ __name((id, pane, item, event) => {
+    if (isTextField(event.target) || menuActions(id).length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const box = item.getBoundingClientRect();
+    setMenu({ id, pane, anchor: item, at: { x: event.clientX - box.left, y: event.clientY - box.top } });
+  }, "onContext");
+  const onTool = /* @__PURE__ */ __name((id, pane, action, event) => {
+    if (isSecondPress(pressed.current, pressOf(id, event))) {
+      doubled(id);
+      return;
+    }
+    const anchor = event.currentTarget;
+    if (action === "menu") {
+      setMenu((current) => current && current.anchor === anchor ? null : { id, pane, anchor });
+      return;
+    }
+    (pane === "outline" ? outlineStop : mapStop).focusKey(itemKey(id), false);
+    runAction(action, id === ROOT ? null : id);
+  }, "onTool");
   const closeMenu = /* @__PURE__ */ __name((outside = false) => {
     const current = menu;
     if (!current) {
       return;
     }
     setMenu(null);
-    const origin = current.origin === "panel" ? { kind: "control", connected: current.anchor.isConnected } : { kind: "item", pane: current.origin };
-    const back = /* @__PURE__ */ __name(() => giveFocusBack(origin, current.anchor, current.id === ROOT ? FRAMEWORK_ID : competencyKey(current.id)), "back");
+    const back = /* @__PURE__ */ __name(() => giveFocusBack({ kind: "item", pane: current.pane }, itemKey(current.id)), "back");
     if (!outside) {
       back();
       return;
@@ -1481,11 +1544,15 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       startCreate(ROOT, null);
       return true;
     }
+    if (command === "edit" && actionState("fwedit", contextFor(null)) === "enabled") {
+      editItem(ROOT);
+      return true;
+    }
     if (command === "menu" && menuActions(ROOT).length > 0) {
       if (selectedRef.current !== null) {
         choose(null);
       }
-      setMenu({ id: ROOT, anchor: element, origin: from });
+      setMenu({ id: ROOT, anchor: element, pane: from });
       return true;
     }
     return false;
@@ -1499,13 +1566,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       return false;
     }
     if (command === "menu") {
-      if (actionsFor(["node"], contextFor(id)).length === 0) {
+      if (menuActions(id).length === 0) {
         return false;
       }
       if (selectedRef.current !== id) {
         choose(id);
       }
-      setMenu({ id, anchor: element, origin: from });
+      setMenu({ id, anchor: element, pane: from });
       return true;
     }
     const context = contextFor(id);
@@ -1545,7 +1612,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     setPalette(true);
   }, "onRootKeyDown");
   const restoreFocus = /* @__PURE__ */ __name(() => {
-    giveFocusBack({ kind: "layer" }, null, entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
+    giveFocusBack({ kind: "layer" }, entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
   }, "restoreFocus");
   const toggleDisplay = /* @__PURE__ */ __name((option) => {
     const next = { ...display, [option]: !display[option] };
@@ -1648,22 +1715,12 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, "walk");
   const actions = {
     /**
-     * Run one of the panel's actions on the selected competency.
+     * Run one of the move's actions.
      *
      * @param {string} id The action.
      * @returns {void}
      */
     run: /* @__PURE__ */ __name((id) => runAction(id, selectedRef.current), "run"),
-    /**
-     * Open the selected competency's menu, or the framework's on the root, under the panel's "More actions"
-     * button.
-     *
-     * @param {HTMLElement} anchor The button.
-     * @returns {void}
-     */
-    menu: /* @__PURE__ */ __name((anchor) => {
-      openMenu(selectedRef.current ?? ROOT, anchor, "panel");
-    }, "menu"),
     reveal: revealItem
   };
   useEffect(() => {
@@ -1874,6 +1931,15 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       setOutlineWidth((width) => clampWidth(width, available()));
     }
   }, [layout]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) {
+      return void 0;
+    }
+    const observer = new ResizeObserver(() => setNarrowRows(isNarrow(list.getBoundingClientRect().width, window.matchMedia("(pointer: coarse)").matches)));
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [layout]);
   const onOutlineWidth = /* @__PURE__ */ __name((width, final) => {
     setOutlineWidth(width);
     if (final) {
@@ -1904,15 +1970,24 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     flow.setCenter(target.x, target.y, { zoom: flow.getZoom(), duration: motionDuration(200) }).catch(() => null).finally(() => done?.());
   }, [graph, flow, rtl]);
   const selectedcontext = contextFor(selected);
-  const nodeactions = actionsFor(["node"], selectedcontext);
-  const frameworkactions = actionsFor(["framework"], selectedcontext);
-  const menuFor = menuTarget(selected, nodeactions, frameworkactions);
-  const menuOpen = menu ? menu.id : null;
-  const openMenuRef = useRef(openMenu);
-  openMenuRef.current = openMenu;
-  const openMapMenu = useCallback((id, anchor) => {
-    openMenuRef.current(id, anchor, "map");
-  }, []);
+  const home = toolbarHome(acted, menu ?? hover, selected ?? ROOT, panes);
+  const toolsFor = /* @__PURE__ */ __name((id, pane, hovered) => {
+    const context = contextFor(id);
+    if (id !== ROOT && !context.node) {
+      return null;
+    }
+    const open = menuIn(menu, pane) === id;
+    const narrow = pane === "outline" && narrowRows;
+    return itemTools(context, { pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, narrow });
+  }, "toolsFor");
+  const latestTools = useRef({ toolsFor, onTool, hoverItem });
+  latestTools.current = { toolsFor, onTool, hoverItem };
+  const mapToolsFor = useCallback(
+    (id, hovered) => latestTools.current.toolsFor(id, "map", hovered),
+    [tree, framework, selected, moving, picked, home, menu, layout, count]
+  );
+  const onMapTool = useCallback((id, action, event) => latestTools.current.onTool(id, "map", action, event), []);
+  const onMapHover = useCallback((id, on) => latestTools.current.hoverItem(id, "map", on), []);
   const viewportListener = useRef(null);
   const subscribeViewport = useCallback((listener) => {
     viewportListener.current = listener;
@@ -1932,6 +2007,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const pickRef = useRef(pick);
   pickRef.current = pick;
   const pickOnMap = useCallback((id) => pickRef.current(id), []);
+  const mapMenu = menuIn(menu, "map");
   const canvasActions = useMemo(
     () => ({
       labels,
@@ -1939,26 +2015,62 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       rtl,
       toggle: toggleOnMap,
       loadMore,
-      menuFor,
-      menuOpen,
-      openMenu: openMapMenu,
+      toolsFor: mapToolsFor,
+      menuOpen: mapMenu,
+      press: onMapTool,
+      hover: onMapHover,
       multiselect,
       pick: pickOnMap
     }),
-    [labels, pagesize, rtl, toggleOnMap, loadMore, menuFor, menuOpen, openMapMenu, multiselect, pickOnMap]
+    [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, multiselect, pickOnMap]
   );
   const outlineActions = {
     /**
      * Select the competency of a row; a "load more" row selects nothing.
      *
      * @param {object} row The row.
+     * @param {object} event The click.
      * @returns {void}
      */
-    activate: /* @__PURE__ */ __name((row) => {
+    activate: /* @__PURE__ */ __name((row, event) => {
       if (row.kind !== "more") {
+        notePress(row.id, event);
         activate(row.id, "outline");
       }
     }, "activate"),
+    /**
+     * Edit the item of a row double-clicked.
+     *
+     * @param {object} row The row.
+     * @param {object} event The double click.
+     * @returns {void}
+     */
+    doubleClick: /* @__PURE__ */ __name((row, event) => onDouble(row.id, event), "doubleClick"),
+    /**
+     * Open the menu of a row right-clicked.
+     *
+     * @param {object} row The row.
+     * @param {object} event The right click.
+     * @returns {void}
+     */
+    rightClick: /* @__PURE__ */ __name((row, event) => onContext(row.id, "outline", event.currentTarget, event), "rightClick"),
+    /**
+     * Take the pointer coming to a row or leaving it.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {boolean} on Whether it came.
+     * @returns {void}
+     */
+    hover: /* @__PURE__ */ __name((id, on) => hoverItem(id, "outline", on), "hover"),
+    /**
+     * Take a press on a row's toolbar.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} action The action, or `menu`.
+     * @param {object} event The click.
+     * @returns {void}
+     */
+    press: /* @__PURE__ */ __name((id, action, event) => onTool(id, "outline", action, event), "press"),
     toggle,
     /**
      * Load a branch's next page and move the focus to its first new item.
@@ -1989,20 +2101,10 @@ const Workspace = /* @__PURE__ */ __name((props) => {
      * @returns {void}
      */
     onFocus: /* @__PURE__ */ __name((event) => {
-      lastPane.current = "outline";
+      actIn("outline");
       outlineStop.onFocus(event);
     }, "onFocus"),
     onBlur: outlineStop.onBlur,
-    /**
-     * Open the selected row's menu under its "more" button.
-     *
-     * @param {number} id The competency.
-     * @param {HTMLElement} anchor The button.
-     * @returns {void}
-     */
-    openMenu: /* @__PURE__ */ __name((id, anchor) => {
-      openMenu(id, anchor, "outline");
-    }, "openMenu"),
     toggleDisplay,
     pick
   };
@@ -2046,7 +2148,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3153,
+            lineNumber: 3355,
             columnNumber: 21
           }
         ) };
@@ -2075,7 +2177,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3168,
+            lineNumber: 3370,
             columnNumber: 21
           }
         ) };
@@ -2110,12 +2212,6 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     "handle.ariaLabel": labels.hubv2_a11y_handle
   }), [labels]);
   const node = selected !== null ? tree.nodes[selected] ?? null : null;
-  const paneOf = /* @__PURE__ */ __name((origin) => {
-    if (origin === "panel") {
-      return null;
-    }
-    return origin === "outline" ? listRef.current : canvasRef.current;
-  }, "paneOf");
   const nameOfItem = /* @__PURE__ */ __name((id) => id === ROOT ? framework.shortname : tree.nodes[id]?.shortname, "nameOfItem");
   const overlays = /* @__PURE__ */ __name(() => {
     const menuname = menu ? nameOfItem(menu.id) : void 0;
@@ -2130,7 +2226,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           label: fill(labels.hubv2_actionsof, menuname),
           items: menuItems(menu.id),
           anchor: menu.anchor,
-          pane: paneOf(menu.origin),
+          at: menu.at,
+          pane: menu.pane === "outline" ? listRef.current : canvasRef.current,
           rtl,
           mac,
           onRun: (id) => {
@@ -2143,7 +2240,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3272,
+          lineNumber: 3461,
           columnNumber: 21
         }
       ) : null,
@@ -2171,7 +2268,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3287,
+          lineNumber: 3478,
           columnNumber: 21
         }
       ) : null,
@@ -2209,7 +2306,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3307,
+          lineNumber: 3498,
           columnNumber: 21
         }
       ) : null,
@@ -2236,7 +2333,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3337,
+          lineNumber: 3528,
           columnNumber: 21
         }
       ) : null,
@@ -2254,7 +2351,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3356,
+          lineNumber: 3547,
           columnNumber: 21
         }
       ) : null,
@@ -2276,13 +2373,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3366,
+          lineNumber: 3557,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3270,
+      lineNumber: 3459,
       columnNumber: 13
     });
   }, "overlays");
@@ -2325,7 +2422,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3412,
+      lineNumber: 3603,
       columnNumber: 9
     }
   ) : null, "checkerPanel");
@@ -2343,24 +2440,24 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bar", children: [
         /* @__PURE__ */ jsxDEV(LensSwitch, { labels, lens, offered: offeredlenses, onChange: changeLens }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3448,
+          lineNumber: 3639,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: framework.id, onChoose: actions.reveal }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3449,
+          lineNumber: 3640,
           columnNumber: 21
         }),
         panes.map ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-hint", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-search-plus me-1", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3452,
+            lineNumber: 3643,
             columnNumber: 29
           }),
           labels.hubv2_zoomhint
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3451,
+          lineNumber: 3642,
           columnNumber: 25
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -2376,7 +2473,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3455,
+            lineNumber: 3646,
             columnNumber: 21
           }
         ),
@@ -2395,11 +2492,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
               labels.hubv2_commands,
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", "aria-hidden": "true", children: shortcutCaps(PALETTE_SHORTCUT, mac).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 3469,
+                lineNumber: 3660,
                 columnNumber: 79
               })) }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 3468,
+                lineNumber: 3659,
                 columnNumber: 25
               })
             ]
@@ -2408,13 +2505,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3457,
+            lineNumber: 3648,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 3447,
+        lineNumber: 3638,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-panes", ref: panesBox, children: [
@@ -2437,8 +2534,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             listRef,
             actions: outlineActions,
             display,
-            menuFor,
-            menuOpen,
+            toolsFor: (id, hovered) => toolsFor(id, "outline", hovered),
+            menuOpen: menuIn(menu, "outline"),
             editor: outlineEditor(),
             hints: outlineHints(),
             mac,
@@ -2453,7 +2550,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3475,
+            lineNumber: 3666,
             columnNumber: 25
           }
         ) : null,
@@ -2472,7 +2569,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3506,
+            lineNumber: 3697,
             columnNumber: 25
           }
         ) : null,
@@ -2486,17 +2583,33 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             ref: canvasRef,
             onKeyDown: (event) => walk(event, mapStop, NODE_SELECTOR, "map"),
             onFocus: (event) => {
-              lastPane.current = "map";
+              actIn("map");
               mapStop.onFocus(event);
             },
             onBlur: mapStop.onBlur,
             onClickCapture: (event) => {
-              const card = event.target.closest(NODE_SELECTOR);
-              const id = card && (event.ctrlKey || event.metaKey) ? competencyOf(card.dataset.id ?? "") : null;
-              if (multiselect && id !== null) {
+              const card = cardAt(event);
+              if (!card) {
+                return;
+              }
+              if (multiselect && card.id !== ROOT && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
                 event.stopPropagation();
-                pick(id);
+                pick(card.id);
+                return;
+              }
+              notePress(card.id, event);
+            },
+            onDoubleClick: (event) => {
+              const card = cardAt(event);
+              if (card) {
+                onDouble(card.id, event);
+              }
+            },
+            onContextMenu: (event) => {
+              const card = cardAt(event);
+              if (card) {
+                onContext(card.id, "map", card.element, event);
               }
             },
             children: [
@@ -2516,7 +2629,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 3540,
+                  lineNumber: 3747,
                   columnNumber: 29
                 }
               ),
@@ -2563,18 +2676,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                       false,
                       {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                        lineNumber: 3584,
+                        lineNumber: 3791,
                         columnNumber: 37
                       }
                     ),
                     /* @__PURE__ */ jsxDEV(Controls, { showInteractive: false, fitViewOptions: FIT }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 3586,
+                      lineNumber: 3793,
                       columnNumber: 37
                     }),
                     /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 3587,
+                      lineNumber: 3794,
                       columnNumber: 37
                     })
                   ]
@@ -2583,12 +2696,12 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 true,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 3551,
+                  lineNumber: 3758,
                   columnNumber: 33
                 }
               ) }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 3550,
+                lineNumber: 3757,
                 columnNumber: 29
               })
             ]
@@ -2597,13 +2710,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3517,
+            lineNumber: 3708,
             columnNumber: 25
           }
         ) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 3473,
+        lineNumber: 3664,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -2620,13 +2733,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3593,
+          lineNumber: 3800,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3446,
+      lineNumber: 3637,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -2640,11 +2753,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         usage,
         related,
         moving: movingnode,
-        nodeactions,
-        menuopen: menu !== null && menu.origin === "panel",
         moveactions: actionsFor(["move"], selectedcontext),
-        topactions: actionsFor(["workspace"], selectedcontext).filter((view) => view.spec.id === "addtop"),
-        frameworkactions,
         summary: summaryLines(labels, summaryFacts(tree, count), facts.summary),
         summaryRef,
         actions,
@@ -2670,7 +2779,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3620,
+            lineNumber: 3823,
             columnNumber: 21
           }
         ),
@@ -2681,19 +2790,19 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 3602,
+        lineNumber: 3809,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: announcement }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3640,
+      lineNumber: 3843,
       columnNumber: 13
     }),
     overlays()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 3445,
+    lineNumber: 3636,
     columnNumber: 9
   });
 }, "Workspace");
@@ -2705,21 +2814,21 @@ const Hub = /* @__PURE__ */ __name((props) => {
   if (!labels) {
     return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-layout", "aria-busy": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3658,
+      lineNumber: 3861,
       columnNumber: 16
     });
   }
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-root", children: /* @__PURE__ */ jsxDEV(ReactFlowProvider, { children: /* @__PURE__ */ jsxDEV(Workspace, { ...props, labels }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 3663,
+    lineNumber: 3866,
     columnNumber: 17
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 3662,
+    lineNumber: 3865,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 3661,
+    lineNumber: 3864,
     columnNumber: 9
   });
 }, "Hub");

@@ -107,6 +107,37 @@ export type Box = {left: number, top: number, right: number, bottom: number};
 export type Placement = {left: number, top: number, above: boolean};
 
 /**
+ * Where a menu opened by a right click goes: its corner at the pointer, on the pointer's other side where the
+ * viewport ends, and held inside the viewport either way.
+ *
+ * @param {object} point The pointer, in viewport pixels.
+ * @param {object} size The menu's size.
+ * @param {object} view The viewport's size.
+ * @param {boolean} rtl Whether the page is written right to left: the menu then opens to the left.
+ * @param {number} margin How far from the viewport's edges the menu stays.
+ * @returns {object} The placement.
+ */
+export const placeAtPoint = (
+    point: {x: number, y: number},
+    size: {width: number, height: number},
+    view: {width: number, height: number},
+    rtl: boolean,
+    margin: number = 8,
+): Placement => {
+    const after = point.x;
+    const before = point.x - size.width;
+    const fitsafter = after + size.width <= view.width - margin;
+    const flip = rtl ? before >= margin : !fitsafter;
+    const above = point.y + size.height > view.height - margin && point.y - size.height >= margin;
+    const top = above ? point.y - size.height : point.y;
+    return {
+        left: Math.max(margin, Math.min(flip ? before : after, view.width - margin - size.width)),
+        top: Math.max(margin, Math.min(top, view.height - margin - size.height)),
+        above,
+    };
+};
+
+/**
  * Where a menu goes: under its anchor's real bottom with its end on the anchor's end (the start, right
  * to left), above the anchor when below would leave the viewport or the anchor's pane, and held inside
  * the viewport either way. The menu is drawn in a layer of its own, so the pane never clips it; the

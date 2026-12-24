@@ -699,7 +699,6 @@ $string['hubv2_a11y_node'] = 'Use the arrow keys to move through the tree: Right
 $string['hubv2_a11y_position'] = '{$a->position} of {$a->total}';
 $string['hubv2_a11y_related'] = 'related to {$a}';
 $string['hubv2_a11y_rule'] = 'rule: {$a}';
-$string['hubv2_actions'] = 'Actions';
 $string['hubv2_actionsof'] = 'Actions of {$a}';
 $string['hubv2_appearance'] = 'Appearance';
 $string['hubv2_assessment'] = 'Assessment';

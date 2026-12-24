@@ -281,6 +281,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `can_access_course()`, which a guest method without a password answers.
 - **Core resets a parent's rule** on every create and move: a new door to either asks through
   `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
+- **In the hub's workspace the item acts and the panel only describes**: an action goes in `commands.ts`, and an item's
+  toolbar (`itemtools.ts`) or gesture runs only what the item's menu holds (`itemtools.test.ts`), so the keyboard reaches
+  it. The toolbar's buttons never take the focus: the item does, since the button may be gone when a layer closes. No
+  button stands on a row's middle, where a click selects: with Moodle's drawer open, a 1366 px page leaves the tree 200 px
+  (`outlinewidth.isNarrow`).
 - **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
   `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question goes through that module's `askDelete()` and
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not

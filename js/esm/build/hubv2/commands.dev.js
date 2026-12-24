@@ -3,7 +3,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * The workspace's one list of actions, and the one decision of when each is offered.
  *
- * Every action exists in three places, the panel's buttons, a node's menu and the command palette, and
+ * Every action exists in three places, an item's toolbar (itemtools.ts), its menu and the command palette, and
  * all three render from ACTIONS through actionState(), so none of them can offer what another refuses.
  * The keyboard's shortcuts (shortcutAction) name the same ids and pass through the same decision. The
  * decision is a courtesy: every write goes through a core competency service that checks
@@ -22,7 +22,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { ROOT } from "./tree";
 const ACTIONS = [
-  { id: "edit", scope: "node", group: 1, label: "hubv2_edit", icon: "fa-pen", changes: true },
+  {
+    id: "edit",
+    scope: "node",
+    group: 1,
+    label: "hubv2_edit",
+    icon: "fa-pen",
+    shortcut: { key: "Enter", alt: true },
+    changes: true
+  },
   {
     id: "rename",
     scope: "node",
@@ -51,6 +59,7 @@ const ACTIONS = [
     icon: "fa-indent",
     shortcut: { key: "Enter", mod: true, shift: true },
     outlineonly: true,
+    offmenu: true,
     changes: true
   },
   { id: "moveto", scope: "node", group: 2, label: "hubv2_cmd_moveto", icon: "fa-folder-tree", changes: true },
@@ -61,6 +70,7 @@ const ACTIONS = [
     label: "hubv2_cmd_movepick",
     icon: "fa-arrows-up-down-left-right",
     maponly: true,
+    offmenu: true,
     changes: true
   },
   { id: "moveup", scope: "node", group: 2, label: "hubv2_moveup", icon: "fa-arrow-up", shortcut: { key: "ArrowUp", alt: true } },
@@ -223,6 +233,19 @@ const actionState = /* @__PURE__ */ __name((id, context) => {
   return workspaceState(spec, context);
 }, "actionState");
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
+const menuActionsFor = /* @__PURE__ */ __name((context) => {
+  if (context.node) {
+    return actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
+  }
+  return actionsFor(["framework"], context).flatMap((view) => {
+    if (view.spec.id !== "fwedit") {
+      return [view];
+    }
+    const edit = { ...view, spec: { ...view.spec, shortcut: specOf("edit").shortcut } };
+    const add = { spec: { ...specOf("addtop"), group: view.spec.group }, state: actionState("addtop", context) };
+    return add.state === "hidden" ? [edit] : [edit, add];
+  });
+}, "menuActionsFor");
 const withMod = /* @__PURE__ */ __name((key) => !!(key.ctrlKey || key.metaKey), "withMod");
 const bare = /* @__PURE__ */ __name((key) => !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey, "bare");
 const findingCommand = /* @__PURE__ */ __name((key) => {
@@ -242,9 +265,9 @@ const sharedCommand = /* @__PURE__ */ __name((key) => {
   if (finding) {
     return finding;
   }
-  const arrows = { ArrowUp: "moveup", ArrowDown: "movedown" };
-  if (key.altKey && !withMod(key) && !key.shiftKey && arrows[key.key]) {
-    return arrows[key.key];
+  const alted = { ArrowUp: "moveup", ArrowDown: "movedown", Enter: "edit" };
+  if (key.altKey && !withMod(key) && !key.shiftKey && alted[key.key]) {
+    return alted[key.key];
   }
   return key.key === "Delete" && bare(key) ? "delete" : null;
 }, "sharedCommand");
@@ -299,6 +322,7 @@ export {
   actionsFor,
   ariaShortcut,
   isMac,
+  menuActionsFor,
   shortcutAction,
   shortcutCaps,
   specOf

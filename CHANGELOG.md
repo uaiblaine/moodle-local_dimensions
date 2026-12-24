@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: in the hub, the item itself acts
+
+Version `2026100564`.
+
+- *Tree*, *Map* and *Both* views: hovering a competency shows its actions on it, with no click before: *Edit*, *Add
+  child* and the menu. On the selected one they stay, and on the map (and in the *Tree* view, where there is width) *Edit*
+  takes its word and *Link courses and activities* and *Set the rule* join it. In a row they take the place of the
+  counts and marks; on a card they keep their size at any zoom. The framework's root has *Edit structure* and *Add
+  competency*, and its row always shows the "+".
+- Where the tree is narrow, as beside the map on a 1366 px screen, a row shows only its menu button (and the root its
+  "+"): three buttons would hide its name and stand on its middle, where a click selects it.
+- With the tree and the map side by side, the selected competency shows its actions on one side only: where the pointer
+  is on it, or where you last acted. They are hidden while competencies are ticked for a bulk action and while a new
+  parent is being picked, and a reader never sees them.
+- A double click opens the edit form, and so does Alt+Enter on the item that has the focus. A right click opens the
+  item's menu at the pointer; in a text field the browser's own menu stays.
+- The menu of a competency has eleven items. *New first child* keeps its key (Ctrl+Shift+Enter) and *Pick the new
+  parent on the map* is inside *Move to…*; both are still in the command palette. The root's menu gains *Add competency*.
+- The panel only describes: its *Actions* section and its *More actions* button are gone. The controls of a move stay in
+  it. A framework with no competencies asks for the first one in the tree, and on the map on its root.
+- The vendored React Flow 13.1.0 also exports `NodeToolbar`.
+
+No database changes and no new strings; `hubv2_actions` is gone. Every action on the item is in the menu that Shift+F10
+opens, and the tree and the map are still one Tab stop each.
+
 ### Fixed: names cut without need, and one word for each thing in the hub
 
 Version `2026100563`.
