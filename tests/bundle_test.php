@@ -130,26 +130,34 @@ final class bundle_test extends basic_testcase {
     }
 
     /**
-     * The Competencies tab's template mounts the bundle in its map view, and no template names a
-     * per-file module.
+     * The Competencies tab's template mounts the bundle in its map view. The one per-file module a template names is
+     * the colour fields', a root of its own in forms that are drawn without the workspace, and it is built.
      *
      * @return void
      */
-    public function test_the_templates_mount_the_bundle_and_nothing_else(): void {
+    public function test_the_templates_mount_the_bundle_and_the_colour_fields(): void {
         $tab = (string) file_get_contents(self::ROOT . '/templates/central/structure.mustache');
         $this->assertStringContainsString('"component": "@moodle/lms/local_dimensions/bundle"', $tab);
         $this->assertFileDoesNotExist(self::ROOT . '/templates/hubv2.mustache');
 
+        $mounted = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/templates'));
         foreach ($iterator as $template) {
             if (!$template->isFile() || $template->getExtension() !== 'mustache') {
                 continue;
             }
             $contents = (string) file_get_contents($template->getPathname());
-            preg_match_all('/@moodle\/lms\/local_dimensions\/([A-Za-z_\/]+)/', $contents, $matches);
+            preg_match_all('/@moodle\/lms\/local_dimensions\/([A-Za-z0-9_\/]+)/', $contents, $matches);
             foreach ($matches[1] as $module) {
-                $this->assertSame('bundle', $module, $template->getFilename() . " names the per-file module {$module}");
+                $mounted[$template->getFilename()] = $module;
+                $this->assertFileExists(self::ROOT . "/js/esm/build/{$module}.js", $template->getFilename() . " mounts {$module}");
             }
         }
+        ksort($mounted);
+        $this->assertSame(
+            ['colour_fields.mustache' => 'hubv2/ColourFields', 'structure.mustache' => 'bundle'],
+            $mounted,
+            'a template mounts a module the bundle holds, or one nobody decided on'
+        );
     }
 }

@@ -36,6 +36,7 @@ use core_competency\competency_framework;
 use local_dimensions\constants;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\helper;
+use local_dimensions\local\colour_fields;
 use local_dimensions\local\plaintext;
 
 defined('MOODLE_INTERNAL') || die();
@@ -195,6 +196,11 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         );
         $mform->setType('parentid', PARAM_INT);
         $mform->addElement('html', $this->render_parent_rule_notice());
+        // What the notice above was drawn from, for parent_change() to tell a choice of the person's from what changed since.
+        $mform->addElement('hidden', 'drawnparentid');
+        $mform->setType('drawnparentid', PARAM_INT);
+        $mform->addElement('hidden', 'drawnrules');
+        $mform->setType('drawnrules', PARAM_SEQUENCE);
 
         $mform->addElement('text', 'shortname', get_string('shortname'), ['maxlength' => 100]);
         $mform->setType('shortname', PARAM_TEXT);
@@ -239,6 +245,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         // The hint names the framework's context for the create path, where no instance exists yet.
         competency_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         competency_handler::create()->instance_form_definition($mform, $this->get_competencyid());
+        colour_fields::lay_out($mform);
 
         // Cascade explainer, a line with its help right above the cascading selects.
         $inherit = get_string('enrollmentfilter_inherit', 'local_dimensions');
@@ -267,7 +274,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Attach the modal's JavaScript (scale configuration, parent rule notice, colour swatch, contrast panel).
+     * Attach the modal's JavaScript (scale configuration, parent rule notice).
      *
      * Not in definition(): core_form\external\dynamic_form constructs the form before it calls
      * $PAGE->start_collecting_javascript_requirements(), so a js_call_amd queued there never
@@ -292,18 +299,6 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         ]);
 
         $PAGE->requires->js_call_amd('local_dimensions/central/rule_reset', 'initForm');
-
-        // Live swatch next to the bg/text colour custom fields (same timing window).
-        $PAGE->requires->js_call_amd('local_dimensions/central/colour_swatch', 'init', [
-            constants::CFIELD_CUSTOMBGCOLOR,
-            constants::CFIELD_CUSTOMTEXTCOLOR,
-        ]);
-
-        // Real-time WCAG contrast panel beside the same two colour inputs.
-        $PAGE->requires->js_call_amd('local_dimensions/central/contrast', 'init', [
-            constants::CFIELD_CUSTOMBGCOLOR,
-            constants::CFIELD_CUSTOMTEXTCOLOR,
-        ]);
     }
 
     /**
@@ -317,6 +312,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'id' => $id,
             'competencyframeworkid' => $this->get_frameworkid(),
             'parentid' => $this->optional_param('parentid', 0, PARAM_INT),
+            'drawnrules' => implode(',', array_keys($this->ruledparents)),
         ];
 
         if ($id > 0 && ($competency = competency::get_record(['id' => $id]))) {
@@ -331,6 +327,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $data->parentid = (int) $competency->get('parentid');
             competency_handler::create()->instance_form_before_set_data_with_image($data);
         }
+        $data->drawnparentid = $data->parentid;
 
         $this->set_data($data);
     }
@@ -350,6 +347,51 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
+     * Where the submission moves the competency, and what changed about that since the form was drawn.
+     *
+     * The parent moves only when the person chose another than the one drawn: a form left open over another manager's
+     * move would otherwise undo it, and core resets the rule of both parents each time. A choice made over such a move,
+     * or one that erases a rule set since, is refused once, and the form drawn again with what is true now.
+     *
+     * Not atomic: what another manager does between the check and the save is not seen, as in core's own form.
+     *
+     * @param array $data The submitted values.
+     * @return array{parentid: int, error: string} The parent to save with, and the refusal in words, HTML, '' for none.
+     */
+    private function parent_change(array $data): array {
+        $chosen = (int) ($data['parentid'] ?? 0);
+        $frameworkid = $this->get_frameworkid();
+        $competency = $this->get_competencyid() ? competency::get_record(['id' => $this->get_competencyid()]) : false;
+        if ($competency) {
+            $stored = (int) $competency->get('parentid');
+            // A caller that posts no drawn parent chose against the stored one.
+            $drawn = (int) ($data['drawnparentid'] ?? $stored);
+            // The select drops a value it no longer offers, as a parent deleted meanwhile: that is no choice of the top level.
+            if (!isset($data['parentid']) || $chosen === $drawn || $chosen === $stored) {
+                return ['parentid' => $stored, 'error' => ''];
+            }
+            if ($drawn !== $stored) {
+                $parent = $stored ? competency::get_record(['id' => $stored]) : false;
+                $name = $parent
+                    ? format_string($parent->get('shortname'), true, ['context' => $parent->get_context()])
+                    : get_string('competencyframeworkroot', 'tool_lp');
+                return ['parentid' => $chosen, 'error' => get_string('competency_parent_moved', 'local_dimensions', $name)];
+            }
+        }
+        // The parents whose rule core is about to reset: the new one and, on a move, the old one.
+        $known = array_map('intval', explode(',', (string) ($data['drawnrules'] ?? '')));
+        foreach (array_filter([$chosen, $competency ? $stored : 0]) as $id) {
+            $parent = isset($data['drawnrules']) && !in_array($id, $known, true)
+                ? competency::get_record(['id' => $id, 'competencyframeworkid' => $frameworkid]) : false;
+            if ($parent && $parent->get('ruletype')) {
+                $name = format_string($parent->get('shortname'), true, ['context' => $parent->get_context()]);
+                return ['parentid' => $chosen, 'error' => get_string('competency_parent_ruled', 'local_dimensions', $name)];
+            }
+        }
+        return ['parentid' => $chosen, 'error' => ''];
+    }
+
+    /**
      * Create or update the competency and persist its custom fields.
      *
      * @return array{competencyid: int}
@@ -358,7 +400,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     public function process_dynamic_submission() {
         $data = $this->get_data();
         $id = (int) ($data->id ?? 0);
-        $submittedparent = (int) ($data->parentid ?? 0);
+        $submittedparent = $this->parent_change((array) $data)['parentid'];
 
         // Core's update_competency() ignores parentid, so a new parent for an edited competency
         // goes through set_parent_competency() below, only when it differs from the stored one.
@@ -398,7 +440,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Validate id number uniqueness within the framework, the custom fields and the custom SCSS.
+     * Validate id number uniqueness within the framework, the parent against what the form showed, the custom fields and
+     * the custom SCSS.
      *
      * @param array $data
      * @param array $files
@@ -414,6 +457,17 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         ]);
         if ($existing && (int) $existing->get('id') !== (int) ($data['id'] ?? 0)) {
             $errors['idnumber'] = get_string('idnumbertaken', 'error');
+        }
+
+        $change = $this->parent_change($data);
+        if ($change['error'] !== '') {
+            $errors['parentid'] = $change['error'];
+            // The form drawn again shows the parent and the rules as they are now: saved as it is, it is what the person chose.
+            $stored = competency::get_record(['id' => $this->get_competencyid()]);
+            $this->_form->setConstants([
+                'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
+                'drawnrules' => implode(',', array_keys($this->ruledparents)),
+            ]);
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

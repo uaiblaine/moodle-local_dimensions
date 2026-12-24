@@ -110,12 +110,13 @@ export type PreferencesModule = {
 };
 
 /**
- * Local_dimensions/central/frameworks: the Structures tab's own framework actions, which the root node runs. Each
- * write goes through a service or a form that checks moodle/competency:competencymanage in the framework's
- * context (or, to create or import, in the context the tab lists).
+ * Local_dimensions/central/frameworks: the Structures tab's own framework actions, which the root node runs, and the
+ * listeners behind the framework form's "Configure scale", which its window needs. Each write goes through a service or
+ * a form that checks moodle/competency:competencymanage in the framework's context (or, to create or import, in the
+ * context the tab lists).
  */
 export type FrameworksModule = {
-    editFramework: (id: number, options: {onSaved: (id: number) => void, canscalespage: boolean, scale?: boolean}) => Promise<void>,
+    listenForScale: () => void,
     createFramework: (contextid: number, options: {onSaved: (id: number) => void, canscalespage: boolean}) => Promise<void>,
     importFramework: (contextid: number, onImported: (id: number) => void) => Promise<void>,
     setVisibility: (id: number, visible: boolean) => Promise<unknown>,

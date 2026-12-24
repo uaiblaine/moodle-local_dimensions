@@ -15,9 +15,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  *
  * One that holds a form of core's (holds 'form') has more over it than itself: the text editor's windows, the file
  * picker, the calendar and the help are drawn on the page's body too, and take the focus. So the focus is not pulled
- * back from outside the dialogue: the page behind it is made inert instead, which leaves it nowhere wrong to go. The
- * veil carries the class by which core's dialogues find what they must stand above, and a press on it closes nothing,
- * as in core's dialogues with a form.
+ * back from outside the dialogue: the page behind it is made inert instead, which leaves it nowhere wrong to go, and
+ * is kept from scrolling. The veil carries the class by which core's dialogues find what they must stand above, and a
+ * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
+ * "Configure scale" does, gives it back through layerfocus.ts.
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -25,6 +26,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { watchFocus } from "./layerfocus";
+const HELD = "local-dimensions-hubv2-held";
+const SCROLLBAR = "--local-dimensions-hubv2-scrollbar";
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"], a[href]';
 const pageOf = /* @__PURE__ */ __name((element) => {
   let page = element;
@@ -33,6 +37,22 @@ const pageOf = /* @__PURE__ */ __name((element) => {
   }
   return page;
 }, "pageOf");
+const holdPage = /* @__PURE__ */ __name((page) => {
+  const { body, documentElement } = document;
+  const inert = page !== null && !page.hasAttribute("inert");
+  if (inert) {
+    page.setAttribute("inert", "");
+  }
+  body.style.setProperty(SCROLLBAR, `${Math.max(0, window.innerWidth - documentElement.clientWidth)}px`);
+  body.classList.add(HELD);
+  return () => {
+    if (inert) {
+      page.removeAttribute("inert");
+    }
+    body.classList.remove(HELD);
+    body.style.removeProperty(SCROLLBAR);
+  };
+}, "holdPage");
 const Dialog = /* @__PURE__ */ __name((props) => {
   const { labelledby, className, initialFocus, returnTo, holds = "controls", onClose, onLostFocus, children } = props;
   const box = useRef(null);
@@ -42,15 +62,9 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialFocus.current?.focus();
-    const page = holds === "form" ? pageOf(place.current) : null;
-    const inert = page !== null && !page.hasAttribute("inert");
-    if (inert) {
-      page.setAttribute("inert", "");
-    }
+    const letgo = holds === "form" ? [holdPage(pageOf(place.current)), watchFocus(() => initialFocus.current)] : [];
     return () => {
-      if (inert) {
-        page.removeAttribute("inert");
-      }
+      letgo.forEach((release) => release());
       if (latest.current.returnTo === "opener" && opener && opener !== document.body && opener.isConnected) {
         opener.focus({ preventScroll: true });
       } else {
@@ -78,16 +92,23 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    const inside = [box.current, ...box.current.querySelectorAll("*")];
+    if (event.shiftKey && inside.indexOf(active) <= inside.indexOf(first)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && active === last) {
       event.preventDefault();
       first.focus();
     }
   }, "onKeyDown");
   const onVeil = /* @__PURE__ */ __name((event) => {
-    if (holds !== "form" && event.target === event.currentTarget) {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (holds === "form") {
+      event.preventDefault();
+    } else {
       onClose();
     }
   }, "onVeil");
@@ -101,6 +122,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
         "aria-modal": "true",
         "aria-labelledby": labelledby,
         "data-region": holds === "form" ? "modal" : void 0,
+        tabIndex: holds === "form" ? -1 : void 0,
         onKeyDown,
         children
       },
@@ -108,12 +130,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 163,
+        lineNumber: 195,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 162,
+      lineNumber: 194,
       columnNumber: 9
     }),
     document.body
@@ -121,13 +143,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 172,
+      lineNumber: 206,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 172,
+    lineNumber: 206,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

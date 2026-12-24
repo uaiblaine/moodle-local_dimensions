@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {asModalform, editorsIn, firstRefused, hiddenValues, isChanged} from '../../src/hubv2/formdom';
+import {asModalform, editorsIn, firstRefused, isChanged, placeNamed, quietValues} from '../../src/hubv2/formdom';
 import type {TinyEditor} from '../../src/hubv2/formdom';
 
 /**
@@ -53,7 +53,7 @@ describe('isChanged', () => {
     it('is false for a form nobody touched, its hidden fields read and its editor drawn', () => {
         const form = formOf('<input type="hidden" name="id" value="4"><textarea id="d"></textarea>');
         expect(isChanged(form, null, [])).toBe(false);
-        expect(isChanged(form, hiddenValues(form), [editorOn('d', false, false)])).toBe(false);
+        expect(isChanged(form, quietValues(form), [editorOn('d', false, false)])).toBe(false);
         form.dataset.formDirty = 'false';
         expect(isChanged(form, null, [])).toBe(false);
     });
@@ -91,7 +91,7 @@ describe('isChanged', () => {
     it('sees a hidden field a script filled, but not a section opened or closed', () => {
         const form = formOf('<input type="hidden" name="scaleconfiguration" value="">'
             + '<input type="hidden" name="mform_isexpanded_id_general" value="1">');
-        const before = hiddenValues(form);
+        const before = quietValues(form);
         const [scale, section] = [...form.querySelectorAll('input')];
         section.value = '0';
         expect(isChanged(form, before, [])).toBe(false);
@@ -99,6 +99,61 @@ describe('isChanged', () => {
         expect(isChanged(form, before, [])).toBe(true);
         // Before the first press or key there is nothing to compare with.
         expect(isChanged(form, null, [])).toBe(false);
+    });
+});
+
+describe('a select a script sets', () => {
+    it('counts, though it reports no change, as the days of core\'s calendar do not', () => {
+        const form = formOf('<select name="review[day]"><option value="1">1</option><option value="2">2</option></select>'
+            + '<select name="mform_x"><option value="1">1</option><option value="2">2</option></select>');
+        const before = quietValues(form);
+        const [day, shown] = [...form.querySelectorAll('select')];
+        shown.selectedIndex = 1;
+        expect(isChanged(form, before, [])).toBe(false);
+        day.selectedIndex = 1;
+        expect(isChanged(form, before, [])).toBe(true);
+    });
+});
+
+describe('placeNamed', () => {
+    /**
+     * Every element is drawn.
+     *
+     * @returns {boolean} True.
+     */
+    const all = (): boolean => true;
+    const html = '<input id="name" name="shortname">'
+        + '<fieldset id="id_scale_x_Ab12"><input id="other"></fieldset>'
+        + '<fieldset id="id_scale_Ab12"><div class="ftoggler"><a class="fheader" aria-expanded="false" href="#" id="open"></a></div>'
+        + '<div class="fcontainer"><div class="fitem" id="row"><div class="form-label-addon"><a href="#" id="help"></a></div>'
+        + '<select name="scaleid" id="scale" disabled></select></div>'
+        + '<div class="fitem"><button type="button" id="configure"></button></div></div></fieldset>'
+        + '<fieldset id="id_open_Zz9"><a class="fheader" aria-expanded="true" href="#"></a>'
+        + '<div class="fcontainer"><input name="colour" id="colour"></div></fieldset>';
+
+    it('finds a section by its header\'s name, with the button that opens it and its first control', () => {
+        const found = placeNamed(formOf(html), 'scale', all);
+        expect(found?.place.id).toBe('id_scale_Ab12');
+        expect(found?.opener?.id).toBe('open');
+        // Not the button of the header, nor the help, nor a select that takes no focus.
+        expect(found?.control()?.id).toBe('configure');
+    });
+
+    it('finds a field and the section it is in, closed or open', () => {
+        const form = formOf(html);
+        const found = placeNamed(form, 'scaleid', all);
+        expect(found?.place.id).toBe('row');
+        expect(found?.opener?.id).toBe('open');
+        expect(found?.control()?.id).toBe('configure');
+        (document.getElementById('scale') as HTMLSelectElement).disabled = false;
+        expect(found?.control()?.id).toBe('scale');
+        expect(placeNamed(form, 'colour', all)).toBeNull();
+        expect(placeNamed(form, 'open', all)?.opener).toBeNull();
+        expect(placeNamed(form, 'open', all)?.control()?.id).toBe('colour');
+    });
+
+    it('is nothing for a name the form does not have', () => {
+        expect(placeNamed(formOf(html), 'appearance', all)).toBeNull();
     });
 });
 

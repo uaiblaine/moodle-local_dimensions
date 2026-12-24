@@ -19,9 +19,9 @@
  * line ends of what is sent.
  *
  * Whether somebody changed something is core_form/changechecker's answer for this form alone (its own question,
- * isAnyWatchedFormDirty(), is about every form of the page), with the two things it cannot see: an editor whose text
- * was saved to its field as it lost the focus, and a hidden field a script filled for the person, as "Configure scale"
- * does.
+ * isAnyWatchedFormDirty(), is about every form of the page), with what it cannot see: an editor whose text was saved to
+ * its field as it lost the focus, and a field a script filled for the person without a word, as "Configure scale" fills
+ * a hidden one and the calendar the three selects of a date.
  *
  * @module     local_dimensions/hubv2/formdom
  * @copyright  2026 Anderson Blaine
@@ -54,15 +54,17 @@ export const editorsIn = (form: HTMLElement): TinyEditor[] => {
 };
 
 /**
- * The values of a form's hidden fields, but for those that keep what it shows.
+ * The values of the fields core's scripts fill without reporting a change: the hidden ones, but for those that keep what
+ * the form shows, and the selects.
  *
  * @param {HTMLElement} form The form.
  * @returns {string} The values, to be compared with a later reading.
  */
-export const hiddenValues = (form: HTMLElement): string =>
-    JSON.stringify([...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')]
+export const quietValues = (form: HTMLElement): string =>
+    JSON.stringify([...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[type="hidden"], select')]
         .filter((field) => !DISPLAY_FIELDS.test(field.name))
-        .map((field) => [field.name, field.value]));
+        .map((field) => [field.name, field instanceof HTMLSelectElement
+            ? [...field.options].filter((option) => option.selected).map((option) => option.value) : field.value]));
 
 /**
  * Whether the field that has the focus holds something typed since it got it: it reports a change only as it loses
@@ -84,14 +86,14 @@ const typing = (form: HTMLElement): boolean => {
  * Whether somebody changed something in a form since it was drawn.
  *
  * @param {HTMLElement} form The form, watched by core_form/changechecker.
- * @param {string|null} hidden The hidden fields' values at the first press or key in the form; null before it.
+ * @param {string|null} quiet The quiet fields' values at the first press or key in the form; null before it.
  * @param {Array} editors The form's editors.
  * @returns {boolean} Whether somebody did.
  */
-export const isChanged = (form: HTMLElement, hidden: string | null, editors: TinyEditor[]): boolean =>
+export const isChanged = (form: HTMLElement, quiet: string | null, editors: TinyEditor[]): boolean =>
     form.dataset.formDirty === 'true'
     || typing(form)
-    || (hidden !== null && hidden !== hiddenValues(form))
+    || (quiet !== null && quiet !== quietValues(form))
     || editors.some((editor) => editor.isDirty() || editor.undoManager?.hasUndo() === true);
 
 /**
@@ -126,14 +128,57 @@ export const firstRefused = (form: HTMLElement, drawn: (element: HTMLElement) =>
 };
 
 /**
+ * Where a form is opened at: a section of it, or one of its fields, which stands for the place it is in. A custom field's
+ * section has no name to go by, so its first field names it.
+ *
+ * The focus goes to the first control that takes it, from the section's or the field's own on: the scale of a structure
+ * in use is a select that takes none, and the button to configure it follows.
+ *
+ * @param {HTMLElement} form The form.
+ * @param {string} name The name of a section's header or of a field.
+ * @param {Function} drawn Whether an element is drawn.
+ * @returns {object|null} The place, the control in it, and the button that opens its section when that is closed; null
+ *     when the form has no such place.
+ */
+export const placeNamed = (form: HTMLElement, name: string, drawn: (element: HTMLElement) => boolean = isDrawn):
+    {place: HTMLElement, control: () => HTMLElement | null, opener: HTMLElement | null} | null => {
+    // Core gives a section's element its header's name, as id_<name>, and a random end to every id of such a form.
+    const section = [...form.querySelectorAll<HTMLElement>('fieldset[id]')]
+        .find(({id}) => id === `id_${name}` || (id.startsWith(`id_${name}_`) && !id.slice(name.length + 4).includes('_')));
+    const field = [...form.querySelectorAll<HTMLElement>('[name]')].find((element) => element.getAttribute('name') === name);
+    const place = section ?? field?.closest<HTMLElement>('.fitem') ?? null;
+    if (!place) {
+        return null;
+    }
+    const toggle = place.closest('fieldset')?.querySelector<HTMLElement>('.fheader[aria-expanded="false"]') ?? null;
+    return {
+        place,
+        opener: toggle,
+        /**
+         * The control the focus goes to, asked for once the section is open.
+         *
+         * @returns {HTMLElement|null} The control.
+         */
+        control: () => {
+            const all = [...form.querySelectorAll<HTMLElement>('*')];
+            // Past the section's header, which has a button and may have a help of its own.
+            const from = section?.querySelector<HTMLElement>('.fcontainer') ?? place;
+            return all.slice(all.indexOf(from)).find((element) => element.matches(CONTROL)
+                && !element.closest('.form-label-addon') && drawn(element)) ?? null;
+        },
+    };
+};
+
+/**
  * Hold a field in view, and the focus on it, while the form still grows: the editors are drawn after the form, and
  * push down what is under them. The person's first press, key or turn of the wheel lets go.
  *
  * @param {HTMLElement} form The form.
  * @param {HTMLElement} field The field that has the focus.
+ * @param {HTMLElement} place What to show from its top; the field itself, wherever it is in view, when left out.
  * @returns {Function} Lets go.
  */
-export const keepInView = (form: HTMLElement, field: HTMLElement): (() => void) => {
+export const keepInView = (form: HTMLElement, field: HTMLElement, place: HTMLElement | null = null): (() => void) => {
     if (typeof ResizeObserver === 'undefined') {
         return (): void => undefined;
     }
@@ -143,7 +188,7 @@ export const keepInView = (form: HTMLElement, field: HTMLElement): (() => void) 
         if (document.activeElement === document.body) {
             target.focus({preventScroll: true});
         }
-        target.scrollIntoView({block: 'nearest'});
+        (place ?? target).scrollIntoView({block: place ? 'start' : 'nearest'});
     });
     const letgo = new AbortController();
     /**

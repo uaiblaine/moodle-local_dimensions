@@ -764,6 +764,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/^next: FormState \| null\): void => \{\s*formRef\.current = next;\s*setForm\(next\);\s*$/',
             $this->between($hub, 'const showForm = (', "\n    };")
         );
+        // The framework's form waits for modules, not for an answer: the window is asked about after the wait.
+        $this->assertMatchesRegularExpression(
+            '/^scale: boolean, again: \(\) => void\): Promise<void> => \{\s*'
+                . 'const \[frameworks, toast\] = await Promise\.all\(\[.*?\]\);\s*'
+                . 'if \(formRef\.current\) \{\s*return;\s*\}.*showForm\(\{/s',
+            $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
+        );
+        // An answer that comes after its window was left closes no other.
+        $this->assertMatchesRegularExpression(
+            '/if \(formRef\.current === form\) \{\s*showForm\(null\);\s*\}\s*form\.saved\(answer\);/',
+            $hub
+        );
         $this->assertSame(1, substr_count($hub, 'formRef.current = '));
         $this->assertSame(1, substr_count($hub, 'setForm('));
         $create = $this->between($hub, 'const startCreate = (', "\n    };");

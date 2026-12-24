@@ -11,6 +11,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * - A failed request frees the form's own buttons, which dynamicform leaves disabled.
  * - The same values are sent (formdom.asModalform).
  * - The help icons work as in a dialogue of core's.
+ * - While a save is out the page still asks before it is left: core takes the form for saved as it is sent, and an
+ *   expired session sends the page to the login without an answer.
  *
  * Nothing here knows React: the element is the caller's, and its content core's.
  *
@@ -18,8 +20,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { asModalform, editorsIn, firstRefused, hiddenValues, isChanged, keepInView } from "./formdom";
-import { nextPhase, takes } from "./formphase";
+import { asModalform, editorsIn, firstRefused, isChanged, keepInView, placeNamed, quietValues } from "./formdom";
+import { PATIENCE, nextPhase, takes } from "./formphase";
 const BODY_RENDERED = "core/modal:bodyRendered";
 const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   const { DynamicForm, checker } = modules;
@@ -27,14 +29,20 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   let phase = "loading";
   let form = null;
   let carried = false;
-  let hidden = null;
+  let quiet = null;
+  let patience;
+  let stopped = false;
   let pressed = "";
   let letgo = null;
   const happen = /* @__PURE__ */ __name((happening) => {
     phase = nextPhase(phase, happening);
+    window.clearTimeout(patience);
+    if (phase === "saving") {
+      patience = window.setTimeout(() => happen("waited"), PATIENCE);
+    }
     tell.phase(phase);
   }, "happen");
-  const changed = /* @__PURE__ */ __name(() => carried || form !== null && isChanged(form, hidden, editorsIn(form)), "changed");
+  const changed = /* @__PURE__ */ __name(() => carried || form !== null && isChanged(form, quiet, editorsIn(form)), "changed");
   const watchAgain = /* @__PURE__ */ __name(() => {
     if (form) {
       checker.resetFormDirtyState(form);
@@ -53,7 +61,7 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
     }
     const redrawn = phase === "redrawing";
     form = next;
-    hidden = null;
+    quiet = null;
     checker.watchForm(form);
     watchAgain();
     host.dispatchEvent(new CustomEvent(BODY_RENDERED, { bubbles: true }));
@@ -65,10 +73,16 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   const observer = new MutationObserver(onDrawn);
   observer.observe(host, { childList: true });
   ["pointerdown", "keydown"].forEach((type) => host.addEventListener(type, () => {
-    if (hidden === null && form) {
-      hidden = hiddenValues(form);
+    if (quiet === null && form) {
+      quiet = quietValues(form);
     }
   }, true));
+  const onSent = /* @__PURE__ */ __name((event) => {
+    if (event.target === form && phase === "saving") {
+      watchAgain();
+    }
+  }, "onSent");
+  window.addEventListener("submit", onSent);
   host.addEventListener("formdata", (event) => asModalform(event.formData));
   host.addEventListener(core.events.SUBMIT_BUTTON_PRESSED, (event) => {
     if (!takes(phase, "submit")) {
@@ -93,6 +107,10 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
     happen("refused");
   });
   host.addEventListener(core.events.SERVER_VALIDATION_ERROR, () => {
+    if (stopped) {
+      tell.refusedlate();
+      return;
+    }
     onDrawn();
     happen("refused");
     const field = form ? firstRefused(form) : null;
@@ -110,6 +128,7 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   });
   host.addEventListener(core.events.FORM_SUBMITTED, (event) => {
     event.preventDefault();
+    window.clearTimeout(patience);
     tell.saved(event.detail);
   });
   return {
@@ -133,6 +152,26 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
     }, "submit"),
     changed,
     /**
+     * Open the form at a place, once: its section opened, the place brought into view and held there while the
+     * editors above it are drawn, the focus on its first control.
+     *
+     * @param {string} name The name of a section or a field.
+     * @returns {boolean} Whether the form has such a place.
+     */
+    openAt: /* @__PURE__ */ __name((name) => {
+      const found = form ? placeNamed(form, name) : null;
+      if (!form || !found) {
+        return false;
+      }
+      found.opener?.click();
+      const control = found.control();
+      control?.focus({ preventScroll: true });
+      found.place.scrollIntoView({ block: "start" });
+      letgo?.();
+      letgo = control ? keepInView(form, control, found.place) : null;
+      return true;
+    }, "openAt"),
+    /**
      * Give the values up.
      *
      * @returns {void}
@@ -144,13 +183,16 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
     }, "forget"),
     /**
      * Let go of the element. An answer still on its way would draw a form nobody sees, and its scripts would look
-     * for its fields in the page.
+     * for its fields in the page. What it says is still told: a save the person stopped waiting for may go through.
      *
      * @returns {void}
      */
     stop: /* @__PURE__ */ __name(() => {
+      stopped = true;
       observer.disconnect();
       letgo?.();
+      window.clearTimeout(patience);
+      window.removeEventListener("submit", onSent);
       core.updateForm = () => null;
     }, "stop")
   };

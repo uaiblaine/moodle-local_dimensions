@@ -21,6 +21,9 @@
  * is core's, whatever fields a site has added to it: React draws one empty element for it, once, and never looks inside
  * (formhost.ts). Any class of core_form\dynamic_form can be shown; nothing here knows what it edits.
  *
+ * What it is doing is said in one line that lives as long as it does: words put in the page together with the element
+ * that announces them are often not read.
+ *
  * @module     local_dimensions/hubv2/FormWindow
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -44,11 +47,41 @@ export type FormWindowProps = {
     // The form's PHP class and its arguments, read once, as the window opens.
     formclass: string,
     args: Record<string, unknown>,
-    // The form was saved, with what the server answered; the caller closes the window.
+    // The section or the field to open the form at (formdom.placeNamed); its title has the focus when left out.
+    section?: string,
+    // What the footer offers beside its buttons.
+    links?: ReactNode,
+    // The form was saved, with what the server answered; the caller closes the window. It may come after onClose(), when
+    // the person stopped waiting for it.
     onSaved: (answer: unknown) => void,
     // The person closed it, or the form could not be read.
     onClose: () => void,
     onLostFocus: () => void,
+};
+
+/**
+ * What the window says of itself.
+ *
+ * Ready is said once the form that was on its way is there: after a refused save the focus is on the field to mend, and
+ * what that says is what matters.
+ *
+ * @param {object} labels The labels.
+ * @param {string} phase The form's phase.
+ * @param {string} before The phase before it.
+ * @returns {string} The words, '' for nothing to say.
+ */
+export const statusOf = (labels: Labels, phase: Phase, before: Phase): string => {
+    switch (phase) {
+        case 'loading':
+        case 'redrawing':
+            return labels.hubv2_form_loading;
+        case 'saving':
+            return labels.hubv2_form_saving;
+        case 'unanswered':
+            return labels.hubv2_form_unanswered;
+        default:
+            return before === 'loading' || before === 'redrawing' ? labels.hubv2_form_ready : '';
+    }
 };
 
 /**
@@ -68,22 +101,31 @@ const report = (reason: unknown): void => {
  * @returns {ReactNode} The window.
  */
 const FormWindow = (props: FormWindowProps): ReactNode => {
-    const {labels, title, onLostFocus} = props;
+    const {labels, title, links, onLostFocus} = props;
     const latest = useRef(props);
     latest.current = props;
     const place = useRef<HTMLDivElement>(null);
     const hosted = useRef<FormHost | null>(null);
     const asking = useRef(false);
     const [phase, setPhase] = useState<Phase>('loading');
+    const before = useRef<Phase>('loading');
+    const [status, setStatus] = useState('');
+
+    // After the element is in the page, and after each change of phase: a change is what is read.
+    useEffect(() => {
+        setStatus(statusOf(labels, phase, before.current));
+        before.current = phase;
+    }, [labels, phase]);
 
     useEffect(() => {
         let gone = false;
+        const opening = document.activeElement;
         track('form', Promise.all([load('core_form/dynamicform'), load('core_form/changechecker')])
             .then(([DynamicForm, checker]) => {
                 if (gone || !place.current) {
                     return undefined;
                 }
-                const {formclass, args} = latest.current;
+                const {formclass, args, section} = latest.current;
                 hosted.current = hostForm(place.current, {DynamicForm, checker}, {formclass, args}, {
                     phase: setPhase,
                     /**
@@ -94,8 +136,24 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
                      */
                     saved: (answer) => latest.current.onSaved(answer),
                     failed: report,
+                    /**
+                     * Say that what the person stopped waiting for was not saved.
+                     *
+                     * @returns {void}
+                     */
+                    refusedlate: () => {
+                        load('local_dimensions/central/toast')
+                            .then((toast) => toast.add(labels.hubv2_form_refusedlate, {type: 'danger'}))
+                            .catch(notifyError);
+                    },
                 });
-                return hosted.current.drawn;
+                return hosted.current.drawn.then(() => {
+                    // Not from whoever has moved on in the window meanwhile.
+                    if (section && !gone && document.activeElement === opening) {
+                        hosted.current?.openAt(section);
+                    }
+                    return null;
+                });
             }))
             .catch((error: unknown) => {
                 if (!gone) {
@@ -107,6 +165,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             gone = true;
             hosted.current?.stop();
         };
+    // What is read of the props is read once, as the window opens, or through `latest`.
     }, []);
 
     /**
@@ -120,16 +179,19 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     };
 
     /**
-     * Ask whether to lose what was changed, once, and close if so.
+     * Ask whether to lose what was changed, or to stop waiting for a save, once, and close if so.
      *
+     * @param {boolean} unanswered Whether a save is out that nobody answered.
      * @returns {Promise} Resolves once answered.
      */
-    const ask = async(): Promise<void> => {
+    const ask = async(unanswered: boolean): Promise<void> => {
         asking.current = true;
         try {
             const question = await load('local_dimensions/central/question');
-            if (await question.askSave(labels.hubv2_form_unsaved_title, `<p>${labels.hubv2_form_unsaved}</p>`,
-                labels.hubv2_form_discard)) {
+            const words = unanswered
+                ? [labels.hubv2_form_leave_title, labels.hubv2_form_leave, labels.hubv2_form_leave_button]
+                : [labels.hubv2_form_unsaved_title, labels.hubv2_form_unsaved, labels.hubv2_form_discard];
+            if (await question.askSave(words[0], `<p>${words[1]}</p>`, words[2])) {
                 leave();
             }
         } finally {
@@ -147,36 +209,37 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
         const answer = closing(form?.phase() ?? 'loading', asking.current, form?.changed() ?? false);
         if (answer === 'close') {
             leave();
-        } else if (answer === 'ask') {
-            ask().catch(notifyError);
+        } else if (answer !== 'stay') {
+            ask(answer === 'askunanswered').catch(notifyError);
         }
     };
 
     // Said and not done with `disabled`: a button disabled under the focus would drop it on the page's body.
     const saving = phase === 'saving' ? true : undefined;
+    const sent = phase === 'saving' || phase === 'unanswered';
     return (
         <Window labels={labels} title={title} busy={phase === 'saving'} onDismiss={dismiss} onLostFocus={onLostFocus}
             foot={(
                 <>
+                    {links}
+                    <span className={phase === 'unanswered' ? 'local-dimensions-hubv2-window-status' : 'visually-hidden'}
+                        role="status">{status}</span>
                     <button type="button" className="btn btn-outline-secondary" aria-disabled={saving} onClick={dismiss}>
                         {labels['core:cancel']}
                     </button>
                     <button type="button" className="btn btn-primary" aria-disabled={phase === 'ready' ? undefined : true}
                         onClick={() => hosted.current?.submit()}>
-                        {saving ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" /> : null}
+                        {sent ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" /> : null}
                         {labels['core:savechanges']}
                     </button>
                 </>
             )}>
             {phase === 'loading' ? (
-                <div aria-busy="true">
-                    <div className="local-dimensions-sk local-dimensions-hubv2-window-sk" aria-hidden="true">
-                        <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
-                        <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
-                        <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
-                        <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
-                    </div>
-                    <span className="visually-hidden" role="status">{labels.hubv2_form_loading}</span>
+                <div className="local-dimensions-sk local-dimensions-hubv2-window-sk" aria-hidden="true">
+                    <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
+                    <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
+                    <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
+                    <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
                 </div>
             ) : null}
             {/* Core's from here on. The class is the one core_form/modalform gives a dialogue with a form, which the

@@ -25,6 +25,8 @@
  * - A failed request frees the form's own buttons, which dynamicform leaves disabled.
  * - The same values are sent (formdom.asModalform).
  * - The help icons work as in a dialogue of core's.
+ * - While a save is out the page still asks before it is left: core takes the form for saved as it is sent, and an
+ *   expired session sends the page to the login without an answer.
  *
  * Nothing here knows React: the element is the caller's, and its content core's.
  *
@@ -34,8 +36,8 @@
  */
 
 import type {ChangeCheckerModule, DynamicFormModule} from './amd';
-import {asModalform, editorsIn, firstRefused, hiddenValues, isChanged, keepInView} from './formdom';
-import {nextPhase, takes} from './formphase';
+import {asModalform, editorsIn, firstRefused, isChanged, keepInView, placeNamed, quietValues} from './formdom';
+import {PATIENCE, nextPhase, takes} from './formphase';
 import type {Happening, Phase} from './formphase';
 
 /** Core's modules that draw the form and watch it. */
@@ -48,6 +50,8 @@ export type FormListener = {
     saved: (answer: unknown) => void,
     // A request of the form was lost or refused; the form stays as it is.
     failed: (error: unknown) => void,
+    // The server refused the values after the window was let go of: nobody sees its form.
+    refusedlate: () => void,
 };
 
 /** A form being shown. */
@@ -59,6 +63,8 @@ export type FormHost = {
     submit: () => void,
     // Whether closing now would lose something.
     changed: () => boolean,
+    // Open the form at a section or a field, and give it the focus; false when it has no such place.
+    openAt: (name: string) => boolean,
     // Tell core the values are given up, so neither the page nor the editor's draft keeps them.
     forget: () => void,
     // Let go of the element.
@@ -85,7 +91,9 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
     let form: HTMLFormElement | null = null;
     // Whether a form drawn before this one held changes that are not saved.
     let carried = false;
-    let hidden: string | null = null;
+    let quiet: string | null = null;
+    let patience: number | undefined;
+    let stopped = false;
     let pressed = '';
     let letgo: (() => void) | null = null;
 
@@ -97,6 +105,10 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
      */
     const happen = (happening: Happening): void => {
         phase = nextPhase(phase, happening);
+        window.clearTimeout(patience);
+        if (phase === 'saving') {
+            patience = window.setTimeout(() => happen('waited'), PATIENCE);
+        }
         tell.phase(phase);
     };
 
@@ -105,7 +117,7 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
      *
      * @returns {boolean} Whether it would.
      */
-    const changed = (): boolean => carried || (form !== null && isChanged(form, hidden, editorsIn(form)));
+    const changed = (): boolean => carried || (form !== null && isChanged(form, quiet, editorsIn(form)));
 
     /**
      * Have the page's own question on leaving ask about a form again: core takes one that was sent for saved, and
@@ -137,7 +149,7 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
         }
         const redrawn = phase === 'redrawing';
         form = next;
-        hidden = null;
+        quiet = null;
         checker.watchForm(form);
         watchAgain();
         host.dispatchEvent(new CustomEvent(BODY_RENDERED, {bubbles: true}));
@@ -151,12 +163,26 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
     const observer = new MutationObserver(onDrawn);
     observer.observe(host, {childList: true});
 
-    // The hidden fields are read as the person begins, after the form's own scripts have filled them.
+    // The quiet fields are read as the person begins, after the form's own scripts have filled them.
     ['pointerdown', 'keydown'].forEach((type) => host.addEventListener(type, () => {
-        if (hidden === null && form) {
-            hidden = hiddenValues(form);
+        if (quiet === null && form) {
+            quiet = quietValues(form);
         }
     }, true));
+
+    /**
+     * Undo what core's own listener on the document has just done to the form being sent (watchAgain). On the window: it
+     * hears the event after the document, whichever of the two listened first.
+     *
+     * @param {Event} event The form's submit.
+     * @returns {void}
+     */
+    const onSent = (event: Event): void => {
+        if (event.target === form && phase === 'saving') {
+            watchAgain();
+        }
+    };
+    window.addEventListener('submit', onSent);
 
     host.addEventListener('formdata', (event) => asModalform((event as FormDataEvent).formData));
 
@@ -186,6 +212,10 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
     });
 
     host.addEventListener(core.events.SERVER_VALIDATION_ERROR, () => {
+        if (stopped) {
+            tell.refusedlate();
+            return;
+        }
         // Dynamicform has drawn the new form by now, and the observer has not been told yet.
         onDrawn();
         happen('refused');
@@ -208,6 +238,7 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
     host.addEventListener(core.events.FORM_SUBMITTED, (event) => {
         // Prevented: core would empty the element, which goes with its window.
         event.preventDefault();
+        window.clearTimeout(patience);
         tell.saved((event as CustomEvent).detail);
     });
 
@@ -232,6 +263,26 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
         },
         changed,
         /**
+         * Open the form at a place, once: its section opened, the place brought into view and held there while the
+         * editors above it are drawn, the focus on its first control.
+         *
+         * @param {string} name The name of a section or a field.
+         * @returns {boolean} Whether the form has such a place.
+         */
+        openAt: (name) => {
+            const found = form ? placeNamed(form, name) : null;
+            if (!form || !found) {
+                return false;
+            }
+            found.opener?.click();
+            const control = found.control();
+            control?.focus({preventScroll: true});
+            found.place.scrollIntoView({block: 'start'});
+            letgo?.();
+            letgo = control ? keepInView(form, control, found.place) : null;
+            return true;
+        },
+        /**
          * Give the values up.
          *
          * @returns {void}
@@ -243,13 +294,16 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
         },
         /**
          * Let go of the element. An answer still on its way would draw a form nobody sees, and its scripts would look
-         * for its fields in the page.
+         * for its fields in the page. What it says is still told: a save the person stopped waiting for may go through.
          *
          * @returns {void}
          */
         stop: () => {
+            stopped = true;
             observer.disconnect();
             letgo?.();
+            window.clearTimeout(patience);
+            window.removeEventListener('submit', onSent);
             /**
              * Draw nothing.
              *

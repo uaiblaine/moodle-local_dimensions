@@ -23,7 +23,7 @@
 import {closing, nextPhase, takes} from '../../src/hubv2/formphase';
 import type {Phase} from '../../src/hubv2/formphase';
 
-const phases: Phase[] = ['loading', 'ready', 'saving', 'redrawing'];
+const phases: Phase[] = ['loading', 'ready', 'saving', 'unanswered', 'redrawing'];
 
 describe('nextPhase', () => {
     it('goes from the loading to the save, and back to the form when the values are refused or the request is lost', () => {
@@ -37,6 +37,13 @@ describe('nextPhase', () => {
         expect(nextPhase('ready', 'nosubmit')).toBe('redrawing');
         expect(nextPhase('redrawing', 'drawn')).toBe('ready');
         expect(nextPhase('redrawing', 'failed')).toBe('ready');
+    });
+
+    it('lets go of a save nobody answers, and still takes the answer when it comes', () => {
+        expect(nextPhase('saving', 'waited')).toBe('unanswered');
+        expect(nextPhase('unanswered', 'refused')).toBe('ready');
+        expect(nextPhase('unanswered', 'failed')).toBe('ready');
+        expect(nextPhase('ready', 'waited')).toBe('ready');
     });
 
     it('stays where a happening means nothing: the refused form is drawn before the refusal is told', () => {
@@ -65,5 +72,11 @@ describe('closing', () => {
         expect(closing('saving', false, true)).toBe('stay');
         expect(closing('saving', false, false)).toBe('stay');
         expect(closing('ready', true, true)).toBe('stay');
+    });
+
+    it('asks in other words about a save nobody answered, whatever was changed', () => {
+        expect(closing('unanswered', false, true)).toBe('askunanswered');
+        expect(closing('unanswered', false, false)).toBe('askunanswered');
+        expect(closing('unanswered', true, true)).toBe('stay');
     });
 });

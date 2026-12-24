@@ -284,7 +284,12 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame(28, $props['framework']['competencycount']);
         $this->assertTrue($props['framework']['canmanage']);
         $this->assertSame(
-            ['contextid' => \context_system::instance()->id, 'cancreate' => true, 'canscalespage' => true],
+            [
+                'contextid' => \context_system::instance()->id,
+                'cancreate' => true,
+                'canscalespage' => true,
+                'scalesurl' => (new \moodle_url('/grade/edit/scale/index.php'))->out(false),
+            ],
             $props['structures']
         );
         $this->assertSame(27, $props['roots']['total']);
@@ -401,7 +406,7 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame(0, $data['canmanage']);
         // Nothing to create, import or delete, and no Structures menu: the reader sees no hidden structure either.
         $this->assertSame(
-            ['contextid' => \context_system::instance()->id, 'cancreate' => false, 'canscalespage' => false],
+            ['contextid' => \context_system::instance()->id, 'cancreate' => false, 'canscalespage' => false, 'scalesurl' => ''],
             $data['decoded']['structures']
         );
         $this->assertNull($data['structuresmenu']);

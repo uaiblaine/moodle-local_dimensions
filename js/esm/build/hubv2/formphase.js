@@ -7,4 +7,4 @@
  * @module     local_dimensions/hubv2/formphase
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const n={loading:{drawn:"ready"},ready:{submit:"saving",nosubmit:"redrawing"},saving:{refused:"ready",failed:"ready"},redrawing:{drawn:"ready",failed:"ready"}},r=(e,a)=>n[e][a]??e,o=(e,a)=>n[e][a]!==void 0,i=(e,a,s)=>e==="saving"||a?"stay":s?"ask":"close";export{i as closing,r as nextPhase,o as takes};
+ */const s=8e3,n={loading:{drawn:"ready"},ready:{submit:"saving",nosubmit:"redrawing"},saving:{refused:"ready",failed:"ready",waited:"unanswered"},unanswered:{refused:"ready",failed:"ready"},redrawing:{drawn:"ready",failed:"ready"}},d=(e,a)=>n[e][a]??e,i=(e,a)=>n[e][a]!==void 0,t=(e,a,r)=>e==="saving"||a?"stay":e==="unanswered"?"askunanswered":r?"ask":"close";export{s as PATIENCE,t as closing,d as nextPhase,i as takes};

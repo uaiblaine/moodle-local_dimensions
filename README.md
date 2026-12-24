@@ -125,9 +125,19 @@ deletes through the same check and dialogues.
 images and every custom field, those your site added included: Moodle draws, checks and saves it. **Save changes** and
 **Cancel** stay in view while the form scrolls. Escape, the cross and **Cancel** ask before they lose something that was
 changed, and ask nothing otherwise. A value the server refuses is shown on its field, which takes the focus, and nothing
-typed is lost. Adding under a competency with a rule, which core would reset, asks before the window opens; choosing
-another parent in the form says which rules would go. The classic view and the **Learning plans** tab open the same form in
-Moodle's own dialogue, and so does the framework's form everywhere.
+typed is lost. A save the server has not answered for eight seconds can be left, after a question: it may still go through.
+Adding under a competency with a rule, which core would reset, asks before the window opens; choosing another parent in
+the form says which rules would go. If another manager moved the competency while the form was open, saving leaves it where
+it is now, unless you chose a parent yourself: then the form asks once more. It also asks once about a rule set meanwhile
+on a parent the save would reset. The classic view and the **Learning plans** tab open the same form in Moodle's own
+dialogue.
+
+**Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
+**Configure scale** opens it at the scale. A new framework and the import, in the **Structures** menu, use Moodle's dialogue.
+
+Beside the background and text colours, in every view and in a template's form, a panel measures their contrast as you type:
+the ratio, rounded down, a verdict, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1). Below AA it offers the nearest shade of
+the text and of the background that would pass, and **Apply** writes it in the field. It only advises: any colour can be saved.
 
 #### The framework on the root
 

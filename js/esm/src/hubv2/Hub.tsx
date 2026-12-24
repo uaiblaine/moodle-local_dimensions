@@ -98,7 +98,7 @@ import MoveDialog from './MoveDialog';
 import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
 import {summaryFacts, summaryLines} from './summary';
-import {carryOf, hold, take} from './carry';
+import {carryOf, focusIsFree, hold, take} from './carry';
 import ColumnHeads from './ColumnHeads';
 import type {Viewport} from './ColumnHeads';
 import {columnHeads, deepestLevel} from './columns';
@@ -156,6 +156,7 @@ import type {DeleteCheck, HubProps, PathItem, StructureNode, Usage} from './type
 
 /** The competency's form, which the classic list opens too, in core's dialogue. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
+const FRAMEWORK_FORM_CLASS = 'local_dimensions\\form\\framework_dynamic_form';
 
 /** The jQuery event, namespaced, through which the canvas hears a dialogue close. */
 const MODAL_HIDDEN = 'modal:hidden.localdimensionshubv2';
@@ -212,10 +213,19 @@ type EditorState = {mode: 'rename', id: number} | {mode: 'create', parent: numbe
 type MenuState = {id: number, pane: Pane, anchor: HTMLElement, at?: {x: number, y: number}};
 
 /**
- * The form in the window while it is open: its title and arguments, the item it was opened from, and what the workspace
- * does with the server's answer once it is saved.
+ * The form in the window while it is open: its class, title and arguments, the place it is opened at when it is not its
+ * beginning, what its footer offers, the item it was opened from, and what the workspace does with the server's answer
+ * once it is saved.
  */
-type FormState = {title: string, args: Record<string, unknown>, item: string, saved: (answer: unknown) => void};
+type FormState = {
+    formclass: string,
+    title: string,
+    args: Record<string, unknown>,
+    section?: string,
+    links?: ReactNode,
+    item: string,
+    saved: (answer: unknown) => void,
+};
 
 /**
  * The item whose menu is open in a pane.
@@ -313,6 +323,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [announcement, setAnnouncement] = useState('');
     const [measured, setMeasured] = useState<Record<string, {width: number, height: number}>>({});
     const centreOn = useRef<string | null>(null);
+    const centreQuietly = useRef(false);
     const selectionAsk = useRef(0);
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
@@ -1157,23 +1168,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);
 
     /**
-     * Show a competency the form created: its parent's children read again, the count, and itself revealed.
+     * Show a competency the form created: its parent's children read again, the count, and itself revealed. The parent
+     * is the one it was saved under, which the person may have changed in the form, and whose rule core has reset.
      *
-     * @param {number} parentid Its parent, ROOT for the top level.
+     * @param {number} asked The parent the form was opened for, ROOT for the top level.
      * @param {number} id The competency, 0 when the server did not name it.
      * @returns {void}
      */
-    const showCreated = (parentid: number, id: number): void => {
+    const showCreated = (asked: number, id: number): void => {
         track('refresh', (async() => {
+            const answer: NodeAnswer = id ? await getNode(id) : {found: false};
+            const parentid = answer.node?.parentid ?? asked;
             await refreshParent(parentid);
             if (hasBranch(treeRef.current, parentid)) {
                 await reloadBranch(parentid);
             }
             setCount(await countCompetencies(framework.id));
-            const answer = id ? await getNode(id) : {found: false};
             if (answer.found) {
                 await reveal(id, answer.pathids ?? []);
             }
+            announce(answer.node ? fill(labels.hubv2_editor_created, answer.node.shortname) : labels['core:changessaved']);
             settled('addchild');
         })()).catch(notifyError);
     };
@@ -1205,11 +1219,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             ? {competencyframeworkid: framework.id, id: node.id, parentid: node.parentid}
             : {competencyframeworkid: framework.id, id: 0, parentid: parent ? parent.id : ROOT};
         const title = labels[node ? 'tool_lp:editcompetency' : 'tool_lp:addcompetency'];
+        // What the last save said goes, so that the same words are a change again, which is what is read.
+        announce('');
         askOnce(async() => {
             if (!node && !await mayAddUnder(args.parentid)) {
                 return;
             }
             showForm({
+                formclass: FORM_CLASS,
                 title,
                 args,
                 item: node ? competencyKey(node.id) : parentKey(args.parentid),
@@ -1225,7 +1242,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         loadSelection(selectedRef.current);
                     }
                     if (node) {
-                        track('refresh', refreshNode(node.id)).then(() => settled('edit')).catch(notifyError);
+                        track('refresh', refreshNode(node.id)).then(() => {
+                            announce(labels['core:changessaved']);
+                            settled('edit');
+                            return undefined;
+                        }).catch(notifyError);
                         return;
                     }
                     showCreated(args.parentid, Number((answer as {competencyid?: unknown} | null)?.competencyid) || 0);
@@ -2158,12 +2179,56 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Run an action on the framework (the root's) or on the tab's structures, through the Structures tab's own
-     * functions (amd/src/central/frameworks.js), then show the result through the tab (amd/src/central/structure.js
-     * showFramework(), which reloads its pane).
+     * Open the framework's form in the window, at its beginning or at its scale.
+     *
+     * @param {boolean} scale Whether the scale is what was asked for.
+     * @param {Function} again Shows the framework as the server now has it.
+     * @returns {Promise} Resolves once the window is on its way.
+     */
+    const openFrameworkForm = async(scale: boolean, again: () => void): Promise<void> => {
+        const [frameworks, toast] = await Promise.all([
+            load('local_dimensions/central/frameworks'),
+            load('local_dimensions/central/toast'),
+        ]);
+        // Another press may have opened it while the modules were on their way.
+        if (formRef.current) {
+            return;
+        }
+        frameworks.listenForScale();
+        const {canscalespage, scalesurl} = props.structures;
+        showForm({
+            formclass: FRAMEWORK_FORM_CLASS,
+            title: labels.central_frameworks_edit,
+            args: {id: framework.id},
+            section: scale ? 'scaleid' : undefined,
+            links: canscalespage ? (
+                <a className="btn btn-link p-0 local-dimensions-hubv2-window-link" href={scalesurl} target="_blank"
+                    rel="noopener noreferrer">
+                    <i className="fa fa-external-link me-1" aria-hidden="true" />{labels.central_frameworks_openscales}
+                </a>
+            ) : undefined,
+            item: itemKey(ROOT),
+            /**
+             * Say so and show the framework again, unless the tab has gone on to another meanwhile.
+             *
+             * @returns {void}
+             */
+            saved: () => {
+                toast.add(labels.central_frameworks_saved).catch(notifyError);
+                if (rootRef.current) {
+                    again();
+                }
+            },
+        });
+    };
+
+    /**
+     * Run an action on the framework (the root's) or on the tab's structures: an edit and the scale in the workspace's
+     * window, the others through the Structures tab's own functions (amd/src/central/frameworks.js). The result is shown
+     * through the tab (amd/src/central/structure.js showFramework(), which reloads its pane).
      *
      * An edit, the scale, the visibility and a duplicate show the same framework again, keeping the opened
-     * branches and the selection (carry.ts); a duplicate says where the copy is, in the framework select, as the
+     * branches, the selection and the focus (carry.ts); a duplicate says where the copy is, in the framework select, as the
      * Structures tab lists it. A delete shows the next framework the select lists (or the empty state), a new or
      * imported framework itself. Every write is checked again by its form or service.
      *
@@ -2189,7 +2254,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     return;
                 }
                 if (keep) {
-                    hold(carryOf(framework.id, treeRef.current, selectedRef.current));
+                    hold(carryOf(framework.id, treeRef.current, selectedRef.current, lastPane.current));
                 }
                 tab.showFramework(pane, frameworkid).catch(notifyError);
             };
@@ -2203,7 +2268,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             switch (id) {
                 case 'fwedit':
                 case 'fwscale':
-                    await frameworks.editFramework(framework.id, {onSaved: again, canscalespage, scale: id === 'fwscale'});
+                    await openFrameworkForm(id === 'fwscale', again);
                     break;
                 case 'fwhide':
                 case 'fwshow':
@@ -2863,8 +2928,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         return () => document.removeEventListener('keydown', onKey);
     }, [moving, endMove]);
 
-    // Any dialogue of core's closing (the related competencies', the links', the framework's form) refreshes the panel's
-    // lists; the competency's form, in a window of the workspace's, does it itself (openForm).
+    // Any dialogue of core's closing (the related competencies', the links') refreshes the panel's lists; the competency's
+    // form, in a window of the workspace's, does it itself (openForm), and the framework's reloads the tab.
     useEffect(() => {
         /**
          * Unbind the listener; replaced once jQuery has loaded.
@@ -3076,8 +3141,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 await ensureVisible(picked.id, picked.pathids);
                 if (treeRef.current.nodes[picked.id]) {
                     centreOn.current = competencyKey(picked.id);
+                    centreQuietly.current = carry.pane !== null;
                     choose(picked.id);
                 }
+            }
+            if (carry.pane && focusIsFree(document.activeElement, rootRef.current)) {
+                giveFocusBack({kind: 'item', pane: carry.pane}, itemKey(ROOT));
             }
         })()).catch(notifyError);
     }, [choose, commit, ensureVisible, reloadBranch]);
@@ -3095,7 +3164,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, {zoom, duration: motionDuration(300)})
                 .catch(() => null);
         }
-        focusItem(key, false);
+        // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
+        if (!centreQuietly.current) {
+            focusItem(key, false);
+        }
+        centreQuietly.current = false;
     }, [graph, flow]);
 
     // The tab's view switch moves among the three layouts without reloading the pane (selection.LAYOUT_EVENT).
@@ -3549,10 +3622,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     <FormWindow
                         labels={labels}
                         title={form.title}
-                        formclass={FORM_CLASS}
+                        formclass={form.formclass}
                         args={form.args}
+                        section={form.section}
+                        links={form.links}
                         onSaved={(answer) => {
-                            showForm(null);
+                            // It may come after the person stopped waiting, with another form open.
+                            if (formRef.current === form) {
+                                showForm(null);
+                            }
                             form.saved(answer);
                         }}
                         onClose={() => showForm(null)}

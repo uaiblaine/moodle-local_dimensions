@@ -1,0 +1,272 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_dimensions\form;
+
+use core_competency\api;
+use core_competency\competency;
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * What the competency form does with its parent when the tree changed under it.
+ *
+ * Core resets the completion rules of the parents a competency leaves and joins, so a form left open must not move what
+ * nobody asked to move, nor erase a rule nobody was told of.
+ *
+ * @package    local_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(competency_dynamic_form::class)]
+final class competency_form_parent_test extends \advanced_testcase {
+    /** @var string A rule core has. */
+    private const string RULE = \core_competency\competency_rule_all::class;
+
+    /** @var competency[] The competencies of the framework, by idnumber. */
+    private array $tree = [];
+
+    /**
+     * Three domains and a leaf under the first.
+     *
+     * @return void
+     */
+    private function tree(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $frameworkid = (int) $ccg->create_framework()->get('id');
+        foreach (['A' => '', 'B' => '', 'C' => '', 'X' => 'A'] as $idnumber => $parent) {
+            $this->tree[$idnumber] = $ccg->create_competency([
+                'competencyframeworkid' => $frameworkid,
+                'shortname' => $idnumber === 'B' ? 'B & co' : $idnumber,
+                'idnumber' => $idnumber,
+                'parentid' => $parent === '' ? 0 : (int) $this->tree[$parent]->get('id'),
+            ]);
+        }
+    }
+
+    /**
+     * The id of a competency.
+     *
+     * @param string $idnumber Its idnumber, '' for the top level.
+     * @return int
+     */
+    private function id(string $idnumber): int {
+        return $idnumber === '' ? 0 : (int) $this->tree[$idnumber]->get('id');
+    }
+
+    /**
+     * Give a competency a rule, as another manager would.
+     *
+     * @param string $idnumber The competency.
+     * @return void
+     */
+    private function rule(string $idnumber): void {
+        $record = competency::get_record(['id' => $this->id($idnumber)]);
+        $record->set('ruletype', self::RULE);
+        $record->set('ruleoutcome', competency::OUTCOME_COMPLETE);
+        $record->update();
+        $this->assertSame(self::RULE, $this->stored($idnumber)->get('ruletype'));
+    }
+
+    /**
+     * A competency as it is stored now.
+     *
+     * @param string $idnumber The competency.
+     * @return competency
+     */
+    private function stored(string $idnumber): competency {
+        return competency::get_record(['idnumber' => $idnumber], MUST_EXIST);
+    }
+
+    /**
+     * Ask core's web service for the form, or send it.
+     *
+     * @param array $data What is sent.
+     * @return array The answer.
+     */
+    private function call(array $data): array {
+        $_POST['sesskey'] = sesskey();
+        return \core_form\external\dynamic_form::execute(competency_dynamic_form::class, http_build_query($data, '', '&'));
+    }
+
+    /**
+     * What a form would send as it stands: the hidden fields it was drawn with, and its parent.
+     *
+     * @param string $html The form.
+     * @param array $typed What the person changed.
+     * @return array
+     */
+    private function post(string $html, array $typed): array {
+        $document = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($document);
+        $sent = [];
+        foreach (['id', 'competencyframeworkid', 'drawnparentid', 'drawnrules', 'shortname', 'idnumber'] as $name) {
+            $sent[$name] = $xpath->evaluate("string(//input[@name='{$name}']/@value)");
+        }
+        $sent['parentid'] = $xpath->evaluate("string(//select[@name='parentid']/option[@selected]/@value)");
+        $sent['description'] = ['text' => '', 'format' => FORMAT_HTML];
+        return competency_dynamic_form::mock_generate_submit_keys($typed + $sent);
+    }
+
+    /**
+     * The form of a competency, or of a new one, as it is drawn now.
+     *
+     * @param string $idnumber The competency, '' for a new one.
+     * @param string $parent The parent it is opened with.
+     * @return string HTML
+     */
+    private function draw(string $idnumber, string $parent): string {
+        $answer = $this->call([
+            'id' => $this->id($idnumber),
+            'competencyframeworkid' => (int) $this->tree['A']->get('competencyframeworkid'),
+            'parentid' => $this->id($parent),
+        ]);
+        $this->assertFalse($answer['submitted']);
+        return $answer['html'];
+    }
+
+    /**
+     * A name corrected in a form left open over another manager's move leaves the move and the new parent's rule alone.
+     * The control moves the competency by choosing another parent, and core resets the rules then.
+     *
+     * Change that must make it fail: compare the chosen parent with the stored one alone, as before.
+     *
+     * @return void
+     */
+    public function test_a_parent_nobody_touched_is_not_moved_back(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        $this->rule('B');
+        $this->rule('A');
+
+        $answer = $this->call($this->post($form, ['shortname' => 'Corrected']));
+        $this->assertTrue($answer['submitted']);
+        $this->assertSame('Corrected', $this->stored('X')->get('shortname'));
+        $this->assertSame($this->id('B'), (int) $this->stored('X')->get('parentid'));
+        $this->assertSame(self::RULE, $this->stored('B')->get('ruletype'));
+        $this->assertSame(self::RULE, $this->stored('A')->get('ruletype'));
+
+        $answer = $this->call($this->post($this->draw('X', 'B'), ['parentid' => $this->id('A')]));
+        $this->assertTrue($answer['submitted']);
+        $this->assertSame($this->id('A'), (int) $this->stored('X')->get('parentid'));
+        $this->assertNull($this->stored('B')->get('ruletype'));
+    }
+
+    /**
+     * A parent chosen in a form left open over another manager's move is refused once, on its field and naming where the
+     * competency is; the form drawn again, sent as it is, moves it.
+     *
+     * @return void
+     */
+    public function test_a_parent_chosen_over_a_move_is_asked_again(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+
+        $answer = $this->call($this->post($form, ['parentid' => $this->id('C')]));
+        $this->assertFalse($answer['submitted']);
+        $this->assertStringContainsString(
+            get_string('competency_parent_moved', 'local_dimensions', 'B &#38; co'),
+            str_replace('&amp;', '&#38;', $answer['html'])
+        );
+        $this->assertSame($this->id('B'), (int) $this->stored('X')->get('parentid'));
+
+        $again = $this->post($answer['html'], []);
+        $this->assertSame((string) $this->id('C'), $again['parentid']);
+        $this->assertSame((string) $this->id('B'), $again['drawnparentid']);
+        $this->assertTrue($this->call($again)['submitted']);
+        $this->assertSame($this->id('C'), (int) $this->stored('X')->get('parentid'));
+    }
+
+    /**
+     * A rule set on the parent after the form was drawn is not erased by a new competency without a word: refused once,
+     * the parent named, then saved. One that was there when the form was drawn (the control) was on it already.
+     *
+     * @return void
+     */
+    public function test_a_rule_set_since_is_said_before_it_is_erased(): void {
+        $this->tree();
+        $new = ['shortname' => 'New', 'idnumber' => 'NEW'];
+        $form = $this->draw('', 'A');
+        $this->rule('A');
+
+        $answer = $this->call($this->post($form, $new));
+        $this->assertFalse($answer['submitted']);
+        $this->assertStringContainsString('got a completion rule', $answer['html']);
+        $this->assertFalse(competency::record_exists_select('idnumber = :idnumber', ['idnumber' => 'NEW']));
+        $this->assertSame(self::RULE, $this->stored('A')->get('ruletype'));
+        $this->assertTrue($this->call($this->post($answer['html'], []))['submitted']);
+        $this->assertSame($this->id('A'), (int) $this->stored('NEW')->get('parentid'));
+        $this->assertNull($this->stored('A')->get('ruletype'));
+
+        $this->rule('A');
+        $known = $this->draw('', 'A');
+        $this->assertTrue($this->call($this->post($known, ['shortname' => 'Other', 'idnumber' => 'OTHER']))['submitted']);
+    }
+
+    /**
+     * A parent the form no longer offers, one deleted while it was open or of another framework, is no choice of the top
+     * level: the competency stays where it is, and nothing of the other framework is named. The control chooses the top.
+     *
+     * @return void
+     */
+    public function test_a_parent_not_offered_moves_nothing(): void {
+        $this->tree();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $foreign = $ccg->create_competency([
+            'competencyframeworkid' => (int) $ccg->create_framework()->get('id'),
+            'shortname' => 'Elsewhere',
+            'ruletype' => self::RULE,
+            'ruleoutcome' => competency::OUTCOME_COMPLETE,
+        ]);
+        $deleted = $this->draw('X', 'A');
+        $gone = $this->id('C');
+        api::delete_competency($gone);
+        foreach ([$gone, (int) $foreign->get('id')] as $parentid) {
+            $answer = $this->call($this->post($deleted, ['parentid' => $parentid]));
+            $this->assertStringNotContainsString('Elsewhere', json_encode($answer, JSON_THROW_ON_ERROR));
+            $this->assertSame($this->id('A'), (int) $this->stored('X')->get('parentid'));
+        }
+        $this->assertSame(self::RULE, competency::get_record(['id' => $foreign->get('id')])->get('ruletype'));
+
+        $this->assertTrue($this->call($this->post($this->draw('X', 'A'), ['parentid' => 0]))['submitted']);
+        $this->assertSame(0, (int) $this->stored('X')->get('parentid'));
+    }
+
+    /**
+     * A move is refused once for a rule set since on the parent it leaves, as on the one it joins.
+     *
+     * @return void
+     */
+    public function test_a_move_says_the_rule_of_the_parent_it_leaves(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        $this->rule('A');
+
+        $answer = $this->call($this->post($form, ['parentid' => $this->id('C')]));
+        $this->assertFalse($answer['submitted']);
+        $this->assertStringContainsString('got a completion rule', $answer['html']);
+        $this->assertSame($this->id('A'), (int) $this->stored('X')->get('parentid'));
+        $this->assertTrue($this->call($this->post($answer['html'], []))['submitted']);
+        $this->assertSame($this->id('C'), (int) $this->stored('X')->get('parentid'));
+    }
+}

@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {carryOf, hold, take} from '../../src/hubv2/carry';
+import {carryOf, focusIsFree, hold, take} from '../../src/hubv2/carry';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -66,6 +66,11 @@ describe('the carry', () => {
         expect(carryOf(7, opened(), 999).selected).toBeNull();
     });
 
+    it('keeps the pane acted in, and none when neither was', () => {
+        expect(carryOf(7, opened(), null, 'map').pane).toBe('map');
+        expect(carryOf(7, opened(), null).pane).toBeNull();
+    });
+
     it('is taken back by a mount of the same framework, once', () => {
         hold(carryOf(7, opened(), null));
         expect(take(7)).not.toBeNull();
@@ -77,5 +82,19 @@ describe('the carry', () => {
         expect(take(8)).toBeNull();
         // Control: what was held is gone, not kept for a later mount of the first framework.
         expect(take(7)).toBeNull();
+    });
+});
+
+describe('the focus after a reload', () => {
+    it('is free on the page\'s body and on what is around the workspace, and nobody else\'s to take', () => {
+        document.body.innerHTML = '<div id="pane" tabindex="-1"><div id="workspace"><a id="in"></a></div><a id="beside"></a></div>';
+        const at = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+        const workspace = at('workspace');
+        expect(focusIsFree(null, workspace)).toBe(true);
+        expect(focusIsFree(document.body, workspace)).toBe(true);
+        expect(focusIsFree(at('pane'), workspace)).toBe(true);
+        expect(focusIsFree(at('beside'), workspace)).toBe(false);
+        expect(focusIsFree(at('in'), workspace)).toBe(false);
+        expect(focusIsFree(at('pane'), null)).toBe(false);
     });
 });

@@ -10,10 +10,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+const PATIENCE = 8e3;
 const NEXT = {
   loading: { drawn: "ready" },
   ready: { submit: "saving", nosubmit: "redrawing" },
-  saving: { refused: "ready", failed: "ready" },
+  saving: { refused: "ready", failed: "ready", waited: "unanswered" },
+  unanswered: { refused: "ready", failed: "ready" },
   redrawing: { drawn: "ready", failed: "ready" }
 };
 const nextPhase = /* @__PURE__ */ __name((phase, happening) => NEXT[phase][happening] ?? phase, "nextPhase");
@@ -22,9 +24,13 @@ const closing = /* @__PURE__ */ __name((phase, asking, changed) => {
   if (phase === "saving" || asking) {
     return "stay";
   }
+  if (phase === "unanswered") {
+    return "askunanswered";
+  }
   return changed ? "ask" : "close";
 }, "closing");
 export {
+  PATIENCE,
   closing,
   nextPhase,
   takes

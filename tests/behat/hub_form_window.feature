@@ -202,6 +202,64 @@ Feature: Edit a competency in the workspace's window
       | customfield_reviewdate[hour]    | 10    |
       | customfield_reviewdate[minute]  | 30    |
 
+  Scenario: A day picked in the calendar is something to lose, though the calendar reports no change
+    Given I press the alt enter key
+    And I expand all fieldsets
+    And I set the following fields in the "Edit competency" "dialogue" to these values:
+      | customfield_reviewdate[enabled] | 1     |
+      | customfield_reviewdate[day]     | 15    |
+      | customfield_reviewdate[month]   | March |
+      | customfield_reviewdate[year]    | 2027  |
+    And I click on "Save changes" "button" in the "Edit competency" "dialogue"
+    And "Edit competency" "dialogue" should not exist
+    And I press the alt enter key
+    And I expand all fieldsets
+    When I click on "Date picker" "button" in the "Edit competency" "dialogue"
+    And I click on "//*[@id='dateselector-calendar-panel']//td[contains(concat(' ', @class, ' '), ' yui3-calendar-day ')][normalize-space(.)='20']" "xpath_element"
+    And the field "customfield_reviewdate[day]" in the "Edit competency" "dialogue" matches value "20"
+    And I click on "Cancel" "button" in the "Edit competency" "dialogue"
+    Then I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
+
+  Scenario: A dialogue of Moodle's that keeps the focus to itself as it closes gives it back to the button that opened it
+    Given a competency scale "Behat scale" with values "Bad,Good" exists
+    And I press the alt enter key
+    And I set the field "Scale" in the "Edit competency" "dialogue" to "Behat scale"
+    When I click on "Configure scales" "button" in the "Edit competency" "dialogue"
+    And I should see "Scale value" in the "Behat scale" "dialogue"
+    And I click on "Cancel" "button" in the "Behat scale" "dialogue"
+    Then the focused element is "Configure scales" "button" in the "Edit competency" "dialogue"
+    # The window's keys work again.
+    And I press the escape key
+    And I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
+
+  Scenario: The window keeps the focus and the page behind it still, and says what became of a save
+    Given I press the alt enter key
+    # From the title backwards: to the last button, and not out of the window.
+    When I press the shift tab key
+    Then the focused element is "Save changes" "button" in the "Edit competency" "dialogue"
+    And "body.local-dimensions-hubv2-held" "css_element" should exist
+    And I set the field "Short name" in the "Edit competency" "dialogue" to "Twin B renamed"
+    And I click on "Save changes" "button" in the "Edit competency" "dialogue"
+    And "Edit competency" "dialogue" should not exist
+    And "body.local-dimensions-hubv2-held" "css_element" should not exist
+    And I should see "Changes saved" in the ".local-dimensions-hubv2-layout > [aria-live='polite']" "css_element"
+
+  Scenario: A new competency saved under another parent than the one it was asked for is shown there
+    Given I press the up key
+    And I press the right key
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I hover over the "//li[@role='treeitem'][.//span[.='Twin C']]" "xpath_element" in the ".local-dimensions-hubv2-tree" "css_element"
+    When I click on "Add child" "button" in the "//li[@role='treeitem'][.//span[.='Twin C']]" "xpath_element"
+    And I set the following fields in the "Add competency" "dialogue" to these values:
+      | parentid   | Domain A |
+      | Short name | Leaf A2  |
+      | ID number  | LA2      |
+    And I click on "Save changes" "button" in the "Add competency" "dialogue"
+    Then "Add competency" "dialogue" should not exist
+    And "//li[@role='treeitem'][.//span[.='Leaf A1']]/following-sibling::li[1][@aria-level='3'][.//span[.='Leaf A2']]" "xpath_element" should exist
+    And I should see "Leaf A2" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I should see "\"Leaf A2\" added." in the ".local-dimensions-hubv2-layout > [aria-live='polite']" "css_element"
+
   Scenario: The window and Moodle's own dialogue, given the same input, leave the same data, custom fields and files
     # Two paragraphs: the editor puts a line end between them, which the two could send differently. The time of the
     # date is given too: left alone, it is the minute each form was opened in.

@@ -6,27 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Changed: the hub's competency form opens in a window of its own
+### Changed: the hub's competency and structure forms open in a window of its own, and the contrast panel is redrawn
 
 Version `2026100565`.
 
-- *Tree*, *Map* and *Both* views: *Edit* and *Add competency* open a window of the workspace around Moodle's own form,
-  in place of Moodle's dialogue. The fields are the same, those your site added included: Moodle still draws, checks and
-  saves the form.
+- *Tree*, *Map* and *Both* views: *Edit*, *Add competency* and *Edit structure* open a window of the workspace around
+  Moodle's own form, in place of Moodle's dialogue. The fields are the same, those your site added included: Moodle still
+  draws, checks and saves the form.
+- *Configure scale* on a structure opens its form at the scale, with the focus on it, in place of opening the scale's own
+  dialogue over the form; its button is the next one.
 - **Closing asks before it loses something.** Escape, the cross and *Cancel* ask first when a field, the text editor, a
   file or the scale's configuration was changed; an untouched form closes at once, and nothing is asked after a save. A
   press outside the window closes nothing. Moodle's dialogue closed without a word.
 - *Save changes* and *Cancel* stay in view while the form scrolls, and stay in place while it loads.
 - When the server refuses a value, the focus goes to the field with the error. What was typed stays, and closing still
-  asks about it. If the connection drops during a save, the window says so and keeps the form.
+  asks about it. If the connection drops during a save, the window says so and keeps the form. If no answer comes for
+  eight seconds, it says that too, and can be closed after a question.
+- While a save is out, leaving the page still asks: an expired session used to go to the login page with everything typed.
+- The window says, for a screen reader, that the form is loading, ready and being saved; the workspace says that it was.
 - The text editor's windows, the file picker, the calendar and the help open over the window and give the focus back to
-  it; closing the window gives the focus back to the row or the card it was opened from.
+  it; closing the window gives the focus back to the row or the card it was opened from, after a structure is saved and
+  the tab reloaded too.
+- **Contrast panel**, in the competency's and the learning plan template's forms, in every view: the ratio with two
+  decimals, rounded down; AAA is no longer drawn as a failure while AA passes; the field says when its text is no colour,
+  and the panel keeps the last pair; a button beside each colour clears it. *Apply* now counts as a change of the form.
+  The labels of the colour, tag and label fields stand above them: beside the panel they broke inside their words.
+- Fixed: a competency form left open while another manager moved the competency put it back under its old parent, which
+  also erased both parents' completion rules. The parent now changes only when you change it, and a change over such a
+  move, or one that would erase a rule set meanwhile, is asked about once.
+- Fixed: a parent chosen in that form and deleted before the save moved the competency to the top level without a word.
+- Fixed: a new competency saved under another parent than the one it was asked for is shown there, and that parent no
+  longer shows the rule that was erased.
+- Fixed: changing the scale in a competency's form, after a structure's had been opened, could empty its configuration.
 - Fixed, in every view: a competency's ID number that is already in use was refused with `[[idnumberexists]]` in place of
   a sentence.
 
-The classic view, the *Learning plans* tab and the framework's form keep Moodle's dialogue. No database changes. New
-strings: `hubv2_form_discard`, `hubv2_form_loading`, `hubv2_form_unsaved` and `hubv2_form_unsaved_title`. New gates in
-`mutations/hub_form_window.conf`.
+The classic view, the *Learning plans* tab and the *Structures* menu (new structure, import) keep Moodle's dialogue. No
+database changes. New strings: `hubv2_form_*`, `competency_parent_moved`, `competency_parent_ruled`,
+`contrast_apply_bg`, `contrast_apply_text`, `contrast_clear_*`, `contrast_missing` and `contrast_pick_*`;
+`contrast_min` takes the ratio. Removed: `colourpicker`, `contrast_belowaa`, `contrast_invalidhex`,
+`contrast_smalltextnote`, the template `contrast_panel` and the AMD modules `central/contrast` and
+`central/colour_swatch`, now React (`js/esm/src/hubv2/ColourFields.tsx`). New gates in `mutations/hub_form_window.conf`.
 
 ### Changed: in the hub, the item itself acts
 
