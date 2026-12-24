@@ -17,8 +17,7 @@
  * The one way the hub asks before a change: core's two dialogues, answered whatever happens to them, and the rule that
  * one press asks once when the server is asked first.
  *
- * Between the press and the dialogue a call is out and the button is still within reach. The workspace reaches the
- * dialogues through js/esm/src/hubv2/amd.ts and has the same rule in Hub.tsx (askOnce()): keep the two in step.
+ * Between the press and the dialogue a call is out and the button is still within reach.
  *
  * @module     local_dimensions/central/question
  * @copyright  2026 Anderson Blaine

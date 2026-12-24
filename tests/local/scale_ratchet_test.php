@@ -516,7 +516,7 @@ final class scale_ratchet_test extends basic_testcase {
         }
         $root = dirname(__DIR__, 2);
         $read = 0;
-        foreach (['templates' => 'mustache', 'amd/src' => 'js', 'js/esm/src' => 'tsx'] as $directory => $extension) {
+        foreach (['templates' => 'mustache', 'amd/src' => 'js'] as $directory => $extension) {
             $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$root}/{$directory}"));
             foreach ($files as $file) {
                 if ($file->isFile() && $file->getExtension() === $extension) {

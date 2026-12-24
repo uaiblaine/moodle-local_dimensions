@@ -19,8 +19,7 @@
  * core_competency\api::create_competency() resets the rule of the parent, and set_parent_competency() those of
  * the old parent and of the new one, whatever they were, and nothing brings a rule back. The two confirmations
  * read the parents again when asked, since another manager may have set a rule meanwhile, and ask nothing when
- * there is none. The classic list and the workspace (js/esm/src/hubv2/Hub.tsx) add through confirmAdd(); the
- * workspace's own move confirmation says the same sentences from js/esm/src/hubv2/move.ts: keep the two in step.
+ * there is none.
  *
  * @module     local_dimensions/central/rule_reset
  * @copyright  2026 Anderson Blaine

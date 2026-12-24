@@ -438,7 +438,6 @@ final class filter_line_source_test extends \basic_testcase {
         $files = array_merge(
             glob($root . '/amd/src/*.js'),
             glob($root . '/amd/src/central/*.js'),
-            glob($root . '/js/esm/src/hubv2/*.tsx'),
             glob($root . '/templates/*.mustache'),
             glob($root . '/templates/central/*.mustache')
         );
@@ -460,7 +459,7 @@ final class filter_line_source_test extends \basic_testcase {
         }
         $this->assertSame([], $alone, 'Comboboxes theme_boost would drive');
         $this->assertSame([], $paired, 'Comboboxes axe reports');
-        $this->assertSame(['filter_line.js', 'Palette.tsx'], $spaced, 'Control: the comboboxes the scan sees');
+        $this->assertSame(['filter_line.js'], $spaced, 'Control: the combobox the scan sees');
     }
 
     /**
