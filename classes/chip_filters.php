@@ -258,7 +258,7 @@ class chip_filters {
         if ($value === '') {
             return '';
         }
-        return format_string($value, true, ['context' => \core\context\system::instance(), 'escape' => false]);
+        return local\plaintext::format($value, \core\context\system::instance());
     }
 
     /**
@@ -347,11 +347,7 @@ class chip_filters {
         foreach ($rows as $row) {
             if (!empty($row->name)) {
                 // Plain: chip_filters.mustache prints the label through a double stash.
-                $labels[$row->shortname] = format_string(
-                    $row->name,
-                    true,
-                    ['context' => \core\context\system::instance(), 'escape' => false]
-                );
+                $labels[$row->shortname] = local\plaintext::format($row->name, \core\context\system::instance());
             }
         }
         return $labels;

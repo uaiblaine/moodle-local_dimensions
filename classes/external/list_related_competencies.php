@@ -32,6 +32,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: list the related competencies of a competency.
@@ -85,7 +86,7 @@ class list_related_competencies extends external_api {
             $crumbs = $breadcrumbs[$id] ?? ['path' => '', 'pathids' => []];
             $items[] = [
                 'id' => $id,
-                'shortname' => format_string($rel->get('shortname'), true, ['context' => $context, 'escape' => false]),
+                'shortname' => plaintext::format($rel->get('shortname'), $context),
                 'idnumber' => (string) $rel->get('idnumber'),
                 'path' => $crumbs['path'],
                 'pathids' => $crumbs['pathids'],

@@ -49,6 +49,7 @@ use local_dimensions\local\card_settings;
 use local_dimensions\local\course_card;
 use local_dimensions\local\enrolment_provider;
 use local_dimensions\local\enrolment_state;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\plan_access;
 
 /**
@@ -199,12 +200,12 @@ class get_competency_courses extends external_api {
                 $lockdate = (int) get_course($course->id)->startdate;
             }
 
-            /* Names travel plain (tags stripped, nothing escaped): accordion.js escapes each one
+            /* Names travel in the plain spelling ({@see plaintext}): accordion.js escapes each one
                once where it writes it into the page. */
             $row = [
                 'id' => (int) $course->id,
-                'fullname' => format_string($course->fullname, true, ['context' => $coursecontext, 'escape' => false]),
-                'shortname' => format_string($course->shortname, true, ['context' => $coursecontext, 'escape' => false]),
+                'fullname' => plaintext::format($course->fullname, $coursecontext),
+                'shortname' => plaintext::format($course->shortname, $coursecontext),
                 'courseimage' => $courseimage,
                 'progress' => $progress,
                 // A course with no completion tracking draws no progress row, never "0 %" (contract, section 3).
@@ -393,7 +394,7 @@ class get_competency_courses extends external_api {
 
                 $rows[] = [
                     'cmid' => (int) $cm->id,
-                    'name' => $cm->get_formatted_name(['escape' => false]),
+                    'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
                     'modtype' => (string) $cm->modfullname,
                     'iconurl' => $cm->get_icon_url()->out(false),
                     // Cast: a module that answers the feature with false rather than null yields a bool.

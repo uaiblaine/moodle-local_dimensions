@@ -32,6 +32,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use moodle_url;
 
 /**
@@ -184,11 +185,10 @@ class get_competency_links extends external_api {
             $coursecontext = context_course::instance($courseid);
             $hascompletion = !empty($record->enablecompletion) && !empty($criteriacounts[$courseid]);
             // Plain spelling: the links modal writes the names through textContent.
-            $plain = ['context' => $coursecontext, 'escape' => false];
             $item = [
                 'courseid' => $courseid,
-                'fullname' => format_string($record->fullname, true, $plain),
-                'shortname' => format_string($record->shortname, true, $plain),
+                'fullname' => plaintext::format($record->fullname, $coursecontext),
+                'shortname' => plaintext::format($record->shortname, $coursecontext),
                 'visible' => (int) $record->visible,
                 'ruleoutcome' => (int) $record->ruleoutcome,
                 'modulecount' => (int) ($modulecounts[$courseid] ?? 0),

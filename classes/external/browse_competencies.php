@@ -31,6 +31,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: framework-scoped competency browse (lazy children) and search, paginated.
@@ -142,7 +143,7 @@ class browse_competencies extends external_api {
             foreach ($records as $record) {
                 $items[] = [
                     'id' => (int) $record->id,
-                    'shortname' => format_string($record->shortname, true, ['context' => $context, 'escape' => false]),
+                    'shortname' => plaintext::format($record->shortname, $context),
                     'idnumber' => (string) $record->idnumber,
                     'haschildren' => !empty($haschildren[(int) $record->id]),
                     'path' => $breadcrumbs[(int) $record->id]['path'] ?? '',
