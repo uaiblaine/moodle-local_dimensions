@@ -193,7 +193,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'A bare string that is no timeout or 5xx status text is counted as a lost connection.'
         );
         $texts = $this->between($source, 'const TRANSPORT_STATUS_TEXTS = [', '];');
-        foreach (['timeout', 'Request Timeout', 'Bad Gateway', 'Service Unavailable', 'Gateway Timeout', 'Gateway Time-out'] as $text) {
+        $lost = ['timeout', 'Request Timeout', 'Bad Gateway', 'Service Unavailable', 'Gateway Timeout', 'Gateway Time-out'];
+        foreach ($lost as $text) {
             $this->assertStringContainsString("'{$text}'", $texts, "The status text '{$text}' is not a connectivity failure.");
         }
         foreach (['Bad Request', 'Forbidden', 'Not Found'] as $text) {
@@ -441,7 +442,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     public function test_a_structures_deletion_is_asked_on_the_press(): void {
         $source = $this->source('frameworks');
-        $confirm = $this->between($source, 'export const confirmDelete = oneAtATime(async(', "\n});");
+        $confirm = $this->between($source, 'const confirmDelete = oneAtATime(async(', "\n});");
 
         $this->assert_in_order($confirm, [
             "methodname: 'local_dimensions_framework_delete_check'",
@@ -462,15 +463,13 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "getString('central_frameworks_delete_confirm_one', 'local_dimensions', name)",
             "getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count})",
         ]);
-        // Neither page that lists the structure hands over the number it was drawn with.
+        // The page that lists the structure does not hand over the number it was drawn with.
         $root = dirname(__DIR__, 2);
         $this->assertStringNotContainsString('dataset.count', $source);
         $this->assertStringNotContainsString(
             'data-count',
             (string) file_get_contents($root . '/templates/central/frameworks_row.mustache')
         );
-        $hub = $this->code((string) file_get_contents($root . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assertStringNotContainsString('count', $this->between($hub, 'frameworks.confirmDelete({', '});'));
     }
 
     /**
@@ -525,14 +524,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'on(ModalEvents.hidden, () => resolve(null));',
             'await remove(',
         ]);
-
-        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assert_in_order($this->between($hub, 'const remove = (node: StructureNode): void => {', "\n    };"), [
-            'askOnce(async() => {',
-            'deleteCheck(node.id)',
-            '.askDelete(',
-            '}).catch(notifyError);',
-        ]);
     }
 
     /**
@@ -544,11 +535,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_no_question_goes_through_cores_promises(): void {
         $root = dirname(__DIR__, 2);
         $files = [];
-        foreach (['/amd/src', '/js/esm/src'] as $folder) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . $folder)) as $file) {
-                if (in_array($file->getExtension(), ['js', 'ts', 'tsx'], true)) {
-                    $files[] = $file->getPathname();
-                }
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/amd/src')) as $file) {
+            if ($file->getExtension() === 'js') {
+                $files[] = $file->getPathname();
             }
         }
         $cores = [];
@@ -563,10 +552,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
             }
         }
         $this->assertSame(['question.js'], $cores);
-        // Control: the scan reads both folders, and every module that asks.
+        // Control: the scan reads every module that asks.
         sort($own);
         $this->assertSame([
-            'Hub.tsx', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
+            'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
             'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js', 'rule_reset.js',
             'structure.js',
         ], $own);
@@ -657,7 +646,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * go once it is answered: the next one, while the first is being saved, is another move and is not dropped.
      *
      * Changes that must make it fail: an addition or a move that does not go through the wrapper; the form not waited
-     * for; the workspace's flag not tested, or kept after a failure.
+     * for.
      *
      * @return void
      */
@@ -669,35 +658,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         ]);
         $rules = $this->source('rule_reset');
         $this->assertStringContainsString('export const confirmMove = oneAtATime(async(', $rules);
-
-        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assertMatchesRegularExpression(
-            '/if \(asking\.current\) \{\s*return false;\s*\}\s*const run = \{\};\s*asking\.current = run;\s*'
-                . 'try \{\s*return await ask\(\);\s*\} finally \{\s*if \(asking\.current === run\) \{\s*asking\.current = null;/',
-            $hub
-        );
-        $this->assertMatchesRegularExpression(
-            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*removing\.current = null;\s*\}\s*\};\s*'
-                . "window\.addEventListener\('pageshow', onShow\);/",
-            $hub
-        );
-        $form = $this->between($hub, 'const openForm = (', "\n    };");
-        $this->assert_in_order($form, [
-            'askOnce(async() => {',
-            'await mayAddUnder(',
-            'await form.show();',
-            '}).catch(notifyError);',
-        ]);
-        $create = $this->between($hub, 'const startCreate = (', "\n    };");
-        $this->assert_in_order($create, ['askOnce(async() => {', 'await mayAddUnder(', '}).catch(notifyError);']);
-        $this->assert_in_order($this->between($hub, 'const moveUnder = (', "\n    };"), [
-            'if (confirm && !await askOnce(() => askMove(source, target))) {',
-            'return;',
-            'endMove(false);',
-            'setParent(',
-        ]);
-        $this->assertStringContainsString('freshParent(target)', $this->between($hub, 'const askMove = async(', "\n    };"));
-        $this->assertSame(2, substr_count($hub, 'freshParent(source.parentid)') + substr_count($hub, 'freshParent(target)'));
     }
 
     /**

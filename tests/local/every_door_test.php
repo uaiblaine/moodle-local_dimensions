@@ -52,11 +52,10 @@ final class every_door_test extends \basic_testcase {
     /** @var array Each page, form, tab, task and script: what it must hold, in this order, or none with the reason. */
     private const DOORS = [
         // The category entry asks for its own login and category; the site entry is the admin page.
-        'central.php' => ['require_login(null, false)', 'helper::require_central_category($entrycontext)', self::HUB,
-            '$tab->require_access()'],
+        'central.php' => ['require_login(null, false)', 'context::instance_by_id($pagecontextid)',
+            'helper::can_read_competency_context($entrycontext)', self::HUB, '$tab->require_access()'],
         'customfield.php' => ["admin_externalpage_setup('local_dimensions_customfield')"],
         'customfield_template.php' => ["admin_externalpage_setup('local_dimensions_customfield_template')"],
-        'hubv2.php' => [self::HUB, 'redirect('],
         // The one callback that answers a request of its own serves the pictures.
         'lib.php' => ['require_login()', 'picture_manager::can_view($filearea, (int) $itemid)', 'send_stored_file('],
         'settings.php' => ['if ($hassiteconfig)', "'local_dimensions_customfield'"],
@@ -107,15 +106,12 @@ final class every_door_test extends \basic_testcase {
         'get_competency_links' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
             'helper::manageable_course_constraint('],
         'get_competency_module_links' => ["require_capability('moodle/competency:coursecompetencyview', \$coursecontext)"],
-        'get_competency_panel_sections' => ['isguestuser()', 'competency_framework::can_read_context($context)'],
         'get_competency_rule_data' => [self::LEARNER, "api::read_plan(\$params['planid'])",
             'user_competency::can_read_user($userid)', 'plan_access::require_competency_in_scope('],
         'get_course_progress' => [self::LEARNER, 'plan_access::tracker_courses('],
         'get_courses_completion_status' => [self::LEARNER, 'plan_access::tracker_courses('],
         'get_enrol_queue_status' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'enrol_methods::allowed_map('],
         'get_fontawesome_icons' => [self::LEARNER],
-        'get_framework_insights' => ['isguestuser()', 'unlisted_categories::filter_by_context([$framework])',
-            'competency_framework::can_read_context($context)'],
         'get_plan_journey' => ['isguestuser()', self::LEARNER, 'plan_journey::page('], // Which reads through plan_access.
         'get_structure_node' => ['competency_framework::can_read_context($framework->get_context())'],
         'list_enrol_competencies' => [self::TEMPLATES],
@@ -129,12 +125,10 @@ final class every_door_test extends \basic_testcase {
         'remove_template_cohort' => [self::TEMPLATES, 'api::delete_template_cohort('],
         'search_assignable_users' => [self::TEMPLATES, 'api::filter_users_with_capability_on_user_context_sql('],
         'search_categories' => ['helper::central_category_search('], // Which keeps the categories the caller may read.
-        'search_competencies' => ['unlisted_categories::filter_by_context(', 'competency_framework::can_read_context('],
+        'search_competencies' => ['competency_framework::can_read_context('],
         'search_linkable_courses' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
             'helper::manageable_course_constraint('],
         'search_structure' => ['competency_framework::can_read_context($framework->get_context())'],
-        'set_competencies_appearance' => ['isguestuser()', self::STRUCTURES, 'self::require_members($frameworkid, $ids)',
-            'self::require_writable(', '$writer->save('],
         'set_enrol_instance_status' => [self::TEMPLATES, 'require_capability($cap, $coursecontext)', 'enrol_methods::may_enter(',
             '$plugin->update_status('],
         'sync_template_cohort' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'sync_task::queue('],
