@@ -268,6 +268,154 @@ final class template_import_analyser_test extends \advanced_testcase {
     }
 
     /**
+     * The later of two rows that name one template is refused, and says which row it repeats: one ID number, one
+     * existing template, or one name when a row has no ID number to tell the two apart.
+     *
+     * Two new templates of one name with an ID number each are two templates (the control), as an export writes them.
+     *
+     * @return void
+     */
+    public function test_a_later_row_of_the_same_template_is_refused(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Stored', 'description' => '']);
+        $this->set_template_idnumber((int) $stored->get('id'), 'TPL-E');
+        $rows = [
+            ['template_idnumber' => 'TPL-N', 'shortname' => 'New first'],
+            ['template_idnumber' => 'TPL-N', 'shortname' => 'New second'],
+            ['template_idnumber' => 'TPL-E', 'shortname' => 'By its ID number'],
+            ['shortname' => 'Stored'],
+            ['shortname' => 'By name'],
+            ['shortname' => 'By name'],
+            ['template_idnumber' => 'TPL-1', 'shortname' => 'Twin'],
+            ['template_idnumber' => 'TPL-2', 'shortname' => 'Twin'],
+        ];
+        $csv = $this->csv(array_map(fn(array $row): array => ['rowtype' => 'template'] + $row, $rows));
+
+        $items = array_values($this->analyse($csv, \context_system::instance(), true)->get_items());
+
+        foreach ([0 => 1, 2 => 3, 4 => 5] as $earlier => $later) {
+            $this->assertTrue($items[$earlier]['selectable'], $this->describe($items[$earlier]));
+            $this->assertFalse($items[$later]['selectable'], $this->describe($items[$later]));
+            $this->assertSame(template_import_verdict::VERDICT_BLOCKED, $items[$later]['verdict']);
+            $this->assertSame(
+                get_string('central_plans_import_detail_row', 'local_dimensions', $items[$earlier]['rownumber']),
+                $items[$later]['detail']
+            );
+        }
+        $this->assertTrue($items[6]['selectable']);
+        $this->assertTrue($items[7]['selectable'], $this->describe($items[7]));
+    }
+
+    /**
+     * A row whose name is taken by a template that another row updates may only create its own.
+     *
+     * @return void
+     */
+    public function test_a_template_another_row_updates_is_not_offered(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Taken', 'description' => '']);
+        $this->set_template_idnumber((int) $stored->get('id'), 'TPL-A');
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-B', 'shortname' => 'Taken'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-A', 'shortname' => 'Renamed'],
+        ]);
+
+        $items = array_values($this->analyse($csv, \context_system::instance(), true)->get_items());
+
+        $this->assertSame([template_import_verdict::REMEDY_CREATEHERE], array_column($items[0]['remedies'], 'remedy'));
+        $this->assertSame([], $items[0]['diff']);
+        $this->assertSame('', template_import_preview::export_row($items[0])['ifupdated']);
+        $this->assertSame(template_import_verdict::VERDICT_UPDATE, $items[1]['verdict']);
+    }
+
+    /**
+     * Every decision a row waits for is in its row: the long name, the ID number used elsewhere and the past date.
+     *
+     * @return void
+     */
+    public function test_every_decision_of_a_row_is_shown(): void {
+        global $PAGE;
+        $site = $this->prepare_site();
+        $category = \context_coursecat::instance((int) $this->getDataGenerator()->create_category()->id);
+        $elsewhere = $site['generator']->create_template(['shortname' => 'Elsewhere', 'contextid' => $category->id]);
+        $this->set_template_idnumber((int) $elsewhere->get('id'), 'TPL-X');
+        $csv = $this->csv([[
+            'rowtype' => 'template', 'template_idnumber' => 'TPL-X', 'duedate' => '2020-01-31',
+            'shortname' => str_repeat('x', template_import_analyser::SHORTNAME_MAXLENGTH + 1),
+        ]]);
+
+        $item = $this->first_item($this->analyse($csv, \context_system::instance(), false));
+
+        $this->assertSame(
+            [
+                template_import_verdict::REMEDY_TRUNCATE,
+                template_import_verdict::REMEDY_CREATEHERE,
+                template_import_verdict::REMEDY_CLEARDUEDATE,
+                template_import_verdict::REMEDY_SHIFTDUEDATE,
+            ],
+            array_column($item['remedies'], 'remedy')
+        );
+        $html = $PAGE->get_renderer('core')->render_from_template(
+            'local_dimensions/central/plans_import_row',
+            template_import_preview::export_row($item)
+        );
+        foreach (['shortnametoolong', 'contextmismatch', 'duedatepast'] as $reason) {
+            $this->assertStringContainsString(s(template_import_verdict::reason_label($reason)), $html, $reason);
+        }
+        // One group of radios per decision, or a choice in one would undo the choice in another.
+        preg_match_all('/<input type="radio"[^>]* name="([^"]+)"/', $html, $names);
+        $this->assertSame([1, 1, 2], array_values(array_count_values($names[1])));
+    }
+
+    /**
+     * A past date the same-named template already has is kept by default: only a template created beside it needs
+     * another one.
+     *
+     * @return void
+     */
+    public function test_a_past_date_the_template_has_is_kept(): void {
+        global $DB;
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Taken', 'description' => '']);
+        $past = template_csv_serializer::parse_duedate('2020-01-31');
+        $DB->set_field('competency_template', 'duedate', $past, ['id' => $stored->get('id')]);
+        $selected = function (string $duedate): array {
+            $item = $this->first_item($this->analyse($this->csv([
+                ['rowtype' => 'template', 'template_idnumber' => 'TPL-K', 'shortname' => 'Taken', 'duedate' => $duedate],
+            ]), \context_system::instance(), false));
+            return array_column(array_filter($item['remedies'], fn(array $remedy): bool => $remedy['selected']), 'remedy');
+        };
+
+        $adopt = template_import_verdict::REMEDY_ADOPT;
+        $this->assertSame([$adopt, template_import_verdict::REMEDY_KEEPDUEDATE], $selected('2020-01-31'));
+        // Control: another past date is cleared by default.
+        $this->assertSame([$adopt, template_import_verdict::REMEDY_CLEARDUEDATE], $selected('2020-02-28'));
+    }
+
+    /**
+     * A row that failed says why, escaped once.
+     *
+     * @return void
+     */
+    public function test_a_failed_row_says_why(): void {
+        global $PAGE;
+        $this->prepare_site();
+        $item = $this->first_item($this->analyse($this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-W', 'shortname' => 'Why'],
+        ]), \context_system::instance(), false));
+
+        $html = $PAGE->get_renderer('core')->render_from_template(
+            'local_dimensions/central/plans_import_row',
+            template_import_preview::export_row($item, template_import_verdict::OUTCOME_FAILED, 'R&D "refused"')
+        );
+        $this->assertStringContainsString('R&amp;D &quot;refused&quot;', $html);
+
+        // The service hands the importer's message over.
+        $service = (string) file_get_contents(dirname(__DIR__, 2) . '/classes/external/apply_import_templates.php');
+        $this->assertStringContainsString("export_row(\$item, \$result['outcome'], \$result['message'])", $service);
+    }
+
+    /**
      * A row whose name must be shortened shows what it changes on the template its ID number matches.
      *
      * @return void

@@ -29,11 +29,13 @@
     * verdictbadge (string) · rownumber (int) · rownumberlabel (string)
     * shortname (string) · templateidnumber (string)
     * hasreason (bool) · reasonlabel (string) · hasdetail (bool) · detail (string)
+    * alsoreasons (array) {label, detail} - what else the row waits for · message (string) - why it failed, or empty
     * selectable (bool) · preselected (bool) · checkboxid (string) · selectlabel (string)
     * hasoutcome (bool) · outcomelabel (string) · outcomebadge (string) · set only on a repaint
     * hasdiff (bool) · diff (array) {field, from, to}
     * ifupdated (string) - what the differences and the reach are said to depend on, or empty
-    * hasremedies (bool) · remedies (array) {remedy, label, selected, name, id}
+    * hasremedies (bool) · remedygroups (array), one per decision, each with
+      remedies (array) {remedy, label, selected, name, id}
     * hasremaps (bool) · remaps (array) of token, value, id, label and an options list of
       value and label · the nested braces are spelled out here on purpose: a literal double
       closing brace would end this comment early, exactly as an embedded tag would
@@ -66,8 +68,13 @@
         "hasdiff": true,
         "diff": [{"field": "shortname", "from": "Induction", "to": "Induction plan"}],
         "ifupdated": "If you update the existing template:",
-        "hasremedies": false,
-        "remedies": [],
+        "alsoreasons": [{"label": "The due date is in the past.", "detail": "2020-01-31"}],
+        "message": "The database refused the row.",
+        "hasremedies": true,
+        "remedygroups": [{"remedies": [
+            {"remedy": "clearduedate", "label": "Clear the due date", "selected": true,
+             "name": "ld-tplimp-remedy-t0-duedate", "id": "ld-tplimp-remedy-t0-0"}
+        ]}],
         "hasremaps": true,
         "remaps": [
             {"token": "cf_tag1", "value": "Year 1", "id": "ld-tplimp-remap-t0-cf_tag1",
@@ -104,6 +111,12 @@
     {{#hasreason}}
     <p class="local-dimensions-tplimport-reason">{{reasonlabel}}{{#hasdetail}} {{detail}}{{/hasdetail}}</p>
     {{/hasreason}}
+    {{#alsoreasons}}
+    <p class="local-dimensions-tplimport-reason">{{label}} {{detail}}</p>
+    {{/alsoreasons}}
+    {{#message}}
+    <p class="local-dimensions-tplimport-reason" data-region="failure">{{message}}</p>
+    {{/message}}
 
     {{#hasdiff}}
     {{#ifupdated}}<span class="local-dimensions-tplimport-sublabel">{{ifupdated}}</span>{{/ifupdated}}
@@ -118,9 +131,10 @@
     {{/hasdiff}}
 
     {{#hasremedies}}
+    <span class="local-dimensions-tplimport-sublabel">{{#str}}central_plans_import_row_remedy, local_dimensions{{/str}}</span>
+    {{#remedygroups}}
     <div class="local-dimensions-tplimport-remedies" role="radiogroup"
          aria-label="{{#str}}central_plans_import_row_remedy, local_dimensions{{/str}}">
-        <span class="local-dimensions-tplimport-sublabel">{{#str}}central_plans_import_row_remedy, local_dimensions{{/str}}</span>
         {{#remedies}}
         <span class="local-dimensions-tplimport-remedy">
             <input type="radio" class="form-check-input mt-0" data-region="remedy" name="{{name}}" id="{{id}}"
@@ -129,6 +143,7 @@
         </span>
         {{/remedies}}
     </div>
+    {{/remedygroups}}
     {{/hasremedies}}
 
     {{#hasremaps}}

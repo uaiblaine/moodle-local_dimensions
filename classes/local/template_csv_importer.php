@@ -104,7 +104,7 @@ class template_csv_importer {
      * unique in the database, so two imports of one file would both see a row that matches nothing and create it twice.
      * The lock is the site's because an ID number is looked up in every context.
      *
-     * @param array $selections Each an array of itemkey, verdict, fingerprint, remedy and links.
+     * @param array $selections Each an array of itemkey, verdict, fingerprint, remedies and links.
      * @return array Each an array of itemkey, outcome, message and templateid.
      * @throws \moodle_exception central_plans_import_busy when another import is still running; nothing is written.
      */
@@ -174,41 +174,65 @@ class template_csv_importer {
             return $this->result($itemkey, template_import_verdict::OUTCOME_SKIPPED, 0);
         }
 
-        $remedy = (string) ($selection['remedy'] ?? '');
-        if (
-            $remedy !== '' && $remedy !== template_import_verdict::REMEDY_NONE
-            && !in_array($remedy, array_column($item['remedies'], 'remedy'), true)
-        ) {
-            return $this->result($itemkey, template_import_verdict::OUTCOME_CHANGED, 0);
+        $offered = array_column($item['remedies'], 'group', 'remedy');
+        $settled = [];
+        foreach ($this->remedies($selection) as $remedy) {
+            if (!isset($offered[$remedy])) {
+                return $this->result($itemkey, template_import_verdict::OUTCOME_CHANGED, 0);
+            }
+            $settled[] = $offered[$remedy];
         }
-        if (!empty($item['remedies']) && ($remedy === '' || $remedy === template_import_verdict::REMEDY_NONE)) {
-            // A row that needs a decision cannot be applied without one.
+        sort($settled);
+        $asked = array_values(array_unique(array_column($item['remedies'], 'group')));
+        sort($asked);
+        if ($settled !== $asked) {
+            // Each decision the row waits for takes one answer: none, or two, is not a decision.
             return $this->result($itemkey, template_import_verdict::OUTCOME_SKIPPED, 0);
         }
 
         /* Re-run the structure roll-up over the selection, not just the projection: unticking
            every resolvable competency of a row whose remaining competencies do not exist here
-           would otherwise write the empty template the roll-up exists to prevent. */
-        if ((int) $item['linksunresolved'] > 0 && empty($this->selected_links($item, $selection))) {
+           would otherwise write the empty template the roll-up exists to prevent. A template that
+           has one of them already is not left empty. */
+        $linked = in_array(template_import_verdict::LINK_ALREADYLINKED, array_column($item['links'], 'status'), true);
+        if ((int) $item['linksunresolved'] > 0 && !$linked && empty($this->selected_links($item, $selection, false))) {
             return $this->result($itemkey, template_import_verdict::OUTCOME_SKIPPED, 0);
         }
         return null;
     }
 
     /**
-     * The link items the selection ticked, in file order, that actually resolved.
+     * The choices a selection carries, one per decision of its row.
+     *
+     * @param array $selection The selection as the browser sent it.
+     * @return string[] REMEDY_* constants, or whatever the browser sent.
+     */
+    protected function remedies(array $selection): array {
+        return array_map('strval', array_values((array) ($selection['remedies'] ?? [])));
+    }
+
+    /**
+     * The link items to write, in file order: the ones the selection ticked that actually resolved.
+     *
+     * A competency the matched template has already offers nothing to tick. A template created beside that one has
+     * it not, so it is written there.
      *
      * @param array $item The freshly projected item.
      * @param array $selection The selection as the browser sent it.
+     * @param bool $isnew Whether a template is being created.
      * @return array Link items keyed by their item key.
      */
-    protected function selected_links(array $item, array $selection): array {
+    protected function selected_links(array $item, array $selection, bool $isnew): array {
         $ticked = [];
         foreach ((array) ($selection['links'] ?? []) as $linkkey) {
             $ticked[(string) $linkkey] = true;
         }
         $selected = [];
         foreach ($item['links'] as $linkkey => $link) {
+            if ($isnew && $link['status'] === template_import_verdict::LINK_ALREADYLINKED) {
+                $selected[$linkkey] = $link;
+                continue;
+            }
             if (!isset($ticked[$linkkey]) || empty($link['selectable']) || (int) $link['competencyid'] <= 0) {
                 continue;
             }
@@ -233,20 +257,20 @@ class template_csv_importer {
         global $DB;
 
         $itemkey = (string) $item['itemkey'];
-        $remedy = (string) ($selection['remedy'] ?? template_import_verdict::REMEDY_NONE);
+        $remedies = $this->remedies($selection);
         $row = $this->parsed['templates'][$item['rowindex']] ?? null;
         if ($row === null) {
             return $this->result($itemkey, template_import_verdict::OUTCOME_GONE, 0);
         }
 
-        $isnew = (int) $item['matchedid'] <= 0 || $remedy === template_import_verdict::REMEDY_CREATEHERE;
-        $links = $this->selected_links($item, $selection);
+        $isnew = (int) $item['matchedid'] <= 0 || in_array(template_import_verdict::REMEDY_CREATEHERE, $remedies, true);
+        $links = $this->selected_links($item, $selection, $isnew);
         $templateid = 0;
         $added = 0;
 
         $transaction = $DB->start_delegated_transaction();
         try {
-            $templateid = $this->write_core_row($item, $row, $remedy, $isnew);
+            $templateid = $this->write_core_row($item, $row, $remedies, $isnew);
             $this->write_customfields($item, $row, $templateid, $isnew, $selection);
             $added = $this->write_links($templateid, $links);
             $transaction->allow_commit();
@@ -276,13 +300,13 @@ class template_csv_importer {
      *
      * @param array $item The freshly projected item.
      * @param \stdClass $row The parsed source row.
-     * @param string $remedy The chosen remedy.
+     * @param string[] $remedies The chosen remedies.
      * @param bool $isnew Whether a template is being created.
      * @return int The template id.
      */
-    protected function write_core_row(array $item, \stdClass $row, string $remedy, bool $isnew): int {
+    protected function write_core_row(array $item, \stdClass $row, array $remedies, bool $isnew): int {
         $record = new \stdClass();
-        $record->shortname = $remedy === template_import_verdict::REMEDY_TRUNCATE
+        $record->shortname = in_array(template_import_verdict::REMEDY_TRUNCATE, $remedies, true)
             ? \core_text::substr((string) $row->shortname, 0, template_import_analyser::SHORTNAME_MAXLENGTH)
             : (string) $row->shortname;
         if ($row->description !== null) {
@@ -294,7 +318,7 @@ class template_csv_importer {
         if ($row->visible !== null && trim((string) $row->visible) !== '') {
             $record->visible = (int) (bool) (int) $row->visible;
         }
-        $duedate = $this->resolve_duedate($row, $remedy);
+        $duedate = $this->resolve_duedate($row, $remedies);
         if ($duedate !== null) {
             $record->duedate = $duedate;
         }
@@ -314,21 +338,21 @@ class template_csv_importer {
      * The due date to write, honouring the remedy, or null to leave it alone.
      *
      * @param \stdClass $row The parsed source row.
-     * @param string $remedy The chosen remedy.
+     * @param string[] $remedies The chosen remedies.
      * @return int|null
      */
-    protected function resolve_duedate(\stdClass $row, string $remedy): ?int {
-        if ($remedy === template_import_verdict::REMEDY_KEEPDUEDATE || $row->duedate === null) {
+    protected function resolve_duedate(\stdClass $row, array $remedies): ?int {
+        if (in_array(template_import_verdict::REMEDY_KEEPDUEDATE, $remedies, true) || $row->duedate === null) {
             return null;
         }
-        if ($remedy === template_import_verdict::REMEDY_CLEARDUEDATE) {
+        if (in_array(template_import_verdict::REMEDY_CLEARDUEDATE, $remedies, true)) {
             return 0;
         }
         $duedate = template_csv_serializer::parse_duedate((string) $row->duedate);
         if ($duedate === null) {
             return null;
         }
-        if ($remedy === template_import_verdict::REMEDY_SHIFTDUEDATE && $duedate > 0) {
+        if (in_array(template_import_verdict::REMEDY_SHIFTDUEDATE, $remedies, true) && $duedate > 0) {
             return $this->shift_forward($duedate);
         }
         return $duedate;

@@ -16,6 +16,7 @@
 
 namespace local_dimensions\local;
 
+use core_competency\api;
 use core_competency\template;
 use core_competency\template_competency;
 use core_external\external_api;
@@ -120,7 +121,7 @@ final class template_csv_importer_test extends \advanced_testcase {
             'itemkey' => 't7',
             'verdict' => template_import_verdict::VERDICT_CREATE,
             'fingerprint' => 'whatever',
-            'remedy' => 'none',
+            'remedies' => [],
             'links' => [],
         ]]);
 
@@ -144,7 +145,7 @@ final class template_csv_importer_test extends \advanced_testcase {
         $selections = $this->tick($csv, false, ['t0', 't1']);
         // Point the first selection at a remedy the item does not offer: it is refused, and the
         // second selection must still be written.
-        $selections[0]['remedy'] = template_import_verdict::REMEDY_ADOPT;
+        $selections[0]['remedies'] = [template_import_verdict::REMEDY_ADOPT];
 
         $results = $this->apply($csv, false, $selections);
 
@@ -214,7 +215,7 @@ final class template_csv_importer_test extends \advanced_testcase {
              'duedate' => '2001-06-30'],
         ]);
         $selections = $this->tick($csv, false, ['t0']);
-        $selections[0]['remedy'] = template_import_verdict::REMEDY_CLEARDUEDATE;
+        $selections[0]['remedies'] = [template_import_verdict::REMEDY_CLEARDUEDATE];
 
         $results = $this->apply($csv, false, $selections);
         $written = template::get_record(['shortname' => 'Old deadline']);
@@ -311,12 +312,12 @@ final class template_csv_importer_test extends \advanced_testcase {
              *
              * @param array $item The freshly projected item.
              * @param \stdClass $row The parsed source row.
-             * @param string $remedy The chosen remedy.
+             * @param array $remedies The chosen remedies.
              * @param bool $isnew Whether a template is being created.
              * @return int
              * @throws \dml_write_exception Always.
              */
-            protected function write_core_row(array $item, \stdClass $row, string $remedy, bool $isnew): int {
+            protected function write_core_row(array $item, \stdClass $row, array $remedies, bool $isnew): int {
                 throw new \dml_write_exception(
                     'value too long',
                     'UPDATE {competency_template} SET description = ? WHERE id <> ?',
@@ -417,17 +418,17 @@ final class template_csv_importer_test extends \advanced_testcase {
                     $links[] = $linkkey;
                 }
             }
-            $remedy = 'none';
+            $remedies = [];
             foreach ($item['remedies'] as $offered) {
                 if (!empty($offered['selected'])) {
-                    $remedy = $offered['remedy'];
+                    $remedies[] = $offered['remedy'];
                 }
             }
             $selections[] = [
                 'itemkey' => $itemkey,
                 'verdict' => $item['verdict'],
                 'fingerprint' => $item['fingerprint'],
-                'remedy' => $remedy,
+                'remedies' => $remedies,
                 'links' => $links,
             ];
         }
@@ -494,7 +495,7 @@ final class template_csv_importer_test extends \advanced_testcase {
             ['rowtype' => 'template', 'template_idnumber' => 'TPL-I', 'shortname' => 'Induction', 'description' => 'From the file'],
         ]);
         $selections = $this->tick($csv, false, ['t0']);
-        $this->assertSame(template_import_verdict::REMEDY_ADOPT, $selections[0]['remedy']);
+        $this->assertSame([template_import_verdict::REMEDY_ADOPT], $selections[0]['remedies']);
         $stored->set('description', 'Edited since');
         $stored->update();
 
@@ -506,6 +507,141 @@ final class template_csv_importer_test extends \advanced_testcase {
         $results = $this->apply($csv, false, $this->tick($csv, false, ['t0']));
         $this->assertSame(template_import_verdict::OUTCOME_UPDATED, $results[0]['outcome']);
         $this->assertSame('From the file', (new template($stored->get('id')))->get('description'));
+    }
+
+    /**
+     * The later of two rows naming one template writes nothing: a new ID number gives one template, and an existing
+     * template keeps what the first row wrote.
+     *
+     * @return void
+     */
+    public function test_a_later_row_of_the_same_template_writes_nothing(): void {
+        global $DB;
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Stored', 'description' => '']);
+        $this->set_template_idnumber((int) $stored->get('id'), 'TPL-E');
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-N', 'shortname' => 'New first'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-N', 'shortname' => 'New second'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-E', 'shortname' => 'Existing first'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-E', 'shortname' => 'Existing second'],
+        ]);
+
+        $results = $this->apply($csv, true, $this->tick($csv, true, ['t0', 't1', 't2', 't3']));
+
+        $this->assertSame(
+            [
+                template_import_verdict::OUTCOME_CREATED,
+                template_import_verdict::OUTCOME_SKIPPED,
+                template_import_verdict::OUTCOME_UPDATED,
+                template_import_verdict::OUTCOME_SKIPPED,
+            ],
+            array_column($results, 'outcome')
+        );
+        $this->assertFalse($DB->record_exists('competency_template', ['shortname' => 'New second']));
+        $this->assertSame('Existing first', (new template($stored->get('id')))->get('shortname'));
+    }
+
+    /**
+     * A file without ID numbers whose name is shortened is matched by the shortened name the next time.
+     *
+     * @return void
+     */
+    public function test_a_shortened_name_is_not_imported_twice(): void {
+        global $DB;
+        $this->prepare_site();
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'shortname' => str_repeat('n', template_import_analyser::SHORTNAME_MAXLENGTH + 9)],
+        ]);
+
+        $first = $this->apply($csv, true, $this->tick($csv, true, ['t0']));
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $first[0]['outcome'], $first[0]['message']);
+        $second = $this->apply($csv, true, $this->tick($csv, true, ['t0']));
+        $this->assertSame(template_import_verdict::OUTCOME_UPDATED, $second[0]['outcome'], $second[0]['message']);
+        $this->assertSame(1, $DB->count_records('competency_template'));
+    }
+
+    /**
+     * A row that waits for two decisions is written with both: a taken name, or a long one, beside a past due date.
+     *
+     * @return void
+     */
+    public function test_a_past_due_date_is_decided_with_the_name(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Taken', 'description' => '']);
+        $long = str_repeat('d', template_import_analyser::SHORTNAME_MAXLENGTH + 1);
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-T', 'shortname' => 'Taken', 'duedate' => '2020-01-31'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-D', 'shortname' => $long, 'duedate' => '2020-01-31'],
+        ]);
+        $selections = $this->tick($csv, false, ['t0', 't1']);
+
+        // One of the two decisions is not enough: nothing is written, and nothing fails.
+        $partial = $selections;
+        foreach ($partial as &$selection) {
+            $selection['remedies'] = array_slice($selection['remedies'], 0, 1);
+        }
+        unset($selection);
+        $results = $this->apply($csv, false, $partial);
+        $this->assertSame(array_fill(0, 2, template_import_verdict::OUTCOME_SKIPPED), array_column($results, 'outcome'));
+
+        $results = $this->apply($csv, false, $selections);
+        $this->assertSame(
+            [template_import_verdict::OUTCOME_UPDATED, template_import_verdict::OUTCOME_CREATED],
+            array_column($results, 'outcome'),
+            implode(' ', array_column($results, 'message'))
+        );
+        $this->assertSame(0, (int) (new template($stored->get('id')))->get('duedate'));
+    }
+
+    /**
+     * An update is applied when the only competency it lacks here is missing and the others are on the template.
+     *
+     * @return void
+     */
+    public function test_an_update_beside_a_missing_competency_is_applied(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Before', 'description' => '']);
+        $this->set_template_idnumber((int) $stored->get('id'), 'TPL-U');
+        $first = \core_competency\competency::get_record(['idnumber' => 'C1']);
+        api::add_competency_to_template($stored->get('id'), $first->get('id'));
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-U', 'shortname' => 'After'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-U', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C1', 'sortorder' => '0'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-U', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'GONE', 'sortorder' => '1'],
+        ]);
+
+        $results = $this->apply($csv, true, $this->tick($csv, true, ['t0']));
+
+        $this->assertSame(template_import_verdict::OUTCOME_UPDATED, $results[0]['outcome'], $results[0]['message']);
+        $this->assertSame('After', (new template($stored->get('id')))->get('shortname'));
+    }
+
+    /**
+     * A separate template takes every competency of the row, those the same-named template has already included.
+     *
+     * @return void
+     */
+    public function test_a_separate_template_gets_the_competencies_of_its_row(): void {
+        $site = $this->prepare_site();
+        $stored = $site['generator']->create_template(['shortname' => 'Shared', 'description' => '']);
+        $first = \core_competency\competency::get_record(['idnumber' => 'C1']);
+        api::add_competency_to_template($stored->get('id'), $first->get('id'));
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-S', 'shortname' => 'Shared'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-S', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C1', 'sortorder' => '0'],
+        ]);
+        $selections = $this->tick($csv, false, ['t0']);
+        $selections[0]['remedies'] = [template_import_verdict::REMEDY_CREATEHERE];
+
+        $results = $this->apply($csv, false, $selections);
+
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $results[0]['outcome']);
+        $this->assertNotSame((int) $stored->get('id'), $results[0]['templateid']);
+        $this->assertSame(1, template_competency::count_competencies($results[0]['templateid']));
     }
 
     /**
