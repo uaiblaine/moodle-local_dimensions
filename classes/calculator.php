@@ -25,6 +25,7 @@
 namespace local_dimensions;
 
 use local_dimensions\local\enrolment_provider;
+use local_dimensions\local\plaintext;
 
 /**
  * Calculator class for course progress calculations.
@@ -210,11 +211,7 @@ class calculator {
                 }
                 /* Plain spelling: get_course_progress hands it to progress_card_body, whose double
                    stashes escape it once. */
-                $sectionname = format_string(
-                    $sectionname,
-                    true,
-                    ['context' => \core\context\course::instance($course->id), 'escape' => false]
-                );
+                $sectionname = plaintext::format($sectionname, \core\context\course::instance($course->id));
 
                 $percentage = null;
                 $hasactivities = false;
@@ -702,7 +699,7 @@ class calculator {
             'cmid' => (int) $cm->id,
             /* Plain, as is describe_section()'s name: accordion.js and progress_card_body each
                escape it once. */
-            'name' => $cm->get_formatted_name(['escape' => false]),
+            'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
             'url' => $cm->url ? $cm->url->out(false) : '',
             'completed' => $completed,
             'tracked' => $tracked,
@@ -728,7 +725,7 @@ class calculator {
         $context = \core\context\course::instance($course->id);
 
         return [
-            'name' => $ownname !== '' ? format_string($ownname, true, ['context' => $context, 'escape' => false]) : '',
+            'name' => $ownname !== '' ? plaintext::format($ownname, $context) : '',
             'hasownname' => $ownname !== '',
             'url' => (new \moodle_url('/course/section.php', ['id' => $section->id]))->out(false),
             'tracked' => $tracked,

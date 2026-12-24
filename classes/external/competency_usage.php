@@ -33,6 +33,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\local\plaintext;
 use moodle_url;
 
 /**
@@ -82,15 +83,14 @@ class competency_usage extends external_api {
             throw new \required_capability_exception($context, 'moodle/competency:competencyview', 'nopermissions', '');
         }
 
-        // Courses (core filters each by the caller's per-course capabilities). Names go out plain
-        // (escape off, tags still stripped): the usage modal prints them through double stashes.
+        // Courses (core filters each by the caller's per-course capabilities). Names go out in the plain
+        // spelling ({@see plaintext}): the usage modal prints them through double stashes.
         $courses = [];
         $activities = [];
         foreach (api::list_courses_using_competency($competencyid) as $course) {
             $coursecontext = \core\context\course::instance($course->id);
-            $plain = ['context' => $coursecontext, 'escape' => false];
-            $coursename = format_string($course->fullname, true, $plain);
-            $courseshortname = format_string($course->shortname, true, $plain);
+            $coursename = plaintext::format($course->fullname, $coursecontext);
+            $courseshortname = plaintext::format($course->shortname, $coursecontext);
             $courses[] = [
                 'id' => (int) $course->id,
                 'name' => $coursename,
@@ -108,7 +108,7 @@ class competency_usage extends external_api {
                 $cmurl = $cm->url;
                 $activities[] = [
                     'cmid' => (int) $cmid,
-                    'name' => $cm->get_formatted_name(['escape' => false]),
+                    'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
                     'coursename' => $coursename,
                     'courseshortname' => $courseshortname,
                     'url' => $cmurl ? $cmurl->out(false) : '',
@@ -131,10 +131,7 @@ class competency_usage extends external_api {
             }
             $templates[] = [
                 'id' => (int) $template->get('id'),
-                'name' => format_string($template->get('shortname'), true, [
-                    'context' => $template->get_context(),
-                    'escape' => false,
-                ]),
+                'name' => plaintext::format($template->get('shortname'), $template->get_context()),
                 'visible' => (bool) $template->get('visible'),
             ];
         }
