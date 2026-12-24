@@ -212,7 +212,9 @@ class framework_csv_serializer {
      * @param string $text Raw CSV text.
      * @param string $encoding Character encoding.
      * @param string $delimiter Delimiter name (comma, semicolon, tab, …).
-     * @return array{framework: \stdClass|null, competencies: array<string, \stdClass>, error: string}
+     * @return array{framework: \stdClass|null, competencies: array<string, \stdClass>, error: string,
+     *     noidnumber: string[], repeated: string[]} The last two name the rows competencies has no place for: those
+     *     without an ID number, by their number in the file and short name, and the ID numbers of more than one row.
      */
     public static function parse(string $text, string $encoding = 'utf-8', string $delimiter = 'comma'): array {
         global $CFG;
@@ -223,7 +225,13 @@ class framework_csv_serializer {
         if (!$reader->load_csv_content($text, $encoding, $delimiter) || !$reader->init()) {
             $error = $reader->get_error();
             $reader->cleanup();
-            return ['framework' => null, 'competencies' => [], 'error' => $error ?: get_string('csvemptyfile', 'error')];
+            return [
+                'framework' => null,
+                'competencies' => [],
+                'error' => $error ?: get_string('csvemptyfile', 'error'),
+                'noidnumber' => [],
+                'repeated' => [],
+            ];
         }
 
         $columns = $reader->get_columns();
@@ -238,7 +246,12 @@ class framework_csv_serializer {
 
         $framework = null;
         $competencies = [];
+        $noidnumber = [];
+        $repeated = [];
+        // The header is the file's first row.
+        $rownumber = 1;
         while ($row = $reader->next()) {
+            $rownumber++;
             /* Formula neutralisation is undone on the way in: the writers of this format apply
                it (encode_row() here, and core's csv_export_writer from Moodle 4.5.8 for a
                tool_lpimportcsv file), so a guarding apostrophe is never part of the value. */
@@ -264,14 +277,23 @@ class framework_csv_serializer {
                     'children' => [],
                 ];
             } else {
-                $idnumber = shorten_text(clean_param($get(1), PARAM_TEXT), 100);
-                if ($idnumber === '') {
+                if (trim(implode('', $row)) === '') {
+                    // A line of separators alone, as spreadsheets leave below the data.
                     continue;
+                }
+                $idnumber = shorten_text(clean_param($get(1), PARAM_TEXT), 100);
+                $shortname = shorten_text(clean_param($get(2), PARAM_TEXT), 100);
+                if ($idnumber === '') {
+                    $noidnumber[] = $rownumber . ($shortname === '' ? '' : ' (' . $shortname . ')');
+                    continue;
+                }
+                if (isset($competencies[$idnumber])) {
+                    $repeated[$idnumber] = $idnumber;
                 }
                 $competencies[$idnumber] = (object) [
                     'parentidnumber' => clean_param($get(0), PARAM_TEXT),
                     'idnumber' => $idnumber,
-                    'shortname' => shorten_text(clean_param($get(2), PARAM_TEXT), 100),
+                    'shortname' => $shortname,
                     'description' => clean_param($get(3), PARAM_RAW),
                     'descriptionformat' => clean_param($get(4), PARAM_INT),
                     'scalevalues' => self::clean_scale_values($get(5)),
@@ -289,7 +311,13 @@ class framework_csv_serializer {
         $reader->close();
         $reader->cleanup();
 
-        return ['framework' => $framework, 'competencies' => $competencies, 'error' => ''];
+        return [
+            'framework' => $framework,
+            'competencies' => $competencies,
+            'error' => '',
+            'noidnumber' => $noidnumber,
+            'repeated' => array_values($repeated),
+        ];
     }
 
     /**

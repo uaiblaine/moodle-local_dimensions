@@ -132,4 +132,23 @@ final class import_framework_dynamic_form_test extends \advanced_testcase {
         $this->assertSame(1, $count, 'Premise: the row starts with its parent');
         $this->assertStringContainsString('CHILD', $this->file_error($context, $broken, true));
     }
+
+    /**
+     * The rows are named as text: the form prints its errors as HTML.
+     *
+     * @return void
+     */
+    public function test_a_named_row_is_escaped(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['idnumber' => 'R&D "1"']);
+        $csv = framework_csv_serializer::export_framework((int) $framework->get('id'), false)['content'];
+        $width = count(str_getcsv(strtok($csv, "\n"), ',', '"', '\\'));
+        $orphan = implode(',', array_pad(['GONE', '"A & B"', 'Lost'], $width, ''));
+        $context = \context_system::instance();
+
+        $this->assertStringContainsString('A &amp; B', $this->file_error($context, rtrim($csv) . "\n" . $orphan . "\n", true));
+        $this->assertStringContainsString('R&amp;D &quot;1&quot;', $this->file_error($context, $csv, false));
+    }
 }

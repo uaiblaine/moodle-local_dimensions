@@ -57,8 +57,7 @@ $pagetitle = format_string($plan->get('name'));
 $PAGE->set_title($pagetitle);
 $PAGE->set_heading('');
 
-// Store this page as the return URL for the plan's courses (one cache entry per template;
-// a plan without a template is queried directly).
+// Store this page as the return URL for the courses linked to the plan's competencies now.
 // Own-plan only: a manager/teacher reviewing someone else's plan must not get
 // their session's return buttons repointed at that plan on every template course.
 if (

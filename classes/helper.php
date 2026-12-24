@@ -3320,7 +3320,12 @@ class helper {
      * {@see \local_dimensions\local\enrol_methods::may_enter()} says why the capability alone does not answer (core
      * keeps the role of a suspended enrolment), and this is its rule as SQL, so keep the two in step. It is put
      * in the statement itself: what is bound is the context paths the user's roles reach, never a list of
-     * courses, which for a manager with a role at the site is every course there is. Returns one of:
+     * courses, which for a manager with a role at the site is every course there is.
+     *
+     * A frozen course (contextlocking) is still matched, as get_user_capability_course() matches it, though
+     * has_capability() refuses a write there: the list of links says so with each row's canmanage.
+     *
+     * Returns one of:
      * - ['', []]                          no restriction (site admin): every row matches;
      * - null                              the user holds it nowhere: the caller returns an empty result;
      * - [" AND EXISTS (...)", $params]    restricted to the manageable courses.

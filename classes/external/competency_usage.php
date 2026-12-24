@@ -34,7 +34,6 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\local\plaintext;
-use local_dimensions\local\unlisted_categories;
 use moodle_url;
 
 /**
@@ -122,8 +121,7 @@ class competency_usage extends external_api {
         // category-scoped manager would get no list at all; each template is checked in its own context.
         // helper::count_templates_by_competency() counts by the same rule: keep them in step.
         $templates = [];
-        $candidates = unlisted_categories::filter_by_context(template_competency::list_templates($competencyid, false));
-        foreach ($candidates as $template) {
+        foreach (template_competency::list_templates($competencyid, false) as $template) {
             if (!$template->can_read()) {
                 continue;
             }
