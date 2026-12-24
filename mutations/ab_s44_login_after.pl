@@ -1,1 +1,6 @@
-s/if \(\$pagecontextid\) \{/if (false) {/;
+s/if \(\$pagecontextid\) \{
+[^
+]*
+    require_login\(null, false\);
+\}
+//;
