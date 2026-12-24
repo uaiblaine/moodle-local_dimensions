@@ -272,18 +272,18 @@ const syncApply = (modal, state) => {
  * @param {HTMLElement} body The modal body.
  * @param {Promise<String>} message The new sentence.
  * @param {String} tone The alert tone to draw it in (success, warning or info).
- * @return {Promise<void>}
+ * @return {Promise<Boolean>} Whether the line is on the page: a closed dialogue, or one that reads the file, has none.
  */
 const sayStatus = async(body, message, tone) => {
     const text = await message;
     const line = body.querySelector(SELECTORS.status);
-    if (!line) {
-        // The preview is being read again; what it paints says how much was written.
-        return;
+    if (!line || !line.isConnected) {
+        return false;
     }
     line.classList.remove('alert-success', 'alert-warning', 'alert-info');
     line.classList.add('alert', `alert-${tone}`);
     line.querySelector(SELECTORS.statusText).textContent = text;
+    return true;
 };
 
 /**
@@ -388,7 +388,7 @@ const collectSelections = (body) => {
 
 /**
  * Repaint the rows the apply touched, each in its opened group and flashed, and say above them what the
- * run did.
+ * run did; a toast says it when the dialogue has gone.
  *
  * @param {HTMLElement} body The modal body.
  * @param {Object} response The apply web service response.
@@ -410,15 +410,15 @@ const paintResults = async(body, response) => {
     }));
     const written = response.counts.created + response.counts.updated;
     const skipped = response.counts.skipped + response.counts.changed + response.counts.gone;
-    await sayStatus(
-        body,
-        getString('central_plans_import_applied', 'local_dimensions', {
-            written: written,
-            skipped: skipped,
-            failed: response.counts.failed,
-        }),
-        skipped + response.counts.failed > 0 ? 'warning' : 'success'
-    );
+    const message = getString('central_plans_import_applied', 'local_dimensions', {
+        written: written,
+        skipped: skipped,
+        failed: response.counts.failed,
+    });
+    const tone = skipped + response.counts.failed > 0 ? 'warning' : 'success';
+    if (!await sayStatus(body, message, tone)) {
+        await addToast(message, {type: tone});
+    }
 };
 
 /**
@@ -467,6 +467,8 @@ const applySelections = async(modal, state, pane) => {
         }])[0];
         response.results.filter((result) => WRITTEN.includes(result.outcome))
             .forEach((result) => state.written.add(result.itemkey));
+        // A preview read again meanwhile is painted first: it would draw over the results, and it hides a toast.
+        await Promise.allSettled([state.reading]);
         await paintResults(body, response);
         if (response.counts.created + response.counts.updated > 0) {
             // What was written stays written, so the button that leaves no longer says "Cancel".
@@ -486,7 +488,8 @@ const applySelections = async(modal, state, pane) => {
  * Open the preview modal for an uploaded file.
  *
  * Its state is one object the steps share: settings (the draft handle and parse settings), written (the item
- * keys written so far, which outlive a preview read again) and applying (a run is on its way).
+ * keys written so far, which outlive a preview read again), applying (a run is on its way) and reading (the
+ * promise of the latest read of the file).
  *
  * @param {HTMLElement} pane The tab pane, reloaded after a successful apply.
  * @param {Object} settings The draft handle and parse settings the upload form returned.
@@ -498,15 +501,19 @@ const openPreviewModal = async(pane, settings) => {
         getString('central_plans_import_apply', 'local_dimensions'),
         makeLoadingBody('central_plans_import_loading'),
     ]);
-    const state = {settings: settings, written: new Set(), applying: false};
+    const state = {settings: settings, written: new Set(), applying: false, reading: null};
     const modal = await ModalSaveCancel.create({title: title, body: loading.outerHTML, large: true});
+    const read = () => {
+        state.reading = refreshPreview(modal, state);
+        return state.reading;
+    };
     modal.getRoot().addClass('local-dimensions-modal');
     modal.setSaveButtonText(savelabel);
     modal.setRemoveOnClose(true);
     modal.getRoot().on(ModalEvents.shown, () => {
         const dialog = modal.getRoot()[0].querySelector('.modal-dialog');
-        ModalRefresh.attach(dialog, () => refreshPreview(modal, state)).catch(notifyError);
-        refreshPreview(modal, state).catch(notifyError);
+        ModalRefresh.attach(dialog, read).catch(notifyError);
+        read().catch(notifyError);
     });
     modal.getRoot().on('click', SELECTORS.groupToggle, (event) => {
         event.preventDefault();
