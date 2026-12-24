@@ -16,7 +16,11 @@ Version `2026100562`.
   tick; the button is offered only while a row waits, and *Cancel* becomes *Close*. The refresh button, which reads the
   file against the site again, says how many templates were written so far. A run that ends after the dialogue was
   closed is reported in a message on the page, and one that ends while the file is read again waits for that preview and
-  reports on it. A template created beside the one of the same name no longer lists that one's differences and plans.
+  reports on it. A template created beside the one of the same name no longer lists that one's differences and plans,
+  nor calls its own competencies "Already on the template".
+- Template import: a written row repeats nothing that a choice kept out of the template. It showed the file's past due
+  date when the date was cleared, moved or kept, the file's unknown tag or type when another was chosen, the
+  competencies left unticked, in their list and in their count, and the full name of a template stored with a shorter one.
 - The hub on a phone: the structure select of *Competencies* was as wide as its longest option and widened the page. It
   now gives way, and so do the other selects that share a row: the category at the top, and in *Manage participants* the
   cohort, role and category of the enrolment methods and the roles. The filter menu of the participants keeps its width

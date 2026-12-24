@@ -1,1 +1,1 @@
-s/                'selectable' => false,\n//;
+s/ {12}'selectable' => false,\n//;
