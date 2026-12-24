@@ -7447,6 +7447,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 
 .local-dimensions-central-plans-module-struct {
     flex: none;
+    max-width: 45%;
     margin-top: 2px;
     display: inline-flex;
     align-items: center;
@@ -7457,7 +7458,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     color: var(--local-dimensions-ink-muted);
     font-size: 12.5px;
     font-weight: 600;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 /* Row actions button (the dropdown menu itself keeps Bootstrap styling). */
@@ -7604,12 +7605,20 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     align-items: flex-end;
     gap: 16px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .local-dimensions-central-structure-fwfield {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
+}
+
+/* The item of a row that holds a select: Moodle draws a select as wide as its longest option, and a flex item is
+   never narrower than its content unless it says so. */
+.local-dimensions-central-selectfield {
+    min-width: 0;
 }
 
 .local-dimensions-central-structure-sublabel {
@@ -7626,6 +7635,12 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     border-radius: 10px;
     font-size: 14.5px;
     color: var(--local-dimensions-ink);
+}
+
+@media (width <= 575.98px) {
+    .local-dimensions-central-structure-fwselect {
+        min-width: 0;
+    }
 }
 
 .local-dimensions-central-structure-fwselect:hover {
@@ -8166,6 +8181,13 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
     font-weight: 500;
 }
 
+/* A chip of the plans filter holds a competency's name, whole: it wraps where Bootstrap's badge would not. */
+.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
 .local-dimensions-central-chip-remove {
     color: inherit;
     line-height: 1;
@@ -8641,9 +8663,10 @@ a.local-dimensions-central-links-badge-warn:focus {
     }
 }
 
-/* Filters dropdown on the participants users grid (core filters-dropdown pattern). */
+/* Filters dropdown on the participants users grid (core filters-dropdown pattern). A width of its own, not a least
+   one: the menu would grow to the longest cohort name of its select. */
 .local-dimensions-participants-filters {
-    min-width: 18rem;
+    width: 18rem;
 }
 
 /*
