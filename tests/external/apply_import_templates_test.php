@@ -119,6 +119,54 @@ final class apply_import_templates_test extends \advanced_testcase {
     }
 
     /**
+     * A template created beside the one of the same name says nothing of that one: no differences, no reach.
+     *
+     * Control: the same row of the file applied as an update of the existing template says both.
+     *
+     * @return void
+     */
+    public function test_a_separate_template_says_nothing_of_the_one_it_left_alone(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->prepare_site();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        foreach (['Apart', 'Adopted'] as $name) {
+            $stored = $generator->create_template(['shortname' => $name, 'description' => 'Stored text']);
+            $generator->create_plan([
+                'userid' => (int) $this->getDataGenerator()->create_user()->id,
+                'templateid' => (int) $stored->get('id'),
+            ]);
+        }
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-1', 'shortname' => 'Apart', 'description' => 'File text'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-2', 'shortname' => 'Adopted', 'description' => 'File text'],
+        ]);
+        $selections = $this->tick($csv, ['t0', 't1']);
+        $selections[0]['remedies'] = [template_import_verdict::REMEDY_CREATEHERE];
+        $selections[1]['remedies'] = [template_import_verdict::REMEDY_ADOPT];
+
+        $result = apply_import_templates::execute(
+            $this->upload($csv),
+            (int) \context_system::instance()->id,
+            'comma',
+            'UTF-8',
+            true,
+            $selections
+        );
+        [$apart, $adopted] = $result['results'];
+
+        $this->assertSame(template_import_verdict::OUTCOME_UPDATED, $adopted['outcome'], $adopted['message']);
+        $this->assertStringContainsString('local-dimensions-tplimport-diff', $adopted['html']);
+        $this->assertStringContainsString('Stored text', $adopted['html']);
+        $this->assertStringContainsString('local-dimensions-tplimport-blast', $adopted['html']);
+
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $apart['outcome'], $apart['message']);
+        $this->assertStringNotContainsString('local-dimensions-tplimport-diff', $apart['html']);
+        $this->assertStringNotContainsString('Stored text', $apart['html']);
+        $this->assertStringNotContainsString('local-dimensions-tplimport-blast', $apart['html']);
+    }
+
+    /**
      * The run is logged once, with its per-outcome tally.
      *
      * @return void
