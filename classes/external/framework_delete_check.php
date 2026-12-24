@@ -37,7 +37,7 @@ use core_external\external_value;
  *
  * Core's api::delete_framework() answers false when a competency of the structure is in use. The answer is asked for
  * one structure on the press: working it out for each row of a list costs statements for every one, and is old by the
- * time somebody presses.
+ * time somebody presses. The number of competencies the confirmation names is answered with it, for the same reason.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -59,7 +59,7 @@ class framework_delete_check extends external_api {
      * Check whether the structure and all its competencies can be deleted, as api::delete_framework() decides it.
      *
      * @param int $frameworkid Competency framework id.
-     * @return array Key: candelete (bool).
+     * @return array Keys: candelete (bool), competencycount (int, those of every level).
      * @throws \required_capability_exception When the caller cannot manage the framework's competencies.
      */
     public static function execute(int $frameworkid): array {
@@ -72,7 +72,7 @@ class framework_delete_check extends external_api {
         require_capability('moodle/competency:competencymanage', $context);
 
         $ids = competency::get_ids_by_frameworkid((int) $framework->get('id'));
-        return ['candelete' => competency::can_all_be_deleted($ids)];
+        return ['candelete' => competency::can_all_be_deleted($ids), 'competencycount' => count($ids)];
     }
 
     /**
@@ -83,6 +83,7 @@ class framework_delete_check extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'candelete' => new external_value(PARAM_BOOL, 'Whether core would delete the structure and its competencies'),
+            'competencycount' => new external_value(PARAM_INT, 'How many competencies the structure has now, at every level'),
         ]);
     }
 }

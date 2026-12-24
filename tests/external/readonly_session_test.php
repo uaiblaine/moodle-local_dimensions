@@ -371,6 +371,7 @@ final class readonly_session_test extends \advanced_testcase {
                 break;
             case 'framework_delete_check':
                 $this->assertFalse((bool) $data['candelete'], $name);
+                $this->assertGreaterThanOrEqual(1, (int) $data['competencycount'], $name);
                 break;
             case 'get_structure_node':
                 $this->assertSame($f['childid'], (int) $data['node']['id'], $name);

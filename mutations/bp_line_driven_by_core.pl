@@ -1,1 +1,1 @@
-s/'combobox searchbox'/'combobox'/;
+s/'combobox '/'combobox'/;

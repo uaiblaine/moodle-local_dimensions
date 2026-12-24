@@ -1518,9 +1518,9 @@ export const arm = (root, options) => {
     const label = field.labels && field.labels.length ? field.labels[0].textContent.trim() : '';
     parts.listbox.setAttribute('role', 'listbox');
     parts.listbox.setAttribute('aria-label', label);
-    // Two tokens on purpose: the first is the role in force, and theme_boost/aria, which drives every
-    // [role="combobox"] with a handler of its own, does not match the pair.
-    field.setAttribute('role', 'combobox searchbox');
+    // The space at the end is on purpose. It is no part of the role, but theme_boost/aria, which drives every
+    // [role="combobox"] with a handler of its own, does not match it. Not a second role: axe reads the attribute whole.
+    field.setAttribute('role', 'combobox ');
     field.setAttribute('aria-autocomplete', 'list');
     field.setAttribute('aria-expanded', 'false');
     field.setAttribute('aria-controls', parts.listbox.id);

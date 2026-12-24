@@ -31,3 +31,46 @@ Feature: Manage competency structures from the Competency hub
     And I click on "Cancel" "button" in the "Import structure from CSV" "dialogue"
     When I click on "Export" "button"
     Then I should see "Structure to export" in the "Export structure to CSV" "dialogue"
+
+  Scenario: Deleting a structure names how many competencies go now, and asks again after the question is closed
+    Given the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | First     | C1       | BF1                 |
+      | Second    | C2       | BF1                 |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Structures" "link"
+    And I click on "Behat framework" "button"
+    And I should see "2" in the "[data-name='Behat framework']" "css_element"
+    # Added after the page was drawn: the question counts it all the same.
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | Third     | C3       | BF1                 |
+    When I click on "Delete" "button" in the "#sticky-footer" "css_element"
+    Then I should see "all 3 of its competencies" in the "Delete" "dialogue"
+    # Closed without either of its buttons, which core's own promise does not report.
+    When I press the escape key
+    Then "Delete" "dialogue" should not exist
+    And "[data-name='Behat framework']" "css_element" should exist
+    When I click on "Delete" "button" in the "#sticky-footer" "css_element"
+    And I click on "Delete" "button" in the "Delete" "dialogue"
+    Then "[data-name='Behat framework']" "css_element" should not exist
+
+  Scenario: A structure with a competency in use is not deleted, and says why
+    Given the following "courses" exist:
+      | fullname | shortname |
+      | Course 1 | C1        |
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | Used      | USED     | BF1                 |
+    And the following "core_competency > course_competencies" exist:
+      | course | competency |
+      | C1     | USED       |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Structures" "link"
+    And I click on "Behat framework" "button"
+    When I click on "Delete" "button" in the "#sticky-footer" "css_element"
+    Then I should see "This structure can't be deleted: one or more of its competencies are in use"
+    And "Delete" "dialogue" should not exist
+    When I reload the page
+    And I click on "Structures" "link"
+    Then "[data-name='Behat framework']" "css_element" should exist
