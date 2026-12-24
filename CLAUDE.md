@@ -126,9 +126,9 @@ classes/
 db/                    access, caches, events, hooks, services, install, upgrade, uninstall; NO install.xml
 templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
-                     the React Flow map on it, one key map (keynav.ts); bundled into
-                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest
-                     tests in js/esm/tests
+                     the React Flow map on it, one key map (keynav.ts), the window around a form of
+                     core's (FormWindow.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
+                     (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)
@@ -286,6 +286,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it. The toolbar's buttons never take the focus: the item does, since the button may be gone when a layer closes. No
   button stands on a row's middle, where a click selects: with Moodle's drawer open, a 1366 px page leaves the tree 200 px
   (`outlinewidth.isNarrow`).
+- **The competency's form opens in the workspace's own window** (`FormWindow.tsx`), and so will the next form moved there:
+  `Window.tsx` is the frame, `formhost.ts` drives `core_form/dynamicform` in an element React draws once and never looks
+  into, `formphase.ts` and `formdom.ts` decide. What modalform does and dynamicform does not is done there: CRLF line ends
+  in what is sent (both must store the same text alike), the form's buttons freed after a lost request, the help icons set
+  up. The question before a loss is the window's own: core's dialogue has none. The page behind is `inert` and nothing
+  pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top. The framework's
+  form, the classic list and the Learning plans tab keep `core_form/modalform`.
 - **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
   `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question goes through that module's `askDelete()` and
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not

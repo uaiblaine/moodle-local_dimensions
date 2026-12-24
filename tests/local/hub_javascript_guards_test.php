@@ -633,9 +633,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
         // Control: the scan reads both folders, and every module that asks.
         sort($own);
         $this->assertSame([
-            'Hub.tsx', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
-            'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js', 'rule_reset.js',
-            'structure.js',
+            'FormWindow.tsx', 'Hub.tsx', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js',
+            'frameworks.js', 'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js',
+            'rule_reset.js', 'structure.js',
         ], $own);
     }
 
@@ -720,11 +720,14 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * A second press on what adds a competency, or a second drop, opens no second question and no second form.
      *
-     * Both ask the server for the parents' rules first. An addition is over once its form is on the page. A move is let
-     * go once it is answered: the next one, while the first is being saved, is another move and is not dropped.
+     * Both ask the server for the parents' rules first. In the classic list an addition is over once its form is on the
+     * page. In the workspace the question is let go as the form's window is asked for, and from there on the window
+     * itself refuses the next press: its ref is written at once, before React has drawn anything. A move is let go once
+     * it is answered: the next one, while the first is being saved, is another move and is not dropped.
      *
-     * Changes that must make it fail: an addition or a move that does not go through the wrapper; the form not waited
-     * for; the workspace's flag not tested, or kept after a failure.
+     * Changes that must make it fail: an addition or a move that does not go through the wrapper; the classic form not
+     * waited for; the workspace's flag not tested, or kept after a failure; the window's ref not tested before anything
+     * is asked, not written with the window, or written after it; the window opened from anywhere but showForm().
      *
      * @return void
      */
@@ -749,12 +752,20 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $hub
         );
         $form = $this->between($hub, 'const openForm = (', "\n    };");
+        $this->assertMatchesRegularExpression('/\): void => \{\s*if \(formRef\.current\) \{\s*return;\s*\}/', $form);
         $this->assert_in_order($form, [
+            'if (formRef.current) {',
             'askOnce(async() => {',
             'await mayAddUnder(',
-            'await form.show();',
+            'showForm({',
             '}).catch(notifyError);',
         ]);
+        $this->assertMatchesRegularExpression(
+            '/^next: FormState \| null\): void => \{\s*formRef\.current = next;\s*setForm\(next\);\s*$/',
+            $this->between($hub, 'const showForm = (', "\n    };")
+        );
+        $this->assertSame(1, substr_count($hub, 'formRef.current = '));
+        $this->assertSame(1, substr_count($hub, 'setForm('));
         $create = $this->between($hub, 'const startCreate = (', "\n    };");
         $this->assert_in_order($create, ['askOnce(async() => {', 'await mayAddUnder(', '}).catch(notifyError);']);
         $this->assert_in_order($this->between($hub, 'const moveUnder = (', "\n    };"), [
@@ -874,7 +885,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $source
         );
         $this->assertMatchesRegularExpression(
-            "/if \(!node && !await mayAddUnder\(args\.parentid\)\) \{\s*return;\s*\}\s*const ModalForm = /",
+            "/if \(!node && !await mayAddUnder\(args\.parentid\)\) \{\s*return;\s*\}\s*showForm\(\{/",
             $source
         );
         $this->assertMatchesRegularExpression(

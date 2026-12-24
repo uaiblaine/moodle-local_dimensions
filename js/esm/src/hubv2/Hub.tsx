@@ -77,6 +77,7 @@ import {APPEARANCE_FIELDS, appearanceOutcome, deleteOutcome, deletionSummary, mo
 import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
 import Dock from './Dock';
 import Editor from './Editor';
+import FormWindow from './FormWindow';
 import {codeTitle, findingCounts, orderFindings, stepFinding} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
 import {IDLE, LENSES, indexInsights, insightFacts, latest, lensOf} from './insights';
@@ -153,7 +154,7 @@ import {
 import type {Tree} from './tree';
 import type {DeleteCheck, HubProps, PathItem, StructureNode, Usage} from './types';
 
-/** The competency form the list view edits and adds with. */
+/** The competency's form, which the classic list opens too, in core's dialogue. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 
 /** The jQuery event, namespaced, through which the canvas hears a dialogue close. */
@@ -209,6 +210,12 @@ type EditorState = {mode: 'rename', id: number} | {mode: 'create', parent: numbe
  * item, or its toolbar's "More") and, for a right click, where on the item the pointer was.
  */
 type MenuState = {id: number, pane: Pane, anchor: HTMLElement, at?: {x: number, y: number}};
+
+/**
+ * The form in the window while it is open: its title and arguments, the item it was opened from, and what the workspace
+ * does with the server's answer once it is saved.
+ */
+type FormState = {title: string, args: Record<string, unknown>, item: string, saved: (answer: unknown) => void};
 
 /**
  * The item whose menu is open in a pane.
@@ -335,6 +342,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [menu, setMenu] = useState<MenuState | null>(null);
     const [palette, setPalette] = useState(false);
     const [moveDialog, setMoveDialog] = useState<number | null>(null);
+    // The form's window: the ref is what a second press reads before React has drawn it.
+    const [form, setForm] = useState<FormState | null>(null);
+    const formRef = useRef<FormState | null>(null);
     const [editor, setEditor] = useState<EditorState | null>(null);
     const editorRef = useRef<EditorState | null>(null);
     editorRef.current = editor;
@@ -1147,13 +1157,50 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);
 
     /**
-     * Open the competency form: an edit of a competency, or a new child (of the framework with null).
+     * Show a competency the form created: its parent's children read again, the count, and itself revealed.
+     *
+     * @param {number} parentid Its parent, ROOT for the top level.
+     * @param {number} id The competency, 0 when the server did not name it.
+     * @returns {void}
+     */
+    const showCreated = (parentid: number, id: number): void => {
+        track('refresh', (async() => {
+            await refreshParent(parentid);
+            if (hasBranch(treeRef.current, parentid)) {
+                await reloadBranch(parentid);
+            }
+            setCount(await countCompetencies(framework.id));
+            const answer = id ? await getNode(id) : {found: false};
+            if (answer.found) {
+                await reveal(id, answer.pathids ?? []);
+            }
+            settled('addchild');
+        })()).catch(notifyError);
+    };
+
+    /**
+     * Open the form's window, or close it with null.
+     *
+     * @param {object|null} next The form.
+     * @returns {void}
+     */
+    const showForm = (next: FormState | null): void => {
+        formRef.current = next;
+        setForm(next);
+    };
+
+    /**
+     * Open the competency form: an edit of a competency, or a new child (of the framework with null). One at a time:
+     * a press while it is open, or on its way there, opens no other.
      *
      * @param {object|null} node The competency to edit, or null.
      * @param {object|null} parent The new competency's parent, or null for the top level.
      * @returns {void}
      */
     const openForm = (node: StructureNode | null, parent: StructureNode | null): void => {
+        if (formRef.current) {
+            return;
+        }
         const args = node
             ? {competencyframeworkid: framework.id, id: node.id, parentid: node.parentid}
             : {competencyframeworkid: framework.id, id: 0, parentid: parent ? parent.id : ROOT};
@@ -1162,29 +1209,28 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (!node && !await mayAddUnder(args.parentid)) {
                 return;
             }
-            const ModalForm = await load('core_form/modalform');
-            const form = new ModalForm({formClass: FORM_CLASS, args, modalConfig: {title}});
-            form.addEventListener(form.events.FORM_SUBMITTED, (event) => {
-                if (node) {
-                    track('refresh', refreshNode(node.id)).then(() => settled('edit')).catch(notifyError);
-                    return;
-                }
-                const newid = Number((event as CustomEvent).detail?.competencyid) || 0;
-                const parentid = parent ? parent.id : ROOT;
-                track('refresh', (async() => {
-                    await refreshParent(parentid);
-                    if (hasBranch(treeRef.current, parentid)) {
-                        await reloadBranch(parentid);
+            showForm({
+                title,
+                args,
+                item: node ? competencyKey(node.id) : parentKey(args.parentid),
+                /**
+                 * Show what was saved in the tree, on the map and in the panel.
+                 *
+                 * @param {*} answer What the form answered.
+                 * @returns {void}
+                 */
+                saved: (answer) => {
+                    // The panel may name what was saved beside another competency: among its related ones, for one.
+                    if (selectedRef.current !== null && selectedRef.current !== node?.id) {
+                        loadSelection(selectedRef.current);
                     }
-                    setCount(await countCompetencies(framework.id));
-                    const answer = newid ? await getNode(newid) : {found: false};
-                    if (answer.found) {
-                        await reveal(newid, answer.pathids ?? []);
+                    if (node) {
+                        track('refresh', refreshNode(node.id)).then(() => settled('edit')).catch(notifyError);
+                        return;
                     }
-                    settled('addchild');
-                })()).catch(notifyError);
+                    showCreated(args.parentid, Number((answer as {competencyid?: unknown} | null)?.competencyid) || 0);
+                },
             });
-            await form.show();
         }).catch(notifyError);
     };
 
@@ -2556,6 +2602,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const onRootKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+        // The keys of the form's window come this way too, and are all its own.
+        if (formRef.current) {
+            return;
+        }
         // Escape releases the picks when there are some and no layer, editor or move has the key.
         if (event.key === 'Escape' && pickedRef.current.ids.length > 0 && menu === null && !palette && moveDialog === null
             && bulk === null && editorRef.current === null && movingRef.current === null) {
@@ -2813,7 +2863,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         return () => document.removeEventListener('keydown', onKey);
     }, [moving, endMove]);
 
-    // Any dialogue closing (the related competencies', the links', a form) refreshes the panel's lists.
+    // Any dialogue of core's closing (the related competencies', the links', the framework's form) refreshes the panel's
+    // lists; the competency's form, in a window of the workspace's, does it itself (openForm).
     useEffect(() => {
         /**
          * Unbind the listener; replaced once jQuery has loaded.
@@ -3438,8 +3489,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         (id === ROOT ? framework.shortname : tree.nodes[id]?.shortname);
 
     /**
-     * The layers over the workspace: a node's menu, the command palette, the "Move to" dialogue, the bulk dock's
-     * dialogues.
+     * The layers over the workspace: a node's menu, the command palette, the form's window, the "Move to" dialogue,
+     * the bulk dock's dialogues.
      *
      * @returns {object} The layers that are open.
      */
@@ -3492,6 +3543,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         }}
                         onClose={() => setPalette(false)}
                         onLostFocus={restoreFocus}
+                    />
+                ) : null}
+                {form ? (
+                    <FormWindow
+                        labels={labels}
+                        title={form.title}
+                        formclass={FORM_CLASS}
+                        args={form.args}
+                        onSaved={(answer) => {
+                            showForm(null);
+                            form.saved(answer);
+                        }}
+                        onClose={() => showForm(null)}
+                        onLostFocus={() => giveFocusBack({kind: 'layer'}, form.item)}
                     />
                 ) : null}
                 {movingnode ? (

@@ -234,6 +234,10 @@ final class hub_map {
         'hubv2_findings',
         'hubv2_findings_one',
         'hubv2_fitview',
+        'hubv2_form_discard',
+        'hubv2_form_loading',
+        'hubv2_form_unsaved',
+        'hubv2_form_unsaved_title',
         'hubv2_fw_context',
         'hubv2_fw_delete',
         'hubv2_fw_duplicated',
@@ -405,7 +409,7 @@ final class hub_map {
      * Kept in step with OTHER in js/esm/src/hubv2/strings.ts (hub_map_test).
      */
     public const array OTHER_STRINGS = [
-        'core' => ['cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'required', 'save'],
+        'core' => ['cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'required', 'save', 'savechanges'],
         'tool_lp' => [
             'addcompetency',
             'competencycannotbedeleted',

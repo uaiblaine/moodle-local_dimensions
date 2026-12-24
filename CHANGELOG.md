@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the hub's competency form opens in a window of its own
+
+Version `2026100565`.
+
+- *Tree*, *Map* and *Both* views: *Edit* and *Add competency* open a window of the workspace around Moodle's own form,
+  in place of Moodle's dialogue. The fields are the same, those your site added included: Moodle still draws, checks and
+  saves the form.
+- **Closing asks before it loses something.** Escape, the cross and *Cancel* ask first when a field, the text editor, a
+  file or the scale's configuration was changed; an untouched form closes at once, and nothing is asked after a save. A
+  press outside the window closes nothing. Moodle's dialogue closed without a word.
+- *Save changes* and *Cancel* stay in view while the form scrolls, and stay in place while it loads.
+- When the server refuses a value, the focus goes to the field with the error. What was typed stays, and closing still
+  asks about it. If the connection drops during a save, the window says so and keeps the form.
+- The text editor's windows, the file picker, the calendar and the help open over the window and give the focus back to
+  it; closing the window gives the focus back to the row or the card it was opened from.
+- Fixed, in every view: a competency's ID number that is already in use was refused with `[[idnumberexists]]` in place of
+  a sentence.
+
+The classic view, the *Learning plans* tab and the framework's form keep Moodle's dialogue. No database changes. New
+strings: `hubv2_form_discard`, `hubv2_form_loading`, `hubv2_form_unsaved` and `hubv2_form_unsaved_title`. New gates in
+`mutations/hub_form_window.conf`.
+
 ### Changed: in the hub, the item itself acts
 
 Version `2026100564`.

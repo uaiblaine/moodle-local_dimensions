@@ -42,19 +42,25 @@ export type NotificationModule = {
     alert: (title: string | null, message: string) => Promise<unknown>,
 };
 
-/** One modal form of core_form/modalform. */
-export type ModalFormInstance = {
-    events: {FORM_SUBMITTED: string},
-    addEventListener: (type: string, listener: (event: Event) => void) => void,
-    show: () => Promise<unknown>,
+/** One form of core_form/dynamicform, which dispatches its events on the element it draws the form in. */
+export type DynamicFormInstance = {
+    events: Record<'FORM_SUBMITTED' | 'CLIENT_VALIDATION_ERROR' | 'SERVER_VALIDATION_ERROR' | 'ERROR' | 'NOSUBMIT_BUTTON_PRESSED'
+        | 'SUBMIT_BUTTON_PRESSED', string>,
+    load: (args: Record<string, unknown>) => Promise<unknown>,
+    updateForm: (answer: {html: string, js: string}) => unknown,
+    enableButtons: () => void,
+    notifyResetFormChanges: () => void,
 };
 
-/** Core_form/modalform: its module is the class. */
-export type ModalFormModule = new (config: {
-    formClass: string,
-    args: Record<string, unknown>,
-    modalConfig: {title: string},
-}) => ModalFormInstance;
+/** Core_form/dynamicform: its module is the class. */
+export type DynamicFormModule = new (container: HTMLElement, formClass: string) => DynamicFormInstance;
+
+/** The part of core_form/changechecker the workspace uses. */
+export type ChangeCheckerModule = {
+    watchForm: (form: HTMLElement) => void,
+    markFormAsDirty: (form: HTMLElement) => void,
+    resetFormDirtyState: (form: HTMLElement) => void,
+};
 
 /** A competency's rule as the rule dialogue reads and returns it. */
 export type RuleConfig = {ruletype: string, ruleoutcome: number, ruleconfig: string};
@@ -141,7 +147,8 @@ export interface Modules {
     'core/ajax': AjaxModule,
     'core/notification': NotificationModule,
     'jquery': JQueryModule,
-    'core_form/modalform': ModalFormModule,
+    'core_form/changechecker': ChangeCheckerModule,
+    'core_form/dynamicform': DynamicFormModule,
     'local_dimensions/central/rule_config': RuleConfigModule,
     'local_dimensions/central/rule_reset': RuleResetModule,
     'local_dimensions/central/question': QuestionModule,
