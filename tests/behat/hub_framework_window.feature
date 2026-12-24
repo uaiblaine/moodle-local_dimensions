@@ -14,6 +14,10 @@ Feature: Edit a structure in the workspace's window
     And the following "core_competency > competencies" exist:
       | shortname | idnumber | competencyframework |
       | Domain A  | DA       | BF1                 |
+      | Domain B  | DB       | BF1                 |
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework | parent |
+      | Leaf A1   | LA1      | BF1                 | DA     |
     And I log in as "admin"
     And I visit "/local/dimensions/central.php"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
@@ -58,6 +62,26 @@ Feature: Edit a structure in the workspace's window
     And I should see "Structure saved."
     And I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And I should see "Renamed framework" in the "[data-region='framework-select']" "css_element"
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+
+  Scenario: Saving keeps the branches that were open and what was selected, and the focus on the structure
+    Given I press the down key
+    And I press the right key
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I press the down key
+    And I press the down key
+    And I press the enter key
+    And I should see "Domain B" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I press the home key
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And I press the alt enter key
+    And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed framework"
+    When I click on "Save changes" "button" in the "Edit structure" "dialogue"
+    Then "Edit structure" "dialogue" should not exist
+    And I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I should see "Domain B" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And "//li[@role='treeitem'][@aria-current='true'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']]" "xpath_element" should exist
     And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
 
   Scenario: "Configure scale" opens the form at its scale, and what is configured there is something to lose

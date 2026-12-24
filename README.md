@@ -129,7 +129,8 @@ typed is lost. A save the server has not answered for eight seconds can be left,
 Adding under a competency with a rule, which core would reset, asks before the window opens; choosing another parent in
 the form says which rules would go. If another manager moved the competency while the form was open, saving leaves it where
 it is now, unless you chose a parent yourself: then the form asks once more. It also asks once about a rule set meanwhile
-on a parent the save would reset. The classic view and the **Learning plans** tab open the same form in Moodle's own
+on a parent the save would reset. Adding under a competency that was deleted meanwhile opens nothing: the hub says so and
+takes it off the tree. The two images stand under the colours, before any section your site added. The classic view and the **Learning plans** tab open the same form in Moodle's own
 dialogue.
 
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and

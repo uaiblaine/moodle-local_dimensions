@@ -78,6 +78,28 @@ final class colour_fields {
     }
 
     /**
+     * Put elements at the end of the section that holds the colours, in the order given: a site may have sections of its
+     * own after it. Left where they are in a form with neither colour, or whose last section is that one.
+     *
+     * @param \MoodleQuickForm $mform The form, its custom fields already defined.
+     * @param string[] $names The names of the elements, which stand after every section.
+     * @return void
+     */
+    public static function end_section_with(\MoodleQuickForm $mform, array $names): void {
+        $colours = ['customfield_' . constants::CFIELD_CUSTOMBGCOLOR, 'customfield_' . constants::CFIELD_CUSTOMTEXTCOLOR];
+        $within = false;
+        foreach ($mform->_elements as $element) {
+            $within = $within || in_array($element->getName(), $colours, true);
+            if ($within && $element->getType() === 'header') {
+                foreach ($names as $name) {
+                    self::move($mform, $name, $element->getName());
+                }
+                return;
+            }
+        }
+    }
+
+    /**
      * Fields, each followed by its description when it has one: core names that element after the field
      * (core_customfield\handler::instance_form_definition()).
      *

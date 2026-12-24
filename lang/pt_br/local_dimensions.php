@@ -522,6 +522,7 @@ $string['column_shortname'] = 'Nome curto';
 $string['column_shortnamewithlink'] = 'Nome curto com link';
 $string['column_sortorder'] = 'Ordem';
 $string['column_templatecontext'] = 'Contexto';
+$string['competency_add_parent_gone'] = 'Esta competência não existe mais, então nada pode ser adicionado abaixo dela.';
 $string['competency_id_missing'] = 'Competência não encontrada';
 $string['competency_id_missing_note'] = 'Esta competência não está disponível. Ela pode ter sido removida, ou o link está desatualizado.';
 $string['competency_parent_gone'] = 'O pai que você escolheu não existe mais. Escolha de novo e salve.';

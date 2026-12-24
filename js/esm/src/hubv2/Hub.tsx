@@ -98,7 +98,7 @@ import MoveDialog from './MoveDialog';
 import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
 import {summaryFacts, summaryLines} from './summary';
-import {carryOf, focusIsFree, hold, take} from './carry';
+import {carryOf, focusIsFree, hold, useCarried} from './carry';
 import ColumnHeads from './ColumnHeads';
 import type {Viewport} from './ColumnHeads';
 import {columnHeads, deepestLevel} from './columns';
@@ -121,7 +121,7 @@ import {useRoving} from './roving';
 import type {Roving} from './roving';
 import {NONE, extend, keepOnly, pickGesture, pickLevel, prune, toggle as togglePicked} from './multiselect';
 import type {Picked} from './multiselect';
-import {LAYOUT_EVENT, activation, isLayout, panesOf} from './selection';
+import {LAYOUT_EVENT, REDRAW_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
 import {OUTLINE_WIDTH, clampWidth, isNarrow, storeWidth, storedWidth} from './outlinewidth';
@@ -424,6 +424,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     layersRef.current = editor !== null || moveDialog !== null || bulk !== null;
     const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
     useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);
+    useEffect(() => {
+        /**
+         * Take what the tab is about to draw, whoever asked for it: this workspace, one shown before it, or the tab.
+         *
+         * @param {object} event The event, its detail {task}.
+         * @returns {void}
+         */
+        const onRedraw = (event: Event): void => {
+            event.preventDefault();
+            redraw.run((event as CustomEvent<{task: () => void}>).detail.task);
+        };
+        document.addEventListener(REDRAW_EVENT, onRedraw);
+        return () => document.removeEventListener(REDRAW_EVENT, onRedraw);
+    }, [redraw]);
 
     /**
      * Change the tree; the ref is what asynchronous work reads between renders.
@@ -1164,14 +1178,44 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Take a competency the server no longer has out of the tree, with those above it that are gone too, and read again
+     * the branch they were in.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const dropGone = (id: number): void => {
+        track('refresh', (async() => {
+            let at = id;
+            while (at !== ROOT) {
+                const above = treeRef.current.nodes[at]?.parentid ?? ROOT;
+                await refreshNode(at);
+                if (treeRef.current.nodes[at]) {
+                    break;
+                }
+                at = above;
+            }
+            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
+                choose(null);
+            }
+            if (hasBranch(treeRef.current, at)) {
+                await reloadBranch(at);
+            }
+            setCount(await countCompetencies(framework.id));
+            settled('delete');
+        })()).catch(notifyError);
+    };
+
+    /**
      * Whether a competency may be added under a parent: core resets the parent's rule, so one that has a rule
-     * now is asked about first.
+     * now is asked about first. One that is gone is said to be, and leaves the tree: core's form would offer the top
+     * level in its place.
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @returns {Promise} Resolves with whether to go on.
      */
     const mayAddUnder = async(parent: number): Promise<boolean> =>
-        parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);
+        parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent, () => dropGone(parent));
 
     /**
      * Show a competency the form created: its parent's children read again, the count, and itself revealed. The parent
@@ -2250,7 +2294,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 load('local_dimensions/central/structure'),
             ]);
             /**
-             * Show a framework in the tab, keeping what the viewer opened when it is this one.
+             * Show a framework in the tab, once nothing is open that this would close, keeping what the viewer opened when
+             * it is this one. The answer that brings here may come long after it was asked for.
              *
              * @param {number} frameworkid The framework; 0 lets the server choose.
              * @param {boolean} keep Whether this framework's branches and selection are kept.
@@ -2260,17 +2305,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 if (!pane) {
                     return;
                 }
-                if (keep) {
-                    hold(carryOf(framework.id, treeRef.current, selectedRef.current, lastPane.current));
-                }
-                tab.showFramework(pane, frameworkid).catch(notifyError);
+                tab.whenNothingIsOpen(() => {
+                    if (keep) {
+                        hold(carryOf(framework.id, treeRef.current, selectedRef.current, lastPane.current));
+                    }
+                    tab.showFramework(pane, frameworkid).catch(notifyError);
+                });
             };
             /**
-             * Show this framework again, as the server now has it, once nothing is open that this would close.
+             * Show this framework again, as the server now has it.
              *
              * @returns {void}
              */
-            const again = (): void => redraw.run(() => show(framework.id, true));
+            const again = (): void => show(framework.id, true);
             const canscalespage = props.structures.canscalespage;
             switch (id) {
                 case 'fwedit':
@@ -3123,7 +3170,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     // After a reload of the pane for this framework (an action on it), open again what the viewer had opened,
     // as many children loaded as before, and select what was selected (carry.ts). Once, at mount.
-    const carried = useRef(take(framework.id));
+    const carried = useCarried(framework.id);
     useEffect(() => {
         const carry = carried.current;
         carried.current = null;
@@ -3156,7 +3203,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 giveFocusBack({kind: 'item', pane: carry.pane}, itemKey(ROOT));
             }
         })()).catch(notifyError);
-    }, [choose, commit, ensureVisible, reloadBranch]);
+    }, [carried, choose, commit, ensureVisible, reloadBranch]);
 
     // Centre on a competency just revealed, once the layout has placed it.
     useEffect(() => {

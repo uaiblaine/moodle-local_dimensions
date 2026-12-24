@@ -198,7 +198,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
         $summary = $configured ? get_string('central_frameworks_scaleconfigured', 'local_dimensions') : '';
         $configbutton = '<button type="button" class="btn btn-outline-secondary" '
             . 'data-action="configure-scale">'
-            . get_string('central_frameworks_configurescale', 'local_dimensions') . '</button>'
+            . helper::scale_button_label() . '</button>'
             . ' <span class="text-muted small local-dimensions-scale-summary" data-region="scaleconfig-summary">'
             . $summary . '</span>';
         $mform->addElement('static', 'scaleconfig', '', $configbutton);

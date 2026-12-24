@@ -805,19 +805,60 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * A save of the framework's form may be answered after its window was left, with another form open: the reload would
      * take that form away, and what was typed in it, without a question. The wait itself is Jest's (whenfree.test.ts).
      *
-     * Changes that must make it fail: draw the framework again without waiting; forget one of what may be open; never
-     * look again once it closes.
+     * A framework created or imported is shown the same way, from the palette and from the Structures menu: the tab asks the
+     * workspace that is on the page when the answer comes, by an event it takes.
+     *
+     * Changes that must make it fail: show a framework without waiting, from either; forget one of what may be open; never
+     * look again once it closes; do not listen for the tab, or let it go on as if nobody had.
      *
      * @return void
      */
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
         $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
+        // One way to show a framework, which waits: what the reload keeps is read as it happens.
+        $this->assertMatchesRegularExpression(
+            '/tab\.whenNothingIsOpen\(\(\) => \{\s*if \(keep\) \{\s*hold\(.*?\);\s*\}\s*'
+                . 'tab\.showFramework\(pane, frameworkid\)\.catch\(notifyError\);\s*\}\);\s*\};/',
+            $this->between($hub, 'const show = (', 'const again = ')
+        );
+        $this->assertSame(1, substr_count($hub, '.showFramework('));
+        $this->assertStringContainsString('const again = (): void => show(framework.id, true);', $hub);
+        $this->assertStringContainsString('onSaved: (newid: number) => show(newid, false),', $hub);
         $this->assertStringContainsString(
-            'const again = (): void => redraw.run(() => show(framework.id, true));',
+            'frameworks.importFramework(props.structures.contextid, (newid: number) => show(newid, false));',
             $hub
         );
-        // An edit, the visibility and a duplicate show the framework again, and only through it.
-        $this->assertSame(1, substr_count($hub, 'show(framework.id, true)'));
+        $this->assertMatchesRegularExpression(
+            '/event\.preventDefault\(\);\s*redraw\.run\(\(event as CustomEvent<\{task: \(\) => void\}>\)\.detail\.task\);/',
+            $this->between($hub, 'const onRedraw = (', '};')
+        );
+        $this->assert_in_order($hub, [
+            'document.addEventListener(REDRAW_EVENT, onRedraw);',
+            'return () => document.removeEventListener(REDRAW_EVENT, onRedraw);',
+        ]);
+
+        // The tab's side: what nobody takes runs at once, and the menu's two answers go through it.
+        $structure = $this->source('structure');
+        $this->assertMatchesRegularExpression(
+            '/^\s*if \(document\.dispatchEvent\(new CustomEvent\(REDRAW_EVENT, \{cancelable: true, detail: \{task\}\}\)\)\) \{\s*'
+                . 'task\(\);\s*\}\s*$/',
+            $this->body($structure, 'whenNothingIsOpen')
+        );
+        $menu = $this->body($structure, 'initStructuresMenu');
+        $this->assertStringContainsString(
+            'const show = (id) => whenNothingIsOpen(() => showFramework(pane, id).catch(notifyError));',
+            $menu
+        );
+        $this->assertSame(1, substr_count($menu, 'showFramework('));
+        $this->assertStringContainsString('onSaved: show,', $menu);
+        $this->assertStringContainsString('Frameworks.importFramework(region.dataset.contextid, show)', $menu);
+        // Both sides name the same event.
+        $name = "/const REDRAW_EVENT = '([^']+)';/";
+        $selection = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/selection.ts');
+        $this->assertSame(1, preg_match($name, $structure, $sent));
+        $this->assertSame(1, preg_match($name, $selection, $heard));
+        $this->assertSame($sent[1], $heard[1]);
+
         $this->assertMatchesRegularExpression(
             '/saved: \(\) => \{\s*toast\.add\(.*?\);\s*if \(rootRef\.current\) \{\s*again\(\);\s*\}\s*\},/',
             $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
@@ -831,6 +872,42 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);',
             $hub
         );
+    }
+
+    /**
+     * Nothing with an effect is worked out in the argument of useRef() or useState(): that runs at every drawing, not at
+     * the mount alone. What the workspace kept over a reload was once taken so, by the workspace that was leaving.
+     *
+     * Change that must make it fail: take the carry in the argument of useRef() again.
+     *
+     * @return void
+     */
+    public function test_nothing_is_taken_at_every_drawing(): void {
+        $calls = [];
+        $kept = 0;
+        $root = dirname(__DIR__, 2) . '/js/esm/src';
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root)) as $file) {
+            if (!in_array($file->getExtension(), ['ts', 'tsx'], true)) {
+                continue;
+            }
+            // The type, whose parentheses are at most those of a function, then the argument up to its first bracket.
+            $pattern = '/\buse(?:Ref|State)\b(?:<(?:[^;=]|=>)*?>)?\(\s*(?!\(\) =>)([^;\n]*)/';
+            preg_match_all($pattern, $this->code((string) file_get_contents($file->getPathname())), $matches);
+            $kept += count($matches[1]);
+            foreach ($matches[1] as $argument) {
+                if (preg_match('/(?<!new )\b(\w+)(?:<[^()]*>)?\(/', $argument, $call)) {
+                    $calls[] = basename($file->getPathname()) . ': ' . $call[1];
+                }
+            }
+        }
+        // It only looks at the props.
+        $this->assertSame(['Hub.tsx: isLayout'], $calls);
+        $this->assertGreaterThan(50, $kept);
+
+        $carry = $this->code((string) file_get_contents($root . '/hubv2/carry.ts'));
+        $this->assertStringContainsString('useState(() => ({current: take(frameworkid)}))', $carry);
+        $hub = $this->code((string) file_get_contents($root . '/hubv2/Hub.tsx'));
+        $this->assertStringContainsString('const carried = useCarried(framework.id);', $hub);
     }
 
     /**
@@ -864,20 +941,22 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_the_rule_questions_read_the_parents_again(): void {
         $source = $this->source('rule_reset');
 
-        $this->assert_in_order($this->body($source, 'ruledName'), [
+        $this->assert_in_order($this->body($source, 'readParent'), [
             'if (!(id > 0)) {',
+            'return {gone: false, ruled: null};',
             "methodname: 'local_dimensions_get_structure_node'",
-            'answer.found && answer.node && answer.node.ruletype ? answer.node.shortname : null;',
+            'const node = answer.found && answer.node ? answer.node : null;',
+            'return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};',
         ]);
         $this->assert_in_order($this->body($source, 'confirmAdd'), [
-            'await ruledName(parentid);',
+            'await readParent(parentid);',
             'if (name === null) {',
             'return true;',
             "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
             'return askSave(',
         ]);
         $this->assert_in_order($this->body($source, 'confirmMove'), [
-            'Promise.all([ruledName(oldparentid), ruledName(newparentid)]);',
+            'Promise.all([readParent(oldparentid), readParent(newparentid)]);',
             'if (oldname === null && newname === null) {',
             'return true;',
             'escapeHtml(name)',
@@ -885,6 +964,35 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
             "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
             'return askSave(',
+        ]);
+    }
+
+    /**
+     * Adding under a parent that is gone says so, opens nothing, and reads the page's tree again, in the workspace and in
+     * the classic list: the form would offer the top level in its place.
+     *
+     * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was.
+     *
+     * @return void
+     */
+    public function test_nothing_is_added_under_a_parent_that_is_gone(): void {
+        $this->assertMatchesRegularExpression(
+            "/if \(gone\) \{\s*onGone\(\);\s*await addToast\(getString\('competency_add_parent_gone', 'local_dimensions'\)"
+                . ", \{type: 'danger'\}\);\s*return false;\s*\}\s*if \(name === null\) \{/",
+            $this->body($this->source('rule_reset'), 'confirmAdd')
+        );
+        $this->assertStringContainsString(
+            'RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))',
+            $this->source('structure')
+        );
+        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
+        $this->assertStringContainsString('.confirmAdd(parent, () => dropGone(parent));', $hub);
+        $this->assert_in_order($this->between($hub, 'const dropGone = (', "\n    };"), [
+            'while (at !== ROOT) {',
+            'await refreshNode(at);',
+            'at = above;',
+            'await reloadBranch(at);',
+            'setCount(await countCompetencies(framework.id));',
         ]);
     }
 
@@ -898,7 +1006,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $source = $this->source('structure');
 
         $this->assertMatchesRegularExpression(
-            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0\)\) \{\s*return;\s*\}'
+            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0, [^\n]*\)\) \{\s*return;\s*\}'
                 . '\s*const form = new ModalForm\(/',
             $this->body($source, 'openForm')
         );
@@ -936,7 +1044,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $source = $this->code((string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/Hub.tsx'));
 
         $this->assertStringContainsString(
-            "parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent);",
+            "parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent, ",
             $source
         );
         $this->assertMatchesRegularExpression(

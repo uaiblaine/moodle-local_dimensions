@@ -22,6 +22,7 @@ use local_dimensions\customfield\lp_handler;
 use local_dimensions\form\competency_dynamic_form;
 use local_dimensions\form\template_dynamic_form;
 use local_dimensions\helper;
+use local_dimensions\picture_manager;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -281,6 +282,129 @@ final class colour_fields_test extends \advanced_testcase {
         $this->assertSame(0, $page->query("//div[@class='local-dimensions-colour-layout']")->length);
         $this->assertSame(0, $page->query('//*[@data-react-component]')->length);
         $this->assertSame(1, $page->query("//*[@name='" . self::BESIDE[0] . "']")->length);
+    }
+
+    /**
+     * The two images end the section that holds the colours, in both forms, whatever sections the site has after it; no
+     * other field moves, and both are saved from there. Without the colours, or with nothing after their section, they are
+     * the last fields, as before.
+     *
+     * Changes that must make it fail: leave the images after the last section; put them in another order.
+     *
+     * @param string $formclass The form.
+     * @param string $area The area of its fields.
+     * @return void
+     */
+    #[DataProvider('forms')]
+    public function test_the_images_end_the_section_of_the_colours(string $formclass, string $area): void {
+        $this->site();
+        $handler = $area === helper::AREA_LP ? lp_handler::create() : competency_handler::create();
+        $images = array_map(
+            static fn(string $type): string => picture_manager::get_form_element_name($area, $type),
+            ['bgimage', 'cardimage']
+        );
+        $last = $this->order($this->draw($formclass));
+        $this->assertSame($images, array_slice($last, -2));
+
+        // A section of the site's own, after the plugin's.
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_customfield');
+        $category = $generator->create_category(['component' => 'local_dimensions', 'area' => $area, 'name' => 'Site fields']);
+        foreach (['siteone', 'sitetwo'] as $shortname) {
+            $generator->create_field(['categoryid' => $category->get('id'), 'type' => 'text', 'shortname' => $shortname]);
+        }
+        $handler->reset_configuration_cache();
+        $page = $this->draw($formclass);
+        $this->assertSame([...$last, 'customfield_siteone', 'customfield_sitetwo'], $this->order($page));
+        $section = "//fieldset[starts-with(@name, 'category_')][.//*[@name='%s']]/@name";
+        $look = $page->evaluate('string(' . sprintf($section, self::COLOURS[0]) . ')');
+        $this->assertNotSame('', $look);
+        foreach ($images as $name) {
+            $this->assertSame($look, $page->evaluate('string(' . sprintf($section, $name) . ')'), $name);
+        }
+        $this->assert_images_are_saved($formclass, $area, $images);
+
+        foreach ($handler->get_categories_with_fields() as $plugins) {
+            foreach ($plugins->get_fields() as $field) {
+                if (in_array('customfield_' . $field->get('shortname'), self::COLOURS, true)) {
+                    $handler->delete_field_configuration($field);
+                }
+            }
+        }
+        $handler->reset_configuration_cache();
+        $this->assertSame($images, array_slice($this->order($this->draw($formclass)), -2));
+    }
+
+    /**
+     * Send a form with a file in each image field and a site's field filled, and find them where they are kept.
+     *
+     * @param string $formclass The form.
+     * @param string $area The area of its fields.
+     * @param string[] $images The names of the image fields: the background's, the card's.
+     * @return void
+     */
+    private function assert_images_are_saved(string $formclass, string $area, array $images): void {
+        global $CFG, $USER;
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $post = [
+            'id' => 0,
+            'contextid' => \context_system::instance()->id,
+            'competencyframeworkid' => (int) $framework->get('id'),
+            'parentid' => 0,
+            'shortname' => 'Pictured',
+            'idnumber' => 'PICTURED',
+            'visible' => 1,
+            'description' => ['text' => '', 'format' => FORMAT_HTML],
+            'customfield_siteone' => 'Kept',
+        ];
+        foreach ($images as $name) {
+            $post[$name] = file_get_unused_draft_itemid();
+            get_file_storage()->create_file_from_pathname([
+                'contextid' => \context_user::instance($USER->id)->id,
+                'component' => 'user',
+                'filearea' => 'draft',
+                'itemid' => $post[$name],
+                'filepath' => '/',
+                'filename' => $name . '.png',
+            ], $CFG->dirroot . '/lib/tests/fixtures/gd-logo.png');
+        }
+        $_POST['sesskey'] = sesskey();
+        $query = http_build_query($formclass::mock_generate_submit_keys($post), '', '&');
+        $answer = \core_form\external\dynamic_form::execute($formclass, $query);
+        $this->assertTrue($answer['submitted']);
+        $data = json_decode($answer['data'], true);
+        $id = (int) ($data['competencyid'] ?? $data['templateid']);
+        foreach (['bgimage', 'cardimage'] as $index => $type) {
+            $files = get_file_storage()->get_area_files(
+                \context_system::instance()->id,
+                'local_dimensions',
+                picture_manager::get_filearea($area, $type),
+                $id,
+                'id',
+                false
+            );
+            $this->assertSame([$images[$index] . '.png'], array_values(array_map(
+                static fn(\stored_file $file): string => $file->get_filename(),
+                $files
+            )));
+        }
+        $handler = $area === helper::AREA_LP ? lp_handler::create() : competency_handler::create();
+        $this->assertSame('Kept', $handler->export_instance_data_object($id)->siteone);
+    }
+
+    /**
+     * The custom fields and the images of a form, each once, in the order they are drawn.
+     *
+     * @param \DOMXPath $page The form.
+     * @return string[] Their names.
+     */
+    private function order(\DOMXPath $page): array {
+        $names = [];
+        foreach ($page->query('//form//*[self::input or self::select or self::textarea]/@name') as $name) {
+            if (preg_match('/^(customfield_|local_dimensions_(bg|card)image_)[a-z0-9_]+/', $name->nodeValue, $match)) {
+                $names[$match[0]] = $match[0];
+            }
+        }
+        return array_values($names);
     }
 
     /**

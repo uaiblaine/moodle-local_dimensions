@@ -300,6 +300,71 @@ final class competency_form_parent_test extends \advanced_testcase {
     }
 
     /**
+     * A form left open keeps saving when the parent it was drawn with is gone and its competency is elsewhere: nobody chose
+     * a parent, so nothing is refused and nothing moves. Refused for another field, it is drawn where the competency is,
+     * and not at the top level, which would be saved next.
+     *
+     * Changes that must make it fail: refuse the untouched parent as if it were chosen; draw the form again without the
+     * stored parent.
+     *
+     * @return void
+     */
+    public function test_a_parent_nobody_touched_that_is_gone_is_no_choice(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        api::delete_competency($this->id('A'));
+        $this->rule('B');
+
+        // An ID number that is taken: the error is that field's, and none is the parent's.
+        $answer = $this->call($this->post($form, ['shortname' => 'Typed', 'idnumber' => 'C']));
+        $this->assertFalse($answer['submitted']);
+        $this->assertStringContainsString(get_string('idnumbertaken', 'error'), $answer['html']);
+        $this->assertStringNotContainsString(get_string('competency_parent_gone', 'local_dimensions'), $answer['html']);
+        $again = $this->post($answer['html'], ['idnumber' => 'X']);
+        $this->assertSame([(string) $this->id('B'), (string) $this->id('B')], [$again['parentid'], $again['drawnparentid']]);
+
+        foreach ([$this->post($form, ['shortname' => 'First']), ['shortname' => 'Second'] + $again] as $post) {
+            $this->assertTrue($this->call($post)['submitted']);
+            $this->assertSame($post['shortname'], $this->stored('X')->get('shortname'));
+            $this->assertSame($this->id('B'), (int) $this->stored('X')->get('parentid'));
+            $this->assertSame(self::RULE, $this->stored('B')->get('ruletype'));
+        }
+
+        // Control: the same parent, chosen in a form drawn with another, is refused.
+        $answer = $this->call($this->post($this->draw('X', 'B'), ['parentid' => $this->id('A')]));
+        $this->assertFalse($answer['submitted']);
+        $this->assertStringContainsString(get_string('competency_parent_gone', 'local_dimensions'), $answer['html']);
+    }
+
+    /**
+     * The form of a new competency is not drawn for a parent that is gone, or is of another framework: the select would show
+     * the top level, and the save would go there. The controls are a parent that is there, and the top level.
+     *
+     * @return void
+     */
+    public function test_a_form_under_a_parent_that_is_gone_is_not_drawn(): void {
+        $this->tree();
+        $foreign = $this->elsewhere();
+        $gone = $this->id('C');
+        api::delete_competency($gone);
+        $args = ['id' => 0, 'competencyframeworkid' => (int) $this->tree['A']->get('competencyframeworkid')];
+        foreach ([$gone, (int) $foreign->get('id')] as $parentid) {
+            try {
+                $this->call($args + ['parentid' => $parentid]);
+                $this->fail('A form was drawn.');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('competency_add_parent_gone', $e->errorcode);
+                $this->assertStringNotContainsString('Elsewhere', $e->getMessage());
+            }
+        }
+        foreach ([$this->id('A'), 0] as $parentid) {
+            $form = $this->post($this->call($args + ['parentid' => $parentid])['html'], []);
+            $this->assertSame((string) $parentid, $form['parentid']);
+        }
+    }
+
+    /**
      * A move is refused once for a rule set since on the parent it leaves, as on the one it joins.
      *
      * @return void

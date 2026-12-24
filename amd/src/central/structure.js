@@ -107,6 +107,12 @@ const WORKSPACE_VIEWS = ['outline', 'map', 'both'];
  */
 const LAYOUT_EVENT = 'local_dimensions:hubv2-layout';
 
+/**
+ * @type {String} The event that asks the workspace to draw the tab again when nothing is open in it (REDRAW_EVENT in
+ * js/esm/src/hubv2/selection.ts).
+ */
+const REDRAW_EVENT = 'local_dimensions:hubv2-redraw';
+
 /** @type {HTMLElement|null} */
 let activeRow = null;
 /** @type {HTMLElement|null} The tab region, captured at init for the footer dispatch. */
@@ -815,7 +821,8 @@ const refreshNode = async(pane, id) => {
 /**
  * Open the competency modal form. On success, editing an existing competency refreshes just
  * that node in place (keeping the tree expansion + selection); creating one reloads the tab so
- * the new node appears. Adding under a parent with a completion rule asks first: core resets it.
+ * the new node appears. Adding under a parent with a completion rule asks first: core resets it; under one that is gone
+ * nothing opens, and the tab is reloaded without it.
  * One press at a time, until the form is on the page.
  *
  * @param {HTMLElement} pane
@@ -824,7 +831,7 @@ const refreshNode = async(pane, id) => {
  */
 const openForm = oneAtATime(async(pane, args, titlekey) => {
     const editingid = Number(args.id) || 0;
-    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0)) {
+    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))) {
         return;
     }
     const form = new ModalForm({
@@ -1457,6 +1464,21 @@ export const showFramework = (pane, frameworkid) => {
 };
 
 /**
+ * Run what draws the tab again with the answer to something asked for a while ago, a save or an import: at once, or once
+ * the form, the name or the dialogue that the person has opened in the workspace since is closed.
+ *
+ * Asked of whichever workspace is on the page when the answer comes. The classic list has none, and its forms are
+ * dialogues beside the tab, which drawing it again does not close.
+ *
+ * @param {Function} task Draws the tab again.
+ */
+export const whenNothingIsOpen = (task) => {
+    if (document.dispatchEvent(new CustomEvent(REDRAW_EVENT, {cancelable: true, detail: {task}}))) {
+        task();
+    }
+};
+
+/**
  * The framework to show once one is deleted: the next one the select lists, else the one before, else none.
  *
  * @param {Number} deletedid The deleted framework.
@@ -1501,6 +1523,7 @@ const initStructuresMenu = (region, pane) => {
         return;
     }
     const canscalespage = region.dataset.canscalespage === '1';
+    const show = (id) => whenNothingIsOpen(() => showFramework(pane, id).catch(notifyError));
     menu.addEventListener('click', (event) => {
         const item = event.target.closest('[data-action]');
         if (!item || !menu.contains(item)) {
@@ -1517,13 +1540,12 @@ const initStructuresMenu = (region, pane) => {
         if (action === 'structures-new') {
             closeStructuresMenu(menu);
             Frameworks.createFramework(region.dataset.contextid, {
-                onSaved: (id) => showFramework(pane, id).catch(notifyError),
+                onSaved: show,
                 canscalespage: canscalespage,
             }).catch(notifyError);
         } else if (action === 'structures-import') {
             closeStructuresMenu(menu);
-            Frameworks.importFramework(region.dataset.contextid, (id) => showFramework(pane, id).catch(notifyError))
-                .catch(notifyError);
+            Frameworks.importFramework(region.dataset.contextid, show).catch(notifyError);
         }
     });
 };

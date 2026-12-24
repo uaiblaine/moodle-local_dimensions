@@ -11,12 +11,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * the reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
- * what is held without a DOM.
+ * what is held without a DOM, and that only a mount takes it with a component that is drawn again.
  *
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useState } from "react";
 import { ROOT, ancestors } from "./tree";
 let held = null;
 const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null) => {
@@ -42,10 +43,15 @@ const take = /* @__PURE__ */ __name((frameworkid) => {
   held = null;
   return carry && carry.frameworkid === frameworkid ? carry : null;
 }, "take");
+const useCarried = /* @__PURE__ */ __name((frameworkid) => {
+  const [box] = useState(() => ({ current: take(frameworkid) }));
+  return box;
+}, "useCarried");
 export {
   carryOf,
   focusIsFree,
   hold,
-  take
+  take,
+  useCarried
 };
 //# sourceMappingURL=carry.dev.js.map
