@@ -6,6 +6,124 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v5.2.0.2] - 2026-12-24
+
+The corrections and improvements the Moodle 5.3 line received since v5.2-r1, carried to this branch. The new features
+that need Moodle 5.3 (the hub's React workspace and its map) stay there.
+
+### Upgrading
+
+- **A structure CSV with *Update the existing structure* now writes what the file says**: a description or a completion
+  rule left empty in the file is emptied on the site. It used to be kept.
+- **A structure or template file with a row the import would drop is refused**, naming the rows, before anything is
+  written. It used to import the rest.
+- **A course counts as managed only for somebody who can still enter it**: a manager whose role is only in a course,
+  with no active enrolment and no `moodle/course:view`, no longer sees that course in the hub's numbers and pickers,
+  and cannot change its enrolment methods there.
+- **Self enrolment created from the hub is enabled at once**, whatever the site's default for new courses, and open to
+  the chosen cohort alone. On a site that requires enrolment keys a key is generated.
+- **Reports**: "Proficient" reads a competency nobody has rated as "No", in the column and the filter, in *Learning plan
+  competencies* and *Competency ratings in courses*, and a due date filter no longer lists plans and templates without a
+  due date. A saved report with one of these filters can list other rows than before.
+- **Deleting a plan template with a completed plan** no longer offers to unlink its plans, because Moodle refuses it, and
+  nothing is chosen beforehand.
+- In Portuguese, the two sections of the competency's and the template's form are now "Comportamento" and "Aparência".
+  The names are written when the plugin is installed, so a site that already has it keeps the old ones until somebody
+  renames the two categories in the plugin's custom fields pages.
+- `local_dimensions_apply_import_templates` takes `remedies`, a list, in the place of `remedy`. The `template_courses`
+  cache and `helper::manageable_course_ids()` are gone.
+
+No database changes.
+
+### Added
+
+- **Full plan overview: the Journey view**, a third layout beside the list and the cards: what happened in the plan,
+  newest first, by month. Each record names its competency, the rating it brought, who did it and the note; older
+  records come with *Load more*. It is offered only to a viewer who may open the competencies' detail. New read web
+  service `local_dimensions_get_plan_journey`.
+- **Full plan overview: the plan's actions**: its status while it is a draft, *Request review* and *Cancel review
+  request* exactly when Moodle allows them, and a link to Moodle's plan page. `view-plan.php` takes `competencyid` and
+  opens that competency on arrival.
+- **A hook for other plugins**, `\local_dimensions\hook\competency_status_badges`: plain-text status pills beside a
+  competency on the plan overview and on the tracker (README, "For developers").
+- **Competency hub**: before a competency is deleted the hub says why it cannot be, or how many competencies go with it.
+  New read web services `local_dimensions_competency_delete_check`, `local_dimensions_framework_delete_check` and
+  `local_dimensions_template_delete_check`, each with the checks of Moodle's own deletion.
+
+### Changed
+
+- **The course cards of the plan overview** share one shape: a cover, the name, what completing the course does to the
+  competency, then the progress. The name is the card's only link; a completed course draws a green seal in place of the
+  bar; a course with no completion tracking draws no "0%". Under Boost Union or a child theme, three of its course
+  overview settings decide the cards (README).
+- **What a page reads no longer grows with its rows**: the plan overview, the images of a cold cache, the lists of cohorts
+  and participants, the hub's lists and the user picker read their lookups together. New `plan_trail_cache::get_many()`.
+- The *Return to plan* button follows the links at once: the list of courses is no longer stored for an hour.
+
+### Fixed: data that misled or was lost
+
+- **A completion rule is not reset without a word.** Moodle removes the rule of a competency when a child is added under
+  it or moves in or out. Adding and dragging ask first when a parent has a rule at that moment, and the competency form
+  says which rules the chosen parent resets.
+- The number of learning plans on a competency counts the templates its list shows, those the reader may read; a plan
+  unlinked from its template is listed among the participants only for somebody who may read its owner's plans.
+- Plans of one template are created by one run at a time, a single plan added by hand included, so a person in two
+  cohorts no longer gets two plans.
+- Reports: a completed plan's competencies carry the order Moodle archived.
+- Custom CSS edited while *Enable custom SCSS* is off shows when it is switched on again; renaming an option of a custom
+  field reaches the cards and filters at once; deleting the SCSS field takes its CSS off the pages.
+- A stored rule configuration that is not an object ended the Rules tab in an error.
+
+### Fixed: imports
+
+- Structure import: a taken ID number is an error on the file, which says where only to who may know; a competency whose
+  parent is not in the file, a row without a short name or an ID number, an ID number two rows have and a description
+  format Moodle does not have are refused in one message that names the rows. An update leaves a hidden structure hidden.
+- Template import: every file made by *Export* came back blocked over the description's format; the four formats Moodle
+  has are taken again.
+- Template import: a row that would update a template shows what it would change and the plans it reaches, and is refused
+  when that template changed after the preview. A row that waits for several decisions shows them all. The later of two
+  rows that name the same template is refused. A name longer than 100 characters is looked up as it is stored. One import
+  is applied at a time on the site.
+- Template import: after the rows are applied the dialogue says what the run wrote, a written row has nothing left to
+  tick, and a run that ends after the dialogue was closed is reported on the page.
+- Duplicating a template leaves its ID number with the original, so a CSV update still finds one template.
+
+### Fixed: Competency hub
+
+- Enrolment methods are read, queued and changed only for somebody who can still enter the course. When a background
+  action ends, its row shows the role, the date and the state of the method; an action whose attempts are used up no
+  longer leaves the course on "Processing".
+- What a deletion takes is asked when *Delete* is pressed, never read from a page drawn before; a second press on *Delete*,
+  *Add* or a drop opens no second question; a question that could not be loaded is reported.
+- A drag whose move fails puts the competency back; the parent list of the competency form is in tree order; attaching a
+  cohort that was attached already is not logged again; the category entry asks for the login before it looks the category
+  up; the chosen structure is said to a screen reader.
+- An answer that refuses a request (HTTP 4xx) is shown as such, not as "Connection lost".
+- On a phone, the structure select no longer widens the page, and neither do the other selects that share a row.
+- The two forms say in one line which settings are inherited, with a help that explains each choice.
+- One name for one thing: the relation between two competencies is *Related* everywhere.
+
+### Fixed: learner pages
+
+- No activity of a section the learner cannot open is named in the plan's course cards, as on the course page.
+- The state of an activity and of a section, and the type of an activity, are said to a screen reader. Each favourites
+  star is named by its competency, and each evidence row by its description and date.
+- The focus stays on the page when a control goes with its own press; a change of the filters says how many competencies
+  or courses are left. The plan's list is no longer a live region, which had whole rows read out.
+- A competency's detail, or its Rules tab, that fails to load says so in its place with a *Retry* button.
+- Favourites only: the card at the end of the list says how many competencies its press brings under the other filters.
+- With a text in the search on a narrow line, the first press on a competency or a course did nothing. Enter in the
+  search with no suggestion highlighted raised an error in Moodle's own script.
+- The children of an "all children" rule come in the structure's order.
+- A locked course card no longer has its progress worked out.
+
+### Fixed: names and sentences
+
+- With "Remove HTML tags from all activity names" (`formatstringstriptags`) off, names were drawn as "R&amp;D", and a
+  name holding a tag failed the whole answer of several services. Every such name now goes through `local\plaintext`.
+- The sentences the templates built from a value are built from the plain value and printed escaped once.
+
 ### Changed
 
 - Version `2026042022`. The actions drawn as a link that stands on its own no longer show an underline, at rest or under
