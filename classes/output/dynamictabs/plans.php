@@ -188,6 +188,7 @@ class plans extends \core\output\dynamic_tabs\base {
         $selected = $templates[$templateid] ?? null;
 
         $metadatamap = template_metadata_cache::get_metadata_for_many(array_keys($templates));
+        $competencycounts = helper::count_competencies_by_template(array_keys($templates));
         $hashiddentemplates = false;
         $templateoptions = [];
         foreach ($templates as $id => $template) {
@@ -201,7 +202,7 @@ class plans extends \core\output\dynamic_tabs\base {
                 'name' => $name,
                 'idnumber' => $idnumber,
                 'search' => \core_text::strtolower($name . ' ' . $idnumber),
-                'competencycount' => api::count_competencies_in_template($id),
+                'competencycount' => $competencycounts[$id] ?? 0,
                 'visible' => $visible,
                 'selected' => $id === $templateid,
                 'duedate' => $optduedate > 0

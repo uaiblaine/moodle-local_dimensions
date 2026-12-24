@@ -102,17 +102,16 @@ class list_template_participants extends external_api {
         require_capability('moodle/competency:templateview', $context);
         $tid = (int) $template->get('id');
 
-        // Attached cohorts (id => name); validate the cohort filter against them.
-        $attached = [];
-        foreach (template_cohort::get_relations_by_templateid($tid) as $relation) {
-            $cid = (int) $relation->get('cohortid');
-            $cohort = $DB->get_record('cohort', ['id' => $cid], 'id, name');
-            if ($cohort) {
-                $attached[$cid] = format_string($cohort->name, true, ['context' => $context]);
-            }
-        }
+        // Attached cohorts that still exist; validate the cohort filter against them.
+        $attached = array_map(intval(...), $DB->get_fieldset_sql(
+            "SELECT c.id
+               FROM {cohort} c
+               JOIN {" . template_cohort::TABLE . "} tc ON tc.cohortid = c.id
+              WHERE tc.templateid = :tid",
+            ['tid' => $tid]
+        ));
         $cohortfilter = (int) $params['cohortid'];
-        if ($cohortfilter > 0 && !isset($attached[$cohortfilter])) {
+        if ($cohortfilter > 0 && !in_array($cohortfilter, $attached, true)) {
             $cohortfilter = 0;
         }
 
@@ -159,7 +158,7 @@ class list_template_participants extends external_api {
         $items = [];
         if (!empty($records)) {
             $membership = self::cohort_membership(
-                array_keys($attached),
+                $attached,
                 array_map(static fn($r) => (int) $r->userid, $records),
                 $context
             );

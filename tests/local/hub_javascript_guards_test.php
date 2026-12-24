@@ -372,6 +372,20 @@ final class hub_javascript_guards_test extends \basic_testcase {
         ]);
         $this->assertSame(1, substr_count($source, "'core_competency_set_parent_competency'"));
         $this->assertMatchesRegularExpression('/if \(!moved\) \{\s*putNodeBack\(node, home\);/', $source);
+        // A move that failed puts the row back; one that was saved asks for the tree again.
+        $this->assertMatchesRegularExpression(
+            '/\.catch\(\(error\) => \{\s*putNodeBack\(node, home\);\s*notifyError\(error\);/',
+            $source
+        );
+        $this->assert_in_order($this->body($source, 'reparentNode'), [
+            "methodname: 'core_competency_set_parent_competency'",
+            'try {',
+            'await reloadPane(pane);',
+            '} catch (error) {',
+            'notifyError(error);',
+            'await reloadPane(pane).catch(() => null);',
+            'return true;',
+        ]);
     }
 
     /**

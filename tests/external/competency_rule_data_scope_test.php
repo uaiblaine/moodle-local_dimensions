@@ -393,4 +393,29 @@ final class competency_rule_data_scope_test extends \advanced_testcase {
             'planid' => $planid,
         ]);
     }
+
+    /**
+     * The children of an "all children" rule come in the structure's own order.
+     *
+     * @return void
+     */
+    public function test_the_children_come_in_the_structures_order(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $f = $this->build_fixture(plan::STATUS_ACTIVE);
+        $this->setUser($f['ownerid']);
+        $order = function () use ($f): array {
+            $response = $this->call($f['inplan'], $f['planid']);
+            $this->assertFalse($response['error'], json_encode($response));
+            return array_column(json_decode($response['data'], true)['children'], 'id');
+        };
+        foreach ([[$f['ratedchild'], $f['unratedchild']], [$f['unratedchild'], $f['ratedchild']]] as $expected) {
+            // Written last to first, so a database that answers in the order of its writes is caught.
+            foreach (array_reverse($expected, true) as $position => $id) {
+                $DB->set_field('competency', 'sortorder', $position, ['id' => $id]);
+            }
+            $this->assertEquals($expected, $order());
+        }
+    }
 }

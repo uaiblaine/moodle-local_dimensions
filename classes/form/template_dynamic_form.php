@@ -299,9 +299,7 @@ class template_dynamic_form extends \core_form\dynamic_form {
         lp_handler::create()->instance_form_save_with_image($data, $id <= 0, $templateid);
 
         \local_dimensions\template_metadata_cache::invalidate_template($templateid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            \local_dimensions\scss_manager::invalidate_cache($templateid, 'lp');
-        }
+        \local_dimensions\scss_manager::invalidate_cache($templateid, 'lp');
 
         return ['templateid' => $templateid];
     }
