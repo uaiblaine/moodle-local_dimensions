@@ -136,8 +136,9 @@ export type CheckButtonProps = {
 };
 
 /**
- * The "Check" button of the workspace's bar, with the loud counter of findings above zero; its count is in its
- * name, the counter itself is hidden from assistive technology (the Design System's counter).
+ * The "Check" button of the workspace's bar, with the quiet counter of findings after its word, above zero (the
+ * Design System's counter: the loud one sits on a corner, over the word it counts). Its count is in its name; the
+ * counter itself is hidden from assistive technology.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The button.
@@ -153,7 +154,7 @@ export const CheckButton = ({labels, findings, open, buttonRef, onToggle}: Check
         <i className="fa fa-list-check me-1" aria-hidden="true" />{labels.hubv2_checker}
         {findings !== null && findings > 0 ? (
             <>
-                <span className="local-dimensions-hubv2-badge" aria-hidden="true">{findings}</span>
+                <span className="local-dimensions-hubv2-checkcount" aria-hidden="true">{findings}</span>
                 <span className="visually-hidden">, {fillCount(labels, 'hubv2_findings', findings)}</span>
             </>
         ) : null}

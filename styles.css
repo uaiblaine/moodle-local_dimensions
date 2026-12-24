@@ -9310,10 +9310,14 @@ a.local-dimensions-central-links-badge-warn:focus {
     white-space: nowrap;
 }
 
-/* Shrinks a hundred times faster than the name, so the name keeps the room until the meta is gone. */
+/*
+ * Gives way before the name does. A flex row shares what is missing in proportion to shrink times size, so the name
+ * still loses its part of it: with a factor of 100 that was 1 or 2 px, enough for an ellipsis on a name that fits.
+ * This one leaves it under the 1/64 px a browser lays out in, whatever the two widths.
+ */
 .local-dimensions-hubv2-ometa {
     display: inline-flex;
-    flex: 0 100 auto;
+    flex: 0 1000000 auto;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
@@ -10623,12 +10627,10 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 /*
- * The "Check" button and its loud counter, the Design System's one round shape on a bar. It sits just before
- * "Commands", which stays the bar's last control (the map's Tab stop follows it), and takes over the push to the
- * bar's end.
+ * The "Check" button and its quiet counter. It sits just before "Commands", which stays the bar's last control (the
+ * map's Tab stop follows it), and takes over the push to the bar's end.
  */
 .local-dimensions-hubv2-checkbtn {
-    position: relative;
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -10640,20 +10642,11 @@ a.local-dimensions-central-links-badge-warn:focus {
     margin-inline-start: 0;
 }
 
-.local-dimensions-hubv2-badge {
-    position: absolute;
-    top: -0.25rem;
-    inset-inline-end: -0.25rem;
-    min-width: 1rem;
-    height: 1rem;
-    padding: 0 0.25rem;
-    border-radius: 50rem;
-    background-color: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
+/* In the button's own ink, not the muted one: the button inverts while it is hovered and while the checker is open. */
+.local-dimensions-hubv2-checkcount {
+    margin-inline-start: 0.375rem;
     font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1rem;
-    text-align: center;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
