@@ -41,8 +41,8 @@ Feature: Act on the plan and open a competency from the plan overview
       | name       | user     | status | competencies |
       | Behat plan | student1 | active | AC1, BC1     |
     When I am on the "Behat plan > BC1" "local_dimensions > View plan competency" page logged in as "student1"
-    Then the "aria-expanded" attribute of "Bravo competency" "button" should contain "true"
-    And the "aria-expanded" attribute of "Alpha competency" "button" should contain "false"
+    Then the "aria-expanded" attribute of "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Bravo competency')]" "xpath_element" should contain "true"
+    And the "aria-expanded" attribute of "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element" should contain "false"
     And I should see "Progress" in the "#local-dimensions-viewplan-accordion" "css_element"
     And the view of competency "BC1" in plan "Behat plan" should be logged "1" time
     And the view of competency "AC1" in plan "Behat plan" should be logged "0" times

@@ -24,13 +24,13 @@ Feature: Log competency views from the learner pages
       | Behat plan | student1 | active | AC1, BC1     |
     When I am on the "Behat plan" "local_dimensions > View plan" page logged in as "student1"
     Then the view of plan "Behat plan" should be logged "1" time
-    When I click on "Alpha competency" "button"
+    When I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     Then the view of competency "AC1" in plan "Behat plan" should be logged "1" time
     # Collapse, expand again, then reopen the same competency from the grid: still one view logged.
-    When I click on "Alpha competency" "button"
-    And I click on "Alpha competency" "button"
+    When I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     And I click on "Cards" "button" in the "[data-region='local-dimensions-line-view']" "css_element"
-    And I click on "Alpha competency" "button"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     # The Progress tab exists only once the detail has rendered, which is when the view is logged.
     Then I should see "Progress" in the "Alpha competency" "dialogue"
     When I click on "Next" "button" in the ".local-dimensions-modal-pager" "css_element"
@@ -46,7 +46,7 @@ Feature: Log competency views from the learner pages
       | plan          | competency | user     |
       | Finished plan | AC1        | student1 |
     When I am on the "Finished plan" "local_dimensions > View plan" page logged in as "student1"
-    And I click on "Alpha competency" "button"
+    And I click on "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Alpha competency')]" "xpath_element"
     Then the completed-plan view of competency "AC1" in plan "Finished plan" should be logged "1" time
     And the view of competency "AC1" in plan "Finished plan" should be logged "0" times
 
