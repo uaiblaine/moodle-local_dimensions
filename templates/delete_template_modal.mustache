@@ -26,7 +26,11 @@
 
     Context variables required:
     * name (string) - Template short name.
-    * plancount (int) - Number of learner plans created from the template.
+    * inplanslabel (string) - managetemplates_delete_inplans made from the plan count, as HTML.
+    * unlinknote (string) - managetemplates_delete_unlink_note made from the plan count.
+    * deleteplansnote (string) - managetemplates_delete_deleteplans_note made from the plan count.
+
+    local_dimensions/central/plans builds the three strings from an integer count before rendering.
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -34,7 +38,9 @@
     Example context (json):
     {
         "name": "Onboarding plan",
-        "plancount": 12
+        "inplanslabel": "This template is used in <strong>12 learner plans</strong>.",
+        "unlinknote": "The 12 plans will continue to exist, without a template.",
+        "deleteplansnote": "Removes the 12 learner plans — irreversible."
     }
 }}
 <div class="local-dimensions-delete-template-modal">
@@ -43,7 +49,9 @@
         <strong class="local-dimensions-delete-template-shortname">{{name}}</strong>
     </p>
     <p class="local-dimensions-delete-template-inplans">
-        {{#str}} managetemplates_delete_inplans, local_dimensions, {{plancount}} {{/str}}
+        {{! Triple stash: the lang string carries its own strong tags, and the module builds it from an
+            integer count, so no user text reaches this markup. }}
+        {{{inplanslabel}}}
     </p>
     <fieldset class="local-dimensions-delete-template-options">
         <legend class="visually-hidden">{{#str}} managetemplates_delete_options, local_dimensions {{/str}}</legend>
@@ -54,7 +62,7 @@
                     {{#str}} managetemplates_delete_unlink, local_dimensions {{/str}}
                 </span>
                 <span class="local-dimensions-delete-template-option-note">
-                    {{#str}} managetemplates_delete_unlink_note, local_dimensions, {{plancount}} {{/str}}
+                    {{unlinknote}}
                 </span>
             </span>
         </label>
@@ -65,7 +73,7 @@
                     {{#str}} managetemplates_delete_deleteplans, local_dimensions {{/str}}
                 </span>
                 <span class="local-dimensions-delete-template-option-note">
-                    {{#str}} managetemplates_delete_deleteplans_note, local_dimensions, {{plancount}} {{/str}}
+                    {{deleteplansnote}}
                 </span>
             </span>
         </label>
