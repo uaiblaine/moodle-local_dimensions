@@ -148,19 +148,13 @@ class template_dynamic_form extends \core_form\dynamic_form {
         lp_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         lp_handler::create()->instance_form_definition($mform, $this->get_templateid(), '');
 
-        // Cascade explainer, naming the two cascading selects and placed right above them.
+        // Cascade explainer, a line with its help right above the cascading selects.
+        $inherit = get_string('enrollmentfilter_inherit', 'local_dimensions');
         $cascadehelp = $mform->createElement(
             'static',
             'local_dimensions_cascadehelp',
-            '',
-            get_string('cascade_help', 'local_dimensions', (object) [
-                'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
-                'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
-                'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
-                'showdate' => get_string('showlockeddate', 'local_dimensions'),
-                'displaymode' => get_string('displaymode', 'local_dimensions'),
-                'tracker' => get_string('displaymode_competencies', 'local_dimensions'),
-            ])
+            get_string('cascade', 'local_dimensions'),
+            get_string('cascade_note', 'local_dimensions', $inherit)
         );
         $cascadetarget = 'customfield_' . constants::CFIELD_ENROLLMENTFILTER;
         if ($mform->elementExists($cascadetarget)) {
@@ -168,6 +162,16 @@ class template_dynamic_form extends \core_form\dynamic_form {
         } else {
             $mform->addElement($cascadehelp);
         }
+        $mform->addHelpButton('local_dimensions_cascadehelp', 'cascade', 'local_dimensions', '', false, (object) [
+            'inherit' => $inherit,
+            'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
+            'enrolled' => get_string('enrollmentfilter_enrolled', 'local_dimensions'),
+            'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
+            'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
+            'showdate' => get_string('showlockeddate', 'local_dimensions'),
+            'displaymode' => get_string('displaymode', 'local_dimensions'),
+            'tracker' => get_string('displaymode_competencies', 'local_dimensions'),
+        ]);
 
         // Show each cascade setting only for the display mode it affects. The displaymode select
         // submits the 1-based option index, which equals the DISPLAYMODE_* constant by construction.

@@ -304,6 +304,14 @@ class template_import_analyser {
 
         // The row's own defects come first: they are true whatever it matches.
         $blocked = $this->first_block($row, $shortname, $duedate, $cf, (int) $match['id']);
+        if ((int) $match['id'] > 0 && ($blocked === null || !empty($blocked['remedies']))) {
+            // What an update would do, on a row that waits for a decision too: it is made, and fingerprinted, on this.
+            $item['diff'] = $this->build_diff((int) $match['id'], $row, $duedate, $cf);
+            $item['blast'] = $this->build_blast((int) $match['id'], $links);
+            if ($item['blast']['cohorts'] > 0) {
+                $this->add_notice('syncqueued');
+            }
+        }
         if ($blocked !== null) {
             return $this->apply_block($item, $blocked);
         }
@@ -312,11 +320,6 @@ class template_import_analyser {
         }
 
         if ((int) $match['id'] > 0) {
-            $item['diff'] = $this->build_diff((int) $match['id'], $row, $duedate, $cf);
-            $item['blast'] = $this->build_blast((int) $match['id'], $links);
-            if ($item['blast']['cohorts'] > 0) {
-                $this->add_notice('syncqueued');
-            }
             $changes = !empty($item['diff']) || $item['blast']['linksadded'] > 0 || $item['blast']['reordered'];
             if (!$changes) {
                 $item['verdict'] = template_import_verdict::VERDICT_INSYNC;
@@ -951,8 +954,10 @@ class template_import_analyser {
         }
 
         $diff = [];
-        if ((string) $row->shortname !== (string) $stored->get('shortname')) {
-            $diff[] = ['field' => 'shortname', 'from' => (string) $stored->get('shortname'), 'to' => (string) $row->shortname];
+        // A longer name is only ever written shortened (REMEDY_TRUNCATE).
+        $shortname = \core_text::substr((string) $row->shortname, 0, self::SHORTNAME_MAXLENGTH);
+        if ($shortname !== (string) $stored->get('shortname')) {
+            $diff[] = ['field' => 'shortname', 'from' => (string) $stored->get('shortname'), 'to' => $shortname];
         }
         if ($row->description !== null) {
             $to = \clean_param((string) $row->description, PARAM_CLEANHTML);

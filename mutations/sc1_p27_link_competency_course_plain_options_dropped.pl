@@ -1,1 +1,1 @@
-s/\$plain = \['context' => \$coursecontext, 'escape' => false\];/\$plain = ['context' => \$coursecontext];/;
+s/plaintext::format\((.*?), \$coursecontext\)/format_string($1, true, ['context' => \$coursecontext])/g;

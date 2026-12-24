@@ -229,6 +229,9 @@ class template_import_preview implements renderable, templatable {
             'outcomebadge' => $outcome === '' ? '' : template_import_verdict::outcome_badge($outcome),
             'diff' => $item['diff'],
             'hasdiff' => !empty($item['diff']),
+            // The differences and the reach of a row that may create a template instead are those of one choice.
+            'ifupdated' => $item['reason'] === template_import_verdict::REASON_SHORTNAMETAKEN
+                ? get_string('central_plans_import_row_ifupdated', 'local_dimensions') : '',
             'remedies' => self::export_remedies($item),
             'hasremedies' => !empty($item['remedies']),
             'remaps' => self::export_remaps($item),

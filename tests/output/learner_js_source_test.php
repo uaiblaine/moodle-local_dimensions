@@ -633,6 +633,75 @@ final class learner_js_source_test extends \basic_testcase {
     }
 
     /**
+     * An evidence row's button is named by its own evidence: two rows of one type are two names.
+     *
+     * Changes that must make it fail: drop the description, or the date, from the name.
+     *
+     * @return void
+     */
+    public function test_an_evidence_row_is_named_by_its_own_evidence(): void {
+        $row = $this->function_body($this->code($this->js_source('accordion')), 'renderEvidenceRow');
+
+        $this->assertMatchesRegularExpression(
+            "/const rowName = \[\s*typeInfo\.label,\s*fromExporter\(ev\.description\)\.trim\(\),\s*"
+                . "ev\.timecreated \? formatTimestamp\(ev\.timecreated, strMap\.dateFormat\) : ''\s*"
+                . "\]\.filter\(Boolean\)\.join\(', '\);/",
+            $row
+        );
+        $this->assertStringContainsString("escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(rowName) +", $row);
+    }
+
+    /**
+     * A competency's detail, or its rule, that fails to load says so in its own place with a Retry button.
+     *
+     * No dialogue: the box is an alert already. The clone the card layout shows carries the box and no
+     * handler, so the handler is given when the box is shown.
+     *
+     * Changes that must make it fail: leave the box without its button's handler, or put the dialogue back.
+     *
+     * @return void
+     */
+    public function test_a_failed_detail_and_a_failed_rule_offer_a_retry(): void {
+        $raw = $this->js_source('accordion');
+        $source = $this->code($raw);
+        $doors = [
+            'loadCompetencySummary' => 'loadCompetencySummary(contentElement, competencyId, planId);',
+            'loadRulesTabIfNeeded' => 'loadRulesTabIfNeeded(pane, strMap);',
+        ];
+        foreach ($doors as $function => $again) {
+            $body = $this->function_body($source, $function);
+            $this->assertSame(1, preg_match('/\}\)\.catch\(function\(error\) \{(.*)$/s', $body, $caught), $function);
+            $this->assertStringNotContainsString('Notification', $caught[1], $function);
+            $this->assert_in_order($caught[1], ['showLoadError(errorEl, ', $again]);
+            // The next try starts from the spinner, never beside the last failure.
+            $this->assertStringContainsString("errorEl.style.display = 'none';", $body, $function);
+        }
+        // A detail whose strings could not be fetched is a failed detail too, not an empty pane.
+        $this->assertStringContainsString('return rendered;', $this->function_body($source, 'loadCompetencySummary'));
+
+        $show = $this->function_body($source, 'showLoadError');
+        $this->assert_in_order($show, [
+            "box.style.display = 'block';",
+            "box.querySelector('[data-action=\"retry-load\"]').onclick = function() {",
+            'retry();',
+            'Cues.focusFirst(holder);',
+        ]);
+
+        // Both boxes are alerts and hold the button: the plan page's template and the rules pane.
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/view_plan_summary.mustache');
+        $this->assertMatchesRegularExpression(
+            '/<div class="local-dimensions-competency-summary-error [^"]*" role="alert"[^>]*>.*?data-action="retry-load"/s',
+            $template
+        );
+        $pane = $this->function_body($source, 'renderRulesPane');
+        $this->assertStringContainsString('local-dimensions-rules-error alert alert-danger" role="alert"', $pane);
+        $this->assertStringContainsString('data-action="retry-load"', $pane);
+        $slots = $this->string_slots($raw);
+        $this->assertSame('error_loading_rules', $slots['rulesLoadError']);
+        $this->assertSame('course_load_retry', $slots['loadRetry']);
+    }
+
+    /**
      * The focus helper picks an element that can hold the focus, and says when the focus was lost.
      *
      * @return void
