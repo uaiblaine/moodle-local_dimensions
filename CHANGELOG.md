@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: names cut without need, and one word for each thing in the hub
+
+Version `2026100563`.
+
+- *Tree* and *Both* views: a competency's name was cut with an ellipsis even where it fitted, because it gave up 1 or 2
+  pixels together with the details beside it. The details now give way first, and the name is cut only when it is wider
+  than its row.
+- The number of findings no longer covers the word *Check*: it stands after it.
+- One name for one thing. The relation between two competencies is *Related* everywhere (the classic view's details said
+  *Referenced*). In Portuguese it is "relacionadas" and never "referenciadas", the tree is "árvore" in the command
+  palette too, and the hub is "Central de competências".
+- In Portuguese, the two sections of the competency's and the template's form said the opposite of what they hold: the
+  one on behaviour was called "Aparência" and the one on colours and images "Visual". They are "Comportamento" and
+  "Aparência". The names are written when the plugin is installed, so **a site that already has it keeps the old ones**
+  until somebody renames the two categories in the plugin's custom fields pages.
+
+No database changes and no new strings. `hub_terms_test` holds the names.
+
 ### Fixed: the template import after it is applied, and the hub on a phone
 
 Version `2026100562`.
