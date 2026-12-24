@@ -602,4 +602,31 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame('Renamed option', competency_metadata_cache::get_competency_metadata($id)['tag1']);
         $this->assertFalse($course->get(7));
     }
+
+    /**
+     * Deleting the custom SCSS field takes its compiled CSS off the learner pages: that cache never expires.
+     */
+    public function test_deleting_the_scss_field_drops_the_compiled_css(): void {
+        set_config('enablecustomscss', 1, 'local_dimensions');
+        $areas = [
+            helper::AREA_COMPETENCY => [competency_handler::create(), (int) $this->create_competency()->get('id')],
+            helper::AREA_LP => [lp_handler::create(), (int) $this->create_template()->get('id')],
+        ];
+        foreach ($areas as $area => [$handler, $id]) {
+            helper::ensure_custom_fields_exist($area);
+            $handler->instance_form_save((object) [
+                'id' => $id,
+                'customfield_' . constants::CFIELD_CUSTOMSCSS . '_editor' => [
+                    'text' => '.a { color: red; }',
+                    'format' => FORMAT_PLAIN,
+                ],
+            ], true);
+            scss_manager::invalidate_cache($id, $area);
+            $this->assertStringContainsString('red', scss_manager::get_compiled_css($id, $area), "Control: $area");
+
+            $field = helper::find_field_by_shortname(constants::CFIELD_CUSTOMSCSS, $area);
+            \core_customfield\api::delete_field_configuration($field);
+            $this->assertSame('', scss_manager::get_compiled_css($id, $area), $area);
+        }
+    }
 }
