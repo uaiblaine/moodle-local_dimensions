@@ -137,8 +137,7 @@ final class template_cohorts_test extends \advanced_testcase {
     }
 
     /**
-     * Detaching a cohort goes through core, so it is refused while competencies are disabled on
-     * the site, and nothing is removed.
+     * Detaching a cohort is refused while competencies are disabled on the site, and nothing is removed.
      *
      * @return void
      */
