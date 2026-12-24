@@ -699,7 +699,6 @@ $string['hubv2_a11y_node'] = 'Use as setas para percorrer a árvore: a seta para
 $string['hubv2_a11y_position'] = '{$a->position} de {$a->total}';
 $string['hubv2_a11y_related'] = 'relacionada a {$a}';
 $string['hubv2_a11y_rule'] = 'regra: {$a}';
-$string['hubv2_actions'] = 'Ações';
 $string['hubv2_actionsof'] = 'Ações de {$a}';
 $string['hubv2_appearance'] = 'Aparência';
 $string['hubv2_assessment'] = 'Avaliação';

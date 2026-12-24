@@ -26,8 +26,9 @@
  * keyboard (keynav.ts) moves the focus between; the card holds the one control a node has of its
  * own, the button that opens or closes its children, for the pointer only: tabindex -1 keeps the map
  * one Tab stop, Right and Left do its work from the keyboard, and it stops its click from also
- * selecting the node. The "load more" card's button is the same, and so is the selected card's "more"
- * button, which opens its actions' menu (Shift+F10 on the node does it from the keyboard).
+ * selecting the node. The "load more" card's button is the same. The card's toolbar (Toolbar.tsx) is drawn by
+ * React Flow outside the zoomed layer, so it keeps its size at any zoom; it is still the card's child for React, so
+ * the pointer going from the card to it never leaves the card.
  *
  * For a manager each competency card carries the bulk dock's box (a real check box named "Select <name>", out of the
  * Tab order: Space on the node toggles it, as Ctrl+click and Cmd+click on the card do); the stylesheet shows it on
@@ -43,9 +44,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {createContext, useContext} from 'react';
+import {createContext, useContext, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
-import {BaseEdge, EdgeLabelRenderer, Handle, Position, getSmoothStepPath} from '../../vendor/xyflow/xyflow.js';
+import {BaseEdge, EdgeLabelRenderer, Handle, NodeToolbar, Position, getSmoothStepPath} from '../../vendor/xyflow/xyflow.js';
 import type {EdgeProps, NodeProps} from '../../vendor/xyflow/xyflow.js';
 import {cardCount} from './graph';
 import type {CanvasEdge, CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
@@ -54,6 +55,9 @@ import {elsewhereText} from './lenses';
 import type {ItemMark} from './lenses';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
+import {Toolbar} from './Toolbar';
+import type {ToolPress} from './Toolbar';
+import type {ItemTools} from './itemtools';
 import {ROOT} from './tree';
 
 /** What the cards need from the canvas. */
@@ -64,11 +68,12 @@ export type CanvasActions = {
     rtl: boolean,
     toggle: (id: number) => void,
     loadMore: (parent: number) => void,
-    // The competency whose card carries the "more" button (the selected one, when it has actions; ROOT for the
-    // framework's card), the one whose menu is open, and opening it under the button.
-    menuFor: number | null,
+    // A card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card whose menu is
+    // open here; a press on a toolbar's button; and the pointer coming to a card or leaving it.
+    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
     menuOpen: number | null,
-    openMenu: (id: number, anchor: HTMLElement) => void,
+    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
+    hover: (id: number, on: boolean) => void,
     // Whether the viewer may pick competencies for the bulk dock (a manager), and picking or releasing one.
     multiselect: boolean,
     pick: (id: number) => void,
@@ -171,13 +176,63 @@ export const chevron = (expanded: boolean, rtl: boolean): string =>
     (expanded !== rtl ? 'fa-chevron-left' : 'fa-chevron-right');
 
 /**
+ * How far a card's toolbar comes down over the card's top edge, in pixels, so the pointer finds no gap on its way.
+ * It does not shrink with the card, so it is less than the card's padding: the name stays clear zoomed out too.
+ */
+const TOOLBAR_OVERLAP = 4;
+
+/** The toolbar's layer: above the zoomed one, under the overview map and the controls. */
+const TOOLBAR_LAYER = {zIndex: 5};
+
+/**
+ * Whether the pointer is on a card, its toolbar included, told to the workspace too.
+ *
+ * @param {number} id The card's competency, ROOT for the framework.
+ * @returns {object} The state, and what turns it on and off.
+ */
+const useHover = (id: number): {hovered: boolean, turn: (on: boolean) => void} => {
+    const {hover} = useCanvas();
+    const [hovered, setHovered] = useState(false);
+    /**
+     * Take the pointer's coming or going.
+     *
+     * @param {boolean} on Whether it came.
+     * @returns {void}
+     */
+    const turn = (on: boolean): void => {
+        setHovered(on);
+        hover(id, on);
+    };
+    return {hovered, turn};
+};
+
+/**
+ * A card's toolbar, above the card at its start, at the same size whatever the zoom.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The toolbar, or nothing.
+ */
+const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: boolean}): ReactNode => {
+    const {labels, rtl, toolsFor, menuOpen, press} = useCanvas();
+    const tools = toolsFor(id, hovered);
+    return tools ? (
+        <NodeToolbar isVisible position={Position.Top} align={rtl ? 'end' : 'start'} offset={-TOOLBAR_OVERLAP}
+            className="local-dimensions-hubv2-cardtools nodrag nopan" style={TOOLBAR_LAYER}>
+            <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={menuOpen === id} rtl={rtl}
+                onPress={(action, event) => press(id, action, event)} />
+        </NodeToolbar>
+    ) : null;
+};
+
+/**
  * The framework's card, at the left of the tree.
  *
  * @param {object} props The node's props.
  * @returns {ReactNode} The card.
  */
 export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, rtl, menuFor, menuOpen, openMenu} = useCanvas();
+    const {labels, rtl} = useCanvas();
+    const {hovered, turn} = useHover(ROOT);
     const {framework, count, findings, impact} = data as FrameworkData;
     const classes = ['local-dimensions-hubv2-card', 'local-dimensions-hubv2-card-framework'];
     if (selected) {
@@ -187,7 +242,9 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
         classes.push(IMPACT);
     }
     return (
-        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}>
+        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
+            onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
+            <CardTools id={ROOT} name={framework.shortname} hovered={hovered} />
             <ImpactMark on={impact} />
             <span className="local-dimensions-hubv2-tile local-dimensions-hubv2-tile-framework" aria-hidden="true">
                 <i className="fa fa-sitemap" />
@@ -197,23 +254,6 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
                 <span className="local-dimensions-hubv2-card-sub">{fillCount(labels, 'hubv2_competencies', count)}</span>
             </span>
             <FindingMark count={findings} />
-            {menuFor === ROOT ? (
-                <button
-                    type="button"
-                    className="local-dimensions-hubv2-iconbtn local-dimensions-hubv2-cardmenu nodrag nopan"
-                    aria-label={fill(labels.hubv2_actionsof, framework.shortname)}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen === ROOT}
-                    tabIndex={-1}
-                    onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                        event.stopPropagation();
-                        openMenu(ROOT, event.currentTarget);
-                    }}
-                    onKeyDown={keepKeys}
-                >
-                    <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
-                </button>
-            ) : null}
             <Handles target={false} />
         </div>
     );
@@ -287,8 +327,9 @@ const CardLine = ({data}: {data: CompetencyData}): ReactNode => {
  * @returns {ReactNode} The card.
  */
 export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, rtl, toggle, menuFor, menuOpen, openMenu, multiselect, pick} = useCanvas();
+    const {labels, rtl, toggle, multiselect, pick} = useCanvas();
     const {node, expanded, childcount, depth, moving, mark, findings, impact, picked} = data as CompetencyData;
+    const {hovered, turn} = useHover(node.id);
     // The admin's colours go straight into the style, never through the stylesheet: only a hex value passes.
     const tilestyle = isHexColour(node.bgcolor)
         ? {backgroundColor: node.bgcolor, color: isHexColour(node.textcolor) ? node.textcolor : undefined}
@@ -310,8 +351,10 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
         toggle(node.id);
     };
     return (
-        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}>
+        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
+            onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
             <Handles />
+            <CardTools id={node.id} name={node.shortname} hovered={hovered} />
             {multiselect ? (
                 // The label stops its click from also selecting the node; the box's change picks it.
                 <label className="local-dimensions-hubv2-cardpick nodrag nopan"
@@ -329,23 +372,6 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
             </span>
             <Elsewhere labels={labels} mark={mark} />
             <FindingMark count={findings} />
-            {menuFor === node.id ? (
-                <button
-                    type="button"
-                    className="local-dimensions-hubv2-iconbtn local-dimensions-hubv2-cardmenu nodrag nopan"
-                    aria-label={fill(labels.hubv2_actionsof, node.shortname)}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen === node.id}
-                    tabIndex={-1}
-                    onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                        event.stopPropagation();
-                        openMenu(node.id, event.currentTarget);
-                    }}
-                    onKeyDown={keepKeys}
-                >
-                    <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
-                </button>
-            ) : null}
             {shown ? (
                 <span className="local-dimensions-hubv2-pill" title={countlabel}>
                     <span aria-hidden="true">{shown.count}</span>

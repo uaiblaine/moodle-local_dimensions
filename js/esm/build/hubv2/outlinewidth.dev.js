@@ -18,6 +18,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 const OUTLINE_WIDTH = { initial: 264, minimum: 200, maximum: 560, step: 24 };
 const MAP_RESERVE = 320;
+const COARSE_EXTRA = 72;
 const STORAGE_KEY = "local_dimensions_hubv2_outline_width";
 const upperBound = /* @__PURE__ */ __name((available) => {
   const room = available > 0 ? available - MAP_RESERVE : OUTLINE_WIDTH.maximum;
@@ -27,6 +28,7 @@ const clampWidth = /* @__PURE__ */ __name((width, available) => {
   const value = Number.isFinite(width) ? width : OUTLINE_WIDTH.initial;
   return Math.round(Math.min(Math.max(value, OUTLINE_WIDTH.minimum), upperBound(available)));
 }, "clampWidth");
+const isNarrow = /* @__PURE__ */ __name((width, coarse) => width > 0 && Math.round(width) < OUTLINE_WIDTH.initial - OUTLINE_WIDTH.step + (coarse ? COARSE_EXTRA : 0), "isNarrow");
 const keyWidth = /* @__PURE__ */ __name((key, width, available, rtl) => {
   const grow = rtl ? "ArrowLeft" : "ArrowRight";
   const shrink = rtl ? "ArrowRight" : "ArrowLeft";
@@ -68,6 +70,7 @@ export {
   STORAGE_KEY,
   clampWidth,
   dragWidth,
+  isNarrow,
   keyWidth,
   storeWidth,
   storedWidth,

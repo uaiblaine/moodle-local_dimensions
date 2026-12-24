@@ -53,6 +53,19 @@ const menuKey = /* @__PURE__ */ __name((items, active, key, query = "") => {
   }
   return { ...stay, handled: false };
 }, "menuKey");
+const placeAtPoint = /* @__PURE__ */ __name((point, size, view, rtl, margin = 8) => {
+  const after = point.x;
+  const before = point.x - size.width;
+  const fitsafter = after + size.width <= view.width - margin;
+  const flip = rtl ? before >= margin : !fitsafter;
+  const above = point.y + size.height > view.height - margin && point.y - size.height >= margin;
+  const top = above ? point.y - size.height : point.y;
+  return {
+    left: Math.max(margin, Math.min(flip ? before : after, view.width - margin - size.width)),
+    top: Math.max(margin, Math.min(top, view.height - margin - size.height)),
+    above
+  };
+}, "placeAtPoint");
 const placeMenu = /* @__PURE__ */ __name((anchor, size, view, pane, rtl, gap = 6, margin = 8) => {
   const wanted = rtl ? anchor.left : anchor.right - size.width;
   const left = Math.max(margin, Math.min(wanted, view.width - margin - size.width));
@@ -74,6 +87,7 @@ const placeMenu = /* @__PURE__ */ __name((anchor, size, view, pane, rtl, gap = 6
 export {
   firstActive,
   menuKey,
+  placeAtPoint,
   placeMenu
 };
 //# sourceMappingURL=menukeys.dev.js.map

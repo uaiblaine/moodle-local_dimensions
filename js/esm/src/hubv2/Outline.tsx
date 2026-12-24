@@ -25,6 +25,9 @@
  * (a count, a mark) and its words to the description; while the checker is open a row with findings carries a
  * warning mark and their count, said in the description too.
  *
+ * A row hovered or selected shows its toolbar (Toolbar.tsx) in the place of that meta, which its description still
+ * says; it comes after the name in the page's order, so a name-based locator finds the row first.
+ *
  * For a manager the tree is multi-select (aria-multiselectable), the APG way: each competency row starts with a real
  * check box named "Select <name>", out of the Tab order (the row is the stop; Space on it toggles the box), and the
  * row's aria-selected follows the box, true or false on every competency row. The competency the panel shows is then
@@ -50,6 +53,9 @@ import {rowMeta, scrollToShow} from './outlinerows';
 import type {OutlineRow} from './outlinerows';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
+import {Toolbar} from './Toolbar';
+import type {ToolPress} from './Toolbar';
+import type {ItemTools} from './itemtools';
 import type {Framework, StructureNode} from './types';
 
 /** The mark's colours by depth, when the competency has no colour of its own; deeper ones take the last. */
@@ -69,7 +75,13 @@ const SKELETON_ROWS = 3;
 /** What the outline reports to the workspace. */
 export type OutlineActions = {
     // A row clicked: select it, or pick it as the new parent in the move mode.
-    activate: (row: OutlineRow) => void,
+    activate: (row: OutlineRow, event: MouseEvent<HTMLElement>) => void,
+    // A row double-clicked, and right-clicked.
+    doubleClick: (row: OutlineRow, event: MouseEvent<HTMLElement>) => void,
+    rightClick: (row: OutlineRow, event: MouseEvent<HTMLElement>) => void,
+    // The pointer coming to a row or leaving it, and a press on its toolbar.
+    hover: (id: number, on: boolean) => void,
+    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
     toggle: (id: number) => void,
     loadMore: (parent: number) => void,
     expandAll: () => void,
@@ -78,8 +90,6 @@ export type OutlineActions = {
     onKeyDown: (event: KeyboardEvent<HTMLUListElement>) => void,
     onFocus: (event: FocusEvent<HTMLUListElement>) => void,
     onBlur: (event: FocusEvent<HTMLUListElement>) => void,
-    // The selected row's "more" button: open its actions' menu under it.
-    openMenu: (id: number, anchor: HTMLElement) => void,
     // A display option of the header's menu, toggled.
     toggleDisplay: (option: 'idnumber' | 'taxonomy') => void,
     // A competency's box pressed: pick it for the bulk dock, or release it.
@@ -117,9 +127,9 @@ export type OutlineProps = {
     listRef: RefObject<HTMLUListElement | null>,
     actions: OutlineActions,
     display: OutlineDisplay,
-    // The competency whose row carries the "more" button (the selected one, when it has actions), and
-    // the one whose menu is open.
-    menuFor: number | null,
+    // A row's toolbar (ROOT for the framework's), given whether the pointer is on it, and the row whose menu is
+    // open here.
+    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
     menuOpen: number | null,
     editor: OutlineEditor | null,
     hints: OutlineHint[],
@@ -212,47 +222,16 @@ const displayed = (
 };
 
 /**
- * The selected row's "more" button: after the name in the page's order, so a name-based locator finds
- * the row first. Pointer only, like the chevron: the keyboard opens the same menu with Shift+F10.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The button.
- */
-const RowMenuButton = (props: {labels: Labels, row: OutlineRow, open: boolean, actions: OutlineActions}): ReactNode => {
-    const {labels, row, open, actions} = props;
-    return (
-        <button
-            type="button"
-            className="local-dimensions-hubv2-iconbtn local-dimensions-hubv2-orowmenu"
-            tabIndex={-1}
-            aria-label={fill(labels.hubv2_actionsof, row.name)}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                event.stopPropagation();
-                actions.openMenu(row.id, event.currentTarget);
-            }}
-            onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.stopPropagation();
-                }
-            }}
-        >
-            <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
-        </button>
-    );
-};
-
-/**
- * A competency row's classes: selected, being moved, touched by a change being confirmed, picked.
+ * A row's classes: selected, being moved, touched by a change being confirmed, picked, showing its toolbar.
  *
  * @param {boolean} selected Whether it is selected.
  * @param {boolean} moving Whether it is being moved.
  * @param {boolean} impact Whether a change being confirmed touches it.
  * @param {boolean} picked Whether it is picked for the bulk dock.
+ * @param {boolean} tooled Whether it shows its toolbar.
  * @returns {Array} The classes.
  */
-const rowClasses = (selected: boolean, moving: boolean, impact: boolean, picked: boolean): string[] => {
+const rowClasses = (selected: boolean, moving: boolean, impact: boolean, picked: boolean, tooled: boolean): string[] => {
     const classes = ['local-dimensions-hubv2-orow'];
     if (picked) {
         classes.push('local-dimensions-hubv2-orow-picked');
@@ -265,6 +244,9 @@ const rowClasses = (selected: boolean, moving: boolean, impact: boolean, picked:
     }
     if (impact) {
         classes.push('local-dimensions-hubv2-impact');
+    }
+    if (tooled) {
+        classes.push('local-dimensions-hubv2-orow-tooled');
     }
     return classes;
 };
@@ -367,7 +349,7 @@ const Row = (props: {
     pagesize: number,
     actions: OutlineActions,
     display: OutlineDisplay,
-    menu: boolean,
+    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
     menuopen: boolean,
     // The taxonomy term of the row's level.
     term: string,
@@ -378,8 +360,9 @@ const Row = (props: {
     multiselect: boolean,
     picked: boolean,
 }): ReactNode => {
-    const {row, labels, count, selected, moving, related, active, rtl, pagesize, actions, display, menu, menuopen, term, mark,
+    const {row, labels, count, selected, moving, related, active, rtl, pagesize, actions, display, toolsFor, menuopen, term, mark,
         findings, findingwords, impact, multiselect, picked} = props;
+    const [hovered, setHovered] = useState(false);
     const box = <PickBox multiselect={multiselect} row={row} picked={picked} labels={labels} actions={actions} />;
     // The level's indent, written on the start side, so a right-to-left page indents from the right.
     const indent = {paddingInlineStart: `${0.25 + (row.level - 1) * 1.25}rem`};
@@ -427,7 +410,18 @@ const Row = (props: {
             ? 'local-dimensions-hubv2-mark'
             : `local-dimensions-hubv2-mark ${DEPTH_MARKS[Math.min(row.level - 1, DEPTH_MARKS.length) - 1]}`;
     }
-    const classes = rowClasses(selected, moving, impact, picked);
+    const tools = toolsFor(row.id, hovered);
+    const classes = rowClasses(selected, moving, impact, picked, tools !== null);
+    /**
+     * Take the pointer's coming or going.
+     *
+     * @param {boolean} on Whether it came.
+     * @returns {void}
+     */
+    const hover = (on: boolean): void => {
+        setHovered(on);
+        actions.hover(row.id, on);
+    };
     /**
      * Open or close the row, without selecting it.
      *
@@ -446,7 +440,11 @@ const Row = (props: {
             {...selectionStates(multiselect, row, picked, selected)}
             aria-labelledby={`${ID}-${row.key}-name`}
             aria-describedby={said ? `${ID}-${row.key}-desc` : undefined}
-            onClick={() => actions.activate(row)}
+            onClick={(event) => actions.activate(row, event)}
+            onDoubleClick={(event) => actions.doubleClick(row, event)}
+            onContextMenu={(event) => actions.rightClick(row, event)}
+            onMouseEnter={() => hover(true)}
+            onMouseLeave={() => hover(false)}
         >
             {box}
             {row.expandable && row.kind === 'competency' ? (
@@ -464,9 +462,18 @@ const Row = (props: {
                     {extras.map((extra) => extra.shown).join(' · ')}
                 </span>
             ) : null}
-            {shown.length > 0 ? <span className="local-dimensions-hubv2-ometa" aria-hidden="true">{shown}</span> : null}
-            <LensMeta mark={mark} findings={findings} />
-            {menu ? <RowMenuButton labels={labels} row={row} open={menuopen} actions={actions} /> : null}
+            {tools && tools.replaces ? null : (
+                <>
+                    {shown.length > 0 ? (
+                        <span className="local-dimensions-hubv2-ometa" aria-hidden="true">{shown}</span>
+                    ) : null}
+                    <LensMeta mark={mark} findings={findings} />
+                </>
+            )}
+            {tools ? (
+                <Toolbar labels={labels} name={row.name} tools={tools} row tipbelow={row.kind === 'framework'}
+                    menuopen={menuopen} rtl={rtl} onPress={(action, event) => actions.press(row.id, action, event)} />
+            ) : null}
             {said ? <span id={`${ID}-${row.key}-desc`} className="visually-hidden">{said}</span> : null}
         </li>
     );
@@ -500,7 +507,7 @@ const SkeletonRows = ({level, parent}: {level: number, parent: string}): ReactNo
  */
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
-        listRef, actions, display, menuFor, menuOpen, editor, hints, mac, marks, findings, findingwords, impact, multiselect,
+        listRef, actions, display, toolsFor, menuOpen, editor, hints, mac, marks, findings, findingwords, impact, multiselect,
         picked} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
@@ -548,8 +555,8 @@ const Outline = (props: OutlineProps): ReactNode => {
                 pagesize={pagesize}
                 actions={actions}
                 display={display}
-                menu={row.kind !== 'more' && row.key === selectedkey && menuFor === row.id}
-                menuopen={menuOpen === row.id}
+                toolsFor={toolsFor}
+                menuopen={row.kind !== 'more' && menuOpen === row.id}
                 term={row.kind === 'competency' ? levelTerm(framework.taxonomies, framework.taxonomyfallback, row.level - 1) : ''}
                 mark={row.kind === 'competency' ? marks.get(row.id) ?? null : null}
                 findings={row.kind === 'more' ? 0 : findings.get(row.id) ?? 0}

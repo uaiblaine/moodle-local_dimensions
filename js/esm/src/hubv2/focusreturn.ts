@@ -17,12 +17,10 @@
  * Where the focus goes when one of the workspace's layers closes (a node's menu, the palette, "Move to"),
  * so it never falls to the page's body.
  *
- * A layer opened on an item (a row or a node, by a key or by its "more" button) gives the focus back to
- * that item, in its pane, which owns the Tab stop: the "more" button itself is out of the Tab order. A
- * layer opened by a control outside the panes (the panel's "More actions", the "Commands" button) gives
- * it back to that control while it is still on the page. A layer opened by another layer that has since
- * closed (the palette or a menu running "Move to"), or whose control is gone, gives it to the selected
- * item of the pane that last had the focus, or of the pane still drawn.
+ * A layer opened on an item (a row or a node, by a key, a right click or its toolbar) gives the focus back
+ * to that item, in its pane, which owns the Tab stop: the toolbar is out of the Tab order and may be gone by
+ * then. A layer opened by another layer that has since closed (the palette or a menu running "Move to") gives
+ * it to the selected item of the pane that last had the focus, or of the pane still drawn.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -37,11 +35,10 @@ export type Pane = 'outline' | 'map';
 /** What opened a layer. */
 export type LayerOrigin =
     {kind: 'item', pane: Pane}
-    | {kind: 'control', connected: boolean}
     | {kind: 'layer'};
 
-/** Where the focus goes: the control that opened the layer, an item of a pane, or nowhere to go. */
-export type FocusReturn = {kind: 'control'} | {kind: 'item', pane: Pane} | {kind: 'none'};
+/** Where the focus goes: an item of a pane, or nowhere to go. */
+export type FocusReturn = {kind: 'item', pane: Pane} | {kind: 'none'};
 
 /**
  * The pane to give the focus to: the one asked for when it is drawn, else the outline, else the map.
@@ -69,9 +66,6 @@ export const drawnPane = (wanted: Pane | null, panes: {outline: boolean, map: bo
  * @returns {object} Where the focus goes.
  */
 export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {outline: boolean, map: boolean}): FocusReturn => {
-    if (origin.kind === 'control' && origin.connected) {
-        return {kind: 'control'};
-    }
     const pane = drawnPane(origin.kind === 'item' ? origin.pane : lastpane, panes);
     return pane ? {kind: 'item', pane} : {kind: 'none'};
 };

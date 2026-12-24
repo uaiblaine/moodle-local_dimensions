@@ -9224,6 +9224,7 @@ a.local-dimensions-central-links-badge-warn:focus {
     color: var(--local-dimensions-ink);
     font-size: 0.875rem;
     cursor: pointer;
+    user-select: none;
 }
 
 .local-dimensions-hubv2-orow:hover {
@@ -10123,14 +10124,113 @@ a.local-dimensions-central-links-badge-warn:focus {
     font-size: 0.75rem;
 }
 
-/* The selected row's and card's "more" buttons: 24 px targets (WCAG 2.5.8) that leave the name its room. */
-.local-dimensions-hubv2-orow .local-dimensions-hubv2-orowmenu,
-.local-dimensions-hubv2-card .local-dimensions-hubv2-cardmenu {
+/*
+ * An item's toolbar (Toolbar.tsx; the Design System's node-toolbar.md): 28 px buttons, 40 on a coarse pointer. A
+ * card's stands above the card in a box; a row's sits in the row, on the row's own ground.
+ */
+.local-dimensions-hubv2-tools {
+    display: inline-flex;
     flex: none;
-    min-width: 1.5rem;
-    width: 1.5rem;
-    height: 1.5rem;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: 0 4px 12px var(--local-dimensions-shadow);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-tools.local-dimensions-hubv2-tools-row {
     padding: 0;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* The box starts at the card's own padding, on either side; the room around it lets the pointer through. */
+.local-dimensions-hubv2 .local-dimensions-hubv2-cardtools {
+    padding: 0 0.75rem;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-cardtools .local-dimensions-hubv2-tools {
+    pointer-events: all;
+}
+
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn {
+    flex: none;
+    min-width: 1.75rem;
+    height: 1.75rem;
+}
+
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+    background-color: transparent;
+    color: var(--local-dimensions-ink-faint);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-primary {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border-radius: var(--local-dimensions-radius-md);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-tool-sep {
+    flex: none;
+    width: 1px;
+    height: 1.25rem;
+    margin: 0 0.125rem;
+    background-color: var(--local-dimensions-line);
+}
+
+/* A row lets its toolbar's tooltips out; anchored at the button's end, they stay inside the pane that scrolls. */
+.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-tooled {
+    overflow: visible;
+}
+
+.local-dimensions-hubv2-tools-row .local-dimensions-tip::after {
+    right: auto;
+    left: auto;
+    inset-inline-end: 0;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-tools {
+        animation: local-dimensions-hubv2-tools-in var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+    }
+}
+
+@keyframes local-dimensions-hubv2-tools-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn,
+    .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-primary {
+        min-width: 2.5rem;
+        height: 2.5rem;
+    }
+}
+
+/* A phone keeps the first action and "More", whose menu holds the others; a card has room for the second too. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-extra,
+    .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-sep,
+    .local-dimensions-hubv2-tools-row .local-dimensions-hubv2-tool-second {
+        display: none;
+    }
 }
 
 .local-dimensions-hubv2-iconbtn[aria-expanded="true"] {

@@ -22,9 +22,9 @@ Moodle's import map serves core's React (19.2.4 on 5.3; React Flow 13 needs 18 o
 `LICENSE` beside this file is React Flow's.
 
 The module exports exactly: `ReactFlow`, `ReactFlowProvider`, `Background`, `BackgroundVariant`,
-`Controls`, `ControlButton`, `MiniMap`, `Panel`, `Handle`, `Position`, `MarkerType`, `BaseEdge`,
-`EdgeLabelRenderer`, `getSmoothStepPath`, `getBezierPath`, `useReactFlow`, `useNodesState`,
-`useEdgesState`, `useNodesInitialized`.
+`Controls`, `ControlButton`, `MiniMap`, `NodeToolbar`, `Panel`, `Handle`, `Position`, `MarkerType`,
+`BaseEdge`, `EdgeLabelRenderer`, `getSmoothStepPath`, `getBezierPath`, `useReactFlow`,
+`useNodesState`, `useEdgesState`, `useNodesInitialized`.
 
 `xyflow.d.ts` is the plugin's own, hand-written: narrow declarations of what the canvas uses,
 copied from the release's `dist/index.d.ts` (of `@xyflow/react` and `@xyflow/system`). Declare a
