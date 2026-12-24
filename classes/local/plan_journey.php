@@ -439,7 +439,7 @@ final class plan_journey {
         if ($text === '') {
             return '';
         }
-        return trim(clean_param(format_string($text, true, ['context' => $context, 'escape' => false]), PARAM_TEXT));
+        return trim(clean_param(plaintext::format($text, $context), PARAM_TEXT));
     }
 
     /**

@@ -31,6 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: cohorts attached to a template + counts.
@@ -88,7 +89,7 @@ class list_template_cohorts extends external_api {
             // Plain spelling: the participants modal and the enrolment tab write it through textContent.
             $cohorts[] = [
                 'cohortid' => $cohortid,
-                'name' => format_string($cohort->name, true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format($cohort->name, $context),
                 'members' => (int) $members,
                 'plans' => (int) $plans,
             ];

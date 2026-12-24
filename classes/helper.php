@@ -36,6 +36,7 @@ use cache;
 use moodle_url;
 use local_dimensions\customfield\lp_handler;
 use local_dimensions\customfield\competency_handler;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\unlisted_categories;
 
 /**
@@ -2000,7 +2001,7 @@ class helper {
             $crumbs = [];
             foreach ($ancestors as $ancestorid) {
                 if (isset($names[$ancestorid])) {
-                    $crumbs[] = format_string($names[$ancestorid]->shortname, true, ['context' => $context, 'escape' => false]);
+                    $crumbs[] = plaintext::format($names[$ancestorid]->shortname, $context);
                 }
             }
             $result[$id] = [
@@ -2943,7 +2944,7 @@ class helper {
                 : 0;
             $options[] = [
                 'id' => $catid,
-                'name' => $category->get_nested_name(false, ' / ', ['escape' => false]),
+                'name' => plaintext::from_formatted($category->get_nested_name(false, ' / ', ['escape' => false])),
                 'frameworkcount' => $frameworkcount,
                 'templatecount' => $templatecount,
                 'hasframeworks' => $frameworkcount > 0,
@@ -3058,7 +3059,7 @@ class helper {
         $scalenames = [];
         if (!empty($scaleids)) {
             foreach ($DB->get_records_list('scale', 'id', $scaleids) as $scale) {
-                $scalenames[(int) $scale->id] = format_string($scale->name, true, ['context' => $context, 'escape' => false]);
+                $scalenames[(int) $scale->id] = plaintext::format($scale->name, $context);
             }
         }
 
@@ -3068,11 +3069,8 @@ class helper {
         // Core's own taxonomy labels, keyed by the TAXONOMY_* constants.
         $taxonomies = competency_framework::get_taxonomies_list();
 
-        // The select labels are admin text read raw from the option list, so they go through
-        // format_string() like the names (filters apply) and then through plain_text(): with
-        // formatstringstriptags off format_string() keeps a label's tags, and one tag in a PARAM_TEXT
-        // return field fails the whole response.
-        $plain = ['context' => $context, 'escape' => false];
+        // The select labels are admin text read raw from the option list, so they are formatted like the
+        // names (filters apply) and made text a PARAM_TEXT return field accepts (plain_label()).
         $nodes = [];
         foreach ($records as $record) {
             $id = (int) $record->get('id');
@@ -3094,7 +3092,7 @@ class helper {
             $nodes[] = [
                 'id' => $id,
                 'parentid' => (int) $record->get('parentid'),
-                'shortname' => format_string($record->get('shortname'), true, $plain),
+                'shortname' => plaintext::format($record->get('shortname'), $context),
                 'idnumber' => (string) $record->get('idnumber'),
                 'taxonomy' => (string) ($taxonomies[$taxonomy] ?? $taxonomies[competency_framework::TAXONOMY_COMPETENCY]),
                 'scale' => (string) ($scalenames[$effectivescaleid] ?? ''),
@@ -3110,9 +3108,9 @@ class helper {
                 'ruleoutcome' => (int) $record->get('ruleoutcome'),
                 'ruleconfig' => $record->get('ruleconfig'),
                 'rulelabel' => self::get_competency_rule_label($record->get('ruletype')),
-                'type' => self::plain_text(format_string((string) ($cfdata[$id][constants::CFIELD_TYPE] ?? ''), true, $plain)),
-                'tag1' => self::plain_text(format_string((string) ($cfdata[$id][constants::CFIELD_TAG1] ?? ''), true, $plain)),
-                'tag2' => self::plain_text(format_string((string) ($cfdata[$id][constants::CFIELD_TAG2] ?? ''), true, $plain)),
+                'type' => self::plain_label((string) ($cfdata[$id][constants::CFIELD_TYPE] ?? ''), $context),
+                'tag1' => self::plain_label((string) ($cfdata[$id][constants::CFIELD_TAG1] ?? ''), $context),
+                'tag2' => self::plain_label((string) ($cfdata[$id][constants::CFIELD_TAG2] ?? ''), $context),
                 'bgcolor' => (string) ($cfdata[$id][constants::CFIELD_CUSTOMBGCOLOR] ?? ''),
                 'textcolor' => (string) ($cfdata[$id][constants::CFIELD_CUSTOMTEXTCOLOR] ?? ''),
             ];
@@ -3121,14 +3119,33 @@ class helper {
     }
 
     /**
+     * A select option's label, formatted in a context, as text a PARAM_TEXT return field accepts.
+     *
+     * With formatstringstriptags on, format_string() leaves the entities a label was typed with, so they are decoded
+     * and the text cleaned by plain_text(). Off, {@see plaintext::format()} has already decoded them, once, and its
+     * value is PARAM_TEXT-clean: a second decode would read a label typed as "&amp;lt;" as a "<".
+     *
+     * @param string $label The label as stored in the field's options.
+     * @param \core\context $context The context its filters run in.
+     * @return string The plain text.
+     */
+    public static function plain_label(string $label, \core\context $context): string {
+        $text = plaintext::format($label, $context);
+        if (!\core\di::get(\core\formatting::class)->get_striptags()) {
+            return $text;
+        }
+        return self::plain_text($text);
+    }
+
+    /**
      * Text a PARAM_TEXT return field accepts whatever the site's settings, and the client can show as plain text.
      *
-     * format_string() strips every tag only while formatstringstriptags is on; off, it returns cleaned HTML with its
-     * entities, and the response's own check (clean_param() must leave the value unchanged) refuses a text holding
-     * a tag. So entities are decoded and the text is cleaned as PARAM_TEXT until cleaning changes nothing; a text
-     * that never settles is answered empty, never as an error.
+     * Entities are decoded and the text is cleaned as PARAM_TEXT until cleaning changes nothing (the response's own
+     * check refuses a value clean_param() would change); a text that never settles is answered empty, never as an
+     * error. For a label formatted by format_string() use plain_label(), which decodes once whatever
+     * formatstringstriptags says.
      *
-     * @param string $text The formatted text.
+     * @param string $text The text.
      * @return string The plain text.
      */
     public static function plain_text(string $text): string {
@@ -3354,7 +3371,7 @@ class helper {
                 continue;
             }
             if (trim((string) $role->name) !== '') {
-                $names[$roleid] = format_string($role->name, true, ['context' => $system, 'escape' => false]);
+                $names[$roleid] = plaintext::format($role->name, $system);
             } else {
                 $names[$roleid] = role_get_name($role, null, ROLENAME_ORIGINAL);
             }
@@ -3395,11 +3412,7 @@ class helper {
             $description = trim(preg_replace('/\s+/', ' ', $description));
             $rows[] = [
                 'id' => $id,
-                'shortname' => format_string(
-                    $framework->get('shortname'),
-                    true,
-                    ['context' => $framework->get_context(), 'escape' => false]
-                ),
+                'shortname' => plaintext::format($framework->get('shortname'), $framework->get_context()),
                 'idnumber' => (string) $framework->get('idnumber'),
                 'description' => shorten_text($description, 300),
                 'competencycount' => count($competencyids),

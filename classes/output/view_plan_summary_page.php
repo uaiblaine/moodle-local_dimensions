@@ -33,6 +33,7 @@ use core_competency\api;
 use core_competency\plan;
 use core_competency\user_competency;
 use local_dimensions\constants;
+use local_dimensions\local\plaintext;
 use local_dimensions\scss_manager;
 
 /**
@@ -160,7 +161,7 @@ class view_plan_summary_page implements renderable, templatable {
         if ($label === '') {
             return '';
         }
-        return format_string($label, true, ['context' => $competency->get_context(), 'escape' => false]);
+        return plaintext::format($label, $competency->get_context());
     }
 
     /**
@@ -462,11 +463,7 @@ class view_plan_summary_page implements renderable, templatable {
                 // The plan's own order, stamped before any sort so the client can restore it.
                 'planorder' => count($data['competencies']),
                 // Plain: the template's double stash escapes it, and the name sort compares it.
-                'shortname' => format_string(
-                    $comp->get('shortname'),
-                    true,
-                    ['context' => $comp->get_context(), 'escape' => false]
-                ),
+                'shortname' => plaintext::format($comp->get('shortname'), $comp->get_context()),
                 'isproficient' => $isproficient,
                 'rating' => $ratingtext,
                 'hasrating' => $hasrating,

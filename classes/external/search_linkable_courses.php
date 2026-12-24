@@ -32,6 +32,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: paginated search of courses linkable to a competency.
@@ -129,11 +130,11 @@ class search_linkable_courses extends external_api {
         $items = [];
         foreach ($records as $record) {
             // Plain spelling: course_datasource escapes each name once as it builds the label.
-            $plain = ['context' => context_course::instance((int) $record->id), 'escape' => false];
+            $coursecontext = context_course::instance((int) $record->id);
             $items[] = [
                 'id' => (int) $record->id,
-                'fullname' => format_string($record->fullname, true, $plain),
-                'shortname' => format_string($record->shortname, true, $plain),
+                'fullname' => plaintext::format($record->fullname, $coursecontext),
+                'shortname' => plaintext::format($record->shortname, $coursecontext),
             ];
         }
 
