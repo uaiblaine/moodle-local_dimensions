@@ -14,7 +14,9 @@ Version `2026100562`.
   apply the same rows again. The line above the rows now says what the run wrote and stays there, in place of a message
   that passed; the groups of the rows it touched open; a written row shows what became of it and has nothing left to
   tick; the button is offered only while a row waits, and *Cancel* becomes *Close*. The refresh button, which reads the
-  file against the site again, says how many templates were written so far.
+  file against the site again, says how many templates were written so far. A run that ends after the dialogue was
+  closed is reported in a message on the page, and one that ends while the file is read again waits for that preview and
+  reports on it. A template created beside the one of the same name no longer lists that one's differences and plans.
 - The hub on a phone: the structure select of *Competencies* was as wide as its longest option and widened the page. It
   now gives way, and so do the other selects that share a row: the category at the top, and in *Manage participants* the
   cohort, role and category of the enrolment methods and the roles. The filter menu of the participants keeps its width

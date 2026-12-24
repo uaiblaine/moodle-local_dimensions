@@ -415,8 +415,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'await Templates.replaceNode(row, result.html, \'\');',
             'openGroupOf(painted);',
             'flashRow(painted);',
-            'await sayStatus(',
             "getString('central_plans_import_applied', 'local_dimensions', {",
+            'await sayStatus(body, message, tone)',
         ]);
         $this->assertStringContainsString('setGroupOpen(', $this->body($source, 'openGroupOf'));
 
@@ -436,6 +436,38 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 . '\{\{#str\}\}central_plans_import_nothingwritten,/s',
             $preview
         );
+    }
+
+    /**
+     * What a run did is told even when the dialogue was closed, or read the file again, before the answer.
+     *
+     * Changes that must make it fail: no word when the line above the rows has gone; a line of a closed dialogue taken
+     * for one the reader sees; the results painted under a preview still on its way.
+     *
+     * @return void
+     */
+    public function test_a_late_answer_of_the_import_is_told(): void {
+        $source = $this->source('plans_transfer');
+
+        $this->assert_in_order($this->body($source, 'sayStatus'), [
+            'const text = await message;',
+            'if (!line || !line.isConnected) {',
+            'return false;',
+            '.textContent = text;',
+            'return true;',
+        ]);
+        $this->assert_in_order($this->body($source, 'paintResults'), [
+            'if (!await sayStatus(body, message, tone)) {',
+            'await addToast(message, {type: tone});',
+        ]);
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            "methodname: 'local_dimensions_apply_import_templates',",
+            'await Promise.allSettled([state.reading]);',
+            'await paintResults(body, response);',
+        ]);
+        $open = $this->body($source, 'openPreviewModal');
+        $this->assertStringContainsString('state.reading = refreshPreview(modal, state);', $open);
+        $this->assertSame(1, substr_count($open, 'refreshPreview('), 'Every read of the file is one a run can wait for.');
     }
 
     /**
