@@ -112,6 +112,17 @@ $functions = [
         'readonlysession' => true,
     ],
 
+    // Competency hub — whether core would delete a structure, asked when Delete is pressed.
+    'local_dimensions_framework_delete_check' => [
+        'classname' => 'local_dimensions\external\framework_delete_check',
+        'methodname' => 'execute',
+        'description' => 'Tell whether core would delete a competency structure, asked when Delete is pressed.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:competencymanage',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+
     // Competency hub Competencies tab — what deleting a competency would destroy, and whether core would refuse it.
     'local_dimensions_competency_delete_check' => [
         'classname' => 'local_dimensions\external\competency_delete_check',

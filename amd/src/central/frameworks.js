@@ -364,36 +364,60 @@ const duplicateFramework = (pane, id) =>
 /**
  * Delete a framework after a cascade confirm, or explain why it is blocked.
  *
+ * Whether core would refuse is asked now, before the question: the page that lists the framework may be old.
+ *
+ * @param {Object} framework What the confirmation names.
+ * @param {Number} framework.id The framework id.
+ * @param {String} framework.name Its name, the plain spelling.
+ * @param {Number} framework.count How many competencies it holds.
+ * @return {Promise<Boolean>} Whether core deleted it.
+ */
+const confirmDelete = async({id, name, count}) => {
+    const answer = await Ajax.call([{
+        methodname: 'local_dimensions_framework_delete_check',
+        args: {frameworkid: Number(id)},
+    }])[0];
+    if (!answer.candelete) {
+        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
+        return false;
+    }
+    // The name is the plain spelling and the confirm body is HTML.
+    const [title, body] = await Promise.all([
+        getString('delete'),
+        getString('central_frameworks_delete_confirm', 'local_dimensions', {name: escapeHtml(name), count: count}),
+    ]);
+    try {
+        await Notification.deleteCancelPromise(title, body);
+    } catch (e) {
+        return false;
+    }
+    const success = await Ajax.call([{
+        methodname: 'core_competency_delete_competency_framework',
+        args: {id: Number(id)},
+    }])[0];
+    if (success === false) {
+        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
+        return false;
+    }
+    return true;
+};
+
+/**
+ * Delete a framework after a cascade confirm, or explain why it is blocked, then refresh the pane.
+ *
  * @param {HTMLElement} pane The tab pane.
  * @param {HTMLElement} row The framework row.
  * @return {Promise<void>}
  */
 const deleteFramework = async(pane, row) => {
-    const id = Number(row.dataset.framework);
-    if (row.dataset.deletable !== '1') {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return;
+    const deleted = await confirmDelete({
+        id: Number(row.dataset.framework),
+        name: row.dataset.name,
+        count: row.dataset.count,
+    });
+    if (deleted) {
+        await reloadPane(pane);
     }
-    // The row carries the plain name and the confirm body is HTML.
-    const [title, body] = await Promise.all([
-        getString('delete'),
-        getString('central_frameworks_delete_confirm', 'local_dimensions',
-            {name: escapeHtml(row.dataset.name), count: row.dataset.count}),
-    ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
-        return;
-    }
-    const success = await Ajax.call([{
-        methodname: 'core_competency_delete_competency_framework',
-        args: {id: id},
-    }])[0];
-    if (success === false) {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return;
-    }
-    await reloadPane(pane);
 };
 
 /**

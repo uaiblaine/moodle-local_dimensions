@@ -241,6 +241,12 @@ final class view_plan_summary_page_test extends advanced_testcase {
         $this->assertTrue($data['favonly']);
         $this->assertSame(1, $data['nonfavouritecount']);
         $this->assertSame(get_string('fav_ghost', 'local_dimensions', 1), $data['nonfavouritelabel']);
+        // The words beside the count promise what it counts, not the whole rest of the plan.
+        foreach (['en' => 'plan', 'pt_br' => 'plano'] as $lang => $word) {
+            $string = [];
+            include(__DIR__ . "/../../lang/{$lang}/local_dimensions.php");
+            $this->assertStringNotContainsString($word, $string['fav_ghost_note'], $lang);
+        }
 
         // The control: "All" brings Bravo too.
         set_user_preference(constants::PREF_LEARNER_VIEW, json_encode(['filter' => 'all', 'favonly' => true]));
