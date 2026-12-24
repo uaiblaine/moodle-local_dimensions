@@ -8317,6 +8317,11 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
     background: var(--local-dimensions-brand-tint);
 }
 
+.local-dimensions-delete-template-option:has(input:disabled) {
+    color: var(--local-dimensions-ink-muted);
+    cursor: not-allowed;
+}
+
 .local-dimensions-delete-template-option:has(input:focus-visible) {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
@@ -8335,9 +8340,18 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
     font-weight: 500;
 }
 
-.local-dimensions-delete-template-option-note {
+.local-dimensions-delete-template-option-note,
+.local-dimensions-delete-template-reason {
     font-size: 0.8rem;
     color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-delete-template-reason {
+    margin: 0;
+}
+
+.local-dimensions-delete-template-missing:not(:empty) {
+    margin-top: 0.75rem;
 }
 
 

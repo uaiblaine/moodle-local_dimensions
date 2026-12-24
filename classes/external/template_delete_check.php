@@ -25,6 +25,7 @@
 namespace local_dimensions\external;
 
 use core_competency\api;
+use core_competency\plan;
 use core_competency\template;
 use core_external\external_api;
 use core_external\external_function_parameters;
@@ -55,10 +56,15 @@ class template_delete_check extends external_api {
     }
 
     /**
-     * Count the plans of a template, for who core lets delete it.
+     * Count the plans of a template, for whoever may manage it.
+     *
+     * Core's deletion asks more than this does, plan by plan: the right to manage each learner's plan (plan::can_manage(),
+     * moodle/competency:planmanage over the learner, or planmanagedraft for a draft), whichever is done with the plans,
+     * and, to keep them, that none is completed. The second is answered here; the first is not,
+     * and core refuses it when it deletes.
      *
      * @param int $templateid Learning plan template id.
-     * @return array Key: plancount (int, the plans of every status).
+     * @return array Keys: plancount (int, the plans of every status), completedcount (int, those core does not unlink).
      * @throws \required_capability_exception When the caller cannot manage the template.
      */
     public static function execute(int $templateid): array {
@@ -71,7 +77,10 @@ class template_delete_check extends external_api {
         require_capability('moodle/competency:templatemanage', $context);
 
         $id = (int) $template->get('id');
-        return ['plancount' => helper::count_plans_by_template([$id])[$id] ?? 0];
+        return [
+            'plancount' => helper::count_plans_by_template([$id])[$id] ?? 0,
+            'completedcount' => plan::count_records(['templateid' => $id, 'status' => plan::STATUS_COMPLETE]),
+        ];
     }
 
     /**
@@ -82,6 +91,7 @@ class template_delete_check extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'plancount' => new external_value(PARAM_INT, 'How many learning plans the template has now, whatever their status'),
+            'completedcount' => new external_value(PARAM_INT, 'How many of them are completed, which core does not unlink'),
         ]);
     }
 }
