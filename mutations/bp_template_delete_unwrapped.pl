@@ -1,1 +1,1 @@
-s/deleteTemplate = oneAtATime\(async\(pane, id, name, plancount\) => \{(.*?)\n\}\);/deleteTemplate = async(pane, id, name, plancount) => {$1\n};/s;
+s/deleteTemplate = oneAtATime\(async\(pane, id, name\) => \{(.*?)\n\}\);/deleteTemplate = async(pane, id, name) => {$1\n};/s;

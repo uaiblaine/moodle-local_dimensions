@@ -14,10 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A question that asks the server first: the rule that one press asks it once, and the dialogue of a deletion.
+ * The one way the hub asks before a change: core's two dialogues, answered whatever happens to them, and the rule that
+ * one press asks once when the server is asked first.
  *
  * Between the press and the dialogue a call is out and the button is still within reach. The workspace reaches the
- * deletion's dialogue through js/esm/src/hubv2/amd.ts and has the same rule in Hub.tsx (askOnce()): keep the two in step.
+ * dialogues through js/esm/src/hubv2/amd.ts and has the same rule in Hub.tsx (askOnce()): keep the two in step.
  *
  * @module     local_dimensions/central/question
  * @copyright  2026 Anderson Blaine
@@ -28,39 +29,71 @@ import ModalEvents from 'core/modal_events';
 import Notification from 'core/notification';
 
 /**
- * Ask whether to delete, in core's Delete and Cancel dialogue.
+ * Ask in a dialogue of core's, and settle however it ends.
  *
- * Not core's deleteCancelPromise(): that one settles on the two buttons alone, and waits for ever once the dialogue is
- * closed with Escape, its cross or a click outside.
+ * Not core's own promises: neither settles when the dialogue fails to load, and deleteCancelPromise() waits for ever
+ * once it is closed with Escape, its cross or a click outside.
  *
- * @param {String} title The dialogue's title.
- * @param {String} question The question, HTML.
- * @return {Promise<Boolean>} Whether Delete was pressed: false however else the dialogue is closed.
+ * @param {Function} open Opens the dialogue with what to call on each of its two buttons; its promise gives the modal.
+ * @return {Promise<Boolean>} Whether the dialogue was accepted, false however else it is closed. Rejects when it did
+ *     not load, for the caller to say so.
  */
-export const askDelete = (title, question) => new Promise((resolve, reject) => {
-    // No label: the dialogue keeps its own.
-    Notification.deleteCancel(title, question, undefined, () => resolve(true), () => resolve(false))
+const ask = (open) => new Promise((resolve, reject) => {
+    open(() => resolve(true), () => resolve(false))
         .then((modal) => modal.getRoot().on(ModalEvents.hidden, () => resolve(false)))
         .catch(reject);
 });
 
 /**
+ * Ask whether to delete, in core's Delete and Cancel dialogue.
+ *
+ * @param {String} title The dialogue's title.
+ * @param {String} question The question, HTML.
+ * @return {Promise<Boolean>} Whether Delete was pressed ({@see ask}).
+ */
+export const askDelete = (title, question) =>
+    // No label: the dialogue keeps its own.
+    ask((yes, no) => Notification.deleteCancel(title, question, undefined, yes, no));
+
+/**
+ * Ask whether to go on, in core's Save and Cancel dialogue.
+ *
+ * @param {String} title The dialogue's title.
+ * @param {String} question The question, HTML.
+ * @param {String} label The save button's words.
+ * @return {Promise<Boolean>} Whether that button was pressed ({@see ask}).
+ */
+export const askSave = (title, question, label) =>
+    ask((yes, no) => Notification.saveCancel(title, question, label, yes, no));
+
+/**
  * Let a task that asks run once at a time: a press while a run of it is not over does nothing.
+ *
+ * A page the browser brings back from memory starts afresh: core never settles a request the page left behind, and the
+ * run waiting for it would hold the button for good. Such a run, should it end after all, lets go of nothing but itself.
  *
  * @param {Function} task The task; its promise settles once it is over, whichever way.
  * @return {Function} The same task, resolving with false at once while another run of it is not over.
  */
 export const oneAtATime = (task) => {
-    let running = false;
+    let running = null;
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            running = null;
+        }
+    });
     return async(...args) => {
         if (running) {
             return false;
         }
-        running = true;
+        const run = {};
+        running = run;
         try {
             return await task(...args);
         } finally {
-            running = false;
+            if (running === run) {
+                running = null;
+            }
         }
     };
 };
