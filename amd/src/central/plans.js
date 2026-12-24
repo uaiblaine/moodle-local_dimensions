@@ -32,6 +32,7 @@ import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
@@ -215,6 +216,7 @@ const openForm = async(pane, formclass, args, titlekey, titlecomponent) => {
  * With plans, a delete/cancel modal names the template, shows the real plan
  * count and spells out the consequence of each choice: unlink (default — the
  * plans keep existing without a template) or delete the learner plans.
+ * One press at a time: a second one while it is asked or carried out does nothing.
  *
  * @param {HTMLElement} pane
  * @param {String|Number} id
@@ -222,7 +224,7 @@ const openForm = async(pane, formclass, args, titlekey, titlecomponent) => {
  * @param {String|Number} plancount Number of learner plans created from the template.
  * @return {Promise<void>}
  */
-const deleteTemplate = async(pane, id, name, plancount) => {
+const deleteTemplate = oneAtATime(async(pane, id, name, plancount) => {
     const templateid = Number(id);
     const hasplans = await Ajax.call([{
         methodname: 'core_competency_template_has_related_data',
@@ -255,23 +257,28 @@ const deleteTemplate = async(pane, id, name, plancount) => {
             removeOnClose: true,
         });
         modal.getRoot().addClass('local-dimensions-modal');
-        modal.getRoot().on(ModalEvents.delete, () => {
-            const checked = modal.getRoot()[0]
-                .querySelector('input[name="local-dimensions-delete-template-choice"]:checked');
-            remove(!!checked && checked.value === 'delete');
+        // Core reports the choice before the closing, which also comes with Escape, the cross and a click outside.
+        const deleteplans = await new Promise((resolve) => {
+            modal.getRoot().on(ModalEvents.delete, () => {
+                const checked = modal.getRoot()[0]
+                    .querySelector('input[name="local-dimensions-delete-template-choice"]:checked');
+                resolve(!!checked && checked.value === 'delete');
+            });
+            modal.getRoot().on(ModalEvents.hidden, () => resolve(null));
         });
+        if (deleteplans !== null) {
+            await remove(deleteplans);
+        }
         return;
     }
 
     // The name is plain (the modal template above escapes it itself); this body is HTML.
     const title = await getString('deletetemplate', 'tool_lp', escapeHtml(name));
-    try {
-        await Notification.deleteCancelPromise(await getString('delete'), title);
-    } catch (e) {
+    if (!await askDelete(await getString('delete'), title)) {
         return;
     }
-    remove(false);
-};
+    await remove(false);
+});
 
 /**
  * Remove a competency from the template after a lightweight confirm, then refresh the tab.

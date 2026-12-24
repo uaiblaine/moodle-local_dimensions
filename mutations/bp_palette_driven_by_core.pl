@@ -1,1 +1,1 @@
-s/role="combobox searchbox"/role="combobox"/;
+s/role="combobox "/role="combobox"/;

@@ -1,1 +1,1 @@
-s/\{name: escapeHtml\(name\), count: count\}/{name: name, count: count}/;
+s/deleteQuestion\(escapeHtml\(name\), /deleteQuestion(name, /;
