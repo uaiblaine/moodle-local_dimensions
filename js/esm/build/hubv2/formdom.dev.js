@@ -5,9 +5,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * line ends of what is sent.
  *
  * Whether somebody changed something is core_form/changechecker's answer for this form alone (its own question,
- * isAnyWatchedFormDirty(), is about every form of the page), with the two things it cannot see: an editor whose text
- * was saved to its field as it lost the focus, and a hidden field a script filled for the person, as "Configure scale"
- * does.
+ * isAnyWatchedFormDirty(), is about every form of the page), with what it cannot see: an editor whose text was saved to
+ * its field as it lost the focus, and a field a script filled for the person without a word, as "Configure scale" fills
+ * a hidden one and the calendar the three selects of a date.
  *
  * @module     local_dimensions/hubv2/formdom
  * @copyright  2026 Anderson Blaine
@@ -19,7 +19,7 @@ const editorsIn = /* @__PURE__ */ __name((form) => {
   const tiny = window.tinyMCE;
   return (tiny?.get?.() ?? []).filter((editor) => form.contains(editor.getElement()));
 }, "editorsIn");
-const hiddenValues = /* @__PURE__ */ __name((form) => JSON.stringify([...form.querySelectorAll('input[type="hidden"]')].filter((field) => !DISPLAY_FIELDS.test(field.name)).map((field) => [field.name, field.value])), "hiddenValues");
+const quietValues = /* @__PURE__ */ __name((form) => JSON.stringify([...form.querySelectorAll('input[type="hidden"], select')].filter((field) => !DISPLAY_FIELDS.test(field.name)).map((field) => [field.name, field instanceof HTMLSelectElement ? [...field.options].filter((option) => option.selected).map((option) => option.value) : field.value])), "quietValues");
 const typing = /* @__PURE__ */ __name((form) => {
   const active = document.activeElement;
   if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement)) {
@@ -28,7 +28,7 @@ const typing = /* @__PURE__ */ __name((form) => {
   const before = active.dataset.initialValue;
   return form.contains(active) && before !== void 0 && before !== active.value;
 }, "typing");
-const isChanged = /* @__PURE__ */ __name((form, hidden, editors) => form.dataset.formDirty === "true" || typing(form) || hidden !== null && hidden !== hiddenValues(form) || editors.some((editor) => editor.isDirty() || editor.undoManager?.hasUndo() === true), "isChanged");
+const isChanged = /* @__PURE__ */ __name((form, quiet, editors) => form.dataset.formDirty === "true" || typing(form) || quiet !== null && quiet !== quietValues(form) || editors.some((editor) => editor.isDirty() || editor.undoManager?.hasUndo() === true), "isChanged");
 const isDrawn = /* @__PURE__ */ __name((element) => element.getClientRects().length > 0, "isDrawn");
 const firstRefused = /* @__PURE__ */ __name((form, drawn = isDrawn) => {
   const field = form.querySelector(".fitem.has-danger");
@@ -43,7 +43,30 @@ const firstRefused = /* @__PURE__ */ __name((form, drawn = isDrawn) => {
   words?.setAttribute("tabindex", "-1");
   return words;
 }, "firstRefused");
-const keepInView = /* @__PURE__ */ __name((form, field) => {
+const placeNamed = /* @__PURE__ */ __name((form, name, drawn = isDrawn) => {
+  const section = [...form.querySelectorAll("fieldset[id]")].find(({ id }) => id === `id_${name}` || id.startsWith(`id_${name}_`) && !id.slice(name.length + 4).includes("_"));
+  const field = [...form.querySelectorAll("[name]")].find((element) => element.getAttribute("name") === name);
+  const place = section ?? field?.closest(".fitem") ?? null;
+  if (!place) {
+    return null;
+  }
+  const toggle = place.closest("fieldset")?.querySelector('.fheader[aria-expanded="false"]') ?? null;
+  return {
+    place,
+    opener: toggle,
+    /**
+     * The control the focus goes to, asked for once the section is open.
+     *
+     * @returns {HTMLElement|null} The control.
+     */
+    control: /* @__PURE__ */ __name(() => {
+      const all = [...form.querySelectorAll("*")];
+      const from = section?.querySelector(".fcontainer") ?? place;
+      return all.slice(all.indexOf(from)).find((element) => element.matches(CONTROL) && !element.closest(".form-label-addon") && drawn(element)) ?? null;
+    }, "control")
+  };
+}, "placeNamed");
+const keepInView = /* @__PURE__ */ __name((form, field, place = null) => {
   if (typeof ResizeObserver === "undefined") {
     return () => void 0;
   }
@@ -52,7 +75,7 @@ const keepInView = /* @__PURE__ */ __name((form, field) => {
     if (document.activeElement === document.body) {
       target.focus({ preventScroll: true });
     }
-    target.scrollIntoView({ block: "nearest" });
+    (place ?? target).scrollIntoView({ block: place ? "start" : "nearest" });
   });
   const letgo = new AbortController();
   const stop = /* @__PURE__ */ __name(() => {
@@ -76,8 +99,9 @@ export {
   asModalform,
   editorsIn,
   firstRefused,
-  hiddenValues,
   isChanged,
-  keepInView
+  keepInView,
+  placeNamed,
+  quietValues
 };
 //# sourceMappingURL=formdom.dev.js.map

@@ -22,7 +22,8 @@
  * and whose Structures menu carries creating and importing (amd/src/central/structure.js, and the workspace
  * through js/esm/src/hubv2/amd.ts): one implementation, each export taking what the tab reads from its row
  * as arguments and telling its caller what changed through a callback, so the tab keeps reloading its pane
- * and the Competencies tab reloads its own.
+ * and the Competencies tab reloads its own. The workspace edits a framework in a window of its own, which draws the
+ * same form and needs its "Configure scale" button wired (listenForScale).
  *
  * @module     local_dimensions/central/frameworks
  * @copyright  2026 Anderson Blaine
@@ -66,19 +67,35 @@ let activeRegion = null;
 let activePane = null;
 
 /**
+ * The scale fields of the framework form an element is in.
+ *
+ * By name, not id: core_form\dynamic_form appends a random suffix to element ids (e.g. id_scaleid_c5fLCIS8ExDrcVf). By
+ * its own form: the competency's has a scale and a configuration of the same names, which core keeps in step itself.
+ *
+ * @param {Element} element An element of the form.
+ * @return {Object|null} The select, the hidden configuration and the summary; null in any other form.
+ */
+const scaleFields = (element) => {
+    const form = element.closest('form');
+    const summary = form && form.querySelector('[data-region="scaleconfig-summary"]');
+    return summary ? {
+        scale: form.querySelector('select[name="scaleid"]'),
+        hidden: form.querySelector('[name="scaleconfiguration"]'),
+        summary: summary,
+    } : null;
+};
+
+/**
  * Open the scale-config modal for the framework form's current scale and write the result back.
  *
+ * @param {Object|null} fields The form's scale fields.
  * @return {void}
  */
-const openScaleConfigForForm = () => {
-    // Select by name, not id: core_form\dynamic_form appends a random suffix to element ids
-    // (e.g. id_scaleid_c5fLCIS8ExDrcVf), so a fixed #id_scaleid selector never matches.
-    const scale = document.querySelector('select[name="scaleid"]');
-    const hidden = document.querySelector('[name="scaleconfiguration"]');
-    const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-    if (!scale || !hidden) {
+const openScaleConfigForForm = (fields) => {
+    if (!fields) {
         return;
     }
+    const {scale, hidden, summary} = fields;
     openScaleConfig(Number(scale.value), hidden.value)
         .then((json) => {
             if (!json) {
@@ -88,7 +105,7 @@ const openScaleConfigForForm = () => {
             return getString('central_frameworks_scaleconfigured', 'local_dimensions');
         })
         .then((label) => {
-            if (label && summary) {
+            if (label) {
                 summary.textContent = label;
             }
             return null;
@@ -98,12 +115,12 @@ const openScaleConfigForForm = () => {
 
 /**
  * Set up document-level delegation for the framework form's scale-config button (once per page).
- * The dynamic form renders inside a modalform whose JS lifecycle does not run our init, so the button
- * is handled from the document, whenever the form body renders.
+ * The dynamic form renders inside a modalform, or the workspace's window, whose JS lifecycle does not run our init, so
+ * the button is handled from the document, whenever the form body renders.
  *
  * @return {void}
  */
-const setupScaleConfigDelegation = () => {
+export const listenForScale = () => {
     if (scaleconfigwired) {
         return;
     }
@@ -111,9 +128,10 @@ const setupScaleConfigDelegation = () => {
     // Capture phase: fires on the way down from the document, before anything inside the modalform
     // can stop the click from propagating — so the handler runs regardless of the modal's internals.
     document.addEventListener('click', (event) => {
-        if (event.target.closest('[data-action="configure-scale"]')) {
+        const button = event.target.closest('[data-action="configure-scale"]');
+        if (button) {
             event.preventDefault();
-            openScaleConfigForForm();
+            openScaleConfigForForm(scaleFields(button));
         }
     }, true);
     document.addEventListener('change', (event) => {
@@ -122,13 +140,10 @@ const setupScaleConfigDelegation = () => {
             // proficiency config: the server pins scaleid via a form constant anyway.
             return;
         }
-        const hidden = document.querySelector('[name="scaleconfiguration"]');
-        const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-        if (hidden) {
-            hidden.value = '';
-        }
-        if (summary) {
-            summary.textContent = '';
+        const fields = scaleFields(event.target);
+        if (fields) {
+            fields.hidden.value = '';
+            fields.summary.textContent = '';
         }
     });
 };
@@ -177,17 +192,15 @@ const injectScalesLink = async(form, canscalespage) => {
  * @param {Object} options What the caller adds.
  * @param {Function} options.onSaved Called with the saved framework's id once the form is saved.
  * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
- * @param {Boolean} [options.scale] Whether the scale configuration opens as soon as the form has loaded.
  * @return {Promise<void>}
  */
-const openFrameworkForm = async(args, titlekey, {onSaved, canscalespage, scale = false}) => {
-    setupScaleConfigDelegation();
+const openFrameworkForm = async(args, titlekey, {onSaved, canscalespage}) => {
+    listenForScale();
     const form = new ModalForm({
         formClass: FORM_CLASS,
         args: args,
         modalConfig: {title: await getString(titlekey, 'local_dimensions')},
     });
-    let scaleopened = false;
     form.addEventListener(form.events.FORM_SUBMITTED, (event) => {
         getString('central_frameworks_saved', 'local_dimensions').then(addToast).catch(notifyError);
         const saved = event.detail && event.detail.frameworkid ? Number(event.detail.frameworkid) : Number(args.id || 0);
@@ -195,11 +208,6 @@ const openFrameworkForm = async(args, titlekey, {onSaved, canscalespage, scale =
     });
     form.addEventListener(form.events.LOADED, () => {
         injectScalesLink(form, canscalespage).catch(notifyError);
-        // "Configure scale" from the Competencies tab: the form's own button, pressed once for the viewer.
-        if (scale && !scaleopened) {
-            scaleopened = true;
-            openScaleConfigForForm();
-        }
     });
     form.show();
 };
@@ -211,10 +219,9 @@ const openFrameworkForm = async(args, titlekey, {onSaved, canscalespage, scale =
  * @param {Object} options What the caller adds.
  * @param {Function} options.onSaved Called with the framework's id once the form is saved.
  * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
- * @param {Boolean} [options.scale] Whether the scale configuration opens as soon as the form has loaded.
  * @return {Promise<void>}
  */
-export const editFramework = (id, options) => openFrameworkForm({id: id}, 'central_frameworks_edit', options);
+const editFramework = (id, options) => openFrameworkForm({id: id}, 'central_frameworks_edit', options);
 
 /**
  * Open the create modal for a new framework in a context.
@@ -564,7 +571,7 @@ export const init = () => {
     if (region.closest('.tab-pane.active')) {
         ActionFooter.hide();
     }
-    setupScaleConfigDelegation();
+    listenForScale();
 
     region.addEventListener('click', (event) => {
         if (event.target.closest('[data-action="new"]')) {

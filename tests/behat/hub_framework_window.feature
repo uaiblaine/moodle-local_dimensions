@@ -1,0 +1,96 @@
+@local @local_dimensions @javascript
+Feature: Edit a structure in the workspace's window
+  In order to edit a structure without leaving its tree or losing what I typed
+  As a manager of competencies
+  I need Moodle's own form in the same window that edits a competency, opened where I asked
+
+  Background:
+    Given the following config values are set as admin:
+      | enabled | 1 | core_competency |
+    And the following "core_competency > frameworks" exist:
+      | shortname       | idnumber |
+      | Behat framework | BF1      |
+      | Other framework | BF2      |
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | Domain A  | DA       | BF1                 |
+    And I log in as "admin"
+    And I visit "/local/dimensions/central.php"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I set the field with xpath "//select[@data-region='framework-select']" to "Behat framework"
+    And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    # The keyboard's way to the root's row: into the tree, and to its first item.
+    And I set the focus on the "Display options" "button"
+    And I press the tab key
+    And I press the home key
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+
+  Scenario: Closing asks before something typed is lost, and the focus goes back to the root's row
+    Given I press the alt enter key
+    And ".local-dimensions-hubv2-window" "css_element" should exist
+    And ".modal.show" "css_element" should not exist
+    When I press the escape key
+    Then "Edit structure" "dialogue" should not exist
+    And "Close without saving?" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And I press the alt enter key
+    And I set the field "Name" in the "Edit structure" "dialogue" to "Typed and lost"
+    And I press the escape key
+    And I click on "Discard changes" "button" in the "Close without saving?" "dialogue"
+    And "Edit structure" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And I should see "Behat framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+
+  Scenario: A refused ID number keeps what was typed, and once saved the tab shows the structure with the focus on it
+    Given I press the alt enter key
+    And "Open scales page" "link" should exist in the "Edit structure" "dialogue"
+    And I set the following fields in the "Edit structure" "dialogue" to these values:
+      | Name      | Renamed framework |
+      | ID number | BF2               |
+    When I click on "Save changes" "button" in the "Edit structure" "dialogue"
+    Then I should see "This ID number is already in use" in the "Edit structure" "dialogue"
+    And the focused element is "ID number" "field"
+    And the field "Name" in the "Edit structure" "dialogue" matches value "Renamed framework"
+    And I set the field "ID number" in the "Edit structure" "dialogue" to "BF3"
+    And I click on "Save changes" "button" in the "Edit structure" "dialogue"
+    And "Edit structure" "dialogue" should not exist
+    And I should see "Structure saved."
+    And I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    And I should see "Renamed framework" in the "[data-region='framework-select']" "css_element"
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+
+  Scenario: "Configure scale" opens the form at its scale, and what is configured there is something to lose
+    Given I change window size to "1366x500"
+    And I click on "Actions of Behat framework" "button" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    When I click on "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Configure scale')]" "xpath_element"
+    Then the focused element is "Scale" "field"
+    And "Configure scale" "button" should be visible
+    And I click on "Configure scale" "button" in the "Edit structure" "dialogue"
+    And I should see "Proficient" in the "Configure scale" "dialogue"
+    And I click on "Cancel" "button" in the "Configure scale" "dialogue"
+    And "Configure scale" "dialogue" should not exist
+    And the focused element is "Configure scale" "button" in the "Edit structure" "dialogue"
+    And I click on "Configure scale" "button" in the "Edit structure" "dialogue"
+    And I click on "[data-value='2'] [data-role='proficient']" "css_element" in the "Configure scale" "dialogue"
+    And I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    And I should see "Configured" in the "Edit structure" "dialogue"
+    And I click on "Cancel" "button" in the "Edit structure" "dialogue"
+    And I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
+
+  Scenario: On the map the focus goes back to the structure's card
+    Given I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I set the focus on the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][@data-id='f']" "xpath_element"
+    And I press the alt enter key
+    And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed on the map"
+    When I click on "Save changes" "button" in the "Edit structure" "dialogue"
+    Then "Edit structure" "dialogue" should not exist
+    And I should see "Renamed on the map" in the "[data-region='framework-select']" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][@data-id='f']" "xpath_element"
+
+  Scenario: The Structures menu, outside the workspace, keeps Moodle's own dialogue
+    When I click on "Structures" "button" in the "[data-region='structures-menu']" "css_element"
+    And I click on "New structure" "button" in the "[data-region='structures-menu']" "css_element"
+    Then ".modal.show .modal-form-dialogue" "css_element" should exist
+    And ".local-dimensions-hubv2-window" "css_element" should not exist
+    And "Open scales page" "link" should exist in the "New structure" "dialogue"

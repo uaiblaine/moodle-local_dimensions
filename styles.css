@@ -260,53 +260,100 @@ body {
     display: none;
 }
 
-/* Live, clickable colour swatch prepended to the bg/text colour custom-field
-   inputs (amd/src/central/colour_swatch). The swatch is a label wrapping a
-   native colour input; the checkerboard shows through when the value is empty
-   or not a valid hex. */
-.local-dimensions-central-colour-row {
+/* The two colour fields of a form and the panel that measures them (local\colour_fields, js/esm/src/hubv2/ColourFields.tsx
+   and ContrastPanel.tsx; Design System, contrast-panel.md). The panel stands beside the fields where both have room and
+   under them where they have not. In their column the labels stand above the fields: beside them, in half a window, a
+   label would break inside its words. The colours are the plugin's tokens alone, so they follow the host page's mode. */
+.local-dimensions-colour-layout {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 1.25rem;
+    margin-bottom: 1rem;
 }
 
-.local-dimensions-central-colour-row > input {
-    flex: 1 1 auto;
+.local-dimensions-colour-column,
+.local-dimensions-colour-panel {
+    flex: 1 1 19rem;
     min-width: 0;
 }
 
-.local-dimensions-central-colour-swatch {
+.local-dimensions-colour-column .fitem > .col-form-label,
+.local-dimensions-colour-column .fitem > .felement {
+    flex: 0 0 100%;
+    max-width: 100%;
+}
+
+/* As many classes as Boost has in the rule that sets the labels of a section in from its edge. */
+.local-dimensions-colour-layout .local-dimensions-colour-column .fitem.row > .col-form-label {
+    margin-bottom: 0.25rem;
+    padding-top: 0;
+    padding-inline-start: calc(var(--bs-gutter-x, 0) * 0.5);
+}
+
+.local-dimensions-colour-column .felement > .form-select {
+    width: 100%;
+}
+
+/* The swatch, core's field and the way to clear it share a line; what core and the plugin say of the field is under it. */
+.local-dimensions-colour-before {
+    display: flex;
+    align-self: stretch;
+    margin-inline-end: 0.5rem;
+}
+
+.local-dimensions-colour-before + .form-control {
+    flex: 1 1 6rem;
+    width: auto;
+    min-width: 0;
+}
+
+.local-dimensions-colour-after {
+    display: flex;
+    align-self: stretch;
+    margin-inline-start: 0.25rem;
+}
+
+.local-dimensions-colour-below {
+    flex: 0 0 100%;
+    color: var(--local-dimensions-danger-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-colour-pick {
     position: relative;
-    flex: 0 0 auto;
-    width: 2rem;
-    height: 2rem;
-    overflow: hidden;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.4rem;
-    cursor: pointer;
-}
-
-.local-dimensions-central-colour-preview {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: 2.375rem;
 }
 
-.local-dimensions-central-colour-input {
+/* The browser's own picker, over the swatch it is opened from. */
+.local-dimensions-colour-input {
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
+    z-index: 1;
     width: 100%;
     height: 100%;
-    padding: 0;
     margin: 0;
+    padding: 0;
     border: 0;
     opacity: 0;
     cursor: pointer;
 }
 
-.local-dimensions-central-colour-swatch-empty {
+.local-dimensions-colour-swatch {
+    display: block;
+    height: 100%;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-colour-input:focus-visible + .local-dimensions-colour-swatch {
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-colour-swatch--empty {
     background-image:
         linear-gradient(45deg, var(--local-dimensions-surface-inset) 25%, transparent 25%),
         linear-gradient(-45deg, var(--local-dimensions-surface-inset) 25%, transparent 25%),
@@ -320,268 +367,177 @@ body {
     background-size: 1rem 1rem;
 }
 
-/* Real-time WCAG contrast panel beside the bg/text colour inputs
-   (amd/src/central/contrast). The card reads only the plugin colour tokens, so it follows the
-   host page's colour mode; it must not carry a prefers-color-scheme rule of its own: core resolves the
-   "auto" mode into data-bs-theme itself (colour_tokens_test::test_no_prefers_color_scheme_block). */
-.local-dimensions-contrast-layout {
+.local-dimensions-colour-clear {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
 }
 
-.local-dimensions-contrast-fields {
-    flex: 1 1 16rem;
-    min-width: 0;
+.local-dimensions-colour-clear:hover {
+    background-color: var(--local-dimensions-surface-alt);
+    color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-contrast-aside {
-    flex: 1 1 16rem;
-    min-width: 0;
+.local-dimensions-colour-clear:focus-visible {
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: -2px;
+}
+
+/* Nothing to clear: its room is kept, so the field does not change width as it is filled. */
+.local-dimensions-colour-clear--idle {
+    visibility: hidden;
 }
 
 .local-dimensions-contrast {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    padding: 0.9375rem;
+    padding: 1rem;
     border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.75rem;
-    background: var(--local-dimensions-surface-alt);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
-    font-size: 0.8125rem;
-    line-height: 1.5;
+    font-size: 0.875rem;
 }
 
-.local-dimensions-contrast-header {
+.local-dimensions-contrast-head,
+.local-dimensions-contrast-result {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
 }
 
-.local-dimensions-contrast-title {
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-.local-dimensions-contrast-standard {
-    flex: 0 0 auto;
-    padding: 0.125rem 0.5625rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 50rem;
-    background: var(--local-dimensions-surface);
-    font-size: 0.625rem;
-    font-weight: 600;
-    color: var(--local-dimensions-ink-muted);
-}
-
 .local-dimensions-contrast-result {
-    display: flex;
     align-items: flex-end;
-    gap: 0.75rem;
 }
 
-.local-dimensions-contrast-score {
-    flex: 0 0 auto;
+.local-dimensions-contrast-heading,
+.local-dimensions-contrast-suggest,
+.local-dimensions-contrast-level-name {
+    font-weight: 600;
+}
+
+.local-dimensions-contrast-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--local-dimensions-radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .local-dimensions-contrast-ratio {
     display: block;
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.01em;
-}
-
-.local-dimensions-contrast-ratio-label {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 0.625rem;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-contrast-verdict {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin-left: auto;
-    padding: 0.375rem 0.8125rem;
-    border: 1px solid transparent;
-    border-radius: 50rem;
-    font-size: 0.75rem;
+    font-size: 1.75rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
 }
 
-.local-dimensions-contrast-verdict-glyph {
-    font-weight: 700;
+.local-dimensions-contrast-measure {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
 }
 
-.local-dimensions-contrast-badges {
+.local-dimensions-contrast-levels {
     display: flex;
     gap: 0.5rem;
-}
-
-.local-dimensions-contrast-badge {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 0.5625rem;
-    padding: 0.5rem 0.6875rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.5rem;
-    background: var(--local-dimensions-surface);
-}
-
-.local-dimensions-contrast-badge-glyph {
-    font-size: 0.875rem;
-    font-weight: 700;
-}
-
-.local-dimensions-contrast-badge-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.local-dimensions-contrast-badge-name {
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.local-dimensions-contrast-badge-min {
-    font-size: 0.625rem;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-contrast-sizenote {
     margin: 0;
-    font-size: 0.625rem;
-    color: var(--local-dimensions-ink-muted);
+    padding: 0;
+    list-style: none;
+}
+
+.local-dimensions-contrast-level {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+.local-dimensions-contrast-level-name,
+.local-dimensions-contrast-level-min,
+.local-dimensions-contrast-value {
+    display: block;
+}
+
+.local-dimensions-contrast-level-min,
+.local-dimensions-contrast-value {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .local-dimensions-contrast-suggestions {
+    display: flex;
     flex-direction: column;
     gap: 0.5rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--local-dimensions-line);
 }
 
-.local-dimensions-contrast-suggestions:not([hidden]) {
-    display: flex;
-}
-
-.local-dimensions-contrast-suggestions-title {
-    font-size: 0.6875rem;
-    font-weight: 600;
-}
-
-.local-dimensions-contrast-suggestions-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
 .local-dimensions-contrast-suggestion {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.5rem;
     padding: 0.5rem;
     border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.5rem;
-    background: var(--local-dimensions-surface);
+    border-radius: var(--local-dimensions-radius-md);
 }
 
-.local-dimensions-contrast-suggestion-swatch {
+.local-dimensions-contrast-swatch {
     flex: 0 0 auto;
     width: 1.75rem;
     height: 1.75rem;
     border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.375rem;
+    border-radius: var(--local-dimensions-radius-sm);
 }
 
-.local-dimensions-contrast-suggestion-text {
-    display: flex;
+.local-dimensions-contrast-change {
     flex: 1 1 auto;
-    flex-direction: column;
     min-width: 0;
 }
 
-.local-dimensions-contrast-suggestion-which {
-    font-size: 0.625rem;
+.local-dimensions-contrast-value {
     color: var(--local-dimensions-ink-muted);
 }
 
-.local-dimensions-contrast-suggestion-meta {
-    font-family: monospace;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.local-dimensions-contrast-suggestion-apply {
-    flex: 0 0 auto;
-}
-
-.local-dimensions-contrast-suggestion-apply:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-dimensions-contrast-note {
-    align-items: flex-start;
-    gap: 0.4375rem;
-    margin: 0;
-    font-size: 0.6875rem;
-}
-
-.local-dimensions-contrast-note:not([hidden]) {
-    display: flex;
-}
-
-.local-dimensions-contrast-note-glyph {
-    font-weight: 700;
-    line-height: 1.45;
-}
-
-/* Feedback tones shared by the verdict pill and the WCAG badges. */
-.local-dimensions-contrast .is-success {
+/* The tones of the verdict, the standard's label and the two levels: ground, edge and ink of one family each. */
+.local-dimensions-contrast--success {
     border-color: var(--local-dimensions-success-edge);
-    background: var(--local-dimensions-success-tint);
+    background-color: var(--local-dimensions-success-tint);
     color: var(--local-dimensions-success-ink);
 }
 
-.local-dimensions-contrast .is-warning {
+.local-dimensions-contrast--warning {
     border-color: var(--local-dimensions-warning-edge);
-    background: var(--local-dimensions-warning-tint);
+    background-color: var(--local-dimensions-warning-tint);
     color: var(--local-dimensions-warning-ink);
 }
 
-.local-dimensions-contrast .is-danger {
+.local-dimensions-contrast--danger {
     border-color: var(--local-dimensions-danger-edge);
-    background: var(--local-dimensions-danger-tint);
+    background-color: var(--local-dimensions-danger-tint);
     color: var(--local-dimensions-danger-ink);
 }
 
-.local-dimensions-contrast .is-muted {
+.local-dimensions-contrast--neutral {
     border-color: var(--local-dimensions-neutral-edge);
-    background: var(--local-dimensions-neutral-tint);
+    background-color: var(--local-dimensions-neutral-tint);
     color: var(--local-dimensions-neutral-ink);
-}
-
-/* The note is text-only: its tone sets the text colour, not a filled pill. */
-.local-dimensions-contrast-note.is-muted,
-.local-dimensions-contrast-note.is-danger {
-    border-color: transparent;
-    background: transparent;
-}
-
-.local-dimensions-contrast-note.is-muted {
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-contrast-note.is-danger {
-    color: var(--local-dimensions-danger-ink);
 }
 
 /* Percentage display mode styles */
@@ -10353,6 +10309,41 @@ a.local-dimensions-central-links-badge-warn:focus {
     padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
+}
+
+/* The page behind it, held still; the room its scroll bar took is kept, so that nothing moves. */
+body.local-dimensions-hubv2-held {
+    /* The window writes its width on the body itself. */
+    --local-dimensions-hubv2-scrollbar: 0;
+
+    overflow: hidden;
+    padding-inline-end: var(--local-dimensions-hubv2-scrollbar);
+}
+
+/* Said with aria-disabled, which keeps the focus where it is, and so not drawn by Bootstrap, which knows the attribute
+   of a button and its class. */
+.local-dimensions-hubv2-window .btn[aria-disabled="true"],
+.local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover {
+    border-color: var(--bs-btn-disabled-border-color);
+    background-color: var(--bs-btn-disabled-bg);
+    color: var(--bs-btn-disabled-color);
+    opacity: var(--bs-btn-disabled-opacity);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+    background-color: transparent;
+    color: var(--local-dimensions-ink-faint);
+    cursor: default;
+}
+
+/* What the footer has beside its buttons stands at the other end of it. */
+.local-dimensions-hubv2-window-link,
+.local-dimensions-hubv2-window-status {
+    align-self: center;
+    margin-inline-end: auto;
+    font-size: 0.875rem;
 }
 
 .local-dimensions-hubv2-window-sk {

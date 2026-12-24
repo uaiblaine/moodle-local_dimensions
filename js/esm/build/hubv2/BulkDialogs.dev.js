@@ -12,9 +12,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  *
  * Set appearance: each field is left as it is until a value or "Clear" is chosen, and only those are sent
  * (bulk.appearancePayload). A colour is typed as a hex value beside a swatch, refused in place when it is not one
- * (contrast.normalise, the server's rule); the competency form's colour swatch and contrast panel are AMD modules
- * bound to that form's own fields, so they are not reused here. A chip previews both colours, and with both set the
- * dialogue says their contrast ratio, warning under 4.5:1.
+ * (contrast.normalise, the server's rule). A chip previews both colours, and with both set the dialogue says their
+ * contrast ratio, warning under 4.5:1; the forms' panel (ContrastPanel.tsx) comes here with stage S6.
  *
  * Delete: the workspace asks core's refusal reasons first (local_dimensions_competency_delete_check, one per topmost
  * competency); the dialogue then says how many core will delete, what goes with them, which it will refuse and why.
@@ -43,17 +42,17 @@ const Names = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("ul", { className: "local-dimensions-hubv2-bulknames", children: [
     shown.map((name, index) => /* @__PURE__ */ jsxDEV("li", { children: name }, `${index}-${name}`, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 73,
+      lineNumber: 72,
       columnNumber: 41
     })),
     more > 0 ? /* @__PURE__ */ jsxDEV("li", { children: fill(labels.hubv2_bulk_more, String(more)) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 74,
+      lineNumber: 73,
       columnNumber: 25
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 72,
+    lineNumber: 71,
     columnNumber: 9
   });
 }, "Names");
@@ -74,7 +73,7 @@ const Frame = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-head", children: [
           /* @__PURE__ */ jsxDEV("h2", { id: `${id}-title`, ref: heading, tabIndex: -1, className: "local-dimensions-hubv2-dialog-title", children: title }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 103,
+            lineNumber: 102,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -86,7 +85,7 @@ const Frame = /* @__PURE__ */ __name((props) => {
               onClick: onClose,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-                lineNumber: 106,
+                lineNumber: 105,
                 columnNumber: 21
               })
             },
@@ -94,23 +93,23 @@ const Frame = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-              lineNumber: 104,
+              lineNumber: 103,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 102,
+          lineNumber: 101,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-body", children: body }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 109,
+          lineNumber: 108,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: foot }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 110,
+          lineNumber: 109,
           columnNumber: 13
         })
       ]
@@ -119,7 +118,7 @@ const Frame = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 100,
+      lineNumber: 99,
       columnNumber: 9
     }
   );
@@ -133,7 +132,7 @@ const ColourField = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bulkfield", children: [
     /* @__PURE__ */ jsxDEV("label", { htmlFor: `${id}-mode`, className: "local-dimensions-hubv2-bulkfield-label", children: labels[FIELD_LABELS[name]] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 137,
+      lineNumber: 136,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -149,17 +148,17 @@ const ColourField = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("option", { value: "keep", children: labels.hubv2_bulk_keep }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 143,
+            lineNumber: 142,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("option", { value: "set", children: labels.hubv2_bulk_setcolour }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 144,
+            lineNumber: 143,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("option", { value: "clear", children: labels.hubv2_bulk_clearvalue }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 145,
+            lineNumber: 144,
             columnNumber: 17
           })
         ]
@@ -168,14 +167,14 @@ const ColourField = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 138,
+        lineNumber: 137,
         columnNumber: 13
       }
     ),
     choice.mode === "set" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bulkcolour", children: [
       /* @__PURE__ */ jsxDEV("label", { htmlFor: `${id}-value`, className: "visually-hidden", children: labels[FIELD_LABELS[name]] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 149,
+        lineNumber: 148,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV(
@@ -197,7 +196,7 @@ const ColourField = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 150,
+          lineNumber: 149,
           columnNumber: 21
         }
       ),
@@ -212,23 +211,23 @@ const ColourField = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 155,
+          lineNumber: 154,
           columnNumber: 21
         }
       ),
       /* @__PURE__ */ jsxDEV("p", { id: `${id}-help`, className: invalid ? "local-dimensions-hubv2-bulkfield-help local-dimensions-hubv2-bulkfield-error" : "local-dimensions-hubv2-bulkfield-help", children: invalid ? labels.hubv2_bulk_colour_invalid : labels.hubv2_bulk_colour_help }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 157,
+        lineNumber: 156,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 148,
+      lineNumber: 147,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 136,
+    lineNumber: 135,
     columnNumber: 9
   });
 }, "ColourField");
@@ -239,7 +238,7 @@ const OptionField = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bulkfield", children: [
     /* @__PURE__ */ jsxDEV("label", { htmlFor: id, className: "local-dimensions-hubv2-bulkfield-label", children: labels[FIELD_LABELS[name]] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 181,
+      lineNumber: 180,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -259,17 +258,17 @@ const OptionField = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("option", { value: "keep", children: labels.hubv2_bulk_keep }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 191,
+            lineNumber: 190,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("option", { value: "clear", children: labels.hubv2_bulk_clearvalue }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 192,
+            lineNumber: 191,
             columnNumber: 17
           }),
           options.map((option, index) => /* @__PURE__ */ jsxDEV("option", { value: `o${index + 1}`, children: option }, `${index}-${option}`, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 193,
+            lineNumber: 192,
             columnNumber: 49
           }))
         ]
@@ -278,13 +277,13 @@ const OptionField = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 182,
+        lineNumber: 181,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 180,
+    lineNumber: 179,
     columnNumber: 9
   });
 }, "OptionField");
@@ -295,7 +294,7 @@ const Preview = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bulkpreview", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-bulkchip", style, children: labels.hubv2_bulk_preview }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 211,
+      lineNumber: 210,
       columnNumber: 13
     }),
     ratio !== null ? /* @__PURE__ */ jsxDEV("p", { className: ratio < MIN_CONTRAST ? "local-dimensions-hubv2-bulkcontrast local-dimensions-hubv2-bulkcontrast--low" : "local-dimensions-hubv2-bulkcontrast", children: [
@@ -303,12 +302,12 @@ const Preview = /* @__PURE__ */ __name((props) => {
       ratio < MIN_CONTRAST ? ` ${labels.hubv2_bulk_contrast_low}` : ""
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 213,
+      lineNumber: 212,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 210,
+    lineNumber: 209,
     columnNumber: 9
   });
 }, "Preview");
@@ -342,17 +341,17 @@ const AppearanceDialog = /* @__PURE__ */ __name((props) => {
   const body = /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV(Names, { labels, names }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 277,
+      lineNumber: 276,
       columnNumber: 13
     }),
     toomany ? /* @__PURE__ */ jsxDEV("div", { className: "alert alert-warning mb-0", children: fill(labels.hubv2_bulk_toomany, String(BULK_MAX)) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 278,
+      lineNumber: 277,
       columnNumber: 24
     }) : null,
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-dialog-label", children: labels.hubv2_bulk_appearance_intro }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 279,
+      lineNumber: 278,
       columnNumber: 13
     }),
     APPEARANCE_FIELDS.map((name) => COLOUR_FIELDS.includes(name) ? /* @__PURE__ */ jsxDEV(
@@ -367,7 +366,7 @@ const AppearanceDialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 281,
+        lineNumber: 280,
         columnNumber: 19
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -383,39 +382,39 @@ const AppearanceDialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 283,
+        lineNumber: 282,
         columnNumber: 19
       }
     )),
     /* @__PURE__ */ jsxDEV(Preview, { labels, background: colourOf("bgcolor"), text: colourOf("textcolor") }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 285,
+      lineNumber: 284,
       columnNumber: 13
     }),
     refusal ? /* @__PURE__ */ jsxDEV("div", { className: "alert alert-danger mb-0", role: "alert", children: refusal }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 286,
+      lineNumber: 285,
       columnNumber: 24
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 276,
+    lineNumber: 275,
     columnNumber: 9
   });
   const foot = /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose, children: labels["core:cancel"] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 291,
+      lineNumber: 290,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", disabled: !ready, onClick: commit, children: fillCount(labels, "hubv2_bulk_appearance_commit", names.length) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 292,
+      lineNumber: 291,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 290,
+    lineNumber: 289,
     columnNumber: 9
   });
   return /* @__PURE__ */ jsxDEV(
@@ -432,7 +431,7 @@ const AppearanceDialog = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 297,
+      lineNumber: 296,
       columnNumber: 12
     }
   );
@@ -443,7 +442,7 @@ const DeleteDialog = /* @__PURE__ */ __name((props) => {
   const allowed = summary ? summary.allowed.length : 0;
   let verdict = /* @__PURE__ */ jsxDEV("p", { className: "mb-0", role: "status", children: labels.hubv2_bulk_delete_checking }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 318,
+    lineNumber: 317,
     columnNumber: 30
   });
   if (summary) {
@@ -451,65 +450,65 @@ const DeleteDialog = /* @__PURE__ */ __name((props) => {
       allowed > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "alert alert-danger mb-0", children: [
         /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: fillCount(labels, "hubv2_bulk_delete_can", allowed) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 324,
+          lineNumber: 323,
           columnNumber: 25
         }),
         summary.descendants > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: fillCount(labels, "hubv2_bulk_delete_with", summary.descendants) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 326,
+          lineNumber: 325,
           columnNumber: 31
         }) : null,
         summary.parentrule ? /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubv2_delete_parentrule }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 328,
+          lineNumber: 327,
           columnNumber: 47
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 323,
+        lineNumber: 322,
         columnNumber: 21
       }) : /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubv2_bulk_delete_none }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 330,
+        lineNumber: 329,
         columnNumber: 21
       }),
       summary.refused.length > 0 ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
         /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-dialog-label", children: fillCount(labels, "hubv2_bulk_delete_refused", summary.refused.length) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 333,
+          lineNumber: 332,
           columnNumber: 25
         }),
         /* @__PURE__ */ jsxDEV("ul", { className: "local-dimensions-hubv2-bulkrefused", children: summary.refused.map((item) => /* @__PURE__ */ jsxDEV("li", { children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-bulkrefused-name", children: item.name }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-            lineNumber: 339,
+            lineNumber: 338,
             columnNumber: 37
           }),
           item.reasons.length > 0 ? `: ${item.reasons.join("; ")}` : ""
         ] }, item.id, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 338,
+          lineNumber: 337,
           columnNumber: 33
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 336,
+          lineNumber: 335,
           columnNumber: 25
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 332,
+        lineNumber: 331,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 321,
+      lineNumber: 320,
       columnNumber: 13
     });
   }
   const foot = /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose, children: labels["core:cancel"] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 351,
+      lineNumber: 350,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -530,13 +529,13 @@ const DeleteDialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 352,
+        lineNumber: 351,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-    lineNumber: 350,
+    lineNumber: 349,
     columnNumber: 9
   });
   return /* @__PURE__ */ jsxDEV(
@@ -549,13 +548,13 @@ const DeleteDialog = /* @__PURE__ */ __name((props) => {
       body: /* @__PURE__ */ jsxDEV(Fragment, { children: [
         /* @__PURE__ */ jsxDEV(Names, { labels, names }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-          lineNumber: 364,
+          lineNumber: 363,
           columnNumber: 61
         }),
         verdict
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-        lineNumber: 364,
+        lineNumber: 363,
         columnNumber: 59
       }),
       foot
@@ -564,7 +563,7 @@ const DeleteDialog = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BulkDialogs.tsx",
-      lineNumber: 363,
+      lineNumber: 362,
       columnNumber: 12
     }
   );

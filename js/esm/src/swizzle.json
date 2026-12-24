@@ -1,5 +1,13 @@
 {
+  "hubv2/ColourFields": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/ColumnHeads": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ContrastPanel": {
     "eject": "risky",
     "wrap": "risky"
   },
