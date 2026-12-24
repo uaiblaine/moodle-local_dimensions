@@ -1,1 +1,1 @@
-s/    await sayStatus\(\n        body,\n        (getString\(.central_plans_import_applied.*?\}\)),\n.*?\n    \);/    addToast(await $1);/s;
+s/if \(!await sayStatus\(body, message, tone\)\) \{\n        (await addToast\(message, \{type: tone\}\);)\n    \}/$1/;
