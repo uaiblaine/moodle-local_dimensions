@@ -123,7 +123,7 @@ import type {Picked} from './multiselect';
 import {LAYOUT_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
-import {OUTLINE_WIDTH, clampWidth, storeWidth, storedWidth} from './outlinewidth';
+import {OUTLINE_WIDTH, clampWidth, isNarrow, storeWidth, storedWidth} from './outlinewidth';
 import type {CanvasEdge, CanvasNode} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {blockedBody, confirmBody} from './deletion';
@@ -320,6 +320,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const expandRun = useRef(0);
     const [notice, setNotice] = useState('');
     const [outlineWidth, setOutlineWidth] = useState(() => clampWidth(storedWidth(), 0));
+    const [narrowRows, setNarrowRows] = useState(false);
     const panesBox = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
@@ -3078,6 +3079,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
     }, [layout]);
 
+    // Measured, not read from outlineWidth: where the panes stack, the outline is as wide as the page.
+    useEffect(() => {
+        const list = listRef.current;
+        if (!list) {
+            return undefined;
+        }
+        const observer = new ResizeObserver(() =>
+            setNarrowRows(isNarrow(list.getBoundingClientRect().width, window.matchMedia('(pointer: coarse)').matches)));
+        observer.observe(list);
+        return () => observer.disconnect();
+    }, [layout]);
+
     /**
      * Take a width from the splitter, and keep it when the key or the drop that made it ends.
      *
@@ -3146,7 +3159,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return null;
         }
         const open = menuIn(menu, pane) === id;
-        return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home});
+        const narrow = pane === 'outline' && narrowRows;
+        return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, narrow});
     };
     const latestTools = useRef({toolsFor, onTool, hoverItem});
     latestTools.current = {toolsFor, onTool, hoverItem};

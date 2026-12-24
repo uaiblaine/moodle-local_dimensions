@@ -22,7 +22,7 @@
  */
 
 import {
-    MAP_RESERVE, OUTLINE_WIDTH, STORAGE_KEY, clampWidth, dragWidth, keyWidth, storeWidth, storedWidth, upperBound,
+    MAP_RESERVE, OUTLINE_WIDTH, STORAGE_KEY, clampWidth, dragWidth, isNarrow, keyWidth, storeWidth, storedWidth, upperBound,
 } from '../../src/hubv2/outlinewidth';
 
 describe('the outline\'s width', () => {
@@ -38,6 +38,38 @@ describe('the outline\'s width', () => {
         expect(clampWidth(560, 800)).toBe(480);
         expect(upperBound(400)).toBe(OUTLINE_WIDTH.minimum);
         expect(upperBound(2000)).toBe(OUTLINE_WIDTH.maximum);
+    });
+});
+
+describe('a narrow outline', () => {
+    // What three buttons take of the outline's end: themselves, their gaps, the toolbar's, the row's and the list's padding.
+    const TOOLBAR = {fine: 28 * 3 + 21, coarse: 40 * 3 + 21};
+
+    /**
+     * The narrowest outline whose rows carry their whole toolbar.
+     *
+     * @param {boolean} coarse Whether the pointer is a finger.
+     * @returns {number} The width.
+     */
+    const least = (coarse: boolean): number =>
+        [...Array(OUTLINE_WIDTH.maximum).keys()].find((width) => width > 0 && !isNarrow(width, coarse)) ?? 0;
+
+    it('is the one a Moodle page 1366 px wide leaves, and neither the default nor the 262 px of a 1440 px page', () => {
+        expect(isNarrow(OUTLINE_WIDTH.minimum, false)).toBe(true);
+        expect(isNarrow(262, false)).toBe(false);
+        expect(isNarrow(OUTLINE_WIDTH.initial, false)).toBe(false);
+    });
+
+    it('leaves the middle of the row clear of the buttons, a finger\'s larger ones too', () => {
+        expect(least(false) - TOOLBAR.fine).toBeGreaterThan(least(false) / 2);
+        expect(least(true) - TOOLBAR.coarse).toBeGreaterThan(least(true) / 2);
+        // Control: the middle is under them in the narrowest outline.
+        expect(OUTLINE_WIDTH.minimum - TOOLBAR.fine).toBeLessThan(OUTLINE_WIDTH.minimum / 2);
+    });
+
+    it('is none before it is measured', () => {
+        expect(isNarrow(0, false)).toBe(false);
+        expect(isNarrow(0, true)).toBe(false);
     });
 });
 
