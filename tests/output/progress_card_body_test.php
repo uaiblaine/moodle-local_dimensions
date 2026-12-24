@@ -380,4 +380,25 @@ final class progress_card_body_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('completion_disabled', 'local_dimensions'), $disabled);
         $this->assertStringNotContainsString(get_string('progress_learners_only', 'local_dimensions'), $disabled);
     }
+
+    /**
+     * A section's state is said in words: at the end of its link's name, or beside a name that is no link.
+     *
+     * @return void
+     */
+    public function test_a_section_says_its_state_in_words(): void {
+        $section = ['name' => 'Unit one', 'has_activities' => true, 'is_completed' => true, 'is_started' => true,
+            'percentage' => 100, 'percentagelabel' => 'RING', 'statelabel' => 'STATE', 'viewlabel' => 'VIEW, STATE'];
+        $open = ['locked' => false, 'enabled' => true, 'state' => $this->state('enrolled')];
+
+        $linked = $this->render_locked($open + ['sections' => [$section + ['url' => '/course/section.php?id=1']]]);
+        $this->assertStringContainsString('aria-label="VIEW, STATE"', $linked);
+        $this->assertStringNotContainsString('<span class="visually-hidden">STATE</span>', $linked);
+
+        foreach ([false, true] as $locked) {
+            $plain = $this->render_locked($open + ['sections' => [['locked' => $locked, 'url' => ''] + $section]]);
+            $this->assertStringContainsString('Unit one', $plain);
+            $this->assertStringContainsString('<span class="visually-hidden">STATE</span>', $plain, 'locked: ' . (int) $locked);
+        }
+    }
 }

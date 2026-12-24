@@ -299,10 +299,11 @@ class get_competency_courses extends external_api {
      * The competency's activity links inside the given courses, grouped by course.
      *
      * Mirrors the section cascade in calculator::get_course_section_progress(): the raw
-     * visibility flags decide what is skipped, uservisible decides what is locked, and a
-     * locked row links to the course page rather than the activity, where core explains
-     * the restriction. Modules are read from modinfo rather than from the link rows, so a
-     * link that outlived its module simply never matches.
+     * visibility flags decide what is skipped, a section the owner cannot open takes its
+     * activities with it, uservisible decides which activity is locked, and a locked row links
+     * to the course page rather than the activity, where core explains the restriction. Modules
+     * are read from modinfo rather than from the link rows, so a link that outlived its module
+     * simply never matches.
      *
      * The viewer's course-level lock is not applied: the plan accordion has no locked overlay to
      * explain it, and the card's own access state (renderCourseState) already carries it.
@@ -355,22 +356,16 @@ class get_competency_courses extends external_api {
                     continue;
                 }
 
-                // A section hidden entirely by a restriction takes its activities with it.
-                $sectionlocked = false;
+                /* Core's course page names no activity of a section the learner cannot open: a restriction
+                   shown to them shows the section's name and condition alone. */
                 if (!$section->uservisible) {
-                    if (empty($section->availableinfo)) {
-                        continue;
-                    }
-                    $sectionlocked = true;
+                    continue;
                 }
 
                 $locked = false;
                 if (!$cm->uservisible) {
-                    /* cm_info does not copy a section's availableinfo down to its modules, so a
-                       module under a restricted section arrives here with an empty one. Without
-                       the inherited flag it would be dropped as "hide entirely" when the section
-                       rule shows it greyed. */
-                    if (!$sectionlocked && empty($cm->availableinfo)) {
+                    // The activity's own restriction, unless it hides the activity entirely.
+                    if (empty($cm->availableinfo)) {
                         continue;
                     }
                     $locked = true;

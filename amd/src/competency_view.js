@@ -22,13 +22,15 @@
  */
 define(['jquery', 'core/ajax', 'core/templates', 'core/str', 'core/notification',
     'local_dimensions/chip_filters', 'local_dimensions/collapsible_description',
-    'local_dimensions/filter_line', 'local_dimensions/learner_prefs'],
-function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescription, Line, LearnerPrefs) {
+    'local_dimensions/filter_line', 'local_dimensions/learner_prefs', 'local_dimensions/learner_cues'],
+function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescription, Line, LearnerPrefs, Cues) {
 
     /** @type {string} The filter line's scope cells (templates/filter_line.mustache). */
     var SCOPE_CELL_SELECTOR = '[data-region="local-dimensions-line-scope"] [data-filter]';
     /** @type {string} The chip filters' container on this page. */
     var CHIP_CONTAINER_ID = 'local-dimensions-viewcompetency-chip-filters';
+    /** @type {Object} What the count of the cards left is spoken with. */
+    var COUNT_STRINGS = {one: 'line_count_courses_one', many: 'line_count_courses'};
     /** @type {string} Every course card's wrapper, which the filters show and hide. */
     var CARD_SELECTOR = '.local-dimensions-course-card-wrapper';
 
@@ -169,8 +171,10 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
      *
      * A list left empty by the filters says so, with a way back; the panel counts what each chip
      * would leave; the line follows.
+     *
+     * @param {boolean} [quiet] Whether the page changes the list, not the reader, so its count is not spoken.
      */
-    function applyCardFilters() {
+    function applyCardFilters(quiet) {
         var criteria = currentCriteria();
         var visible = 0;
         document.querySelectorAll(CARD_SELECTOR).forEach(function(wrapper) {
@@ -183,6 +187,9 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
         var noresults = document.getElementById('local-dimensions-viewcompetency-noresults');
         if (noresults) {
             noresults.hidden = visible > 0;
+        }
+        if (quiet !== true) {
+            Cues.announceCount(COUNT_STRINGS, visible > 0 ? visible : null);
         }
         ChipFilters.paintCounts(CHIP_CONTAINER_ID, function(chip) {
             return countWith(chip, true);
@@ -201,7 +208,9 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
         var timer = null;
         input.addEventListener('input', function() {
             window.clearTimeout(timer);
-            timer = window.setTimeout(applyCardFilters, 100);
+            timer = window.setTimeout(function() {
+                applyCardFilters();
+            }, 100);
         });
     }
 
@@ -281,7 +290,7 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
             });
         });
         scope.hidden = false;
-        applyCardFilters();
+        applyCardFilters(true);
     }
 
     return {
@@ -314,7 +323,7 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
                 openItem: openItem,
                 dropTerm: applyCardFilters,
             });
-            applyCardFilters();
+            applyCardFilters(true);
 
             var lockedcardmode = settings.lockedcardmode || 'blocked';
             var showlockeddate = settings.showlockeddate !== undefined ? settings.showlockeddate : true;
@@ -356,8 +365,32 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
             var loaderStrings = {};
 
             /**
+             * The string that says in words what a section's icon shows.
+             *
+             * The order is the template's (progress_card_body.mustache), which draws the icon.
+             *
+             * @param {Object} section One entry of the card's sections.
+             * @return {string} String id; aria_completion_percentage takes the percentage.
+             */
+            function sectionStateKey(section) {
+                if (section.locked) {
+                    return 'locked';
+                }
+                if (section.is_completed) {
+                    return 'course_completed';
+                }
+                if (section.is_started) {
+                    return 'aria_completion_percentage';
+                }
+                return section.has_activities ? 'item_not_completed' : 'no_completion_tracking';
+            }
+
+            /**
              * Put the card's labels built from a value on its context: the start date's line, the rings'
-             * accessible labels, each section link's and the Continue link's.
+             * accessible labels, each section's state, each section link's name and the Continue link's.
+             *
+             * A section's icon is decoration, so its state goes into the link's name. A locked section's link
+             * opens the course page, which explains the restriction: it is named by the section alone.
              *
              * Each is the lang string made here from the plain value, which the template prints escaped
              * once; the str helper would print the lang string itself unescaped.
@@ -389,8 +422,11 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
                     add('aria_completion_percentage', section.percentage || 0, function(text) {
                         section.percentagelabel = text;
                     });
+                    add(sectionStateKey(section), section.percentage || 0, function(text) {
+                        section.statelabel = text;
+                    });
                     add('view_section', section.name, function(text) {
-                        section.viewlabel = text;
+                        section.viewlabel = (section.locked ? section.name : text) + ', ' + section.statelabel;
                     });
                 });
                 return Str.get_strings(requests).then(function(strings) {
@@ -511,6 +547,8 @@ function($, Ajax, Templates, Str, Notification, ChipFilters, CollapsibleDescript
                             '<span class="visually-hidden">' + loaderStrings.loading + '</span>' +
                         '</div>'
                     );
+                    // The button went with the message: the card holds the focus while it loads again.
+                    Cues.focusFirst(container.closest('.local-dimensions-course-card-wrapper')[0]);
                     retryFn();
                 });
             }

@@ -35,6 +35,7 @@ use core_competency\competency_framework;
 use local_dimensions\constants;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -50,6 +51,9 @@ require_once($CFG->dirroot . '/repository/lib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class competency_dynamic_form extends \core_form\dynamic_form {
+    /** @var array Offered parents that have a completion rule, id => plain name; filled by get_parent_options(). */
+    private array $ruledparents = [];
+
     /**
      * Get the competency framework id from the request.
      *
@@ -92,8 +96,29 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             }
             $depth = max(0, count(array_filter(explode('/', trim($path, '/')), 'strlen')) - 1);
             $options[$id] = str_repeat('— ', $depth) . format_string($record->get('shortname'));
+            if ($record->get('ruletype')) {
+                $this->ruledparents[$id] = plaintext::format($record->get('shortname'), $record->get_context());
+            }
         }
         return $options;
+    }
+
+    /**
+     * The place where the form says which completion rules the chosen parent makes core reset.
+     *
+     * api::create_competency() resets the parent's rule, set_parent_competency() the old and the new parent's.
+     *
+     * @return string HTML
+     */
+    private function render_parent_rule_notice(): string {
+        global $OUTPUT;
+
+        $competency = $this->get_competencyid() ? competency::get_record(['id' => $this->get_competencyid()]) : false;
+        return $OUTPUT->render_from_template('local_dimensions/central/parent_rule_notice', [
+            'competencyid' => $this->get_competencyid(),
+            'parentid' => $competency ? (int) $competency->get('parentid') : 0,
+            'rulesjson' => json_encode((object) $this->ruledparents, JSON_THROW_ON_ERROR),
+        ]);
     }
 
     /**
@@ -159,6 +184,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $this->get_parent_options($this->get_frameworkid(), $this->get_competencyid())
         );
         $mform->setType('parentid', PARAM_INT);
+        $mform->addElement('html', $this->render_parent_rule_notice());
 
         $mform->addElement('text', 'shortname', get_string('shortname'), ['maxlength' => 100]);
         $mform->setType('shortname', PARAM_TEXT);
@@ -220,7 +246,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Attach the modal's JavaScript (scale configuration, colour swatch, contrast panel).
+     * Attach the modal's JavaScript (scale configuration, parent rule notice, colour swatch, contrast panel).
      *
      * Not in definition(): core_form\external\dynamic_form constructs the form before it calls
      * $PAGE->start_collecting_javascript_requirements(), so a js_call_amd queued there never
@@ -242,6 +268,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             '#tool_lp_scaleconfiguration_central',
             '#id_scaleconfigbutton_central',
         ]);
+
+        $PAGE->requires->js_call_amd('local_dimensions/central/rule_reset', 'initForm');
 
         // Live swatch next to the bg/text colour custom fields (same timing window).
         $PAGE->requires->js_call_amd('local_dimensions/central/colour_swatch', 'init', [

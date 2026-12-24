@@ -33,7 +33,10 @@ use local_dimensions\local\enrol_methods;
  * pending_map() keeps the same combination unavailable for re-queueing until it completes. The
  * task is idempotent (apply creates only where missing, remove deletes only what exists) and
  * exits silently when the course/cohort vanished, the enrol plugin was disabled or the
- * requesting user lost the course-level enrolment capabilities between queueing and execution.
+ * requesting user lost the course-level enrolment capabilities, or their way into the course,
+ * between queueing and execution ({@see enrol_methods::can_configure()});
+ * an apply also exits when that user can no longer assign the role or see the cohort from the
+ * course ({@see enrol_methods::can_apply_to_course()}).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -193,11 +196,8 @@ class process_enrol_method extends \core\task\adhoc_task {
             return;
         }
         $context = \context_course::instance($courseid);
-        $userid = (int) $this->get_userid();
-        foreach (self::REQUIRED_CAPS as $cap) {
-            if (!has_capability($cap, $context, $userid)) {
-                return;
-            }
+        if (!enrol_methods::can_configure($course, (int) $this->get_userid())) {
+            return;
         }
         $plugin = enrol_get_plugin($method);
         if (!$plugin) {
@@ -249,8 +249,19 @@ class process_enrol_method extends \core\task\adhoc_task {
             // The cohort plugin syncs the members itself at the end of add_instance(); no group.
             $fields = ['customint1' => $cohortid, 'roleid' => $roleid, 'customint2' => 0];
         } else {
-            // Self enrolment: site defaults, always restricted to cohort members via customint5.
-            $fields = array_merge($plugin->get_instance_defaults(), ['customint5' => $cohortid, 'roleid' => $roleid]);
+            /* Self enrolment: site defaults, always restricted to cohort members via customint5. Open, whatever
+               the site's defaults for a new course: applying the method is the request to let the cohort in, and
+               both fields must say so (customint6 closes an enabled method to new enrolments). */
+            $fields = array_merge($plugin->get_instance_defaults(), [
+                'customint5' => $cohortid,
+                'roleid' => $roleid,
+                'status' => ENROL_INSTANCE_ENABLED,
+                'customint6' => 1,
+            ]);
+            if ($plugin->get_config('requirepassword')) {
+                // As enrol_self's add_default_instance(): a site that requires a key never gets an open method.
+                $fields['password'] = \core\di::get(\core\authentication\password::class)->generate(20);
+            }
         }
         if (!enrol_methods::can_apply_to_course((int) $course->id, $roleid, $cohortid, (int) $this->get_userid())) {
             return;

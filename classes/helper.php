@@ -3033,15 +3033,8 @@ class helper {
             );
         }
 
-        // Batch: linked learning plan template counts (how many templates bundle each competency).
-        [$tsql, $tparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'tid');
-        $tplcounts = $DB->get_records_sql_menu(
-            "SELECT competencyid, COUNT(1)
-               FROM {competency_templatecomp}
-              WHERE competencyid $tsql
-           GROUP BY competencyid",
-            $tparams
-        );
+        // Batch: linked learning plan template counts, of the templates the viewer may be told about.
+        $tplcounts = self::count_templates_by_competency($ids);
 
         $canmanage = has_capability('moodle/competency:competencymanage', $framework->get_context());
 
@@ -3116,6 +3109,59 @@ class helper {
             ];
         }
         return $nodes;
+    }
+
+    /**
+     * How many learning plan templates bundle each competency, of those the current user may be told about.
+     *
+     * The rule of the list behind the number ({@see \local_dimensions\external\competency_usage::execute()}):
+     * keep them in step. A template counts for whoever reads templates in its own context, a hidden one only
+     * for whoever manages them there, and none in a category local_unlistedcourses withholds.
+     *
+     * @param array $competencyids Competency ids, at least one.
+     * @return array Competency id => count, only for the competencies with one.
+     */
+    private static function count_templates_by_competency(array $competencyids): array {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED, 'tid');
+        $rows = $DB->get_recordset_sql(
+            "SELECT tc.competencyid, t.contextid, COUNT(1) AS total,
+                    SUM(CASE WHEN t.visible = 0 THEN 0 ELSE 1 END) AS shown
+               FROM {competency_templatecomp} tc
+               JOIN {competency_template} t ON t.id = tc.templateid
+              WHERE tc.competencyid $insql
+           GROUP BY tc.competencyid, t.contextid",
+            $params
+        );
+        $bycontext = [];
+        foreach ($rows as $row) {
+            $bycontext[(int) $row->contextid][(int) $row->competencyid] = [(int) $row->total, (int) $row->shown];
+        }
+        $rows->close();
+
+        $categoryids = [];
+        $manageable = [];
+        foreach (array_keys($bycontext) as $contextid) {
+            $context = \context::instance_by_id($contextid, IGNORE_MISSING);
+            if (!$context || !\core_competency\template::can_read_context($context)) {
+                unset($bycontext[$contextid]);
+                continue;
+            }
+            $manageable[$contextid] = \core_competency\template::can_manage_context($context);
+            if ((int) $context->contextlevel === CONTEXT_COURSECAT) {
+                $categoryids[$contextid] = (int) $context->instanceid;
+            }
+        }
+        $withheld = array_diff($categoryids, unlisted_categories::filter_ids($categoryids));
+
+        $counts = [];
+        foreach (array_diff_key($bycontext, $withheld) as $contextid => $competencies) {
+            foreach ($competencies as $competencyid => [$total, $shown]) {
+                $counts[$competencyid] = ($counts[$competencyid] ?? 0) + ($manageable[$contextid] ? $total : $shown);
+            }
+        }
+        return $counts;
     }
 
     /**

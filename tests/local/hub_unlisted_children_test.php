@@ -264,6 +264,33 @@ final class hub_unlisted_children_test extends advanced_testcase {
     }
 
     /**
+     * The structure tree's number of learning plans, and the list it opens, leave out the unlisted child's.
+     *
+     * @return void
+     */
+    public function test_a_competency_is_not_said_to_be_in_a_plan_of_the_unlisted_child(): void {
+        $this->resetAfterTest();
+        $f = $this->fixture();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $competency = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        foreach (\core_competency\template::get_records() as $template) {
+            \core_competency\api::add_competency_to_template((int) $template->get('id'), (int) $competency->get('id'));
+        }
+        $seen = function () use ($competency, $framework): array {
+            $nodes = helper::structure_nodes([$competency], $framework, $framework->get_context());
+            $usage = \local_dimensions\external\competency_usage::execute((int) $competency->get('id'));
+            $names = array_column($usage['templates'], 'name');
+            sort($names);
+            return [$nodes[0]['templatecount'], $names];
+        };
+
+        $this->assertSame([2, ['Template in child', 'Template in parent']], $seen(), 'Control: the administrator sees both');
+        $this->setUser($f['reader']);
+        $this->assertSame([1, ['Template in parent']], $seen());
+    }
+
+    /**
      * filter_by_context() keeps keys and system-context items, and drops a withheld category's item.
      *
      * @return void
