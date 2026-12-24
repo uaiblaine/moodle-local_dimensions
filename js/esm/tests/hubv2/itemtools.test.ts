@@ -1,0 +1,172 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for an item's toolbar: what it holds at rest, hovered and selected, in each pane, and who is offered none.
+ *
+ * Each refusal sits beside the same case for a manager at rest, which is offered the toolbar.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {menuActionsFor} from '../../src/hubv2/commands';
+import type {ActionContext} from '../../src/hubv2/commands';
+import {itemTools, toolbarHome} from '../../src/hubv2/itemtools';
+import type {ToolbarAsk} from '../../src/hubv2/itemtools';
+import type {StructureNode} from '../../src/hubv2/types';
+
+/**
+ * A competency with the fields the decision reads.
+ *
+ * @param {object} extra Fields to override.
+ * @returns {object} The node.
+ */
+const node = (extra: Partial<StructureNode> = {}): StructureNode => ({
+    id: 5, parentid: 1, shortname: 'C5', idnumber: '', taxonomy: '', scale: '', description: '',
+    coursecount: 0, activitycount: 0, templatecount: 0, depth: 0, indent: 0, haschildren: true, canmanage: true,
+    ruletype: null, ruleoutcome: 0, ruleconfig: null, rulelabel: '', type: '', tag1: '', tag2: '', bgcolor: '', textcolor: '',
+    ...extra,
+});
+
+/**
+ * A context: a manager on a competency with children, in the Both view.
+ *
+ * @param {object} extra Fields to override.
+ * @returns {object} The context.
+ */
+const context = (extra: Partial<ActionContext> = {}): ActionContext => ({
+    node: node(), frameworkcanmanage: true, moving: null, first: false, last: false, layout: 'both', empty: false,
+    expanding: false, ...extra,
+});
+
+const root = (extra: Partial<ActionContext> = {}): ActionContext => context({node: null, ...extra});
+const rest: ToolbarAsk = {pane: 'map', selected: false, hovered: false, home: 'map'};
+const hovered: ToolbarAsk = {...rest, hovered: true};
+const selected: ToolbarAsk = {...rest, selected: true};
+
+/**
+ * What a toolbar holds, in short.
+ *
+ * @param {object} given The context.
+ * @param {object} ask Where and how the item is drawn.
+ * @returns {Array|null} The actions' ids, or null for no toolbar.
+ */
+const held = (given: ActionContext, ask: ToolbarAsk): string[] | null =>
+    itemTools(given, ask)?.actions.map((view) => view.spec.id) ?? null;
+
+describe('a competency\'s toolbar', () => {
+    it('is absent at rest, and holds two actions under the pointer, icons only', () => {
+        expect(held(context(), rest)).toBeNull();
+        expect(held(context(), hovered)).toEqual(['edit', 'addchild']);
+        expect(itemTools(context(), hovered)?.primary).toBeNull();
+        expect(held(context(), {...hovered, pane: 'outline'})).toEqual(['edit', 'addchild']);
+    });
+
+    it('gains two actions and a primary one on the selected card', () => {
+        expect(held(context(), selected)).toEqual(['edit', 'addchild', 'links', 'rule']);
+        expect(itemTools(context(), selected)?.primary).toBe('edit');
+    });
+
+    it('stays short on the selected row beside the map, and is whole in the tree alone', () => {
+        const row: ToolbarAsk = {...selected, pane: 'outline', home: 'outline'};
+        expect(held(context(), row)).toEqual(['edit', 'addchild']);
+        expect(itemTools(context(), row)).toMatchObject({primary: null, replaces: true});
+        expect(held(context({layout: 'outline'}), row)).toEqual(['edit', 'addchild', 'links', 'rule']);
+        expect(itemTools(context({layout: 'outline'}), row)?.primary).toBe('edit');
+    });
+
+    it('shows on the selected item in one pane only, hovered or not', () => {
+        expect(held(context(), {...selected, home: 'outline'})).toBeNull();
+        expect(held(context(), {...selected, home: 'outline', hovered: true})).toBeNull();
+        expect(held(context(), {...selected, pane: 'outline', home: 'outline'})).not.toBeNull();
+    });
+
+    it('shows the rule as unavailable without children, as the menu does', () => {
+        const views = itemTools(context({node: node({haschildren: false})}), selected)?.actions ?? [];
+        expect(views.map((view) => [view.spec.id, view.state])).toContainEqual(['rule', 'disabled']);
+    });
+
+    it('is absent for a reader, during a move and while something is picked', () => {
+        [hovered, selected].forEach((ask) => {
+            expect(held(context({node: node({canmanage: false})}), ask)).toBeNull();
+            expect(held(context({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(context({picked: 1}), ask)).toBeNull();
+            // Control: none of the three.
+            expect(held(context({picked: 0}), ask)).not.toBeNull();
+        });
+    });
+});
+
+describe('the framework\'s toolbar', () => {
+    const row: ToolbarAsk = {...rest, pane: 'outline', home: 'outline'};
+
+    it('always offers "+" on its row, beside the row\'s meta, and nothing at rest on its card', () => {
+        expect(held(root(), row)).toEqual(['addtop']);
+        expect(itemTools(root(), row)?.replaces).toBe(false);
+        expect(held(root(), rest)).toBeNull();
+    });
+
+    it('edits and adds, hovered or selected', () => {
+        expect(held(root(), {...row, hovered: true})).toEqual(['fwedit', 'addtop']);
+        expect(held(root(), hovered)).toEqual(['fwedit', 'addtop']);
+        expect(itemTools(root(), selected)).toMatchObject({primary: 'fwedit', replaces: true});
+    });
+
+    it('asks for the first competency of an empty framework on the map; the tree\'s empty state does it there', () => {
+        expect(itemTools(root({empty: true}), selected)?.primary).toBe('addtop');
+        const alone = itemTools(root({empty: true, layout: 'outline'}), {...row, selected: true});
+        expect(alone?.actions.map((view) => view.spec.id)).toEqual(['fwedit', 'addtop']);
+        expect(alone?.primary).toBeNull();
+    });
+
+    it('is absent for a reader, during a move and while something is picked, "+" included', () => {
+        [row, {...row, hovered: true}, selected].forEach((ask) => {
+            expect(held(root({frameworkcanmanage: false}), ask)).toBeNull();
+            expect(held(root({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(root({picked: 2}), ask)).toBeNull();
+            expect(held(root(), ask)).not.toBeNull();
+        });
+    });
+});
+
+describe('every button of a toolbar', () => {
+    it('has its action in the item\'s menu, in the same state, so the keyboard reaches it', () => {
+        const leaf = context({node: node({haschildren: false})});
+        [context(), context({layout: 'map'}), leaf, root(), root({empty: true})].forEach((given) => {
+            const menu = menuActionsFor(given).map((view) => [view.spec.id, view.state]);
+            const views = itemTools(given, selected)?.actions ?? [];
+            expect(views.length).toBeGreaterThan(1);
+            views.forEach((view) => expect(menu).toContainEqual([view.spec.id, view.state]));
+        });
+    });
+});
+
+describe('toolbarHome', () => {
+    const both = {outline: true, map: true};
+
+    it('is the pane last acted in, else the tree, else the one drawn', () => {
+        expect(toolbarHome('map', null, 5, both)).toBe('map');
+        expect(toolbarHome(null, null, 5, both)).toBe('outline');
+        expect(toolbarHome('outline', null, 5, {outline: false, map: true})).toBe('map');
+    });
+
+    it('follows the pointer on the selected item, and no other', () => {
+        expect(toolbarHome('outline', {id: 5, pane: 'map'}, 5, both)).toBe('map');
+        expect(toolbarHome('outline', {id: 6, pane: 'map'}, 5, both)).toBe('outline');
+        // The pointer was on a card of a map no longer drawn.
+        expect(toolbarHome('outline', {id: 5, pane: 'map'}, 5, {outline: true, map: false})).toBe('outline');
+    });
+});

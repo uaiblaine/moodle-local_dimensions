@@ -16,7 +16,7 @@
 /**
  * The workspace's one list of actions, and the one decision of when each is offered.
  *
- * Every action exists in three places, the panel's buttons, a node's menu and the command palette, and
+ * Every action exists in three places, an item's toolbar (itemtools.ts), its menu and the command palette, and
  * all three render from ACTIONS through actionState(), so none of them can offer what another refuses.
  * The keyboard's shortcuts (shortcutAction) name the same ids and pass through the same decision. The
  * decision is a courtesy: every write goes through a core competency service that checks
@@ -54,9 +54,9 @@ export type ActionId =
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
 
 /**
- * Where an action applies: to one competency (the panel, its menu and the palette's first group), to
+ * Where an action applies: to one competency (its toolbar, its menu and the palette's first group), to
  * the move in progress (the panel's move section and the palette), to the workspace (the palette's
- * last group), to the framework on the root (the root's panel, its menu and the palette's first group), or to
+ * last group), to the framework on the root (its toolbar, its menu and the palette's first group), or to
  * the tab's structures as a whole (the tab's Structures menu and the palette's last group), or to the competencies
  * picked for the bulk dock (the dock alone).
  */
@@ -81,6 +81,8 @@ export type ActionSpec = {
     outlineonly?: boolean,
     // Picking the new parent is offered where the map is drawn, as "Move to"'s own "Pick on the map".
     maponly?: boolean,
+    // Left out of the item's menu: its key, the palette or "Move to" reaches it.
+    offmenu?: boolean,
     // Whether, once done, it can change what the framework's insights say (usage, rules, relations, findings):
     // the workspace reads them again then (insights.ts).
     changes?: boolean,
@@ -120,17 +122,18 @@ export type ActionContext = {
 
 /** Every action, in the menu's order. */
 export const ACTIONS: ActionSpec[] = [
-    {id: 'edit', scope: 'node', group: 1, label: 'hubv2_edit', icon: 'fa-pen', changes: true},
+    {id: 'edit', scope: 'node', group: 1, label: 'hubv2_edit', icon: 'fa-pen', shortcut: {key: 'Enter', alt: true},
+        changes: true},
     {id: 'rename', scope: 'node', group: 1, label: 'hubv2_cmd_rename', icon: 'fa-i-cursor', shortcut: {key: 'F2'},
         outlineonly: true},
     {id: 'addchild', scope: 'node', group: 1, label: 'managecompetencies_addchild', icon: 'fa-plus', changes: true},
     {id: 'quicksibling', scope: 'node', group: 1, label: 'hubv2_cmd_quicksibling', icon: 'fa-turn-down',
         shortcut: {key: 'Enter', mod: true}, outlineonly: true, changes: true},
     {id: 'quickchild', scope: 'node', group: 1, label: 'hubv2_cmd_quickchild', icon: 'fa-indent',
-        shortcut: {key: 'Enter', mod: true, shift: true}, outlineonly: true, changes: true},
+        shortcut: {key: 'Enter', mod: true, shift: true}, outlineonly: true, offmenu: true, changes: true},
     {id: 'moveto', scope: 'node', group: 2, label: 'hubv2_cmd_moveto', icon: 'fa-folder-tree', changes: true},
     {id: 'movepick', scope: 'node', group: 2, label: 'hubv2_cmd_movepick', icon: 'fa-arrows-up-down-left-right',
-        maponly: true, changes: true},
+        maponly: true, offmenu: true, changes: true},
     {id: 'moveup', scope: 'node', group: 2, label: 'hubv2_moveup', icon: 'fa-arrow-up', shortcut: {key: 'ArrowUp', alt: true}},
     {id: 'movedown', scope: 'node', group: 2, label: 'hubv2_movedown', icon: 'fa-arrow-down',
         shortcut: {key: 'ArrowDown', alt: true}},
@@ -293,7 +296,7 @@ const frameworkState = (spec: ActionSpec, context: ActionContext): ActionState =
 };
 
 /**
- * Whether an action is offered, and whether now: the one decision the panel, the menu, the palette
+ * Whether an action is offered, and whether now: the one decision the toolbar, the menu, the palette
  * and the keys read.
  *
  * @param {string} id The action.
@@ -340,6 +343,27 @@ export const actionsFor = (scopes: Scope[], context: ActionContext): ActionView[
         .map((spec) => ({spec, state: actionState(spec.id, context)}))
         .filter((view) => view.state !== 'hidden');
 
+/**
+ * The actions of an item's menu, in its order: a competency's, or on the root the framework's, with adding at the
+ * top level and the key that edits, since the root's toolbar and Alt+Enter do both there.
+ *
+ * @param {object} context What the decision reads; no node is the framework.
+ * @returns {Array} The actions, each with its state; none hidden.
+ */
+export const menuActionsFor = (context: ActionContext): ActionView[] => {
+    if (context.node) {
+        return actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
+    }
+    return actionsFor(['framework'], context).flatMap((view) => {
+        if (view.spec.id !== 'fwedit') {
+            return [view];
+        }
+        const edit = {...view, spec: {...view.spec, shortcut: specOf('edit').shortcut}};
+        const add = {spec: {...specOf('addtop'), group: view.spec.group}, state: actionState('addtop', context)};
+        return add.state === 'hidden' ? [edit] : [edit, add];
+    });
+};
+
 /** What a key asks of the workspace, besides walking the tree. */
 export type KeyCommand = ActionId | 'menu' | 'palette';
 
@@ -375,7 +399,8 @@ const findingCommand = (key: KeyPress): KeyCommand | null => {
 
 /**
  * The commands both panes share: the menu (Shift+F10, the context-menu key), the palette (Ctrl+K,
- * Cmd+K), reordering (Alt+Up, Alt+Down, as core's reorder lists do), Delete, which still confirms, and the
+ * Cmd+K), reordering (Alt+Up, Alt+Down, as core's reorder lists do), editing (Alt+Enter, the double click's
+ * key: Enter alone selects), Delete, which still confirms, and the
  * checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it).
  *
  * @param {object} key The key and its modifiers.
@@ -392,9 +417,9 @@ const sharedCommand = (key: KeyPress): KeyCommand | null => {
     if (finding) {
         return finding;
     }
-    const arrows: Record<string, ActionId> = {ArrowUp: 'moveup', ArrowDown: 'movedown'};
-    if (key.altKey && !withMod(key) && !key.shiftKey && arrows[key.key]) {
-        return arrows[key.key];
+    const alted: Record<string, ActionId> = {ArrowUp: 'moveup', ArrowDown: 'movedown', Enter: 'edit'};
+    if (key.altKey && !withMod(key) && !key.shiftKey && alted[key.key]) {
+        return alted[key.key];
     }
     return key.key === 'Delete' && bare(key) ? 'delete' : null;
 };

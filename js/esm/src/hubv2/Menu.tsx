@@ -23,7 +23,8 @@
  *
  * It is drawn in a layer of its own on the page's body, fixed to the viewport under its anchor's real
  * bottom (menukeys.placeMenu), so neither the map nor the outline, both of which clip what overflows them,
- * can cut it. React still delivers its events through the workspace.
+ * can cut it. One opened by a right click hangs from the pointer's place on its anchor instead, and follows it as
+ * the page scrolls. React still delivers its events through the workspace.
  *
  * @module     local_dimensions/hubv2/Menu
  * @copyright  2026 Anderson Blaine
@@ -35,7 +36,7 @@ import type {CSSProperties, KeyboardEvent, ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {ariaShortcut, shortcutCaps} from './commands';
 import type {Shortcut} from './commands';
-import {firstActive, menuKey, placeMenu} from './menukeys';
+import {firstActive, menuKey, placeAtPoint, placeMenu} from './menukeys';
 import type {Box} from './menukeys';
 
 /** How long a pause ends a type-ahead query, in milliseconds (as the outline's). */
@@ -64,6 +65,8 @@ export type MenuProps = {
     items: MenuItem[],
     // The element the menu hangs from.
     anchor: HTMLElement,
+    // Where on the anchor a right click opened it, from the anchor's top left corner; absent under the anchor.
+    at?: {x: number, y: number},
     // The anchor's pane, whose bottom decides whether the menu goes above.
     pane: HTMLElement | null,
     rtl: boolean,
@@ -100,7 +103,7 @@ const itemClass = (item: MenuItem): string => (item.danger
  * @param {object} props The props.
  * @returns {ReactNode} The menu, in a portal.
  */
-const Menu = ({label, items, anchor, pane, rtl, mac, onRun, onClose}: MenuProps): ReactNode => {
+const Menu = ({label, items, anchor, at, pane, rtl, mac, onRun, onClose}: MenuProps): ReactNode => {
     const [active, setActive] = useState(() => firstActive(items.map((item) => ({label: item.label, disabled: !!item.disabled}))));
     // Placed before the first paint (the layout effect below); never hidden meanwhile, since a hidden item
     // cannot take the focus the menu gives its first item on opening.
@@ -108,16 +111,16 @@ const Menu = ({label, items, anchor, pane, rtl, mac, onRun, onClose}: MenuProps)
     const box = useRef<HTMLDivElement>(null);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const typed = useRef({text: '', at: 0});
-    const latest = useRef({onClose, anchor, pane, rtl});
-    latest.current = {onClose, anchor, pane, rtl};
+    const latest = useRef({onClose, anchor, at, pane, rtl});
+    latest.current = {onClose, anchor, at, pane, rtl};
 
     /**
-     * Put the menu under its anchor, or above it; it closes when its anchor has left the page.
+     * Put the menu under its anchor, above it or at the pointer; it closes when its anchor has left the page.
      *
      * @returns {void}
      */
     const position = useCallback((): void => {
-        const {anchor: from, pane: around, rtl: backwards} = latest.current;
+        const {anchor: from, at: point, pane: around, rtl: backwards} = latest.current;
         const element = box.current;
         if (!element) {
             return;
@@ -126,19 +129,18 @@ const Menu = ({label, items, anchor, pane, rtl, mac, onRun, onClose}: MenuProps)
             latest.current.onClose(false);
             return;
         }
-        const placement = placeMenu(
-            boxOf(from),
-            {width: element.offsetWidth, height: element.offsetHeight},
-            {width: window.innerWidth, height: window.innerHeight},
-            around ? boxOf(around) : null,
-            backwards
-        );
+        const size = {width: element.offsetWidth, height: element.offsetHeight};
+        const view = {width: window.innerWidth, height: window.innerHeight};
+        const frombox = boxOf(from);
+        const placement = point
+            ? placeAtPoint({x: frombox.left + point.x, y: frombox.top + point.y}, size, view, backwards)
+            : placeMenu(frombox, size, view, around ? boxOf(around) : null, backwards);
         setPlace({left: placement.left, top: placement.top});
     }, []);
 
     useLayoutEffect(() => {
         position();
-    }, [position, items.length]);
+    }, [position, items.length, anchor, at]);
 
     // The view moving under the menu (a scroll, a resize) moves the menu with its anchor.
     useEffect(() => {
@@ -150,7 +152,7 @@ const Menu = ({label, items, anchor, pane, rtl, mac, onRun, onClose}: MenuProps)
         };
     }, [position]);
 
-    // A press outside the menu closes it; a press on its anchor is the anchor's own toggle.
+    // A press outside the menu closes it; a press on the button it hangs from is the button's own toggle.
     useEffect(() => {
         /**
          * Close on a press outside.
@@ -160,7 +162,8 @@ const Menu = ({label, items, anchor, pane, rtl, mac, onRun, onClose}: MenuProps)
          */
         const onPointer = (event: PointerEvent): void => {
             const target = event.target as Node | null;
-            if (target && (box.current?.contains(target) || latest.current.anchor.contains(target))) {
+            const from = latest.current.anchor;
+            if (target && (box.current?.contains(target) || (from instanceof HTMLButtonElement && from.contains(target)))) {
                 return;
             }
             latest.current.onClose(true);
