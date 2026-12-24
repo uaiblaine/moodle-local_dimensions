@@ -276,9 +276,9 @@ class observer {
     /**
      * Observer for the changes of a custom field's own definition, whichever area it belongs to.
      *
-     * The three caches keep the label of the chosen option, which the field holds and not the instance, so
-     * renaming or reordering the options changes what every instance says. Fields are edited rarely: the
-     * caches are purged whole.
+     * The caches of values keep the label of the chosen option, which the field holds and not the instance, so
+     * renaming or reordering the options changes what every instance says. The compiled SCSS never expires, and
+     * outlives the field it was written in. Fields are edited rarely: the caches are purged whole.
      *
      * @param \core\event\base $event One of core_customfield's field_created, field_updated, field_deleted or
      *     category_deleted.
@@ -286,7 +286,9 @@ class observer {
     public static function customfield_changed(\core\event\base $event): void {
         template_metadata_cache::purge_all();
         competency_metadata_cache::purge_all();
-        \cache::make('local_dimensions', 'course_customfields')->purge();
+        foreach (['course_customfields', 'template_scss', 'competency_scss'] as $name) {
+            \cache::make('local_dimensions', $name)->purge();
+        }
     }
 
     /**
