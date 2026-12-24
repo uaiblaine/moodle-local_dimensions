@@ -753,20 +753,27 @@ const paintChips = () => {
     }
     const chips = [];
     const term = typedTerm();
-    const drawn = (param, words, control) => {
+    const add = (param, words, control) => {
         const before = state.chips.find((entry) => entry.control === control && entry.words === words);
-        return {chip: before ? before.chip : chipOf(param, words), control: control, words: words};
+        chips.push({chip: before ? before.chip : chipOf(param, words), control: control, words: words});
     };
     if (term !== '' && state.folded && !state.searching) {
-        chips.push(drawn('q', term, null));
+        add('q', term, null);
     }
     if (parts.panel) {
         parts.panel.querySelectorAll(SELECTORS.chip + '[aria-pressed="true"]').forEach((control) => {
-            chips.push(drawn('chip', wordsOf(control), control));
+            add('chip', wordsOf(control), control);
         });
     }
     state.chips = chips;
-    parts.chiplist.replaceChildren(...chips.map((entry) => entry.chip));
+    // Taking a button out drops its focus, so the row changes only when its chips do.
+    const nodes = chips.map((entry) => entry.chip);
+    const drawn = parts.chiplist.children;
+    if (drawn.length !== nodes.length || nodes.some((node, at) => node !== drawn[at])) {
+        const held = document.activeElement;
+        parts.chiplist.replaceChildren(...nodes);
+        quietly(nodes.includes(held) ? held : null);
+    }
     parts.chips.hidden = chips.length === 0;
     if (parts.clearall) {
         parts.clearall.hidden = chips.length < 2;
@@ -1511,7 +1518,9 @@ export const arm = (root, options) => {
     const label = field.labels && field.labels.length ? field.labels[0].textContent.trim() : '';
     parts.listbox.setAttribute('role', 'listbox');
     parts.listbox.setAttribute('aria-label', label);
-    field.setAttribute('role', 'combobox');
+    // The space at the end is on purpose. It is no part of the role, but theme_boost/aria, which drives every
+    // [role="combobox"] with a handler of its own, does not match it. Not a second role: axe reads the attribute whole.
+    field.setAttribute('role', 'combobox ');
     field.setAttribute('aria-autocomplete', 'list');
     field.setAttribute('aria-expanded', 'false');
     field.setAttribute('aria-controls', parts.listbox.id);

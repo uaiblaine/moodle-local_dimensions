@@ -29,9 +29,9 @@
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import Modal from 'core/modal';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askSave} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -724,9 +724,7 @@ const queueAction = async(state, action) => {
             getString('central_enrol_confirm_remove', 'local_dimensions', {method: methodname, count: courseids.length}),
             getString('remove', 'moodle'),
         ]);
-        try {
-            await Notification.saveCancelPromise(title, body, label);
-        } catch (e) {
+        if (!await askSave(title, body, label)) {
             return;
         }
     }

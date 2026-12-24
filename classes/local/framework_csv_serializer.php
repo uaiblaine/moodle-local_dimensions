@@ -267,10 +267,11 @@ class framework_csv_serializer {
             if ($isframework !== '' && $isframework !== '0') {
                 // The isframework column (position 12) is truthy → this is the framework row.
                 $framework = (object) [
+                    'rownumber' => $rownumber,
                     'idnumber' => shorten_text(clean_param($get(1), PARAM_TEXT), 100),
                     'shortname' => shorten_text(clean_param($get(2), PARAM_TEXT), 100),
                     'description' => clean_param($get(3), PARAM_RAW),
-                    'descriptionformat' => clean_param($get(4), PARAM_INT),
+                    'descriptionformat' => template_csv_serializer::parse_format($get(4)),
                     'scalevalues' => self::clean_scale_values($get(5)),
                     'scaleconfiguration' => $get(6),
                     'taxonomies' => clean_param($get(13), PARAM_TEXT),
@@ -295,7 +296,7 @@ class framework_csv_serializer {
                     'idnumber' => $idnumber,
                     'shortname' => $shortname,
                     'description' => clean_param($get(3), PARAM_RAW),
-                    'descriptionformat' => clean_param($get(4), PARAM_INT),
+                    'descriptionformat' => template_csv_serializer::parse_format($get(4)),
                     'scalevalues' => self::clean_scale_values($get(5)),
                     'scaleconfiguration' => $get(6),
                     'ruletype' => clean_param($get(7), PARAM_RAW),

@@ -275,7 +275,7 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame(['tag1', 'tag2', 'type'], array_keys($props['appearance']));
         $this->assertSame(
             ['id', 'shortname', 'idnumber', 'competencycount', 'canmanage', 'visible', 'contextname', 'scale', 'taxonomies',
-                'taxonomyfallback', 'deletable'],
+                'taxonomyfallback'],
             array_keys($props['framework'])
         );
         $this->assertSame($betaid, $props['framework']['id']);
@@ -400,7 +400,6 @@ final class structure_view_test extends advanced_testcase {
         $this->assertFalse($data['decoded']['roots']['items'][0]['canmanage']);
         $this->assertSame(0, $data['canmanage']);
         // Nothing to create, import or delete, and no Structures menu: the reader sees no hidden structure either.
-        $this->assertFalse($data['decoded']['framework']['deletable']);
         $this->assertSame(
             ['contextid' => \context_system::instance()->id, 'cancreate' => false, 'canscalespage' => false],
             $data['decoded']['structures']
@@ -606,19 +605,6 @@ final class structure_view_test extends advanced_testcase {
         );
         $this->assertSame(get_string('taxonomy_competency', 'core_competency'), $facts['taxonomyfallback']);
         $this->assertTrue($facts['canmanage']);
-        $this->assertTrue($facts['deletable']);
-
-        // Control: a competency in use makes it not deletable, as the Structures tab says.
-        $course = $generator->create_course();
-        $competency = \core_competency\competency::get_record(['competencyframeworkid' => $framework->get('id')]);
-        $ccg->create_course_competency(['courseid' => (int) $course->id, 'competencyid' => (int) $competency->get('id')]);
-        $again = $this->export([
-            'contexttype' => 'coursecat',
-            'categoryid' => (int) $category->id,
-            'frameworkid' => (int) $framework->get('id'),
-            'view' => 'map',
-        ])['decoded']['framework'];
-        $this->assertFalse($again['deletable']);
     }
 
     /**

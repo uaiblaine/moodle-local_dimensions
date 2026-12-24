@@ -104,6 +104,7 @@ final class every_door_test extends \basic_testcase {
         'duplicate_template' => [self::TEMPLATES, 'api::duplicate_template('],
         'export_framework' => ["require_capability('moodle/competency:competencymanage', \$framework->get_context())"],
         'export_templates' => ["require_capability('moodle/competency:templateview', \$tpl->get_context())", '$tpl->can_manage()'],
+        'framework_delete_check' => [self::STRUCTURES, 'competency::can_all_be_deleted('],
         'get_competency_courses' => [self::LEARNER, 'plan_access::read_plan($planid)',
             'plan_access::require_competency_in_scope($plan, $competencyid)', 'plan_access::require_owner_readable($plan)'],
         'get_competency_links' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
@@ -140,6 +141,7 @@ final class every_door_test extends \basic_testcase {
         'set_enrol_instance_status' => [self::TEMPLATES, 'require_capability($cap, $coursecontext)', 'enrol_methods::may_enter(',
             '$plugin->update_status('],
         'sync_template_cohort' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'sync_task::queue('],
+        'template_delete_check' => [self::TEMPLATES, 'helper::count_plans_by_template('],
         // Core asks: the function named here refuses the caller in the object's own context.
         'delete_template_user_plan' => ['api::delete_plan('],
         'get_user_competency_summary_in_plan' => [self::LEARNER, 'external::data_for_user_competency_summary_in_plan('],

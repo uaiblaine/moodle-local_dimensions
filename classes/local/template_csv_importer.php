@@ -312,8 +312,9 @@ class template_csv_importer {
         if ($row->description !== null) {
             $record->description = (string) $row->description;
         }
-        if ($row->descriptionformat !== null && trim((string) $row->descriptionformat) !== '') {
-            $record->descriptionformat = (int) $row->descriptionformat;
+        $format = template_csv_serializer::parse_format($row->descriptionformat);
+        if ($format !== null) {
+            $record->descriptionformat = $format;
         }
         if ($row->visible !== null && trim((string) $row->visible) !== '') {
             $record->visible = (int) (bool) (int) $row->visible;

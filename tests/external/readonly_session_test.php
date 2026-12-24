@@ -55,6 +55,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\external\search_competencies::class)]
 #[CoversClass(\local_dimensions\external\competency_usage::class)]
 #[CoversClass(\local_dimensions\external\competency_delete_check::class)]
+#[CoversClass(\local_dimensions\external\framework_delete_check::class)]
+#[CoversClass(\local_dimensions\external\template_delete_check::class)]
 #[CoversClass(\local_dimensions\external\get_framework_insights::class)]
 #[CoversClass(\local_dimensions\external\search_structure::class)]
 #[CoversClass(\local_dimensions\external\browse_competencies::class)]
@@ -140,6 +142,8 @@ final class readonly_session_test extends \advanced_testcase {
             'local_dimensions_search_competencies' => ['query' => 'Probe child'],
             'local_dimensions_competency_usage' => ['competencyid' => $f['childid']],
             'local_dimensions_competency_delete_check' => ['competencyid' => $f['parentid']],
+            'local_dimensions_framework_delete_check' => ['frameworkid' => $f['frameworkid']],
+            'local_dimensions_template_delete_check' => ['templateid' => $f['templateid']],
             'local_dimensions_get_framework_insights' => ['frameworkid' => $f['frameworkid']],
             'local_dimensions_search_structure' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_competencies' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
@@ -240,7 +244,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(31, $declared);
+        $this->assertCount(33, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -367,6 +371,14 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertGreaterThanOrEqual(1, (int) $data['descendants'], $name);
                 $this->assertGreaterThanOrEqual(1, (int) $data['courses'], $name);
                 $this->assertFalse((bool) $data['candelete'], $name);
+                break;
+            case 'framework_delete_check':
+                $this->assertFalse((bool) $data['candelete'], $name);
+                $this->assertGreaterThanOrEqual(1, (int) $data['competencycount'], $name);
+                break;
+            case 'template_delete_check':
+                $this->assertSame(1, (int) $data['plancount'], $name);
+                $this->assertSame(0, (int) $data['completedcount'], $name);
                 break;
             case 'get_framework_insights':
                 $this->assertSame($f['frameworkid'], (int) $data['frameworkid'], $name);
