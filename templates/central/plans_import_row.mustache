@@ -30,6 +30,7 @@
     * shortname (string) · templateidnumber (string)
     * hasreason (bool) · reasonlabel (string) · hasdetail (bool) · detail (string)
     * alsoreasons (array) {label, detail} - what else the row waits for · message (string) - why it failed, or empty
+    * written (bool) - the row was applied, so it shows its outcome in place of its verdict
     * selectable (bool) · preselected (bool) · checkboxid (string) · selectlabel (string)
     * hasoutcome (bool) · outcomelabel (string) · outcomebadge (string) · set only on a repaint
     * hasdiff (bool) · diff (array) {field, from, to}
@@ -50,6 +51,7 @@
         "verdict": "update",
         "verdictlabel": "Update",
         "verdictbadge": "bg-primary text-white",
+        "written": false,
         "rownumber": 2,
         "rownumberlabel": "Row 2",
         "shortname": "Induction plan",
@@ -63,8 +65,8 @@
         "checkboxid": "ld-tplimp-t0",
         "selectlabel": "Select Induction plan",
         "hasoutcome": true,
-        "outcomelabel": "Updated",
-        "outcomebadge": "bg-success text-white",
+        "outcomelabel": "Changed since the preview, nothing written",
+        "outcomebadge": "bg-warning text-dark",
         "hasdiff": true,
         "diff": [{"field": "shortname", "from": "Induction", "to": "Induction plan"}],
         "ifupdated": "If you update the existing template:",
@@ -99,7 +101,7 @@
                {{#preselected}}checked{{/preselected}}>
         <label class="visually-hidden" for="{{checkboxid}}">{{selectlabel}}</label>
         {{/selectable}}
-        <span class="badge {{verdictbadge}}">{{verdictlabel}}</span>
+        {{^written}}<span class="badge {{verdictbadge}}">{{verdictlabel}}</span>{{/written}}
         <span class="local-dimensions-tplimport-name">{{shortname}}</span>
         {{#templateidnumber}}<span class="local-dimensions-tplimport-id">{{templateidnumber}}</span>{{/templateidnumber}}
         <span class="local-dimensions-tplimport-rownum">{{rownumberlabel}}</span>
