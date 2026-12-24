@@ -29,7 +29,8 @@
     * draftitemid (int) · contextid (int) · delimiter (string) · encoding (string) · updateexisting (int)
     * counts (array) {label, count, badge} · total (int) · selectable (int) · canapply (bool)
     * hasrows (bool) · hasnotices (bool) · notices (array) {key, message}
-    * hasmissingstructures (bool) · missingstructures (string)
+    * hasmissingstructures (bool) · missingstructureslabel (string): the lang string the renderable
+      builds from the structures' plain names, printed escaped once
     * truncated (bool) · truncatedlabel (string)
     * groups (array) {verdict, label, badge, help, count, expanded, rows}
 
@@ -50,8 +51,8 @@
         ],
         "hasnotices": true,
         "notices": [{"key": "imagesnotcarried", "message": "Card and background images are not carried."}],
-        "hasmissingstructures": false,
-        "missingstructures": "",
+        "hasmissingstructures": true,
+        "missingstructureslabel": "These structures are not on this site, so the plans that need them cannot be imported yet. Import them from the Structures tab first: FW-9",
         "truncated": false,
         "truncatedlabel": "",
         "groups": [
@@ -111,7 +112,7 @@
 
     {{#hasmissingstructures}}
     <div class="alert alert-warning" role="alert">
-        {{#str}}central_plans_import_missingstructures, local_dimensions, {{missingstructures}}{{/str}}
+        {{missingstructureslabel}}
     </div>
     {{/hasmissingstructures}}
 
