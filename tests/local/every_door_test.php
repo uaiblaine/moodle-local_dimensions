@@ -101,6 +101,7 @@ final class every_door_test extends \basic_testcase {
         'duplicate_template' => [self::TEMPLATES, 'api::duplicate_template('],
         'export_framework' => ["require_capability('moodle/competency:competencymanage', \$framework->get_context())"],
         'export_templates' => ["require_capability('moodle/competency:templateview', \$tpl->get_context())", '$tpl->can_manage()'],
+        'framework_delete_check' => [self::STRUCTURES, 'competency::can_all_be_deleted('],
         'get_competency_courses' => [self::LEARNER, 'plan_access::read_plan($planid)',
             'plan_access::require_competency_in_scope($plan, $competencyid)', 'plan_access::require_owner_readable($plan)'],
         'get_competency_links' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
