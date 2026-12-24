@@ -21,6 +21,8 @@
  * caller's (ColourFields.tsx for a form of core's). With several pairs it shows the lowest ratio and suggests what
  * serves them all; what names each of them is drawn by stage S6, which is the first to have several.
  *
+ * Under the ratio one plain line says what it means for who reads: a verdict and two levels say it only to who knows them.
+ *
  * AAA failing while AA passes is drawn neutral: AA is what the panel asks for, and an alarm on a pair that passes
  * teaches a person to ignore it.
  *
@@ -35,15 +37,20 @@ import {ENHANCED_CONTRAST, MIN_CONTRAST, lowestRatio, ratioText, suggestionsFor,
 import type {ColourPair, ColourPart, Verdict} from './contrast';
 import {fill} from './strings';
 
+/** The names of the plain lines, one per verdict. */
+type Meaning = 'meansexcellent' | 'meanspass' | 'meansattention' | 'meansfail';
+
 /** The panel's words, in the person's language; {$a} stands for a ratio or a colour. */
-export type ContrastLabels = Record<'heading' | 'standard' | 'ratio' | 'missing' | Verdict | 'aa' | 'aaa' | 'min' | 'suggest'
-    | 'suggesttext' | 'suggestbackground' | 'apply' | 'applytext' | 'applybackground' | 'decsep', string>;
+export type ContrastLabels = Record<'heading' | 'standard' | 'ratio' | 'missing' | Verdict | Meaning | 'aa' | 'aaa' | 'min'
+    | 'suggest' | 'suggesttext' | 'suggestbackground' | 'apply' | 'applytext' | 'applybackground' | 'decsep', string>;
 
 /** The panel's props. */
 export type ContrastPanelProps = {
     labels: ContrastLabels,
     // What is measured, each colour as contrast.normalise() spells it, '' for none.
     pairs: ColourPair[],
+    // Why there is nothing to measure, whatever the pairs are: a field that holds no colour. '' for no such reason.
+    refused?: string,
     onApply: (part: ColourPart, colour: string) => void,
 };
 
@@ -51,11 +58,11 @@ export type ContrastPanelProps = {
 type Tone = 'success' | 'warning' | 'danger' | 'neutral';
 
 /** How each verdict is drawn. */
-const VERDICTS: Record<Verdict, {tone: Tone, icon: string}> = {
-    excellent: {tone: 'success', icon: 'fa-check'},
-    pass: {tone: 'success', icon: 'fa-check'},
-    attention: {tone: 'warning', icon: 'fa-triangle-exclamation'},
-    fail: {tone: 'danger', icon: 'fa-xmark'},
+const VERDICTS: Record<Verdict, {tone: Tone, icon: string, means: Meaning}> = {
+    excellent: {tone: 'success', icon: 'fa-check', means: 'meansexcellent'},
+    pass: {tone: 'success', icon: 'fa-check', means: 'meanspass'},
+    attention: {tone: 'warning', icon: 'fa-triangle-exclamation', means: 'meansattention'},
+    fail: {tone: 'danger', icon: 'fa-xmark', means: 'meansfail'},
 };
 
 /**
@@ -64,10 +71,10 @@ const VERDICTS: Record<Verdict, {tone: Tone, icon: string}> = {
  * @param {object} props The props.
  * @returns {ReactNode} The panel.
  */
-const ContrastPanel = ({labels, pairs, onApply}: ContrastPanelProps): ReactNode => {
+const ContrastPanel = ({labels, pairs, refused = '', onApply}: ContrastPanelProps): ReactNode => {
     const id = useId();
-    const ratio = lowestRatio(pairs);
-    const suggestions = suggestionsFor(pairs);
+    const ratio = refused === '' ? lowestRatio(pairs) : null;
+    const suggestions = refused === '' ? suggestionsFor(pairs) : [];
 
     /**
      * A ratio in the language's own spelling.
@@ -107,18 +114,20 @@ const ContrastPanel = ({labels, pairs, onApply}: ContrastPanelProps): ReactNode 
                 <span id={`${id}-heading`} className="local-dimensions-contrast-heading">{labels.heading}</span>
                 <span className="local-dimensions-contrast-status local-dimensions-contrast--neutral">{labels.standard}</span>
             </div>
-            {/* Read when it changes: the ratio, what it measures and its verdict, and that there is nothing to measure. */}
+            {/* Read when it changes: the ratio, what it measures, its verdict and what that means, or why there is none. */}
             <div className="local-dimensions-contrast-result" aria-live="polite" aria-atomic="true">
-                {ratio === null || verdict === null ? <span>{labels.missing}</span> : (
+                {ratio === null || verdict === null ? <span>{refused || labels.missing}</span> : (
                     <>
                         <span className="local-dimensions-contrast-score">
-                            <span className="local-dimensions-contrast-ratio">{spell(ratio)}</span>
+                            {/* A ratio and a code read left to right in every language. */}
+                            <span className="local-dimensions-contrast-ratio"><bdi dir="ltr">{spell(ratio)}</bdi></span>
                             <span className="local-dimensions-contrast-measure">{labels.ratio}</span>
                         </span>
                         <span className={`local-dimensions-contrast-status local-dimensions-contrast--${VERDICTS[verdict].tone}`}>
                             <i className={`fa ${VERDICTS[verdict].icon}`} aria-hidden="true" />
                             {labels[verdict]}
                         </span>
+                        <span className="local-dimensions-contrast-means">{labels[VERDICTS[verdict].means]}</span>
                     </>
                 )}
             </div>
@@ -133,10 +142,14 @@ const ContrastPanel = ({labels, pairs, onApply}: ContrastPanelProps): ReactNode 
                     <span className="local-dimensions-contrast-suggest">{fill(labels.suggest, spell(MIN_CONTRAST))}</span>
                     {suggestions.map(({part, colour, ratio: reached}) => (
                         <div key={part} className="local-dimensions-contrast-suggestion">
-                            <span className="local-dimensions-contrast-swatch" style={{backgroundColor: colour}} />
+                            <span className="local-dimensions-colour-swatch local-dimensions-contrast-swatch">
+                                <span className="local-dimensions-colour-fill" style={{backgroundColor: colour}} />
+                            </span>
                             <span className="local-dimensions-contrast-change">
                                 {labels[`suggest${part}`]}
-                                <span className="local-dimensions-contrast-value">{`${colour} · ${spell(reached)}`}</span>
+                                <span className="local-dimensions-contrast-value">
+                                    <bdi dir="ltr">{`${colour} · ${spell(reached)}`}</bdi>
+                                </span>
                             </span>
                             <button type="button" className="btn btn-sm btn-primary"
                                 aria-label={fill(labels[`apply${part}`], colour)} onClick={() => onApply(part, colour)}>

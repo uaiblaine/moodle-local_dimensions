@@ -25,12 +25,15 @@ const NOTHING = {
   background: { value: "", colour: "", refused: false },
   text: { value: "", colour: "", refused: false }
 };
+const REFUSED = "local-dimensions-colour-refused";
 const readField = /* @__PURE__ */ __name((before, value, left) => {
   const colour = normalise(value);
-  if (colour !== "" || value.trim() === "") {
+  const empty = value.trim() === "";
+  if (colour !== "" || empty && left) {
     return { value, colour, refused: false };
   }
-  return { value, colour: before.colour, refused: left || before.refused && before.value === value };
+  const still = before.refused && (before.value === value || before.colour === "");
+  return { value, colour: before.colour, refused: !empty && (left || still) };
 }, "readField");
 const forPicker = /* @__PURE__ */ __name((colour) => `#${(channels(colour) ?? [0, 0, 0]).map((channel) => channel.toString(16).padStart(2, "0")).join("")}`, "forPicker");
 const write = /* @__PURE__ */ __name((input, value) => {
@@ -48,6 +51,15 @@ const beside = /* @__PURE__ */ __name((input, where, name) => {
   }
   return element;
 }, "beside");
+const describe = /* @__PURE__ */ __name((input, id, describes) => {
+  const others = (input.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((other) => other !== "" && other !== id);
+  const ids = describes ? [...others, id] : others;
+  if (ids.length > 0) {
+    input.setAttribute("aria-describedby", ids.join(" "));
+  } else {
+    input.removeAttribute("aria-describedby");
+  }
+}, "describe");
 const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
   const root = useRef(null);
   const id = useId();
@@ -64,6 +76,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
         return;
       }
       const key = part;
+      input.dir = "ltr";
       found[key] = {
         input,
         before: beside(input, "beforebegin", "local-dimensions-colour-before"),
@@ -81,27 +94,34 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
     fields.current = found;
     return () => {
       letgo.abort();
-      Object.values(found).forEach(({ before, after, below }) => [before, after, below].forEach((element) => element.remove()));
+      Object.values(found).forEach(({ input, before, after, below }) => {
+        input.removeAttribute("dir");
+        [before, after, below].forEach((element) => element.remove());
+      });
     };
   }, [background, text]);
   const wrong = PARTS.filter((part) => readings.current[part].refused).join(" ");
   useEffect(() => {
-    const described = PARTS.filter((part) => wrong.includes(part)).map((part) => {
+    const refused = PARTS.filter((part) => wrong.split(" ").includes(part)).flatMap((part) => {
       const input = fields.current[part]?.input;
-      const own = input?.getAttribute("aria-describedby") ?? null;
-      input?.setAttribute("aria-describedby", [own, `${id}-${part}`].filter(Boolean).join(" "));
-      return { input, own };
+      return input ? [{ input, words: `${id}-${part}` }] : [];
     });
-    return () => described.forEach(({ input, own }) => {
-      if (own === null) {
-        input?.removeAttribute("aria-describedby");
-      } else {
-        input?.setAttribute("aria-describedby", own);
-      }
+    refused.forEach(({ input, words }) => {
+      describe(input, words, true);
+      input.classList.add(REFUSED);
+    });
+    return () => refused.forEach(({ input, words }) => {
+      describe(input, words, false);
+      input.classList.remove(REFUSED);
     });
   }, [wrong, id]);
   const both = fields.current.background && fields.current.text;
   const pair = { background: readings.current.background.colour, text: readings.current.text.colour };
+  const reasons = {
+    background: labels.invalidbackground,
+    text: labels.invalidtext,
+    "background text": labels.invalidboth
+  };
   return /* @__PURE__ */ jsxDEV("div", { ref: root, children: [
     PARTS.map((part) => {
       const field = fields.current[part];
@@ -126,27 +146,31 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-                lineNumber: 207,
+                lineNumber: 242,
                 columnNumber: 29
               }
             ),
-            /* @__PURE__ */ jsxDEV(
+            /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-colour-swatch", children: /* @__PURE__ */ jsxDEV(
               "span",
               {
-                className: shown === "" ? "local-dimensions-colour-swatch local-dimensions-colour-swatch--empty" : "local-dimensions-colour-swatch",
+                className: shown === "" ? "local-dimensions-colour-fill local-dimensions-colour-fill--none" : "local-dimensions-colour-fill",
                 style: shown === "" ? void 0 : { backgroundColor: shown }
               },
               void 0,
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-                lineNumber: 209,
-                columnNumber: 29
+                lineNumber: 245,
+                columnNumber: 33
               }
-            )
+            ) }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
+              lineNumber: 244,
+              columnNumber: 29
+            })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-            lineNumber: 205,
+            lineNumber: 240,
             columnNumber: 25
           }),
           field.before,
@@ -165,7 +189,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
               },
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-                lineNumber: 226,
+                lineNumber: 263,
                 columnNumber: 29
               })
             },
@@ -173,7 +197,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-              lineNumber: 218,
+              lineNumber: 255,
               columnNumber: 25
             }
           ),
@@ -183,7 +207,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
         createPortal(
           /* @__PURE__ */ jsxDEV("span", { id: `${id}-${part}`, role: "status", children: refused ? labels.invalid : "" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-            lineNumber: 232,
+            lineNumber: 269,
             columnNumber: 25
           }),
           field.below,
@@ -196,6 +220,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
       {
         labels,
         pairs: [pair],
+        refused: reasons[wrong],
         onApply: (part, colour) => {
           const input = fields.current[part]?.input;
           if (input) {
@@ -208,13 +233,13 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-        lineNumber: 239,
+        lineNumber: 276,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ColourFields.tsx",
-    lineNumber: 195,
+    lineNumber: 230,
     columnNumber: 9
   });
 }, "ColourFields");

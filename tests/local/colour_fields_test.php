@@ -49,6 +49,9 @@ final class colour_fields_test extends \advanced_testcase {
         'customfield_' . constants::CFIELD_TYPE,
     ];
 
+    /** @var string The class of the panel's place. */
+    private const string PANEL = 'local-dimensions-colour-panel';
+
     /**
      * An administrator, competencies on, and the custom fields of both areas.
      *
@@ -85,15 +88,24 @@ final class colour_fields_test extends \advanced_testcase {
     }
 
     /**
-     * The names of the fields in the panel's column, in the order they are drawn.
+     * The blocks of the layout in the order they are drawn, each as the names of its fields; the panel as its class. A
+     * description is named by its words, where it stands.
      *
      * @param \DOMXPath $page The form.
-     * @return string[]
+     * @return array
      */
-    private function column(\DOMXPath $page): array {
-        $query = "//div[@class='local-dimensions-colour-layout']/div[@class='local-dimensions-colour-column']"
-            . "//*[self::input or self::select][starts-with(@name, 'customfield_')]/@name";
-        return array_map(static fn(\DOMNode $name): string => $name->nodeValue, iterator_to_array($page->query($query), false));
+    private function blocks(\DOMXPath $page): array {
+        $blocks = [];
+        foreach ($page->query("//div[@class='local-dimensions-colour-layout']/*") as $block) {
+            $class = $block->getAttribute('class');
+            $query = ".//*[self::input or self::select][starts-with(@name, 'customfield_')]/@name"
+                . "|.//*[@data-fieldtype='static']//p/text()";
+            $blocks[] = $class !== 'local-dimensions-colour-column' ? $class : array_map(
+                static fn(\DOMNode $name): string => $name->nodeValue,
+                iterator_to_array($page->query($query, $block), false)
+            );
+        }
+        return $blocks;
     }
 
     /**
@@ -109,8 +121,9 @@ final class colour_fields_test extends \advanced_testcase {
     }
 
     /**
-     * Both forms draw the colours and the narrow fields after them in one column, inside their section, and beside it
-     * the element core mounts the panel in, with the names of the form's own fields and words for all it says.
+     * Both forms draw the colours, then the element core mounts the panel in, then the narrow fields that follow, inside
+     * their section: on a phone the panel is next to the colours it measures. The panel has the names of the form's own
+     * fields and words for all it says.
      *
      * Changes that must make it fail: do not lay the fields out in one of the forms; name another field in the props.
      *
@@ -122,7 +135,7 @@ final class colour_fields_test extends \advanced_testcase {
         $this->site();
         $page = $this->draw($formclass);
 
-        $this->assertSame([...self::COLOURS, ...self::BESIDE], $this->column($page));
+        $this->assertSame([self::COLOURS, self::PANEL, self::BESIDE], $this->blocks($page));
         // Each once: moved, not copied, and still within a section of the form.
         foreach ([...self::COLOURS, ...self::BESIDE] as $name) {
             $this->assertSame(1, $page->query("//form//fieldset//*[@name='{$name}']")->length, $name);
@@ -177,11 +190,64 @@ final class colour_fields_test extends \advanced_testcase {
         $handler->reset_configuration_cache();
 
         $page = $this->draw(competency_dynamic_form::class);
-        $this->assertSame([...self::COLOURS, self::BESIDE[0]], $this->column($page));
+        $this->assertSame([self::COLOURS, self::PANEL, [self::BESIDE[0]]], $this->blocks($page));
         $after = $page->query("//div[@class='local-dimensions-colour-layout']/following::*"
             . "[starts-with(@name, 'customfield_')]/@name");
         $names = array_map(static fn(\DOMNode $name): string => $name->nodeValue, iterator_to_array($after, false));
         $this->assertSame(['customfield_sitefield', self::BESIDE[1], self::BESIDE[2]], array_slice($names, 0, 3));
+    }
+
+    /**
+     * The words an administrator gave a field stay right under it, for a colour and for a narrow field, and end neither
+     * block: core draws them as an element of their own.
+     *
+     * Change that must make it fail: move the fields without their descriptions.
+     *
+     * @return void
+     */
+    public function test_a_description_goes_with_its_field(): void {
+        $this->site();
+        $handler = competency_handler::create();
+        foreach ($handler->get_categories_with_fields() as $category) {
+            foreach ($category->get_fields() as $field) {
+                if (in_array($field->get('shortname'), [constants::CFIELD_CUSTOMBGCOLOR, constants::CFIELD_TAG1], true)) {
+                    $words = '<p>About ' . $field->get('shortname') . '</p>';
+                    $field->set('description', $words)->set('descriptionformat', FORMAT_HTML)->save();
+                }
+            }
+        }
+        $handler->reset_configuration_cache();
+
+        $page = $this->draw(competency_dynamic_form::class);
+        $colours = [self::COLOURS[0], 'About ' . constants::CFIELD_CUSTOMBGCOLOR, self::COLOURS[1]];
+        $beside = [self::BESIDE[0], 'About ' . constants::CFIELD_TAG1, self::BESIDE[1], self::BESIDE[2]];
+        $this->assertSame([$colours, self::PANEL, $beside], $this->blocks($page));
+    }
+
+    /**
+     * A layout whose colours nothing narrow follows ends with the panel, and closes what it opened: what comes after it
+     * is outside.
+     *
+     * @return void
+     */
+    public function test_a_layout_without_narrow_fields_ends_with_the_panel(): void {
+        $this->site();
+        $handler = competency_handler::create();
+        foreach ($handler->get_categories_with_fields() as $category) {
+            foreach ($category->get_fields() as $field) {
+                if (in_array('customfield_' . $field->get('shortname'), self::BESIDE, true)) {
+                    $handler->delete_field_configuration($field);
+                }
+            }
+        }
+        $handler->reset_configuration_cache();
+
+        $page = $this->draw(competency_dynamic_form::class);
+        $this->assertSame([self::COLOURS, self::PANEL], $this->blocks($page));
+        // It holds its two fields and nothing after them.
+        $fields = "//div[@class='local-dimensions-colour-layout']%s[contains(concat(' ', @class, ' '), ' fitem ')]";
+        $this->assertSame(2, $page->query(sprintf($fields, '//*'))->length);
+        $this->assertGreaterThan(0, $page->query(sprintf($fields, '/following::*'))->length);
     }
 
     /**
@@ -205,7 +271,10 @@ final class colour_fields_test extends \advanced_testcase {
         };
 
         $delete(constants::CFIELD_CUSTOMBGCOLOR);
-        $this->assertSame([self::COLOURS[1], ...self::BESIDE], $this->column($this->draw(template_dynamic_form::class)));
+        $this->assertSame(
+            [[self::COLOURS[1]], self::PANEL, self::BESIDE],
+            $this->blocks($this->draw(template_dynamic_form::class))
+        );
 
         $delete(constants::CFIELD_CUSTOMTEXTCOLOR);
         $page = $this->draw(template_dynamic_form::class);

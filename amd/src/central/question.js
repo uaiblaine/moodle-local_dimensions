@@ -35,12 +35,19 @@ import Notification from 'core/notification';
  * once it is closed with Escape, its cross or a click outside.
  *
  * @param {Function} open Opens the dialogue with what to call on each of its two buttons; its promise gives the modal.
+ * @param {String} [stay] The second button's words, Cancel when left out.
  * @return {Promise<Boolean>} Whether the dialogue was accepted, false however else it is closed. Rejects when it did
  *     not load, for the caller to say so.
  */
-const ask = (open) => new Promise((resolve, reject) => {
+const ask = (open, stay) => new Promise((resolve, reject) => {
     open(() => resolve(true), () => resolve(false))
-        .then((modal) => modal.getRoot().on(ModalEvents.hidden, () => resolve(false)))
+        .then((modal) => {
+            // Core's helpers take the words of the first button alone.
+            if (stay) {
+                modal.setButtonText('cancel', stay);
+            }
+            return modal.getRoot().on(ModalEvents.hidden, () => resolve(false));
+        })
         .catch(reject);
 });
 
@@ -61,10 +68,11 @@ export const askDelete = (title, question) =>
  * @param {String} title The dialogue's title.
  * @param {String} question The question, HTML.
  * @param {String} label The save button's words.
+ * @param {String} [stay] The other button's words, Cancel when left out.
  * @return {Promise<Boolean>} Whether that button was pressed ({@see ask}).
  */
-export const askSave = (title, question, label) =>
-    ask((yes, no) => Notification.saveCancel(title, question, label, yes, no));
+export const askSave = (title, question, label, stay) =>
+    ask((yes, no) => Notification.saveCancel(title, question, label, yes, no), stay);
 
 /**
  * Let a task that asks run once at a time: a press while a run of it is not over does nothing.

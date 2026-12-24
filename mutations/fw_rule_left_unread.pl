@@ -1,1 +1,1 @@
-s/array_filter\(\[\$chosen, \$competency \? \$stored : 0\]\)/array_filter([\$chosen])/m;
+s/array_filter\(\[\$chosen, \$stored\]\)/array_filter([\$chosen])/m;

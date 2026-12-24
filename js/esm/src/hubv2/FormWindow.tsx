@@ -59,6 +59,9 @@ export type FormWindowProps = {
     onLostFocus: () => void,
 };
 
+/** The rows drawn while a form is on its way: about those both of the workspace's forms begin with. */
+const SKELETON = ['parent', 'name', 'idnumber', 'editor', 'scale', 'more'];
+
 /**
  * What the window says of itself.
  *
@@ -189,9 +192,10 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
         try {
             const question = await load('local_dimensions/central/question');
             const words = unanswered
-                ? [labels.hubv2_form_leave_title, labels.hubv2_form_leave, labels.hubv2_form_leave_button]
+                ? [labels.hubv2_form_leave_title, labels.hubv2_form_leave, labels.hubv2_form_leave_button,
+                    labels.hubv2_form_keepwaiting]
                 : [labels.hubv2_form_unsaved_title, labels.hubv2_form_unsaved, labels.hubv2_form_discard];
-            if (await question.askSave(words[0], `<p>${words[1]}</p>`, words[2])) {
+            if (await question.askSave(words[0], `<p>${words[1]}</p>`, words[2], words[3])) {
                 leave();
             }
         } finally {
@@ -236,10 +240,15 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             )}>
             {phase === 'loading' ? (
                 <div className="local-dimensions-sk local-dimensions-hubv2-window-sk" aria-hidden="true">
-                    <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
-                    <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
-                    <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
-                    <span className="local-dimensions-sk-block local-dimensions-hubv2-window-skfield" />
+                    {SKELETON.map((row) => (
+                        <span key={row} className="local-dimensions-hubv2-window-skrow">
+                            <span className="local-dimensions-hubv2-window-sklabel">
+                                <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-line" />
+                            </span>
+                            <span className={`local-dimensions-sk-block local-dimensions-hubv2-window-skfield${
+                                row === 'editor' ? ' local-dimensions-hubv2-window-skfield--tall' : ''}`} />
+                        </span>
+                    ))}
                 </div>
             ) : null}
             {/* Core's from here on. The class is the one core_form/modalform gives a dialogue with a form, which the

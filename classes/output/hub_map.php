@@ -237,6 +237,7 @@ final class hub_map {
         'hubv2_findings_one',
         'hubv2_fitview',
         'hubv2_form_discard',
+        'hubv2_form_keepwaiting',
         'hubv2_form_leave',
         'hubv2_form_leave_button',
         'hubv2_form_leave_title',

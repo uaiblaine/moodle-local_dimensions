@@ -570,6 +570,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
         // No label for the deletion: core writes any other value, null included, over the button's own text.
         $this->assertStringContainsString('Notification.deleteCancel(title, question, undefined, yes, no)', $source);
         $this->assertStringContainsString('Notification.saveCancel(title, question, label, yes, no)', $source);
+        // Core's helper names the first button alone; the other's words are written once the dialogue is there.
+        $this->assertMatchesRegularExpression(
+            "/if \\(stay\\) \\{\\s*modal\\.setButtonText\\('cancel', stay\\);\\s*\\}/",
+            $this->between($source, 'const ask = ', "\n});")
+        );
+        $this->assertMatchesRegularExpression(
+            '/^title, question, label, stay\) =>\s*ask\(.*?\), stay\);/s',
+            $this->between($source, 'const askSave = (', "\n\n")
+        );
 
         $deletions = [
             'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
@@ -788,6 +797,40 @@ final class hub_javascript_guards_test extends \basic_testcase {
         ]);
         $this->assertStringContainsString('freshParent(target)', $this->between($hub, 'const askMove = async(', "\n    };"));
         $this->assertSame(2, substr_count($hub, 'freshParent(source.parentid)') + substr_count($hub, 'freshParent(target)'));
+    }
+
+    /**
+     * What draws the tab again waits while a form, a name or a dialogue is open, and runs once it closes.
+     *
+     * A save of the framework's form may be answered after its window was left, with another form open: the reload would
+     * take that form away, and what was typed in it, without a question. The wait itself is Jest's (whenfree.test.ts).
+     *
+     * Changes that must make it fail: draw the framework again without waiting; forget one of what may be open; never
+     * look again once it closes.
+     *
+     * @return void
+     */
+    public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
+        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
+        $this->assertStringContainsString(
+            'const again = (): void => redraw.run(() => show(framework.id, true));',
+            $hub
+        );
+        // An edit, the visibility and a duplicate show the framework again, and only through it.
+        $this->assertSame(1, substr_count($hub, 'show(framework.id, true)'));
+        $this->assertMatchesRegularExpression(
+            '/saved: \(\) => \{\s*toast\.add\(.*?\);\s*if \(rootRef\.current\) \{\s*again\(\);\s*\}\s*\},/',
+            $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
+        );
+        $this->assertStringContainsString(
+            'layersRef.current = editor !== null || moveDialog !== null || bulk !== null;',
+            $hub
+        );
+        $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current)', $hub);
+        $this->assertStringContainsString(
+            'useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);',
+            $hub
+        );
     }
 
     /**

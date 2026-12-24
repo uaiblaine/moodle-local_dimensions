@@ -9,6 +9,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * caller's (ColourFields.tsx for a form of core's). With several pairs it shows the lowest ratio and suggests what
  * serves them all; what names each of them is drawn by stage S6, which is the first to have several.
  *
+ * Under the ratio one plain line says what it means for who reads: a verdict and two levels say it only to who knows them.
+ *
  * AAA failing while AA passes is drawn neutral: AA is what the panel asks for, and an alarm on a pair that passes
  * teaches a person to ignore it.
  *
@@ -20,15 +22,15 @@ import { useId } from "react";
 import { ENHANCED_CONTRAST, MIN_CONTRAST, lowestRatio, ratioText, suggestionsFor, verdictOf } from "./contrast";
 import { fill } from "./strings";
 const VERDICTS = {
-  excellent: { tone: "success", icon: "fa-check" },
-  pass: { tone: "success", icon: "fa-check" },
-  attention: { tone: "warning", icon: "fa-triangle-exclamation" },
-  fail: { tone: "danger", icon: "fa-xmark" }
+  excellent: { tone: "success", icon: "fa-check", means: "meansexcellent" },
+  pass: { tone: "success", icon: "fa-check", means: "meanspass" },
+  attention: { tone: "warning", icon: "fa-triangle-exclamation", means: "meansattention" },
+  fail: { tone: "danger", icon: "fa-xmark", means: "meansfail" }
 };
-const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, onApply }) => {
+const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, refused = "", onApply }) => {
   const id = useId();
-  const ratio = lowestRatio(pairs);
-  const suggestions = suggestionsFor(pairs);
+  const ratio = refused === "" ? lowestRatio(pairs) : null;
+  const suggestions = refused === "" ? suggestionsFor(pairs) : [];
   const spell = /* @__PURE__ */ __name((value) => `${ratioText(value, 2, labels.decsep)}:1`, "spell");
   const level = /* @__PURE__ */ __name((name, minimum, measured) => {
     const passes = measured >= minimum;
@@ -36,33 +38,33 @@ const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, onApply }) => {
     return /* @__PURE__ */ jsxDEV("li", { className: `local-dimensions-contrast-level local-dimensions-contrast--${passes ? "success" : failing}`, children: [
       /* @__PURE__ */ jsxDEV("i", { className: `fa ${passes ? "fa-check" : "fa-xmark"}`, "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 93,
+        lineNumber: 100,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { children: [
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-level-name", children: name }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 95,
+          lineNumber: 102,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: passes ? labels.pass : labels.fail }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 96,
+          lineNumber: 103,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-level-min", children: fill(labels.min, spell(minimum)) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 97,
+          lineNumber: 104,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 94,
+        lineNumber: 101,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 92,
+      lineNumber: 99,
       columnNumber: 13
     });
   }, "level");
@@ -71,59 +73,68 @@ const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, onApply }) => {
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-contrast-head", children: [
       /* @__PURE__ */ jsxDEV("span", { id: `${id}-heading`, className: "local-dimensions-contrast-heading", children: labels.heading }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 107,
+        lineNumber: 114,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-status local-dimensions-contrast--neutral", children: labels.standard }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 108,
+        lineNumber: 115,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 106,
+      lineNumber: 113,
       columnNumber: 13
     }),
-    /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-contrast-result", "aria-live": "polite", "aria-atomic": "true", children: ratio === null || verdict === null ? /* @__PURE__ */ jsxDEV("span", { children: labels.missing }, void 0, false, {
+    /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-contrast-result", "aria-live": "polite", "aria-atomic": "true", children: ratio === null || verdict === null ? /* @__PURE__ */ jsxDEV("span", { children: refused || labels.missing }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 112,
+      lineNumber: 119,
       columnNumber: 55
     }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-score", children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-ratio", children: spell(ratio) }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-ratio", children: /* @__PURE__ */ jsxDEV("bdi", { dir: "ltr", children: spell(ratio) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 115,
+          lineNumber: 123,
+          columnNumber: 79
+        }) }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
+          lineNumber: 123,
           columnNumber: 29
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-measure", children: labels.ratio }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 116,
+          lineNumber: 124,
           columnNumber: 29
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 114,
+        lineNumber: 121,
         columnNumber: 25
       }),
       /* @__PURE__ */ jsxDEV("span", { className: `local-dimensions-contrast-status local-dimensions-contrast--${VERDICTS[verdict].tone}`, children: [
         /* @__PURE__ */ jsxDEV("i", { className: `fa ${VERDICTS[verdict].icon}`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 119,
+          lineNumber: 127,
           columnNumber: 29
         }),
         labels[verdict]
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 118,
+        lineNumber: 126,
+        columnNumber: 25
+      }),
+      /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-means", children: labels[VERDICTS[verdict].means] }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
+        lineNumber: 130,
         columnNumber: 25
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 113,
+      lineNumber: 120,
       columnNumber: 21
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 111,
+      lineNumber: 118,
       columnNumber: 13
     }),
     ratio === null ? null : /* @__PURE__ */ jsxDEV("ul", { className: "local-dimensions-contrast-levels", children: [
@@ -131,31 +142,39 @@ const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, onApply }) => {
       level(labels.aaa, ENHANCED_CONTRAST, ratio)
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 126,
+      lineNumber: 135,
       columnNumber: 17
     }),
     suggestions.length === 0 ? null : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-contrast-suggestions", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-suggest", children: fill(labels.suggest, spell(MIN_CONTRAST)) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 133,
+        lineNumber: 142,
         columnNumber: 21
       }),
       suggestions.map(({ part, colour, ratio: reached }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-contrast-suggestion", children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-swatch", style: { backgroundColor: colour } }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-colour-swatch local-dimensions-contrast-swatch", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-colour-fill", style: { backgroundColor: colour } }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 136,
+          lineNumber: 146,
+          columnNumber: 33
+        }) }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
+          lineNumber: 145,
           columnNumber: 29
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-change", children: [
           labels[`suggest${part}`],
-          /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-value", children: `${colour} \xB7 ${spell(reached)}` }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-contrast-value", children: /* @__PURE__ */ jsxDEV("bdi", { dir: "ltr", children: `${colour} \xB7 ${spell(reached)}` }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-            lineNumber: 139,
+            lineNumber: 151,
+            columnNumber: 37
+          }) }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
+            lineNumber: 150,
             columnNumber: 33
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-          lineNumber: 137,
+          lineNumber: 148,
           columnNumber: 29
         }),
         /* @__PURE__ */ jsxDEV(
@@ -171,23 +190,23 @@ const ContrastPanel = /* @__PURE__ */ __name(({ labels, pairs, onApply }) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-            lineNumber: 141,
+            lineNumber: 154,
             columnNumber: 29
           }
         )
       ] }, part, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-        lineNumber: 135,
+        lineNumber: 144,
         columnNumber: 25
       }))
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-      lineNumber: 132,
+      lineNumber: 141,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContrastPanel.tsx",
-    lineNumber: 105,
+    lineNumber: 112,
     columnNumber: 9
   });
 }, "ContrastPanel");
