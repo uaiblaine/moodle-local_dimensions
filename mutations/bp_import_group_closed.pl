@@ -1,0 +1,1 @@
+s/        openGroupOf\(painted\);\n//;

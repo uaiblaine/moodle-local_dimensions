@@ -71,6 +71,54 @@ final class apply_import_templates_test extends \advanced_testcase {
     }
 
     /**
+     * A written row comes back with nothing left to choose; a refused one, still waiting, keeps its boxes.
+     *
+     * The dialogue offers its Apply button while a row can be ticked, so a box on a written row offers it again.
+     *
+     * @return void
+     */
+    public function test_a_written_row_offers_no_choice(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->prepare_site();
+
+        $csv = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-1', 'shortname' => 'Late', 'duedate' => '2020-01-31'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-1', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C1', 'sortorder' => '0'],
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-2', 'shortname' => 'Moved'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-2', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C1', 'sortorder' => '0'],
+        ]);
+        $selections = $this->tick($csv, ['t0', 't1']);
+        $selections[0]['remedies'] = [template_import_verdict::REMEDY_CLEARDUEDATE];
+        $selections[1]['fingerprint'] = 'stale';
+
+        $result = apply_import_templates::execute(
+            $this->upload($csv),
+            (int) \context_system::instance()->id,
+            'comma',
+            'UTF-8',
+            false,
+            $selections
+        );
+        [$written, $refused] = $result['results'];
+
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $written['outcome']);
+        foreach (['item-check', 'link-check', 'remedy', 'remap'] as $choice) {
+            $this->assertStringNotContainsString('data-region="' . $choice . '"', $written['html']);
+        }
+        $this->assertStringContainsString('data-region="import-link"', $written['html']);
+        $blocked = template_import_verdict::verdict_label(template_import_verdict::VERDICT_BLOCKED);
+        $this->assertStringNotContainsString('>' . $blocked . '<', $written['html']);
+        $this->assertStringNotContainsString('local-dimensions-tplimport-reason', $written['html']);
+
+        $this->assertSame(template_import_verdict::OUTCOME_CHANGED, $refused['outcome']);
+        $this->assertStringContainsString('data-region="item-check"', $refused['html']);
+        $this->assertStringContainsString('data-region="link-check"', $refused['html']);
+    }
+
+    /**
      * The run is logged once, with its per-outcome tally.
      *
      * @return void
