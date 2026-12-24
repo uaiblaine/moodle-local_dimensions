@@ -8,7 +8,7 @@
         "src/hubv2/Dock.tsx": "8472d0c94ad49c8399bf5d7e645bde35080eaa77",
         "src/hubv2/Editor.tsx": "42be1ad95fb22950af8dc19aed5807fb2abdc52b",
         "src/hubv2/Hub.tsx": "be9c8734347903b06d2154310f2d6970ad04ae13",
-        "src/hubv2/LensPanel.tsx": "9f66f4863d61905d554ba4c44a5769fefe95c822",
+        "src/hubv2/LensPanel.tsx": "84a570769dccfd87bcde7e49e48e90d410765c78",
         "src/hubv2/Menu.tsx": "3a8986d2653fed1832829e8261aebb24244c137d",
         "src/hubv2/MoveDialog.tsx": "564372217cf927fa66d082cb4a2966e1dbc786c9",
         "src/hubv2/Nodes.tsx": "e844ac4584e49b5b1c15a6ae4978ea63c1adeaf6",
