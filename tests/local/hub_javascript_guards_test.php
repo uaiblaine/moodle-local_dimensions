@@ -377,29 +377,35 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * Each deletion here asks the server before its dialogue, so the button is still within reach when the call is out.
      *
      * Changes that must make it fail: a deletion that does not go through the wrapper; the flag not tested, or kept
-     * after a failure; the question asked through core's deleteCancelPromise(), which never settles when the dialogue
-     * is closed with Escape, its cross or a click outside, and would leave Delete dead until the page is loaded again.
+     * after a failure or on a page the browser brings back from memory, whose requests core never settles; a dialogue
+     * closed with Escape, its cross or a click outside, or one that failed to load, that settles nothing.
      *
      * @return void
      */
     public function test_a_second_press_opens_no_second_question(): void {
         $source = $this->source('question');
         $this->assertMatchesRegularExpression(
-            '/if \(running\) \{\s*return false;\s*\}\s*running = true;\s*try \{\s*return await task\(\.\.\.args\);\s*\}'
-                . ' finally \{\s*running = false;\s*\}/',
+            '/if \(running\) \{\s*return false;\s*\}\s*const run = \{\};\s*running = run;\s*'
+                . 'try \{\s*return await task\(\.\.\.args\);\s*\} finally \{\s*if \(running === run\) \{\s*running = null;/',
             $this->body($source, 'oneAtATime')
         );
-        $this->assert_in_order($this->between($source, 'export const askDelete = ', "\n});"), [
-            'Notification.deleteCancel(',
-            '() => resolve(true), () => resolve(false))',
+        $this->assertMatchesRegularExpression(
+            "/addEventListener\('pageshow', \(event\) => \{\s*if \(event\.persisted\) \{\s*running = null;/",
+            $this->body($source, 'oneAtATime')
+        );
+        $this->assert_in_order($this->between($source, 'const ask = ', "\n});"), [
+            'open(() => resolve(true), () => resolve(false))',
             'on(ModalEvents.hidden, () => resolve(false))',
             '.catch(reject);',
         ]);
+        // No label for the deletion: core writes any other value, null included, over the button's own text.
+        $this->assertStringContainsString('Notification.deleteCancel(title, question, undefined, yes, no)', $source);
+        $this->assertStringContainsString('Notification.saveCancel(title, question, label, yes, no)', $source);
 
         $deletions = [
             'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
             'structure' => ['confirmDelete', 'DeleteCheck.check(id)'],
-            'plans' => ['deleteTemplate', 'core_competency_template_has_related_data'],
+            'plans' => ['deleteTemplate', 'local_dimensions_template_delete_check'],
         ];
         foreach ($deletions as $module => [$function, $asked]) {
             $source = $this->source($module);
@@ -407,10 +413,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->between($source, "const {$function} = oneAtATime(async(", "\n});"),
                 [$asked, 'await askDelete(']
             );
-            $this->assertStringNotContainsString('deleteCancelPromise', $source, $module);
         }
         // With plans, the template's own dialogue: the press is over when it is closed, whichever way, and carried out.
         $this->assert_in_order($this->between($this->source('plans'), 'const deleteTemplate = ', "\n});"), [
+            'if (plancount > 0) {',
+            'templatePlanWords(plancount)',
             'await new Promise((resolve) => {',
             'on(ModalEvents.delete, () => {',
             'on(ModalEvents.hidden, () => resolve(null));',
@@ -424,7 +431,93 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '.askDelete(',
             '}).catch(notifyError);',
         ]);
-        $this->assertStringNotContainsString('deleteCancelPromise', $hub);
+    }
+
+    /**
+     * The plugin asks through its own module alone: a question core asks through a promise of its own is never
+     * answered when its dialogue does not load, nor, for a deletion, when it is closed without a button.
+     *
+     * @return void
+     */
+    public function test_no_question_goes_through_cores_promises(): void {
+        $root = dirname(__DIR__, 2);
+        $files = [];
+        foreach (['/amd/src', '/js/esm/src'] as $folder) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . $folder)) as $file) {
+                if (in_array($file->getExtension(), ['js', 'ts', 'tsx'], true)) {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+        $cores = [];
+        $own = [];
+        foreach ($files as $path) {
+            $source = $this->code((string) file_get_contents($path));
+            if (preg_match('/\b(?:save|delete)Cancel(?:Promise)?\b/', $source)) {
+                $cores[] = basename($path);
+            }
+            if (preg_match('/\bask(?:Save|Delete)\(/', $source)) {
+                $own[] = basename($path);
+            }
+        }
+        $this->assertSame(['question.js'], $cores);
+        // Control: the scan reads both folders, and every module that asks.
+        sort($own);
+        $this->assertSame([
+            'Hub.tsx', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
+            'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js', 'rule_reset.js',
+            'structure.js',
+        ], $own);
+    }
+
+    /**
+     * A question that did not load is told to whoever pressed, not taken for a refusal.
+     *
+     * @return void
+     */
+    public function test_a_question_that_did_not_load_is_told(): void {
+        $participants = $this->source('participants_users');
+        $this->assertStringContainsString('deletePlan(state, row).catch(notifyError);', $participants);
+        $this->assert_in_order($this->body($participants, 'deletePlan'), [
+            'await askSave(',
+            'if (goon) {',
+            "'local_dimensions_delete_template_user_plan'",
+        ]);
+        $callers = [
+            'cohort_manager' => ['removeCohort(state, row).catch(notifyError);', 'if (!await askSave('],
+            'roles_manager' => ['onRemove(state, row).catch(notifyError);', 'if (!await askSave('],
+            'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
+            'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
+                'if (!await askSave('],
+            'related_competencies' => ["removeRelated(state, event.target.closest('[data-relatedid]')).catch(notifyError);",
+                'if (!await askDelete('],
+            'competency_links' => ["removeCourse(state, event.target.closest('[data-courseid]')).catch(notifyError);",
+                'if (!await askDelete('],
+        ];
+        foreach ($callers as $module => $fragments) {
+            foreach ($fragments as $fragment) {
+                $this->assertStringContainsString($fragment, $this->source($module), $module);
+            }
+        }
+    }
+
+    /**
+     * The words about a template's plans are those of the server's number, with a sentence of their own for one.
+     *
+     * @return void
+     */
+    public function test_a_templates_plans_are_counted_on_the_press(): void {
+        $plans = $this->source('plans');
+        $this->assertStringNotContainsString('dataset.plancount', $plans);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/plans.mustache');
+        $this->assertStringNotContainsString('data-plancount', $template);
+        $this->assert_in_order($this->body($plans, 'templatePlanWords'), [
+            'if (count === 1) {',
+            "{key: 'managetemplates_delete_inplans_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_unlink_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_deleteplans_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},",
+        ]);
     }
 
     /**
@@ -446,13 +539,16 @@ final class hub_javascript_guards_test extends \basic_testcase {
         ]);
         $rules = $this->source('rule_reset');
         $this->assertStringContainsString('export const confirmMove = oneAtATime(async(', $rules);
-        // Core's saveCancelPromise() settles however its dialogue is closed; its deleteCancelPromise() does not.
-        $this->assertStringContainsString('Notification.saveCancelPromise(', $rules);
 
         $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
         $this->assertMatchesRegularExpression(
-            '/if \(asking\.current\) \{\s*return false;\s*\}\s*asking\.current = true;\s*try \{\s*return await ask\(\);\s*\}'
-                . ' finally \{\s*asking\.current = false;\s*\}/',
+            '/if \(asking\.current\) \{\s*return false;\s*\}\s*const run = \{\};\s*asking\.current = run;\s*'
+                . 'try \{\s*return await ask\(\);\s*\} finally \{\s*if \(asking\.current === run\) \{\s*asking\.current = null;/',
+            $hub
+        );
+        $this->assertMatchesRegularExpression(
+            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*\}\s*\};\s*'
+                . "window\.addEventListener\('pageshow', onShow\);/",
             $hub
         );
         $form = $this->between($hub, 'const openForm = (', "\n    };");
@@ -515,7 +611,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'if (name === null) {',
             'return true;',
             "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
-            'return ask(',
+            'return askSave(',
         ]);
         $this->assert_in_order($this->body($source, 'confirmMove'), [
             'Promise.all([ruledName(oldparentid), ruledName(newparentid)]);',
@@ -525,9 +621,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'escapeHtml(newparentname)',
             "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
             "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
-            'return ask(',
+            'return askSave(',
         ]);
-        $this->assertStringContainsString('.then(() => true, () => false);', $source);
     }
 
     /**

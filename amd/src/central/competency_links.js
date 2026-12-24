@@ -32,10 +32,10 @@ import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import Modal from 'core/modal';
 import ModalEvents from 'core/modal_events';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
+import {askDelete} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -629,9 +629,7 @@ const removeCourse = async(state, courseEl) => {
         getString('central_links_removecourse', 'local_dimensions'),
         getString('central_links_removecourse_confirm', 'local_dimensions', name),
     ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
+    if (!await askDelete(title, body)) {
         return;
     }
     await Ajax.call([{
@@ -693,9 +691,7 @@ const removeModule = async(state, moduleEl) => {
         getString('central_links_removeactivity', 'local_dimensions'),
         getString('central_links_removeactivity_confirm', 'local_dimensions', name),
     ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
+    if (!await askDelete(title, body)) {
         return;
     }
     await Ajax.call([{
