@@ -292,7 +292,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
   decision it waits for (`template_import_analyser::decisions()`), never the first alone.
 - **A dialogue that stays open after it wrote says so itself**, never in a toast alone, and `syncApply()` of
-  `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked.
+  `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked. Closed before the answer,
+  it has no line to write on (`sayStatus()` returns false), and only then a toast says it.
 - **A `form-select` in a row**: every flex item around it says `min-width: 0`
   (`local-dimensions-central-selectfield`), as Boost draws a select as wide as its longest option; a picker's prompt has
   at most 32 characters, as core gives the field that many digits of width. `stylesheet_markup_contract_test` holds both.

@@ -184,7 +184,8 @@ class template_import_preview implements renderable, templatable {
      * whole preview around it.
      *
      * A written row has nothing left to decide: it says what happened, with no verdict, no reason and
-     * nothing to tick or choose, so the dialogue offers to apply only what still waits.
+     * nothing to tick or choose, so the dialogue offers to apply only what still waits. One created beside
+     * the template it matched also drops the differences and the reach, which are that template's.
      *
      * @param array $item The projected item.
      * @param string $outcome An apply outcome to badge onto the row, or '' for the preview.
@@ -205,6 +206,11 @@ class template_import_preview implements renderable, templatable {
                 'remedies' => [],
                 'remaps' => [],
             ]);
+        }
+        if ($outcome === template_import_verdict::OUTCOME_CREATED && $item['matchedid'] > 0) {
+            // Both describe an update of the matched template, which this run left alone.
+            $item['diff'] = [];
+            $item['blast'] = array_fill_keys(array_keys($item['blast']), 0);
         }
 
         $links = [];
