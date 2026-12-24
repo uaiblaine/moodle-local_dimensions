@@ -290,7 +290,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
 - **An import row that waits for a decision shows what each update would change**: the differences are in the
   fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
-  decision it waits for (`template_import_analyser::decisions()`), never the first alone.
+  decision it waits for (`template_import_analyser::decisions()`), never the first alone. Once written, the row drops
+  what a choice replaced (`template_import_preview::as_written()`): the projection is made before any choice, so a new
+  decision takes its field out there too.
 - **A dialogue that stays open after it wrote says so itself**, never in a toast alone, and `syncApply()` of
   `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked. Closed before the answer,
   it has no line to write on (`sayStatus()` returns false), and only then a toast says it.
