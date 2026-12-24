@@ -94,5 +94,7 @@ final class cascade_help_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression('~<li>\s*<strong>Use global setting \(default\)</strong>~', $help);
         $this->assertStringContainsString('"Enrolments"', $help);
         $this->assertStringNotContainsString('{$a', $help);
+        // The redirect acts in the tracker only, on a competency as on a template.
+        $this->assertStringContainsString(get_string('singlecourseredirect', 'local_dimensions'), $help);
     }
 }

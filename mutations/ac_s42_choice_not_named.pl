@@ -1,1 +1,1 @@
-s/=== template_import_verdict::REASON_SHORTNAMETAKEN/=== template_import_verdict::REASON_AMBIGUOUS/;
+s/(&& in_array\(template_import_verdict::)REMEDY_CREATEHERE/$1REMEDY_TRUNCATE/;

@@ -236,7 +236,7 @@ final class apply_import_templates_test extends \advanced_testcase {
                 'itemkey' => $itemkey,
                 'verdict' => $item['verdict'],
                 'fingerprint' => $item['fingerprint'],
-                'remedy' => 'none',
+                'remedies' => [],
                 'links' => $links,
             ];
         }
