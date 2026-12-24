@@ -29,9 +29,9 @@ import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askDelete} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -158,9 +158,7 @@ const removeRelated = async(state, rowEl) => {
         getString('central_related_remove', 'local_dimensions'),
         getString('central_related_remove_confirm', 'local_dimensions', name),
     ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
+    if (!await askDelete(title, body)) {
         return;
     }
     await Ajax.call([{

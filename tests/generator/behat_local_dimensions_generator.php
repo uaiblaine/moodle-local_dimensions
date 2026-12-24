@@ -27,7 +27,8 @@
  *
  * Usage: the following "local_dimensions > frameworks" exist, with columns shortname, idnumber
  * and category (the course category's idnumber), plus an optional scale (the scale's name);
- * "local_dimensions > templates" requires shortname and category.
+ * "local_dimensions > templates" requires shortname and category; "local_dimensions > template plans"
+ * creates a learner's active plan of a template, with columns template (its shortname) and user.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -53,6 +54,23 @@ class behat_local_dimensions_generator extends behat_generator_base {
                 'required' => ['shortname', 'category'],
                 'switchids' => ['category' => 'categoryid'],
             ],
+            'template plans' => [
+                'singular' => 'template plan',
+                'datagenerator' => 'template_plan',
+                'required' => ['template', 'user'],
+                'switchids' => ['template' => 'templateid', 'user' => 'userid'],
+            ],
         ];
+    }
+
+    /**
+     * The id of a learning plan template, from its shortname.
+     *
+     * @param string $shortname The template's shortname.
+     * @return int
+     */
+    protected function get_template_id(string $shortname): int {
+        global $DB;
+        return (int) $DB->get_field('competency_template', 'id', ['shortname' => $shortname], MUST_EXIST);
     }
 }

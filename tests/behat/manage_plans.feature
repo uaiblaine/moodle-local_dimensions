@@ -55,3 +55,23 @@ Feature: Manage learning plans from the Competency hub
     And I click on "Delete template" "button"
     And I click on "Delete" "button" in the "Delete" "dialogue"
     Then I should not see "Disposable"
+
+  Scenario: Deleting a template names how many learner plans it has now
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | learner1 | Lea       | Rner     |
+    And the following "core_competency > templates" exist:
+      | shortname |
+      | Used once |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link"
+    And I click on "Used once" "button"
+    # Created after the page was drawn: the question counts it all the same.
+    And the following "local_dimensions > template plans" exist:
+      | template  | user     |
+      | Used once | learner1 |
+    When I click on "Delete template" "button"
+    Then I should see "This template is used in 1 learner plan." in the "Delete template" "dialogue"
+    And I should see "The plan will continue to exist, without a template." in the "Delete template" "dialogue"
+    When I click on "Delete" "button" in the "Delete template" "dialogue"
+    Then I should not see "Used once"
