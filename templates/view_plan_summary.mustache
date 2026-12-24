@@ -163,13 +163,15 @@
         </div>
         {{/candetail}}
 
+        {{! How many competencies the filters leave, written by local_dimensions/learner_cues. The list is no
+            live region: opening, sorting or filtering it would have its content read. }}
+        <div class="visually-hidden" role="status" data-region="local-dimensions-line-count"></div>
+
         {{! Competency accordion }}
         <div id="local-dimensions-viewplan-accordion"
              class="local-dimensions-competency-accordion {{#view_is_grid}}local-dimensions-grid-mode{{/view_is_grid}}"
              role="list"
-             aria-label="{{#str}}plan_competencies, local_dimensions{{/str}}"
-             aria-live="polite"
-             aria-relevant="additions removals">
+             aria-label="{{#str}}plan_competencies, local_dimensions{{/str}}">
             {{#competencies}}
             <div class="local-dimensions-accordion-item {{#isproficient}}completed{{/isproficient}} {{#hasrating}}{{^isproficient}}rated{{/isproficient}}{{/hasrating}} {{#isfavourite}}local-dimensions-favourite{{/isfavourite}} {{^candetail}}local-dimensions-nodetail{{/candetail}}"
                  role="listitem"

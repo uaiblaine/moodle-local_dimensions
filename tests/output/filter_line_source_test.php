@@ -553,7 +553,7 @@ final class filter_line_source_test extends \basic_testcase {
      * @return void
      */
     public function test_the_builds_are_current(): void {
-        foreach (['filter_line', 'accordion', 'competency_view', 'chip_filters', 'learner_prefs'] as $module) {
+        foreach (['filter_line', 'accordion', 'competency_view', 'chip_filters', 'learner_prefs', 'learner_cues'] as $module) {
             $map = $this->plugin_root() . '/amd/build/' . $module . '.min.js.map';
             $this->assertFileExists($map);
             $decoded = json_decode((string) file_get_contents($map), true);

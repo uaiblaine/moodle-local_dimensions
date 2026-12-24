@@ -115,4 +115,45 @@ final class competency_dynamic_form_access_test extends \advanced_testcase {
         $form->set_data_for_dynamic_submission();
         $this->assertStringContainsString('value="Competency A"', $form->render());
     }
+
+    /**
+     * The form carries, for the parents it offers, which have a completion rule core would reset.
+     *
+     * Change that must make it fail: leave the stored parent, or the names, out of the notice's data.
+     *
+     * @return void
+     */
+    public function test_the_form_names_the_parents_whose_rule_a_new_parent_resets(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $lpg->create_framework();
+        $create = fn(string $name, int $parentid = 0): int => (int) $lpg->create_competency([
+            'competencyframeworkid' => $framework->get('id'),
+            'shortname' => $name,
+            'parentid' => $parentid,
+        ])->get('id');
+        $ruled = $create('Rules & "more"');
+        $plain = $create('No rule');
+        $child = $create('Child', $ruled);
+        // Set last: core resets a parent's rule when a child is created under it.
+        \core_competency\api::update_competency((object) [
+            'id' => $ruled,
+            'ruletype' => \core_competency\competency_rule_all::class,
+            'ruleoutcome' => \core_competency\competency::OUTCOME_COMPLETE,
+        ]);
+
+        foreach (['edit' => $child, 'add' => 0] as $case => $id) {
+            $form = $this->open_form(['id' => $id, 'competencyframeworkid' => (int) $framework->get('id'), 'parentid' => $ruled]);
+            $form->set_data_for_dynamic_submission();
+            $html = $form->render();
+            $this->assertSame(1, preg_match('/<div[^>]*data-region="parent-rule-notice"[^>]*>/', $html, $tag), $case);
+            $this->assertStringContainsString('data-competencyid="' . $id . '"', $tag[0], $case);
+            $this->assertStringContainsString('data-parentid="' . ($id ? $ruled : 0) . '"', $tag[0], $case);
+            $this->assertSame(1, preg_match('/data-rules="([^"]*)"/', $tag[0], $data), $case);
+            $rules = json_decode(html_entity_decode($data[1], ENT_QUOTES), true);
+            $this->assertSame([$ruled => 'Rules & "more"'], $rules, $case);
+            $this->assertArrayNotHasKey($plain, $rules, $case);
+        }
+    }
 }

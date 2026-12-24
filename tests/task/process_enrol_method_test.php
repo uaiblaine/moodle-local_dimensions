@@ -245,9 +245,123 @@ final class process_enrol_method_test extends \advanced_testcase {
         $instance = reset($instances);
         $this->assertSame($fixture['cohortid'], (int) $instance->customint5);
         $this->assertSame($fixture['roleid'], (int) $instance->roleid);
-        $defaults = enrol_get_plugin('self')->get_instance_defaults();
-        $this->assertSame((int) $defaults['status'], (int) $instance->status);
         $this->assertFalse(is_enrolled(\context_course::instance($courseid), $fixture['memberid']));
+    }
+
+    /**
+     * Applying self enrolment lets the cohort in at once, whatever the site's defaults for a new course.
+     *
+     * @return void
+     */
+    public function test_apply_self_is_open_to_the_cohort_whatever_the_site_defaults(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $fixture = $this->build_fixture();
+        $courseid = (int) $fixture['course']->id;
+        set_config('status', ENROL_INSTANCE_DISABLED, 'enrol_self');
+        set_config('newenrols', 0, 'enrol_self');
+        $outsider = $this->getDataGenerator()->create_user();
+
+        $payload = $this->payload($fixture, process_enrol_method::ACTION_APPLY, process_enrol_method::METHOD_SELF);
+        $this->run_task($payload, (int) get_admin()->id);
+
+        $instances = process_enrol_method::get_instances($courseid, process_enrol_method::METHOD_SELF, $fixture['cohortid']);
+        $instance = reset($instances);
+        $this->assertSame(ENROL_INSTANCE_ENABLED, (int) $instance->status);
+        // No key on a site that asks for none: the member would have to be told it.
+        $this->assertSame('', (string) $instance->password);
+        $plugin = enrol_get_plugin('self');
+        $this->setUser($fixture['memberid']);
+        $this->assertTrue($plugin->can_self_enrol($instance));
+        // The control: enabled is still for the cohort alone.
+        $this->setUser($outsider);
+        $this->assertNotTrue($plugin->can_self_enrol($instance));
+    }
+
+    /**
+     * On a site that requires an enrolment key the method is created with one, never open.
+     *
+     * The key passes the site's own rule: the method can be disabled and enabled again.
+     *
+     * @return void
+     */
+    public function test_apply_self_generates_the_key_the_site_requires(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $fixture = $this->build_fixture();
+        $courseid = (int) $fixture['course']->id;
+        set_config('requirepassword', 1, 'enrol_self');
+        set_config('usepasswordpolicy', 1, 'enrol_self');
+
+        $payload = $this->payload($fixture, process_enrol_method::ACTION_APPLY, process_enrol_method::METHOD_SELF);
+        $this->run_task($payload, (int) get_admin()->id);
+
+        $instances = process_enrol_method::get_instances($courseid, process_enrol_method::METHOD_SELF, $fixture['cohortid']);
+        $instance = reset($instances);
+        $this->assertSame(ENROL_INSTANCE_ENABLED, (int) $instance->status);
+        $this->assertSame(20, \core_text::strlen((string) $instance->password));
+        $plugin = enrol_get_plugin('self');
+        $plugin->update_status($instance, ENROL_INSTANCE_DISABLED);
+        $this->assertTrue($plugin->can_hide_show_instance($instance));
+    }
+
+    /**
+     * A requester whose enrolment is suspended or over keeps the role, not the way into the course.
+     *
+     * The course also has guest access without a password, which would let anybody through core's
+     * can_access_course(). The active enrolment is the control.
+     *
+     * @dataProvider lapsed_enrolments
+     * @param array $lapsed The fields of the enrolment that closes it.
+     * @return void
+     */
+    public function test_a_requester_whose_enrolment_lapsed_changes_nothing(array $lapsed): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $fixture = $this->build_fixture();
+        $courseid = (int) $fixture['course']->id;
+        $context = \context_course::instance($courseid);
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $courseid, 'enrol' => 'guest']);
+        $dg = $this->getDataGenerator();
+        $requester = (int) $dg->create_user()->id;
+        $dg->enrol_user($requester, $courseid, 'editingteacher');
+        $set = function (array $fields) use ($DB, $requester): void {
+            foreach ($fields as $field => $value) {
+                $DB->set_field('user_enrolments', $field, $value, ['userid' => $requester]);
+            }
+            // As cron sets the user up for each task: the session remembers the enrolments it has seen.
+            $this->setUser($requester);
+        };
+        $set($lapsed);
+        // The convenient facts: the capabilities are still held, and the guest door is open to them.
+        $this->assertTrue(has_all_capabilities(process_enrol_method::REQUIRED_CAPS, $context, $requester));
+        $this->assertTrue(can_access_course($fixture['course'], null, '', true));
+
+        $apply = $this->payload($fixture, process_enrol_method::ACTION_APPLY, process_enrol_method::METHOD_COHORT);
+        $remove = $this->payload($fixture, process_enrol_method::ACTION_REMOVE, process_enrol_method::METHOD_COHORT);
+        $this->run_task($apply, $requester);
+        $this->assertCount(0, process_enrol_method::get_instances($courseid, 'cohort', $fixture['cohortid']));
+
+        $set(['status' => ENROL_USER_ACTIVE, 'timeend' => 0]);
+        $this->run_task($apply, $requester);
+        $this->assertCount(1, process_enrol_method::get_instances($courseid, 'cohort', $fixture['cohortid']));
+
+        $set($lapsed);
+        $this->run_task($remove, $requester);
+        $this->assertCount(1, process_enrol_method::get_instances($courseid, 'cohort', $fixture['cohortid']));
+    }
+
+    /**
+     * The ways an enrolment closes while its role stays.
+     *
+     * @return array
+     */
+    public static function lapsed_enrolments(): array {
+        return [
+            'suspended' => [['status' => ENROL_USER_SUSPENDED]],
+            'expired' => [['timeend' => time() - DAYSECS]],
+        ];
     }
 
     /**
@@ -359,6 +473,7 @@ final class process_enrol_method_test extends \advanced_testcase {
         foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
             assign_capability($cap, CAP_ALLOW, $roleid, \context_system::instance()->id);
         }
+        assign_capability('moodle/course:view', CAP_ALLOW, $roleid, \context_system::instance()->id);
         assign_capability('moodle/role:assign', CAP_ALLOW, $roleid, \context_system::instance()->id);
         role_assign($roleid, $manager, $context->id);
         core_role_set_assign_allowed($roleid, $fixture['roleid']);
@@ -417,6 +532,7 @@ final class process_enrol_method_test extends \advanced_testcase {
         foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
             assign_capability($cap, CAP_ALLOW, $roleid, \context_system::instance()->id);
         }
+        assign_capability('moodle/course:view', CAP_ALLOW, $roleid, \context_system::instance()->id);
         assign_capability('moodle/role:assign', CAP_ALLOW, $roleid, \context_system::instance()->id);
         role_assign($roleid, $requester, $categorycontext->id);
         core_role_set_assign_allowed($roleid, $fixture['roleid']);
