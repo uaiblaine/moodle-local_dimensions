@@ -137,6 +137,7 @@ import type {CanvasActions} from './Nodes';
 import Panel from './Panel';
 import type {PanelActions} from './Panel';
 import {track} from './pending';
+import {whenFree} from './whenfree';
 import {
     allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteChecks, deleteCompetency, getNode, getNodes,
     insights as readInsights, moveOne, moveUpTimes, panelSections, renameCompetency, selectionData, setAppearance, setParent,
@@ -418,6 +419,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const pickedRef = useRef<Picked>(picked);
     pickedRef.current = picked;
     const [bulk, setBulk] = useState<BulkLayer | null>(null);
+    // What draws the tab again waits for the form, the name or the dialogue that is open, or it would throw it away.
+    const layersRef = useRef(false);
+    layersRef.current = editor !== null || moveDialog !== null || bulk !== null;
+    const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
+    useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);
 
     /**
      * Change the tree; the ref is what asynchronous work reads between renders.
@@ -2209,7 +2215,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             ) : undefined,
             item: itemKey(ROOT),
             /**
-             * Say so and show the framework again, unless the tab has gone on to another meanwhile.
+             * Say so and show the framework again, unless the tab has gone on to another meanwhile. The answer may come
+             * after the person stopped waiting for it and opened another form: again() waits for that one.
              *
              * @returns {void}
              */
@@ -2259,11 +2266,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 tab.showFramework(pane, frameworkid).catch(notifyError);
             };
             /**
-             * Show this framework again, as the server now has it.
+             * Show this framework again, as the server now has it, once nothing is open that this would close.
              *
              * @returns {void}
              */
-            const again = (): void => show(framework.id, true);
+            const again = (): void => redraw.run(() => show(framework.id, true));
             const canscalespage = props.structures.canscalespage;
             switch (id) {
                 case 'fwedit':

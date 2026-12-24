@@ -140,7 +140,7 @@ export type RuleResetModule = {confirmAdd: (parentid: number) => Promise<boolean
 /** Local_dimensions/central/question: core's two dialogues, answered however they are closed; reject when one did not load. */
 export type QuestionModule = {
     askDelete: (title: string, question: string) => Promise<boolean>,
-    askSave: (title: string, question: string, label: string) => Promise<boolean>,
+    askSave: (title: string, question: string, label: string, stay?: string) => Promise<boolean>,
 };
 
 /** Every AMD module the canvas may load, by its RequireJS name. */

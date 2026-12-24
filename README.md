@@ -136,8 +136,9 @@ dialogue.
 **Configure scale** opens it at the scale. A new framework and the import, in the **Structures** menu, use Moodle's dialogue.
 
 Beside the background and text colours, in every view and in a template's form, a panel measures their contrast as you type:
-the ratio, rounded down, a verdict, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1). Below AA it offers the nearest shade of
-the text and of the background that would pass, and **Apply** writes it in the field. It only advises: any colour can be saved.
+the ratio, rounded down, a verdict, what it means for who reads, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1, optional).
+Below AA it offers the nearest shade of the text and of the background that would pass, and **Apply** writes it in the field.
+A field left with a text that is no colour says so, and so does the panel. It only advises: any colour can be saved.
 
 #### The framework on the root
 

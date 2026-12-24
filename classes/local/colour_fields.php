@@ -37,18 +37,20 @@ use local_dimensions\constants;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class colour_fields {
-    /** @var string The name of the element that closes the two columns, by which fields are put before it. */
+    /** @var string The name of the element after the colours, which holds the panel and by which the fields are placed. */
     private const string END = 'local_dimensions_colourfields';
 
-    /** @var string[] The fields that stand in the panel's column when they follow the colours in the form. */
+    /** @var string[] The narrow fields that stand under the colours when they follow them in the form. */
     private const array BESIDE = [constants::CFIELD_TAG1, constants::CFIELD_TAG2, constants::CFIELD_TYPE];
 
     /**
-     * Put the colour fields in a column of their own, the panel beside it.
+     * Put the colour fields in a block of their own, then the panel, then the narrow fields that follow.
      *
-     * The text colour goes right after the background's, wherever an administrator has ordered it, and the narrow fields
-     * that follow stay under them. Everything is within one section of the form: a field of another is not moved, but
-     * for that one. Nothing is done in a form with neither colour.
+     * The page draws that order in one column, so the panel is next to the colours it measures, and puts it beside both
+     * blocks where there is room (styles.css). The text colour goes right after the background's, wherever an
+     * administrator has ordered it. A field's description, which core adds as an element of its own, goes with it.
+     * Everything is within one section of the form: a field of another is not moved, but for that one. Nothing is done
+     * in a form with neither colour.
      *
      * @param \MoodleQuickForm $mform The form, its custom fields already defined.
      * @return void
@@ -61,36 +63,50 @@ final class colour_fields {
             return;
         }
 
-        $end = $mform->createElement('html', self::render($background, $text) . '</div>');
-        $end->setName(self::END);
-        $column = array_merge($colours, self::following($mform, $colours));
-        $mform->insertElementBefore($end, $colours[0]);
-        foreach ($column as $name) {
-            self::move($mform, $name);
+        $following = self::following($mform, $colours);
+        $panel = '</div>' . self::render($background, $text);
+        self::insert($mform, self::END, $panel . ($following ? '<div class="local-dimensions-colour-column">' : ''), $colours[0]);
+        self::insert($mform, self::END . '_end', $following ? '</div></div>' : '</div>', $colours[0]);
+        foreach (self::described($mform, $colours) as $name) {
+            self::move($mform, $name, self::END);
         }
-        $start = $mform->createElement(
-            'html',
-            '<div class="local-dimensions-colour-layout"><div class="local-dimensions-colour-column">'
-        );
-        $start->setName(self::END . '_start');
-        $mform->insertElementBefore($start, $colours[0]);
+        foreach ($following as $name) {
+            self::move($mform, $name, self::END . '_end');
+        }
+        $start = '<div class="local-dimensions-colour-layout"><div class="local-dimensions-colour-column">';
+        self::insert($mform, self::END . '_start', $start, $colours[0]);
     }
 
     /**
-     * The narrow fields that follow the first colour without another field between them.
+     * Fields, each followed by its description when it has one: core names that element after the field
+     * (core_customfield\handler::instance_form_definition()).
+     *
+     * @param \MoodleQuickForm $mform The form.
+     * @param string[] $names The names of the fields.
+     * @return string[] The names of their elements.
+     */
+    private static function described(\MoodleQuickForm $mform, array $names): array {
+        $elements = array_merge(...array_map(static fn(string $name): array => [$name, $name . '_static'], $names));
+        return array_values(array_filter($elements, $mform->elementExists(...)));
+    }
+
+    /**
+     * The narrow fields that follow the first colour without another field between them, with their descriptions.
      *
      * @param \MoodleQuickForm $mform The form.
      * @param string[] $colours The names of the colour fields it has.
-     * @return string[] Their names, in the form's order.
+     * @return string[] The names of their elements, in the form's order.
      */
     private static function following(\MoodleQuickForm $mform, array $colours): array {
         $names = array_map(static fn($element): string => (string) $element->getName(), array_values($mform->_elements));
-        $beside = array_map(static fn(string $shortname): string => 'customfield_' . $shortname, self::BESIDE);
+        $prefixed = array_map(static fn(string $shortname): string => 'customfield_' . $shortname, self::BESIDE);
+        $beside = self::described($mform, $prefixed);
+        $placed = self::described($mform, $colours);
         $following = [];
         foreach (array_slice($names, (int) array_search($colours[0], $names, true) + 1) as $name) {
             if (in_array($name, $beside, true)) {
                 $following[] = $name;
-            } else if (!in_array($name, $colours, true)) {
+            } else if (!in_array($name, $placed, true)) {
                 break;
             }
         }
@@ -98,20 +114,35 @@ final class colour_fields {
     }
 
     /**
-     * Move a field to the end of the column. In a function of its own: the form keeps a reference to the variable that
-     * holds the element.
+     * Put markup in the form.
      *
      * @param \MoodleQuickForm $mform The form.
-     * @param string $name The field.
+     * @param string $name The name of its element.
+     * @param string $html The markup.
+     * @param string $before The element it goes before.
      * @return void
      */
-    private static function move(\MoodleQuickForm $mform, string $name): void {
-        $element = $mform->removeElement($name, false);
-        $mform->insertElementBefore($element, self::END);
+    private static function insert(\MoodleQuickForm $mform, string $name, string $html, string $before): void {
+        $element = $mform->createElement('html', $html);
+        $element->setName($name);
+        $mform->insertElementBefore($element, $before);
     }
 
     /**
-     * What follows the fields: the end of their column and the place of the panel.
+     * Move an element before another. In a function of its own: the form keeps a reference to the variable that holds it.
+     *
+     * @param \MoodleQuickForm $mform The form.
+     * @param string $name The element.
+     * @param string $before The element it goes before.
+     * @return void
+     */
+    private static function move(\MoodleQuickForm $mform, string $name, string $before): void {
+        $element = $mform->removeElement($name, false);
+        $mform->insertElementBefore($element, $before);
+    }
+
+    /**
+     * The place of the panel.
      *
      * The words travel with it, so that nothing is fetched and drawn a second time in a form that has just arrived.
      *
@@ -135,6 +166,10 @@ final class colour_fields {
                 'pass' => get_string('contrast_pass', $component),
                 'attention' => get_string('contrast_attention', $component),
                 'fail' => get_string('contrast_fail', $component),
+                'meansexcellent' => get_string('contrast_means_excellent', $component),
+                'meanspass' => get_string('contrast_means_pass', $component),
+                'meansattention' => get_string('contrast_means_attention', $component),
+                'meansfail' => get_string('hubv2_bulk_contrast_low', $component),
                 'aa' => get_string('contrast_wcag_aa', $component),
                 'aaa' => get_string('contrast_wcag_aaa', $component),
                 'min' => get_string('contrast_min', $component),
@@ -149,11 +184,14 @@ final class colour_fields {
                 'picktext' => get_string('contrast_pick_text', $component),
                 'clearbackground' => get_string('contrast_clear_bg', $component),
                 'cleartext' => get_string('contrast_clear_text', $component),
-                'invalid' => get_string('hubv2_bulk_colour_invalid', $component),
+                'invalid' => get_string('contrast_invalid_help', $component),
+                'invalidbackground' => get_string('contrast_invalid_bg', $component),
+                'invalidtext' => get_string('contrast_invalid_text', $component),
+                'invalidboth' => get_string('contrast_invalid_both', $component),
             ],
         ];
         // The hex flags keep the markup inert until core's React helper reads it back.
         $json = json_encode($props, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_THROW_ON_ERROR);
-        return '</div>' . $OUTPUT->render_from_template('local_dimensions/colour_fields', ['props' => $json]);
+        return $OUTPUT->render_from_template('local_dimensions/colour_fields', ['props' => $json]);
     }
 }

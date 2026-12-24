@@ -411,7 +411,8 @@ describe('a save nobody answers', () => {
         expect(screen.getByRole('button', {name: 'core:cancel'})).not.toHaveAttribute('aria-disabled');
         fireEvent.keyDown(box(), {key: 'Escape'});
         await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledWith('hubv2_form_leave_title', '<p>hubv2_form_leave</p>', 'hubv2_form_leave_button');
+        expect(askSave).toHaveBeenCalledWith('hubv2_form_leave_title', '<p>hubv2_form_leave</p>', 'hubv2_form_leave_button',
+            'hubv2_form_keepwaiting');
         expect(onClose).not.toHaveBeenCalled();
         askSave.mockResolvedValue(true);
         fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));

@@ -42,7 +42,8 @@ export type ColourFieldsProps = {
     // The names of core's two fields.
     background: string,
     text: string,
-    labels: ContrastLabels & Record<'pickbackground' | 'picktext' | 'clearbackground' | 'cleartext' | 'invalid', string>,
+    labels: ContrastLabels & Record<'pickbackground' | 'picktext' | 'clearbackground' | 'cleartext' | 'invalid'
+        | 'invalidbackground' | 'invalidtext' | 'invalidboth', string>,
 };
 
 /** One of core's fields and the elements put beside it: the swatch before it, the way to clear and the error after it. */
@@ -51,7 +52,7 @@ type Field = {input: HTMLInputElement, before: HTMLElement, after: HTMLElement, 
 /** The fields the form has. */
 type Fields = Partial<Record<ColourPart, Field>>;
 
-/** What is known of a field: its text, the last colour it held ('' once emptied), and whether to say it holds none. */
+/** What is known of a field: its text, the last colour it held ('' once left empty), and whether to say it holds none. */
 export type Reading = {value: string, colour: string, refused: boolean};
 
 const PARTS: ColourPart[] = ['background', 'text'];
@@ -61,9 +62,13 @@ const NOTHING: Record<ColourPart, Reading> = {
     text: {value: '', colour: '', refused: false},
 };
 
+/** The class of a field that holds no colour. Never aria-invalid, which stops core_form/dynamicform from saving. */
+const REFUSED = 'local-dimensions-colour-refused';
+
 /**
- * What a field holds now. A text that is no colour leaves the last one measured, and is refused only once the field is
- * left: every colour is one on its way there.
+ * What a field holds now. Until it is left, a text that is no colour, or none at all, keeps the last one measured: every
+ * colour is one of those on its way there. Left with such a text it is refused; one that never held a colour stays so
+ * until it does.
  *
  * @param {object} before What was known of it.
  * @param {string} value Its text now.
@@ -72,10 +77,12 @@ const NOTHING: Record<ColourPart, Reading> = {
  */
 export const readField = (before: Reading, value: string, left: boolean): Reading => {
     const colour = normalise(value);
-    if (colour !== '' || value.trim() === '') {
+    const empty = value.trim() === '';
+    if (colour !== '' || (empty && left)) {
         return {value, colour, refused: false};
     }
-    return {value, colour: before.colour, refused: left || (before.refused && before.value === value)};
+    const still = before.refused && (before.value === value || before.colour === '');
+    return {value, colour: before.colour, refused: !empty && (left || still)};
 };
 
 /**
@@ -121,6 +128,25 @@ const beside = (input: HTMLInputElement, where: 'beforebegin' | 'afterend' | 'en
 };
 
 /**
+ * Say in a field's description that an element describes it, or no longer. What others say there stays: core adds and
+ * takes the id of its own error at any time.
+ *
+ * @param {HTMLInputElement} input The field.
+ * @param {string} id The element's id.
+ * @param {boolean} describes Whether it describes the field.
+ * @returns {void}
+ */
+const describe = (input: HTMLInputElement, id: string, describes: boolean): void => {
+    const others = (input.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((other) => other !== '' && other !== id);
+    const ids = describes ? [...others, id] : others;
+    if (ids.length > 0) {
+        input.setAttribute('aria-describedby', ids.join(' '));
+    } else {
+        input.removeAttribute('aria-describedby');
+    }
+};
+
+/**
  * The swatches and the panel.
  *
  * @param {object} props The props.
@@ -144,6 +170,8 @@ const ColourFields = ({background, text, labels}: ColourFieldsProps): ReactNode 
                 return;
             }
             const key = part as ColourPart;
+            // A code reads left to right in every language.
+            input.dir = 'ltr';
             found[key] = {
                 input,
                 before: beside(input, 'beforebegin', 'local-dimensions-colour-before'),
@@ -167,30 +195,37 @@ const ColourFields = ({background, text, labels}: ColourFieldsProps): ReactNode 
         fields.current = found;
         return () => {
             letgo.abort();
-            Object.values(found).forEach(({before, after, below}) => [before, after, below].forEach((element) => element.remove()));
+            Object.values(found).forEach(({input, before, after, below}) => {
+                input.removeAttribute('dir');
+                [before, after, below].forEach((element) => element.remove());
+            });
         };
     }, [background, text]);
 
-    // A field that holds no colour says so where a reader of it looks: core's own description of it stays.
+    // A field that holds no colour says so where a reader of it looks, and on its edge.
     const wrong = PARTS.filter((part) => readings.current[part].refused).join(' ');
     useEffect(() => {
-        const described = PARTS.filter((part) => wrong.includes(part)).map((part) => {
+        const refused = PARTS.filter((part) => wrong.split(' ').includes(part)).flatMap((part) => {
             const input = fields.current[part]?.input;
-            const own = input?.getAttribute('aria-describedby') ?? null;
-            input?.setAttribute('aria-describedby', [own, `${id}-${part}`].filter(Boolean).join(' '));
-            return {input, own};
+            return input ? [{input, words: `${id}-${part}`}] : [];
         });
-        return () => described.forEach(({input, own}) => {
-            if (own === null) {
-                input?.removeAttribute('aria-describedby');
-            } else {
-                input?.setAttribute('aria-describedby', own);
-            }
+        refused.forEach(({input, words}) => {
+            describe(input, words, true);
+            input.classList.add(REFUSED);
+        });
+        return () => refused.forEach(({input, words}) => {
+            describe(input, words, false);
+            input.classList.remove(REFUSED);
         });
     }, [wrong, id]);
 
     const both = fields.current.background && fields.current.text;
     const pair: ColourPair = {background: readings.current.background.colour, text: readings.current.text.colour};
+    const reasons: Record<string, string> = {
+        background: labels.invalidbackground,
+        text: labels.invalidtext,
+        'background text': labels.invalidboth,
+    };
     return (
         <div ref={root}>
             {PARTS.map((part) => {
@@ -206,10 +241,12 @@ const ColourFields = ({background, text, labels}: ColourFieldsProps): ReactNode 
                             {/* No name: the form sends core's field alone. */}
                             <input type="color" className="local-dimensions-colour-input" aria-label={labels[`pick${part}`]}
                                 value={forPicker(colour)} onChange={(event) => write(field.input, event.target.value)} />
-                            <span className={shown === ''
-                                ? 'local-dimensions-colour-swatch local-dimensions-colour-swatch--empty'
-                                : 'local-dimensions-colour-swatch'}
-                            style={shown === '' ? undefined : {backgroundColor: shown}} />
+                            <span className="local-dimensions-colour-swatch">
+                                <span className={shown === ''
+                                    ? 'local-dimensions-colour-fill local-dimensions-colour-fill--none'
+                                    : 'local-dimensions-colour-fill'}
+                                style={shown === '' ? undefined : {backgroundColor: shown}} />
+                            </span>
                         </span>,
                         field.before,
                         `${part}-pick`
@@ -236,7 +273,7 @@ const ColourFields = ({background, text, labels}: ColourFieldsProps): ReactNode 
                 ];
             })}
             {both ? (
-                <ContrastPanel labels={labels} pairs={[pair]}
+                <ContrastPanel labels={labels} pairs={[pair]} refused={reasons[wrong]}
                     onApply={(part, colour) => {
                         const input = fields.current[part]?.input;
                         if (input) {

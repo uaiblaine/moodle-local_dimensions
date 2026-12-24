@@ -29,7 +29,9 @@ const words = {
     heading: 'Accessibility contrast', ratio: 'Contrast ratio', missing: 'Choose both colours to measure', min: 'min. {$a}',
     suggest: 'Suggestions to reach {$a}', applytext: 'Apply: change the text colour to {$a}',
     applybackground: 'Apply: change the background colour to {$a}', apply: 'Apply', decsep: ',', pass: 'Pass', fail: 'Fail',
-    aa: 'WCAG AA', aaa: 'WCAG AAA', invalid: 'Enter a colour',
+    aa: 'WCAG AA', aaa: 'WCAG AAA', invalid: 'Use a code', invalidbackground: 'The background is no colour',
+    invalidtext: 'The text is no colour', invalidboth: 'Neither is a colour', meanspass: 'Easy to read for most',
+    meansfail: 'Hard to read',
 };
 const labels = new Proxy(words, {get: (target, key) => target[key as keyof typeof words] ?? String(key)}) as unknown as
     ColourFieldsProps['labels'];
@@ -86,13 +88,31 @@ describe('what a field holds', () => {
         expect(readField(left, 'gree', false).refused).toBe(false);
         expect(readField(left, '#0f0', false)).toEqual({value: '#0f0', colour: '#0f0', refused: false});
     });
+
+    it('keeps the last colour while the field is emptied to type another, and none once it is left empty', () => {
+        const emptied = readField(before, '', false);
+        expect(emptied).toEqual({value: '', colour: '#1d7a46', refused: false});
+        expect(readField(emptied, '#c9', false)).toEqual({value: '#c9', colour: '#1d7a46', refused: false});
+        expect(readField(emptied, '', true)).toEqual({value: '', colour: '', refused: false});
+    });
+
+    it('stays refused while it is mended when it never held a colour, there being nothing else to say', () => {
+        const stored = readField({value: '', colour: '', refused: false}, 'green', true);
+        expect(readField(stored, 'gree', false).refused).toBe(true);
+        expect(readField(stored, '', false).refused).toBe(false);
+        // One that is being filled for the first time is only on its way.
+        expect(readField({value: '', colour: '', refused: false}, '#1', false).refused).toBe(false);
+    });
 });
 
 describe('the panel in a form', () => {
     it('measures the form\'s own two fields, and follows what is typed', () => {
         const {fg} = draw('#1d7a46', '#ffffff');
         expect(within(panel()).getByText('5,35:1')).toBeInTheDocument();
-        expect(panel()).toHaveTextContent('Contrast ratioPass');
+        expect(panel()).toHaveTextContent('Contrast ratioPassEasy to read for most');
+        // The ratio reads left to right in a page that does not, as the codes in the fields do.
+        expect(within(panel()).getByText('5,35:1')).toHaveAttribute('dir', 'ltr');
+        expect(fg).toHaveAttribute('dir', 'ltr');
         // AAA fails and AA passes: said, and not drawn as an alarm.
         const [aa, aaa] = within(panel()).getAllByRole('listitem');
         expect(aa).toHaveClass('local-dimensions-contrast--success');
@@ -101,6 +121,8 @@ describe('the panel in a form', () => {
         expect(within(panel()).queryByRole('button')).toBeNull();
         fireEvent.input(fg, {target: {value: '#1d7a46'}});
         expect(within(panel()).getByText('1,00:1')).toBeInTheDocument();
+        expect(panel()).toHaveTextContent('Hard to read');
+        expect(within(panel()).getAllByText(/^#[0-9a-f]{6} · /)[0]).toHaveAttribute('dir', 'ltr');
         within(panel()).getAllByRole('listitem').forEach((level) => expect(level).toHaveClass('local-dimensions-contrast--danger'));
     });
 
@@ -142,22 +164,63 @@ describe('the panel in a form', () => {
         expect(panel()).toHaveTextContent('Choose both colours to measure');
     });
 
-    it('says beside a field left with no colour that it holds none, and keeps the last ratio', () => {
-        const {bg} = draw('#1d7a46', '#ffffff');
-        fireEvent.input(bg, {target: {value: 'green'}});
-        expect(screen.queryByText('Enter a colour')).toBeNull();
-        fireEvent.change(bg);
+    /**
+     * Type in a field and leave it.
+     *
+     * @param {HTMLInputElement} input The field.
+     * @param {string} value What to type.
+     * @returns {void}
+     */
+    const leaveWith = (input: HTMLInputElement, value: string): void => {
+        fireEvent.input(input, {target: {value}});
         act(() => {
-            bg.dispatchEvent(new Event('change', {bubbles: true}));
+            input.dispatchEvent(new Event('change', {bubbles: true}));
         });
-        const said = screen.getByText('Enter a colour');
+    };
+
+    it('keeps the last ratio while a colour is typed, and once the field is left says which one is none', () => {
+        const {bg, fg} = draw('#1d7a46', '#ffffff');
+        fireEvent.input(bg, {target: {value: 'green'}});
+        expect(screen.queryByText('Use a code')).toBeNull();
+        expect(within(panel()).getByText('5,35:1')).toBeInTheDocument();
+        leaveWith(bg, 'green');
+        const said = screen.getByText('Use a code');
         // Core's own description of the field stays, and nothing here stops core from saving it.
         expect(bg.getAttribute('aria-describedby')).toBe(`own ${said.id}`);
         expect(bg).not.toHaveAttribute('aria-invalid');
-        expect(within(panel()).getByText('5,35:1')).toBeInTheDocument();
-        fireEvent.input(bg, {target: {value: '#000'}});
-        expect(screen.queryByText('Enter a colour')).toBeNull();
+        expect(bg).toHaveClass('form-control', 'local-dimensions-colour-refused');
+        expect(fg).not.toHaveClass('local-dimensions-colour-refused');
+        expect(panel()).toHaveTextContent('The background is no colour');
+        expect(panel()).not.toHaveTextContent(':1');
+        leaveWith(fg, 'white');
+        expect(panel()).toHaveTextContent('Neither is a colour');
+        leaveWith(bg, '#000');
+        expect(panel()).toHaveTextContent('The text is no colour');
         expect(bg.getAttribute('aria-describedby')).toBe('own');
+        expect(bg).not.toHaveClass('local-dimensions-colour-refused');
+        // On its way to a colour, the last pair is measured again.
+        fireEvent.input(fg, {target: {value: '#ff'}});
+        expect(within(panel()).getByText('21,00:1')).toBeInTheDocument();
+    });
+
+    it('offers no suggestion while a field holds no colour', () => {
+        const {bg} = draw('#c98a2b', '#ffffff');
+        expect(within(panel()).getAllByRole('button')).toHaveLength(2);
+        leaveWith(bg, 'green');
+        expect(within(panel()).queryAllByRole('button')).toHaveLength(0);
+    });
+
+    it('takes back only its own words from a field\'s description, which core writes in too', () => {
+        const {fg} = draw('#1d7a46', '#ffffff');
+        leaveWith(fg, 'white');
+        // Core's rule for a required field, as theme_boost/form-display-errors answers it.
+        fg.setAttribute('aria-describedby', `${fg.getAttribute('aria-describedby')} id_error_fg`);
+        fireEvent.click(screen.getByRole('button', {name: 'cleartext'}));
+        expect(fg.getAttribute('aria-describedby')).toBe('id_error_fg');
+        fg.removeAttribute('aria-describedby');
+        leaveWith(fg, 'white');
+        leaveWith(fg, '#fff');
+        expect(fg).not.toHaveAttribute('aria-describedby');
     });
 
     it('has a swatch and no panel for a form with one of the two', () => {
@@ -169,8 +232,10 @@ describe('the panel in a form', () => {
 
     it('leaves core\'s fields as it found them', () => {
         const {bg, unmount} = draw('green', '#ffffff');
-        expect(screen.getByText('Enter a colour')).toBeInTheDocument();
+        expect(screen.getByText('Use a code')).toBeInTheDocument();
         unmount();
+        expect(bg).not.toHaveAttribute('dir');
+        expect(bg.className).toBe('form-control');
         expect(bg.parentElement?.children).toHaveLength(2);
         expect(bg.getAttribute('aria-describedby')).toBe('own');
     });

@@ -296,13 +296,18 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
   left. `section` opens a form at a section or a field (`formdom.placeNamed`). The Structures menu, the classic list and
-  the Learning plans tab keep `core_form/modalform`.
+  the Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
+  row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
+- **What reloads the tab goes through `redraw.run()`** (`whenfree.ts`): an answer may come after its window was left, and
+  a reload would take the form, the name or the dialogue opened since. A new layer that holds input joins `layersRef`.
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the
   rules it was drawn with, since core resets both parents' rules on a move. A new field the server compares goes there.
+  A select's value core no longer offers arrives as no value at all: refuse it, on a create too, never read it as 0.
 - **The colour fields and their contrast panel are one React root** (`ColourFields.tsx`), placed by
   `local\colour_fields::lay_out()` and mounted by core's `react_autoinit` in any window: the per-file build serves it, not
-  the bundle. It never sets `aria-invalid` on core's field, which would stop dynamicform from saving. A `}}` in a
-  template's example closes its comment early and prints the rest.
+  the bundle. It never sets `aria-invalid` on core's field, which would stop dynamicform from saving, and takes only its
+  own id out of `aria-describedby`, which core writes in too. A field's description is an element of its own,
+  `<field>_static`, and moves with it. A `}}` in a template's example closes its comment early and prints the rest.
 - **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
   `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question goes through that module's `askDelete()` and
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not

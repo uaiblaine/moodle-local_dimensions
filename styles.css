@@ -260,35 +260,60 @@ body {
     display: none;
 }
 
-/* The two colour fields of a form and the panel that measures them (local\colour_fields, js/esm/src/hubv2/ColourFields.tsx
-   and ContrastPanel.tsx; Design System, contrast-panel.md). The panel stands beside the fields where both have room and
-   under them where they have not. In their column the labels stand above the fields: beside them, in half a window, a
-   label would break inside its words. The colours are the plugin's tokens alone, so they follow the host page's mode. */
+/* The two colour fields of a form, the panel that measures them and the narrow fields after them (local\colour_fields,
+   js/esm/src/hubv2/ColourFields.tsx and ContrastPanel.tsx; Design System, contrast-panel.md). In one column they stand in
+   that order, so the panel is next to the colours. Where two columns have room the panel stands beside both blocks: it
+   spans two rows, of which the second takes what it is taller by. The labels stand above the fields: beside them, in half
+   a window, a label would break inside its words. The colours are the plugin's tokens alone, so they follow the host
+   page's mode. */
 .local-dimensions-colour-layout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1rem 1.25rem;
-    margin-bottom: 1rem;
+    /* Two columns at the most, however wide the form is. */
+    --local-dimensions-colour-column: min(100%, max(19rem, 40%));
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--local-dimensions-colour-column), 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: 1.25rem;
 }
 
 .local-dimensions-colour-column,
 .local-dimensions-colour-panel {
-    flex: 1 1 19rem;
     min-width: 0;
 }
 
-.local-dimensions-colour-column .fitem > .col-form-label,
-.local-dimensions-colour-column .fitem > .felement {
-    flex: 0 0 100%;
-    max-width: 100%;
+.local-dimensions-colour-panel {
+    grid-row: span 2;
+    margin-bottom: 1rem;
 }
 
 /* As many classes as Boost has in the rule that sets the labels of a section in from its edge. */
+.local-dimensions-colour-layout .local-dimensions-colour-column .fitem.row > .col-form-label,
+.local-dimensions-colour-layout .local-dimensions-colour-column .fitem.row > .felement {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+}
+
 .local-dimensions-colour-layout .local-dimensions-colour-column .fitem.row > .col-form-label {
     margin-bottom: 0.25rem;
     padding-top: 0;
     padding-inline-start: calc(var(--bs-gutter-x, 0) * 0.5);
+}
+
+/* A field's description, which core draws as a field without a label: close under the field it is of. */
+.local-dimensions-colour-layout .local-dimensions-colour-column .fitem.row.femptylabel > .col-form-label {
+    margin-bottom: 0;
+}
+
+.local-dimensions-colour-column .fitem.femptylabel > .felement {
+    margin-top: -0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-colour-column .fitem.femptylabel > .felement p:last-child {
+    margin-bottom: 0;
 }
 
 .local-dimensions-colour-column .felement > .form-select {
@@ -308,6 +333,16 @@ body {
     min-width: 0;
 }
 
+/* Its code reads left to right in every language, and stands where the language begins. */
+.dir-rtl .local-dimensions-colour-before + .form-control {
+    text-align: end;
+}
+
+/* More than Boost has in the rule that gives a field with the focus its edge. */
+.local-dimensions-colour-before + .form-control.local-dimensions-colour-refused {
+    border-color: var(--bs-form-invalid-border-color, var(--local-dimensions-danger-ink));
+}
+
 .local-dimensions-colour-after {
     display: flex;
     align-self: stretch;
@@ -318,6 +353,12 @@ body {
     flex: 0 0 100%;
     color: var(--local-dimensions-danger-ink);
     font-size: 0.875rem;
+}
+
+/* Clear of the ring of the field above it. */
+.local-dimensions-colour-below > :not(:empty) {
+    display: block;
+    margin-top: 0.5rem;
 }
 
 .local-dimensions-colour-pick {
@@ -340,12 +381,21 @@ body {
     cursor: pointer;
 }
 
+/* A frame with the edge core gives its fields, so that it is seen around white and around no colour too, and the colour
+   set in from it. */
 .local-dimensions-colour-swatch {
     display: block;
     height: 100%;
-    border: 1px solid var(--local-dimensions-line);
+    padding: 0.1875rem;
+    border: 1px solid var(--bs-gray-500, var(--local-dimensions-ink-muted));
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-colour-fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--local-dimensions-radius-xs);
 }
 
 .local-dimensions-colour-input:focus-visible + .local-dimensions-colour-swatch {
@@ -353,12 +403,12 @@ body {
     outline-offset: 2px;
 }
 
-.local-dimensions-colour-swatch--empty {
+.local-dimensions-colour-fill--none {
     background-image:
-        linear-gradient(45deg, var(--local-dimensions-surface-inset) 25%, transparent 25%),
-        linear-gradient(-45deg, var(--local-dimensions-surface-inset) 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, var(--local-dimensions-surface-inset) 75%),
-        linear-gradient(-45deg, transparent 75%, var(--local-dimensions-surface-inset) 75%);
+        linear-gradient(45deg, var(--local-dimensions-line) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--local-dimensions-line) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--local-dimensions-line) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--local-dimensions-line) 75%);
     background-position:
         0 0,
         0 0.5rem,
@@ -394,6 +444,7 @@ body {
     visibility: hidden;
 }
 
+/* On the tinted surface, so that it stands out of the form it is in; a suggestion, on the form's own. */
 .local-dimensions-contrast {
     display: flex;
     flex-direction: column;
@@ -401,7 +452,7 @@ body {
     padding: 1rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
-    background-color: var(--local-dimensions-surface);
+    background-color: var(--local-dimensions-surface-alt);
     color: var(--local-dimensions-ink);
     font-size: 0.875rem;
 }
@@ -450,6 +501,11 @@ body {
     font-size: 0.75rem;
 }
 
+/* What the verdict means, on a line of its own under it. */
+.local-dimensions-contrast-means {
+    flex: 0 0 100%;
+}
+
 .local-dimensions-contrast-levels {
     display: flex;
     gap: 0.5rem;
@@ -496,14 +552,13 @@ body {
     padding: 0.5rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface);
 }
 
 .local-dimensions-contrast-swatch {
     flex: 0 0 auto;
     width: 1.75rem;
     height: 1.75rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: var(--local-dimensions-radius-sm);
 }
 
 .local-dimensions-contrast-change {
@@ -515,7 +570,9 @@ body {
     color: var(--local-dimensions-ink-muted);
 }
 
-/* The tones of the verdict, the standard's label and the two levels: ground, edge and ink of one family each. */
+/* The tones of the verdict, the standard's label and the two levels: ground, edge and ink of one family each. The
+   neutral one has the quiet ink and the plain line: its own are the brightest of all in the dark mode, and it marks what
+   is optional. */
 .local-dimensions-contrast--success {
     border-color: var(--local-dimensions-success-edge);
     background-color: var(--local-dimensions-success-tint);
@@ -535,9 +592,14 @@ body {
 }
 
 .local-dimensions-contrast--neutral {
-    border-color: var(--local-dimensions-neutral-edge);
+    border-color: var(--local-dimensions-line);
     background-color: var(--local-dimensions-neutral-tint);
-    color: var(--local-dimensions-neutral-ink);
+    color: var(--local-dimensions-ink-muted);
+}
+
+/* What the scale's button has beside it (framework_dynamic_form). */
+.local-dimensions-scale-summary {
+    margin-inline-start: 0.5rem;
 }
 
 /* Percentage display mode styles */
@@ -10297,6 +10359,9 @@ a.local-dimensions-central-links-badge-warn:focus {
    it holds, so its buttons stay where they are while the form is drawn and its editor loads. Only its body scrolls,
    and is the frame of what core places absolutely in it. */
 .local-dimensions-hubv2-window {
+    /* The room of a form's labels, and of what is drawn in their place while the form is on its way. */
+    --local-dimensions-hubv2-window-label: 12.5rem;
+
     align-self: stretch;
     max-width: 50rem;
     max-height: 56rem;
@@ -10309,6 +10374,75 @@ a.local-dimensions-central-links-badge-warn:focus {
     padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
+}
+
+/* Its title stands above the headings of the form's sections. */
+.local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title {
+    font-size: 1.25rem;
+}
+
+.local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: 0.25rem;
+}
+
+/* Core's form in the window. Everywhere else it is drawn as core draws it. */
+.local-dimensions-hubv2-window-body .ftoggler h3 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* One left edge: Boost sets the labels of a section in from it (more classes than its rule has). */
+.local-dimensions-hubv2-window-body .mform .fcontainer.collapseable .fitem.row > .col-form-label {
+    padding-inline-start: calc(var(--bs-gutter-x, 0) * 0.5);
+}
+
+/* Where Boost gives a form a narrow page's margin, the window has its own. */
+.local-dimensions-hubv2-window-body .mform {
+    padding-inline: 0;
+}
+
+/* A field on its own fills its column; the parts of a group, as a date's, keep their size. */
+.local-dimensions-hubv2-window-body .fitem.row > .felement > .form-control,
+.local-dimensions-hubv2-window-body .fitem.row > .felement > .form-select {
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .local-dimensions-hubv2-window-body .fitem.row > .felement > .form-control[name="idnumber"] {
+        max-width: 20rem;
+    }
+
+    .local-dimensions-hubv2-window-body .fitem.row > .col-form-label {
+        flex: 0 0 auto;
+        width: var(--local-dimensions-hubv2-window-label);
+    }
+
+    .local-dimensions-hubv2-window-body .fitem.row > .felement {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+
+    /* The scale and the button that configures it, on one line; what the button says of it is under it. */
+    .local-dimensions-hubv2-window-body .local-dimensions-scale-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 0.5rem;
+        align-items: start;
+    }
+
+    /* The button's empty label takes no room; core's class for its display cannot be undone. */
+    .local-dimensions-hubv2-window-body .local-dimensions-scale-row > .femptylabel > .col-form-label {
+        width: 0;
+        padding: 0;
+    }
+
+    .local-dimensions-hubv2-window-body .local-dimensions-scale-summary {
+        display: block;
+        margin-inline-start: 0;
+    }
 }
 
 /* The page behind it, held still; the room its scroll bar took is kept, so that nothing moves. */
@@ -10346,18 +10480,55 @@ body.local-dimensions-hubv2-held {
     font-size: 0.875rem;
 }
 
+/* While the form is on its way: its rows, a label and a field each, where the form then draws them. */
 .local-dimensions-hubv2-window-sk {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 1rem;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-window-skrow {
+    display: flex;
+}
+
+.local-dimensions-hubv2-window-sklabel {
+    flex: 0 0 var(--local-dimensions-hubv2-window-label);
+    padding-top: 0.75rem;
 }
 
 .local-dimensions-hubv2-window-skfield {
-    height: 2.25rem;
+    flex: 1 1 auto;
+    height: 2.375rem;
     border-radius: var(--local-dimensions-radius-md);
 }
 
+.local-dimensions-hubv2-window-skfield--tall {
+    height: 7rem;
+}
+
 @media (max-width: 767.98px) {
+    .local-dimensions-hubv2-window-skrow {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-window-sklabel {
+        flex: none;
+        padding-top: 0;
+    }
+
+    .local-dimensions-hubv2-window-skfield {
+        flex: none;
+    }
+
+    /* On a line of their own, or the buttons would stand one under the other. */
+    .local-dimensions-hubv2-dialog-foot .local-dimensions-hubv2-window-link,
+    .local-dimensions-hubv2-dialog-foot .local-dimensions-hubv2-window-status {
+        flex: 1 0 100%;
+        text-align: start;
+    }
+
     .local-dimensions-hubv2-scrim.moodle-has-zindex {
         padding: 0.5rem;
     }

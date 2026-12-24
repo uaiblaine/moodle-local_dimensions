@@ -86,11 +86,12 @@ final class competency_form_parent_test extends \advanced_testcase {
     /**
      * A competency as it is stored now.
      *
-     * @param string $idnumber The competency.
+     * @param string $value What it goes by.
+     * @param string $field The field that holds it.
      * @return competency
      */
-    private function stored(string $idnumber): competency {
-        return competency::get_record(['idnumber' => $idnumber], MUST_EXIST);
+    private function stored(string $value, string $field = 'idnumber'): competency {
+        return competency::get_record([$field => $value], MUST_EXIST);
     }
 
     /**
@@ -224,32 +225,78 @@ final class competency_form_parent_test extends \advanced_testcase {
     }
 
     /**
-     * A parent the form no longer offers, one deleted while it was open or of another framework, is no choice of the top
-     * level: the competency stays where it is, and nothing of the other framework is named. The control chooses the top.
+     * A competency of another framework, with a rule, which no form of this one may name or touch.
      *
-     * @return void
+     * @return competency
      */
-    public function test_a_parent_not_offered_moves_nothing(): void {
-        $this->tree();
+    private function elsewhere(): competency {
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
-        $foreign = $ccg->create_competency([
+        return $ccg->create_competency([
             'competencyframeworkid' => (int) $ccg->create_framework()->get('id'),
             'shortname' => 'Elsewhere',
             'ruletype' => self::RULE,
             'ruleoutcome' => competency::OUTCOME_COMPLETE,
         ]);
-        $deleted = $this->draw('X', 'A');
+    }
+
+    /**
+     * A parent the form no longer offers, one deleted while it was open or of another framework, is no choice of the top
+     * level: the save is refused on the field, in the same words for both, the competency stays where it is, and the
+     * form drawn again shows it there. The control chooses the top.
+     *
+     * @return void
+     */
+    public function test_a_parent_not_offered_moves_nothing(): void {
+        $this->tree();
+        $foreign = $this->elsewhere();
+        $form = $this->draw('X', 'A');
         $gone = $this->id('C');
         api::delete_competency($gone);
         foreach ([$gone, (int) $foreign->get('id')] as $parentid) {
-            $answer = $this->call($this->post($deleted, ['parentid' => $parentid]));
-            $this->assertStringNotContainsString('Elsewhere', json_encode($answer, JSON_THROW_ON_ERROR));
+            $answer = $this->call($this->post($form, ['parentid' => $parentid, 'shortname' => 'Typed']));
+            $this->assertFalse($answer['submitted']);
+            $this->assertStringContainsString(get_string('competency_parent_gone', 'local_dimensions'), $answer['html']);
+            $this->assertStringNotContainsString('Elsewhere', $answer['html']);
+            $this->assertStringNotContainsString('value="' . $parentid . '"', $answer['html']);
+            $this->assertSame('X', $this->stored('X')->get('shortname'));
             $this->assertSame($this->id('A'), (int) $this->stored('X')->get('parentid'));
+            // Drawn where it stands and with what was typed: sent as it is, it moves nothing.
+            $again = $this->post($answer['html'], []);
+            $this->assertSame([(string) $this->id('A'), 'Typed'], [$again['parentid'], $again['shortname']]);
         }
+        $this->assertTrue($this->call($again)['submitted']);
+        $this->assertSame($this->id('A'), (int) $this->stored('Typed', 'shortname')->get('parentid'));
         $this->assertSame(self::RULE, competency::get_record(['id' => $foreign->get('id')])->get('ruletype'));
 
         $this->assertTrue($this->call($this->post($this->draw('X', 'A'), ['parentid' => 0]))['submitted']);
         $this->assertSame(0, (int) $this->stored('X')->get('parentid'));
+    }
+
+    /**
+     * A new competency whose parent was deleted while its form was open, or is of another framework, is not created at
+     * the top level: it is refused on the field, and nothing is stored. The control chooses the top.
+     *
+     * @return void
+     */
+    public function test_a_new_competency_under_a_parent_that_is_gone_is_refused(): void {
+        $this->tree();
+        $foreign = $this->elsewhere();
+        $new = ['shortname' => 'New', 'idnumber' => 'NEW'];
+        $form = $this->draw('', 'C');
+        $gone = $this->id('C');
+        api::delete_competency($gone);
+        foreach ([$gone, (int) $foreign->get('id')] as $parentid) {
+            $post = $this->post($form, $new + ['parentid' => $parentid]);
+            $this->assertSame((string) $parentid, (string) $post['parentid']);
+            $answer = $this->call($post);
+            $this->assertFalse($answer['submitted']);
+            $this->assertStringContainsString(get_string('competency_parent_gone', 'local_dimensions'), $answer['html']);
+            $this->assertStringNotContainsString('Elsewhere', $answer['html']);
+            $this->assertFalse(competency::record_exists_select('idnumber = :idnumber', ['idnumber' => 'NEW']));
+        }
+
+        $this->assertTrue($this->call($this->post($answer['html'], ['parentid' => 0]))['submitted']);
+        $this->assertSame(0, (int) $this->stored('NEW')->get('parentid'));
     }
 
     /**

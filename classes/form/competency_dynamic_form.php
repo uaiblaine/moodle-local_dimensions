@@ -228,6 +228,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         // to every auto-generated id. tool_lp/scaleconfig binds to these exact selectors, so the
         // select and button must carry explicit ids or the dialogue trigger never binds.
         $scales = [null => get_string('inheritfromframework', 'tool_lp')] + \get_scales_menu();
+        // The select and its button: one line in the workspace's window.
+        $mform->addElement('html', '<div class="local-dimensions-scale-row">');
         $mform->addElement('select', 'scaleid', get_string('scale', 'tool_lp'), $scales, ['id' => 'id_scaleid_central']);
         $mform->setType('scaleid', PARAM_INT);
         $mform->addHelpButton('scaleid', 'scale', 'tool_lp');
@@ -238,8 +240,10 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'button',
             'scaleconfigbutton',
             get_string('configurescale', 'tool_lp'),
-            ['id' => 'id_scaleconfigbutton_central']
+            ['id' => 'id_scaleconfigbutton_central'],
+            ['customclassoverride' => 'btn-outline-secondary ms-0']
         );
+        $mform->addElement('html', '</div>');
 
         // Plugin custom fields (the core category headers label them; no extra plugin heading).
         // The hint names the framework's context for the create path, where no instance exists yet.
@@ -351,7 +355,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
      *
      * The parent moves only when the person chose another than the one drawn: a form left open over another manager's
      * move would otherwise undo it, and core resets the rule of both parents each time. A choice made over such a move,
-     * or one that erases a rule set since, is refused once, and the form drawn again with what is true now.
+     * or one that erases a rule set since, is refused once, and the form drawn again with what is true now. So is a parent
+     * the form no longer offers, whose id is never named: it may be one the person cannot see.
      *
      * Not atomic: what another manager does between the check and the save is not seen, as in core's own form.
      *
@@ -362,12 +367,15 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         $chosen = (int) ($data['parentid'] ?? 0);
         $frameworkid = $this->get_frameworkid();
         $competency = $this->get_competencyid() ? competency::get_record(['id' => $this->get_competencyid()]) : false;
+        $stored = $competency ? (int) $competency->get('parentid') : 0;
+        // The select drops a value it no longer offers, as a parent deleted meanwhile: that is no choice of the top level.
+        if (!isset($data['parentid'])) {
+            return ['parentid' => $stored, 'error' => get_string('competency_parent_gone', 'local_dimensions')];
+        }
         if ($competency) {
-            $stored = (int) $competency->get('parentid');
             // A caller that posts no drawn parent chose against the stored one.
             $drawn = (int) ($data['drawnparentid'] ?? $stored);
-            // The select drops a value it no longer offers, as a parent deleted meanwhile: that is no choice of the top level.
-            if (!isset($data['parentid']) || $chosen === $drawn || $chosen === $stored) {
+            if ($chosen === $drawn || $chosen === $stored) {
                 return ['parentid' => $stored, 'error' => ''];
             }
             if ($drawn !== $stored) {
@@ -380,7 +388,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         }
         // The parents whose rule core is about to reset: the new one and, on a move, the old one.
         $known = array_map('intval', explode(',', (string) ($data['drawnrules'] ?? '')));
-        foreach (array_filter([$chosen, $competency ? $stored : 0]) as $id) {
+        foreach (array_filter([$chosen, $stored]) as $id) {
             $parent = isset($data['drawnrules']) && !in_array($id, $known, true)
                 ? competency::get_record(['id' => $id, 'competencyframeworkid' => $frameworkid]) : false;
             if ($parent && $parent->get('ruletype')) {
@@ -465,6 +473,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             // The form drawn again shows the parent and the rules as they are now: saved as it is, it is what the person chose.
             $stored = competency::get_record(['id' => $this->get_competencyid()]);
             $this->_form->setConstants([
+                // One that is gone cannot be shown: the select shows where the competency is.
+                'parentid' => $change['parentid'],
                 'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
                 'drawnrules' => implode(',', array_keys($this->ruledparents)),
             ]);
