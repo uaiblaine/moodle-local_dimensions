@@ -235,12 +235,13 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         competency_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         competency_handler::create()->instance_form_definition($mform, $this->get_competencyid());
 
-        // Cascade explainer, naming the two cascading selects and placed right above them.
+        // Cascade explainer, a line with its help right above the cascading selects.
+        $inherit = get_string('enrollmentfilter_inherit', 'local_dimensions');
         $cascadehelp = $mform->createElement(
             'static',
             'local_dimensions_cascadehelp',
-            '',
-            get_string('cascade_help_competency', 'local_dimensions')
+            get_string('cascade_competency', 'local_dimensions'),
+            get_string('cascade_competency_note', 'local_dimensions', $inherit)
         );
         $cascadetarget = 'customfield_' . constants::CFIELD_ENROLLMENTFILTER;
         if ($mform->elementExists($cascadetarget)) {
@@ -248,6 +249,15 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         } else {
             $mform->addElement($cascadehelp);
         }
+        $mform->addHelpButton('local_dimensions_cascadehelp', 'cascade_competency', 'local_dimensions', '', false, (object) [
+            'inherit' => $inherit,
+            'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
+            'all' => get_string('enrollmentfilter_all', 'local_dimensions'),
+            'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
+            'showdate' => get_string('showlockeddate', 'local_dimensions'),
+            'displaymode' => get_string('displaymode', 'local_dimensions'),
+            'plan' => get_string('displaymode_plan', 'local_dimensions'),
+        ]);
     }
 
     /**

@@ -58,8 +58,37 @@ $string['cardicon_sourcecore'] = 'Core';
 $string['cardicon_sourcefablank'] = 'FA';
 $string['cardicon_sourcefabrand'] = 'FA Brand';
 $string['cardicon_sourcefasolid'] = 'FA Solid';
-$string['cascade_help'] = 'Os campos “{$a->enrol}”, “{$a->redirect}”, “{$a->lockedcard}” e “{$a->showdate}” abaixo sobrepõem o padrão global para este plano — cada competência pode sobrepô-los de novo, e vence o valor mais específico (competência, depois plano, depois global). O campo “{$a->redirect}” só se aplica — e só é exibido — quando o “{$a->displaymode}” é “{$a->tracker}”; no outro modo, “{$a->lockedcard}” e “{$a->showdate}” usam o valor deste plano para todas as competências.';
-$string['cascade_help_competency'] = 'Os campos de aparência abaixo sobrepõem o plano e o padrão global para esta competência. Deixe um campo em “herdar” para usar o valor do plano, ou o global quando o plano também herdar.';
+$string['cascade'] = 'De onde vêm estes valores';
+$string['cascade_competency'] = 'De onde vêm estes valores';
+$string['cascade_competency_help'] = 'As configurações desta seção que oferecem "{$a->inherit}" têm um valor para o site, que o modelo do plano pode substituir e esta competência pode substituir de novo.
+
+* **{$a->inherit}**: esta competência usa o valor do modelo do plano, ou o do site quando o modelo não tem um valor próprio.
+* **Qualquer outra opção**: esta competência a usa, não importa o que digam o modelo do plano e o site.
+
+**Quando usar cada uma**
+
+* A competência deve se comportar como as outras do plano: deixe "{$a->inherit}".
+* Uma competência é exceção, como a de um curso único que o aluno deve abrir direto: escolha aqui.
+
+**Exemplo**: o modelo mostra apenas os cursos com inscrição. Com "{$a->enrol}" definido aqui como "{$a->all}", esta competência mostra todos os cursos vinculados a ela, e as outras competências do plano não mudam.
+
+Quando o "{$a->displaymode}" de um plano é "{$a->plan}", "{$a->lockedcard}" e "{$a->showdate}" usam o valor do modelo, e o que você escolher aqui não tem efeito.';
+$string['cascade_competency_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o plano e depois o site, a não ser que você escolha outra opção aqui.';
+$string['cascade_help'] = 'As configurações desta seção que oferecem "{$a->inherit}" têm um valor para o site, que este modelo pode substituir e cada competência pode substituir de novo.
+
+* **{$a->inherit}**: os planos deste modelo usam o valor do site.
+* **Qualquer outra opção**: os planos deste modelo a usam, exceto em uma competência que tenha um valor próprio.
+
+**Quando usar cada uma**
+
+* Os planos devem se comportar como todos os outros do site: deixe "{$a->inherit}".
+* Este programa é diferente, como um em que os cursos abrem mais tarde e os cartões devem dizer quando: escolha aqui.
+* Só uma competência é diferente: não mude aqui e escolha na competência.
+
+**Exemplo**: o site mostra todos os cursos vinculados. Com "{$a->enrol}" definido aqui como "{$a->enrolled}", os alunos com um plano deste modelo veem apenas os cursos em que estão inscritos.
+
+"{$a->redirect}" só é exibido e usado quando o "{$a->displaymode}" é "{$a->tracker}". No outro modo, "{$a->lockedcard}" e "{$a->showdate}" usam o valor escolhido aqui para todas as competências.';
+$string['cascade_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o site, a não ser que você escolha outra opção aqui.';
 $string['central'] = 'Central de Competências';
 $string['central_addcompetency'] = 'Adicionar competência';
 $string['central_bar_showhiddencategories'] = 'Mostrar categorias ocultas';
@@ -274,6 +303,7 @@ $string['central_plans_filterbycompetencies'] = 'Filtrar por competências';
 $string['central_plans_import'] = 'Importar modelos';
 $string['central_plans_import_applied'] = '{$a->written} gravadas, {$a->skipped} não aplicadas, {$a->failed} com falha.';
 $string['central_plans_import_apply'] = 'Aplicar as linhas selecionadas';
+$string['central_plans_import_busy'] = 'Outra importação de modelos está em andamento. Nada foi gravado: aguarde um instante e aplique as linhas de novo.';
 $string['central_plans_import_confidence_competencyshortname'] = 'Correspondência pelo nome da competência';
 $string['central_plans_import_confidence_exact'] = 'Correspondência pelo número de identificação';
 $string['central_plans_import_confidence_frameworkshortname'] = 'Correspondência pelo nome da estrutura';
@@ -351,6 +381,7 @@ $string['central_plans_import_remedy_partial'] = 'Importar somente as competênc
 $string['central_plans_import_remedy_shiftduedate'] = 'Adiar a data de entrega em anos inteiros até que ela seja futura';
 $string['central_plans_import_remedy_truncate'] = 'Encurtar o nome para 100 caracteres';
 $string['central_plans_import_row_blast'] = 'Afeta {$a->openplans} planos abertos e {$a->frozenplans} planos concluídos · {$a->cohorts} coortes · {$a->linksadded} competências adicionadas, {$a->linkskept} mantidas';
+$string['central_plans_import_row_ifupdated'] = 'Se você atualizar o modelo que já existe:';
 $string['central_plans_import_row_links'] = 'Competências';
 $string['central_plans_import_row_number'] = 'Linha {$a}';
 $string['central_plans_import_row_remap'] = '{$a->column}: "{$a->value}" não tem opção correspondente neste site';
@@ -361,7 +392,19 @@ $string['central_plans_import_title'] = 'Importar modelos de plano de aprendizag
 $string['central_plans_import_truncated'] = '{$a->shown} de {$a->total} linhas exibidas.';
 $string['central_plans_import_unknownformat'] = 'Este arquivo não é de modelos de plano de aprendizagem. Ele precisa de uma coluna "rowtype" ou das cinco colunas de uma exportação do Learning Plan Template Manager.';
 $string['central_plans_import_updateexisting'] = 'Atualizar modelos que já existem aqui';
-$string['central_plans_import_updateexisting_help'] = 'Quando um modelo deste site corresponde a uma linha — pelo número de identificação ou, na falta dele, pelo nome neste contexto —, atualize-o no lugar em vez de deixá-lo como está. Com a opção desligada, as linhas correspondentes continuam listadas com suas diferenças e podem ser aplicadas uma a uma. Nada é removido: as competências que já estão em um modelo e não aparecem no arquivo são mantidas.';
+$string['central_plans_import_updateexisting_help'] = 'O que acontece quando um modelo deste contexto corresponde a uma linha do arquivo: pelo número de identificação, ou pelo nome quando a linha não traz esse número.
+
+* **Marcada**: a linha vem selecionada na prévia, e aplicá-la atualiza o modelo no lugar. As competências que o arquivo não menciona continuam no modelo.
+* **Desmarcada**: a linha é listada com suas diferenças e não vem selecionada. Você ainda pode marcá-la na prévia.
+
+**Quando usar cada uma**
+
+* Você exportou os modelos, editou o arquivo e quer trazer as mudanças de volta: marque.
+* Você está trazendo modelos novos e não quer mexer nos que já existem: deixe desmarcada.
+
+**Exemplo**: com a opção marcada, uma linha "TPL-IND" com um novo nome renomeia o modelo "TPL-IND" e os planos abertos dele.
+
+Nada é gravado antes de você aplicar a prévia.';
 $string['central_plans_import_verdict_blocked'] = 'Bloqueado';
 $string['central_plans_import_verdict_conflict'] = 'Conflito';
 $string['central_plans_import_verdict_create'] = 'Criar';
@@ -504,9 +547,20 @@ $string['course_load_retry'] = 'Tentar novamente';
 $string['course_loading'] = 'Carregando…';
 $string['custombgcolor'] = 'Cor de fundo';
 $string['custombgimage'] = 'Imagem de Fundo';
-$string['custombgimage_help'] = 'Envie uma imagem para ser exibida como fundo do cabeçalho hero. Formatos recomendados: JPG ou PNG. A imagem será redimensionada para caber na área do cabeçalho.';
+$string['custombgimage_help'] = 'A imagem atrás do título no topo da página: o panorama do plano, para um modelo, ou a trilha da competência, para uma competência.
+
+* Uma imagem de até 10 MB: JPG, PNG ou outro formato da web.
+* Ela preenche o cabeçalho, então as bordas são cortadas em algumas telas.
+* Sem imagem, o cabeçalho usa a cor de fundo.
+
+**Exemplo**: uma foto horizontal de 1600 pixels de largura, sem nada importante perto das bordas.';
 $string['customcard'] = 'Imagem do Cartão';
-$string['customcard_help'] = 'Envie uma imagem para ser exibida no cartão. Formatos recomendados: JPG ou PNG.';
+$string['customcard_help'] = 'A imagem do cartão do plano ou da competência, onde os cartões são listados, como no bloco Dimensões.
+
+* Uma imagem de até 10 MB: JPG, PNG ou outro formato da web.
+* Ela preenche a área dela no cartão, então as bordas podem ser cortadas.
+
+**Exemplo**: uma foto horizontal de 800 pixels de largura, com o assunto no meio.';
 $string['customfields'] = 'Campos personalizados de competência';
 $string['customscss'] = 'SCSS Personalizado';
 $string['customscss_invalid'] = 'Sintaxe SCSS inválida: {$a}';
@@ -563,7 +617,8 @@ $string['entityname_user_evidence'] = 'Evidência de aprendizagem prévia';
 $string['entityname_usercohort'] = 'Coorte do dono do plano';
 $string['entityname_usercohort_rated'] = 'Coorte do usuário avaliado';
 $string['entityname_usercompetency_course'] = 'Avaliação da competência no curso';
-$string['error_loading_summary'] = 'Erro ao carregar sumário da competência.';
+$string['error_loading_rules'] = 'Não foi possível carregar a regra.';
+$string['error_loading_summary'] = 'Não foi possível carregar a competência.';
 $string['errornetwork'] = 'Conexão perdida. Verifique sua internet e tente novamente.';
 $string['eventcohortroleadded'] = 'Regra de papel por coorte adicionada';
 $string['eventcohortroleremoved'] = 'Regra de papel por coorte removida';
@@ -613,7 +668,7 @@ $string['evidenceaction_log'] = 'Registro';
 $string['evidenceaction_override'] = 'Substituir a avaliação';
 $string['fav_ghost'] = 'Mais {$a} para explorar';
 $string['fav_ghost_note'] = 'Ainda não favoritadas - ative para ver o resto do plano';
-$string['fav_star'] = 'Favoritar';
+$string['fav_star'] = 'Favorito: {$a}';
 $string['fieldcategory_feel'] = 'Aparência';
 $string['fieldcategory_look'] = 'Visual';
 $string['filter_all'] = 'Todas';

@@ -172,7 +172,7 @@ final class string_helper_sinks_test extends \advanced_testcase {
     }
 
     /**
-     * The plan overview's ghost card counts the rest of the plan in its lang string, escaped once.
+     * The plan overview's ghost card counts the rest of the plan, and each star names its competency, escaped once.
      *
      * The value is an integer the renderable counts, so it carries no markup; the test pins that the title is the
      * string accordion.js writes over it when stars change.
@@ -186,7 +186,8 @@ final class string_helper_sinks_test extends \advanced_testcase {
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $ccg->create_framework();
         $template = $ccg->create_template();
-        foreach (['Alpha', 'Bravo', 'Charlie'] as $shortname) {
+        $names = ['Alpha', 'Bravo', 'R&D "core" < all'];
+        foreach ($names as $shortname) {
             $competency = $ccg->create_competency([
                 'competencyframeworkid' => $framework->get('id'),
                 'shortname' => $shortname,
@@ -211,6 +212,8 @@ final class string_helper_sinks_test extends \advanced_testcase {
             s(get_string('fav_ghost', 'local_dimensions', 3)),
             $this->capture('~<span class="local-dimensions-ghost-title" data-ghost-count>([^<]*)</span>~', $html)
         );
+        preg_match_all('~data-fav-star\s[^>]*?aria-label="([^"]*)"~', $html, $stars);
+        $this->assertSame(array_map(fn(string $name): string => s("Favourite: {$name}"), $names), $stars[1]);
     }
 
     /**

@@ -1,1 +1,1 @@
-s/args: \{courseids: \[courseid\], planid: planid, competencyid: competencyid\}/args: {courseids: [courseid]}/;
+s/args: \{courseids: ids, planid: planid, competencyid: competencyid\}/args: {courseids: ids}/;
