@@ -15,6 +15,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/FormWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Hub": {
     "eject": "risky",
     "wrap": "risky"
@@ -48,6 +52,10 @@
     "wrap": "risky"
   },
   "hubv2/Toolbar": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Window": {
     "eject": "risky",
     "wrap": "risky"
   }

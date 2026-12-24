@@ -17,9 +17,10 @@
 /**
  * Modal (dynamic) form to create or edit a competency — for the Competency hub.
  *
- * Runs inside a modal (core_form/modalform) with no page reload; the plugin's
+ * Runs with no page reload, inside the workspace's window (js/esm/src/hubv2/FormWindow.tsx) or, in the
+ * classic list and the Learning plans tab, inside core's dialogue (core_form/modalform); the plugin's
  * competency custom fields are rendered and saved by competency_handler. Rule
- * configuration is handled separately by the Structure tab's rule_config modal.
+ * configuration is handled separately by the hub's rule_config modal.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -412,7 +413,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'idnumber' => $data['idnumber'],
         ]);
         if ($existing && (int) $existing->get('id') !== (int) ($data['id'] ?? 0)) {
-            $errors['idnumber'] = get_string('idnumberexists');
+            $errors['idnumber'] = get_string('idnumbertaken', 'error');
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

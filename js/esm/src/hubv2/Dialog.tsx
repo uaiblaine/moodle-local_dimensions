@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The workspace's modal dialogue: the command palette's and "Move to"'s frame.
+ * The workspace's modal dialogue: the frame of the command palette, of "Move to" and of the windows (Window.tsx).
  *
  * Labelled by its title, modal, the focus kept inside (Tab and Shift+Tab wrap), Escape or a press on
  * the veil around it closes it, and the focus goes back to the element that had it when the dialogue
@@ -24,6 +24,12 @@
  *
  * Drawn on the page's body, over everything, as core's dialogues are; React still delivers its events
  * through the workspace.
+ *
+ * One that holds a form of core's (holds 'form') has more over it than itself: the text editor's windows, the file
+ * picker, the calendar and the help are drawn on the page's body too, and take the focus. So the focus is not pulled
+ * back from outside the dialogue: the page behind it is made inert instead, which leaves it nowhere wrong to go. The
+ * veil carries the class by which core's dialogues find what they must stand above, and a press on it closes nothing,
+ * as in core's dialogues with a form.
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -35,7 +41,8 @@ import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
 /** What can take the focus inside the dialogue, in the page's order. */
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"], a[href]';
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), '
+    + '[tabindex="0"], a[href]';
 
 /** The dialogue's props. */
 export type DialogProps = {
@@ -47,9 +54,26 @@ export type DialogProps = {
     initialFocus: RefObject<HTMLElement | null>,
     // Where the focus goes on close: the element that had it at the opening, or straight to onLostFocus.
     returnTo: 'opener' | 'item',
+    // A form of core's, or controls of the workspace's own when left out.
+    holds?: 'controls' | 'form',
     onClose: () => void,
     onLostFocus: () => void,
     children: ReactNode,
+};
+
+/**
+ * The child of the page's body an element is in: the whole page around the workspace, without the layers core and the
+ * workspace draw beside it.
+ *
+ * @param {HTMLElement|null} element The element.
+ * @returns {HTMLElement|null} The child, null for none.
+ */
+const pageOf = (element: HTMLElement | null): HTMLElement | null => {
+    let page = element;
+    while (page && page.parentElement !== document.body) {
+        page = page.parentElement;
+    }
+    return page;
 };
 
 /**
@@ -58,8 +82,10 @@ export type DialogProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The dialogue, in a portal.
  */
-const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostFocus, children}: DialogProps): ReactNode => {
+const Dialog = (props: DialogProps): ReactNode => {
+    const {labelledby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, children} = props;
     const box = useRef<HTMLDivElement>(null);
+    const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
     latest.current = {onLostFocus, returnTo};
 
@@ -67,23 +93,35 @@ const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostF
     useEffect(() => {
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         initialFocus.current?.focus();
+        const page = holds === 'form' ? pageOf(place.current) : null;
+        const inert = page !== null && !page.hasAttribute('inert');
+        if (inert) {
+            page.setAttribute('inert', '');
+        }
         return () => {
+            // Before the focus goes back: nothing in an inert page takes it.
+            if (inert) {
+                page.removeAttribute('inert');
+            }
             if (latest.current.returnTo === 'opener' && opener && opener !== document.body && opener.isConnected) {
                 opener.focus({preventScroll: true});
             } else {
                 latest.current.onLostFocus();
             }
         };
-    }, [initialFocus]);
+    }, [initialFocus, holds]);
 
     /**
-     * Escape closes; Tab and Shift+Tab wrap inside the dialogue.
+     * Escape closes, unless a control inside has used it; Tab and Shift+Tab wrap inside the dialogue.
      *
      * @param {object} event The key event.
      * @returns {void}
      */
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         if (event.key === 'Escape') {
+            if (event.defaultPrevented) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             onClose();
@@ -109,26 +147,29 @@ const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostF
     };
 
     /**
-     * A press on the veil itself, not on the dialogue, closes it.
+     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form.
      *
      * @param {object} event The press.
      * @returns {void}
      */
     const onVeil = (event: MouseEvent<HTMLDivElement>): void => {
-        if (event.target === event.currentTarget) {
+        if (holds !== 'form' && event.target === event.currentTarget) {
             onClose();
         }
     };
 
-    return createPortal(
-        <div className="local-dimensions-hubv2-scrim" onMouseDown={onVeil}>
+    const layer = createPortal(
+        <div className={`local-dimensions-hubv2-scrim${holds === 'form' ? ' moodle-has-zindex' : ''}`} onMouseDown={onVeil}>
             <div ref={box} className={className} role="dialog" aria-modal="true" aria-labelledby={labelledby}
+                // The name core's own dialogues go by, for what looks for one by its title.
+                data-region={holds === 'form' ? 'modal' : undefined}
                 onKeyDown={onKeyDown}>
                 {children}
             </div>
         </div>,
         document.body
     );
+    return holds === 'form' ? <><span ref={place} hidden />{layer}</> : layer;
 };
 
 export default Dialog;

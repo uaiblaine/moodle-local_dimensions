@@ -1,0 +1,380 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+
+/**
+ * Tests for the window around a form of core's: what closing asks, where the focus goes, one save at a time.
+ *
+ * Core's form is stood in for by one that draws, dispatches and answers in the order core_form/dynamicform does; the
+ * scenarios of tests/behat/hub_form_window.feature run the real one.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import FormWindow from '../../src/hubv2/FormWindow';
+import {load, notifyError} from '../../src/hubv2/amd';
+import type {Labels} from '../../src/hubv2/strings';
+
+jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn(() => Promise.resolve())}));
+
+const EVENTS = {
+    FORM_SUBMITTED: 'formsubmitted',
+    CLIENT_VALIDATION_ERROR: 'clientvalidationerror',
+    SERVER_VALIDATION_ERROR: 'validationerror',
+    ERROR: 'error',
+    NOSUBMIT_BUTTON_PRESSED: 'nosubmitbutton',
+    SUBMIT_BUTTON_PRESSED: 'submitbutton',
+};
+
+const labels: Labels = new Proxy({} as Labels, {get: (target, key) => String(key)});
+
+/** The form's content as the server draws it. */
+const FORM = '<div class="fitem"><input name="shortname" id="shortname" value="Old"></div><input type="submit" data-no-submit="1" '
+    + 'name="more" value="More">';
+
+/** The same, refused. */
+const REFUSED = '<div class="fitem has-danger"><input name="shortname" id="shortname" value="New"></div>';
+
+/** Core_form/dynamicform, as far as the window sees it: the order of its events and of its drawing is core's. */
+class FakeForm {
+    static last: FakeForm;
+    static failing = false;
+    events = EVENTS;
+    sent = 0;
+    forgotten = 0;
+    enabled = 0;
+    constructor(readonly container: HTMLElement, readonly formClass: string) {
+        FakeForm.last = this;
+        container.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (this.trigger(EVENTS.SUBMIT_BUTTON_PRESSED)) {
+                this.sent++;
+            }
+        });
+        container.addEventListener('click', (event) => {
+            const button = event.target as HTMLElement;
+            if (button.dataset.noSubmit) {
+                event.preventDefault();
+                this.trigger(EVENTS.NOSUBMIT_BUTTON_PRESSED, button);
+            }
+        });
+    }
+    trigger(name: string, detail: unknown = null): boolean {
+        return this.container.dispatchEvent(new CustomEvent(name, {detail, cancelable: true}));
+    }
+    draw(html: string): void {
+        this.container.innerHTML = `<form>${html}</form>`;
+    }
+    load(): Promise<unknown> {
+        return FakeForm.failing ? Promise.reject(new Error('refused')) : Promise.resolve().then(() => this.updateForm());
+    }
+    updateForm(): void {
+        this.draw(FORM);
+    }
+    refuse(): void {
+        this.draw(REFUSED);
+        this.trigger(EVENTS.SERVER_VALIDATION_ERROR);
+    }
+    enableButtons(): void {
+        this.enabled++;
+    }
+    notifyResetFormChanges(): void {
+        this.forgotten++;
+    }
+}
+
+/** Core_form/changechecker, on the attribute core keeps its answer in. */
+const checker = {
+    watchForm: jest.fn(),
+    markFormAsDirty: (form: HTMLElement): void => {
+        form.dataset.formDirty = 'true';
+    },
+    resetFormDirtyState: (form: HTMLElement): void => {
+        form.dataset.formDirty = 'false';
+        form.dataset.formSubmitted = 'false';
+    },
+};
+
+const askSave = jest.fn();
+const onSaved = jest.fn();
+const onClose = jest.fn();
+const onLostFocus = jest.fn();
+
+/**
+ * Open the window from a button of the page, and wait for its form.
+ *
+ * @returns {Promise} Resolves with what closes it as its owner would.
+ */
+const open = async(): Promise<{close: () => void}> => {
+    const page = document.createElement('div');
+    page.id = 'page-wrapper';
+    page.innerHTML = '<button id="opener">Row</button><div id="root"></div>';
+    document.body.appendChild(page);
+    document.getElementById('opener')?.focus();
+    const view = render(
+        <FormWindow labels={labels} title="Edit competency" formclass="a\form" args={{id: 4}} onSaved={onSaved}
+            onClose={onClose} onLostFocus={onLostFocus} />,
+        {container: document.getElementById('root') as HTMLElement}
+    );
+    await waitFor(() => expect(FakeForm.last?.container.querySelector('form')).not.toBeNull());
+    await act(async() => undefined);
+    return {close: () => view.unmount()};
+};
+
+/**
+ * Type a name and leave the field, as core's changechecker then notes.
+ *
+ * @returns {void}
+ */
+const type = (): void => {
+    const form = FakeForm.last.container.querySelector('form') as HTMLFormElement;
+    (form.querySelector('#shortname') as HTMLInputElement).value = 'New';
+    form.dataset.formDirty = 'true';
+};
+
+/**
+ * The window's box.
+ *
+ * @returns {HTMLElement} The box.
+ */
+const box = (): HTMLElement => screen.getByRole('dialog', {name: 'Edit competency'});
+
+/**
+ * The Save button.
+ *
+ * @returns {HTMLElement} The button.
+ */
+const save = (): HTMLElement => screen.getByRole('button', {name: 'core:savechanges'});
+
+beforeEach(() => {
+    document.body.innerHTML = '';
+    FakeForm.failing = false;
+    FakeForm.last = undefined as unknown as FakeForm;
+    askSave.mockResolvedValue(false);
+    const modules: Record<string, unknown> = {
+        'core_form/dynamicform': FakeForm,
+        'core_form/changechecker': checker,
+        'local_dimensions/central/question': {askSave},
+    };
+    (load as jest.Mock).mockImplementation((name: string) => Promise.resolve(modules[name]));
+    (notifyError as jest.Mock).mockResolvedValue(undefined);
+});
+
+describe('the window', () => {
+    it('is a named modal dialogue over an inert page, its title focused, and gives the page and the focus back', async() => {
+        const {close} = await open();
+        expect(box()).toHaveAttribute('aria-modal', 'true');
+        expect(document.activeElement).toBe(screen.getByRole('heading', {name: 'Edit competency'}));
+        const page = document.getElementById('page-wrapper');
+        expect(page).toHaveAttribute('inert');
+        // Core's dialogues find what they must stand above by this class.
+        expect(box().parentElement).toHaveClass('moodle-has-zindex');
+        expect(FakeForm.last.formClass).toBe('a\\form');
+        close();
+        expect(page).not.toHaveAttribute('inert');
+        expect(document.activeElement).toBe(document.getElementById('opener'));
+        expect(onLostFocus).not.toHaveBeenCalled();
+    });
+
+    it('tells its owner to place the focus when what opened it is gone', async() => {
+        const {close} = await open();
+        document.getElementById('opener')?.remove();
+        close();
+        expect(onLostFocus).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps Tab between its cross and its Save, whatever the form holds', async() => {
+        await open();
+        const cross = screen.getByRole('button', {name: 'core:closebuttontitle'});
+        save().focus();
+        fireEvent.keyDown(save(), {key: 'Tab'});
+        expect(document.activeElement).toBe(cross);
+        fireEvent.keyDown(cross, {key: 'Tab', shiftKey: true});
+        expect(document.activeElement).toBe(save());
+    });
+
+    it('has the help icons set up as core does for its own dialogues, once for each drawing', async() => {
+        const rendered = jest.fn();
+        document.addEventListener('core/modal:bodyRendered', rendered);
+        await open();
+        expect(rendered).toHaveBeenCalledTimes(1);
+        fireEvent.click(save());
+        act(() => FakeForm.last.refuse());
+        await act(async() => undefined);
+        expect(rendered).toHaveBeenCalledTimes(2);
+        document.removeEventListener('core/modal:bodyRendered', rendered);
+    });
+});
+
+describe('closing', () => {
+    it('asks nothing for an untouched form, by Escape, the cross or Cancel, and gives its draft up', async() => {
+        await open();
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        fireEvent.click(screen.getByRole('button', {name: 'core:closebuttontitle'}));
+        fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));
+        expect(onClose).toHaveBeenCalledTimes(3);
+        expect(FakeForm.last.forgotten).toBe(3);
+        expect(askSave).not.toHaveBeenCalled();
+    });
+
+    it('asks first when something was typed, by each of the three, and stays when the answer is no', async() => {
+        await open();
+        type();
+        const ways = [
+            () => fireEvent.keyDown(box(), {key: 'Escape'}),
+            () => fireEvent.click(screen.getByRole('button', {name: 'core:closebuttontitle'})),
+            () => fireEvent.click(screen.getByRole('button', {name: 'core:cancel'})),
+        ];
+        for (const [index, way] of ways.entries()) {
+            way();
+            await act(async() => undefined);
+            expect(askSave).toHaveBeenCalledTimes(index + 1);
+        }
+        expect(onClose).not.toHaveBeenCalled();
+        expect(FakeForm.last.forgotten).toBe(0);
+
+        askSave.mockResolvedValue(true);
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        expect(FakeForm.last.forgotten).toBe(1);
+    });
+
+    it('asks once while the question is open', async() => {
+        await open();
+        type();
+        askSave.mockReturnValue(new Promise(() => undefined));
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await act(async() => undefined);
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await act(async() => undefined);
+        expect(askSave).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves an Escape a control inside has used, and a press on the veil, alone', async() => {
+        await open();
+        const field = document.getElementById('shortname') as HTMLElement;
+        field.addEventListener('keydown', (event) => event.preventDefault(), {once: true});
+        fireEvent.keyDown(field, {key: 'Escape'});
+        fireEvent.mouseDown(box().parentElement as HTMLElement);
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.keyDown(field, {key: 'Escape'});
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('saving', () => {
+    it('sends once, waits for the answer, and asks nothing after it', async() => {
+        await open();
+        type();
+        fireEvent.click(save());
+        fireEvent.click(save());
+        // Nor from inside the form, as Enter in a field may ask.
+        fireEvent.submit(FakeForm.last.container.querySelector('form') as HTMLFormElement);
+        expect(FakeForm.last.sent).toBe(1);
+        expect(save()).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => {
+            FakeForm.last.trigger(EVENTS.FORM_SUBMITTED, {competencyid: 7});
+        });
+        expect(onSaved).toHaveBeenCalledWith({competencyid: 7});
+        expect(askSave).not.toHaveBeenCalled();
+    });
+
+    it('puts the focus on the field the server refused, open to be saved again, and still knows it was changed', async() => {
+        await open();
+        type();
+        // Jsdom lays nothing out: every element is drawn.
+        const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+        fireEvent.click(save());
+        act(() => FakeForm.last.refuse());
+        rects.mockRestore();
+        expect(document.activeElement).toBe(document.getElementById('shortname'));
+        expect(save()).not.toHaveAttribute('aria-disabled');
+        // Leaving the page asks too: core reads it on the form.
+        expect(FakeForm.last.container.querySelector('form')?.dataset.formDirty).toBe('true');
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await act(async() => undefined);
+        expect(askSave).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.click(save());
+        expect(FakeForm.last.sent).toBe(2);
+    });
+
+    it('goes back to the form when the page refuses the values or the request is lost', async() => {
+        await open();
+        type();
+        fireEvent.click(save());
+        act(() => {
+            FakeForm.last.trigger(EVENTS.CLIENT_VALIDATION_ERROR);
+        });
+        expect(save()).not.toHaveAttribute('aria-disabled');
+        fireEvent.click(save());
+        const lost = new TypeError('Failed to fetch');
+        act(() => {
+            expect(FakeForm.last.trigger(EVENTS.ERROR, lost)).toBe(false);
+        });
+        expect(notifyError).toHaveBeenCalledWith(lost);
+        expect(FakeForm.last.enabled).toBe(1);
+        expect(save()).not.toHaveAttribute('aria-disabled');
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await act(async() => undefined);
+        expect(askSave).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a button of the form that draws it again', () => {
+    it('is pressed once, keeps the focus, and does not forget that something was typed', async() => {
+        await open();
+        type();
+        const more = (): HTMLElement => screen.getByRole('button', {name: 'More'});
+        const pressed = jest.fn();
+        FakeForm.last.container.addEventListener(EVENTS.NOSUBMIT_BUTTON_PRESSED, (event) => pressed(event.defaultPrevented));
+        fireEvent.click(more());
+        fireEvent.click(more());
+        expect(pressed.mock.calls).toEqual([[false], [true]]);
+        await act(async() => FakeForm.last.draw(FORM));
+        expect(document.activeElement).toBe(more());
+        expect(save()).not.toHaveAttribute('aria-disabled');
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        await act(async() => undefined);
+        expect(askSave).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a form that does not come', () => {
+    it('closes the window and says why', async() => {
+        FakeForm.failing = true;
+        render(<FormWindow labels={labels} title="Edit competency" formclass="a\form" args={{id: 4}} onSaved={onSaved}
+            onClose={onClose} onLostFocus={onLostFocus} />);
+        expect(screen.getByText('hubv2_form_loading')).toHaveAttribute('role', 'status');
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        expect(notifyError).toHaveBeenCalledWith(new Error('refused'));
+    });
+
+    it('is not drawn once the window has closed', async() => {
+        const {unmount} = render(<FormWindow labels={labels} title="Edit competency" formclass="a\form" args={{id: 4}}
+            onSaved={onSaved} onClose={onClose} onLostFocus={onLostFocus} />);
+        await waitFor(() => expect(FakeForm.last).toBeDefined());
+        const {container} = FakeForm.last;
+        container.innerHTML = '';
+        unmount();
+        FakeForm.last.updateForm();
+        expect(container.querySelector('form')).toBeNull();
+    });
+});

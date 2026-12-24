@@ -250,7 +250,8 @@ body {
    COMPETENCY HUB — MODAL FORM TWEAKS
    ============================================ */
 
-/* The custom SCSS field is a textarea customfield rendered as a core editor; the hub modals
+/* The custom SCSS field is a textarea customfield rendered as a core editor; the hub's forms, in
+   core's dialogue or in the workspace's window (FormWindow.tsx writes the same class),
    pin it to plain text (see helper::force_customscss_plain), so the redundant format selector
    is hidden. Core names the editor 'customfield_' + the field shortname + '_editor'
    (constants::CFIELD_CUSTOMSCSS); customscss_field_styles_test renders the field and checks
@@ -10334,6 +10335,41 @@ a.local-dimensions-central-links-badge-warn:focus {
     background-color: var(--local-dimensions-surface);
     box-shadow: 0 12px 32px var(--local-dimensions-shadow);
     color: var(--local-dimensions-ink);
+}
+
+/* A window with a form of core's (Window.tsx): as wide as core's large dialogue and as tall as the page lets it, whatever
+   it holds, so its buttons stay where they are while the form is drawn and its editor loads. Only its body scrolls,
+   and is the frame of what core places absolutely in it. */
+.local-dimensions-hubv2-window {
+    align-self: stretch;
+    max-width: 50rem;
+    max-height: 56rem;
+}
+
+.local-dimensions-hubv2-window-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.local-dimensions-hubv2-window-sk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.local-dimensions-hubv2-window-skfield {
+    height: 2.25rem;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+@media (max-width: 767.98px) {
+    .local-dimensions-hubv2-scrim.moodle-has-zindex {
+        padding: 0.5rem;
+    }
 }
 
 .local-dimensions-hubv2-palette {
