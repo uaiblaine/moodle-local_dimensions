@@ -18,6 +18,7 @@ namespace local_dimensions\task;
 
 use local_dimensions\event\enrol_method_applied;
 use local_dimensions\event\enrol_method_removed;
+use local_dimensions\held_lock_factory;
 
 /**
  * Tests for the bulk enrolment-method adhoc task.
@@ -548,5 +549,87 @@ final class process_enrol_method_test extends \advanced_testcase {
         accesslib_clear_all_caches_for_unit_testing();
         $this->run_task($payload, $requester);
         $this->assertCount(1, process_enrol_method::get_instances($courseid, 'cohort', (int) $hidden->id));
+    }
+
+    /**
+     * A task with no attempt left is not pending: the method can be asked for again, which revives an
+     * identical one. One that is failing and still retried stays pending.
+     *
+     * @return void
+     */
+    public function test_an_exhausted_task_is_not_pending(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $fixture = $this->build_fixture();
+        $courseid = (int) $fixture['course']->id;
+        \core_competency\api::create_template_cohort($fixture['templateid'], $fixture['cohortid']);
+        $ask = static fn(): string => \local_dimensions\external\queue_enrol_action::execute(
+            $fixture['templateid'],
+            $fixture['cohortid'],
+            process_enrol_method::METHOD_COHORT,
+            $fixture['roleid'],
+            process_enrol_method::ACTION_APPLY,
+            [$courseid]
+        )['results'][0]['status'];
+        $polled = static fn(): array => \local_dimensions\external\get_enrol_queue_status::execute(
+            $fixture['templateid'],
+            $fixture['cohortid'],
+            process_enrol_method::METHOD_COHORT,
+            [$courseid]
+        )['pendingcourseids'];
+
+        $this->assertSame('queued', $ask());
+        $DB->set_field('task_adhoc', 'attemptsavailable', 1, ['classname' => '\\' . process_enrol_method::class]);
+        $this->assertSame('processing', $ask(), 'Control: one attempt left');
+        $this->assertSame([$courseid], $polled());
+
+        $DB->set_field('task_adhoc', 'attemptsavailable', 0, ['classname' => '\\' . process_enrol_method::class]);
+        $this->assertSame([], process_enrol_method::pending_map());
+        $this->assertSame([], $polled());
+        $this->assertSame('queued', $ask());
+        $this->assertSame([$courseid], $polled());
+        $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => '\\' . process_enrol_method::class]));
+    }
+
+    /**
+     * What the requester may do is asked once the lock is held: a role taken away during the wait stops the
+     * run, for an apply and for a removal.
+     *
+     * @return void
+     */
+    public function test_a_right_lost_while_waiting_for_the_lock_stops_the_run(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $fixture = $this->build_fixture();
+        $context = \context_course::instance($fixture['course']->id);
+        $manager = $this->getDataGenerator()->create_user();
+        $managerrole = (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        $give = static fn() => role_assign($managerrole, (int) $manager->id, $context->id);
+        $take = static fn() => role_unassign($managerrole, (int) $manager->id, $context->id);
+        $instances = static fn(): int => count(process_enrol_method::get_instances(
+            (int) $fixture['course']->id,
+            process_enrol_method::METHOD_COHORT,
+            $fixture['cohortid']
+        ));
+        $CFG->lock_factory = held_lock_factory::class;
+        held_lock_factory::$held = [];
+
+        $expected = [process_enrol_method::ACTION_APPLY => 1, process_enrol_method::ACTION_REMOVE => 0];
+        foreach ($expected as $action => $after) {
+            $payload = $this->payload($fixture, $action, process_enrol_method::METHOD_COHORT);
+            $before = $instances();
+            $give();
+            held_lock_factory::$meanwhile = \Closure::fromCallable($take);
+            $this->run_task($payload, (int) $manager->id);
+            $this->assertNull(held_lock_factory::$meanwhile, 'Premise: the task waited for its lock');
+            $this->assertSame($before, $instances(), "$action without the role");
+
+            $give();
+            $this->run_task($payload, (int) $manager->id);
+            $this->assertSame($after, $instances(), "Control: $action with it");
+        }
     }
 }

@@ -124,7 +124,7 @@ class learning_plan_competencies extends datasource {
                   JOIN {competency_templatecomp} tc ON tc.templateid = tp.templateid
                  WHERE tp.status <> :{$paramtemplatecomp}
                  UNION ALL
-                SELECT up.planid, up.competencyid, 0 AS sortorder,
+                SELECT up.planid, up.competencyid, COALESCE(up.sortorder, 0) AS sortorder,
                        CASE WHEN ap.templateid IS NULL THEN 0 ELSE 1 END AS fromtemplate
                   FROM {competency_usercompplan} up
                   JOIN {competency_plan} ap ON ap.id = up.planid AND ap.userid = up.userid

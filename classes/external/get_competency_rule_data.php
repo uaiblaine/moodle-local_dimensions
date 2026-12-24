@@ -301,7 +301,7 @@ class get_competency_rule_data extends external_api {
         $childcompetencies = api::list_competencies([
             'parentid' => $competency->get('id'),
             'competencyframeworkid' => $competency->get('competencyframeworkid'),
-        ]);
+        ], 'sortorder');
 
         foreach ($childcompetencies as $childcomp) {
             $childdata = self::get_child_data($childcomp->get('id'), $userid, $planid, $iscomplete, $scale);

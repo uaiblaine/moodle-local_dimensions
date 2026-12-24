@@ -48,7 +48,6 @@ $string['cachedef_course_customfields'] = 'Valores dos campos personalizados do 
 $string['cachedef_fontawesome_iconmap'] = 'Mapa de ícones Font Awesome do seletor de ícones';
 $string['cachedef_plan_trail'] = 'Dados da trilha de competências do plano';
 $string['cachedef_returncontext'] = 'Contexto de sessão do botão de retorno do curso (volta ao plano ou à competência)';
-$string['cachedef_template_courses'] = 'IDs de cursos válidos por modelo de plano de aprendizagem';
 $string['cachedef_template_metadata'] = 'Metadados de modelos de plano em cache para renderização de cartões';
 $string['cachedef_template_scss'] = 'CSS compilado dos campos SCSS personalizados de modelo';
 $string['cardicon'] = 'Ícone do cartão bloqueado';
@@ -93,7 +92,7 @@ $string['central_enrol_cannotchangestatus'] = 'Este método de inscrição não 
 $string['central_enrol_category'] = 'Categoria de curso';
 $string['central_enrol_categoryall'] = 'Todas as categorias';
 $string['central_enrol_cohort'] = 'Coorte do plano';
-$string['central_enrol_confirm_remove'] = 'Remover {$a->method} de {$a->count} curso(s)? Os usuários inscritos por ele são desmatriculados conforme a configuração do método.';
+$string['central_enrol_confirm_remove'] = 'Remover {$a->method} de {$a->count} curso(s)? Os usuários inscritos por ele terão a inscrição cancelada conforme a configuração do método.';
 $string['central_enrol_confirm_remove_title'] = 'Remover método de inscrição';
 $string['central_enrol_courses'] = '{$a} cursos';
 $string['central_enrol_coursesone'] = '1 curso';
@@ -151,13 +150,26 @@ $string['central_frameworks_import_done'] = 'Importação concluída: {$a->count
 $string['central_frameworks_import_emptyscale'] = 'O CSV não traz os valores de escala da estrutura, então nenhuma escala pode ser escolhida.';
 $string['central_frameworks_import_encoding'] = 'Codificação';
 $string['central_frameworks_import_file'] = 'Arquivo CSV';
+$string['central_frameworks_import_idnumbertaken'] = 'O número de identificação "{$a}" já é usado por outra estrutura do site. Altere-o na linha da estrutura do CSV para importar uma cópia.';
+$string['central_frameworks_import_idnumbertakenin'] = 'O número de identificação "{$a->idnumber}" já é usado por uma estrutura em "{$a->place}". Altere-o na linha da estrutura do CSV para importar uma cópia.';
 $string['central_frameworks_import_invalidfile'] = 'Não foi possível ler o arquivo como CSV. Verifique o separador e a codificação e tente novamente.';
 $string['central_frameworks_import_noframeworkrow'] = 'O CSV não tem a linha da estrutura (uma com a coluna isframework preenchida).';
+$string['central_frameworks_import_orphans'] = 'Nada foi importado: o arquivo não liga estas competências à estrutura, porque o número de identificação do pai não corresponde a nenhuma outra linha ou as linhas se indicam como pai umas das outras. Corrija o número de identificação do pai de: {$a}';
 $string['central_frameworks_import_scalename'] = 'Escala de competência: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'Esta importação precisa de uma escala do site que você não pode criar. Peça a quem gerencia as escalas do site que crie antes uma escala com estes itens: {$a}';
 $string['central_frameworks_import_title'] = 'Importar estrutura de CSV';
 $string['central_frameworks_import_updateexisting'] = 'Atualizar a estrutura existente com o mesmo número de identificação';
-$string['central_frameworks_import_updateexisting_help'] = 'Quando já existe uma estrutura com o mesmo número de identificação neste contexto, atualiza-a no lugar em vez de criar uma nova. As competências são casadas pelo número de identificação: as existentes são atualizadas, as novas são adicionadas e nenhuma é removida. Quando desativado, uma nova estrutura é sempre criada.';
+$string['central_frameworks_import_updateexisting_help'] = 'O que acontece quando já existe uma estrutura com o número de identificação do arquivo.
+
+* **Marcada**: a estrutura com esse número de identificação neste contexto é atualizada no lugar. As competências são casadas pelo número de identificação: as existentes recebem os valores do arquivo, inclusive descrições e regras vazias, as novas são adicionadas e nenhuma é removida. Uma estrutura oculta continua oculta.
+* **Desmarcada**: uma nova estrutura é sempre criada, então o número de identificação dela não pode estar em uso em nenhum lugar do site.
+
+**Quando usar cada uma**
+
+* Você exportou esta estrutura, editou o arquivo e quer trazer as mudanças de volta: marque.
+* Você quer uma segunda estrutura baseada na primeira: deixe desmarcada e altere o número de identificação na linha da estrutura do arquivo.
+
+**Exemplo**: com a opção marcada, um arquivo cuja linha da estrutura traz "NURS-2026" atualiza a estrutura "NURS-2026" desta categoria.';
 $string['central_frameworks_importing'] = 'Importando…';
 $string['central_frameworks_items'] = 'Estruturas';
 $string['central_frameworks_listed'] = 'Estruturas listadas';
@@ -194,7 +206,7 @@ $string['central_links_nocourses'] = 'Nenhum curso vinculado.';
 $string['central_links_nomatches'] = 'Nenhuma atividade encontrada.';
 $string['central_links_opencompetencies'] = 'Abrir atividade › Competências';
 $string['central_links_outcome'] = 'Resultado da regra de conclusão';
-$string['central_links_outcomeprefix'] = 'Outcome:';
+$string['central_links_outcomeprefix'] = 'Resultado:';
 $string['central_links_removeactivity'] = 'Remover atividade';
 $string['central_links_removeactivity_confirm'] = 'Remover a atividade "{$a}" desta competência?';
 $string['central_links_removecourse'] = 'Remover curso';
@@ -774,7 +786,7 @@ $string['plansummaryheading_desc'] = 'Configurações da exibição do Panorama 
 $string['pluginname'] = 'Dimensões de Competência';
 $string['pluginsettings'] = 'Configurações das Dimensões de Competência';
 $string['privacy:metadata:preference:central_display'] = 'Suas escolhas de exibição na Central de Competências (se taxonomia, identificadores, regra de competência, prazos e itens ocultos são mostrados), guardadas para que a Central fique igual quando você voltar.';
-$string['privacy:metadata:preference:central_nav'] = 'A tela da Central de Competências que você visitou por último (aba ativa, contexto Sistema ou Categoria de curso e o framework ou modelo de plano selecionado), guardada para você voltar de onde parou.';
+$string['privacy:metadata:preference:central_nav'] = 'A tela da Central de Competências que você visitou por último (aba ativa, contexto Sistema ou Categoria de curso e a estrutura ou o modelo de plano selecionado), guardada para você voltar de onde parou.';
 $string['privacy:metadata:preference:learner_fav'] = 'As competências que você marcou com estrela como favoritas nos seus planos de aprendizagem, guardadas para que sua lista continue lá quando você voltar. O valor contém os ids das competências marcadas, agrupados sob o id do plano ao qual cada uma pertence.';
 $string['privacy:metadata:preference:learner_hero'] = 'Em quais páginas de plano de aprendizagem e de competência você recolheu o cabeçalho, guardado para que cada página fique com o cabeçalho que você deixou. O valor contém uma lista de chaves: um "p" seguido do id de um plano, ou um "c" seguido do id de uma competência.';
 $string['privacy:metadata:preference:learner_view'] = 'Como você escolheu visualizar seu plano de aprendizagem e o acompanhamento de suas competências: a ordenação, o filtro de conclusão de cada um, se você restringiu a lista aos seus favoritos, o layout em lista ou grade e se você ampliou a janela de detalhe da competência. Guardado para que a tela fique igual quando você voltar.';

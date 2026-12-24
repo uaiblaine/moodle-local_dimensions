@@ -657,8 +657,8 @@ class template_import_analyser {
                 continue;
             }
             $context = $found->get_context();
-            // A context the viewer cannot read is not named.
-            $names[] = template::can_read_context($context)
+            // A context the viewer cannot read, or a category withheld from them, is not named.
+            $names[] = template::can_read_context($context) && unlisted_categories::filter_by_context([$found]) !== []
                 ? $context->get_context_name(false)
                 : get_string('central_plans_import_hiddencontext', 'local_dimensions');
         }

@@ -1,0 +1,1 @@
+s/\? picture_manager::get_image_urls\(\x27competency\x27, \$competencyids, \x27cardimage\x27\)/? array_filter(array_combine(\$competencyids, array_map(static fn(\$id) => picture_manager::get_image_url(\x27competency\x27, \$id, \x27cardimage\x27), \$competencyids)))/;

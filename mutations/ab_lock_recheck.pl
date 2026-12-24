@@ -1,0 +1,1 @@
+s/(        \/\/ Serialise mutations)/        \$early = enrol_methods::can_configure(\$DB->get_record('course', ['id' => \$courseid]), (int) \$this->get_userid());\n\n$1/; s/if \(!enrol_methods::can_configure\(\$course, \(int\) \$this->get_userid\(\)\)\)/if (!\$early)/;

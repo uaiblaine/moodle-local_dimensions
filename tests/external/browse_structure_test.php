@@ -142,6 +142,7 @@ final class browse_structure_test extends \advanced_testcase {
         role_assign($viewrole, $user->id, $systemcontext->id);
         $managerole = $dg->create_role(['shortname' => 'ccmanager']);
         assign_capability('moodle/competency:coursecompetencymanage', CAP_ALLOW, $managerole, $coursecontext->id);
+        assign_capability('moodle/course:view', CAP_ALLOW, $managerole, $coursecontext->id);
         role_assign($managerole, $user->id, $coursecontext->id);
         accesslib_clear_all_caches_for_unit_testing();
         $this->setUser($user);
