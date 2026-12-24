@@ -468,6 +468,122 @@ final class framework_csv_importer_test extends \advanced_testcase {
     }
 
     /**
+     * A structure and its competencies keep each of core's text formats through the export and the import, and a
+     * format core does not accept is refused with nothing written, on either kind of row.
+     *
+     * @return void
+     */
+    public function test_text_formats_survive_and_others_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $context = \context_system::instance();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($this->source_csv()), $context, false))
+            ->import()['frameworkid'];
+
+        foreach ([FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN, FORMAT_MARKDOWN] as $format) {
+            $framework = new competency_framework($id);
+            $framework->set('descriptionformat', $format);
+            $framework->update();
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            $root->set('descriptionformat', $format);
+            $root->update();
+            $csv = framework_csv_serializer::export_framework($id, false)['content'];
+            \core_competency\api::delete_framework($id);
+
+            $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+            $this->assertSame((int) $format, (int) (new competency_framework($id))->get('descriptionformat'));
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            $this->assertSame((int) $format, (int) $root->get('descriptionformat'));
+        }
+
+        // Updating in place, so that a write would show: the stored rows stay as they are.
+        $csv = framework_csv_serializer::export_framework($id, false)['content'];
+        $before = $this->write_counts();
+        foreach (['3', '99', 'html', '1x'] as $cell) {
+            foreach (['SKILL', 'CM'] as $idnumber) {
+                $parsed = framework_csv_serializer::parse($this->with_format($csv, $idnumber, $cell));
+                try {
+                    (new framework_csv_importer($parsed, $context, true))->import();
+                    $this->fail("The format '{$cell}' was imported on {$idnumber}.");
+                } catch (\moodle_exception $e) {
+                    $this->assertSame('central_frameworks_import_rows', $e->errorcode, $cell);
+                    $this->assertStringContainsString(
+                        get_string('central_frameworks_import_rows_format', 'local_dimensions', $idnumber),
+                        $e->getMessage()
+                    );
+                }
+                $this->assertSame($before, $this->write_counts());
+                $this->assertSame((int) FORMAT_MARKDOWN, (int) (new competency_framework($id))->get('descriptionformat'));
+                $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+                $this->assertSame((int) FORMAT_MARKDOWN, (int) $root->get('descriptionformat'));
+            }
+        }
+    }
+
+    /**
+     * An empty format cell says nothing: what is created gets core's own default, HTML, and what is updated keeps the
+     * format it has.
+     *
+     * @return void
+     */
+    public function test_an_empty_format_takes_the_default_or_keeps_the_stored_one(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $context = \context_system::instance();
+        $csv = $this->with_format($this->with_format($this->source_csv(), 'SKILL', ''), 'CM', ' ');
+        $formats = function (int $id): array {
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            return [
+                (int) (new competency_framework($id))->get('descriptionformat'),
+                (int) $root->get('descriptionformat'),
+                (string) $root->get('description'),
+            ];
+        };
+
+        $parsed = framework_csv_serializer::parse($csv);
+        $parsed['competencies']['CM']->description = 'Created';
+        $id = (new framework_csv_importer($parsed, $context, false))->import()['frameworkid'];
+        $this->assertSame([(int) FORMAT_HTML, (int) FORMAT_HTML, 'Created'], $formats($id));
+
+        $framework = new competency_framework($id);
+        $framework->set('descriptionformat', FORMAT_MARKDOWN);
+        $framework->update();
+        $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+        $root->set('descriptionformat', FORMAT_PLAIN);
+        $root->update();
+        $parsed = framework_csv_serializer::parse($csv);
+        $parsed['competencies']['CM']->description = 'Updated';
+        (new framework_csv_importer($parsed, $context, true))->import();
+        $this->assertSame([(int) FORMAT_MARKDOWN, (int) FORMAT_PLAIN, 'Updated'], $formats($id));
+    }
+
+    /**
+     * An exported file with the format cell of one row changed.
+     *
+     * @param string $csv The file.
+     * @param string $idnumber The row's ID number.
+     * @param string $cell The new cell.
+     * @return string
+     */
+    private function with_format(string $csv, string $idnumber, string $cell): string {
+        $changed = 0;
+        $lines = [];
+        foreach (explode("\n", trim($csv)) as $line) {
+            $row = str_getcsv($line, ',', '"', '');
+            if ($row[1] === $idnumber) {
+                $row[4] = $cell;
+                $changed++;
+            }
+            $quoted = array_map(static fn(string $value): string => '"' . str_replace('"', '""', $value) . '"', $row);
+            $lines[] = implode(',', $quoted);
+        }
+        $this->assertSame(1, $changed, $idnumber);
+        return implode("\n", $lines) . "\n";
+    }
+
+    /**
      * A file with a competency no chain of parents links to the structure is refused whole, by the import and by
      * the form, naming the rows; the same file with the parent corrected is imported.
      *
