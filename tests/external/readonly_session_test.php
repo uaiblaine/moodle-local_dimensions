@@ -55,6 +55,7 @@ use local_dimensions\local\template_csv_serializer;
  * @covers     \local_dimensions\external\get_competency_rule_data
  * @covers     \local_dimensions\external\search_competencies
  * @covers     \local_dimensions\external\competency_usage
+ * @covers     \local_dimensions\external\competency_delete_check
  * @covers     \local_dimensions\external\search_structure
  * @covers     \local_dimensions\external\browse_competencies
  * @covers     \local_dimensions\external\browse_structure
@@ -136,6 +137,7 @@ final class readonly_session_test extends \advanced_testcase {
             'local_dimensions_get_competency_rule_data' => ['competencyid' => $f['parentid'], 'planid' => $f['planid']],
             'local_dimensions_search_competencies' => ['query' => 'Probe child'],
             'local_dimensions_competency_usage' => ['competencyid' => $f['childid']],
+            'local_dimensions_competency_delete_check' => ['competencyid' => $f['parentid']],
             'local_dimensions_search_structure' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_competencies' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_structure' => ['frameworkid' => $f['frameworkid'], 'parentid' => $f['parentid']],
@@ -234,7 +236,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(27, $declared);
+        $this->assertCount(28, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -353,6 +355,11 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame([$f['course1']], self::ids($data['courses'], 'id'), $name);
                 $this->assertSame([$f['cm1']], self::ids($data['activities'], 'cmid'), $name);
                 $this->assertSame([$f['templateid']], self::ids($data['templates'], 'id'), $name);
+                break;
+            case 'competency_delete_check':
+                $this->assertGreaterThanOrEqual(1, (int) $data['descendants'], $name);
+                $this->assertGreaterThanOrEqual(1, (int) $data['courses'], $name);
+                $this->assertFalse((bool) $data['candelete'], $name);
                 break;
             case 'get_structure_node':
                 $this->assertSame($f['childid'], (int) $data['node']['id'], $name);
