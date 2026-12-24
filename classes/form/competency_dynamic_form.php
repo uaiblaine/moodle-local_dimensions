@@ -239,7 +239,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         $mform->addElement(
             'button',
             'scaleconfigbutton',
-            get_string('configurescale', 'tool_lp'),
+            helper::scale_button_label(),
             ['id' => 'id_scaleconfigbutton_central'],
             ['customclassoverride' => 'btn-outline-secondary ms-0']
         );
@@ -307,6 +307,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
 
     /**
      * Load existing values (and custom field data) when editing.
+     *
+     * @throws \moodle_exception When a new competency is asked for under a parent the form does not offer.
      */
     #[\Override]
     public function set_data_for_dynamic_submission(): void {
@@ -330,6 +332,15 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $data->scaleconfiguration = $competency->get('scaleconfiguration');
             $data->parentid = (int) $competency->get('parentid');
             competency_handler::create()->instance_form_before_set_data_with_image($data);
+        }
+        // A parent deleted since the page was drawn, or of another framework: the select would show the top level instead. In a
+        // form that is sent, validation() says so on the field.
+        $asked = ['id' => $data->parentid, 'frameworkid' => $data->competencyframeworkid];
+        if (
+            !$id && $data->parentid !== 0 && !$this->is_submitted()
+            && !competency::record_exists_select('id = :id AND competencyframeworkid = :frameworkid', $asked)
+        ) {
+            throw new \moodle_exception('competency_add_parent_gone', 'local_dimensions');
         }
         $data->drawnparentid = $data->parentid;
 
@@ -356,7 +367,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
      * The parent moves only when the person chose another than the one drawn: a form left open over another manager's
      * move would otherwise undo it, and core resets the rule of both parents each time. A choice made over such a move,
      * or one that erases a rule set since, is refused once, and the form drawn again with what is true now. So is a parent
-     * the form no longer offers, whose id is never named: it may be one the person cannot see.
+     * chosen that the form no longer offers, whose id is never named: it may be one the person cannot see. The one the form
+     * was drawn with, untouched, is no choice even when it is gone.
      *
      * Not atomic: what another manager does between the check and the save is not seen, as in core's own form.
      *
@@ -370,7 +382,9 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         $stored = $competency ? (int) $competency->get('parentid') : 0;
         // The select drops a value it no longer offers, as a parent deleted meanwhile: that is no choice of the top level.
         if (!isset($data['parentid'])) {
-            return ['parentid' => $stored, 'error' => get_string('competency_parent_gone', 'local_dimensions')];
+            $untouched = $competency && $this->optional_param('parentid', -1, PARAM_INT) === (int) ($data['drawnparentid'] ?? 0);
+            $error = $untouched ? '' : get_string('competency_parent_gone', 'local_dimensions');
+            return ['parentid' => $stored, 'error' => $error];
         }
         if ($competency) {
             // A caller that posts no drawn parent chose against the stored one.
@@ -470,7 +484,10 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         $change = $this->parent_change($data);
         if ($change['error'] !== '') {
             $errors['parentid'] = $change['error'];
-            // The form drawn again shows the parent and the rules as they are now: saved as it is, it is what the person chose.
+        }
+        if ($change['error'] !== '' || !isset($data['parentid'])) {
+            // The form drawn again, for this or for another field, shows the parent and the rules as they are now: saved as it
+            // is, it is what the person chose.
             $stored = competency::get_record(['id' => $this->get_competencyid()]);
             $this->_form->setConstants([
                 // One that is gone cannot be shown: the select shows where the competency is.

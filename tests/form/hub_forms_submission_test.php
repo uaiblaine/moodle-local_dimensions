@@ -231,6 +231,39 @@ final class hub_forms_submission_test extends \advanced_testcase {
     }
 
     /**
+     * The button that configures a scale has the same name and icon in the competency's form and in the framework's.
+     *
+     * Change that must make it fail: name it with core's string in the competency's form, as before.
+     *
+     * @return void
+     */
+    public function test_the_two_forms_name_the_scales_button_alike(): void {
+        $category = $this->category();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['contextid' => $category->id]);
+        $buttons = [
+            '//button[@id="id_scaleconfigbutton_central"]' =>
+                [competency_dynamic_form::class, ['id' => 0, 'competencyframeworkid' => (int) $framework->get('id')]],
+            '//button[@data-action="configure-scale"]' => [framework_dynamic_form::class, ['id' => (int) $framework->get('id')]],
+        ];
+        foreach ($buttons as $query => [$formclass, $args]) {
+            $html = \core_form\external\dynamic_form::execute($formclass, http_build_query($args, '', '&'))['html'];
+            $document = new \DOMDocument();
+            libxml_use_internal_errors(true);
+            $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+            libxml_clear_errors();
+            $button = (new \DOMXPath($document))->query($query);
+            $this->assertSame(1, $button->length, $formclass);
+            $label = get_string('central_frameworks_configurescale', 'local_dimensions');
+            $this->assertSame($label, trim($button->item(0)->textContent), $formclass);
+            $icon = $button->item(0)->getElementsByTagName('i');
+            $this->assertSame(1, $icon->length, $formclass);
+            $this->assertStringContainsString('fa-scale-balanced', $icon->item(0)->getAttribute('class'));
+            $this->assertSame('true', $icon->item(0)->getAttribute('aria-hidden'));
+        }
+    }
+
+    /**
      * The competency modal stores the custom SCSS as plain text whatever format is posted, as the
      * template modal does.
      *

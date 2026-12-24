@@ -21,7 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {carryOf, focusIsFree, hold, take} from '../../src/hubv2/carry';
+import {renderHook} from '@testing-library/react';
+import {carryOf, focusIsFree, hold, take, useCarried} from '../../src/hubv2/carry';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -82,6 +83,24 @@ describe('the carry', () => {
         expect(take(8)).toBeNull();
         // Control: what was held is gone, not kept for a later mount of the first framework.
         expect(take(7)).toBeNull();
+    });
+});
+
+describe('the workspace that takes it', () => {
+    it('is the one mounted next, not the one that is leaving and is drawn again in between', () => {
+        const leaving = renderHook(() => useCarried(7));
+        expect(leaving.result.current.current).toBeNull();
+        hold(carryOf(7, opened(), 121));
+        // Its window closes: it is drawn once more before the tab replaces it.
+        leaving.rerender();
+        expect(leaving.result.current.current).toBeNull();
+
+        const next = renderHook(() => useCarried(7));
+        expect(next.result.current.current?.selected?.id).toBe(121);
+        // The same box at every drawing, so that what was used stays used.
+        next.result.current.current = null;
+        next.rerender();
+        expect(next.result.current.current).toBeNull();
     });
 });
 

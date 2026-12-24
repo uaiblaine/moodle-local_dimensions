@@ -24,13 +24,14 @@
  * the reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
- * what is held without a DOM.
+ * what is held without a DOM, and that only a mount takes it with a component that is drawn again.
  *
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useState} from 'react';
 import type {Pane} from './focusreturn';
 import {ROOT, ancestors} from './tree';
 import type {Tree} from './tree';
@@ -114,4 +115,17 @@ export const take = (frameworkid: number): Carry | null => {
     const carry = held;
     held = null;
     return carry && carry.frameworkid === frameworkid ? carry : null;
+};
+
+/**
+ * What was held, taken as the component mounts and at no other time. The workspace that is about to go is drawn once more
+ * between hold() and the next mount, as its window closes: taking in an argument of useRef() or useState(), which is
+ * worked out at every drawing, it would take what is not its own.
+ *
+ * @param {number} frameworkid The framework the mount shows.
+ * @returns {object} A box with the carry, or with null; whoever has used the carry empties it.
+ */
+export const useCarried = (frameworkid: number): {current: Carry | null} => {
+    const [box] = useState(() => ({current: take(frameworkid)}));
+    return box;
 };

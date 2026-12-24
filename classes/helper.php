@@ -3560,6 +3560,16 @@ class helper {
     }
 
     /**
+     * What the button that configures a scale says, in the competency's form and in the framework's.
+     *
+     * @return string HTML
+     */
+    public static function scale_button_label(): string {
+        return '<i class="fa fa-scale-balanced me-2" aria-hidden="true"></i>'
+            . get_string('central_frameworks_configurescale', 'local_dimensions');
+    }
+
+    /**
      * Whether a framework scale configuration has at least one default and one proficient value.
      *
      * @param string $json The scaleconfiguration JSON ([{scaleid}, {id, scaledefault, proficient}, ...]).

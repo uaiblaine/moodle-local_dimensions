@@ -444,7 +444,8 @@ body {
     visibility: hidden;
 }
 
-/* On the tinted surface, so that it stands out of the form it is in; a suggestion, on the form's own. */
+/* On the tinted surface, a suggestion on the form's own. In a theme whose two surfaces are one colour, as Boost's are in
+   its light sheet, the line around each is all that sets it apart. */
 .local-dimensions-contrast {
     display: flex;
     flex-direction: column;
@@ -10393,9 +10394,20 @@ a.local-dimensions-central-links-badge-warn:focus {
     font-weight: 600;
 }
 
+/* Boost draws the line between two sections under each: the first one has it above, too. */
+.local-dimensions-hubv2-window-body .mform > fieldset.collapsible:first-of-type {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
 /* One left edge: Boost sets the labels of a section in from it (more classes than its rule has). */
 .local-dimensions-hubv2-window-body .mform .fcontainer.collapseable .fitem.row > .col-form-label {
     padding-inline-start: calc(var(--bs-gutter-x, 0) * 0.5);
+}
+
+/* As dark as the fields beside it: Boost's grey reads as a button that cannot be pressed. */
+.local-dimensions-hubv2-window-body .local-dimensions-scale-row .btn-outline-secondary {
+    --bs-btn-color: var(--local-dimensions-ink);
 }
 
 /* Where Boost gives a form a narrow page's margin, the window has its own. */
@@ -10550,10 +10562,13 @@ body.local-dimensions-hubv2-held {
     border-bottom: 1px solid var(--local-dimensions-line);
 }
 
+/* As wide as its words, so that the focus ring is around them and not around what looks like a field; the cross stands at
+   the other end. */
 .local-dimensions-hubv2-dialog-title {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     margin: 0;
+    margin-inline-end: auto;
     font-size: 1rem;
     font-weight: 600;
 }

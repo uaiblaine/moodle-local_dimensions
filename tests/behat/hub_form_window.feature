@@ -224,10 +224,10 @@ Feature: Edit a competency in the workspace's window
     Given a competency scale "Behat scale" with values "Bad,Good" exists
     And I press the alt enter key
     And I set the field "Scale" in the "Edit competency" "dialogue" to "Behat scale"
-    When I click on "Configure scales" "button" in the "Edit competency" "dialogue"
+    When I click on "Configure scale" "button" in the "Edit competency" "dialogue"
     And I should see "Scale value" in the "Behat scale" "dialogue"
     And I click on "Cancel" "button" in the "Behat scale" "dialogue"
-    Then the focused element is "Configure scales" "button" in the "Edit competency" "dialogue"
+    Then the focused element is "Configure scale" "button" in the "Edit competency" "dialogue"
     # The window's keys work again.
     And I press the escape key
     And I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"

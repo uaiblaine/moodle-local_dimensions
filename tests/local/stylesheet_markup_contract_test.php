@@ -706,6 +706,37 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
     }
 
     /**
+     * A window with a form is drawn as its board has it: the title is as wide as its words, so its focus ring is not taken
+     * for a field; the first section starts under a line, as the others do; the scale's button is as dark as the fields.
+     *
+     * Changes that must make it fail: a title that takes the room the cross leaves; the line, or the ink, taken off.
+     *
+     * @return void
+     */
+    public function test_a_form_window_is_drawn_as_its_board(): void {
+        $css = $this->base_declarations();
+        $title = $css['.local-dimensions-hubv2-dialog-title'] ?? [];
+        $this->assertSame('0 1 auto', $title['flex'] ?? null);
+        $this->assertSame('auto', $title['margin-inline-end'] ?? null);
+        $this->assertArrayNotHasKey('flex', $css['.local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title'] ?? []);
+
+        $body = '.local-dimensions-hubv2-window-body ';
+        $first = $css[$body . '.mform > fieldset.collapsible:first-of-type'] ?? [];
+        $this->assertSame('1px solid var(--local-dimensions-line)', $first['border-top'] ?? null);
+        $this->assertSame('0.5rem', $first['padding-top'] ?? null);
+
+        $button = $css[$body . '.local-dimensions-scale-row .btn-outline-secondary'] ?? [];
+        $this->assertSame('var(--local-dimensions-ink)', $button['--bs-btn-color'] ?? null);
+        // Both forms draw the row and the button by these classes.
+        foreach (['competency', 'framework'] as $form) {
+            $source = (string) file_get_contents($this->plugin_root() . "/classes/form/{$form}_dynamic_form.php");
+            $row = strstr($source, '<div class="local-dimensions-scale-row">');
+            $this->assertNotFalse($row, $form);
+            $this->assertStringContainsString('btn-outline-secondary', $row, $form);
+        }
+    }
+
+    /**
      * The prompt inside a picker fits a phone: Moodle gives the field a min-width of one digit per character of it.
      *
      * Change that must make it fail: a prompt of a picker longer than 32 characters.

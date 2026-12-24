@@ -128,14 +128,18 @@ export type FrameworksModule = {
 /** Local_dimensions/central/structure: the Competencies tab, which shows a framework by reloading its pane. */
 export type StructureTabModule = {
     showFramework: (pane: HTMLElement, frameworkid: number) => Promise<void>,
+    whenNothingIsOpen: (task: () => void) => void,
     nextFramework: (deletedid: number) => number,
 };
 
 /** Local_dimensions/central/toast: the hub's toasts, in the page's region, which outlives the workspace. */
 export type ToastModule = {add: (message: string, configuration?: Record<string, unknown>) => Promise<void>};
 
-/** Local_dimensions/central/rule_reset: the question asked before a new competency resets its parent's rule. */
-export type RuleResetModule = {confirmAdd: (parentid: number) => Promise<boolean>};
+/**
+ * Local_dimensions/central/rule_reset: the question asked before a new competency resets its parent's rule. A parent that
+ * is gone is said there, and onGone reads the tree again.
+ */
+export type RuleResetModule = {confirmAdd: (parentid: number, onGone: () => void) => Promise<boolean>};
 
 /** Local_dimensions/central/question: core's two dialogues, answered however they are closed; reject when one did not load. */
 export type QuestionModule = {
