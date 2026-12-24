@@ -222,6 +222,32 @@ final class view_plan_summary_page_test extends advanced_testcase {
     }
 
     /**
+     * The ghost card counts what releasing the star brings under the scope in force, not the rest of the plan.
+     *
+     * Change that must make it fail: a count that leaves the scope out.
+     *
+     * @return void
+     */
+    public function test_the_ghost_card_counts_the_scope_painted(): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_plan_with_competencies(['Bravo']);
+        $this->setUser($fixture['user']);
+        $planid = (string) $fixture['plan']->get('id');
+        set_user_preference(constants::PREF_LEARNER_FAV, json_encode([$planid => [$fixture['ids']['Alpha']]]));
+
+        // Bravo is completed, so "To do" would bring Charlie alone.
+        set_user_preference(constants::PREF_LEARNER_VIEW, json_encode(['filter' => 'incomplete', 'favonly' => true]));
+        $data = $this->export($fixture['plan']);
+        $this->assertTrue($data['favonly']);
+        $this->assertSame(1, $data['nonfavouritecount']);
+        $this->assertSame(get_string('fav_ghost', 'local_dimensions', 1), $data['nonfavouritelabel']);
+
+        // The control: "All" brings Bravo too.
+        set_user_preference(constants::PREF_LEARNER_VIEW, json_encode(['filter' => 'all', 'favonly' => true]));
+        $this->assertSame(2, $this->export($fixture['plan'])['nonfavouritecount']);
+    }
+
+    /**
      * Favourites stored for one plan do not follow the learner into another.
      *
      * @return void

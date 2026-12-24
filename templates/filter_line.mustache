@@ -50,7 +50,8 @@
     * scopelabel (string) - Accessible name of the scope group
     * scopehidden (bool) - Whether the scope waits for its counts (the tracker's do)
     * scope (array) - Cells: value, label, count, hascount, checked, absent
-    * searchlabel, searchplaceholder (string) - The field's name and placeholder
+    * searchlabel, searchplaceholder (string) - The field's name and placeholder; the module swaps the placeholder for
+      the short one in data-placeholder-short at the two-line step, whose field cannot hold it
     * itemslabel (string) - Heading of the matching items in the suggestions
     * hasstar (bool), star (object) - pressed, count, hidden
     * haschipfilters (bool), chipfilters (object) - The chip panel's context
@@ -116,7 +117,7 @@
         <div class="local-dimensions-line-search" data-region="local-dimensions-line-search">
             <label class="local-dimensions-line-sronly" for="{{id}}-search">{{searchlabel}}</label>
             <i class="fa fa-search local-dimensions-line-searchicon" aria-hidden="true"></i>
-            <input type="search" id="{{id}}-search" class="local-dimensions-search-input" placeholder="{{searchplaceholder}}" autocomplete="off">
+            <input type="search" id="{{id}}-search" class="local-dimensions-search-input" placeholder="{{searchplaceholder}}" data-placeholder-short="{{#str}}line_search_short, local_dimensions{{/str}}" autocomplete="off">
             <button type="button" class="local-dimensions-line-eraser local-dimensions-tip" data-action="local-dimensions-search-clear" aria-label="{{#str}}line_clear_text, local_dimensions{{/str}}" data-dim-tip="{{#str}}line_clear_text, local_dimensions{{/str}}" hidden><i class="fa fa-eraser" aria-hidden="true"></i></button>
         </div>
         <button type="button" class="local-dimensions-line-iconbtn local-dimensions-line-searchopen local-dimensions-line-slides" data-action="local-dimensions-search-open" aria-controls="{{id}}-search" aria-expanded="false" aria-label="{{searchlabel}}" title="{{searchlabel}}"><i class="fa fa-search" aria-hidden="true"></i></button>
