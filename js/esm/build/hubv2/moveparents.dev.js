@@ -8,10 +8,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * goes into the shared store (so the panes reuse it), and what it opens leaves the panes alone. The
  * framework is the root, standing for the top level. The competency being moved is drawn and cannot be
  * chosen, and it never opens, so none of its descendants is ever offered (core would make the move a
- * cycle; the canvas refuses before asking). Its current parent is marked and cannot be chosen either:
- * a move there changes nothing. The bulk dock moves several competencies at once: each of them is closed and
- * cannot be chosen, and a parent is marked current, and refused, only when it is every one's parent already (a
- * competency already under the chosen parent is skipped, bulk.movePlan).
+ * cycle; the canvas refuses before asking). Its current parent is marked, and can be chosen: another
+ * position under it is a move too. The bulk dock moves several competencies at once, to the end of their new
+ * parent: each of them is closed and cannot be chosen, and a parent is marked current, and refused, only when it is
+ * every one's parent already (a competency already under the chosen parent is skipped, bulk.movePlan).
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -36,12 +36,7 @@ const pickerTree = /* @__PURE__ */ __name((tree, open, moving) => {
     expanded: open.filter((id) => !subjects.includes(id) && tree.branches[id] !== void 0 && !!tree.nodes[id]?.haschildren)
   };
 }, "pickerTree");
-const canMoveUnder = /* @__PURE__ */ __name((tree, target, moving, currentparent) => {
-  if (target === currentparent) {
-    return false;
-  }
-  return target === ROOT || !isWithin(tree, target, moving);
-}, "canMoveUnder");
+const canMoveUnder = /* @__PURE__ */ __name((tree, target, moving) => target === ROOT || !isWithin(tree, target, moving), "canMoveUnder");
 const sharedParent = /* @__PURE__ */ __name((tree, subjects) => {
   const parents = new Set(subjects.map((id) => tree.nodes[id]?.parentid ?? ROOT));
   return parents.size === 1 ? [...parents][0] : null;
@@ -54,11 +49,11 @@ const parentChoices = /* @__PURE__ */ __name((tree, open, moving, topname) => {
       return { ...row, disabled: false, current: false };
     }
     const current = row.id === currentparent;
-    const inside = row.id !== ROOT && subjects.some((id) => isWithin(tree, row.id, id));
-    return { ...row, current, disabled: current || inside };
+    const allowed = subjects.every((id) => canMoveUnder(tree, row.id, id));
+    return { ...row, current, disabled: current && subjects.length > 1 || !allowed };
   });
 }, "parentChoices");
-const hitSelectable = /* @__PURE__ */ __name((item, moving, currentparent) => subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id)) && item.id !== currentparent, "hitSelectable");
+const hitSelectable = /* @__PURE__ */ __name((item, moving, currentparent) => subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id)) && (subjectsOf(moving).length < 2 || item.id !== currentparent), "hitSelectable");
 export {
   canMoveUnder,
   hitSelectable,

@@ -1074,13 +1074,15 @@ const openNodeMoveModal = async(pane, node) => {
  * The level change cascades indentation and taxonomy through the whole subtree, so
  * a server re-render is the only honest refresh: the pane reloads and the moved
  * node is revealed (branch expanded, selected, flashed) at its new location.
- * Core appends the node at the end of the new parent's children, and resets the rule of the parent it leaves
- * and of the one it joins: when either has one, the move asks first.
+ * Core appends the node at the end of the new parent's children, and erases the rule of the parent it leaves
+ * and of the one it joins: when either has one, the move asks first. It would also break up a branch moved inside
+ * itself, which is refused from the parent's path read again.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} node The dragged [data-node] wrapper.
  * @param {HTMLElement|null} parentnode The new parent node, or null for the root level.
- * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules. Rejects only when it did not move.
+ * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules or it was refused. Rejects only when it
+ *     did not move.
  */
 const reparentNode = async(pane, node, parentnode) => {
     const row = node.querySelector(SELECTORS.row);
@@ -1095,10 +1097,12 @@ const reparentNode = async(pane, node, parentnode) => {
     const parentid = parentnode ? Number(parentnode.dataset.node) : 0;
     const parentrow = parentnode ? parentnode.querySelector(SELECTORS.row) : null;
     const goon = await RuleReset.confirmMove(
+        id,
         row.dataset.name || '',
         Number(row.dataset.parentid),
         parentid,
-        (parentrow && parentrow.dataset.name) || ''
+        (parentrow && parentrow.dataset.name) || '',
+        () => reloadPane(pane).catch(notifyError)
     );
     if (!goon) {
         return false;
@@ -1595,8 +1599,9 @@ const initSharedControls = (region, pane, view) => {
     let shown = view;
     const select = region.querySelector(SELECTORS.frameworkSelect);
     if (select && pane) {
+        // Not before a move being written in the workspace has ended, or nobody would be told how.
         select.addEventListener('change', () => {
-            showFramework(pane, Number(select.value) || 0).catch(notifyError);
+            whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(notifyError));
         });
     }
     initStructuresMenu(region, pane);
@@ -1625,6 +1630,23 @@ const initSharedControls = (region, pane, view) => {
         });
     }
 
+    /**
+     * Go from the workspace to the classic list, or back, which draws the tab again: like a change of framework, not before
+     * a move being written in the workspace has ended.
+     *
+     * @param {String} next The view.
+     */
+    const showOtherView = (next) => {
+        shown = next;
+        pane.dataset.view = next;
+        Preferences.saveDisplay({structure: {view: next}});
+        window.clearTimeout(searchDebounce);
+        const competencyid = WORKSPACE_VIEWS.includes(next) ? urlCompetencyId() : 0;
+        pane.dataset.competencyid = competencyid;
+        setUrlParams({view: next, competencyid: competencyid || null});
+        reloadPane(pane).catch(notifyError);
+    };
+
     const buttons = region.querySelectorAll(SELECTORS.switchView);
     buttons.forEach((button) => {
         button.addEventListener('click', () => {
@@ -1633,21 +1655,17 @@ const initSharedControls = (region, pane, view) => {
                 return;
             }
             const inworkspace = WORKSPACE_VIEWS.includes(next) && WORKSPACE_VIEWS.includes(shown);
+            if (!inworkspace) {
+                whenNothingIsOpen(() => showOtherView(next));
+                return;
+            }
             shown = next;
             pane.dataset.view = next;
             // The address names the view too, so a reload keeps it before the debounced preference lands.
             Preferences.saveDisplay({structure: {view: next}});
-            if (inworkspace) {
-                setUrlParams({view: next});
-                buttons.forEach((cell) => cell.setAttribute('aria-pressed', String(cell.dataset.view === next)));
-                document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
-                return;
-            }
-            window.clearTimeout(searchDebounce);
-            const competencyid = WORKSPACE_VIEWS.includes(next) ? urlCompetencyId() : 0;
-            pane.dataset.competencyid = competencyid;
-            setUrlParams({view: next, competencyid: competencyid || null});
-            reloadPane(pane).catch(notifyError);
+            setUrlParams({view: next});
+            buttons.forEach((cell) => cell.setAttribute('aria-pressed', String(cell.dataset.view === next)));
+            document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
         });
     });
 };

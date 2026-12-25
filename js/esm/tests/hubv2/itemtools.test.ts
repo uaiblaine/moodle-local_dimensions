@@ -142,15 +142,24 @@ describe('the framework\'s toolbar', () => {
     });
 });
 
-describe('a row of a narrow tree', () => {
-    const row: ToolbarAsk = {...rest, pane: 'outline', home: 'outline', narrow: true};
+describe('a row with room for "More" alone', () => {
+    const row: ToolbarAsk = {...rest, pane: 'outline', home: 'outline', room: 'more'};
 
     it('holds "More" alone, hovered or selected, and nothing at rest', () => {
         expect(held(context(), {...row, hovered: true})).toEqual([]);
         expect(itemTools(context(), {...row, selected: true})).toEqual({actions: [], primary: null, replaces: true});
         expect(held(context(), row)).toBeNull();
         // Control: the same row with room.
-        expect(held(context(), {...row, narrow: false, hovered: true})).toEqual(['edit', 'addchild']);
+        expect(held(context(), {...row, room: 'three', hovered: true})).toEqual(['edit', 'addchild']);
+    });
+
+    it('holds three buttons in the tree alone too, where the whole toolbar would take its name', () => {
+        const alone = context({layout: 'outline'});
+        const asked: ToolbarAsk = {...row, room: 'three', selected: true};
+        expect(itemTools(alone, asked)).toMatchObject({primary: null, replaces: true});
+        expect(held(alone, asked)).toEqual(['edit', 'addchild']);
+        // Control: the same row with room for all.
+        expect(held(alone, {...asked, room: 'all'})).toEqual(['edit', 'addchild', 'links', 'rule']);
     });
 
     it('keeps the "+" on the root', () => {

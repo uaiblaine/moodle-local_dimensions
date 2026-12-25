@@ -29,8 +29,11 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * menu (Menu.tsx, the toolbar's "More", a right click or Shift+F10), the command palette (Palette.tsx, Ctrl+K
  * while the focus is in the workspace), a double click or a key on an item (Alt+Enter edits, as the double click
  * does; Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
- * editor, Editor.tsx) asked for it. A competency moves under a new parent by picking it in a pane or
- * through "Move to" (MoveDialog.tsx); both end in moveUnder.
+ * editor, Editor.tsx) asked for it. A competency moves by picking its new parent in a pane, by dragging its row in the
+ * outline (usetreedrag.ts, DragLayer.tsx) or through "Move to" (MoveDialog.tsx), which reaches every place the drag does and
+ * is its way by keyboard; every way ends in moves.move() (usemoves.ts), which reads
+ * everything again, writes in one line with whatever else changes an order, draws the tree once from what it read afterwards
+ * and offers to undo it (MoveToast.tsx, Ctrl+Z, the palette). What opens something or writes waits for a move that is out.
  *
  * The framework is the tree's root: selected (nothing else is), the panel shows it. Its own actions are the
  * Structures tab's, run by that tab's AMD functions (amd/src/central/frameworks.js, through amd.ts) from the
@@ -71,7 +74,8 @@ import {
   menuActionsFor,
   shortcutAction,
   shortcutCaps,
-  specOf
+  specOf,
+  waitsForMoves
 } from "./commands";
 import { AppearanceDialog, DeleteDialog } from "./BulkDialogs";
 import { APPEARANCE_FIELDS, appearanceOutcome, deleteOutcome, deletionSummary, moveOutcome, movePlan, topmost } from "./bulk";
@@ -83,8 +87,10 @@ import { NO_IMPACT, deleteImpact, moveImpact, sameImpact } from "./impact";
 import { IDLE, LENSES, indexInsights, insightFacts, latest, lensOf } from "./insights";
 import { countsChild, drawnSet, lensMarks, pairsOnMap } from "./lenses";
 import { CheckButton, Checker, LensSection, LensSwitch } from "./LensPanel";
-import { focusReturn } from "./focusreturn";
+import { focusPlace, focusReturn, mayTakeFocus } from "./focusreturn";
 import { suggestIdnumber } from "./idnumber";
+import DragLayer, { dropWords } from "./DragLayer";
+import { cueOf } from "./droptarget";
 import { isSecondPress, isTextField, ownsPress, pressAfter } from "./gestures";
 import { itemTools, toolbarHome } from "./itemtools";
 import Menu from "./Menu";
@@ -106,18 +112,21 @@ import { load, notifyError } from "./amd";
 import { CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, moreKey, parentKey } from "./graph";
 import { EXPAND_ALL_BOUND, collapseAll, expandStep } from "./expandall";
 import { branchTarget, entryKey, isTypeAheadKey, keyAction, navOrder, nodeName, panTarget, typeAhead } from "./keynav";
-import Outline, { OUTLINE_ID } from "./Outline";
-import { editorSlot, outlineRows } from "./outlinerows";
+import Outline, { OUTLINE_ID, bandOf } from "./Outline";
+import { DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows } from "./outlinerows";
 import { useRoving } from "./roving";
 import { NONE, extend, keepOnly, pickGesture, pickLevel, prune, toggle as togglePicked } from "./multiselect";
 import { LAYOUT_EVENT, REDRAW_EVENT, activation, isLayout, panesOf } from "./selection";
 import Splitter from "./Splitter";
-import { isNarrow } from "./outlinewidth";
+import { UNMEASURED, WHOLE_TOOLBAR, rowTools } from "./outlinewidth";
 import { rememberLens, rememberSelection } from "./deeplink";
 import { blockedBody, confirmBody } from "./deletion";
 import { escapeHtml } from "./html";
 import { motionDuration } from "./motion";
-import { moveBody } from "./move";
+import { createdWords, ruleNotes } from "./move";
+import { isRefusal, moveAsk } from "./moves";
+import { PAGE_MAX, atTheEnd } from "./movesteps";
+import MoveToast from "./MoveToast";
 import { CanvasContext, CompetencyNode, FrameworkNode, MoreNode, RuleEdge } from "./Nodes";
 import Panel, { PANEL_ID } from "./Panel";
 import { toggleFold } from "./panelstate";
@@ -135,12 +144,11 @@ import {
   getNode,
   getNodes,
   insights as readInsights,
-  moveOne,
-  moveUpTimes,
+  readForMove,
   relatedTo,
   renameCompetency,
+  sendMoves,
   setAppearance,
-  setParent,
   updateRule
 } from "./repository";
 import { sectionsFor } from "./sections";
@@ -157,15 +165,25 @@ import {
   insertChildren,
   isExpanded,
   isWithin,
+  missingBranches,
   removeNode,
   replaceNode,
-  setExpanded
+  setExpanded,
+  settleMove
 } from "./tree";
 import { isScoped, offeredKinds, toldTotal, withheldLines } from "./usage";
 import UsageWindow from "./UsageWindow";
+import { useMoves } from "./usemoves";
 import { usePanes } from "./usepanes";
 import { useSections } from "./usesections";
+import { useTreeDrag } from "./usetreedrag";
 import { useUsage } from "./useusage";
+const cueFor = /* @__PURE__ */ __name((rows, dragged, out) => {
+  if (dragged) {
+    return dragged.target.kind === "place" ? dragged.target : null;
+  }
+  return out && out.place ? cueOf(rows, out.place) : null;
+}, "cueFor");
 const FORM_CLASS = "local_dimensions\\form\\competency_dynamic_form";
 const FRAMEWORK_FORM_CLASS = "local_dimensions\\form\\framework_dynamic_form";
 const MODAL_HIDDEN = "modal:hidden.localdimensionshubv2";
@@ -180,9 +198,11 @@ const NODE_SELECTOR = ".react-flow__node";
 const ROW_SELECTOR = '[role="treeitem"]';
 const OVERLAYS = ".react-flow__minimap, .react-flow__controls";
 const TYPE_AHEAD_PAUSE = 500;
+const PAGE_KEYS = ["palette", "nextfinding", "prevfinding", "undomove"];
 const EXPAND_ALL_PARALLEL = 4;
 const menuIn = /* @__PURE__ */ __name((menu, pane) => menu && menu.pane === pane ? menu.id : null, "menuIn");
 const itemKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "itemKey");
+const movedIdOf = /* @__PURE__ */ __name((question, chosen) => question ? question.ask.id : chosen, "movedIdOf");
 const messageOf = /* @__PURE__ */ __name((error) => {
   if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
     return error.message;
@@ -202,6 +222,8 @@ const LAYOUT_CLASSES = {
 };
 const WIDTH_PROPERTY = "--local-dimensions-hubv2-outline-width";
 const PANEL_WIDTH_PROPERTY = "--local-dimensions-hubv2-panel-width";
+const MESSAGE_PROPERTY = "--local-dimensions-hubv2-messagefoot";
+const DOCK_STANDS = 12;
 const INSIGHTS_DELAY = 800;
 const NAME_BATCH = 50;
 const NO_MARKS = /* @__PURE__ */ new Map();
@@ -226,6 +248,10 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const [measured, setMeasured] = useState({});
   const centreOn = useRef(null);
   const centreQuietly = useRef(false);
+  const centreStill = useRef(false);
+  const [landed, setLanded] = useState(null);
+  const [messageroom, setMessageroom] = useState(0);
+  const [dockroom, setDockroom] = useState(0);
   const removing = useRef(null);
   const asking = useRef(null);
   const [loadingBranches, setLoadingBranches] = useState([]);
@@ -235,7 +261,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const expandRun = useRef(0);
   const [notice, setNotice] = useState("");
   const [usageWindow, setUsageWindow] = useState(null);
-  const [narrowRows, setNarrowRows] = useState(false);
+  const [rowroom, setRowroom] = useState(UNMEASURED);
   const panesBox = useRef(null);
   const canvasRef = useRef(null);
   const listRef = useRef(null);
@@ -255,7 +281,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const editorRef = useRef(null);
   editorRef.current = editor;
   const editorSerial = useRef(0);
-  const [display, setDisplay] = useState({ idnumber: false, taxonomy: false });
+  const [display, setDisplay] = useState(() => displayFrom({}));
   const rootRef = useRef(null);
   const summaryRef = useRef(null);
   const lensHeading = useRef(null);
@@ -311,25 +337,47 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   usageRef.current = usage.state;
   const relating = useRef(null);
   const [impact, setImpactState] = useState(NO_IMPACT);
-  const moveDialogRef = useRef(null);
-  moveDialogRef.current = moveDialog;
   const multiselect = framework.canmanage;
   const [picked, setPicked] = useState(NONE);
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
   const [bulk, setBulk] = useState(null);
+  const movesHost = useRef(null);
+  const moves = useMoves(labels, framework.id, mac, movesHost);
+  const { question, wrote, busy } = moves;
+  const movedid = movedIdOf(question, moveDialog);
+  const movedRef = useRef(null);
+  movedRef.current = movedid;
+  const rows = useMemo(() => outlineRows(tree, framework.shortname), [tree, framework.shortname]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const dragLayer = useRef(null);
+  const dragHost = useRef(null);
+  const { dragged, barred, ...drag } = useTreeDrag(listRef, dragLayer, dragHost, rows, moves.working);
   const layersRef = useRef(false);
-  layersRef.current = [editor, moveDialog, bulk, usageWindow].some((layer) => layer !== null);
-  const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
-  useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk, usageWindow]);
+  const layers = [editor, moveDialog, question, bulk, usageWindow];
+  layersRef.current = [...layers, dragged].some((layer) => layer !== null);
+  const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current || busy()), [busy]);
+  useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, question, bulk, usageWindow, dragged, moves.working]);
+  const { failure } = moves;
   useEffect(() => {
+    const handOn = /* @__PURE__ */ __name(() => {
+      const words = failure();
+      if (words !== null) {
+        load("local_dimensions/central/toast").then((toast) => toast.add(escapeHtml(words), { type: "danger", autohide: false })).catch(notifyError);
+      }
+    }, "handOn");
     const onRedraw = /* @__PURE__ */ __name((event) => {
       event.preventDefault();
-      redraw.run(event.detail.task);
+      const { task } = event.detail;
+      redraw.run(() => {
+        handOn();
+        task();
+      });
     }, "onRedraw");
     document.addEventListener(REDRAW_EVENT, onRedraw);
     return () => document.removeEventListener(REDRAW_EVENT, onRedraw);
-  }, [redraw]);
+  }, [redraw, failure]);
   const commit = useCallback((update) => {
     treeRef.current = update(treeRef.current);
     setTree(treeRef.current);
@@ -343,14 +391,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     const items = [];
     let total = 0;
     do {
-      const page = await browse(framework.id, parent, items.length, pagesize);
+      const page = await browse(framework.id, parent, items.length, PAGE_MAX);
       items.push(...page.items);
       total = page.total;
       if (page.items.length === 0) {
         break;
       }
     } while (items.length < Math.min(wanted, total));
-    commit((current) => insertChildren(current, parent, { items, total }));
+    commit((current) => insertChildren(current, parent, { items: items.slice(0, Math.max(wanted, pagesize)), total }));
   }, [commit, framework.id, pagesize]);
   const refreshParent = useCallback(async (parent) => {
     if (parent === ROOT) {
@@ -505,7 +553,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const loadMore = useCallback((parent) => {
     nextPage(parent).catch(notifyError);
   }, [nextPage]);
-  const announce = /* @__PURE__ */ __name((message) => setAnnouncement(message), "announce");
+  const announce = /* @__PURE__ */ __name((message2) => setAnnouncement(message2), "announce");
   const endMove = useCallback((cancelled) => {
     movingRef.current = null;
     setMoving(null);
@@ -540,7 +588,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     const status = insightsStatus.current;
     return status === "idle" || status === "failed" ? loadInsights() : Promise.resolve();
   }, [loadInsights]);
-  const settled = useCallback((id) => {
+  const rereadAfter = useCallback((id) => {
     if (specOf(id).changes && insightsStatus.current !== "idle") {
       loadInsights().catch(notifyError);
     }
@@ -548,6 +596,10 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       loadSections(selectedRef.current, true);
     }
   }, [loadInsights, loadSections]);
+  const settled = useCallback((id) => {
+    wrote();
+    rereadAfter(id);
+  }, [rereadAfter, wrote]);
   const need = useCallback((ids) => {
     const missing = ids.filter((id) => id > 0 && !treeRef.current.nodes[id] && !naming.current.has(id) && namedPaths.current[id] === void 0);
     for (let start = 0; start < missing.length; start += NAME_BATCH) {
@@ -569,7 +621,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     setImpactState((current) => sameImpact(current, next) ? current : next);
   }, []);
   const onMoveTarget = useCallback((target) => {
-    const source = moveDialogRef.current !== null ? treeRef.current.nodes[moveDialogRef.current] : void 0;
+    const source = movedRef.current !== null ? treeRef.current.nodes[movedRef.current] : void 0;
     setImpact(source && target !== null ? moveImpact(source.parentid, target) : NO_IMPACT);
   }, [setImpact]);
   const panTo = /* @__PURE__ */ __name((key) => {
@@ -599,9 +651,6 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     return { view: { width: box.width, height: box.height }, obstacles };
   }, "measureCanvas");
   const order = useMemo(() => navOrder(tree), [tree]);
-  const rows = useMemo(() => outlineRows(tree, framework.shortname), [tree, framework.shortname]);
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
   const mapStop = useRoving({
     order,
     tree,
@@ -663,13 +712,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       mapStop.focusKey(key, pan);
     }
   }, "focusItem");
-  const freshParent = useCallback(async (id) => {
-    if (id === ROOT) {
-      return null;
-    }
-    const answer = await getNode(id);
-    return answer.found && answer.node ? answer.node : null;
-  }, []);
+  const readPlaces = useCallback((ask) => readForMove(framework.id, ask), [framework.id]);
   const askOnce = /* @__PURE__ */ __name(async (ask) => {
     if (asking.current) {
       return false;
@@ -684,39 +727,23 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       }
     }
   }, "askOnce");
-  const askMove = /* @__PURE__ */ __name(async (source, target) => {
-    const parents = Promise.all([freshParent(source.parentid), freshParent(target)]);
-    const [oldparent, newparent] = await track("move", parents);
-    const known = target === ROOT ? null : { shortname: treeRef.current.nodes[target]?.shortname ?? "", ruletype: null };
-    const question = moveBody(labels, source.shortname, oldparent, newparent ?? known);
-    const dialogue = await load("local_dimensions/central/question");
-    setImpact(moveImpact(source.parentid, target));
-    return dialogue.askSave(labels.hubv2_movetitle, question, labels.hubv2_move).finally(() => setImpact(NO_IMPACT));
-  }, "askMove");
-  const moveUnder = /* @__PURE__ */ __name((source, target, confirm) => {
-    if (target !== ROOT && isWithin(treeRef.current, target, source.id)) {
-      announce(labels.hubv2_moveinvalid);
-      return;
+  const moveTo = /* @__PURE__ */ __name((id, place, agreed = []) => {
+    moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);
+  }, "moveTo");
+  const commitMove = /* @__PURE__ */ __name((id, place, agreed) => {
+    const asked = question?.ask;
+    closeMoveDialog();
+    if (asked && asked.place === place) {
+      moves.move({ ...asked, agreed }).catch(notifyError);
+    } else {
+      moveTo(id, place, agreed);
     }
-    if (target === source.parentid) {
-      return;
-    }
-    (async () => {
-      if (confirm && !await askOnce(() => askMove(source, target))) {
-        return;
-      }
-      endMove(false);
-      await track("move", (async () => {
-        await setParent(source.id, target);
-        const answer = await getNode(source.id);
-        if (answer.found) {
-          await relocate(source.id, source.parentid, answer);
-        }
-        announce(fill(labels.hubv2_moved, source.shortname));
-        settled("moveto");
-      })());
-    })().catch(notifyError);
-  }, "moveUnder");
+  }, "commitMove");
+  const closeMoveDialog = /* @__PURE__ */ __name(() => {
+    setMoveDialog(null);
+    moves.closeQuestion();
+    setImpact(NO_IMPACT);
+  }, "closeMoveDialog");
   const pickParent = /* @__PURE__ */ __name((target) => {
     const source = movingRef.current !== null ? treeRef.current.nodes[movingRef.current] : void 0;
     if (!source) {
@@ -731,7 +758,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       endMove(true);
       return;
     }
-    moveUnder(source, target, true);
+    endMove(false);
+    moveTo(source.id, atTheEnd(target));
   }, "pickParent");
   const activate = /* @__PURE__ */ __name((id, from) => {
     actIn(from);
@@ -770,6 +798,21 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       choose(null);
     }
   }, "onNodesChange");
+  const nameNow = /* @__PURE__ */ __name((id) => treeRef.current.nodes[id]?.shortname ?? names[id] ?? "", "nameNow");
+  const land = /* @__PURE__ */ __name(async (placed, joined) => {
+    const { id } = placed.node;
+    centreOn.current = competencyKey(id);
+    centreQuietly.current = !mayTakeFocus(document.activeElement, rootRef.current);
+    centreStill.current = !joined;
+    commit((current) => settleMove(current, placed));
+    if (missingBranches(treeRef.current, placed.pathids).length > 0 || !treeRef.current.nodes[id] || placed.pathids.some((above) => !treeRef.current.nodes[above])) {
+      await ensureVisible(id, placed.pathids);
+    }
+    if (selectedRef.current !== id) {
+      choose(id);
+    }
+    setLanded((current) => ({ key: competencyKey(id), serial: (current?.serial ?? 0) + 1 }));
+  }, "land");
   const dropGone = /* @__PURE__ */ __name((id) => {
     track("refresh", (async () => {
       let at = id;
@@ -835,6 +878,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
          * @returns {void}
          */
         saved: /* @__PURE__ */ __name((answer) => {
+          wrote();
           if (selectedRef.current !== null && selectedRef.current !== node2?.id) {
             loadSelection(selectedRef.current);
           }
@@ -851,11 +895,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       });
     }).catch(notifyError);
   }, "openForm");
-  const storeRule = /* @__PURE__ */ __name((node2, config) => track("refresh", updateRule(node2.id, config).then(() => refreshNode(node2.id))).then(() => {
-    announce(labels["core:changessaved"]);
-    settled("rule");
-    return void 0;
-  }), "storeRule");
+  const storeRule = /* @__PURE__ */ __name((node2, config) => {
+    wrote();
+    return track("refresh", updateRule(node2.id, config).then(() => refreshNode(node2.id))).then(() => {
+      announce(labels["core:changessaved"]);
+      settled("rule");
+      return void 0;
+    });
+  }, "storeRule");
   const editRule = /* @__PURE__ */ __name((node2) => {
     (async () => {
       const children = await track("rule", allChildren(framework.id, node2.id, pagesize));
@@ -893,20 +940,55 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     announce(fill(labels.hubv2_movepick, node2.shortname));
     focusItem(competencyKey(node2.id));
   }, "startMove");
-  const stepMove = /* @__PURE__ */ __name((node2, up) => {
-    track("refresh", (async () => {
-      await moveOne(node2.id, up);
-      const index2 = treeRef.current.branches[node2.parentid]?.ids.indexOf(node2.id) ?? -1;
+  const stepMove = /* @__PURE__ */ __name((id, up) => {
+    moves.run(async ({ live, free }) => {
+      if (!free()) {
+        return;
+      }
+      const node2 = treeRef.current.nodes[id];
+      const state = actionState(up ? "moveup" : "movedown", contextFor(id));
+      if (!node2 || state !== "enabled") {
+        if (node2 && state === "disabled") {
+          announce(fill(up ? labels.hubv2_reorder_first : labels.hubv2_reorder_last, node2.shortname));
+        }
+        return;
+      }
+      wrote();
+      const index2 = treeRef.current.branches[node2.parentid]?.ids.indexOf(id) ?? -1;
+      let failure2 = null;
+      await sendMoves(id, [{ kind: up ? "up" : "down" }]).catch((error) => {
+        failure2 = error;
+      });
+      if (!live()) {
+        return;
+      }
       await reloadBranch(node2.parentid, index2 + (up ? 1 : 2));
       const branch = treeRef.current.branches[node2.parentid];
-      const values = {
-        name: node2.shortname,
-        position: String((branch?.ids.indexOf(node2.id) ?? -1) + 1),
-        total: String(branch?.total ?? 0)
-      };
-      announce(fillObject(up ? labels.hubv2_reordered_up : labels.hubv2_reordered_down, values));
-    })()).catch(notifyError);
+      const position = branch?.ids.indexOf(id) ?? -1;
+      if (position < 0) {
+        await showMovedAway(node2);
+      } else if (failure2 === null) {
+        announce(fillObject(up ? labels.hubv2_reordered_up : labels.hubv2_reordered_down, {
+          name: node2.shortname,
+          position: String(position + 1),
+          total: String(branch.total)
+        }));
+      }
+      if (failure2 !== null) {
+        throw failure2;
+      }
+    }).catch(notifyError);
   }, "stepMove");
+  const showMovedAway = /* @__PURE__ */ __name(async (node2) => {
+    const answer = await getNode(node2.id);
+    if (!answer.found) {
+      dropGone(node2.id);
+      announce(fill(labels.hubv2_move_goneafter, node2.shortname));
+      return;
+    }
+    await relocate(node2.id, node2.parentid, answer);
+    announce(fill(labels.hubv2_reorder_elsewhere, node2.shortname));
+  }, "showMovedAway");
   const remove = /* @__PURE__ */ __name((node2) => {
     askOnce(async () => {
       const notification = await load("core/notification");
@@ -933,6 +1015,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         removing.current = null;
         return;
       }
+      wrote();
       await track("refresh", (async () => {
         const done = await deleteCompetency(node2.id).catch((error) => {
           removing.current = null;
@@ -1003,6 +1086,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, "rereadParent");
   const commitAppearance = /* @__PURE__ */ __name(async (fields) => {
     const ids = pickedRef.current.ids;
+    wrote();
     try {
       const answer = await track("bulk", setAppearance(framework.id, ids, fields));
       const names2 = APPEARANCE_FIELDS;
@@ -1026,56 +1110,84 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       return messageOf(error);
     }
   }, "commitAppearance");
-  const bulkMove = /* @__PURE__ */ __name((target) => {
+  const stopWords = /* @__PURE__ */ __name((id, outcome, target) => {
+    const elsewhere = fill(labels.hubv2_move_elsewhere, nameNow(id));
+    switch (outcome.kind) {
+      case "moved":
+      case "same":
+        return null;
+      case "partly":
+        return outcome.at.parent === target ? null : outcome.reason || elsewhere;
+      case "ask":
+        return ruleNotes(labels, outcome.rules).join(" ");
+      case "inside":
+        return labels.hubv2_moveinvalid;
+      case "gone":
+        return fill(labels.hubv2_move_gone, nameNow(outcome.what === "parent" ? target : id));
+      case "lost":
+        return fill(labels.hubv2_move_lost, nameNow(id));
+      case "not":
+      case "unknown":
+        return outcome.reason;
+      default:
+        return elsewhere;
+    }
+  }, "stopWords");
+  const bulkMove = /* @__PURE__ */ __name((target, agreed) => {
     closeBulk();
+    wrote();
     const plan = movePlan(treeRef.current, pickedRef.current.ids, target);
-    track("bulk", (async () => {
+    moves.run(async ({ fly, live, mark }) => {
       const result = { moved: 0, skipped: plan.skipped.length, refused: null, left: 0 };
-      const moved = [];
-      const parents = /* @__PURE__ */ new Set();
-      let failed = null;
-      for (let index2 = 0; index2 < plan.move.length; index2++) {
+      let stopped = null;
+      let lost = null;
+      for (let index2 = 0; index2 < plan.move.length && stopped === null; index2++) {
         const id = plan.move[index2];
-        const node2 = treeRef.current.nodes[id];
+        const name = nameNow(id);
         announce(fillObject(labels.hubv2_bulk_move_progress, {
           position: String(index2 + 1),
           total: String(plan.move.length)
         }));
-        try {
-          await setParent(id, target);
-        } catch (error) {
-          failed = id;
-          result.refused = { name: node2?.shortname ?? "", reason: messageOf(error) };
-          result.left = plan.move.length - index2 - 1;
-          break;
+        mark(id, atTheEnd(target));
+        const outcome = await fly(moveAsk(treeRef.current, id, atTheEnd(target), agreed));
+        if (!live()) {
+          return;
         }
-        moved.push(id);
-        parents.add(node2?.parentid ?? ROOT);
-      }
-      result.moved = moved.length;
-      moved.forEach((id) => commit((current) => forgetBranch(current, id)));
-      for (const parent of parents) {
-        await rereadParent(parent);
-      }
-      if (moved.length > 0) {
-        await rereadParent(target, (treeRef.current.branches[target]?.ids.length ?? 0) + moved.length);
-        if (hasBranch(treeRef.current, target)) {
-          commit((current) => setExpanded(current, target, true));
+        const reason = stopWords(id, outcome, target);
+        if ("placed" in outcome && outcome.placed) {
+          const { placed } = outcome;
+          commit((current) => settleMove(current, placed));
+        } else if (outcome.kind === "gone" && outcome.remove.length > 0) {
+          dropGone(outcome.remove[0]);
+        }
+        if (reason === null) {
+          result.moved++;
+        } else {
+          stopped = index2;
+          lost = outcome.kind === "unknown" ? outcome.flight : null;
+          result.refused = { name, reason: lost ? null : reason };
+          result.left = plan.move.length - index2 - 1;
         }
       }
       if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
         choose(null);
       }
-      const stopped = failed;
-      updatePicked((current) => stopped === null ? NONE : keepOnly(current, plan.move.slice(plan.move.indexOf(stopped))));
-      announce(moveOutcome(labels, result));
-      if (moved.length > 0) {
+      const kept = stopped === null ? [] : plan.move.slice(stopped);
+      updatePicked((current) => stopped === null ? NONE : keepOnly(current, kept));
+      if (result.moved > 0) {
         settled("bulkmove");
       }
-    })()).catch(notifyError);
+      const words = moveOutcome(labels, result);
+      if (result.refused) {
+        moves.tell({ text: words, said: words, failed: true }, lost);
+      } else {
+        announce(words);
+      }
+    }).catch(notifyError);
   }, "bulkMove");
   const bulkDelete = /* @__PURE__ */ __name((summary) => {
     closeBulk();
+    wrote();
     track("bulk", (async () => {
       const deleted = [];
       const failed = [];
@@ -1263,9 +1375,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         }
       }
       if (capped && run === expandRun.current) {
-        const message = fill(labels.hubv2_expandall_capped, String(EXPAND_ALL_BOUND));
-        setNotice(message);
-        announce(message);
+        const message2 = fill(labels.hubv2_expandall_capped, String(EXPAND_ALL_BOUND));
+        setNotice(message2);
+        announce(message2);
       }
     })()).finally(() => {
       if (run === expandRun.current) {
@@ -1298,7 +1410,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       lens: lensRef.current,
       usagelevel: indexRef.current ? indexRef.current.answer.usagelevel : null,
       findings: indexRef.current ? indexRef.current.answer.checks.length : null,
-      picked: pickedRef.current.ids.length
+      picked: pickedRef.current.ids.length,
+      undoable: moves.undoable()
     };
   }, "contextFor");
   const switchLayout = /* @__PURE__ */ __name((next) => {
@@ -1352,33 +1465,77 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       outlineStop.focusKey(current.after !== null ? competencyKey(current.after) : parentKey(current.parent));
     }
   }, "closeEditor");
+  const placeCreated = /* @__PURE__ */ __name((id, parent, after, name) => {
+    const branch = treeRef.current.branches[parent];
+    const anchor = after === null ? -1 : branch?.ids.indexOf(after) ?? -1;
+    const place = after !== null && anchor < 0 ? atTheEnd(parent) : { parent, position: anchor + 1, after, before: branch?.ids[anchor + 1] ?? null };
+    return {
+      id,
+      from: parent,
+      place,
+      agreed: [],
+      hint: branch?.total ?? 0,
+      created: name,
+      drawn: { from: branch?.ids.length ?? 0, to: branch?.ids.length ?? 0 }
+    };
+  }, "placeCreated");
+  const createdOrNot = /* @__PURE__ */ __name(async (parent, name) => {
+    await moves.run(async () => {
+      await reloadBranch(parent, (treeRef.current.branches[parent]?.total ?? 0) + 1);
+      setCount(await countCompetencies(framework.id));
+    }).catch(notifyError);
+    return fill(labels.hubv2_editor_unknown, name);
+  }, "createdOrNot");
   const saveCreate = /* @__PURE__ */ __name(async (parent, after, name, idnumber) => {
+    const made = { id: null };
     try {
-      const created = await track("editor", (async () => {
+      const told = await track("editor", moves.run(async ({ fly, live }) => {
+        wrote();
         const id = await createCompetency(framework.id, parent, name, idnumber);
-        const total = (await browse(framework.id, parent, 0, 1)).total;
-        const anchor = after === null ? -1 : treeRef.current.branches[parent]?.ids.indexOf(after) ?? -1;
-        const place = after === null ? 0 : anchor + 1;
-        if (after === null || anchor >= 0) {
-          await moveUpTimes(id, total - 1 - place);
+        if (!live()) {
+          return true;
         }
-        await reloadBranch(parent, place + 1);
-        await refreshParent(parent);
+        made.id = id;
+        const outcome = await fly(placeCreated(id, parent, after, name));
+        if (!live()) {
+          return true;
+        }
+        if ("placed" in outcome && outcome.placed) {
+          const { placed } = outcome;
+          commit((current) => settleMove(current, placed));
+        } else {
+          await reloadBranch(parent, (treeRef.current.branches[parent]?.total ?? 0) + 1).catch(() => null);
+        }
         commit((current) => setExpanded(current, parent, true));
-        setCount(await countCompetencies(framework.id));
-        announce(fill(labels.hubv2_editor_created, name));
+        await countCompetencies(framework.id).then(setCount).catch(notifyError);
         settled("quicksibling");
-        return id;
-      })());
+        const words = createdWords(labels, name, outcome, nameNow);
+        if (words.failed) {
+          moves.tell(words, outcome.kind === "unknown" ? outcome.flight : null);
+        } else {
+          announce(words.said);
+        }
+        return true;
+      }));
+      if (made.id === null) {
+        return await createdOrNot(parent, name);
+      }
+      if (told === null) {
+        await moves.whenQuiet();
+        await countCompetencies(framework.id).then(setCount).catch(notifyError);
+      }
       editorSerial.current++;
-      setEditor({ mode: "create", parent, after: created, serial: editorSerial.current });
+      const next = treeRef.current.nodes[made.id]?.parentid === parent ? made.id : after;
+      setEditor({ mode: "create", parent, after: next, serial: editorSerial.current });
       return null;
     } catch (error) {
-      return messageOf(error);
+      return made.id === null && !isRefusal(error) ? createdOrNot(parent, name) : messageOf(error);
     }
   }, "saveCreate");
   const saveRename = /* @__PURE__ */ __name(async (id, name) => {
     try {
+      await moves.whenQuiet();
+      wrote();
       await track("editor", renameCompetency(id, name).then(() => refreshNode(id)));
       closeEditor();
       announce(labels["core:changessaved"]);
@@ -1412,7 +1569,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         break;
       case "moveup":
       case "movedown":
-        stepMove(target, id === "moveup");
+        stepMove(target.id, id === "moveup");
         break;
       case "rule":
         editRule(target);
@@ -1455,7 +1612,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-external-link me-1", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-              lineNumber: 2318,
+              lineNumber: 2577,
               columnNumber: 21
             }),
             labels.central_frameworks_openscales
@@ -1465,7 +1622,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 2316,
+          lineNumber: 2575,
           columnNumber: 17
         }
       ) : void 0,
@@ -1597,13 +1754,20 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       case "summary":
         showSummary();
         break;
+      case "undomove":
+        moves.undo();
+        break;
       default:
         break;
     }
   }, "runWorkspaceAction");
   const runAction = /* @__PURE__ */ __name((id, targetid) => {
     const context = contextFor(targetid);
-    if (actionState(id, context) !== "enabled") {
+    if (actionState(id, context) !== "enabled" || targetid !== null && moves.holds(targetid) && specOf(id).scope === "node") {
+      return;
+    }
+    if (waitsForMoves(id) && moves.busy()) {
+      moves.afterwards(() => runAction(id, targetid));
       return;
     }
     const scope = specOf(id).scope;
@@ -1619,7 +1783,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, "runAction");
   const menuActions = /* @__PURE__ */ __name((id) => {
     const context = contextFor(id);
-    return id === ROOT || context.node ? menuActionsFor(context) : [];
+    return (id === ROOT || context.node) && !moves.holds(id) ? menuActionsFor(context) : [];
   }, "menuActions");
   const giveFocusBack = /* @__PURE__ */ __name((origin, key) => {
     const target = focusReturn(origin, lastPane.current, panesRef.current);
@@ -1707,7 +1871,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const rootCommand = /* @__PURE__ */ __name((command, element, from) => {
     const allowed = framework.canmanage && movingRef.current === null && layoutRef.current !== "map";
     if (command === "quickchild" && from === "outline" && allowed) {
-      startCreate(ROOT, null);
+      moves.afterwards(() => startCreate(ROOT, null));
       return true;
     }
     if (command === "edit" && actionState("fwedit", contextFor(null)) === "enabled") {
@@ -1723,12 +1887,12 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     }
     return false;
   }, "rootCommand");
-  const keyCommand = /* @__PURE__ */ __name((command, key, element, from) => {
+  const keyCommand = /* @__PURE__ */ __name((command, key, element, from, held) => {
     if (key === FRAMEWORK_ID) {
       return rootCommand(command, element, from);
     }
     const id = competencyOf(key);
-    if (id === null || command === "palette") {
+    if (id === null || command === "palette" || moves.holds(id)) {
       return false;
     }
     if (command === "menu") {
@@ -1739,6 +1903,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         choose(id);
       }
       setMenu({ id, anchor: element, pane: from });
+      return true;
+    }
+    if ((command === "moveup" || command === "movedown") && held && moves.busy()) {
       return true;
     }
     const context = contextFor(id);
@@ -1757,13 +1924,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     if (formRef.current) {
       return;
     }
-    if (event.key === "Escape" && pickedRef.current.ids.length > 0 && menu === null && !palette && moveDialog === null && bulk === null && usageWindow === null && editorRef.current === null && movingRef.current === null) {
+    if (event.key === "Escape" && pickedRef.current.ids.length > 0 && menu === null && !palette && movedid === null && bulk === null && usageWindow === null && editorRef.current === null && movingRef.current === null) {
       event.preventDefault();
       clearPicked();
       return;
     }
     const command = shortcutAction(event, "map");
-    if (palette || moveDialog !== null || bulk !== null || usageWindow !== null) {
+    if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
       return;
     }
     if (command === "nextfinding" || command === "prevfinding") {
@@ -1783,11 +1950,139 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const restoreFocus = /* @__PURE__ */ __name(() => {
     giveFocusBack({ kind: "layer" }, entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
   }, "restoreFocus");
+  const taken = /* @__PURE__ */ __name(() => formRef.current !== null || asking.current !== null, "taken");
+  const covered = /* @__PURE__ */ __name(() => taken() || layers.some((layer) => layer !== null) || palette || movingRef.current !== null || document.querySelector('.modal.show, [aria-modal="true"]') !== null, "covered");
+  dragHost.current = {
+    rows,
+    tree,
+    rtl,
+    /**
+     * What keeps a row from being dragged: the viewer's rights (the rows of a reader never ask), an open layer or one on
+     * its way, a selection for the dock, or a move that is out.
+     *
+     * @returns {string|null} Which, or null.
+     */
+    bar: /* @__PURE__ */ __name(() => {
+      if (!framework.canmanage || covered()) {
+        return "silent";
+      }
+      if (pickedRef.current.ids.length > 0) {
+        return "picks";
+      }
+      return moves.busy() ? "moves" : null;
+    }, "bar"),
+    /**
+     * Give the row the focus, which it keeps wherever it lands. What was said last goes, or the same words would not be
+     * read again.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    began: /* @__PURE__ */ __name((id) => {
+      setMenu(null);
+      announce("");
+      outlineStop.focusKey(competencyKey(id), false);
+    }, "began"),
+    /**
+     * Forget the press, so that the next one is no second of a double click.
+     *
+     * @returns {void}
+     */
+    ended: /* @__PURE__ */ __name(() => {
+      pressed.current = null;
+    }, "ended"),
+    /**
+     * Select the row pressed, when the press was a click after all.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    select: /* @__PURE__ */ __name((id) => {
+      pressed.current = null;
+      if (selectedRef.current !== id) {
+        activate(id, "outline");
+      }
+    }, "select"),
+    /**
+     * Move the row where it was let go, unless something opened over the panes meanwhile.
+     *
+     * @param {number} id The competency.
+     * @param {object} place The place.
+     * @returns {void}
+     */
+    drop: /* @__PURE__ */ __name((id, place) => {
+      if (!covered()) {
+        moveTo(id, place);
+      }
+    }, "drop"),
+    /**
+     * Say that the drag was given up.
+     *
+     * @returns {void}
+     */
+    cancelled: /* @__PURE__ */ __name(() => announce(labels.hubv2_movecancelled), "cancelled"),
+    open: openBranch,
+    more: loadMore
+  };
+  movesHost.current = {
+    /**
+     * The tree as it is now.
+     *
+     * @returns {object} The tree.
+     */
+    tree: /* @__PURE__ */ __name(() => treeRef.current, "tree"),
+    nameOf: nameNow,
+    land,
+    /**
+     * Take out what the server no longer has, each with the branch it was in read again.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {void}
+     */
+    drop: /* @__PURE__ */ __name((ids) => ids.forEach(dropGone), "drop"),
+    say: announce,
+    /**
+     * Give a competency's row the focus, or the nearest one drawn above it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    focus: /* @__PURE__ */ __name((id) => giveFocusBack({ kind: "layer" }, entryKey(treeRef.current, navOrder(treeRef.current), id)), "focus"),
+    /**
+     * Where the focus is.
+     *
+     * @returns {string} The place.
+     */
+    focusPlace: /* @__PURE__ */ __name(() => focusPlace(document.activeElement, rootRef.current), "focusPlace"),
+    /**
+     * Whether anything is open over the workspace, or a row is being dragged.
+     *
+     * @returns {boolean} Whether something is.
+     */
+    layerOpen: /* @__PURE__ */ __name(() => covered() || menu !== null || drag.active(), "layerOpen"),
+    taken,
+    /**
+     * Close what may be opened while a move is read: the palette, a menu, the usage window.
+     *
+     * @returns {void}
+     */
+    clear: /* @__PURE__ */ __name(() => {
+      setPalette(false);
+      setMenu(null);
+      setUsageWindow(null);
+    }, "clear"),
+    /**
+     * Read again what a new parent changes: the rules, and what the panel says beside them.
+     *
+     * @returns {void}
+     */
+    changed: /* @__PURE__ */ __name(() => rereadAfter("moveto"), "changed")
+  };
   const toggleDisplay = /* @__PURE__ */ __name((option) => {
     const next = { ...display, [option]: !display[option] };
     setDisplay(next);
     load("local_dimensions/central/preferences").then((preferences) => {
-      preferences.saveDisplay({ structure: option === "idnumber" ? { id: next.idnumber } : { tax: next.taxonomy } });
+      preferences.saveDisplay({ structure: { [DISPLAY_MEMBERS[option]]: next[option] } });
       return null;
     }).catch(notifyError);
   }, "toggleDisplay");
@@ -1845,11 +2140,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       return;
     }
     const command = shortcutAction(event, from);
-    if (command === "palette" || command === "nextfinding" || command === "prevfinding") {
+    if (command !== null && PAGE_KEYS.includes(command)) {
       return;
     }
     if (command !== null) {
-      if (keyCommand(command, stop.activeRef.current, element, from)) {
+      if (keyCommand(command, stop.activeRef.current, element, from, event.repeat)) {
         event.preventDefault();
       }
       return;
@@ -1946,8 +2241,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   };
   useEffect(() => {
     load("local_dimensions/central/preferences").then((preferences) => {
-      const saved = preferences.getDisplay().structure;
-      setDisplay({ idnumber: !!saved.id, taxonomy: !!saved.tax });
+      setDisplay(displayFrom(preferences.getDisplay().structure));
       return null;
     }).catch(notifyError);
   }, []);
@@ -2143,13 +2437,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     }
     centreOn.current = null;
     if (panesRef.current.map) {
-      const zoom = Math.max(flow.getZoom(), 0.8);
-      flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, { zoom, duration: motionDuration(300) }).catch(() => null);
+      if (centreStill.current) {
+        panTo(key);
+      } else {
+        const zoom = Math.max(flow.getZoom(), 0.8);
+        flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, { zoom, duration: motionDuration(300) }).catch(() => null);
+      }
     }
     if (!centreQuietly.current) {
       focusItem(key, false);
     }
     centreQuietly.current = false;
+    centreStill.current = false;
   }, [graph, flow]);
   useEffect(() => {
     const onLayout = /* @__PURE__ */ __name((event) => {
@@ -2166,7 +2465,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     if (!list) {
       return void 0;
     }
-    const observer = new ResizeObserver(() => setNarrowRows(isNarrow(list.getBoundingClientRect().width, window.matchMedia("(pointer: coarse)").matches)));
+    const observer = new ResizeObserver(() => setRowroom({
+      width: list.clientWidth,
+      narrow: list.offsetWidth < WHOLE_TOOLBAR,
+      coarse: window.matchMedia("(pointer: coarse)").matches
+    }));
     observer.observe(list);
     return () => observer.disconnect();
   }, [layout]);
@@ -2191,20 +2494,19 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, [graph, flow, rtl]);
   const selectedcontext = contextFor(selected);
   const home = toolbarHome(acted, menu ?? hover, selected ?? ROOT, panes);
-  const toolsFor = /* @__PURE__ */ __name((id, pane, hovered) => {
+  const toolsFor = /* @__PURE__ */ __name((id, pane, hovered, room = "all") => {
     const context = contextFor(id);
-    if (id !== ROOT && !context.node) {
+    if (id !== ROOT && !context.node || moves.holds(id)) {
       return null;
     }
     const open = menuIn(menu, pane) === id;
-    const narrow = pane === "outline" && narrowRows;
-    return itemTools(context, { pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, narrow });
+    return itemTools(context, { pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, room });
   }, "toolsFor");
   const latestTools = useRef({ toolsFor, onTool, hoverItem });
   latestTools.current = { toolsFor, onTool, hoverItem };
   const mapToolsFor = useCallback(
     (id, hovered) => latestTools.current.toolsFor(id, "map", hovered),
-    [tree, framework, selected, moving, picked, home, menu, layout, count]
+    [tree, framework, selected, moving, picked, home, menu, layout, count, moves.out]
   );
   const onMapTool = useCallback((id, action, event) => latestTools.current.onTool(id, "map", action, event), []);
   const onMapHover = useCallback((id, on) => latestTools.current.hoverItem(id, "map", on), []);
@@ -2274,6 +2576,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
      * @returns {void}
      */
     rightClick: /* @__PURE__ */ __name((row, event) => onContext(row.id, "outline", event.currentTarget, event), "rightClick"),
+    grab: drag.press,
     /**
      * Take the pointer coming to a row or leaving it.
      *
@@ -2330,6 +2633,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   };
   const outlineHints = /* @__PURE__ */ __name(() => {
     const hints = [];
+    if (multiselect && !rowroom.coarse) {
+      hints.push({ gesture: labels.hubv2_hint_drag, label: labels.hubv2_move });
+    }
     if (framework.canmanage) {
       const keys = [
         [{ key: "F10", shift: true }, labels.hubv2_hint_actions],
@@ -2359,6 +2665,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             mode: "rename",
             label: fill(labels.hubv2_editor_rename, renamed.shortname),
             level: row.level,
+            narrow: rowroom.narrow,
             initialname: renamed.shortname,
             initialidnumber: "",
             onSave: (name) => saveRename(renamedid, name),
@@ -2368,7 +2675,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3626,
+            lineNumber: 4054,
             columnNumber: 21
           }
         ) };
@@ -2379,7 +2686,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       const slot = editorSlot(rows, parentkey, editor.after === null ? null : competencyKey(editor.after));
       if (parentrow && slot) {
         const siblings = (tree.branches[editor.parent]?.ids ?? []).map((id) => tree.nodes[id]?.idnumber ?? "");
-        const taken = Object.values(tree.nodes).map((known) => known.idnumber);
+        const taken2 = Object.values(tree.nodes).map((known) => known.idnumber);
         const { parent, after } = editor;
         return { key: slot, replace: false, node: /* @__PURE__ */ jsxDEV(
           Editor,
@@ -2388,8 +2695,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             mode: "create",
             label: fill(labels.hubv2_editor_new, parentrow.name),
             level: parentrow.level + 1,
+            narrow: rowroom.narrow,
             initialname: "",
-            initialidnumber: suggestIdnumber(siblings, taken),
+            initialidnumber: suggestIdnumber(siblings, taken2),
             onSave: (name, idnumber) => saveCreate(parent, after, name, idnumber),
             onCancel: closeEditor
           },
@@ -2397,7 +2705,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3641,
+            lineNumber: 4069,
             columnNumber: 21
           }
         ) };
@@ -2442,7 +2750,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, "confirmCount");
   const overlays = /* @__PURE__ */ __name(() => {
     const menuname = menu ? nameOfItem(menu.id) : void 0;
-    const movingnode2 = moveto;
+    const movednode = moveto;
     const offered = palette ? actionsFor(["node", "framework", "move", "workspace", "structures"], selectedcontext) : [];
     const onthis = /* @__PURE__ */ __name((view) => view.spec.scope === "node" || view.spec.scope === "framework", "onthis");
     const enabled = offered.filter((view) => view.state === "enabled");
@@ -2467,7 +2775,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3748,
+          lineNumber: 4176,
           columnNumber: 21
         }
       ) : null,
@@ -2495,7 +2803,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3765,
+          lineNumber: 4193,
           columnNumber: 21
         }
       ) : null,
@@ -2521,11 +2829,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3785,
+          lineNumber: 4213,
           columnNumber: 21
         }
       ) : null,
-      movingnode2 ? /* @__PURE__ */ jsxDEV(
+      movednode ? /* @__PURE__ */ jsxDEV(
         MoveDialog,
         {
           labels,
@@ -2537,29 +2845,25 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           pagesize,
           canpick: panes.map,
           loadBranch: (parent, more) => track("children", loadPage(parent, more)),
-          freshParent,
+          read: readPlaces,
+          question: question ? { place: question.ask.place, rules: question.rules } : null,
           onPick: () => {
-            setMoveDialog(null);
-            setImpact(NO_IMPACT);
-            startMove(movingnode2);
+            closeMoveDialog();
+            startMove(movednode);
           },
-          onCommit: (target) => {
-            setMoveDialog(null);
-            setImpact(NO_IMPACT);
-            moveUnder(movingnode2, target, false);
-          },
-          onClose: () => {
-            setMoveDialog(null);
-            setImpact(NO_IMPACT);
-          },
-          onLostFocus: restoreFocus,
+          onCommit: (place, agreed) => commitMove(movednode.id, place, agreed),
+          onClose: closeMoveDialog,
+          onLostFocus: () => giveFocusBack(
+            { kind: "layer" },
+            entryKey(treeRef.current, navOrder(treeRef.current), movednode.id)
+          ),
           onTarget: onMoveTarget
         },
-        void 0,
+        question ? `ask-${question.rules.map((rule) => rule.id).join("-")}` : "menu",
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3804,
+          lineNumber: 4232,
           columnNumber: 21
         }
       ) : null,
@@ -2575,9 +2879,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           pagesize,
           canpick: false,
           loadBranch: (parent, more) => track("children", loadPage(parent, more)),
-          freshParent,
+          read: readPlaces,
           onPick: closeBulk,
-          onCommit: bulkMove,
+          onCommit: (place, agreed) => bulkMove(place.parent, agreed),
           onClose: closeBulk,
           onLostFocus: restoreFocus,
           returnTo: "opener"
@@ -2586,7 +2890,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3834,
+          lineNumber: 4260,
           columnNumber: 21
         }
       ) : null,
@@ -2617,7 +2921,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3853,
+          lineNumber: 4279,
           columnNumber: 21
         }
       ) : null,
@@ -2635,7 +2939,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3877,
+          lineNumber: 4303,
           columnNumber: 21
         }
       ) : null,
@@ -2657,18 +2961,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 3887,
+          lineNumber: 4313,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3746,
+      lineNumber: 4174,
       columnNumber: 13
     });
   }, "overlays");
   const movingnode = moving !== null ? tree.nodes[moving] ?? null : null;
-  const moveto = moveDialog !== null ? tree.nodes[moveDialog] : void 0;
+  const moveto = movedid !== null ? tree.nodes[movedid] : void 0;
   const movesubjects = useMemo(() => moveto ? [moveto] : [], [moveto]);
   const bulkmoving = bulk !== null && bulk.kind === "move";
   const bulksubjects = useMemo(
@@ -2706,7 +3010,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 3933,
+      lineNumber: 4359,
       columnNumber: 9
     }
   ) : null, "checkerPanel");
@@ -2730,7 +3034,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 3963,
+        lineNumber: 4389,
         columnNumber: 17
       }
     ) : null,
@@ -2776,7 +3080,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 3998,
+            lineNumber: 4424,
             columnNumber: 25
           }
         ),
@@ -2787,7 +3091,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 3978,
+        lineNumber: 4404,
         columnNumber: 17
       }
     ) : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-rail", children: /* @__PURE__ */ jsxDEV(
@@ -2802,7 +3106,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         onClick: () => side.show(true),
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-angles-left local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 4023,
+          lineNumber: 4449,
           columnNumber: 25
         })
       },
@@ -2810,23 +3114,105 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 4019,
+        lineNumber: 4445,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 4018,
+      lineNumber: 4444,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 3961,
+    lineNumber: 4387,
     columnNumber: 9
   }), "panelSide");
+  const message = /* @__PURE__ */ __name((pane) => {
+    const { out, toast } = moves;
+    if (panes.outline !== (pane === "outline")) {
+      return null;
+    }
+    if (!toast) {
+      return !panes.outline && out && out.words !== "" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-movetoast", "aria-hidden": "true", children: out.words }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
+        lineNumber: 4470,
+        columnNumber: 19
+      }) : null;
+    }
+    return /* @__PURE__ */ jsxDEV(
+      MoveToast,
+      {
+        labels,
+        toast,
+        onUndo: moves.undo,
+        onAgain: () => {
+          if (toast.flight) {
+            moves.again(toast.flight);
+            giveFocusBack({ kind: "layer" }, itemKey(toast.flight.ask.id));
+          }
+        },
+        onClose: (hadfocus) => {
+          const place = focusPlace(document.activeElement, rootRef.current);
+          moves.closeToast();
+          if (hadfocus && (place === "toast" || place === "nothing")) {
+            restoreFocus();
+          }
+        },
+        onRoom: (height) => {
+          setMessageroom(height);
+          if (height === 0) {
+            setLanded(null);
+          }
+        }
+      },
+      toast.serial,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
+        lineNumber: 4473,
+        columnNumber: 13
+      }
+    );
+  }, "message");
+  const dragging = /* @__PURE__ */ __name(() => {
+    const source = dragged ? tree.nodes[dragged.id] : void 0;
+    const why = barred === "picks" ? labels.hubv2_drag_picked : moves.out?.words || labels.hubv2_moving;
+    if (dragged && source) {
+      const branch = tree.branches[source.id];
+      return /* @__PURE__ */ jsxDEV(
+        DragLayer,
+        {
+          labels,
+          layerRef: dragLayer,
+          place: drag.place,
+          copy: {
+            name: source.shortname,
+            band: bandOf(source, rows.find((row) => row.key === competencyKey(source.id))?.level ?? 1),
+            children: branch || !source.haschildren ? branch?.total ?? 0 : null
+          },
+          words: dropWords(labels, dragged.target, nameNow),
+          refused: dragged.target.kind === "refused"
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
+          lineNumber: 4511,
+          columnNumber: 17
+        }
+      );
+    }
+    return barred === "picks" || barred && moves.working ? /* @__PURE__ */ jsxDEV(DragLayer, { labels, layerRef: dragLayer, place: drag.place, copy: null, words: why, refused: false }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
+      lineNumber: 4521,
+      columnNumber: 15
+    }) : null;
+  }, "dragging");
   const relatedcount = related.status === "ready" ? related.items.length : null;
   const widthstyle = {
     [WIDTH_PROPERTY]: `${side.outline.width}px`,
-    [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`
+    [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
+    [MESSAGE_PROPERTY]: `calc(0.5rem + ${dockroom}px)`
   };
   const rootclasses = ["local-dimensions-hubv2-layout", LAYOUT_CLASSES[layout]];
   if (moving !== null) {
@@ -2843,24 +3229,24 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bar", children: [
         /* @__PURE__ */ jsxDEV(LensSwitch, { labels, lens, offered: offeredlenses, onChange: changeLens }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 4049,
+          lineNumber: 4543,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: framework.id, onChoose: actions.reveal }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 4050,
+          lineNumber: 4544,
           columnNumber: 21
         }),
         panes.map ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-hint", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-search-plus me-1", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4053,
+            lineNumber: 4547,
             columnNumber: 29
           }),
           labels.hubv2_zoomhint
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 4052,
+          lineNumber: 4546,
           columnNumber: 25
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -2876,7 +3262,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4056,
+            lineNumber: 4550,
             columnNumber: 21
           }
         ),
@@ -2895,11 +3281,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
               labels.hubv2_commands,
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", "aria-hidden": "true", children: shortcutCaps(PALETTE_SHORTCUT, mac).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 4070,
+                lineNumber: 4564,
                 columnNumber: 79
               })) }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 4069,
+                lineNumber: 4563,
                 columnNumber: 25
               })
             ]
@@ -2908,13 +3294,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4058,
+            lineNumber: 4552,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 4048,
+        lineNumber: 4542,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-panes", ref: panesBox, children: [
@@ -2937,7 +3323,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             listRef,
             actions: outlineActions,
             display,
-            toolsFor: (id, hovered) => toolsFor(id, "outline", hovered),
+            narrow: rowroom.narrow,
+            toolsFor: (row, hovered) => dragged ? null : toolsFor(row.id, "outline", hovered, rowTools(rowroom, row.level)),
             menuOpen: menuIn(menu, "outline"),
             editor: outlineEditor(),
             hints: outlineHints(),
@@ -2947,13 +3334,20 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             findingwords,
             impact,
             multiselect,
-            picked: pickedset
+            picked: pickedset,
+            out: moves.out,
+            dragged,
+            cue: cueFor(rows, dragged, moves.out),
+            message: message("outline"),
+            room: messageroom,
+            asked: question !== null,
+            landed
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4076,
+            lineNumber: 4570,
             columnNumber: 25
           }
         ) : null,
@@ -2973,7 +3367,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4107,
+            lineNumber: 4610,
             columnNumber: 25
           }
         ) : null,
@@ -3033,7 +3427,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 4158,
+                  lineNumber: 4661,
                   columnNumber: 29
                 }
               ),
@@ -3080,18 +3474,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                       false,
                       {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                        lineNumber: 4202,
+                        lineNumber: 4705,
                         columnNumber: 37
                       }
                     ),
                     /* @__PURE__ */ jsxDEV(Controls, { showInteractive: false, fitViewOptions: FIT }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 4204,
+                      lineNumber: 4707,
                       columnNumber: 37
                     }),
                     /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 4205,
+                      lineNumber: 4708,
                       columnNumber: 37
                     })
                   ]
@@ -3100,27 +3494,28 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 true,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 4169,
+                  lineNumber: 4672,
                   columnNumber: 33
                 }
               ) }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                lineNumber: 4168,
+                lineNumber: 4671,
                 columnNumber: 29
-              })
+              }),
+              message("map")
             ]
           },
           void 0,
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 4119,
+            lineNumber: 4622,
             columnNumber: 25
           }
         ) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 4074,
+        lineNumber: 4568,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -3131,31 +3526,33 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           hidden: picked.ids.filter((id) => !drawn.has(id)).length,
           actions: actionsFor(["bulk"], selectedcontext),
           onRun: (id) => runAction(id, null),
-          onClear: clearPicked
+          onClear: clearPicked,
+          onRoom: (height) => setDockroom(height === 0 ? 0 : height + DOCK_STANDS)
         },
         void 0,
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 4211,
+          lineNumber: 4715,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 4047,
+      lineNumber: 4541,
       columnNumber: 13
     }),
     panelSide(),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: announcement }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 4221,
+      lineNumber: 4726,
       columnNumber: 13
     }),
+    dragging(),
     overlays()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 4046,
+    lineNumber: 4540,
     columnNumber: 9
   });
 }, "Workspace");
@@ -3167,21 +3564,21 @@ const Hub = /* @__PURE__ */ __name((props) => {
   if (!labels) {
     return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-layout", "aria-busy": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 4239,
+      lineNumber: 4745,
       columnNumber: 16
     });
   }
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-root", children: /* @__PURE__ */ jsxDEV(ReactFlowProvider, { children: /* @__PURE__ */ jsxDEV(Workspace, { ...props, labels }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 4244,
+    lineNumber: 4750,
     columnNumber: 17
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 4243,
+    lineNumber: 4749,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 4242,
+    lineNumber: 4748,
     columnNumber: 9
   });
 }, "Hub");

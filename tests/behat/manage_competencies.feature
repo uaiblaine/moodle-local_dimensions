@@ -70,11 +70,11 @@ Feature: Add, move and delete competencies in the classic list
       | parentid  | Ruled Behat |
       | ID number | BC1         |
       | Scale     | Behat scale |
-    And I should see "The rule of \"Ruled Behat\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    And I should see "The rule of \"Ruled Behat\", the new parent, will be erased." in the "[data-region='parent-rule-notice']" "css_element"
     When I click on "Save changes" "button" in the "Edit competency" "dialogue"
     Then I should see "This ID number is already in use" in the "Edit competency" "dialogue"
     And the field "parentid" in the "Edit competency" "dialogue" matches value "Ruled Behat"
-    And I should see "The rule of \"Ruled Behat\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    And I should see "The rule of \"Ruled Behat\", the new parent, will be erased." in the "[data-region='parent-rule-notice']" "css_element"
     # The panel is there, once.
     And ".local-dimensions-contrast" "css_element" should exist in the "Edit competency" "dialogue"
     And "(//section[contains(concat(' ', @class, ' '), ' local-dimensions-contrast ')])[2]" "xpath_element" should not exist

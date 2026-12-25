@@ -21,10 +21,10 @@
  * goes into the shared store (so the panes reuse it), and what it opens leaves the panes alone. The
  * framework is the root, standing for the top level. The competency being moved is drawn and cannot be
  * chosen, and it never opens, so none of its descendants is ever offered (core would make the move a
- * cycle; the canvas refuses before asking). Its current parent is marked and cannot be chosen either:
- * a move there changes nothing. The bulk dock moves several competencies at once: each of them is closed and
- * cannot be chosen, and a parent is marked current, and refused, only when it is every one's parent already (a
- * competency already under the chosen parent is skipped, bulk.movePlan).
+ * cycle; the canvas refuses before asking). Its current parent is marked, and can be chosen: another
+ * position under it is a move too. The bulk dock moves several competencies at once, to the end of their new
+ * parent: each of them is closed and cannot be chosen, and a parent is marked current, and refused, only when it is
+ * every one's parent already (a competency already under the chosen parent is skipped, bulk.movePlan).
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -41,7 +41,7 @@ import type {PathItem} from './types';
 
 /** One row of the dialogue's tree. */
 export type ParentChoice = OutlineRow & {
-    // Whether the row cannot be chosen: the competency itself, or its current parent.
+    // Whether the row cannot be chosen: the competency itself, or the parent that several have already.
     disabled: boolean,
     // Whether the row is the competency's current parent (the framework for a top-level one).
     current: boolean,
@@ -80,20 +80,15 @@ export const pickerTree = (tree: Tree, open: number[], moving: number | number[]
 };
 
 /**
- * Whether a competency may become the new parent; ROOT is the top level.
+ * Whether a competency may be the parent; ROOT is the top level. Its parent now may: the position is another matter.
  *
  * @param {object} tree The workspace's tree.
  * @param {number} target The candidate parent.
  * @param {number} moving The competency being moved.
- * @param {number} currentparent Its parent now.
  * @returns {boolean} Whether it may.
  */
-export const canMoveUnder = (tree: Tree, target: number, moving: number, currentparent: number): boolean => {
-    if (target === currentparent) {
-        return false;
-    }
-    return target === ROOT || !isWithin(tree, target, moving);
-};
+export const canMoveUnder = (tree: Tree, target: number, moving: number): boolean =>
+    target === ROOT || !isWithin(tree, target, moving);
 
 /**
  * The parent every competency being moved shares, or null when they do not share one.
@@ -124,14 +119,14 @@ export const parentChoices = (tree: Tree, open: number[], moving: number | numbe
             return {...row, disabled: false, current: false};
         }
         const current = row.id === currentparent;
-        const inside = row.id !== ROOT && subjects.some((id) => isWithin(tree, row.id, id));
-        return {...row, current, disabled: current || inside};
+        const allowed = subjects.every((id) => canMoveUnder(tree, row.id, id));
+        return {...row, current, disabled: (current && subjects.length > 1) || !allowed};
     });
 };
 
 /**
- * Whether a search hit may become the new parent: not a competency being moved, not one of their descendants
- * (the hit's own ancestors name it), not the parent they all have now.
+ * Whether a search hit may be the parent: not a competency being moved, not one of their descendants (the hit's own
+ * ancestors name it), not the parent that several of them all have now.
  *
  * @param {object} item The hit, with its ancestors.
  * @param {number|Array} moving The competency being moved, or the competencies.
@@ -139,4 +134,5 @@ export const parentChoices = (tree: Tree, open: number[], moving: number | numbe
  * @returns {boolean} Whether it may.
  */
 export const hitSelectable = (item: PathItem, moving: number | number[], currentparent: number | null): boolean =>
-    subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id)) && item.id !== currentparent;
+    subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id))
+    && (subjectsOf(moving).length < 2 || item.id !== currentparent);

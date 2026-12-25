@@ -75,6 +75,8 @@ const labels: Labels = {
     'hubv2_bulk_move_skipped': 'skipped {$a}',
     'hubv2_bulk_move_skipped_one': 'skipped one',
     'hubv2_bulk_move_refused': '{$a->name} refused: {$a->reason}',
+    'hubv2_move_unknown': 'nobody knows of {$a}',
+    'hubv2_move_not': '{$a} stayed',
     'hubv2_bulk_move_left': 'left {$a}',
     'hubv2_bulk_move_left_one': 'left one',
     'hubv2_bulk_delete_done': 'deleted {$a}',
@@ -325,6 +327,12 @@ describe('the delete confirmation and the outcomes', () => {
         expect(moveOutcome(labels, {moved: 3, skipped: 0, refused: null, left: 0})).toBe('moved 3');
         expect(moveOutcome(labels, {moved: 1, skipped: 2, refused: {name: 'X', reason: 'No.'}, left: 1}))
             .toBe('moved one skipped 2 X refused: No. left one');
+    });
+
+    it('never says that one was not moved when nobody knows, nor gives an empty reason', () => {
+        expect(moveOutcome(labels, {moved: 0, skipped: 0, refused: {name: 'X', reason: null}, left: 1}))
+            .toBe('moved 0 nobody knows of X left one');
+        expect(moveOutcome(labels, {moved: 0, skipped: 0, refused: {name: 'X', reason: ''}, left: 0})).toBe('moved 0 X stayed');
     });
 
     it('counts the picks, and says how many sit in closed branches when some do', () => {

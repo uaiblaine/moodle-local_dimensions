@@ -22,9 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {ruleNotes} from '../../src/hubv2/move';
 import {canMoveUnder, hitSelectable, parentChoices, pickerTree} from '../../src/hubv2/moveparents';
-import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -67,26 +65,31 @@ const rows = (open: number[]) => parentChoices(sample(), open, 11, 'Top').map((r
 
 describe('the dialogue\'s tree', () => {
     it('starts with the top level, and opens only what the dialogue opened', () => {
-        expect(rows([])).toEqual([['f', false, false], ['c1', true, true], ['c2', false, false]]);
-        expect(rows([2])).toEqual([['f', false, false], ['c1', true, true], ['c2', false, false], ['c21', false, false]]);
+        expect(rows([])).toEqual([['f', false, false], ['c1', false, true], ['c2', false, false]]);
+        expect(rows([2])).toEqual([['f', false, false], ['c1', false, true], ['c2', false, false], ['c21', false, false]]);
     });
 
     it('draws the competency moved as a closed row that cannot be chosen, and never its descendants', () => {
         // Branch 11 is open in the workspace and asked open here: its child 111 still never shows.
         expect(rows([1, 11])).toEqual([
-            ['f', false, false], ['c1', true, true], ['c11', true, false], ['c12', false, false], ['c2', false, false],
+            ['f', false, false], ['c1', false, true], ['c11', true, false], ['c12', false, false], ['c2', false, false],
         ]);
         const moved = parentChoices(sample(), [1, 11], 11, 'Top').find((row) => row.key === 'c11');
         expect(moved?.expandable).toBe(false);
         expect(pickerTree(sample(), [1, 11], 11).expanded).toEqual([1]);
     });
 
-    it('marks the current parent and refuses it', () => {
+    it('marks the current parent, which can be chosen for another position under it', () => {
         const current = parentChoices(sample(), [], 11, 'Top').filter((row) => row.current).map((row) => row.key);
         expect(current).toEqual(['c1']);
         // A top-level competency's current parent is the top level.
         const top = parentChoices(sample(), [], 2, 'Top').find((row) => row.key === 'f');
-        expect([top?.current, top?.disabled]).toEqual([true, true]);
+        expect([top?.current, top?.disabled]).toEqual([true, false]);
+        // Several go to the end, so the parent they all have is refused; one that only some have is not.
+        const shared = parentChoices(sample(), [], [11, 12], 'Top').find((row) => row.key === 'c1');
+        expect([shared?.current, shared?.disabled]).toEqual([true, true]);
+        const apart = parentChoices(sample(), [], [11, 21], 'Top').find((row) => row.key === 'c1');
+        expect([apart?.current, apart?.disabled]).toEqual([false, false]);
     });
 
     it('leaves the workspace\'s tree as it was', () => {
@@ -99,17 +102,17 @@ describe('the dialogue\'s tree', () => {
 
 describe('canMoveUnder', () => {
     it('refuses the competency itself and every descendant', () => {
-        expect(canMoveUnder(sample(), 11, 11, 1)).toBe(false);
-        expect(canMoveUnder(sample(), 111, 11, 1)).toBe(false);
+        expect(canMoveUnder(sample(), 11, 11)).toBe(false);
+        expect(canMoveUnder(sample(), 111, 11)).toBe(false);
         // Control: a sibling and another branch may take it.
-        expect(canMoveUnder(sample(), 12, 11, 1)).toBe(true);
-        expect(canMoveUnder(sample(), 21, 11, 1)).toBe(true);
+        expect(canMoveUnder(sample(), 12, 11)).toBe(true);
+        expect(canMoveUnder(sample(), 21, 11)).toBe(true);
     });
 
-    it('refuses the current parent and accepts the top level otherwise', () => {
-        expect(canMoveUnder(sample(), 1, 11, 1)).toBe(false);
-        expect(canMoveUnder(sample(), ROOT, 11, 1)).toBe(true);
-        expect(canMoveUnder(sample(), ROOT, 1, ROOT)).toBe(false);
+    it('takes the current parent and the top level', () => {
+        expect(canMoveUnder(sample(), 1, 11)).toBe(true);
+        expect(canMoveUnder(sample(), ROOT, 11)).toBe(true);
+        expect(canMoveUnder(sample(), ROOT, 1)).toBe(true);
     });
 });
 
@@ -126,27 +129,12 @@ describe('hitSelectable', () => {
     it('refuses a hit below the competency, even one the tree has not loaded', () => {
         expect(hitSelectable(hit(999, [1, 11, 555]), 11, 1)).toBe(false);
         expect(hitSelectable(hit(11, [1]), 11, 1)).toBe(false);
-        expect(hitSelectable(hit(1, []), 11, 1)).toBe(false);
         expect(hitSelectable(hit(21, [2]), 11, 1)).toBe(true);
     });
-});
 
-describe('ruleNotes', () => {
-    const labels: Labels = {
-        'hubv2_moverule_newparent': 'NEW {$a} LOSES ITS RULE.',
-        'hubv2_moverule_oldparent': 'OLD {$a} LOSES ITS RULE.',
-    };
-
-    it('names each parent with a rule, the current one first, as plain text', () => {
-        /**
-         * A parent with a rule.
-         *
-         * @param {string} shortname Its name.
-         * @returns {object} The parent.
-         */
-        const ruled = (shortname: string) => ({shortname, ruletype: 'points'});
-        expect(ruleNotes(labels, ruled('A&B'), ruled('New'))).toEqual(['OLD A&B LOSES ITS RULE.', 'NEW New LOSES ITS RULE.']);
-        expect(ruleNotes(labels, {shortname: 'Old', ruletype: null}, null)).toEqual([]);
-        expect(ruleNotes(labels, null, ruled('New'))).toEqual(['NEW New LOSES ITS RULE.']);
+    it('takes the parent one competency has, and not the one several have', () => {
+        expect(hitSelectable(hit(1, []), 11, 1)).toBe(true);
+        expect(hitSelectable(hit(1, []), [11, 12], 1)).toBe(false);
+        expect(hitSelectable(hit(1, []), [11, 21], null)).toBe(true);
     });
 });

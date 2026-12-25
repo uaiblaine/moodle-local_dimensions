@@ -285,12 +285,43 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `may_enter()`), never the capabilities alone, which survive a suspended enrolment, and never
   `can_access_course()`, which a guest method without a password answers.
 - **Core resets a parent's rule** on every create and move: a new door to either asks through
-  `amd/src/central/rule_reset.js` or `hubv2/move.ts`. Gates: `mutations/audit_2026_12_a.conf`.
+  `amd/src/central/rule_reset.js` or goes through `moves.move()`. Gates: `mutations/audit_2026_12_a.conf`.
+- **Every move of the workspace is `moves.move(moveAsk(tree, id, place))`** (`usemoves.ts` over `moves.ts`): it decides from
+  what it reads just before the write, never from the tree. Core accepts a parent inside the competency and breaks the branch
+  up, so that is refused from the new parent's fresh path; a rule nobody agreed to ends the move in a question, "Move to"
+  filled in, whose answer is another move. The place is the one read afterwards, never computed
+  (`tests/fixtures/core_move_cases.json` holds core's facts and the copy the tests use, `fakecore.ts`). The classic list
+  refuses the same in `rule_reset.confirmMove()`.
+- **An order or a parent changes only in the lane** (`lane.ts`; `moves.run()` for a job that is not one move): core's steps
+  have no lock and count from the order before. `repository.sendMoves()` alone names core's three services. One thing at a
+  time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and a competency on its way takes no
+  command. A move that ends in a question closes what was opened meanwhile (`clear()`), and a job of the lane that moves
+  something asks `free()` first. A new write of the workspace calls `wrote()`, before it tells anything (`moves.tell()`): it ends
+  the offer to undo and "Read again". Only the reading right after a move's writes offers an Undo, never `readAgain()`: nothing
+  in a late one says who moved the competency. `repository.ts` gives every request up after `PATIENCE`, because core never
+  settles some and one would hold the lane. Gates: `mutations/hub_tree_moves.conf`.
+- **A drag of the tree only finds a place** (`usetreedrag.ts`, the mouse alone; `droptarget.ts` says what a part of a row
+  means): its drop is `moveTo()` like any other door, and "Move to" reaches every place it does (`droptarget.test.ts` compares
+  them), so a place added to one goes to both. A press let go within `QUICK` (200 ms) is a click however far it went: a Behat
+  step waits longer (`I drag the competency row … over the …`), the number does not go down for one. The rows are measured
+  where they are drawn, so an item of the list that is no row has no `data-key`, and one that must move no row has no height.
+- **Nothing moves a row under a pointer that did not move**: a press scrolls nothing (`Outline.tsx`, and `meansEdge()` for the
+  edges, whose zone holds the first and the last row in sight), and the room the message about a move takes at the tree's foot is
+  taken back only once nobody stands in it (`usefoot.ts`). The first of these had a trembling click move a row into another branch.
+- **An answer takes the focus only where it left it** (`focusreturn.mayTakeFocus()`): a person who went on to the search or the
+  panel keeps it.
 - **In the hub's workspace the item acts and the panel only describes**: an action goes in `commands.ts`, and an item's
   toolbar (`itemtools.ts`) or gesture runs only what the item's menu holds (`itemtools.test.ts`), so the keyboard reaches
   it. The toolbar's buttons never take the focus: the item does, since the button may be gone when a layer closes. No
-  button stands on a row's middle, where a click selects: a tree can be 200 px wide (`outlinewidth.isNarrow`), and the
-  panel opens no wider than leaves it the 240 px its rows' toolbar needs (`panelwidth.panelBounds`).
+  button stands on a row's middle, where a click selects, and none leaves the name under 64 px: `outlinewidth.rowTools()`
+  decides it for each row, from the room its level leaves. 240 px (`WHOLE_TOOLBAR`), where the first level gets three buttons,
+  is a number of its own and not the tree's first width; the panel's divider leaves the tree that, and until the panel is given
+  a width it opens as narrow as 330 px before the tree goes under its 360 (`panelwidth.openingWidth()`).
+- **What a row of the tree shows is drawn whole or not at all** (`-oend` in `styles.css`): the name asks for its own width and
+  the end for none, wraps, and shows one line. A new part goes in that end, at the place that says when it goes (first child,
+  last to go), and in the row's description. Only what the person just asked for, a lens's or the checker's mark, stands outside
+  it and takes room from the name, so it is an icon or a number (`lenses.rowMark()`). `ROW_FRAME` is the sum of what stands
+  before the name: change it with the stylesheet (`stylesheet.test.ts`).
 - **The workspace's panes** (`usepanes.ts`): what the viewer chose is kept apart from what is drawn, which is always worked
   out from the choice and the room (`panewidth.ts`); the bounds are `hub_map::PANE_WIDTHS` too. The panes stack by the class
   the workspace's own width gives it, never by a media query: the theme's drawers take their part of the window. After the
@@ -318,7 +349,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), from the workspace and
   from the Structures menu: a reload would take the form, the name or the dialogue opened since. It asks by an event the
   workspace on the page takes and hands to `redraw.run()` (`whenfree.ts`), as the one that asked may be gone. A new layer
-  that holds input joins `layersRef`.
+  that holds input joins `layersRef`. The framework select and the switch to and from the classic list wait too, for a move.
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the

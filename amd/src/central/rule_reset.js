@@ -14,13 +14,16 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Says which completion rules core is about to reset, before a competency is added or gets another parent.
+ * Says which completion rules core is about to erase, before a competency is added or gets another parent.
  *
  * core_competency\api::create_competency() resets the rule of the parent, and set_parent_competency() those of
  * the old parent and of the new one, whatever they were, and nothing brings a rule back. The two confirmations
  * read the parents again when asked, since another manager may have set a rule meanwhile, and ask nothing when
  * there is none. The classic list and the workspace (js/esm/src/hubv2/Hub.tsx) add through confirmAdd(); the
- * workspace's own move confirmation says the same sentences from js/esm/src/hubv2/move.ts: keep the two in step.
+ * workspace's own "Move to" says the same sentences from js/esm/src/hubv2/move.ts: keep the two in step.
+ *
+ * Core does not refuse a parent that is inside the competency: it breaks the branch up. So a move is refused here from the
+ * path just read, never from the page alone, which another manager may have left behind.
  *
  * @module     local_dimensions/central/rule_reset
  * @copyright  2026 Anderson Blaine
@@ -44,19 +47,23 @@ const SELECTORS = {
  * A parent as it is now.
  *
  * @param {Number} id The competency; 0 for the top level.
- * @return {Promise<{gone: Boolean, ruled: String|null}>} Whether the server no longer has it, and its plain name when it
- *     has a rule.
+ * @return {Promise<{gone: Boolean, ruled: String|null, pathids: Number[]}>} Whether the server no longer has it, its plain
+ *     name when it has a rule, and its ancestors.
  */
 const readParent = async(id) => {
     if (!(id > 0)) {
-        return {gone: false, ruled: null};
+        return {gone: false, ruled: null, pathids: []};
     }
     const answer = await Ajax.call([{
         methodname: 'local_dimensions_get_structure_node',
         args: {competencyid: id},
     }])[0];
     const node = answer.found && answer.node ? answer.node : null;
-    return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};
+    return {
+        gone: node === null,
+        ruled: node !== null && node.ruletype ? node.shortname : null,
+        pathids: (answer.pathids || []).map(Number),
+    };
 };
 
 /**
@@ -86,18 +93,42 @@ export const confirmAdd = async(parentid, onGone) => {
 };
 
 /**
- * Ask before a competency moves away from a parent, or under one, whose rule that resets.
+ * Whether a parent is the competency or inside it now, which is said, and the tree read again.
+ *
+ * @param {Number} id The competency.
+ * @param {Number} parentid The new parent; 0 for the top level.
+ * @param {Number[]} pathids The new parent's ancestors, as just read.
+ * @param {Function} onInside Reads again what the page shows.
+ * @return {Promise<Boolean>} Whether the move is refused.
+ */
+const refuseInside = async(id, parentid, pathids, onInside) => {
+    if (parentid !== id && !pathids.includes(id)) {
+        return false;
+    }
+    onInside();
+    await addToast(getString('hubv2_moveinvalid', 'local_dimensions'), {type: 'danger'});
+    return true;
+};
+
+/**
+ * Whether a competency may move: not under itself or inside itself, and not away from a parent, or under one, whose rule
+ * that erases, unless the person says so. The path is read again after the question, which may have stood for long.
  * One question at a time: a move dropped while another is asked about is refused.
  *
+ * @param {Number} id The competency.
  * @param {String} name The competency's plain name.
  * @param {Number} oldparentid Its parent now; 0 for the top level.
  * @param {Number} newparentid The new parent; 0 for the top level.
  * @param {String} newparentname The new parent's plain name.
+ * @param {Function} onInside Reads again what the page shows, called when the new parent is inside the competency.
  * @return {Promise<Boolean>} Whether to go on: true at once when neither has a rule.
  */
-export const confirmMove = oneAtATime(async(name, oldparentid, newparentid, newparentname) => {
+export const confirmMove = oneAtATime(async(id, name, oldparentid, newparentid, newparentname, onInside) => {
     // A new parent that is gone is not said here: core refuses the move.
-    const [{ruled: oldname}, {ruled: newname}] = await Promise.all([readParent(oldparentid), readParent(newparentid)]);
+    const [{ruled: oldname}, {ruled: newname, pathids}] = await Promise.all([readParent(oldparentid), readParent(newparentid)]);
+    if (await refuseInside(id, newparentid, pathids, onInside)) {
+        return false;
+    }
     if (oldname === null && newname === null) {
         return true;
     }
@@ -112,7 +143,11 @@ export const confirmMove = oneAtATime(async(name, oldparentid, newparentid, newp
         getString('hubv2_move', 'local_dimensions'),
     ]);
     const body = [question, oldnote, newnote].filter((line) => line !== '').map((line) => `<p>${line}</p>`).join('');
-    return askSave(title, body, label);
+    if (!await askSave(title, body, label)) {
+        return false;
+    }
+    const {pathids: latest} = await readParent(newparentid);
+    return !await refuseInside(id, newparentid, latest, onInside);
 });
 
 /**

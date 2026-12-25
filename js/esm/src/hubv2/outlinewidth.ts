@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The outline's width in the Both layout, and the width under which its rows shrink their toolbar.
+ * The outline's width in the Both layout, and what of a row's toolbar has room beside its name.
  *
  * The outline is at the start side of the page. The keys and the drag are panewidth.ts's; the width is the viewer's, kept
  * with the hub's other display choices (amd/src/central/preferences.js). Until version 2026100566 this browser kept it
@@ -28,19 +28,49 @@
 import type {PaneBounds, PaneSize} from './panewidth';
 
 /** The outline's widths, in pixels; the limits are the server's too (hub_map::PANE_WIDTHS). */
-export const OUTLINE_WIDTH: PaneSize = {initial: 264, minimum: 200, maximum: 560, step: 24};
+export const OUTLINE_WIDTH: PaneSize = {initial: 360, minimum: 200, maximum: 560, step: 24};
 
 /** How much of the panes' width the map always keeps, in pixels. */
 export const MAP_RESERVE = 320;
 
-/** The narrowest outline whose rows carry their whole toolbar: a key step under its first width, in pixels. */
-export const WHOLE_TOOLBAR = OUTLINE_WIDTH.initial - OUTLINE_WIDTH.step;
+/**
+ * The narrowest outline whose first competencies carry three buttons (rowTools() gives the same number), in pixels: under it
+ * the levels are indented less, and the panel's divider stops by itself where the outline would go under it. A number of its
+ * own, which a new first width does not move.
+ */
+export const WHOLE_TOOLBAR = 240;
 
 /**
- * How much wider the outline has to be for a row's whole toolbar on a coarse pointer: twice the 36 px its three buttons
- * gain there, so they stay as far from the row's middle.
+ * What a competency's row takes before its name and at its end, in pixels: the list's padding (16), the row's (12), and the
+ * box (18), the chevron (26) and the band (10) with their margins. styles.css draws them; Outline.test.tsx and the
+ * stylesheet's test hold the sum.
  */
-const COARSE_EXTRA = 72;
+export const ROW_FRAME = 82;
+
+/** The band's part of that, which the framework's row does without. */
+export const BAND_FRAME = 10;
+
+/** The least a toolbar leaves of a name, in pixels: about nine letters. */
+export const NAME_LEAST = 64;
+
+/** An indent of one level, in rem: in an outline of WHOLE_TOOLBAR pixels or more, and in a narrower one. */
+const INDENT = {whole: 1, narrow: 0.625};
+
+/** How much of its toolbar a row has room for: all of it, its first two actions and "More", or "More" alone. */
+export type RowTools = 'all' | 'three' | 'more';
+
+/** The room of the outline's rows. */
+export type RowRoom = {
+    // The room of the list, a scroll bar's left out, in pixels; 0 while it is not measured.
+    width: number,
+    // Whether the outline is narrower than WHOLE_TOOLBAR, scroll bar included, so a bar that comes and goes moves no name.
+    narrow: boolean,
+    // Whether the pointer is a finger, for which the buttons are larger.
+    coarse: boolean,
+};
+
+/** The room before the outline is measured: enough for everything. */
+export const UNMEASURED: RowRoom = {width: 0, narrow: false, coarse: false};
 
 /** The localStorage key the outline's width was kept under. */
 export const STORAGE_KEY = 'local_dimensions_hubv2_outline_width';
@@ -54,15 +84,54 @@ export const STORAGE_KEY = 'local_dimensions_hubv2_outline_width';
 export const outlineBounds = (panes: number): PaneBounds => ({...OUTLINE_WIDTH, room: Math.max(0, panes - MAP_RESERVE)});
 
 /**
- * Whether the outline is too narrow for its rows to carry their whole toolbar (itemtools.ts): under that, the buttons take
- * the name's room and the row's middle, where a click means to select it.
+ * How far a row's parts stand from its padding, in rem. The framework and the first competencies start at one edge.
  *
- * @param {number} width The width the outline is drawn at, 0 when unknown.
- * @param {boolean} coarse Whether the pointer is a finger, for which the buttons are larger.
- * @returns {boolean} Whether it is.
+ * @param {number} level The row's level, the framework's being 1.
+ * @param {boolean} narrow Whether the outline is narrower than WHOLE_TOOLBAR.
+ * @returns {number} The indent.
  */
-export const isNarrow = (width: number, coarse: boolean): boolean =>
-    width > 0 && Math.round(width) < WHOLE_TOOLBAR + (coarse ? COARSE_EXTRA : 0);
+export const indentOf = (level: number, narrow: boolean): number =>
+    Math.max(0, level - 2) * (narrow ? INDENT.narrow : INDENT.whole);
+
+/**
+ * What a row's toolbar takes of it, with its margin, in pixels: buttons of 28 px, or 40, two pixels apart. The word of the
+ * selected row's first button is given the room of a long one.
+ *
+ * @param {string} tools How much of the toolbar.
+ * @param {boolean} coarse Whether the pointer is a finger.
+ * @returns {number} The width.
+ */
+export const toolsWidth = (tools: RowTools, coarse: boolean): number => {
+    const button = coarse ? 40 : 28;
+    return 6 + {more: button, three: button * 3 + 4, all: 112 + button * 3 + 15}[tools];
+};
+
+/**
+ * What is left of a row for its name beside a toolbar, in pixels.
+ *
+ * @param {object} room The room of the rows.
+ * @param {number} level The row's level.
+ * @param {string} tools How much of the toolbar.
+ * @returns {number} The width, under 0 where it does not fit.
+ */
+export const nameRoom = (room: RowRoom, level: number, tools: RowTools): number =>
+    room.width - ROW_FRAME + (level === 1 ? BAND_FRAME : 0) - indentOf(level, room.narrow) * 16 - toolsWidth(tools, room.coarse);
+
+/**
+ * How much of its toolbar a row has room for (itemtools.ts). Decided for each row, since the level takes from the name what
+ * a narrow outline does: the buttons leave the name NAME_LEAST pixels, and the row's middle, where a click selects it, clear.
+ *
+ * @param {object} room The room of the rows.
+ * @param {number} level The row's level.
+ * @returns {string} How much.
+ */
+export const rowTools = (room: RowRoom, level: number): RowTools => {
+    if (room.width === 0) {
+        return 'all';
+    }
+    return (['all', 'three'] as const).find((tools) => nameRoom(room, level, tools) >= NAME_LEAST
+        && room.width - 16 - toolsWidth(tools, room.coarse) >= room.width / 2) ?? 'more';
+};
 
 /**
  * Take the width this browser kept, once: it is gone from there after.

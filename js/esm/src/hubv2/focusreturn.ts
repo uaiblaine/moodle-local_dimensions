@@ -22,12 +22,23 @@
  * then. A layer opened by another layer that has since closed (the palette or a menu running "Move to") gives
  * it to the selected item of the pane that last had the focus, or of the pane still drawn.
  *
- * Pure: Jest pins it without a DOM.
+ * What comes with an answer (a move that ended) takes the focus only where it left it: a person who went on to the search or
+ * the panel meanwhile keeps it.
  *
  * @module     local_dimensions/hubv2/focusreturn
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {isTextField} from './gestures';
+import type {FocusPlace} from './undo';
+
+/** The panes and the message about a move, by what their elements carry. */
+const PLACES: [FocusPlace, string][] = [
+    ['toast', '[data-region="move-toast"]'],
+    ['tree', '.local-dimensions-hubv2-tree'],
+    ['map', '.local-dimensions-hubv2-canvas'],
+];
 
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';
@@ -69,3 +80,31 @@ export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {
     const pane = drawnPane(origin.kind === 'item' ? origin.pane : lastpane, panes);
     return pane ? {kind: 'item', pane} : {kind: 'none'};
 };
+
+/**
+ * Where the focus is, as the workspace's answers and its undo key need it.
+ *
+ * @param {Element|null} active What has the focus.
+ * @param {Element|null} workspace The workspace.
+ * @returns {string} One of the panes, the message, nothing, a text field, or elsewhere.
+ */
+export const focusPlace = (active: Element | null, workspace: Element | null): FocusPlace => {
+    if (active === null || active === document.body) {
+        return 'nothing';
+    }
+    if (isTextField(active)) {
+        return 'field';
+    }
+    const place = workspace?.contains(active) ? PLACES.find(([, selector]) => active.closest(selector) !== null) : undefined;
+    return place ? place[0] : 'elsewhere';
+};
+
+/**
+ * Whether an answer may move the focus to what it is about.
+ *
+ * @param {Element|null} active What has the focus.
+ * @param {Element|null} workspace The workspace.
+ * @returns {boolean} Whether it is on nothing, in a pane or in the message about a move.
+ */
+export const mayTakeFocus = (active: Element | null, workspace: Element | null): boolean =>
+    !['field', 'elsewhere'].includes(focusPlace(active, workspace));

@@ -162,6 +162,15 @@ const relationsLegend = /* @__PURE__ */ __name((index) => {
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };
 }, "relationsLegend");
 const drawnSet = /* @__PURE__ */ __name((tree) => new Set(visibleItems(tree).flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
+const marksRule = /* @__PURE__ */ __name((mark) => mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire), "marksRule");
+const rowMark = /* @__PURE__ */ __name((meta) => {
+  const text = meta?.text ?? "";
+  if (/^\d*$/.test(text)) {
+    return { kept: text, words: "" };
+  }
+  const [first, ...rest] = text.split(" \xB7 ");
+  return meta?.icon ? { kept: "", words: text } : { kept: first, words: rest.join(" \xB7 ") };
+}, "rowMark");
 const QUIET = { className: MARK_CLASSES.quiet, line: "", said: "", meta: null, icon: "", elsewhere: 0 };
 const usageMark = /* @__PURE__ */ __name((id, context) => {
   const { labels, index, measure } = context;
@@ -334,11 +343,13 @@ export {
   itemMark,
   lensMarks,
   markWords,
+  marksRule,
   outcomeLabel,
   pairWords,
   pairsOnMap,
   relationsLegend,
   requiredChildren,
+  rowMark,
   ruleFacts,
   ruleLine,
   rulesLegend,

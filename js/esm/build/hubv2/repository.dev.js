@@ -10,7 +10,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { load } from "./amd";
-const callMany = /* @__PURE__ */ __name((requests) => load("core/ajax").then((ajax) => Promise.all(ajax.call(requests))), "callMany");
+const PATIENCE = 9e4;
+const inTime = /* @__PURE__ */ __name((work) => {
+  let timer = 0;
+  const late = new Promise((resolve, reject) => {
+    timer = window.setTimeout(() => reject(new Error("HTTP 504: Gateway Timeout")), PATIENCE);
+  });
+  return Promise.race([work, late]).finally(() => window.clearTimeout(timer));
+}, "inTime");
+const callMany = /* @__PURE__ */ __name((requests) => inTime(load("core/ajax").then((ajax) => Promise.all(ajax.call(requests)))), "callMany");
 const call = /* @__PURE__ */ __name((methodname, args) => callMany([{ methodname, args }]).then(([answer]) => answer), "call");
 const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnum) => call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }), "browse");
 const allChildren = /* @__PURE__ */ __name(async (frameworkid, parentid, limitnum) => {
@@ -35,7 +43,7 @@ const readUsage = /* @__PURE__ */ __name(async (requests) => {
   const calls = requests.map((args) => ({ methodname: "local_dimensions_competency_usage", args }));
   try {
     const ajax = await load("core/ajax");
-    const answers = await Promise.allSettled(ajax.call(calls));
+    const answers = await inTime(Promise.allSettled(ajax.call(calls)));
     return answers.map((answer) => answer.status === "fulfilled" ? answer.value : null);
   } catch {
     return requests.map(() => null);
@@ -47,13 +55,25 @@ const deleteCheck = /* @__PURE__ */ __name((competencyid) => call("local_dimensi
 const deleteChecks = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_competency_delete_check", args: { competencyid } }))).then((answers) => answers), "deleteChecks");
 const setAppearance = /* @__PURE__ */ __name((frameworkid, competencyids, fields) => call("local_dimensions_set_competencies_appearance", { frameworkid, competencyids, fields }), "setAppearance");
 const deleteCompetency = /* @__PURE__ */ __name((id) => call("core_competency_delete_competency", { id }), "deleteCompetency");
-const moveOne = /* @__PURE__ */ __name((id, up) => call(up ? "core_competency_move_up_competency" : "core_competency_move_down_competency", { id }), "moveOne");
-const moveUpTimes = /* @__PURE__ */ __name((id, times) => times > 0 ? callMany(Array.from({ length: times }, () => ({ methodname: "core_competency_move_up_competency", args: { id } }))) : Promise.resolve(null), "moveUpTimes");
+const readForMove = /* @__PURE__ */ __name(async (frameworkid, ask) => {
+  const answers = await callMany([
+    ...ask.nodes.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } })),
+    ...ask.pages.map(({ parent, from, count }) => ({
+      methodname: "local_dimensions_browse_structure",
+      args: { frameworkid, parentid: parent, limitfrom: from, limitnum: count }
+    }))
+  ]);
+  return {
+    nodes: answers.slice(0, ask.nodes.length),
+    pages: answers.slice(ask.nodes.length)
+  };
+}, "readForMove");
+const moveRequest = /* @__PURE__ */ __name((id, call2) => call2.kind === "parent" ? { methodname: "core_competency_set_parent_competency", args: { competencyid: id, parentid: call2.parent } } : { methodname: `core_competency_move_${call2.kind}_competency`, args: { id } }, "moveRequest");
+const sendMoves = /* @__PURE__ */ __name((id, calls) => callMany(calls.map((call2) => moveRequest(id, call2))), "sendMoves");
 const createCompetency = /* @__PURE__ */ __name((frameworkid, parentid, shortname, idnumber) => call("core_competency_create_competency", {
   competency: { shortname, idnumber, competencyframeworkid: frameworkid, parentid }
 }).then((record) => Number(record.id)), "createCompetency");
 const renameCompetency = /* @__PURE__ */ __name((id, shortname) => call("core_competency_update_competency", { competency: { id, shortname } }), "renameCompetency");
-const setParent = /* @__PURE__ */ __name((competencyid, parentid) => call("core_competency_set_parent_competency", { competencyid, parentid }), "setParent");
 const updateRule = /* @__PURE__ */ __name((id, config) => call("core_competency_update_competency", {
   competency: { id, ruletype: config.ruletype, ruleoutcome: config.ruleoutcome, ruleconfig: config.ruleconfig }
 }), "updateRule");
@@ -61,6 +81,7 @@ const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_com
   filters: [{ column: "competencyframeworkid", value: String(frameworkid) }]
 }), "countCompetencies");
 export {
+  PATIENCE,
   allChildren,
   browse,
   countCompetencies,
@@ -71,15 +92,14 @@ export {
   getNode,
   getNodes,
   insights,
-  moveOne,
-  moveUpTimes,
   panelSections,
+  readForMove,
   readUsage,
   relatedTo,
   renameCompetency,
   search,
+  sendMoves,
   setAppearance,
-  setParent,
   updateRule
 };
 //# sourceMappingURL=repository.dev.js.map

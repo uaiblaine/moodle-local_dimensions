@@ -6,6 +6,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the rows of the hub's tree
+
+Version `2026100568`.
+
+- **A name comes first in its row, and nothing beside it is cut.** The number of children, the rule's icon, the related
+  competencies, the ID number and the level's name are each drawn whole or not at all, and go one by one before the name loses a
+  letter. What a row leaves out is still in its description for a screen reader. While a lens or the structure check is on, its
+  mark always stays, and there the name gives way.
+- **The tree opens at 360 px** (it was 264) for who never gave it a width. Where the room is short and the panel has no width of
+  your choice either, the panel opens as narrow as 330 px before the tree gets less than that.
+- A row starts with the competency's colour as a band beside its name, and the structure's own row with an icon. The first level
+  is no longer indented, and the rows are 36 px tall (48 for a finger).
+- Whether a row under the pointer carries three buttons or *More* alone is decided for each row, by the room left for its name:
+  at six levels deep the buttons left none.
+- The row under the pointer has a ground of its own colour, on a site whose two light grounds are the same as well, and a row has
+  one focus ring, for the keyboard.
+- **Display options** has *Show competency rule* again, shared with the classic view. Off, the rule's icon leaves the rows and
+  their description; the Rules lens still shows it.
+
+### Added: a move that can be placed and undone, in the hub's tree
+
+- **A row is dragged to its place with the mouse**, by any part of it that is not a control: between two rows, inside one, or on
+  the structure's row for the top level. A line or a tint shows the place, and words beside the pointer say it. A closed branch
+  opens under a pointer that rests, the tree scrolls near its edges, Escape gives the drag up, and a hurried or trembling click
+  moves nothing, on the first and the last row in sight as well. It asks only when a rule would be erased. While competencies are
+  picked, or a move is out, it says why it waits; a row held until that move ends is then dragged from where the pointer is.
+- ***Move to…* gives a position.** It opens on the parent and the place the competency has, and reaches every place under any
+  parent, the current one included, by keyboard as well: a list of places up to a hundred siblings, a number above that, which
+  says the name it follows and what it was brought back to.
+- **A move can be undone**, from the message that says where the competency is now, with Ctrl+Z (Cmd+Z) or from the command
+  palette, until something else is written. One that erased a rule cannot, and says so before; nor can one whose end was only
+  read later, since somebody else may have moved the competency by then.
+- **A parent picked on the map moves at once.** The question comes only when a rule would be erased, and is *Move to…* itself,
+  filled in.
+- While a move is written its row waits and says how far it is; the browser asks before the page is left; and whatever opens or
+  writes something else waits for it. The focus stays with whoever went on to the search or the panel.
+- "Reset" is "erased" where a rule is lost, in the workspace, in the classic list and in the competency form.
+
+### Fixed: moves in the hub decided from a page that was behind
+
+- **A competency could be moved inside itself**, from the workspace and from the classic list, when another manager had moved the
+  new parent there since the page was drawn: core accepts it and breaks the branch up. Both read the new parent's path again.
+- A rule set by another manager while several competencies were moving was erased without a word. Each is read again before its
+  own move, and the run stops.
+- A move that ended somewhere else than asked was told as done. The place told is the one the server gives, and a lost answer is
+  read again until it stands still.
+- Steps with Alt+Up and Alt+Down go one after another, and say so when the competency is no longer in that branch.
+- A competency created in the tree but not placed after its sibling was told as refused, and saving again met a taken ID number.
+  It is said to be there, and where. When the server never answered, that is what is said, and what was typed stays.
+- A request nobody ever answered held every later action of the workspace until the page was loaded again. Each is given up after
+  90 seconds, as a lost one.
+- Where the page scrolls and the tree does not, the arrows walked out of the window.
+
+No database changes, and no new web service. New gates in `mutations/hub_tree_moves.conf`, and scenarios in
+`tests/behat/hub_tree_moves.feature`.
+
 ### Changed: the panel of the hub's workspace reads
 
 Version `2026100567`.
