@@ -397,6 +397,7 @@ $string['central_plans_import_summary_total'] = 'Linhas';
 $string['central_plans_import_title'] = 'Importar modelos de plano de aprendizagem de CSV';
 $string['central_plans_import_truncated'] = '{$a->shown} de {$a->total} linhas exibidas.';
 $string['central_plans_import_unknownformat'] = 'Este arquivo não é de modelos de plano de aprendizagem. Ele precisa de uma coluna "rowtype" ou das cinco colunas de uma exportação do Learning Plan Template Manager.';
+$string['central_plans_import_unreadable'] = 'Não foi possível ler o arquivo. {$a}';
 $string['central_plans_import_updateexisting'] = 'Atualizar modelos que já existem aqui';
 $string['central_plans_import_updateexisting_help'] = 'O que acontece quando um modelo deste contexto corresponde a uma linha do arquivo: pelo número de identificação, ou pelo nome quando a linha não traz esse número.
 

@@ -403,7 +403,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'idnumber' => $data['idnumber'],
         ]);
         if ($existing && (int) $existing->get('id') !== (int) ($data['id'] ?? 0)) {
-            $errors['idnumber'] = get_string('idnumberexists');
+            $errors['idnumber'] = get_string('idnumbertaken');
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

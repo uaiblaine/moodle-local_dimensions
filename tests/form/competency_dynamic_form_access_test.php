@@ -117,6 +117,26 @@ final class competency_dynamic_form_access_test extends \advanced_testcase {
     }
 
     /**
+     * An ID number the structure already uses is refused with a sentence, not with the key of a string core lacks.
+     *
+     * @return void
+     */
+    public function test_a_taken_id_number_is_named_in_words(): void {
+        global $DB;
+        $f = $this->build_fixture();
+        $DB->set_field('competency', 'idnumber', 'TAKEN', ['id' => $f['compa']]);
+
+        $form = $this->open_form(['id' => 0, 'competencyframeworkid' => $f['fwa'], 'parentid' => 0]);
+        $data = ['id' => 0, 'competencyframeworkid' => $f['fwa'], 'shortname' => 'Another', 'idnumber' => 'TAKEN'];
+        $errors = $form->validation($data, []);
+
+        $this->assertSame(get_string('idnumbertaken'), $errors['idnumber']);
+        $this->assertStringNotContainsString('[[', $errors['idnumber']);
+        $this->assertDebuggingNotCalled();
+        $this->assertArrayNotHasKey('idnumber', $form->validation(array_merge($data, ['idnumber' => 'FREE']), []), 'Control');
+    }
+
+    /**
      * The form carries, for the parents it offers, which have a completion rule core would reset.
      *
      * Change that must make it fail: leave the stored parent, or the names, out of the notice's data.

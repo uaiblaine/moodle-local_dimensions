@@ -397,6 +397,7 @@ $string['central_plans_import_summary_total'] = 'Rows';
 $string['central_plans_import_title'] = 'Import learning plan templates from CSV';
 $string['central_plans_import_truncated'] = '{$a->shown} of {$a->total} rows are shown.';
 $string['central_plans_import_unknownformat'] = 'This file is not a learning plan template file. It needs a "rowtype" column, or the five columns of a Learning Plan Template Manager export.';
+$string['central_plans_import_unreadable'] = 'The file could not be read. {$a}';
 $string['central_plans_import_updateexisting'] = 'Update templates that already exist here';
 $string['central_plans_import_updateexisting_help'] = 'What happens when a template of this context matches a row of the file: by its ID number, or by its name when the row has no ID number.
 
