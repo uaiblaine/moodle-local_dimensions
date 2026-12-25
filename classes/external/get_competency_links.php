@@ -153,22 +153,12 @@ class get_competency_links extends external_api {
                     ORDER BY c.fullname ASC, c.id ASC";
         $records = $DB->get_records_sql($recordsql, $recordparams, $limitfrom, $limitnum);
 
-        // Grouped queries across the page's courses: linked-activity counts and whether
+        // Read for the page's courses together: linked-activity counts and whether
         // course completion criteria exist (drives the completion-rule badge).
-        $modulecounts = [];
+        $courseids = array_map(static fn($r): int => (int) $r->courseid, $records);
+        $modulecounts = self::count_modules($competencyid, $courseids);
         $criteriacounts = [];
         if (!empty($records)) {
-            $courseids = array_map(static fn($r): int => (int) $r->courseid, $records);
-            [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cm');
-            $inparams['competencyid'] = $competencyid;
-            $modulecounts = $DB->get_records_sql_menu(
-                "SELECT cm.course, COUNT(1)
-                   FROM {competency_modulecomp} mc
-                   JOIN {course_modules} cm ON cm.id = mc.cmid
-                  WHERE cm.course $insql AND mc.competencyid = :competencyid AND cm.deletioninprogress = 0
-               GROUP BY cm.course",
-                $inparams
-            );
             [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cr');
             $criteriacounts = $DB->get_records_sql_menu(
                 "SELECT ccrit.course, COUNT(1)
@@ -206,6 +196,42 @@ class get_competency_links extends external_api {
     }
 
     /**
+     * How many activities the list behind each course's number holds: the linked ones that the course shows the viewer
+     * ({@see get_competency_module_links}). A count of the links would tell how many are hidden there.
+     *
+     * Only modinfo knows what a course shows, and it opens one course at a time: it is asked about a course that has a
+     * linked activity. Rebuilt, it has none of a type that is turned off, and it shows nobody one that is being deleted.
+     *
+     * @param int $competencyid The competency.
+     * @param array $courseids The page's courses.
+     * @return array Course id => number; a course without a linked activity is absent.
+     */
+    private static function count_modules(int $competencyid, array $courseids): array {
+        global $DB;
+
+        if (!$courseids) {
+            return [];
+        }
+        [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cm');
+        $links = $DB->get_records_sql_menu(
+            "SELECT cm.id, cm.course
+               FROM {competency_modulecomp} mc
+               JOIN {course_modules} cm ON cm.id = mc.cmid
+              WHERE cm.course $insql AND mc.competencyid = :competencyid",
+            ['competencyid' => $competencyid] + $inparams
+        );
+        $counts = [];
+        foreach (array_unique($links) as $courseid) {
+            $cms = get_fast_modinfo((int) $courseid)->cms;
+            $counts[(int) $courseid] = count(array_filter(
+                array_keys($links, $courseid),
+                static fn(int $cmid): bool => isset($cms[$cmid]) && $cms[$cmid]->uservisible
+            ));
+        }
+        return $counts;
+    }
+
+    /**
      * Define the return structure.
      *
      * @return external_single_structure
@@ -218,7 +244,7 @@ class get_competency_links extends external_api {
                 'shortname' => new external_value(PARAM_RAW, 'Course short name'),
                 'visible' => new external_value(PARAM_INT, 'Course visibility'),
                 'ruleoutcome' => new external_value(PARAM_INT, 'Course competency rule outcome'),
-                'modulecount' => new external_value(PARAM_INT, 'Number of linked activities in the course'),
+                'modulecount' => new external_value(PARAM_INT, 'Number of linked activities that the course shows the user'),
                 'hascompletion' => new external_value(PARAM_INT, 'Whether the course has completion criteria configured'),
                 'canmanage' => new external_value(PARAM_INT, 'Whether the user can manage links in this course'),
                 'courseurl' => new external_value(PARAM_URL, 'URL of the course page'),

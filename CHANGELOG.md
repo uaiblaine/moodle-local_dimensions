@@ -20,6 +20,8 @@ that need Moodle 5.3 (the hub's React workspace and its map) stay there.
 - **A course counts as managed only for somebody who can still enter it**: a manager whose role is only in a course,
   with no active enrolment and no `moodle/course:view`, no longer sees that course in the hub's numbers and pickers,
   and cannot change its enrolment methods there.
+- **The hub names the courses and activities that use a competency only to who manages those courses.** Somebody else who
+  opens *Linked courses* or *Linked activities* reads an empty list, as the zero above it already said.
 - **Self enrolment created from the hub is enabled at once**, whatever the site's default for new courses, and open to
   the chosen cohort alone. On a site that requires enrolment keys a key is generated.
 - **Reports**: "Proficient" reads a competency nobody has rated as "No", in the column and the filter, in *Learning plan
@@ -100,6 +102,14 @@ No database changes.
 
 ### Fixed: Competency hub
 
+- *Linked courses* and *Linked activities* named every visible course that uses the competency, and its activities, to
+  anybody who opens the hub, while the number above counted only the courses the reader manages. The lists follow the
+  number's rule: a course is named for who manages its competencies and can still enter it, an activity where its course
+  shows it to them. An empty list, and that of *Courses & activities*, says that it speaks of the courses the reader
+  manages.
+- The number of activities beside a course in *Courses & activities* is the length of the list under it, without those the
+  course hides from the reader. The one in the structure's tree leaves out the activities that are being deleted or of a
+  type that is turned off; one of the latter made the whole list of activities fail.
 - Enrolment methods are read, queued and changed only for somebody who can still enter the course. When a background
   action ends, its row shows the role, the date and the state of the method; an action whose attempts are used up no
   longer leaves the course on "Processing".
