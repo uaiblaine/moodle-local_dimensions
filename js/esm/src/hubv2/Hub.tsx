@@ -61,7 +61,8 @@
  * local_dimensions_set_competencies_appearance), "Move under…" ("Move to" with every topmost pick, then core's
  * set_parent_competency once per competency, in the tree's order, stopping at the first refusal) and "Delete…" (core's
  * refusal reasons first, then core's delete for the competencies it allows). Each then reads the touched branches and
- * the insights again, says the outcome in the polite region, and keeps picked only what failed.
+ * the insights again, says the outcome in the polite region, or in the message when something went wrong, and keeps picked only
+ * what failed.
  *
  * The panel at the side reads (Panel.tsx). A divider of its own sizes it (panelwidth.ts) and Enter on it, or the panel's
  * button, hides it behind a rail; both the widths and that are the viewer's, kept with the hub's other display choices
@@ -83,7 +84,9 @@ import {
 } from './commands';
 import type {ActionContext, ActionId, ActionState, ActionView, KeyCommand, Shortcut} from './commands';
 import {AppearanceDialog, DeleteDialog} from './BulkDialogs';
-import {APPEARANCE_FIELDS, appearanceOutcome, deleteOutcome, deletionSummary, moveOutcome, movePlan, topmost} from './bulk';
+import {
+    APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletionSummary, moveOutcome, movePlan, topmost,
+} from './bulk';
 import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
 import Dock from './Dock';
 import Editor from './Editor';
@@ -154,6 +157,7 @@ import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {PanelActions, RelatedState} from './Panel';
 import {toggleFold} from './panelstate';
+import {coreDialogueOpen} from './overlay';
 import {boxesAsRows, listAsTable} from './panelwidth';
 import {track} from './pending';
 import {whenFree} from './whenfree';
@@ -508,6 +512,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const pickedRef = useRef<Picked>(picked);
     pickedRef.current = picked;
     const [bulk, setBulk] = useState<BulkLayer | null>(null);
+    const bulkRef = useRef<BulkLayer | null>(bulk);
+    bulkRef.current = bulk;
     // Every move, and whatever else changes an order (usemoves.ts); what it needs of the workspace is lent further down.
     const movesHost = useRef<MovesHost | null>(null);
     const moves = useMoves(labels, framework.id, mac, movesHost);
@@ -1442,7 +1448,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                  * @returns {void}
                  */
                 saved: (answer) => {
-                    wrote();
+                    // The form has the parent too.
+                    wrote(node ? [node.id] : []);
                     // The panel may name what was saved beside another competency: among its related ones, for one.
                     if (selectedRef.current !== null && selectedRef.current !== node?.id) {
                         loadSelection(selectedRef.current);
@@ -1462,20 +1469,27 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Store a rule chosen in the hub's rule dialogue, then refresh the competency.
+     * Store a rule chosen in the hub's rule dialogue, then refresh the competency, also when nobody answered: it may be stored.
      *
      * @param {object} node The competency.
      * @param {object} config The rule.
      * @returns {Promise} Resolves once stored and refreshed.
      */
-    const storeRule = (node: StructureNode, config: RuleConfig): Promise<void> => {
+    const storeRule = async(node: StructureNode, config: RuleConfig): Promise<void> => {
         wrote();
-        return track('refresh', updateRule(node.id, config).then(() => refreshNode(node.id)))
-            .then(() => {
-                announce(labels['core:changessaved']);
-                settled('rule');
-                return undefined;
-            });
+        await track('refresh', (async() => {
+            try {
+                await updateRule(node.id, config);
+            } catch (error) {
+                if (!isRefusal(error)) {
+                    await refreshNode(node.id).catch(() => null);
+                }
+                throw error;
+            }
+            await refreshNode(node.id);
+        })());
+        announce(labels['core:changessaved']);
+        settled('rule');
     };
 
     /**
@@ -1562,7 +1576,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * drop out of the tree, and the focus with it. Its row and node keep their keys, so a competency moved from the keyboard
      * keeps the focus. Core steps it among the siblings it has now, which are others when somebody moved it meanwhile: the
      * reading after the step says so. A step whose turn comes when a question or a dialogue has the person's attention is let
-     * go of.
+     * go of, which is told while there is nothing to see of it.
      *
      * @param {number} id The competency.
      * @param {boolean} up Up when true.
@@ -1581,7 +1595,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 }
                 return;
             }
-            wrote();
+            wrote([id]);
             const index = treeRef.current.branches[node.parentid]?.ids.indexOf(id) ?? -1;
             let failure: unknown = null;
             await sendMoves(id, [{kind: up ? 'up' : 'down'}]).catch((error: unknown) => {
@@ -1671,8 +1685,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             await track('refresh', (async() => {
                 const done = await deleteCompetency(node.id).catch((error: unknown) => {
                     removing.current = null;
-                    throw error;
+                    if (isRefusal(error)) {
+                        throw error;
+                    }
+                    return null;
                 });
+                if (done === null) {
+                    const words = await afterSilence(fill(labels.hubv2_delete_unknown, node.shortname), () =>
+                        rereadDeleted([node.parentid]));
+                    settled('delete');
+                    moves.tell({text: words, said: words, failed: true});
+                    return;
+                }
                 if (done === false) {
                     // Something changed since the check: ask again for the reasons.
                     const again = await deleteCheck(node.id).catch(() => null);
@@ -1780,13 +1804,60 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Read again what competencies were deleted from, or may have been, and select nothing when what was selected is gone.
+     *
+     * @param {Array} parents Their parents, ROOT for the top level.
+     * @returns {Promise} Resolves once in the tree; rejects when it cannot be read.
+     */
+    const rereadDeleted = async(parents: number[]): Promise<void> => {
+        try {
+            for (const parent of parents) {
+                await rereadParent(parent);
+            }
+            setCount(await countCompetencies(framework.id));
+        } finally {
+            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
+                choose(null);
+            }
+        }
+    };
+
+    /**
+     * Read again what a write that nobody answered may have changed, and say so when that cannot be read either: what is on
+     * the page is then no sign of what became of it.
+     *
+     * @param {string} words What is told of the write.
+     * @param {Function} read Reads it.
+     * @returns {Promise} Resolves with the words; never rejects.
+     */
+    const afterSilence = (words: string, read: () => Promise<void>): Promise<string> =>
+        track('refresh', read()).then(() => words, () => [words, labels.hubv2_unread].join(' '));
+
+    /**
+     * Give words about a write to the editor or the dialogue it was asked from. One that was left meanwhile shows nothing any
+     * more, so they go in the message.
+     *
+     * @param {boolean} open Whether it is still open.
+     * @param {string} words The words.
+     * @returns {string|null} The words for it to show, null when they went in the message.
+     */
+    const answerIn = (open: boolean, words: string): string | null => {
+        if (open) {
+            return words;
+        }
+        moves.tell({text: words, said: words, failed: true});
+        return null;
+    };
+
+    /**
      * Set the appearance of every pick in one call, all or nothing, and put the answer's values on the loaded nodes.
      *
      * @param {Array} fields The fields not left as they are.
-     * @returns {Promise} Resolves with the server's refusal in words, or null once applied.
+     * @returns {Promise} Resolves with what went wrong in words, or null once applied.
      */
     const commitAppearance = async(fields: FieldEntry[]): Promise<string | null> => {
         const ids = pickedRef.current.ids;
+        const asked = bulkRef.current;
         wrote();
         try {
             const answer = await track('bulk', setAppearance(framework.id, ids, fields));
@@ -1808,7 +1879,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             settled('bulkappearance');
             return null;
         } catch (error) {
-            return messageOf(error);
+            /**
+             * Read the competencies' values as the server has them.
+             *
+             * @returns {Promise} Resolves once in the tree.
+             */
+            const reread = async(): Promise<void> => {
+                const fresh = (await getNodes(ids)).flatMap((answer) => answer.node ?? []);
+                commit((current) => fresh.reduce((next, node) => (next.nodes[node.id] ? replaceNode(next, node) : next), current));
+            };
+            const words = isRefusal(error) ? messageOf(error)
+                : await afterSilence(labels.hubv2_bulk_appearance_unknown, reread);
+            return answerIn(bulkRef.current === asked, words);
         }
     };
 
@@ -1856,8 +1938,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const bulkMove = (target: number, agreed: number[]): void => {
         closeBulk();
-        wrote();
         const plan = movePlan(treeRef.current, pickedRef.current.ids, target);
+        wrote(plan.move);
         moves.run(async({fly, live, mark}) => {
             const result: MoveResult = {moved: 0, skipped: plan.skipped.length, refused: null, left: 0};
             let stopped: number | null = null;
@@ -1895,7 +1977,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             }
             const kept = stopped === null ? [] : plan.move.slice(stopped);
             updatePicked((current) => (stopped === null ? NONE : keepOnly(current, kept)));
-            // Before the message, which a later write takes "Read again" from.
             if (result.moved > 0) {
                 settled('bulkmove');
             }
@@ -1910,7 +1991,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     /**
      * Delete the picks the check allowed, one core call each; one core refuses at the commit is kept and named, as
-     * every one the check refused. A competency the check refused is never attempted.
+     * every one the check refused. A competency the check refused is never attempted. One nobody answered for ends the run and
+     * is told to be so, never as kept, since core may have deleted it; the branches are read again, and what is still there
+     * stays picked. What the confirmation could not foresee is told in the message.
      *
      * @param {object} summary What the check said.
      * @returns {void}
@@ -1919,34 +2002,27 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         closeBulk();
         wrote();
         track('bulk', (async() => {
-            const deleted: number[] = [];
-            const failed: number[] = [];
-            const parents = new Set<number>();
-            for (const id of summary.allowed) {
-                const node = treeRef.current.nodes[id];
-                const done = await deleteCompetency(id).catch(() => false);
-                if (done === false) {
-                    failed.push(id);
-                    continue;
-                }
-                deleted.push(id);
-                parents.add(node?.parentid ?? ROOT);
-                commit((current) => removeNode(current, id));
-            }
-            for (const parent of parents) {
-                await rereadParent(parent);
-            }
-            setCount(await countCompetencies(framework.id));
-            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
-                choose(null);
-            }
-            const kept = [...summary.refused.map((item) => item.id), ...failed];
-            const names = kept.map((id) => treeRef.current.nodes[id]?.shortname
-                ?? summary.refused.find((item) => item.id === id)?.name ?? '');
+            // As they were: what is deleted, or may be, leaves the tree.
+            const {nodes} = treeRef.current;
+            const {deleted, refused, lost, left} = await deleteEach(summary.allowed, (id) => deleteCompetency(id), (id) =>
+                commit((current) => removeNode(current, id)));
+            const tried = lost === null ? deleted : [...deleted, lost];
+            const parents = [...new Set(tried.map((id) => nodes[id]?.parentid ?? ROOT))];
+            const names = [...summary.refused.map((item) => item.name), ...refused.map((id) => nodes[id]?.shortname ?? '')];
+            const told = deleteOutcome(labels, {
+                deleted: deleted.length, kept: names, lost: lost === null ? null : nodes[lost]?.shortname ?? '', left: left.length,
+            });
+            const words = await afterSilence(told, () => rereadDeleted(parents));
+            const kept = [...summary.refused.map((item) => item.id), ...refused, ...(lost === null ? [] : [lost]), ...left]
+                .filter((id) => treeRef.current.nodes[id]);
             updatePicked((current) => (kept.length === 0 ? NONE : keepOnly(current, kept)));
-            announce(deleteOutcome(labels, deleted.length, names));
-            if (deleted.length > 0) {
+            if (tried.length > 0) {
                 settled('bulkdelete');
+            }
+            if (refused.length > 0 || lost !== null || words !== told) {
+                moves.tell({text: words, said: words, failed: true});
+            } else {
+                announce(words);
             }
         })()).catch(notifyError);
     };
@@ -2404,14 +2480,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @param {string} name The competency's name.
-     * @returns {Promise} Resolves with what to tell beside the fields, which keep what was typed.
+     * @returns {Promise} Resolves with what to tell beside the fields, which keep what was typed: to look for it in the tree
+     *     only when the tree was read.
      */
     const createdOrNot = async(parent: number, name: string): Promise<string> => {
-        await moves.run(async() => {
+        const isread = await moves.run(async() => {
             await reloadBranch(parent, (treeRef.current.branches[parent]?.total ?? 0) + 1);
-            setCount(await countCompetencies(framework.id));
-        }).catch(notifyError);
-        return fill(labels.hubv2_editor_unknown, name);
+            await countCompetencies(framework.id).then(setCount).catch(notifyError);
+            return true;
+        }).catch(() => false);
+        return fill(isread ? labels.hubv2_editor_unknown : labels.hubv2_editor_unread, name);
     };
 
     /**
@@ -2419,16 +2497,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * editor again for the next sibling. Core appends a new competency after its siblings; what brings it under its anchor is
      * a move like any other, in the same turn of the lane.
      *
-     * A page brought back from memory ends the wait. When the creation had been answered, its move is read again and told
-     * (usemoves.ts); otherwise nobody knows whether it was created, as after a lost answer, and what was typed is kept.
+     * A page brought back from memory ends the wait. When the creation had been answered, the competency is looked for and told,
+     * whether its move had begun or not (usemoves.ts); otherwise nobody knows whether it was created, as after a lost answer,
+     * and what was typed is kept. An editor closed during the wait leaves what went wrong to the message.
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @param {number|null} after The sibling it follows, or null for a first child.
      * @param {string} name The name.
      * @param {string} idnumber The ID number.
-     * @returns {Promise} Resolves with the server's refusal in words, or null once created.
+     * @returns {Promise} Resolves with what went wrong in words, or null once created.
      */
     const saveCreate = async(parent: number, after: number | null, name: string, idnumber: string): Promise<string | null> => {
+        const asked = editorRef.current;
         const made: {id: number | null} = {id: null};
         try {
             const told = await track('editor', moves.run(async({fly, live}) => {
@@ -2450,7 +2530,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 }
                 commit((current) => setExpanded(current, parent, true));
                 await countCompetencies(framework.id).then(setCount).catch(notifyError);
-                // Before the message, which a later write takes "Read again" from.
                 settled('quicksibling');
                 const words = createdWords(labels, name, outcome, nameNow);
                 if (words.failed) {
@@ -2461,7 +2540,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 return true;
             }));
             if (made.id === null) {
-                return await createdOrNot(parent, name);
+                const words = await createdOrNot(parent, name);
+                return answerIn(editorRef.current === asked, words);
             }
             if (told === null) {
                 await moves.whenQuiet();
@@ -2473,28 +2553,35 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             setEditor({mode: 'create', parent, after: next, serial: editorSerial.current});
             return null;
         } catch (error) {
-            return made.id === null && !isRefusal(error) ? createdOrNot(parent, name) : messageOf(error);
+            const words = made.id === null && !isRefusal(error) ? await createdOrNot(parent, name) : messageOf(error);
+            return answerIn(editorRef.current === asked, words);
         }
     };
 
     /**
-     * Rename the competency the inline editor holds, then close the editor.
+     * Rename the competency the inline editor holds, then close the editor. When nobody answered, the name the server has now
+     * is read, which is what the row shows once the editor is closed.
      *
      * @param {number} id The competency.
      * @param {string} name The new name.
-     * @returns {Promise} Resolves with the server's refusal in words, or null once stored.
+     * @returns {Promise} Resolves with what went wrong in words, or null once stored.
      */
     const saveRename = async(id: number, name: string): Promise<string | null> => {
+        const asked = editorRef.current;
+        const before = nameNow(id);
         try {
             await moves.whenQuiet();
             wrote();
-            await track('editor', renameCompetency(id, name).then(() => refreshNode(id)));
-            closeEditor();
-            announce(labels['core:changessaved']);
-            return null;
+            await track('editor', renameCompetency(id, name));
         } catch (error) {
-            return messageOf(error);
+            const words = isRefusal(error) ? messageOf(error)
+                : await afterSilence(fill(labels.hubv2_editor_renameunknown, before), () => refreshNode(id));
+            return answerIn(editorRef.current === asked, words);
         }
+        await track('editor', refreshNode(id)).catch(notifyError);
+        closeEditor();
+        announce(labels['core:changessaved']);
+        return null;
     };
 
     /**
@@ -3111,13 +3198,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const taken = (): boolean => formRef.current !== null || asking.current !== null;
 
     /**
-     * Whether something is open over the panes or on its way there, core's own dialogues included, or a new parent is being
-     * picked.
+     * Whether something is open over the panes, core's own dialogues included, or a new parent is being picked.
      *
      * @returns {boolean} Whether something is.
      */
-    const covered = (): boolean => taken() || layers.some((layer) => layer !== null) || palette
-        || movingRef.current !== null || document.querySelector('.modal.show, [aria-modal="true"]') !== null;
+    const layered = (): boolean => formRef.current !== null || layers.some((layer) => layer !== null) || palette
+        || movingRef.current !== null || coreDialogueOpen();
+
+    /**
+     * Whether something is open over the panes or on its way there.
+     *
+     * @returns {boolean} Whether something is.
+     */
+    const covered = (): boolean => taken() || layered();
 
     dragHost.current = {
         rows, tree, rtl,
@@ -3221,11 +3314,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         focusPlace: () => focusPlace(document.activeElement, rootRef.current),
         /**
-         * Whether anything is open over the workspace, or a row is being dragged.
+         * Whether anything is open over the workspace, or a row is being dragged. What is only on its way there has no use for
+         * a key yet, and is told to whoever presses one (taken()).
          *
          * @returns {boolean} Whether something is.
          */
-        layerOpen: () => covered() || menu !== null || drag.active(),
+        layerOpen: () => layered() || menu !== null || drag.active(),
         taken,
         /**
          * Close what may be opened while a move is read: the palette, a menu, the usage window.

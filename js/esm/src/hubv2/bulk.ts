@@ -31,6 +31,7 @@
 
 import {normalise} from './contrast';
 import {blockedReasons} from './deletion';
+import {isRefusal} from './moves';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
 import {ROOT, ancestors, isWithin} from './tree';
@@ -256,15 +257,71 @@ export const moveOutcome = (labels: Labels, result: MoveResult): string => {
     return parts.join(' ');
 };
 
+/** How far a bulk delete came: what core deleted, what it refused, the one nobody answered for, and what was not tried after it. */
+export type DeleteRun = {deleted: number[], refused: number[], lost: number | null, left: number[]};
+
 /**
- * What the polite region says after a bulk delete: how many were deleted, and which were not.
+ * Delete competencies one after another. One that core refuses is passed over; one nobody answered for ends the run, since it
+ * may be deleted and the next request would most likely be lost too.
+ *
+ * @param {Array} ids The competencies, in order.
+ * @param {Function} remove Asks core to delete one; resolves with core's answer.
+ * @param {Function} ondeleted Told of each that core deleted.
+ * @returns {Promise} Resolves with how far it came; never rejects.
+ */
+export const deleteEach = async(
+    ids: number[],
+    remove: (id: number) => Promise<boolean>,
+    ondeleted: (id: number) => void,
+): Promise<DeleteRun> => {
+    const run: DeleteRun = {deleted: [], refused: [], lost: null, left: []};
+    for (const [index, id] of ids.entries()) {
+        try {
+            if (await remove(id) === false) {
+                run.refused.push(id);
+                continue;
+            }
+        } catch (error) {
+            if (isRefusal(error)) {
+                run.refused.push(id);
+                continue;
+            }
+            return {...run, lost: id, left: ids.slice(index + 1)};
+        }
+        run.deleted.push(id);
+        ondeleted(id);
+    }
+    return run;
+};
+
+/** What is told of a bulk delete. */
+export type DeleteResult = {
+    deleted: number,
+    // The names of those core did not delete: refused by the check, or at the commit.
+    kept: string[],
+    // The name of the one nobody answered for, null when there is none, and how many were not tried after it.
+    lost: string | null,
+    left: number,
+};
+
+/**
+ * What is said after a bulk delete: how many were deleted, which were not, and which one nobody knows of.
  *
  * @param {object} labels The labels.
- * @param {number} deleted How many core deleted.
- * @param {Array} kept The names of those it did not delete (refused by the check, or by core at the commit).
+ * @param {object} result How it ended.
  * @returns {string} The words.
  */
-export const deleteOutcome = (labels: Labels, deleted: number, kept: string[]): string => {
-    const done = fillCount(labels, 'hubv2_bulk_delete_done', deleted);
-    return kept.length > 0 ? `${done} ${fill(labels.hubv2_bulk_delete_kept, kept.join(', '))}` : done;
+export const deleteOutcome = (labels: Labels, result: DeleteResult): string => {
+    const {deleted, kept, lost, left} = result;
+    const parts = [fillCount(labels, 'hubv2_bulk_delete_done', deleted)];
+    if (kept.length > 0) {
+        parts.push(fill(labels.hubv2_bulk_delete_kept, kept.join(', ')));
+    }
+    if (lost !== null) {
+        parts.push(fill(labels.hubv2_delete_unknown, lost));
+    }
+    if (left > 0) {
+        parts.push(fillCount(labels, 'hubv2_bulk_move_left', left));
+    }
+    return parts.join(' ');
 };

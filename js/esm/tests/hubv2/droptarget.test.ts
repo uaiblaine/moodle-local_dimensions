@@ -235,12 +235,26 @@ describe('resting on a row', () => {
         expect([105, 135].map((y) => edgeStep(y, 100, 140))).toEqual([-EDGE_STEP, EDGE_STEP]);
     });
 
-    it('means to scroll from anywhere away from it, and from a press near it only once it has gone towards it', () => {
-        expect([300, 480].map((y) => meansEdge(300, y, 100, 500))).toEqual([false, true]);
+    it('means to scroll only once it has gone towards the edge, wherever it was pressed', () => {
+        /**
+         * Whether a pointer pressed at one height and now at another means it.
+         *
+         * @param {number} from Where it was pressed.
+         * @param {number} y Where it is.
+         * @returns {boolean} Whether it does.
+         */
+        const means = (from: number, y: number): boolean =>
+            meansEdge({high: Math.min(from, y), low: Math.max(from, y)}, y, 100, 500);
+        expect([300, 480].map((y) => means(300, y))).toEqual([false, true]);
         // Pressed 14 pixels above the foot: a hand that trembles, one that goes up, one that pulls down.
-        expect([492, 470, 486 + EDGE_PULL - 1, 486 + EDGE_PULL].map((y) => meansEdge(486, y, 100, 500)))
-            .toEqual([false, false, false, true]);
-        expect([110, 130, 114 - EDGE_PULL].map((y) => meansEdge(114, y, 100, 500))).toEqual([false, false, true]);
+        expect([492, 470, 486 + EDGE_PULL - 1, 486 + EDGE_PULL].map((y) => means(486, y))).toEqual([false, false, false, true]);
+        expect([110, 130, 114 - EDGE_PULL].map((y) => means(114, y))).toEqual([false, false, true]);
+        // Pressed just outside the zone, a tremble takes it in.
+        expect([[466, 472], [466, 466 + EDGE_PULL], [134, 128], [134, 134 - EDGE_PULL]].map(([from, y]) => means(from, y)))
+            .toEqual([false, true, false, true]);
+        // From the farthest it was from the edge since, not from the press.
+        expect(meansEdge({high: 460, low: 490}, 478, 100, 500)).toBe(true);
+        expect(meansEdge({high: 110, low: 140}, 122, 100, 500)).toBe(true);
     });
 });
 

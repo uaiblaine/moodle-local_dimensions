@@ -102,7 +102,8 @@ export type MovesHost = {
 export type MoveTools = {
     fly: (ask: MoveAsk) => Promise<MoveOutcome>,
     live: () => boolean,
-    // Whether nothing has the person's attention: a question, or a dialogue asked for, came while the job waited its turn.
+    // Whether nothing has the person's attention: a question, or a dialogue asked for, came while the job waited its turn. A
+    // dialogue that is only on its way is told, since there is nothing to see of it.
     free: () => boolean,
     mark: (id: number, place: Place | null) => void,
 };
@@ -135,11 +136,25 @@ export type Moves = {
     tell: (words: MoveWords, lost?: Flight | null) => void,
     // What went wrong and the person has not closed yet, in words; null for nothing.
     failure: () => string | null,
-    // Something else was written: the offer to undo ends, and so does the one to read a move again.
-    wrote: () => void,
+    // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
+    // a move of theirs again.
+    wrote: (placed?: number[]) => void,
     closeToast: () => void,
     closeQuestion: () => void,
 };
+
+/**
+ * The flight of a competency that was created and whose move has not begun: what a page brought back from memory looks for, and
+ * tells. That it exists is told whatever became of the move.
+ *
+ * @param {object} ask The move.
+ * @returns {object} The flight.
+ */
+const unsent = (ask: MoveAsk): Flight => ({
+    ask, rules: [],
+    was: {parent: ask.from, index: -1, after: null, before: null, total: 0},
+    position: typeof ask.place.position === 'number' ? ask.place.position : -1,
+});
 
 /**
  * What the browser asks before the page is left.
@@ -319,6 +334,26 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 }
             },
         });
+
+        /**
+         * Whether a dialogue asked for keeps a move from starting, which is told: it may wait for the server for long, and shows
+         * nothing meanwhile. The offer to undo stays, and so does what went wrong.
+         *
+         * @returns {boolean} Whether one does.
+         */
+        const held = (): boolean => {
+            if (!at().taken()) {
+                return false;
+            }
+            const words = labels.hubv2_move_held;
+            if (!shown?.failed) {
+                serial++;
+                post({undo: false, flight: null, ...shown, text: words, said: words, tail: '', failed: false, serial});
+            }
+            at().say(words);
+            return true;
+        };
+
         /**
          * Run a job in the lane, with what it needs.
          *
@@ -339,14 +374,19 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                          *
                          * @returns {boolean} Whether nothing has.
                          */
-                        free: () => asked === null && !at().taken(),
+                        free: () => asked === null && !held(),
                         /**
                          * Move one competency.
                          *
                          * @param {object} next The move.
                          * @returns {Promise} Resolves with the outcome.
                          */
-                        fly: (next) => runMove(next, deps),
+                        fly: (next) => {
+                            if (next.created !== undefined) {
+                                flight = unsent(next);
+                            }
+                            return runMove(next, deps);
+                        },
                     });
                 } finally {
                     // An emptied lane has another job's move out already.
@@ -445,16 +485,17 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         });
 
         /**
-         * End the offer to undo, with the message that carries it. One about a move nobody knows the end of stays, but reads it
-         * no more: what would be read is what was written since.
+         * End the offer to undo, with the message that carries it. One about a move nobody knows the end of stays, and still
+         * reads it unless this gave that competency a place: what would be read then is what was written since.
          *
+         * @param {Array} placed The competencies whose place was written.
          * @returns {void}
          */
-        const wrote = (): void => {
+        const wrote = (placed: number[] = []): void => {
             offer = offerAfter(offer, {kind: 'wrote'});
             if (shown?.undo) {
                 post(null);
-            } else if (shown?.flight) {
+            } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
                 post({...shown, flight: null});
             }
         };
@@ -485,7 +526,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              * @returns {void}
              */
             undo: () => {
-                if (offer === null || lane.busy() || at().taken()) {
+                if (offer === null || lane.busy() || held()) {
                     return;
                 }
                 const next = undoAsk(at().tree(), offer);

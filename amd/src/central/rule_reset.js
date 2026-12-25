@@ -31,9 +31,9 @@
  */
 
 import Ajax from 'core/ajax';
-import {getString} from 'core/str';
+import {getString as askString} from 'core/str';
 import {escapeHtml} from 'local_dimensions/central/escape';
-import {notifyError} from 'local_dimensions/central/errors';
+import {inTime, notifyError} from 'local_dimensions/central/errors';
 import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {add as addToast} from 'local_dimensions/central/toast';
 
@@ -42,6 +42,15 @@ const SELECTORS = {
     notice: '[data-region="parent-rule-notice"]',
     parent: 'select[name="parentid"]',
 };
+
+/**
+ * A string, asked of the server when the browser has not kept it. Like a parent, it is waited for no longer than a request: one
+ * question at a time is let in, and one that never came would hold every later one.
+ *
+ * @param {...*} wanted What core's getString() takes.
+ * @return {Promise<String>}
+ */
+const getString = (...wanted) => inTime(askString(...wanted));
 
 /**
  * A parent as it is now.
@@ -54,10 +63,10 @@ const readParent = async(id) => {
     if (!(id > 0)) {
         return {gone: false, ruled: null, pathids: []};
     }
-    const answer = await Ajax.call([{
+    const answer = await inTime(Ajax.call([{
         methodname: 'local_dimensions_get_structure_node',
         args: {competencyid: id},
-    }])[0];
+    }])[0]);
     const node = answer.found && answer.node ? answer.node : null;
     return {
         gone: node === null,

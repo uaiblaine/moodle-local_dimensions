@@ -296,18 +296,26 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   have no lock and count from the order before. `repository.sendMoves()` alone names core's three services. One thing at a
   time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and a competency on its way takes no
   command. A move that ends in a question closes what was opened meanwhile (`clear()`), and a job of the lane that moves
-  something asks `free()` first. A new write of the workspace calls `wrote()`, before it tells anything (`moves.tell()`): it ends
-  the offer to undo and "Read again". Only the reading right after a move's writes offers an Undo, never `readAgain()`: nothing
-  in a late one says who moved the competency. `repository.ts` gives every request up after `PATIENCE`, because core never
-  settles some and one would hold the lane. Gates: `mutations/hub_tree_moves.conf`.
+  something asks `free()` first. A new write of the workspace calls `wrote()`: it ends the offer to undo, and "Read again" of the
+  competencies it is given, those whose place it writes. Only the reading right after a move's writes offers an Undo, never
+  `readAgain()`: nothing in a late one says who moved the competency. Gates: `mutations/hub_tree_moves.conf`.
+- **`aria-modal` says nothing of an open dialogue**: core writes it on the message drawer and the notifications popover of every
+  page, closed ones included, and a theme on panels of its own. `overlay.ts` asks for core's shown modal alone. The page without a
+  site has none of them, so only Behat saw every drag, step and Undo refused.
+- **Core never settles some requests**, and one would hold the lane, or the one question let in at a time: `repository.ts` and
+  `errors.inTime()` give each up after `PATIENCE`, never the wait for a person's answer. So every write can end with nobody
+  knowing: `isRefusal()` tells that from a refusal, what may have changed is read again (`afterSilence()`), and the words say that
+  it is not known, in the editor or the dialogue that asked while it is open, else in the message (`answerIn()`).
 - **A drag of the tree only finds a place** (`usetreedrag.ts`, the mouse alone; `droptarget.ts` says what a part of a row
   means): its drop is `moveTo()` like any other door, and "Move to" reaches every place it does (`droptarget.test.ts` compares
   them), so a place added to one goes to both. A press let go within `QUICK` (200 ms) is a click however far it went: a Behat
   step waits longer (`I drag the competency row … over the …`), the number does not go down for one. The rows are measured
   where they are drawn, so an item of the list that is no row has no `data-key`, and one that must move no row has no height.
 - **Nothing moves a row under a pointer that did not move**: a press scrolls nothing (`Outline.tsx`, and `meansEdge()` for the
-  edges, whose zone holds the first and the last row in sight), and the room the message about a move takes at the tree's foot is
-  taken back only once nobody stands in it (`usefoot.ts`). The first of these had a trembling click move a row into another branch.
+  edges, asked of every press: the first and the last row in sight reach out of the edge's zone), and the room the message about a
+  move takes at the tree's foot is taken back only once nobody stands in it, or sees what follows the list (`usefoot.ts`). The
+  first of these had a trembling click move a row into another branch. Where rows do move, as when a move lands under a row that
+  waited, a release counts only once the pointer has gone on (`woke` in `usetreedrag.ts`).
 - **An answer takes the focus only where it left it** (`focusreturn.mayTakeFocus()`): a person who went on to the search or the
   panel keeps it.
 - **In the hub's workspace the item acts and the panel only describes**: an action goes in `commands.ts`, and an item's

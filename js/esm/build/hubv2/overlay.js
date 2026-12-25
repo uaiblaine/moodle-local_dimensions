@@ -1,0 +1,10 @@
+/**
+ * Whether core has a dialogue open over the page.
+ *
+ * Never told by aria-modal: core writes it on the message drawer and on the notifications popover of every page, open or not,
+ * and a theme does so on panels of its own. None of them stops the page beside it.
+ *
+ * @module     local_dimensions/hubv2/overlay
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const o=()=>document.querySelector(".modal.show")!==null;export{o as coreDialogueOpen};

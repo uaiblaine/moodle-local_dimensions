@@ -945,7 +945,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assert_in_order($this->between($moves, 'const inLane = ', "\n        };"), [
             'lane.run(async(live) => {',
             'const deps = depsOf(live);',
-            'fly: (next) => runMove(next, deps),',
+            'fly: (next) => {',
+            'return runMove(next, deps);',
             '}, id));',
         ]);
         $carry = $this->between($moves, 'const carry = (', "\n        };");
@@ -1060,7 +1061,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * What the pointer does is Jest's (usetreedrag.test.tsx).
      *
      * Changes that must make it fail: let a reader's row drag, or one with others picked, or one while a move is out; drop over
-     * what opened during the drag; take a hurried click for a drop; scroll the list under a press that began at its edge.
+     * what opened during the drag; take a hurried click for a drop; scroll the list under a press that began at its edge or just
+     * beside it; drop a row that waited for a move before the person went on with it; keep one that Escape gave up.
      *
      * @return void
      */
@@ -1081,10 +1083,19 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);',
             $this->between($hub, 'const moveTo = (', "\n    };")
         );
-        $covered = $this->between($hub, 'const covered = ()', ';');
-        foreach (['taken()', 'layers.some(', 'palette', 'movingRef.current !== null', '.modal.show'] as $over) {
+        $this->assertStringContainsString('const covered = (): boolean => taken() || layered();', $hub);
+        $covered = $this->between($hub, 'const layered = ()', ';');
+        $open = ['formRef.current !== null', 'layers.some(', 'palette', 'movingRef.current !== null', 'coreDialogueOpen()'];
+        foreach ($open as $over) {
             $this->assertStringContainsString($over, $covered);
         }
+        // Core writes aria-modal on the message drawer and the notifications popover of every page, closed ones included.
+        $this->assertStringNotContainsString('aria-modal', $covered);
+        $overlay = $this->workspace_source('overlay.ts');
+        $this->assertStringContainsString(
+            "export const coreDialogueOpen = (): boolean => document.querySelector('.modal.show') !== null;",
+            $overlay
+        );
         // What is on its way there counts as open.
         $this->assertStringContainsString(
             'const taken = (): boolean => formRef.current !== null || asking.current !== null;',
@@ -1101,8 +1112,23 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'at().drop(id, last.place);',
         ]);
         $this->assertSame(1, substr_count($drag, '.drop('));
-        // The last row in sight stands in the edge's zone: a press there scrolls nothing until it goes towards the edge.
-        $this->assertStringContainsString('!(away || meansEdge(press.y, pointer.y, top, bottom)) ? 0 : near;', $drag);
+        // The last row in sight stands at the edge: a press on it, wherever, scrolls nothing until it goes towards the edge.
+        $this->assertStringContainsString('|| !meansEdge(been, pointer.y, top, bottom) ? 0 : near;', $drag);
+        $this->assertStringContainsString(
+            'return step !== 0 && (step > 0 ? y - been.high : been.low - y) >= EDGE_PULL;',
+            $this->workspace_source('droptarget.ts')
+        );
+        // The rows may move under a row that waited as it becomes a drag: let go before it was gone on with, it moves nothing.
+        $this->assertMatchesRegularExpression(
+            '/woke = \{\.\.\.pointer, at: performance\.now\(\), left: false\};\s*start\(\);/',
+            $drag
+        );
+        $this->assert_in_order($this->between($drag, 'const onUp = (', "\n        };"), [
+            'const unmeant = woke !== null && (!woke.left || event.timeStamp - woke.at < QUICK);',
+            "if (unmeant) {\n                return;",
+            'at().drop(id, last.place);',
+        ]);
+        $this->assertMatchesRegularExpression("/if \(phase === 'barred' && event\.key === 'Escape'\) \{\s*spend\(\);/", $drag);
     }
 
     /**
@@ -1113,7 +1139,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * What the moves do of it is Jest's (usemoves.test.tsx).
      *
      * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
-     * without asking; let an Undo start under a dialogue that was asked for.
+     * without asking; let an Undo start under a dialogue that was asked for; drop either without a word.
      *
      * @return void
      */
@@ -1125,15 +1151,20 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*\},/',
             $host
         );
-        $this->assertStringContainsString('layerOpen: () => covered() || menu !== null || drag.active(),', $host);
+        $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
         $this->assertMatchesRegularExpression(
             '/^async\(\{live, free\}\) => \{\s*if \(!free\(\)\) \{\s*return;\s*\}/',
             $this->between($hub, 'const stepMove = (id: number, up: boolean): void => {' . "\n        moves.run(", "\n    };")
         );
         $moves = $this->workspace_source('usemoves.ts');
         $this->assertMatchesRegularExpression('/if \(next\) \{\s*at\(\)\.clear\(\);\s*\}\s*asked = next;/', $moves);
-        $this->assertStringContainsString('free: () => asked === null && !at().taken(),', $moves);
-        $this->assertStringContainsString('if (offer === null || lane.busy() || at().taken()) {', $moves);
+        $this->assertStringContainsString('free: () => asked === null && !held(),', $moves);
+        $this->assertStringContainsString('if (offer === null || lane.busy() || held()) {', $moves);
+        // A dialogue on its way shows nothing: that it holds a step or an Undo back is told.
+        $this->assertMatchesRegularExpression(
+            '/^\s*if \(!at\(\)\.taken\(\)\) \{\s*return false;\s*\}.*at\(\)\.say\(words\);\s*return true;$/s',
+            $this->between($moves, 'const held = (): boolean => {', "\n        };")
+        );
     }
 
     /**
@@ -1158,19 +1189,35 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assert_in_order($dock, [
             "lost = outcome.kind === 'unknown' ? outcome.flight : null;",
             'result.refused = {name, reason: lost ? null : reason};',
-            // Any later write ends "Read again".
-            "settled('bulkmove');",
             'moves.tell({text: words, said: words, failed: true}, lost);',
         ]);
         $create = $this->between($hub, 'const saveCreate = async(', "\n    };");
         $this->assert_in_order($create, [
             'made.id = id;',
-            "settled('quicksibling');",
             "moves.tell(words, outcome.kind === 'unknown' ? outcome.flight : null);",
             'if (made.id === null) {',
-            'return await createdOrNot(parent, name);',
-            'return made.id === null && !isRefusal(error) ? createdOrNot(parent, name) : messageOf(error);',
+            'const words = await createdOrNot(parent, name);',
+            'made.id === null && !isRefusal(error) ? await createdOrNot(parent, name) : messageOf(error);',
         ]);
+        // Created is told from the moment core said so, whether its move had begun when the page was left or not.
+        $this->assertMatchesRegularExpression(
+            '/fly: \(next\) => \{\s*if \(next\.created !== undefined\) \{\s*flight = unsent\(next\);\s*\}\s*return runMove\(/',
+            $this->workspace_source('usemoves.ts')
+        );
+        // To look for it in the tree is said only of a tree that was read.
+        $this->assertStringContainsString(
+            'return fill(isread ? labels.hubv2_editor_unknown : labels.hubv2_editor_unread, name);',
+            $this->between($hub, 'const createdOrNot = async(', "\n    };")
+        );
+        // Another write takes "Read again" away only when it gave the same competency a place.
+        $this->assertStringContainsString(
+            '} else if (shown?.flight && placed.includes(shown.flight.ask.id)) {',
+            $this->workspace_source('usemoves.ts')
+        );
+        foreach (['stepMove = (' => 'wrote([id]);', 'bulkMove = (' => 'wrote(plan.move);'] as $start => $ends) {
+            $this->assertStringContainsString($ends, $this->between($hub, "const {$start}", "\n    };"));
+        }
+        $this->assertStringContainsString('wrote(node ? [node.id] : []);', $hub);
         $moves = $this->workspace_source('moves.ts');
         $this->assertStringContainsString(
             "return 'undo' in outcome ? {...outcome, undo: null} : outcome;",
@@ -1179,10 +1226,73 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * No request of the workspace is waited for without end: core never settles some, and one inside the lane would hold every
-     * later move, edit and deletion.
+     * A write nobody answered is never told as refused, nor in the words core has for a developer: a deletion ends the dock's
+     * run, what may have changed is read again, and what is told goes to the message once the editor or the dialogue that asked
+     * is no longer open.
      *
-     * Change that must make it fail: ask core/ajax anywhere without the limit.
+     * How the run ends and what is said of it is Jest's (bulk.test.ts).
+     *
+     * Changes that must make it fail: take a lost deletion for a refusal, of one competency or of several; tell only the live
+     * region of it; show core's words for a lost rename or appearance; read nothing again after one, or after a lost rule;
+     * give words to an editor or a dialogue that was closed.
+     *
+     * @return void
+     */
+    public function test_a_write_nobody_answered_is_told_so(): void {
+        $this->assertMatchesRegularExpression(
+            '/if \(isRefusal\(error\)\) \{\s*run\.refused\.push\(id\);\s*continue;\s*\}\s*return \{\.\.\.run, lost: id, /',
+            $this->workspace_source('bulk.ts')
+        );
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assert_in_order($this->between($hub, 'const bulkDelete = (', "\n    };"), [
+            'await deleteEach(summary.allowed, ',
+            'await afterSilence(told, () => rereadDeleted(parents));',
+            'if (refused.length > 0 || lost !== null || words !== told) {',
+            'moves.tell({text: words, said: words, failed: true});',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/if \(isRefusal\(error\)\) \{\s*throw error;\s*\}\s*return null;\s*\}\);\s*if \(done === null\) \{\s*'
+                . 'const words = await afterSilence\(.*?moves\.tell\(\{text: words, said: words, failed: true\}\);\s*return;/s',
+            $this->between($hub, 'const remove = (', "\n    };")
+        );
+        $this->assertStringContainsString(
+            "track('refresh', read()).then(() => words, () => [words, labels.hubv2_unread].join(' '));",
+            $hub
+        );
+        $this->assertMatchesRegularExpression(
+            '/if \(!isRefusal\(error\)\) \{\s*await refreshNode\(node\.id\)\.catch\(\(\) => null\);\s*\}\s*'
+                . 'throw error;/',
+            $this->between($hub, 'const storeRule = async(', "\n    };")
+        );
+        $this->assertMatchesRegularExpression(
+            '/^[^;]*if \(open\) \{\s*return words;\s*\}\s*moves\.tell\(\{text: words, said: words, failed: true\}\);\s*'
+                . 'return null;/',
+            $this->between($hub, 'const answerIn = (', "\n    };")
+        );
+        // Each door that shows words of its own asks whether it is still the one open, and never shows core's of a lost request.
+        $doors = [
+            'const commitAppearance = async(' => ['bulkRef.current', 'afterSilence(labels.hubv2_bulk_appearance_unknown, reread)'],
+            'const saveCreate = async(' => ['editorRef.current', 'await createdOrNot(parent, name)'],
+            'const saveRename = async(' => ['editorRef.current', 'afterSilence(fill(labels.hubv2_editor_renameunknown, before), '],
+        ];
+        foreach ($doors as $start => [$shown, $unknown]) {
+            $door = $this->between($hub, $start, "\n    };");
+            $this->assert_in_order($door, ["const asked = {$shown};", 'isRefusal(error)', $unknown]);
+            $this->assertSame(1, substr_count($door, 'messageOf(error)'), $start);
+            $answers = substr_count($door, 'answerIn(');
+            $this->assertGreaterThan(0, $answers, $start);
+            $this->assertSame($answers, substr_count($door, "answerIn({$shown} === asked, words);"), $start);
+        }
+        $this->assertSame(count($doors), substr_count($hub, 'messageOf(error)'));
+    }
+
+    /**
+     * No request of the workspace is waited for without end: core never settles some, and one inside the lane would hold every
+     * later move, edit and deletion. One of the AMD modules' questions would hold every later question, step and Undo: what
+     * they ask the server, their strings and the dialogue itself have the same limit, and the person's answer has none.
+     *
+     * Changes that must make it fail: ask core/ajax anywhere without the limit; read a parent, or ask for a string or a
+     * dialogue, without it.
      *
      * @return void
      */
@@ -1196,6 +1306,24 @@ final class hub_javascript_guards_test extends \basic_testcase {
             }
         }
         $this->assertSame(['repository.ts', 'repository.ts'], $calls);
+
+        $rules = $this->source('rule_reset');
+        $this->assertSame(1, substr_count($rules, 'Ajax.call('));
+        $this->assertStringContainsString('const answer = await inTime(Ajax.call([{', $rules);
+        $this->assertStringContainsString('const getString = (...wanted) => inTime(askString(...wanted));', $rules);
+        $this->assertSame(1, substr_count($rules, 'askString('));
+        $question = $this->source('question');
+        $this->assertMatchesRegularExpression(
+            '/const opened = open\(\(\) => resolve\(true\), \(\) => resolve\(false\)\);\s*'
+                . 'const came = inTime\(opened\);\s*came\s*\.then\(/',
+            $question
+        );
+        $this->assertSame(1, substr_count($question, 'inTime('));
+        // One limit, on both sides.
+        $limit = '/const PATIENCE = (\d+);/';
+        $this->assertSame(1, preg_match($limit, $this->source('errors'), $modules));
+        $this->assertSame(1, preg_match($limit, $this->workspace_source('repository.ts'), $workspace));
+        $this->assertSame($workspace[1], $modules[1]);
     }
 
     /**
@@ -1209,16 +1337,17 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_another_write_ends_the_offer_to_undo(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $writes = [
-            'const stepMove = (' => 'sendMoves(', 'const storeRule = (' => 'updateRule(', 'const remove = (' => 'deleteCompetency(',
+            'const stepMove = (' => 'sendMoves(', 'const storeRule = async(' => 'updateRule(',
+            'const remove = (' => 'deleteCompetency(',
             'const commitAppearance = async(' => 'setAppearance(', 'const bulkMove = (' => 'fly(',
             'const bulkDelete = (' => 'deleteCompetency(', 'const saveCreate = async(' => 'createCompetency(',
             'const saveRename = async(' => 'renameCompetency(',
         ];
         foreach ($writes as $start => $write) {
-            $this->assert_in_order($this->between($hub, $start, "\n    };"), ['wrote();', $write]);
+            $this->assert_in_order($this->between($hub, $start, "\n    };"), ['wrote(', $write]);
         }
         $this->assertStringContainsString('wrote();', $this->between($hub, 'const settled = useCallback(', '}, ['));
-        $this->assertMatchesRegularExpression('/saved: \(answer\) => \{\s*wrote\(\);/', $hub);
+        $this->assertMatchesRegularExpression('/saved: \(answer\) => \{\s*wrote\(/', $hub);
         // The control: nothing the workspace writes with is missing above.
         foreach (['updateRule', 'deleteCompetency', 'setAppearance', 'createCompetency', 'renameCompetency'] as $write) {
             $this->assertSame(count(array_keys($writes, "{$write}(")), substr_count($hub, "{$write}("), $write);

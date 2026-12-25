@@ -29,9 +29,10 @@ Version `2026100568`.
 
 - **A row is dragged to its place with the mouse**, by any part of it that is not a control: between two rows, inside one, or on
   the structure's row for the top level. A line or a tint shows the place, and words beside the pointer say it. A closed branch
-  opens under a pointer that rests, the tree scrolls near its edges, Escape gives the drag up, and a hurried or trembling click
-  moves nothing, on the first and the last row in sight as well. It asks only when a rule would be erased. While competencies are
-  picked, or a move is out, it says why it waits; a row held until that move ends is then dragged from where the pointer is.
+  opens under a pointer that rests, the tree scrolls near its edges for a pointer that goes towards them, Escape gives the drag
+  up, and a hurried or trembling click moves nothing, on the first and the last row in sight as well. It asks only when a rule
+  would be erased. While competencies are picked, or a move is out, it says why it waits; a row held until that move ends is then
+  dragged from where the pointer is, and dropped once the pointer has gone on.
 - ***Move to…* gives a position.** It opens on the parent and the place the competency has, and reaches every place under any
   parent, the current one included, by keyboard as well: a list of places up to a hundred siblings, a number above that, which
   says the name it follows and what it was brought back to.
@@ -54,9 +55,14 @@ Version `2026100568`.
   read again until it stands still.
 - Steps with Alt+Up and Alt+Down go one after another, and say so when the competency is no longer in that branch.
 - A competency created in the tree but not placed after its sibling was told as refused, and saving again met a taken ID number.
-  It is said to be there, and where. When the server never answered, that is what is said, and what was typed stays.
+  It is said to be there, and where, in a page brought back from the browser's memory as well. When the server never answered,
+  that is what is said, and what was typed stays.
+- **A deletion nobody answered was told as not done**, and the next ones went on. The run ends there, the branch is read again and
+  the message says that it is not known. A rename, a rule and an appearance nobody answered are read again too, a rename and an
+  appearance said to be so, in the message when the editor or the dialogue was closed meanwhile.
 - A request nobody ever answered held every later action of the workspace until the page was loaded again. Each is given up after
-  90 seconds, as a lost one.
+  90 seconds, as a lost one, those of the question about a rule included, in the classic list as well. A step or an Undo pressed
+  while a question is on its way says that it waits.
 - Where the page scrolls and the tree does not, the arrows walked out of the window.
 
 No database changes, and no new web service. New gates in `mutations/hub_tree_moves.conf`, and scenarios in

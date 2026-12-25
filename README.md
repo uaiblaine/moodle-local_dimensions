@@ -298,8 +298,10 @@ the upper or the lower edge of a row a line shows the place between two rows, an
 competency becomes its last child. On the structure's row it goes to the top level. Under the last child of a branch, moving
 the pointer towards the start of the row climbs to the level above, one for each 16 px. Words beside the pointer say the
 place ("In Teaching and learning, position 2 of 5"). Resting on a closed branch, or on "Load more", opens it, and near an edge the
-outline scrolls after a moment (a row taken hold of there is first pulled towards the edge). A row cannot be dropped inside itself; a press let go at once, or where the row already is, is a click. A
-row does not drag while competencies are picked or while another move is out, and says so; held until that move ends, it does. When the drop would erase a rule,
+outline scrolls after a moment, for a pointer that went towards the edge. A row cannot be dropped inside itself; a press let go
+at once, or where the row already is, is a click. A row does not drag while competencies are picked or while another move is
+out, and says so; held until that move ends, it does, and is dropped once the pointer has gone on, since the rows may have moved
+under it. Escape gives it up while it waits as well. When the drop would erase a rule,
 **Move to…** opens filled in and asks first. A finger or a pen scrolls the outline instead, and moves with **Move to…**.
 
 A move reads the competency, both parents and the order again just before it writes, so what another manager did meanwhile
@@ -307,6 +309,10 @@ is found out and said instead of overwritten. While it is out the competency wai
 takes more than a second, and the browser asks before the page is left. A message over the foot of the tree then says where
 it is, with **Undo**, for twenty seconds and as long as the pointer or the focus is on it; Ctrl+Z (Cmd+Z) and **Undo the last
 move** in the palette do the same until something else is written. A move that erased a rule cannot be undone.
+
+A write the server never answers is given up after 90 seconds and told as what it is: not known to have been done. That goes for
+a move, a new competency, a rename, a deletion (of one or of several, where the run ends) and an appearance. What it may have
+changed is read again, and the message says so when that could not be read either.
 
 Adding a competency under a parent that has a rule asks first, because core erases that rule too. The
 outline's **Display options** (identifiers, taxonomy, the rule's icon) are the classic list's, saved in the same

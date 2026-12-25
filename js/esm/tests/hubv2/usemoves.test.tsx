@@ -64,7 +64,7 @@ const labels = {
     'hubv2_moved_back': '{$a->name} BACK IN {$a->parent} {$a->position}', 'hubv2_undo_key': 'PRESS {$a}', 'hubv2_moving': 'MOVING',
     'hubv2_bulk_move_progress': 'MOVING {$a->position} OF {$a->total}', 'hubv2_move_unknown': '{$a} UNKNOWN',
     'hubv2_move_elsewhere': '{$a} ELSEWHERE', 'hubv2_bulk_move_refused': '{$a->name} NOT MOVED: {$a->reason}',
-    'hubv2_move_noanswer': 'NO ANSWER', 'hubv2_editor_created': '{$a} ADDED',
+    'hubv2_move_held': 'HELD', 'hubv2_move_noanswer': 'NO ANSWER', 'hubv2_editor_created': '{$a} ADDED',
     'hubv2_move_partly': '{$a->name} STOPPED IN {$a->parent} {$a->position}',
 } as unknown as Labels;
 
@@ -465,6 +465,47 @@ describe('leaving the page', () => {
         expect(moves.current.toast).toMatchObject({said: 'New ADDED New STOPPED IN C1 4', failed: true});
     });
 
+    const unsent: [string, number, Place, object][] = [
+        ['at the end, where core put it', 1, {parent: 1, position: 3, after: 13, before: null}, {said: 'New ADDED', failed: false}],
+        ['elsewhere, which it did not reach', 1, start(1, 11), {said: 'New ADDED New STOPPED IN C1 4', failed: true}],
+    ];
+    it.each(unsent)('and coming back to it before a new competency\'s move began tells that it was added: %s', async(
+        what, parent, place, told
+    ) => {
+        const moves = draw();
+        core.others.add(77, parent);
+        // What its move is decided from never comes: core settles nothing the page left behind.
+        const {read} = core.deps;
+        core.deps.read = () => new Promise(() => undefined);
+        let result: unknown = 'waits';
+        act(() => {
+            moves.current.run(({fly}) => fly({...moveAsk(tree, 77, place), from: parent, created: 'New'})).then((answer) => {
+                result = answer;
+                return null;
+            }).catch(() => null);
+        });
+        await pass();
+        core.deps.read = read;
+        // Nothing was sent, so the page could be left without a question.
+        expect(asksToStay()).toBe(false);
+        act(() => comeBack(true));
+        await pass(SETTLE_WAIT);
+        expect(result).toBeNull();
+        expect(moves.current.toast).toMatchObject({...told, undo: false});
+        expect(host.landed).toEqual([[77, false]]);
+        expect(core.log.calls).toEqual([]);
+        // Control: a move that had not begun has nothing to tell.
+        core.deps.read = () => new Promise(() => undefined);
+        act(() => {
+            moves.current.move(moveAsk(tree, 12, atTheEnd(2)));
+        });
+        await pass();
+        core.deps.read = read;
+        act(() => comeBack(true));
+        await pass(SETTLE_WAIT * 2);
+        expect([moves.current.toast, moves.current.busy()]).toEqual([null, false]);
+    });
+
     it('leaves the next move alone when the one it let go of ends after all', async() => {
         const moves = draw();
         const late = hold();
@@ -541,10 +582,12 @@ describe('a move nobody knows the end of', () => {
         expect(moves.current.toast?.said).toBe('"C12" NOT MOVED: NO ANSWER');
     });
 
-    it('is not read again once something else was written, and what was told of it stays', async() => {
+    it('is still read again after something else was written, until that gave it another place', async() => {
         const moves = await lose();
-        expect(moves.current.toast?.flight).not.toBeNull();
         act(() => moves.current.wrote());
+        act(() => moves.current.wrote([13]));
+        expect(moves.current.toast?.flight).toMatchObject({ask: {id: 12}});
+        act(() => moves.current.wrote([13, 12]));
         expect(moves.current.toast).toMatchObject({text: 'C12 UNKNOWN', failed: true, flight: null});
     });
 });
@@ -611,13 +654,35 @@ describe('a question and what else is open', () => {
         const moves = draw();
         await act(() => moves.current.move(moveAsk(tree, 12, atTheEnd(2))));
         taken = true;
+        const {serial} = moves.current.toast as {serial: number};
         act(() => moves.current.undo());
         await pass();
         expect(core.order(2)).toEqual([21, 12]);
+        // It says why, to the eye as well, and keeps the button.
+        expect(moves.current.toast).toMatchObject({text: 'HELD', said: 'HELD', tail: '', undo: true, failed: false});
+        expect(moves.current.toast?.serial).not.toBe(serial);
+        expect(host.said[host.said.length - 1]).toBe('HELD');
+        // The key is the workspace's, and says the same.
+        host.said = [];
+        expect(undoKey()).toBe(false);
+        expect(host.said).toEqual(['HELD']);
         taken = false;
         act(() => moves.current.undo());
         await pass();
         expect(core.order(2)).toEqual([21]);
+    });
+
+    it('says why a job is let go of under a dialogue on its way, and not over what went wrong', async() => {
+        const moves = draw();
+        const job = async({free}: {free: () => boolean}) => free();
+        await act(() => moves.current.run(job));
+        expect([host.said, moves.current.toast]).toEqual([[], null]);
+        taken = true;
+        await act(() => moves.current.run(job));
+        expect([host.said, moves.current.toast?.text, moves.current.toast?.undo]).toEqual([['HELD'], 'HELD', false]);
+        act(() => moves.current.tell({text: 'T', said: 'S', failed: true}));
+        await act(() => moves.current.run(job));
+        expect([host.said, moves.current.toast?.text]).toEqual([['HELD', 'S', 'HELD'], 'T']);
     });
 });
 

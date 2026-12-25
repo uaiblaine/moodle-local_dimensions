@@ -1,1 +1,1 @@
-s/ \|\| !\(away \|\| meansEdge\(press\.y, pointer\.y, top, bottom\)\)//;
+s/ \|\| !meansEdge\(been, pointer\.y, top, bottom\)//;

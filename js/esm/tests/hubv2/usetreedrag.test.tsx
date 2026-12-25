@@ -61,6 +61,8 @@ const sample = (): Tree => setExpanded(insertChildren(
 let bar: Bar | null;
 let drag: TreeDrag;
 let clicks: number;
+// How far the rows went by.
+let scrolled: number;
 const calls = {drop: jest.fn(), select: jest.fn(), open: jest.fn(), more: jest.fn(), began: jest.fn(), ended: jest.fn(),
     cancelled: jest.fn()};
 
@@ -97,7 +99,7 @@ const Fixture = ({tree, rtl, working}: {tree: Tree, rtl: boolean, working: boole
                 boxed(0, HEIGHT * 8)(element);
             }}>
                 {rows.map((row, index) => (
-                    <li key={row.key} data-key={row.key} ref={boxed(index * HEIGHT, HEIGHT)}
+                    <li key={row.key} data-key={row.key} ref={boxed(index * HEIGHT - scrolled, HEIGHT)}
                         onPointerDown={(event) => drag.press(row.id, event)}>
                         <button type="button">+</button><span>{row.name}</span>
                     </li>
@@ -159,7 +161,9 @@ const send = (type: string, target: Element, given: Record<string, unknown> = {}
     const {pointerType = 'mouse', pointerId = 1, ...init} = given;
     const event = new MouseEvent(type, {bubbles: true, cancelable: true, button: 0, buttons: 1, ...init});
     Object.defineProperties(event, {
-        pointerType: {value: pointerType}, pointerId: {value: pointerId}, timeStamp: {value: Date.now()},
+        pointerType: {value: pointerType}, pointerId: {value: pointerId},
+        // The clock the browser gives an event, without the fraction the fake one adds up.
+        timeStamp: {value: Math.round(performance.now())},
     });
     act(() => {
         target.dispatchEvent(event);
@@ -217,9 +221,11 @@ const release = (where: object): void => {
 
 beforeEach(() => {
     jest.useFakeTimers();
-    jest.setSystemTime(1000);
+    // React takes a timeStamp of 0 for none.
+    jest.advanceTimersByTime(1000);
     bar = null;
     clicks = 0;
+    scrolled = 0;
     Object.values(calls).forEach((call) => call.mockReset());
     // No scroll bar anywhere, and a window that ends well below the list.
     window.innerHeight = 1000;
@@ -328,8 +334,83 @@ describe('a row held while a move is out', () => {
         expect(drag.barred).toBeNull();
         expect(drag.dragged).toMatchObject({id: 11, target: {kind: 'place', place: {parent: 2}}});
         expect(calls.began).toHaveBeenCalledWith(11);
+        // Gone on with, away and back.
+        pass(QUICK + 1);
+        send('pointermove', document.body, on(3));
+        send('pointermove', document.body, on(4));
         release(on(4));
         expect(calls.drop).toHaveBeenCalledWith(11, {parent: 2, position: 'last', after: null, before: null});
+    });
+
+    /**
+     * Hold a row over another branch while a move is out, and let that move end.
+     *
+     * @returns {object} What draws the outline again.
+     */
+    const wake = () => {
+        const drawn = draw({working: true});
+        bar = 'moves';
+        pull('c11', 2);
+        send('pointermove', document.body, on(4));
+        bar = null;
+        drawn.rest();
+        expect(drag.dragged?.target.kind).toBe('place');
+        return drawn;
+    };
+
+    const unmeant: [string, () => void, object][] = [
+        ['at once', () => undefined, on(4)],
+        ['long after, from a hand that did not go on', () => pass(QUICK * 5), {...on(4), clientX: 155}],
+        ['at once, from one that did', () => send('pointermove', document.body, on(5)), on(5)],
+    ];
+    it.each(unmeant)('is dropped nowhere, and selects nothing, when it is let go %s', (when, before, where) => {
+        wake();
+        before();
+        release(where);
+        expect(drag.dragged).toBeNull();
+        expect(calls.drop).not.toHaveBeenCalled();
+        expect(calls.select).not.toHaveBeenCalled();
+        expect(clicks).toBe(0);
+        // Control: the next drag is one like any other.
+        pass(1);
+        pull('c11', 2);
+        release(on(4));
+        expect(calls.drop).toHaveBeenCalledTimes(1);
+    });
+
+    it('is dropped nowhere by a hand that stayed while the rows went by under it', () => {
+        const {again} = wake();
+        scrolled = HEIGHT;
+        again(setExpanded(insertChildren(sample(), 2, {items: [node(21, 2)], total: 1}), 2, true));
+        expect(drag.dragged?.target).toMatchObject({kind: 'place', place: {parent: 21}});
+        pass(QUICK * 2);
+        release(on(4));
+        expect(calls.drop).not.toHaveBeenCalled();
+    });
+
+    it.each(['moves', 'picks'] as const)('is given up by Escape, with no word and no click (%s)', (why) => {
+        const {rest} = draw({working: true});
+        const heard = jest.fn();
+        document.addEventListener('keydown', heard);
+        bar = why;
+        pull('c11', 2);
+        send('pointermove', document.body, on(4));
+        act(() => {
+            row('c11').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+        });
+        expect(drag.barred).toBeNull();
+        expect(calls.cancelled).not.toHaveBeenCalled();
+        // What is picked is still for the workspace to clear.
+        expect(heard).toHaveBeenCalledTimes(why === 'picks' ? 1 : 0);
+        document.removeEventListener('keydown', heard);
+        bar = null;
+        rest();
+        send('pointermove', document.body, on(5));
+        expect(drag.dragged).toBeNull();
+        pass(QUICK);
+        release(on(5));
+        expect(calls.drop).not.toHaveBeenCalled();
+        expect(clicks).toBe(0);
     });
 
     it('is not when the button is up, nor when that move ended in a question', () => {
@@ -578,6 +659,31 @@ describe('a pointer that rests', () => {
         send('pointermove', document.body, {clientX: 156, clientY: foot - 14 + EDGE_PULL});
         pass(QUICK + EDGE_WAIT);
         expect(steps).toHaveBeenCalled();
+    });
+
+    it.each([
+        ['foot', HEIGHT * 8 - 34, 6],
+        ['head', 34, -6],
+    ])('scrolls nothing under a press just beside the zone of the %s that trembles into it, which selects its row', (
+        edge, y, tremble
+    ) => {
+        // The last of the six rows, pressed at its middle.
+        scrolled = HEIGHT * 5.5 - y;
+        draw();
+        const steps = scrolls();
+        send('pointerdown', row('c3'), {clientX: 150, clientY: y});
+        send('pointermove', document.body, {clientX: 150, clientY: y + tremble});
+        pass(QUICK + 700);
+        expect(steps).not.toHaveBeenCalled();
+        release({clientX: 150, clientY: y + tremble});
+        expect(calls.select).toHaveBeenCalledWith(3);
+        expect(calls.drop).not.toHaveBeenCalled();
+        // Control: the same press pulled as far as that means it.
+        pass(1);
+        send('pointerdown', row('c3'), {clientX: 150, clientY: y});
+        send('pointermove', document.body, {clientX: 150, clientY: y + Math.sign(tremble) * EDGE_PULL});
+        pass(QUICK + EDGE_WAIT);
+        expect(steps).toHaveBeenCalledWith({top: Math.sign(tremble) * EDGE_STEP, behavior: 'instant'});
     });
 
     it.each([

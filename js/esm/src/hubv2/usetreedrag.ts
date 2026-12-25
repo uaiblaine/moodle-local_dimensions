@@ -22,10 +22,12 @@
  * A press is a click until the pointer has gone further than a hand that means to stay still and QUICK has passed: let go
  * before that it selects the row pressed, wherever it ends, so a trembling or hurried click moves nothing. The list takes hold
  * of the pointer only then, or a plain click would never reach its row. The click the browser sends after a drag is swallowed.
- * A row taken hold of while a move is out waits with words, and becomes a drag where the pointer is once that move has ended.
+ * A row taken hold of while a move is out waits with words, and becomes a drag where the pointer is once that move has ended. The
+ * rows may have moved under it at that moment, so it is dropped nowhere until the person has gone on with it. Escape gives it up,
+ * waiting or not.
  *
- * Near an edge the list scrolls, but not for a press that began there: the last row in sight is in the edge's zone, and would
- * run away under a hand that has not moved.
+ * Near an edge the list scrolls, but only for a pointer that went towards it: the last row in sight is at the edge, and would run
+ * away under a hand that has not moved.
  *
  * The rows are measured where they are drawn, each time: the list scrolls under a pointer that stands still. React hears of a
  * drag only when its target changes; the copy that follows the pointer is moved by its style.
@@ -211,8 +213,12 @@ export const useTreeDrag = (
         let waiting = 0;
         let edge = 0;
         let step = 0;
-        // Whether the pointer was away from both edges since the press.
-        let away = false;
+        // The highest and the lowest the pointer was since the press.
+        let been = {high: 0, low: 0};
+        // What the row waits for, once it is held back.
+        let why: Bar | null = null;
+        // A row that waited, from when it became a drag: where the pointer stood, and whether it went on from there.
+        let woke: Point & {at: number, left: boolean} | null = null;
         let resting = {on: '', timer: 0};
         const heard: [string, (event: never) => void][] = [];
 
@@ -222,6 +228,20 @@ export const useTreeDrag = (
          * @returns {object} What it lends.
          */
         const at = (): DragHost => host.current as DragHost;
+
+        /**
+         * Take where the pointer is.
+         *
+         * @param {object} event The pointer event.
+         * @returns {void}
+         */
+        const note = (event: PointerEvent): void => {
+            pointer = {x: event.clientX, y: event.clientY};
+            been = {high: Math.min(been.high, pointer.y), low: Math.max(been.low, pointer.y)};
+            if (woke && !withinReach(woke, pointer)) {
+                woke.left = true;
+            }
+        };
 
         /**
          * Put what follows the pointer beside it.
@@ -334,8 +354,7 @@ export const useTreeDrag = (
             const {left, right} = element.getBoundingClientRect();
             const {top, bottom} = scroller === pageScroller() ? {top: 0, bottom: window.innerHeight} : shownOf(scroller);
             const near = edgeStep(pointer.y, top, bottom);
-            away = away || near === 0;
-            step = pointer.x < left || pointer.x > right || !(away || meansEdge(press.y, pointer.y, top, bottom)) ? 0 : near;
+            step = pointer.x < left || pointer.x > right || !meansEdge(been, pointer.y, top, bottom) ? 0 : near;
             /**
              * Take a step, and the next one after it.
              *
@@ -380,6 +399,7 @@ export const useTreeDrag = (
             }
             if (bar !== null) {
                 phase = 'barred';
+                why = bar;
                 setBarred(bar);
                 return;
             }
@@ -411,7 +431,7 @@ export const useTreeDrag = (
                 }
                 return;
             }
-            pointer = {x: event.clientX, y: event.clientY};
+            note(event);
             if (phase === 'dragging') {
                 follow();
             } else if (phase === 'barred') {
@@ -428,7 +448,8 @@ export const useTreeDrag = (
         };
 
         /**
-         * Take the release: a place asks for a move, and what is no place, or came too soon, is a click on the row pressed.
+         * Take the release: a place asks for a move, and what is no place, or came too soon, is a click on the row pressed. A row
+         * that waited and was not gone on with since does nothing: the person let go of what they saw before.
          *
          * @param {object} event The pointer event.
          * @returns {void}
@@ -441,15 +462,19 @@ export const useTreeDrag = (
             const was = phase;
             const quick = event.timeStamp - press.at < QUICK;
             if (was === 'dragging') {
-                pointer = {x: event.clientX, y: event.clientY};
+                note(event);
                 aim();
             }
+            const unmeant = woke !== null && (!woke.left || event.timeStamp - woke.at < QUICK);
             const last = target;
             stop();
             if (was === 'barred' || (was === 'pressed' && !far)) {
                 return;
             }
             swallowClick();
+            if (unmeant) {
+                return;
+            }
             if (was === 'pressed' || (was === 'dragging' && (quick || last.kind === 'same'))) {
                 at().select(id);
             } else if (was === 'dragging' && last.kind === 'place') {
@@ -476,12 +501,22 @@ export const useTreeDrag = (
         };
 
         /**
-         * Keep the keys from the tree while a row is dragged; Escape gives the drag up.
+         * Keep the keys from the tree while a row is dragged; Escape gives the drag up. It gives up a row that waits as well, and
+         * without a word: said then, that a move was cancelled would be taken for the one that is out. The Escape of a row that
+         * the selection holds back still clears the selection.
          *
          * @param {object} event The key event.
          * @returns {void}
          */
         const onKey = (event: KeyboardEvent): void => {
+            if (phase === 'barred' && event.key === 'Escape') {
+                spend();
+                if (why === 'moves') {
+                    event.stopPropagation();
+                    event.preventDefault();
+                }
+                return;
+            }
             if (phase !== 'dragging') {
                 return;
             }
@@ -547,8 +582,9 @@ export const useTreeDrag = (
                 stop();
                 phase = 'pressed';
                 far = false;
-                away = false;
+                woke = null;
                 pointer = {x: event.clientX, y: event.clientY};
+                been = {high: pointer.y, low: pointer.y};
                 press = {id, pointerid: event.pointerId, ...pointer, at: event.timeStamp};
                 heard.forEach(([type, listener]) => document.addEventListener(type, listener as EventListener, true));
             },
@@ -560,6 +596,8 @@ export const useTreeDrag = (
             freed: (): void => {
                 if (phase === 'barred') {
                     setBarred(null);
+                    // The clock of an event's timeStamp.
+                    woke = {...pointer, at: performance.now(), left: false};
                     start();
                 }
             },

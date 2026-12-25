@@ -27,12 +27,22 @@
 
 import ModalEvents from 'core/modal_events';
 import Notification from 'core/notification';
+import {inTime} from 'local_dimensions/central/errors';
+
+/**
+ * Take away a dialogue that came after it was given up: it would ask what nobody waits for.
+ *
+ * @param {Promise<Modal>} opened The dialogue on its way.
+ * @return {Promise<void>}
+ */
+const dismiss = (opened) => opened.then((modal) => modal.destroy()).catch(() => null);
 
 /**
  * Ask in a dialogue of core's, and settle however it ends.
  *
  * Not core's own promises: neither settles when the dialogue fails to load, and deleteCancelPromise() waits for ever
- * once it is closed with Escape, its cross or a click outside.
+ * once it is closed with Escape, its cross or a click outside. The person has as long as they want; the dialogue itself has no
+ * longer than a request.
  *
  * @param {Function} open Opens the dialogue with what to call on each of its two buttons; its promise gives the modal.
  * @param {String} [stay] The second button's words, Cancel when left out.
@@ -40,7 +50,9 @@ import Notification from 'core/notification';
  *     not load, for the caller to say so.
  */
 const ask = (open, stay) => new Promise((resolve, reject) => {
-    open(() => resolve(true), () => resolve(false))
+    const opened = open(() => resolve(true), () => resolve(false));
+    const came = inTime(opened);
+    came
         .then((modal) => {
             // Core's helpers take the words of the first button alone.
             if (stay) {
@@ -49,6 +61,7 @@ const ask = (open, stay) => new Promise((resolve, reject) => {
             return modal.getRoot().on(ModalEvents.hidden, () => resolve(false));
         })
         .catch(reject);
+    came.catch(() => dismiss(opened));
 });
 
 /**

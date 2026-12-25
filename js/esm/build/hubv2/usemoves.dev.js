@@ -36,6 +36,12 @@ import { readForMove, sendMoves } from "./repository";
 import { fill, fillObject } from "./strings";
 import { offerAfter, takesUndoKey } from "./undo";
 const SILENCE = 1e3;
+const unsent = /* @__PURE__ */ __name((ask) => ({
+  ask,
+  rules: [],
+  was: { parent: ask.from, index: -1, after: null, before: null, total: 0 },
+  position: typeof ask.place.position === "number" ? ask.place.position : -1
+}), "unsent");
 const askToStay = /* @__PURE__ */ __name((event) => {
   event.preventDefault();
   event.returnValue = true;
@@ -139,6 +145,18 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         }
       }, "onprogress")
     }), "depsOf");
+    const held = /* @__PURE__ */ __name(() => {
+      if (!at().taken()) {
+        return false;
+      }
+      const words = labels.hubv2_move_held;
+      if (!shown?.failed) {
+        serial++;
+        post({ undo: false, flight: null, ...shown, text: words, said: words, tail: "", failed: false, serial });
+      }
+      at().say(words);
+      return true;
+    }, "held");
     const inLane2 = /* @__PURE__ */ __name((job, id) => {
       setWorking(true);
       return track("move", lane.run(async (live) => {
@@ -152,14 +170,19 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
              *
              * @returns {boolean} Whether nothing has.
              */
-            free: /* @__PURE__ */ __name(() => asked === null && !at().taken(), "free"),
+            free: /* @__PURE__ */ __name(() => asked === null && !held(), "free"),
             /**
              * Move one competency.
              *
              * @param {object} next The move.
              * @returns {Promise} Resolves with the outcome.
              */
-            fly: /* @__PURE__ */ __name((next) => runMove(next, deps), "fly")
+            fly: /* @__PURE__ */ __name((next) => {
+              if (next.created !== void 0) {
+                flight = unsent(next);
+              }
+              return runMove(next, deps);
+            }, "fly")
           });
         } finally {
           if (live()) {
@@ -223,11 +246,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       flight = lost;
       return readAgain(lost, deps);
     }), "again");
-    const wrote = /* @__PURE__ */ __name(() => {
+    const wrote = /* @__PURE__ */ __name((placed = []) => {
       offer = offerAfter(offer, { kind: "wrote" });
       if (shown?.undo) {
         post(null);
-      } else if (shown?.flight) {
+      } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
         post({ ...shown, flight: null });
       }
     }, "wrote");
@@ -254,7 +277,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        * @returns {void}
        */
       undo: /* @__PURE__ */ __name(() => {
-        if (offer === null || lane.busy() || at().taken()) {
+        if (offer === null || lane.busy() || held()) {
           return;
         }
         const next = undoAsk(at().tree(), offer);
