@@ -15,7 +15,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S1** The node acts, done in `2026100564` | Toolbar on hover, pinned on click; double click and Alt+Enter edit; right click opens the menu; the menu's 11 items; "+" on the framework's row; the panel loses its "Actions" (points 2, 6, 7; U3, U8, U9, U11) | the panel's new order; drag | Tier 2 with Behat |
 | **S2** The panel reads, done in `2026100567` | New order; the numbers open their lists, below for up to five and in a window for more, with the classic columns and a search; folded sections; no empty rows; width by drag and keys; hide and show; the framework's description; the honest answer for a reader (points 1, 3, 4; U12, U13, U16) | adding or removing links from the lists: that stays in its dialogue | Tier 3 with Behat: the usage service returns more, by capability |
 | **S3** The tree moves, done in `2026100568` | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
-| **S4** The map | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
+| **S4** The map, done in `2026100569` | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
 | **S6** Several, and the checker | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); to decide there: whether several moved together get a position, which S3 left at the end | new bulk actions, new checks | Tier 2 with Behat |
 | **S7** Other widths and states | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
@@ -50,7 +50,7 @@ field category has no name to go by. The window's test page is not in the reposi
 **What S2 left.** The window's columns are the classic ones: "Enrolled" and "Competencies" of the boards need a right and a
 count for each row. Template names lead nowhere, as in classic. The panel does not name the first field of the appearance:
 that would be an action in it, which O1 refuses, so it is S6's alone. The lens's section, the checker and the move's
-controls are still in the panel: until S4 moves the legend to the map, a lens shows a hidden panel for the visit. Under
+controls were still in the panel, and a lens showed a hidden panel for the visit: S4 ended that for the lens. Under
 816 px the panes stand one under the other; the bottom sheet is S7's, on the same class. The usage lens keeps its
 own three levels, so a framework manager can read "used" there and "no access" in the panel. The classic list's number of
 activities is read from the usage service, and goes with it.
@@ -60,6 +60,26 @@ and what becomes of those already there, is a question for S6. So is the pick bo
 drags, only in the tree and one competency at a time: a finger or a pen has "Move to…" until S7, and the map has no drag. A
 row with others picked does not drag and says so. Only the last move is undone, and not one that erased a rule (O6), though core
 could put the rule back.
+
+**What S4 left.**
+
+- For S5: the number of children of a branch nobody has read. The server says only that there are some, so a card and a row have a
+  chevron without a number until then, where the boards draw one. The bar around the lens's button is still the old one.
+- For S6: the checker, whole, which fills the panel with F8 as before; picking an area, whose tool joins the toolbar's second group;
+  the room under the panes for the dock, of which only the map's foot was moved out of the way. The pick box covers the top of a
+  card's band.
+- For S8: "Relate", the toolbar's last group; what a target of a move looks like; and the move's own controls ("Make it a
+  top-level competency", "Cancel move"), which are still in the panel and had no stage: S8 needs a capsule on the map for its own
+  mode, and decides there whether these join it.
+- For S9: from far away a lens is told by its ground alone, since the words cannot be read at 20 %. The far view has to carry it by
+  shape as well. The arrangement's menu takes the toolbar's third group, with "Expand all" and "Collapse all" in it.
+- For whoever takes it: a selected card's toolbar keeps its size as the map shrinks, and at 50 % and under it can cover a
+  neighbour that has the focus. In a page written right to left, a name of the tree that is cut loses its beginning, and
+  "9 of 6 points" is reordered there; the cards were mended. The move's message can cover a card with the map alone.
+- Told to the owner with the pull request: no band without a chosen colour, in the tree too; a leaf's number of courses gone from
+  its card; the lists behind "List", without "Set the rule…"; the legend over the toolbar in the usual view at 1440 px, where the two
+  do not fit side by side; one Tab stop for the toolbar, where the Design System's file gives each button its own.
+- The fleet's Design System (`moodle-dev`) has to follow in `node-card.md` and `canvas-toolbar.md`.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
