@@ -84,8 +84,8 @@ final class course_card_rules_test extends \basic_testcase {
     /**
      * A card's title keeps no underline at rest inside #region-main, and the hover and the keyboard's focus underline it.
      *
-     * Core's dark mode underlines every link of #region-main at (1,6,1), read here from core's own stylesheet, and a
-     * plugin's sheet is compiled before the theme's, so the card's two rules must outweigh it outright. The plan view
+     * A theme that carries Moodle 5.3's dark rule underlines every link of #region-main at (1,6,1) (this branch's core has
+     * no such rule), and a plugin's sheet is compiled before the theme's, so the card's two rules outweigh it. The plan view
      * lives in #region-main. The rules name no colour mode: colour_tokens_test allows the mode attribute on the token
      * activation pair only, and the title rests without an underline in both modes.
      *
@@ -94,16 +94,7 @@ final class course_card_rules_test extends \basic_testcase {
      * @return void
      */
     public function test_the_card_title_outranks_cores_dark_underline(): void {
-        global $CFG;
-
-        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
         $link = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
-        $this->assertStringContainsString(
-            $link . " {\n            text-decoration: underline;",
-            $core,
-            "Precondition: core's rule, as read on 5.3."
-        );
-        $this->assertStringContainsString('#region-main,', $core, "Precondition: core's rule covers #region-main.");
         $cores = self::specificity('[data-bs-theme="dark"] #region-main ' . $link);
         $this->assertSame([1, 6, 1], $cores, 'The helper reads core\'s weight as a browser does.');
 

@@ -94,6 +94,8 @@ No database changes.
 - Enrolment methods are read, queued and changed only for somebody who can still enter the course. When a background
   action ends, its row shows the role, the date and the state of the method; an action whose attempts are used up no
   longer leaves the course on "Processing".
+- A background request whose attempts are used up (an enrolment action, the plans of a cohort, the cohort roles) can be
+  asked for again: the new request takes the place of the old one, which Moodle keeps for weeks and never runs.
 - What a deletion takes is asked when *Delete* is pressed, never read from a page drawn before; a second press on *Delete*,
   *Add* or a drop opens no second question; a question that could not be loaded is reported.
 - A drag whose move fails puts the competency back; the parent list of the competency form is in tree order; attaching a

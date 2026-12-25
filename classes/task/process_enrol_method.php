@@ -62,8 +62,8 @@ class process_enrol_method extends \core\task\adhoc_task {
      * Queue one apply/remove action for a (course, method, cohort) combination.
      *
      * Callers are expected to have consulted pending_map() under the shared queue lock so the
-     * same combination is not re-queued while still pending; the core checkforexisting flag
-     * only deduplicates byte-identical payloads and is kept as a safety net.
+     * same combination is not re-queued while still pending; queue_once() only deduplicates
+     * byte-identical payloads and is kept as a safety net.
      *
      * @param string $action self::ACTION_APPLY or self::ACTION_REMOVE.
      * @param int $courseid Course id.
@@ -93,7 +93,7 @@ class process_enrol_method extends \core\task\adhoc_task {
             'templateid' => $templateid,
         ]);
         $task->set_userid($userid);
-        \core\task\manager::queue_adhoc_task($task, true);
+        \local_dimensions\local\task_queue::queue_once($task);
     }
 
     /**
@@ -114,7 +114,7 @@ class process_enrol_method extends \core\task\adhoc_task {
      * Includes failed-and-retrying tasks on purpose: the combination stays "processing" until
      * its task completes for good, so it cannot be re-queued meanwhile. A task with no attempt left
      * never runs again by itself, though core keeps its row for weeks, so it is no longer pending: the
-     * manager can ask again, and core revives the row of an identical request.
+     * manager can ask again, and the row of an identical request makes way ({@see \local_dimensions\local\task_queue}).
      *
      * @return array Map of combination key => true (test membership with isset).
      */
@@ -266,7 +266,7 @@ class process_enrol_method extends \core\task\adhoc_task {
             ]);
             if ($plugin->get_config('requirepassword')) {
                 // As enrol_self's add_default_instance(): a site that requires a key never gets an open method.
-                $fields['password'] = \core\di::get(\core\authentication\password::class)->generate(20);
+                $fields['password'] = generate_password(20);
             }
         }
         if (!enrol_methods::can_apply_to_course((int) $course->id, $roleid, $cohortid, (int) $this->get_userid())) {
