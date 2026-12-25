@@ -33,8 +33,13 @@
  */
 
 import Notification from 'core/notification';
+import Prefetch from 'core/prefetch';
 import {add as addToast} from 'local_dimensions/central/toast';
 import {getString} from 'core/str';
+
+// What says that the connection was lost cannot wait for it: the words and core's message template come with the page.
+Prefetch.prefetchStrings('local_dimensions', ['errornetwork']);
+Prefetch.prefetchTemplates(['core/local/toast/message']);
 
 /**
  * Whether a TypeError is fetch's own transport failure rather than a script fault.

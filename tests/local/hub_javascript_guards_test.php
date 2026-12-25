@@ -599,17 +599,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * A lost answer of the enrolment queue does not end the poll, which alone takes a row off "Processing"; it is told once.
      *
-     * Change that must make it fail: stop polling whatever the error.
+     * Changes that must make it fail: stop polling whatever the error; ask again while a question waits for its answer.
      *
      * @return void
      */
     public function test_a_lost_poll_asks_again(): void {
         $polling = $this->body($this->source('enrol_methods'), 'ensurePolling');
         $this->assert_in_order($polling, [
-            'if (state.polling) {',
-            'return;',
-            'state.polling = true;',
-            'poll(state).then(() => {',
+            'poll(state).then((asked) => {',
+            'if (asked !== false) {',
             'state.polllost = false;',
             '}).catch((error) => {',
             'if (!isNetworkError(error)) {',
@@ -618,9 +616,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'return;',
             'state.polllost = true;',
             'notifyError(error);',
-            '.finally(() => {',
-            'state.polling = false;',
         ]);
+        // One question at a time, and a page the browser brings back from memory asks again (oneAtATime()).
+        $this->assertStringContainsString('const poll = oneAtATime(async(state) => {', $this->source('enrol_methods'));
         $this->assertSame(1, substr_count($polling, 'stopPolling('));
     }
 
@@ -643,6 +641,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $actions = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/plan_actions.js'));
         $this->assertStringNotContainsString('Notification.exception', $actions);
         $this->assertStringContainsString('notifyError(error);', $actions);
+        // With the connection gone, neither the words nor core's message template can be fetched.
+        $errors = $this->source('errors');
+        $this->assertStringContainsString("Prefetch.prefetchStrings('local_dimensions', ['errornetwork']);", $errors);
+        $this->assertStringContainsString("Prefetch.prefetchTemplates(['core/local/toast/message']);", $errors);
         // Core's alert() throws on a null title.
         $this->assertStringNotContainsString('Notification.alert(null', $this->source('structure'));
     }

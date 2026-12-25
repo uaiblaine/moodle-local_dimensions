@@ -756,10 +756,12 @@ const queueAction = oneAtATime(async(state, action) => {
 /**
  * Poll the task queue once and flip finished rows to their fresh status.
  *
+ * One question at a time: core's requests have no time limit, and a slow site would collect them.
+ *
  * @param {Object} state Tab state.
  * @return {Promise<void>}
  */
-const poll = async(state) => {
+const poll = oneAtATime(async(state) => {
     if (!state.root.isConnected || !state.pending.size) {
         stopPolling(state);
         return;
@@ -796,7 +798,7 @@ const poll = async(state) => {
     if (!state.pending.size) {
         stopPolling(state);
     }
-};
+});
 
 /**
  * Start the queue poll when there are pending combinations and no timer yet.
@@ -809,13 +811,11 @@ const ensurePolling = (state) => {
         return;
     }
     state.polltimer = setInterval(() => {
-        // One question at a time: core's requests have no time limit, and a slow site would collect them.
-        if (state.polling) {
-            return;
-        }
-        state.polling = true;
-        poll(state).then(() => {
-            state.polllost = false;
+        poll(state).then((asked) => {
+            // False is a tick skipped while the question before it waits for its answer.
+            if (asked !== false) {
+                state.polllost = false;
+            }
             return null;
         }).catch((error) => {
             // A lost answer says nothing of the rows, which would stay on "Processing": the next tick asks again,
@@ -828,8 +828,6 @@ const ensurePolling = (state) => {
                 state.polllost = true;
             }
             notifyError(error);
-        }).finally(() => {
-            state.polling = false;
         });
     }, POLL_MS);
 };
@@ -1227,7 +1225,6 @@ export const mount = async(container, opts) => {
         showhidden: false,
         selfneedskey: false,
         polllost: false,
-        polling: false,
         query: '',
         searchtimer: null,
         selected: new Set(),
