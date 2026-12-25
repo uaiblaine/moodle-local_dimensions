@@ -56,8 +56,9 @@ Feature: Read a framework through the Competency hub's lenses and check its stru
     And I click on "Close the list" "button"
     And "[data-region='lens']" "css_element" should not exist
     And the focused element is "List the unused competencies" "button"
-    # A competency a course uses shows its count, once its branch is open.
+    # A competency a course uses shows its count, once its branch is open. Selecting it in the tree brings its card into sight.
     And I click on "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']]//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-otoggle-on ')]" "xpath_element"
+    And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Linked leaf']" "xpath_element"
     And I should see "1 course" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Linked leaf,')]" "xpath_element"
     # The lens is kept in the address.
     And I reload the page
