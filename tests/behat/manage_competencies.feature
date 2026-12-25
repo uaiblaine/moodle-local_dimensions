@@ -25,8 +25,8 @@ Feature: Add and delete competencies in the Competency hub
     Then I should not see "Leaving Behat"
     When I click on "Add competency" "button"
     And I set the following fields in the ".modal.show" "css_element" to these values:
-      | Name      | Added Behat |
-      | ID number | BC2         |
+      | Short name | Added Behat |
+      | ID number  | BC2         |
     And I click on "Save changes" "button" in the ".modal.show" "css_element"
     Then I should see "This ID number is already taken" in the ".modal.show" "css_element"
     And "[data-region='contrast-panel']" "css_element" should exist in the ".modal.show" "css_element"
@@ -34,3 +34,17 @@ Feature: Add and delete competencies in the Competency hub
     And I click on "Save changes" "button" in the ".modal.show" "css_element"
     Then I should see "Added Behat" in the "[data-region='tree-pane']" "css_element"
     And I should see "Staying Behat" in the "[data-region='tree-pane']" "css_element"
+
+  Scenario: A competency moved to the top level is where the next one is added
+    Given the competency "BC1" is a child of "BC2"
+    When I visit "/local/dimensions/central.php"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Staying Behat" "button"
+    And I click on "Leaving Behat" "button"
+    And I click on "[data-action='edit']" "css_element"
+    And I set the field "parentid" to "No parent (top-level competency)"
+    And I click on "Save changes" "button" in the ".modal.show" "css_element"
+    Then "[aria-current='true'][data-name='Leaving Behat'][data-parentid='0']" "css_element" should exist
+    And I should see "Leaving Behat" in the "[data-region='add-hint']" "css_element"
+    When I click on "Add competency" "button"
+    Then the field "parentid" matches value "Leaving Behat"
