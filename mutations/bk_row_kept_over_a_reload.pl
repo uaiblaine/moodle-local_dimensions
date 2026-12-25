@@ -1,1 +1,1 @@
-s/^    activeRow = null;\n//m;
+s/if \(activeRow && !region\.contains\(activeRow\)\) \{/if (false) {/;

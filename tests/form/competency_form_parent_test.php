@@ -366,6 +366,34 @@ final class competency_form_parent_test extends \advanced_testcase {
     }
 
     /**
+     * A form refused for another field, by its own check or by a rule of the field, is drawn with the parent the competency
+     * is under now and the rules of now, which its notice names: with the old parent, the notice would speak of a move that
+     * the save does not make.
+     *
+     * Change that must make it fail: show the parent as it is now only when the refusal is the parent's.
+     *
+     * @return void
+     */
+    public function test_a_form_refused_for_another_field_shows_the_parent_of_now(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        $this->rule('B');
+
+        foreach ([['idnumber' => 'C'], ['shortname' => '']] as $refused) {
+            $answer = $this->call($this->post($form, $refused));
+            $this->assertFalse($answer['submitted']);
+            $again = $this->post($answer['html'], ['idnumber' => 'X', 'shortname' => 'X']);
+            $this->assertSame((string) $this->id('B'), $again['parentid']);
+            $this->assertSame((string) $this->id('B'), $again['drawnparentid']);
+            $this->assertSame((string) $this->id('B'), $again['drawnrules']);
+        }
+        $this->assertTrue($this->call($again)['submitted']);
+        $this->assertSame($this->id('B'), (int) $this->stored('X')->get('parentid'));
+        $this->assertSame(self::RULE, $this->stored('B')->get('ruletype'));
+    }
+
+    /**
      * The form of a new competency is not drawn for a parent that is gone, or is of another framework: the select would show
      * the top level, and the save would go there. The controls are a parent that is there, and the top level.
      *
