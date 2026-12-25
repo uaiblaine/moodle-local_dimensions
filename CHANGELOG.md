@@ -111,7 +111,8 @@ No database changes.
 - *Linked courses* and *Linked activities* named every visible course that uses the competency, and its activities, to
   anybody who opens the hub, while the number above counted only the courses the reader manages. The lists follow the
   number's rule: a course is named for who manages its competencies and can still enter it, an activity where its course
-  shows it to them. An empty list says that it speaks of the courses the reader manages.
+  shows it to them. An empty list, and that of *Courses & activities*, says that it speaks of the courses the reader
+  manages.
 - The number of activities beside a course in *Courses & activities* is the length of the list under it, without those the
   course hides from the reader. The one in the structure's tree leaves out the activities that are being deleted or of a
   type that is turned off; one of the latter made the whole list of activities fail.

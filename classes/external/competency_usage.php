@@ -137,7 +137,7 @@ class competency_usage extends external_api {
            ORDER BY c.fullname, c.id",
             ['competencyid' => $competencyid, 'ctxlevel' => CONTEXT_COURSE] + $scope[1]
         );
-        // An activity's link needs its course's link in core, so starting from the courses loses none.
+        // Read for the courses below only: core asks for the course's link before it adds an activity's.
         $cmids = [];
         $links = $DB->get_records_sql_menu(
             "SELECT mc.cmid, cm.course
@@ -169,8 +169,8 @@ class competency_usage extends external_api {
                 continue;
             }
 
-            // Activities linked within this course, labelled with their course. Modinfo has none of a type that is turned
-            // off, and shows nobody one that is being deleted.
+            // Activities linked within this course, labelled with their course. Modinfo, rebuilt, has none of a type that is
+            // turned off, and shows nobody one that is being deleted.
             $modinfo = get_fast_modinfo($course);
             foreach ($cmids[(int) $course->id] as $cmid) {
                 $cm = $modinfo->cms[$cmid] ?? null;

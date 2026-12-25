@@ -200,7 +200,7 @@ class get_competency_links extends external_api {
      * ({@see get_competency_module_links}). A count of the links would tell how many are hidden there.
      *
      * Only modinfo knows what a course shows, and it opens one course at a time: it is asked about a course that has a
-     * linked activity. It has none of a type that is turned off, and shows nobody one that is being deleted.
+     * linked activity. Rebuilt, it has none of a type that is turned off, and it shows nobody one that is being deleted.
      *
      * @param int $competencyid The competency.
      * @param array $courseids The page's courses.
