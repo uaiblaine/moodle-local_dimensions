@@ -32,7 +32,7 @@ import {typeAhead} from './keynav';
 import type {KeyPress} from './keynav';
 
 /** One item as the keyboard sees it. */
-export type MenuKeyItem = {label: string, disabled: boolean};
+export type MenuKeyItem = {label: string, disabled: boolean, checked?: boolean};
 
 /** What a key does to an open menu. */
 export type MenuStep = {
@@ -46,7 +46,7 @@ export type MenuStep = {
 };
 
 /**
- * The item a menu opens on: the first that can run, else the first.
+ * The item a menu opens on: the choice in force, else the first that can run, else the first.
  *
  * @param {Array} items The items.
  * @returns {number} Its place, -1 for an empty menu.
@@ -55,7 +55,8 @@ export const firstActive = (items: MenuKeyItem[]): number => {
     if (items.length === 0) {
         return -1;
     }
-    const index = items.findIndex((item) => !item.disabled);
+    const chosen = items.findIndex((item) => item.checked && !item.disabled);
+    const index = chosen < 0 ? items.findIndex((item) => !item.disabled) : chosen;
     return index < 0 ? 0 : index;
 };
 

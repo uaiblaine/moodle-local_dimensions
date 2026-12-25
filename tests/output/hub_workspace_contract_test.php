@@ -119,6 +119,215 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
+     * A card of the map is drawn at the size its layout counts on, with room round it for the lines and for its toolbar.
+     *
+     * Every pan, the headings and the overview map read CARD; a card drawn at another size has its lines end in the air.
+     *
+     * Changes that must make it fail: another width in the stylesheet, or in CARD alone; a tighter grid.
+     *
+     * @return void
+     */
+    public function test_a_card_is_the_size_the_layout_counts_on(): void {
+        $this->assertSame(1, preg_match(
+            '/export const CARD = \{width: (\d+), height: (\d+)\};/',
+            $this->source('js/esm/src/hubv2/graph.ts'),
+            $card
+        ));
+        $this->assertSame(1, preg_match(
+            '/export const GRID: LayoutOptions = \{columnWidth: (\d+), rowHeight: (\d+), groupGap: \d+\};/',
+            $this->source('js/esm/src/hubv2/layout.ts'),
+            $grid
+        ));
+        $this->assertSame(
+            1,
+            preg_match('/\n\.local-dimensions-hubv2-card \{([^}]*)\}/', $this->source('styles.css'), $rule)
+        );
+        $this->assertStringContainsString("\n    width: {$card[1]}px;\n    height: {$card[2]}px;\n", $rule[1]);
+        $this->assertStringContainsString("\n    box-sizing: border-box;\n", $rule[1]);
+        // The Design System's room between two cards (node-card.md).
+        $this->assertSame([68, 28], [$grid[1] - $card[1], $grid[2] - $card[2]]);
+    }
+
+    /**
+     * What must be seen far away keeps its width there: the map's canvas carries its zoom, and a card's focus ring and the
+     * current card's edge are divided by it.
+     *
+     * Changes that must make it fail: stop writing the zoom; draw either at a width of its own.
+     *
+     * @return void
+     */
+    public function test_the_ring_and_the_current_edge_keep_their_width_at_any_zoom(): void {
+        $css = $this->source('styles.css');
+        $zoom = 'var(--local-dimensions-hubv2-zoom)';
+        $this->assertStringContainsString("\n    --local-dimensions-hubv2-zoom: 1;\n", $css);
+        $width = "round(up, calc(var(--local-dimensions-focus-width) / {$zoom}), 1px)";
+        $this->assertStringContainsString(
+            ".react-flow__node:focus-visible {\n    outline-width: {$width};\n    outline-style: solid;\n"
+                . "    outline-color: var(--local-dimensions-focus-ring);\n    outline-offset: calc(2px / {$zoom});\n}",
+            $css
+        );
+        $this->assertStringContainsString(
+            "\n.local-dimensions-hubv2-card.local-dimensions-hubv2-selected {\n"
+                . "    --local-dimensions-hubv2-card-edge: round(up, calc(2px / {$zoom}), 1px);",
+            $css
+        );
+        $this->assertStringContainsString(
+            "const ZOOM_PROPERTY = '--local-dimensions-hubv2-zoom';",
+            $this->source('js/esm/src/hubv2/usezoom.ts')
+        );
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);', $hub);
+        $this->assertStringContainsString('onMove={(event, viewport) => viewfeed.publish(viewport)}', $hub);
+    }
+
+    /**
+     * Whatever stands on the map is one of its overlays, which a card that takes the focus is moved clear of (WCAG 2.4.11).
+     *
+     * Changes that must make it fail: leave one out of OVERLAYS; draw the library's own controls again, which nothing here
+     * moves a card clear of; look for them inside React Flow, where the foot is not; draw the cards under the column headings,
+     * which have no ground of their own.
+     *
+     * @return void
+     */
+    public function test_the_maps_tools_are_kept_clear_of_the_focused_card(): void {
+        $framing = $this->source('js/esm/src/hubv2/useframing.ts');
+        $this->assertSame(1, preg_match("/export const OVERLAYS =\s+'([^']+)';/", $framing, $overlays));
+        $components = [
+            '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
+            '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
+            '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
+            '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
+        ];
+        $this->assertSame(array_keys($components), explode(', ', $overlays[1]));
+        foreach ($components as [$file, $written]) {
+            $this->assertStringContainsString($written, $this->source("js/esm/src/hubv2/{$file}"), $file);
+        }
+        $this->assertStringContainsString('canvas.querySelectorAll<HTMLElement>(OVERLAYS)', $framing);
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString("        onEnter: panTo,\n", $hub);
+        foreach (['<Controls', '<MiniMap', '<Panel position'] as $library) {
+            $this->assertStringNotContainsString($library, $hub);
+        }
+        $css = $this->source('styles.css');
+        $this->assertSame(1, preg_match('/\n\.local-dimensions-hubv2-colheads \{[^}]*\n    height: ([\d.]+rem);/', $css, $strip));
+        $this->assertStringContainsString(
+            "\n.local-dimensions-hubv2-colheads ~ .react-flow .react-flow__pane {\n    clip-path: inset({$strip[1]} 0 0);\n}",
+            $css
+        );
+    }
+
+    /**
+     * What the tree and the legend draw small reads as what it stands for: a name is cut at its own end whatever way the page is
+     * written, as a card's is, and a dashed swatch has a line thin enough to show its dashes.
+     *
+     * Changes that must make it fail: leave a cut name to the page's direction; draw the swatch with the card's own edge.
+     *
+     * @return void
+     */
+    public function test_what_is_drawn_small_can_be_read(): void {
+        $css = $this->source('styles.css');
+        // A selector written alone or last in its list.
+        foreach (['.local-dimensions-hubv2-oname', '.local-dimensions-hubv2-card-words'] as $cut) {
+            $this->assertGreaterThan(0, preg_match_all('/\n' . preg_quote($cut, '/') . ' \{([^}]*)\}/', $css, $found), $cut);
+            $this->assertStringContainsString("\n    unicode-bidi: plaintext;\n", implode('', $found[1]), $cut);
+        }
+        $swatch = '.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-';
+        $this->assertStringContainsString("\n{$swatch}unused,\n{$swatch}cannotfire {\n    border-width: 1px;\n}", $css);
+    }
+
+    /**
+     * A competency reached by its name alone is selected only once the tree has it, and one that is gone is said to be
+     * (goto.test.ts): the workspace has no other way to go to one.
+     *
+     * Change that must make it fail: select it in reveal() without asking goTo().
+     *
+     * @return void
+     */
+    public function test_a_competency_that_is_gone_is_not_selected(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
+        $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
+        $this->assertStringContainsString('toast.add(labels.hubv2_reveal_gone,', $reveal[0]);
+        $this->assertStringContainsString('path.then((pathids) => reveal(id, pathids, true))', $hub);
+    }
+
+    /**
+     * The map's foot is measured where it is drawn, and what must stand clear of it reads the measure: the first view, and the
+     * message about a move.
+     *
+     * Changes that must make it fail: measure it from the workspace, which mounts once; frame the map by a constant again;
+     * take the foot out of the slot that sticks above the bulk dock.
+     *
+     * @return void
+     */
+    public function test_nothing_stands_under_the_maps_foot(): void {
+        $this->assertStringContainsString('    useRoom(box, onRoom);', $this->source('js/esm/src/hubv2/MapFoot.tsx'));
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('onRoom={setFootroom}', $hub);
+        $this->assertStringContainsString("const FOOT_PROPERTY = '--local-dimensions-hubv2-mapfoot';", $hub);
+        $this->assertMatchesRegularExpression('/\[FOOT_PROPERTY\]: \W\$\{footroom\}px/', $hub);
+        $this->assertMatchesRegularExpression('/useFraming\(\{\s+flow, canvas: canvasRef, foot: footroom, dock: dockroom,/', $hub);
+        $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $hub, 'React Flow would frame it unmeasured.');
+        $slot = strstr($hub, '<div className="local-dimensions-hubv2-mapslot">');
+        $this->assertNotFalse($slot);
+        $this->assertLessThan(strpos($slot, '</div>'), strpos($slot, '<MapFoot'));
+        $this->assertLessThan(strpos($slot, '</div>'), strpos($slot, "{message('map')}"));
+
+        $css = $this->source('styles.css');
+        $this->assertMatchesRegularExpression('/\n    --local-dimensions-hubv2-mapfoot: [\d.]+rem;\n/', $css);
+        $this->assertStringContainsString(
+            "\n.local-dimensions-hubv2-mapslot {\n    position: sticky;\n"
+                . '    bottom: calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem);',
+            $css
+        );
+        $this->assertStringContainsString('bottom: calc(1.5rem + var(--local-dimensions-hubv2-mapfoot));', $css);
+    }
+
+    /**
+     * A lens has its legend in every view, and in one place: on the map while it is drawn, else at the tree's foot.
+     *
+     * Changes that must make it fail: hand no legend to the outline, or one whatever is drawn; none to the map's foot.
+     *
+     * @return void
+     */
+    public function test_the_legend_stands_in_each_view(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('(legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null)', $hub);
+        $this->assertStringContainsString('legend={treeLegend()}', $hub);
+        $this->assertStringContainsString('legend={legendprops}', $hub);
+        $foot = $this->source('js/esm/src/hubv2/MapFoot.tsx');
+        $this->assertStringContainsString('{legend ? <Legend {...legend} place="map"', $foot);
+        // After the message about a move, which lies over the rows and not over the legend.
+        $this->assertMatchesRegularExpression(
+            '/<div className="local-dimensions-hubv2-messageslot">\{message\}<\/div>\s+\{legend\}/',
+            $this->source('js/esm/src/hubv2/Outline.tsx')
+        );
+    }
+
+    /**
+     * Moodle's right-to-left flip leaves React Flow's own rules alone.
+     *
+     * The library places every card from the left, and graph.ts mirrors the tree. Flipped, the canvas's direction and the
+     * origins its zoom is drawn from put the cards outside it.
+     *
+     * Changes that must make it fail: take the marker away; write such a rule after the marked block.
+     *
+     * @return void
+     */
+    public function test_the_librarys_rules_are_not_flipped(): void {
+        $css = $this->source('styles.css');
+        $this->assertSame(1, substr_count($css, "\n/* rtl:begin:ignore */\n"));
+        [$before, $rest] = explode("\n/* rtl:begin:ignore */\n", $css);
+        [$kept, $after] = explode("\n/* rtl:end:ignore */\n", $rest);
+        $placed = '/\.react-flow[^{}]*\{[^}]*(?<![\w-])(?:direction|transform-origin):/';
+        $this->assertSame(4, preg_match_all($placed, $kept), 'the canvas, its zoomed layer, the nodes and a node');
+        $this->assertDoesNotMatchRegularExpression($placed, $before . $after);
+        $this->assertStringContainsString('.react-flow__handle-right {', $kept);
+        // What stands on the map mirrors with the page.
+        $this->assertStringNotContainsString('.react-flow__minimap', $kept);
+    }
+
+    /**
      * An outline row never overflows its pane, draws each part of its end whole or not at all, and cuts its name last.
      *
      * The list scrolls vertically only and each row clips. The name asks for its own width and the end for none, so the end
@@ -331,8 +540,34 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * Where a competency is used is asked for only while the panel, which alone shows it, is drawn and not filled by the
-     * checker, whose walk selects one competency after another: the activities cost the server every course they are in. When
+     * A lens paints the map and the tree, and leaves the panel to what is selected: its list opens when it is asked for.
+     *
+     * Until stage S4 a lens showed a hidden panel for the visit and stood over the selection in it. What ends a list is held
+     * by panelstate.test.ts and usefilling.test.tsx; here, that the workspace asks for one in two places alone.
+     *
+     * Changes that must make it fail: open the list in changeLens(), or keep it there; pass the panes something that is not
+     * what fills the panel; close nothing in it when something is selected.
+     *
+     * @return void
+     */
+    public function test_a_lens_leaves_the_panel_as_it_is(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/\n    const changeLens = .*?\n    \};\n/s', $hub, $change));
+        $this->assertStringContainsString('filling.dropList();', $change[0], 'Another lens ends the list of the one before.');
+        $this->assertStringNotContainsString('side.', $change[0]);
+        $this->assertStringNotContainsString('filling.open(', $change[0]);
+        // A number of the framework's summary, and the legend's button.
+        $this->assertSame(1, substr_count($hub, "filling.open('list'"));
+        $this->assertStringContainsString('onList: filling.toggleList,', $hub);
+        $this->assertStringContainsString('content: filling.content,', $hub);
+        // Every selection says whether what fills the panel led there.
+        $this->assertSame(1, preg_match('/\n    const choose = .*?\n    \}, \[/s', $hub, $choose));
+        $this->assertStringContainsString('endFilling(led);', $choose[0]);
+    }
+
+    /**
+     * Where a competency is used is asked for only while the panel, which alone shows it, is drawn and nothing else fills it:
+     * the checker's walk selects one competency after another, and the activities cost the server every course they are in. When
      * it is asked is held by useusage.test.tsx, and what the panel shows by panelstate.test.ts and usepanes.test.tsx; here,
      * that the workspace passes that on, and has no other way to ask.
      *

@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the hub's map
+
+Version `2026100569`.
+
+- **A card says the name in two lines and the ID number**, with a small mark for a rule and one for related competencies. The
+  level's name (the column's heading has it), the coloured tile and a leaf's number of courses are gone from it. The number of
+  children and the chevron are one button, and the number is there once the children have been read. The ID number and the number
+  of related competencies are in the card's name for a screen reader.
+- **A band of colour means that somebody chose it**, on the cards and in the tree. A competency without a colour has none; the
+  tree used to paint one by level.
+- **Every line of the map is alike at rest.** The colour and the words of a rule are the Rules lens's, on the card of the parent
+  and of each child that counts, a child of an *All children* rule included.
+- **The lens is a menu**, on the button beside *Check*, which is named after the lens in force. What the Usage lens counts is in the
+  same menu, and choosing it turns the lens on.
+- **A lens has its legend on the map**, or at the tree's foot when no map is drawn, with how many competencies have each look.
+  Its steps are in blue-green and are told apart from *Not used* at the farthest zoom too, in light and in dark. What a lens
+  shows is said once to a screen reader.
+- **A lens no longer opens the panel, nor stands over what is selected in it.** *List*, in the legend, opens the unused
+  competencies, the rules or the related pairs there. A name in the list shows its competency, with *Back to the list*, which
+  returns to that name, as *List* does. The block of each rule, with *Set the rule…*, is gone from the list: the competency's toolbar sets it, and
+  *How it is completed* tells the rest.
+- **One line of tools at the map's foot** in place of the library's four buttons: the zoom with its percentage, *Fit everything*,
+  *Overview map*, and, with the map alone, *Expand all* and *Collapse all*. It is one Tab stop, walked with the arrows. The
+  overview map is drawn only when it is asked for. On a small phone its buttons are narrower, and it stays on the map.
+- The ring of the card that has the focus and the edge of the current one keep their width at any zoom. A card reached by the
+  keyboard is not left under the tools, the legend, the overview map or the column headings.
+- **Nothing of the map is drawn under the column headings**, whose words were printed over a card's name, and the lines between
+  related competencies pass under the cards, where they crossed out the names.
+
+### Fixed: the hub's map
+
+- In a language written right to left the map was drawn outside its canvas, and a name of the tree that is cut lost its beginning
+  instead of its end.
+- Where the outline, the map and the panel stand one under the other, the map was framed for another width when it opened, with
+  cards out of sight.
+- With a contrast theme of the system (forced colours) the map's lines could hardly be seen.
+- *Next finding* pressed twice in a hurry could close the structure check.
+- A competency somebody else had deleted, gone to from a list, the search or a finding, was selected without a word and the panel
+  showed the framework. It is now said to be gone, and nothing else changes.
+
+No database changes, no new web service and no new preference. New gates in `mutations/hub_map.conf`, and scenarios in
+`tests/behat/hub_map.feature`.
+
 ### Changed: the rows of the hub's tree
 
 Version `2026100568`.

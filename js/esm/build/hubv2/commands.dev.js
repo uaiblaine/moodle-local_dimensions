@@ -20,6 +20,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { lensOffered } from "./insights";
 import { ROOT } from "./tree";
 const ACTIONS = [
   {
@@ -153,6 +154,7 @@ const LENS_ACTIONS = {
   lensrules: "rules",
   lensrelations: "relations"
 };
+const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
@@ -174,10 +176,9 @@ const nodeState = /* @__PURE__ */ __name((spec, context) => {
   }
 }, "nodeState");
 const lensState = /* @__PURE__ */ __name((lens, context) => {
-  if (lens === (context.lens ?? "none") || lens === "usage" && context.usagelevel === "none") {
-    return "hidden";
-  }
-  return "enabled";
+  const current = context.lens ?? "none";
+  const offered = lensOffered(lens, { current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage });
+  return lens !== current && offered ? "enabled" : "hidden";
 }, "lensState");
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
@@ -338,6 +339,7 @@ export {
   actionsFor,
   ariaShortcut,
   isMac,
+  lensAction,
   menuActionsFor,
   shortcutAction,
   shortcutCaps,

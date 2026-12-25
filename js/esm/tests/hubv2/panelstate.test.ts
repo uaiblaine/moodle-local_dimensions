@@ -20,46 +20,66 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {keepView, keptView, panelDrawn, showsSelection, toggleFold} from '../../src/hubv2/panelstate';
+import {
+    PLAIN, afterSelection, keepView, keptView, panelDrawn, showsSelection, toggleFold, withoutList,
+} from '../../src/hubv2/panelstate';
+import type {Content, PanelFacts} from '../../src/hubv2/panelstate';
 
-const HIDDEN = {stacked: false, hidden: true, checker: false, moving: false, lensvisit: false};
+const TRAIL = {shown: 100, name: '7'};
+const CHECKER: Content = {filling: 'checker', trail: null};
+const LIST: Content = {filling: 'list', trail: TRAIL};
+/** A competency reached from the list, which the panel describes. */
+const REACHED: Content = {filling: null, trail: TRAIL};
+const HIDDEN: PanelFacts = {...PLAIN, stacked: false, hidden: true, moving: false};
 
 describe('a hidden panel', () => {
     it('is not drawn, but for what lives only there, and never while the panes stack', () => {
         expect(panelDrawn(HIDDEN)).toBe(false);
-        expect(panelDrawn({...HIDDEN, hidden: false})).toBe(true);
-        (['stacked', 'checker', 'moving', 'lensvisit'] as const).forEach((fact) =>
-            expect(panelDrawn({...HIDDEN, [fact]: true})).toBe(true));
+        [{hidden: false}, {stacked: true}, {moving: true}, CHECKER, LIST, REACHED].forEach((fact) =>
+            expect(panelDrawn({...HIDDEN, ...fact})).toBe(true));
     });
 });
 
 describe('what is selected', () => {
-    it('is shown by a panel that is drawn, whatever drew it, unless the checker fills it', () => {
+    it('is shown by a panel that is drawn, whatever drew it, unless the checker or a list fills it', () => {
         expect(showsSelection(HIDDEN)).toBe(false);
-        expect(showsSelection({...HIDDEN, hidden: false})).toBe(true);
-        (['stacked', 'moving', 'lensvisit'] as const).forEach((fact) => {
-            expect(showsSelection({...HIDDEN, [fact]: true})).toBe(true);
-            expect(showsSelection({...HIDDEN, [fact]: true, checker: true})).toBe(false);
+        [{hidden: false}, {stacked: true}, {moving: true}].forEach((fact) => {
+            expect(showsSelection({...HIDDEN, ...fact})).toBe(true);
+            expect(showsSelection({...HIDDEN, ...fact, ...CHECKER})).toBe(false);
+            expect(showsSelection({...HIDDEN, ...fact, ...LIST})).toBe(false);
         });
-        expect(showsSelection({...HIDDEN, hidden: false, checker: true})).toBe(false);
+        // The competency a name of the list led to is described at once, in a panel that only the trail shows.
+        expect(showsSelection({...HIDDEN, ...REACHED})).toBe(true);
+    });
+
+    it('ends the checker, a list and the way back to one, unless they led there', () => {
+        [PLAIN, CHECKER, LIST, REACHED].forEach((content) => expect(afterSelection(content, false)).toEqual(PLAIN));
+    });
+
+    it('leaves the checker open on its finding, and turns the list into the way back to it', () => {
+        expect(afterSelection(CHECKER, true)).toEqual(CHECKER);
+        expect(afterSelection(LIST, true)).toEqual(REACHED);
+        expect(afterSelection(REACHED, true)).toEqual(REACHED);
+        // A list closed while its competency was on its way does not come back.
+        expect(afterSelection(PLAIN, true)).toEqual(PLAIN);
+    });
+});
+
+describe('another lens, or none', () => {
+    it('ends the list and the way back to it, never the checker', () => {
+        [LIST, REACHED].forEach((content) => expect(withoutList(content)).toEqual(PLAIN));
+        expect(withoutList(CHECKER)).toEqual(CHECKER);
     });
 });
 
 describe('the view kept on the page', () => {
     beforeEach(() => keepView(null));
 
-    it('shows the panel for a lens that is on as the page opens, and for none it does not', () => {
-        expect(keptView('usage').lensvisit).toBe(true);
-        expect(keptView('none')).toEqual({lensvisit: false, folds: [], list: null});
-    });
-
-    it('is the one kept when the tab is drawn again, whatever the lens', () => {
-        // Hidden again by the person, with the lens still on.
-        keepView({lensvisit: false, folds: ['scale'], list: 'courses'});
-        expect(keptView('usage')).toEqual({lensvisit: false, folds: ['scale'], list: 'courses'});
-        // The lens turned off leaves the panel as it is.
-        keepView({lensvisit: true, folds: [], list: null});
-        expect(keptView('none').lensvisit).toBe(true);
+    it('is the one kept when the tab is drawn again, and holds nothing of a lens before that', () => {
+        expect(keptView()).toEqual({folds: [], list: null, minimap: false, measure: 'courses'});
+        const kept = {folds: ['scale'], list: 'courses', minimap: true, measure: 'plans'} as const;
+        keepView({...kept, folds: ['scale']});
+        expect(keptView()).toEqual(kept);
     });
 });
 

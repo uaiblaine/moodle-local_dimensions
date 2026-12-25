@@ -41,7 +41,7 @@ import type {Tree} from './tree';
 import type {Framework, StructureNode} from './types';
 
 /** A card's size, in pixels; the stylesheet draws it at exactly this size. */
-export const CARD = {width: 240, height: 76};
+export const CARD = {width: 232, height: 72};
 
 /** The framework node's id. */
 export const FRAMEWORK_ID = 'f';
@@ -66,6 +66,8 @@ export type CompetencyData = {
     moving: boolean,
     // What the lens shown puts on it, or null.
     mark: ItemMark | null,
+    // How many competencies it is related to; 0 until that was read, and under the lens whose own words say it.
+    relations: number,
     // Its findings while the checker is open, 0 otherwise.
     findings: number,
     // Whether the change a dialogue is confirming touches it.
@@ -80,35 +82,21 @@ export type MoreData = {kind: 'more', parent: number, remaining: number};
 /** A node of the canvas. */
 export type CanvasNode = Node<FrameworkData | CompetencyData | MoreData>;
 
-/** Data of an edge: the rule label it shows near its parent, if any. */
-export type EdgeData = {label: string};
-
 /** An edge of the canvas. */
-export type CanvasEdge = Edge<EdgeData>;
-
-/** The number a competency card shows: how many children or how many linked courses. */
-export type CardCount = {kind: 'children' | 'courses', count: number};
+export type CanvasEdge = Edge;
 
 /**
  * The number a competency card shows, if any.
  *
- * A competency with children whose branch is not loaded yet shows none (a zero would read as "no
- * children"; the expand button already says there are some). Once loaded it shows the children
- * count. A leaf shows its linked courses, and only when there are any.
+ * How many children it has, once its branch was read: until then a zero would read as "no children", and the button that opens
+ * it says that there are some. A leaf has none.
  *
  * @param {object} node The competency.
  * @param {number|null} childcount The loaded children's total, or null when the branch is not loaded.
- * @returns {object|null} What to show, or null for no number.
+ * @returns {number|null} The number, or null for none.
  */
-export const cardCount = (node: StructureNode, childcount: number | null): CardCount | null => {
-    if (childcount !== null) {
-        return {kind: 'children', count: childcount};
-    }
-    if (node.haschildren) {
-        return null;
-    }
-    return node.coursecount > 0 ? {kind: 'courses', count: node.coursecount} : null;
-};
+export const cardCount = (node: StructureNode, childcount: number | null): number | null =>
+    (node.haschildren ? childcount : null);
 
 /**
  * A competency node's id.
@@ -165,6 +153,8 @@ export type GraphInput = {
         framework?: (count: number) => string,
         // The word a picked competency's name carries ("selected").
         picked?: string,
+        // A count of related competencies in words ("2 related"), for the names.
+        related?: (count: number) => string,
     },
     /** Whether the tree grows right to left (the page's language is written so). */
     rtl?: boolean,
@@ -186,6 +176,8 @@ export type Decor = {
     findings?: Map<number, number>,
     // The competencies a change touches, ROOT for the framework.
     impact?: Set<number>,
+    // How many competencies one is related to, once that was read; absent before, and under the lens that says it itself.
+    relations?: (id: number) => number,
     // Under the rules lens: whether a parent's rule counts a child (lenses.countsChild).
     counts?: (parent: number, child: number) => boolean,
     // Under the relations lens: the related pairs with both ends drawn.
@@ -193,14 +185,18 @@ export type Decor = {
 };
 
 /**
- * Add what the lens and the checker say of a competency to its name's facts, only when they say something.
+ * Add what is known of a competency besides its place to its name's facts, only when there is something to say.
  *
  * @param {object} info The name's facts, changed in place.
+ * @param {string} related Its related competencies, in words.
  * @param {string} lens The lens's words.
  * @param {string} findings The findings' words.
  * @returns {void}
  */
-const addWords = (info: NameInfo, lens: string, findings: string): void => {
+const addWords = (info: NameInfo, related: string, lens: string, findings: string): void => {
+    if (related) {
+        info.related = related;
+    }
     if (lens) {
         info.lens = lens;
     }
@@ -227,17 +223,18 @@ const frameworkLabel = (input: GraphInput, findings: string): string => {
  *
  * @param {object} decor What the map shows on top of the tree.
  * @param {number} id The competency.
- * @returns {object} Its mark, its findings and whether a change touches it.
+ * @returns {object} Its mark, its related competencies, its findings and whether a change touches it.
  */
-const cardDecor = (decor: Decor, id: number): {mark: ItemMark | null, findings: number, impact: boolean} => ({
+const cardDecor = (decor: Decor, id: number): Pick<CompetencyData, 'mark' | 'relations' | 'findings' | 'impact'> => ({
     mark: decor.marks?.get(id) ?? null,
+    relations: decor.relations?.(id) ?? 0,
     findings: decor.findings?.get(id) ?? 0,
     impact: !!decor.impact?.has(id),
 });
 
 /**
- * Whether the edge from a parent to a child takes the rule's style: the parent has a rule and, under the rules
- * lens, that rule counts the child.
+ * Whether the edge from a parent to a child takes the rule's style: under the rules lens alone, for a child the parent's rule
+ * counts. At rest every line is alike, and the rule is a mark on its parent's card.
  *
  * @param {object|null} parent The parent, null for the framework.
  * @param {object} decor What the map shows on top of the tree.
@@ -246,7 +243,7 @@ const cardDecor = (decor: Decor, id: number): {mark: ItemMark | null, findings: 
  * @returns {boolean} Whether it does.
  */
 const ruleStyled = (parent: StructureNode | null, decor: Decor, parentid: number, child: number): boolean =>
-    !!(parent && parent.ruletype) && (!decor.counts || decor.counts(parentid, child));
+    !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child);
 
 /** The graph: nodes, edges, and every position by node id. */
 export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], positions: Record<string, Point>};
@@ -302,7 +299,8 @@ export const buildGraph = (input: GraphInput): Graph => {
         domAttributes: {...NODE_ATTRIBUTES, 'aria-current': selected === null ? 'true' : undefined},
     }];
     const edges: CanvasEdge[] = [];
-    const ruled = new Set<number>();
+    // Drawn after the plain ones: the lines from one parent share their first stretch, and there the last one drawn shows.
+    const counted: CanvasEdge[] = [];
 
     items.forEach((item) => {
         if (item.kind === 'more') {
@@ -338,8 +336,12 @@ export const buildGraph = (input: GraphInput): Graph => {
             rule: node.ruletype ? node.rulelabel : '',
             relatedto: relatedset.has(item.id) ? relatedto : null,
         };
+        if (node.idnumber) {
+            info.idnumber = node.idnumber;
+        }
         const decorated = cardDecor(decor, item.id);
-        addWords(info, decorated.mark ? decorated.mark.said : '', said(decorated.findings));
+        addWords(info, decorated.relations > 0 && labels.related ? labels.related(decorated.relations) : '',
+            decorated.mark ? decorated.mark.said : '', said(decorated.findings));
         const picked = !!input.picked?.has(item.id);
         if (picked && labels.picked) {
             info.picked = labels.picked;
@@ -370,23 +372,19 @@ export const buildGraph = (input: GraphInput): Graph => {
         });
         const parent = item.parent === ROOT ? null : tree.nodes[item.parent];
         const hasrule = ruleStyled(parent, decor, item.parent, item.id);
-        // The rule's label is drawn once, on the first child's edge, near the parent.
-        const first = hasrule && !ruled.has(item.parent);
-        if (first) {
-            ruled.add(item.parent);
-        }
-        edges.push({
+        (hasrule ? counted : edges).push({
             id: `e-${key}`,
             source: parentKey(item.parent),
             target: key,
-            type: hasrule ? 'rule' : 'smoothstep',
+            type: 'smoothstep',
             className: hasrule ? 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule' : 'local-dimensions-hubv2-edge',
-            data: {label: first && parent ? parent.rulelabel : ''},
             ...EDGE_A11Y,
         });
     });
+    edges.push(...counted);
 
     // The relations lens draws every pair whose two ends are drawn, as the selection's own relations are drawn.
+    // They come after the tree's lines and pass under the cards, as those do: at a layer of its own a line crossed out the names.
     const paired = new Set<string>();
     (decor.pairs ?? []).forEach(([a, b]) => {
         paired.add(`${a}-${b}`);
@@ -396,7 +394,6 @@ export const buildGraph = (input: GraphInput): Graph => {
             target: competencyKey(b),
             type: 'default',
             className: 'local-dimensions-hubv2-edge-related',
-            zIndex: 1,
             ...EDGE_A11Y,
         });
     });
@@ -416,7 +413,6 @@ export const buildGraph = (input: GraphInput): Graph => {
                 target: competencyKey(id),
                 type: 'default',
                 className: 'local-dimensions-hubv2-edge-related',
-                zIndex: 1,
                 ...EDGE_A11Y,
             });
         });

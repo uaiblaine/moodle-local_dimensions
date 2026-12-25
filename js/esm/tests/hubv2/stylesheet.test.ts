@@ -23,8 +23,12 @@
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {CARD} from '../../src/hubv2/graph';
+import {GRID} from '../../src/hubv2/layout';
+import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
+import type {StructureNode} from '../../src/hubv2/types';
 
 const css = readFileSync(join(__dirname, '../../../../styles.css'), 'utf8');
 const outline = readFileSync(join(__dirname, '../../src/hubv2/Outline.tsx'), 'utf8');
@@ -59,7 +63,65 @@ describe('the panes\' dividers', () => {
 
     it('reach no further over the map than where its own controls begin', () => {
         const reach = parseFloat(rule(`${SPLITTER}::after`).width) - parseFloat(rule(SPLITTER).width);
-        expect(parseFloat(rule('.local-dimensions-hubv2 .react-flow__panel').margin)).toBeGreaterThanOrEqual(reach);
+        const foot = rule('.local-dimensions-hubv2-mapfoot');
+        expect(parseFloat(foot['inset-inline'])).toBeGreaterThanOrEqual(reach);
+        expect(parseFloat(foot.bottom)).toBeGreaterThanOrEqual(reach);
+    });
+});
+
+describe('the map\'s foot', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('has the overview map in its column, on either side, and takes no press between its parts', () => {
+        expect(rule(`${P}mapend .react-flow__minimap`)).toMatchObject(
+            {'position': 'static', 'margin': '0', 'pointer-events': 'auto'});
+        // The library's own places, a corner each, would put it over the legend.
+        expect(css).not.toContain('.react-flow__panel');
+        expect(rule(`${P}mapfoot`)).toMatchObject({'pointer-events': 'none', 'flex-wrap': 'wrap-reverse'});
+        expect(rule(`${P}mapend`)).toMatchObject({'flex-direction': 'column', 'margin-inline-start': 'auto'});
+        [`${P}maptools`, `${P}legend`].forEach((part) => expect(rule(part)['pointer-events']).toBe('auto'));
+    });
+
+    it('sticks above the bulk dock, sixteen pixels off it, and the message stands over it', () => {
+        expect(rule(`${P}mapslot`)).toMatchObject({'position': 'sticky', 'height': '0',
+            'bottom': 'calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem)'});
+        expect(rule(`${P}layout`)['--local-dimensions-hubv2-messagefoot']).toBe('0.5rem');
+        expect(rule(`${P}mapslot > ${P}movetoast`).bottom).toBe('calc(1.5rem + var(--local-dimensions-hubv2-mapfoot))');
+        expect(rule(`${P}mapfoot`).bottom).toBe('1rem');
+    });
+
+    it('has a legend that wraps and is never cut, its swatches with the edge of the cards', () => {
+        expect(rule(`${P}legend`)).toMatchObject({'min-width': '0', 'max-width': '100%'});
+        expect(rule(`${P}legend`).overflow).toBeUndefined();
+        // Between its title and its list's button, which wrapped with it would take a line each; under them where it folds.
+        expect(rule(`${P}legend`)['flex-wrap']).toBeUndefined();
+        expect(rule(`${P}legend-body`)).toMatchObject({'flex': '0 1 auto', 'flex-wrap': 'wrap', 'min-width': '0'});
+        expect(rule(`${P}legend${P}legend-folds`)).toEqual({'flex-wrap': 'wrap'});
+        expect(rule(`${P}legend-folds ${P}legend-body`)).toMatchObject({'flex-basis': '100%', 'order': '1'});
+        expect(rule(`${P}legend-entries`)).toMatchObject({'flex-wrap': 'wrap'});
+        expect(rule(`${P}swatchbox`)).toMatchObject({'border-width': 'var(--local-dimensions-hubv2-card-edge, 1px)',
+            'border-style': 'var(--local-dimensions-hubv2-card-edge-style, solid)'});
+        // At twelve pixels a dashed one is told by its shape only when its line is thin.
+        expect(css).toContain(`\n${P}swatchbox${P}lens-unused,\n${P}swatchbox${P}lens-cannotfire {\n    border-width: 1px;\n}`);
+    });
+
+    it('has a toolbar whose buttons give way before it leaves the narrowest map, the coarse pointer\'s too', () => {
+        const button = `${P}maptools ${P}iconbtn`;
+        const px = (value: string): number => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
+        expect(rule(`${P}maptools`)).toMatchObject({'flex': '0 1 auto', 'max-width': '100%'});
+        expect(rule(button)).toEqual({'flex': '0 1 auto', 'width': '2rem', 'min-width': '1.75rem'});
+        expect(css).toContain(`@media (pointer: coarse) {\n    ${button} {\n        width: 2.25rem;\n    }\n}`);
+        // The map alone: six icons and the per cent, two separators, eight gaps, on the 292 pixels of a 320 px phone.
+        const separator = px(rule(`${P}tool-sep`).width) + 2 * 2;
+        const least = 6 * px(rule(button)['min-width']) + px(rule(`${P}maptools ${P}percent`)['min-width']) + 2 * separator
+            + 8 * px(rule(`${P}maptools`).gap) + 2 * px(rule(`${P}maptools`).padding) + 2;
+        expect(least).toBeLessThanOrEqual(292 - 2 * px(rule(`${P}mapfoot`)['inset-inline']));
+    });
+
+    it('has no card under the column headings: the map is cut where their strip ends, and a card\'s toolbar is not', () => {
+        const strip = rule(`${P}colheads`);
+        expect(rule(`${P}colheads ~ .react-flow .react-flow__pane`)).toEqual({'clip-path': `inset(${strip.height} 0 0)`});
+        expect(strip['background-color']).toBeUndefined();
     });
 });
 
@@ -95,7 +157,9 @@ describe('an outline\'s row', () => {
     });
 
     it('draws each part of its end whole or not at all, the first to go being the last one written', () => {
-        expect(rule(`${P}oname`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0', 'text-overflow': 'ellipsis'});
+        expect(rule(`${P}oname`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0', 'text-overflow': 'ellipsis',
+            // Cut at its own end on a page written the other way, as a card's words are.
+            'unicode-bidi': 'plaintext'});
         expect(rule(`${P}oend`)).toMatchObject({'flex': '1 1 0', 'flex-flow': 'row-reverse wrap', 'min-width': '0',
             'height': '1.25rem', 'overflow': 'hidden'});
         expect(rule(`${P}oextra`)).toMatchObject({'flex': '1 1 0', 'flex-flow': 'row wrap', 'height': '1.25rem',
@@ -118,9 +182,56 @@ describe('a row under the pointer, or with the focus', () => {
         expect(css).toContain(`\n${ROW}:focus,\n${ROW}[aria-expanded="true"]:focus > :first-child {\n    box-shadow: none;\n}`);
         // As heavy as the rule above, or core's, which comes after the plugin's sheet, takes the outline away.
         expect(rule(`${ROW}:focus-visible`)).toEqual(
-            {'outline': '2px solid var(--local-dimensions-focus-ring)', 'outline-offset': '-2px'});
+            {'outline': 'var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring)',
+                'outline-offset': 'calc(-1 * var(--local-dimensions-focus-width))'});
         // The current row keeps its edge.
         expect(css).toContain(`,\n${ROW}${P}orow-selected:focus {\n    background-color: var(--local-dimensions-brand-tint);`);
+    });
+});
+
+describe('a card of the map', () => {
+    const P = '.local-dimensions-hubv2-';
+    const ZOOM = 'var(--local-dimensions-hubv2-zoom)';
+
+    it('is as large as the layout counts on', () => {
+        expect(rule(`${P}card`)).toMatchObject({'width': `${CARD.width}px`, 'height': `${CARD.height}px`,
+            'box-sizing': 'border-box'});
+        expect([GRID.columnWidth - CARD.width, GRID.rowHeight - CARD.height]).toEqual([68, 28]);
+    });
+
+    it('has an edge that takes no room, so no state of it moves the text', () => {
+        expect(rule(`${P}card`).border).toBeUndefined();
+        expect(rule(`${P}card::before`)).toMatchObject({'position': 'absolute', 'inset': '0', 'pointer-events': 'none',
+            'border-width': 'var(--local-dimensions-hubv2-card-edge)',
+            'border-style': 'var(--local-dimensions-hubv2-card-edge-style)',
+            'border-color': 'var(--local-dimensions-hubv2-card-edge-colour)'});
+    });
+
+    it('keeps the width of the current one\'s edge and of the ring on the screen, however far the map is', () => {
+        expect(rule(`${P}card${P}selected`)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`);
+        expect(rule('.local-dimensions-hubv2 .react-flow__node:focus-visible')).toEqual({
+            'outline-width': `round(up, calc(var(--local-dimensions-focus-width) / ${ZOOM}), 1px)`,
+            'outline-style': 'solid',
+            'outline-color': 'var(--local-dimensions-focus-ring)',
+            'outline-offset': `calc(2px / ${ZOOM})`,
+        });
+        expect(rule(`${P}layout`)['--local-dimensions-hubv2-zoom']).toBe('1');
+        // After what a lens and a pick paint, which weigh the same.
+        expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`\n${P}card${P}card-picked {`));
+        expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`${P}swatchbox${P}lens-quiet {`));
+    });
+});
+
+describe('a competency\'s band in the tree', () => {
+    it('is there for its own colour alone, and its room always', () => {
+        const node = (bgcolor: string): StructureNode => ({bgcolor} as StructureNode);
+        expect(bandOf(node('#123456'))).toEqual({className: 'local-dimensions-hubv2-mark local-dimensions-hubv2-band',
+            style: {backgroundColor: '#123456'}});
+        [null, node(''), node('blue')].forEach((given) => {
+            expect(bandOf(given)).toEqual({className: 'local-dimensions-hubv2-mark', style: undefined});
+        });
+        expect(rule('.local-dimensions-hubv2-mark')['background-color']).toBeUndefined();
+        expect(rule('.local-dimensions-hubv2-band')).toEqual({outline: '1px solid var(--local-dimensions-line)'});
     });
 });
 

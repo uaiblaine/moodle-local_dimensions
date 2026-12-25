@@ -31,10 +31,9 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {load, notifyError} from './amd';
-import type {Lens} from './insights';
 import {OUTLINE_WIDTH, outlineBounds, takeStoredWidth} from './outlinewidth';
 import {keepView, keptView, panelDrawn, showsSelection} from './panelstate';
-import type {KeptView} from './panelstate';
+import type {Content, KeptView} from './panelstate';
 import {isStacked, openingWidth, panelBounds} from './panelwidth';
 import {clampWidth} from './panewidth';
 import type {PaneBounds} from './panewidth';
@@ -53,15 +52,14 @@ type Choice = {outlinewidth?: number, panelwidth?: number, panelhidden?: boolean
 /** What the hook needs of the workspace. */
 export type PanesOptions = {
     saved: HubProps['panes'],
-    // The lens the workspace opens with.
-    lens: Lens,
     layout: Layout,
-    checker: boolean,
+    // What the panel holds besides what is selected.
+    content: Content,
     moving: boolean,
     root: RefObject<HTMLElement | null>,
     // The box of the outline, its divider and the map.
     panes: RefObject<HTMLElement | null>,
-    // Takes the focus where the panel's name is not drawn.
+    // Takes the focus where the panel's name is not drawn: the heading of what fills it.
     fallback: RefObject<HTMLElement | null>,
     onHide: () => void,
 };
@@ -75,7 +73,7 @@ export type Panes = {
     stacked: boolean,
     // Whether the panel is drawn; its rail is, otherwise.
     drawn: boolean,
-    // Whether what is selected is shown in it: it is drawn, and the checker does not fill it.
+    // Whether what is selected is shown in it: it is drawn, and nothing else fills it.
     describes: boolean,
     outline: Pane,
     // `shown` is the width the panel has, stacked or not.
@@ -100,14 +98,14 @@ export type Panes = {
  * @returns {object} The panes.
  */
 export const usePanes = (options: PanesOptions): Panes => {
-    const {saved, layout, checker, moving, root, panes, fallback, onHide} = options;
+    const {saved, layout, content, moving, root, panes, fallback, onHide} = options;
     // 0 for a width nobody chose.
     const [outlinechosen, setOutline] = useState(saved.outline);
     const [panelchosen, setPanel] = useState(saved.panel);
     const [hidden, setHidden] = useState(saved.panelhidden);
     // The widths of the workspace and of the panes' box, 0 until they are measured.
     const [room, setRoom] = useState({root: 0, panes: 0});
-    const [view, setView] = useState<KeptView>(() => keptView(options.lens));
+    const [view, setView] = useState<KeptView>(keptView);
     // What was chosen since the workspace mounted: of that, the store read after it has nothing to say.
     const chosen = useRef<Choice>({});
     const focus = useRef<Place | null>(null);
@@ -169,7 +167,7 @@ export const usePanes = (options: PanesOptions): Panes => {
     }, [root, panes]);
 
     const stacked = isStacked(room.root);
-    const facts = {stacked, hidden, checker, moving, lensvisit: view.lensvisit};
+    const facts = {stacked, hidden, moving, ...content};
     const drawn = panelDrawn(facts);
 
     // The focus follows the panel as it goes and comes, once what takes it is drawn.
@@ -199,7 +197,7 @@ export const usePanes = (options: PanesOptions): Panes => {
 
     /**
      * Hide the panel behind its rail, whose button takes the focus. Not during a move, whose buttons are in the panel. One
-     * that only a lens had shown is hidden already: its visit ends, and there is nothing to save.
+     * that only the checker, a list or its trail had shown is hidden already: they end, and there is nothing to save.
      *
      * @param {string} by The control that hid it.
      * @returns {void}
@@ -211,7 +209,6 @@ export const usePanes = (options: PanesOptions): Panes => {
         hiddenby.current = by;
         focus.current = 'rail';
         onHide();
-        keep({lensvisit: false});
         if (!hidden) {
             setHidden(true);
             save({panelhidden: true});

@@ -328,6 +328,10 @@ describe('a competency node\'s name', () => {
 
     it('says the relation to the selected competency', () => {
         expect(nodeName(labels, {...base, relatedto: 'Domain 2'})).toBe('Domain 1, level 1, 1 of 8, related to Domain 2');
+        // The ID number after the place, so that the name stays first; the related ones after the rule; a lens's words last.
+        expect(nodeName({...labels, 'core:idnumber': 'ID number'}, {...base, idnumber: 'D1', expandable: true, rule: 'All',
+            related: '2 related', lens: '4 courses'}))
+            .toBe('Domain 1, level 1, 1 of 8, ID number D1, collapsed, rule: All, 2 related, 4 courses');
     });
 });
 
@@ -374,6 +378,19 @@ describe('when the view pans to a focused node', () => {
         const tiny = {width: 300, height: 120};
         const target = panTarget({...card, x: 0, y: 0}, {x: 500, y: 500, zoom: 1}, tiny, [{x: 0, y: 0, width: 300, height: 120}]);
         expect(target).toEqual({x: 150 - 16, y: 60 - 16});
+    });
+
+    it('keeps a node off a strip across the top, the column headings, at its spot as at the last resort', () => {
+        const strip = {x: 0, y: 0, width: 800, height: 32};
+        const small = {...card, height: 14};
+        const viewport = {x: 0, y: 0, zoom: 1};
+        expect(panTarget({...small, y: 16}, viewport, view, [strip])).toEqual({x: 220, y: 23});
+        expect(panTarget({...small, y: 16}, viewport, view, [])).toBeNull();
+        expect(panTarget({...small, y: 40}, viewport, view, [strip])).toBeNull();
+        // The centre is under the overview map, and the top is under the strip: just below the strip.
+        const target = panTarget({...card, x: 1000, y: 1000}, viewport, {width: 800, height: 240},
+            [strip, {x: 200, y: 129, width: 400, height: 96}]);
+        expect(target).toEqual({x: 1120, y: 1000 + 120 - 40});
     });
 
     it('reads the node through the zoom and the pan', () => {
@@ -434,6 +451,14 @@ describe('when the map moves after a branch opens on it', () => {
         expect(target).toEqual({x: 476, y: 407});
         const child = landed({x: 620, y: 520}, target as {x: number, y: number});
         expect(child.y + size.height).toBeLessThanOrEqual(minimap.y);
+    });
+
+    it('puts nothing under the column headings, a strip across the top', () => {
+        const strip = {x: 0, y: 0, width: 800, height: 32};
+        const viewport = {x: 0, y: 0, zoom: 1};
+        expect(branchTarget(at(100, 20), [], viewport, view, [])).toBeNull();
+        expect(branchTarget(at(100, 20), [], viewport, view, [strip])).toEqual({x: 400, y: 280});
+        expect(branchTarget(at(100, 40), [], viewport, view, [strip])).toBeNull();
     });
 
     it('shows the children nearest a parent of a long branch, the column reached even when the height is short', () => {

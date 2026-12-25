@@ -29,9 +29,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {Insights, InsightCheck, InsightRule, InsightUsage} from './types';
+import type {Insights, InsightCheck, InsightRule, InsightUsage, UsageLevel} from './types';
 
-/** The lenses, in the switch's order (hub_map::LENSES). */
+/** The lenses, in the menu's order (hub_map::LENSES). */
 export const LENSES = ['none', 'usage', 'rules', 'relations'] as const;
 
 /** One lens; 'none' draws the tree as it is. */
@@ -45,7 +45,33 @@ export type Lens = typeof LENSES[number];
  */
 export const isLens = (value: unknown): value is Lens => (LENSES as readonly unknown[]).includes(value);
 
-/** What the usage lens counts, in the measure switch's order. */
+/** What decides which lenses are offered: the one shown, how much usage the viewer is told (null before the answer), the right. */
+export type LensFacts = {current: Lens, usagelevel: UsageLevel | null, canmanage: boolean};
+
+/**
+ * Whether a lens is offered, the one shown included. Usage is, unless the viewer is told none; before the answer says so, to who
+ * manages the framework, who is always told something. The answer decides what is shown, whatever was offered.
+ *
+ * @param {string} lens The lens.
+ * @param {object} facts What decides.
+ * @returns {boolean} Whether it is.
+ */
+export const lensOffered = (lens: Lens, {current, usagelevel, canmanage}: LensFacts): boolean => {
+    if (lens !== 'usage' || lens === current) {
+        return true;
+    }
+    return usagelevel === null ? canmanage : usagelevel !== 'none';
+};
+
+/**
+ * The lenses the menu offers.
+ *
+ * @param {object} facts What decides.
+ * @returns {Array} The lenses, in its order.
+ */
+export const offeredLenses = (facts: LensFacts): Lens[] => LENSES.filter((lens) => lensOffered(lens, facts));
+
+/** What the usage lens counts, in the menu's order. */
 export const MEASURES = ['courses', 'modules', 'templates', 'plans'] as const;
 
 /** One measure of the usage lens. */
@@ -162,6 +188,8 @@ export const lensOf = (value: unknown): Lens => (isLens(value) ? value : 'none')
 
 /** What the bar and the summary read of the insights, whether they are read or not. */
 export type InsightFacts = {
+    // How much usage the viewer is told, null before.
+    usagelevel: UsageLevel | null,
     // The findings' count, null before the insights are read.
     findings: number | null,
     // The framework's numbers, null before.
@@ -177,5 +205,6 @@ export type InsightFacts = {
  * @returns {object} The facts.
  */
 export const insightFacts = (index: InsightsIndex | null): InsightFacts => (index
-    ? {findings: index.answer.checks.length, summary: index.answer.summary, checks: index.answer.checks}
-    : {findings: null, summary: null, checks: []});
+    ? {usagelevel: index.answer.usagelevel, findings: index.answer.checks.length, summary: index.answer.summary,
+        checks: index.answer.checks}
+    : {usagelevel: null, findings: null, summary: null, checks: []});

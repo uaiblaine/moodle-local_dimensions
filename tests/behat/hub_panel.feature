@@ -149,7 +149,7 @@ Feature: Read what is selected in the Competency hub's panel
     And I should not see "Courses" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And "Hide the panel" "button" should exist in the "aside.local-dimensions-hubv2-panel" "css_element"
 
-  Scenario: With nothing selected the panel describes the framework, and a number leads to its lens
+  Scenario: With nothing selected the panel describes the framework, and a number leads to its lens's list
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
@@ -157,26 +157,35 @@ Feature: Read what is selected in the Competency hub's panel
     Then I should see "Reviewed by the staff." in the "aside.local-dimensions-hubv2-panel" "css_element"
     When I click on "with a rule, in the Rules lens" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
     Then I should see "Domain A" in the "[data-region='lens']" "css_element"
+    And I should see "Lens: rules" in the ".local-dimensions-hubv2-lensbtn" "css_element"
+    And the focused element is "[data-region='lens'] h4" "css_element"
+    # Closed, it gives the focus back to the summary, which is there again.
+    When I click on "Close the list" "button"
+    Then the focused element is "//aside//h4[normalize-space(.)='Framework summary']" "xpath_element"
 
-  Scenario: A lens shows a hidden panel for the visit, and what was saved holds without one
+  Scenario: A lens leaves a hidden panel hidden, and its list shows it for as long as it is open
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
     And I click on "Hide the panel" "button"
-    And "[data-region='lens']" "css_element" should not exist
-    When I click on "Usage" "button" in the ".local-dimensions-hubv2-lensswitch" "css_element"
-    Then "[data-region='lens']" "css_element" should exist
-    # A visit that opens with the lens on shows it too: its legend is there.
-    And I reload the page
-    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
-    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
-    And "[data-region='lens']" "css_element" should exist
-    # Nothing of it was saved: without the lens the next visit opens with the panel hidden.
-    When I click on "None" "button" in the ".local-dimensions-hubv2-lensswitch" "css_element"
-    Then "aside.local-dimensions-hubv2-panel" "css_element" should exist
-    And I reload the page
-    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
-    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
-    And "Show the panel" "button" should exist
+    When I click on ".local-dimensions-hubv2-lensbtn" "css_element"
+    And I click on "//*[@role='menu'][@aria-label='Lens']//button[@role='menuitemradio'][normalize-space(.)='Rules']" "xpath_element"
+    # Its legend stands at the tree's foot, where no map is drawn.
+    Then I should see "With a rule" in the ".local-dimensions-hubv2-outline .local-dimensions-hubv2-legend" "css_element"
     And "aside.local-dimensions-hubv2-panel" "css_element" should not exist
+    # A visit that opens with the lens on leaves it hidden too.
+    And I reload the page
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I should see "With a rule" in the ".local-dimensions-hubv2-outline .local-dimensions-hubv2-legend" "css_element"
+    And "aside.local-dimensions-hubv2-panel" "css_element" should not exist
+    # The list, and what it leads to, are read in the panel, which goes again with them.
+    When I click on "List the rules" "button"
+    Then I should see "Domain A" in the "[data-region='lens']" "css_element"
+    And I click on "Domain A" "button" in the "[data-region='lens']" "css_element"
+    And I should see "How it is completed" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And I click on "Back to the list" "button"
+    And I click on "Close the list" "button"
+    And "aside.local-dimensions-hubv2-panel" "css_element" should not exist
+    And "Show the panel" "button" should exist
+    And the focused element is "List the rules" "button"

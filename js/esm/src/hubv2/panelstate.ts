@@ -14,12 +14,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Whether the panel is drawn, and what of it stays while the page does: which of its sections and lists are open, and
- * whether a lens shows it although it is hidden.
+ * Whether the panel is drawn, what fills it, and what stays while the page does: which of its sections and lists are open, and
+ * what the viewer asked of the map for the visit.
  *
- * A hidden panel shows itself for as long as something lives only there: the checker, a move in progress, and, for the
- * visit, a lens, whose legend, measure and failure are in it. A lens counts whether it is chosen now or was on when the
- * page opened. Hiding the panel again ends that, and nothing of it is saved.
+ * One thing fills the panel at a time, the checker or a lens's list, and what is selected is then not described. A name pressed
+ * in the list leaves a trail: the panel describes that competency, with the way back to the list. What the person selects
+ * anywhere else ends both.
+ *
+ * A hidden panel shows itself for as long as something lives only there: what fills it, a trail, a move in progress. It is
+ * hidden again after, and nothing of it is saved.
  *
  * Node-local by nature: the kept view lives in this page's module, so that a tab drawn again, which mounts the workspace
  * afresh, does not lose it.
@@ -29,19 +32,51 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {Lens} from './insights';
+import type {Measure} from './insights';
 import type {UsageKind} from './types';
 
+/** What fills the panel in place of what is selected. */
+export type Filling = 'checker' | 'list';
+
+/** Where a lens's list was left: how many entries it showed, and the name pressed last (LensList.tsx). */
+export type Trail = {shown: number, name: string};
+
+/** What the panel holds besides what is selected. */
+export type Content = {filling: Filling | null, trail: Trail | null};
+
+/** A panel that describes what is selected, and nothing else. */
+export const PLAIN: Content = {filling: null, trail: null};
+
+/**
+ * What the panel holds once something is selected.
+ *
+ * @param {object} content What it held.
+ * @param {boolean} led Whether what fills the panel led there: a name of the list, a finding.
+ * @returns {object} What it holds.
+ */
+export const afterSelection = (content: Content, led: boolean): Content => {
+    if (!led) {
+        return PLAIN;
+    }
+    return content.filling === 'list' ? {filling: null, trail: content.trail} : content;
+};
+
+/**
+ * What the panel holds once the list is no longer what was asked for: the checker stays.
+ *
+ * @param {object} content What it held.
+ * @returns {object} What it holds.
+ */
+export const withoutList = (content: Content): Content =>
+    (content.filling === 'checker' ? content : PLAIN);
+
 /** What decides whether the panel is drawn. */
-export type PanelFacts = {
+export type PanelFacts = Content & {
     // The panes stand one under the other: nothing is hidden there.
     stacked: boolean,
     // The viewer's own choice, which is saved.
     hidden: boolean,
-    checker: boolean,
     moving: boolean,
-    // A lens shows it for the visit.
-    lensvisit: boolean,
 };
 
 /**
@@ -50,37 +85,37 @@ export type PanelFacts = {
  * @param {object} facts The facts.
  * @returns {boolean} Whether it is.
  */
-export const panelDrawn = ({stacked, hidden, checker, moving, lensvisit}: PanelFacts): boolean =>
-    stacked || !hidden || checker || moving || lensvisit;
+export const panelDrawn = ({stacked, hidden, moving, filling, trail}: PanelFacts): boolean =>
+    stacked || !hidden || moving || filling !== null || trail !== null;
 
 /**
- * Whether the panel shows what is selected: the checker, while it is open, is all there is in it.
+ * Whether the panel shows what is selected: what fills it, while something does, is all there is in it.
  *
  * @param {object} facts The facts.
  * @returns {boolean} Whether it does.
  */
-export const showsSelection = (facts: PanelFacts): boolean => panelDrawn(facts) && !facts.checker;
+export const showsSelection = (facts: PanelFacts): boolean => panelDrawn(facts) && facts.filling === null;
 
-/** What of the panel stays while the page does. */
+/** What stays while the page does. */
 export type KeptView = {
-    lensvisit: boolean,
     // The sections unfolded, by their key.
     folds: string[],
     // The kind whose list was opened last under the numbers.
     list: UsageKind | null,
+    // Whether the map draws its overview, and what the usage lens counts.
+    minimap: boolean,
+    measure: Measure,
 };
 
 /** The view kept, null before the first workspace of the page. */
 let kept: KeptView | null = null;
 
 /**
- * The view a workspace starts with: the one kept on this page, or that of a page just opened, where a lens that is on
- * shows the panel.
+ * The view a workspace starts with: the one kept on this page, or that of a page just opened.
  *
- * @param {string} lens The lens the workspace opens with.
  * @returns {object} The view.
  */
-export const keptView = (lens: Lens): KeptView => kept ?? {lensvisit: lens !== 'none', folds: [], list: null};
+export const keptView = (): KeptView => kept ?? {folds: [], list: null, minimap: false, measure: 'courses'};
 
 /**
  * Keep the view for the next workspace of this page.

@@ -1,0 +1,171 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the legend as it is drawn: its name and description, its signs on the map and in the tree, its list button, its
+ * fold, and the focus of a control that goes.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {createRef} from 'react';
+import type {ReactNode} from 'react';
+import Legend from '../../src/hubv2/Legend';
+import type {LegendPlace, LegendProps} from '../../src/hubv2/Legend';
+import type {LegendView} from '../../src/hubv2/legendview';
+import type {Labels} from '../../src/hubv2/strings';
+
+const labels = new Proxy({}, {get: (words, key) => String(key)}) as unknown as Labels;
+const lensRef = createRef<HTMLButtonElement>();
+const onList = jest.fn();
+const MAP: LegendPlace = {place: 'map', fold: null};
+
+const VIEW: LegendView = {
+    title: 'Rules', about: '', notice: '', status: 'ready', list: {label: 'List the rules', title: 'Rules (2)', count: 2},
+    entries: [
+        {key: 'fire', swatch: 'ruled', line: null, label: 'With a rule', count: 1,
+            row: {icon: 'fa-diagram-project', dashed: false}},
+        {key: 'counted', swatch: 'counted', line: 'solid', label: 'Counts for a rule', count: null, row: null},
+        {key: 'unused', swatch: 'unused', line: null, label: 'Not used', count: 8, row: {icon: '', dashed: true}},
+        {key: 'low', swatch: 'low', line: null, label: '1 to 2', count: 0, row: {icon: '', dashed: false}},
+    ],
+};
+
+/**
+ * The legend beside the lens's button.
+ *
+ * @param {object} view Its fields to override.
+ * @param {object} place Where it stands.
+ * @param {object} extra Props to override.
+ * @returns {object} Both.
+ */
+const legend = (view: Partial<LegendView> = {}, place: LegendPlace = MAP, extra: Partial<LegendProps> = {}): ReactNode => (
+    <>
+        <button type="button" ref={lensRef}>Lens</button>
+        <Legend labels={labels} view={{...VIEW, ...view}} onList={onList} onRetry={jest.fn()} lensRef={lensRef} {...extra}
+            {...place} />
+    </>
+);
+
+/**
+ * The entries' words and signs.
+ *
+ * @returns {Array} Each entry: its words, and the classes of what stands before them.
+ */
+const entries = (): [string | null, string[]][] => screen.getAllByRole('listitem').map((item) => [item.textContent,
+    [...item.querySelectorAll('[aria-hidden] , [aria-hidden] *')].map((sign) => sign.className)]);
+
+describe('the legend', () => {
+    it('is a named group, described by what its title leaves out', () => {
+        const {rerender} = render(legend({title: 'Courses', about: 'Courses, children not counted'}));
+        const group = screen.getByRole('group', {name: 'hubv2_lens_legend'});
+        expect(group).toHaveAccessibleDescription('Courses, children not counted');
+        expect(within(group).getByText('Courses')).toBeInTheDocument();
+        rerender(legend());
+        expect(group).not.toHaveAttribute('aria-describedby');
+        expect(group).not.toHaveAttribute('aria-live');
+    });
+
+    it('shows the cards\' looks on the map, with the line beside what a rule counts', () => {
+        render(legend());
+        const box = 'local-dimensions-hubv2-swatchbox';
+        const sign = 'local-dimensions-hubv2-sign';
+        expect(entries()).toEqual([
+            ['With a rule1', [sign, `${box} ruled`]],
+            ['Counts for a rule', [sign, 'local-dimensions-hubv2-signline', `${box} counted`]],
+            ['Not used8', [sign, `${box} unused`]],
+            ['1 to 20', [sign, `${box} low`]],
+        ]);
+    });
+
+    it('shows the rows\' signs in the tree, and leaves out what the tree does not draw', () => {
+        render(legend({}, {place: 'tree'}));
+        expect(entries()).toEqual([
+            ['With a rule1', ['fa fa-diagram-project']],
+            ['Not used8', ['local-dimensions-hubv2-ometa-unused']],
+            ['1 to 20', []],
+        ]);
+    });
+
+    it('has a list button with its word, which its name begins with, and none with nothing to list', () => {
+        const {rerender} = render(legend());
+        const list = screen.getByRole('button', {name: 'List the rules'});
+        expect(list).toHaveTextContent('hubv2_lens_list');
+        expect(list).not.toHaveAttribute('aria-pressed');
+        fireEvent.click(list);
+        expect(onList).toHaveBeenCalledTimes(1);
+        rerender(legend({}, MAP, {listed: true}));
+        expect(list).toHaveAttribute('aria-pressed', 'true');
+        rerender(legend({list: null}));
+        expect(screen.queryByRole('button', {name: 'List the rules'})).toBeNull();
+    });
+});
+
+describe('what a legend says', () => {
+    it('is one box between its title and its list\'s button, which wraps by itself', () => {
+        const {rerender} = render(legend({notice: 'A notice'}));
+        const group = screen.getByRole('group');
+        const classes = (): string[] => [...group.children].map((part) => part.className.replaceAll('local-dimensions-hubv2-', ''));
+        expect(classes()).toEqual(['legend-title', 'legend-body', 'iconbtn legend-list']);
+        expect(group.children[1]).toContainElement(screen.getByRole('list'));
+        expect(group.children[1]).toContainElement(screen.getByText('A notice'));
+        rerender(legend({status: 'reading', entries: [], list: null}));
+        expect(classes()).toEqual(['legend-title', '']);
+    });
+});
+
+describe('a folded legend', () => {
+    const toggle = jest.fn();
+    const at = (folded: boolean): LegendPlace => ({place: 'map', fold: {folded, toggle}});
+
+    it('is its title, a button that says so, and the list\'s icon with a tooltip', () => {
+        const {rerender} = render(legend({notice: 'A notice'}, at(true)));
+        const title = screen.getByRole('button', {name: 'Rules'});
+        expect(title).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.queryByText('A notice')).toBeNull();
+        const list = screen.getByRole('button', {name: 'List the rules'});
+        expect(list).toHaveTextContent('');
+        expect(list).toHaveAttribute('data-dim-tip', 'List the rules');
+        fireEvent.click(title);
+        expect(toggle).toHaveBeenCalledTimes(1);
+        rerender(legend({notice: 'A notice'}, at(false)));
+        expect(title).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getAllByRole('listitem')).toHaveLength(4);
+        expect(list).toHaveTextContent('hubv2_lens_list');
+        expect(list).not.toHaveAttribute('data-dim-tip');
+    });
+
+    it('never folds a failure away', () => {
+        render(legend({status: 'failed', entries: [], list: null}, at(true)));
+        expect(screen.getByRole('alert')).toHaveTextContent('hubv2_insights_failed');
+    });
+});
+
+describe('a legend without its answer', () => {
+    it('says that it is being read', () => {
+        render(legend({status: 'reading', entries: [], list: null}));
+        expect(screen.getByRole('status')).toHaveTextContent('hubv2_insights_loading');
+    });
+
+    it('gives the lens the focus of the button that tried again', () => {
+        const {rerender} = render(legend({status: 'failed', entries: [], list: null}));
+        act(() => within(screen.getByRole('alert')).getByRole('button', {name: 'hubv2_insights_retry'}).focus());
+        rerender(legend({status: 'reading', entries: [], list: null}));
+        expect(screen.getByRole('button', {name: 'Lens'})).toHaveFocus();
+    });
+});

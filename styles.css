@@ -28,7 +28,7 @@
 
       The radius scale (--local-dimensions-radius-*) is the fleet Design System's: xs 4, sm 6, md 8,
       lg 12, xl 16, each reading the theme's family token first. Only a counter is round (50rem); a
-      control never is.
+      control never is. The focus ring's width is the family's too.
 
       The names use the plugin prefix, never --mds-*: that is core's design-system namespace
       (Moodle 5.2 ships theme/boost/scss/design-system/ with $mds-* tokens), and a --mds-* name on
@@ -46,6 +46,7 @@
     --local-dimensions-radius-md: var(--dimensions-radius-md, 8px);
     --local-dimensions-radius-lg: var(--dimensions-radius-lg, 12px);
     --local-dimensions-radius-xl: var(--dimensions-radius-xl, 16px);
+    --local-dimensions-focus-width: var(--dimensions-focus-width, 2px);
 }
 
 /* ============================================
@@ -229,6 +230,31 @@ body {
    ============================================ */
 body {
     --local-dimensions-hover: var(--dimensions-hover, color-mix(in srgb, var(--local-dimensions-brand-edge) 30%, transparent));
+}
+
+/* ============================================
+   ELEVATION, CONTROL LINE AND THE LENSES' MIDDLE STEP
+   ============================================
+
+   The Design System's three elevations (sm a resting card, md a popover or a menu, lg a dialogue) and the line of a control,
+   which is darker than a hairline. On body as the shadow is: without the family's theme the elevations are the shadow's
+   colour, so they turn with the page and need no dark rule of their own.
+
+   The hub's usage lens paints three steps of one tone: its edge, this mix, its ink. Each stands apart from a plain card and
+   from its neighbour with no word read, on a light page and on a dark one
+   (colour_tokens_test::test_the_lenses_steps_are_told_apart_without_words).
+   ============================================ */
+body {
+    --local-dimensions-elevation-sm:
+        var(
+            --dimensions-elevation-sm,
+            0 1px 2px var(--local-dimensions-shadow),
+            0 1px 3px var(--local-dimensions-shadow)
+        );
+    --local-dimensions-elevation-md: var(--dimensions-elevation-md, 0 4px 12px var(--local-dimensions-shadow));
+    --local-dimensions-elevation-lg: var(--dimensions-elevation-lg, 0 12px 32px var(--local-dimensions-shadow));
+    --local-dimensions-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
+    --local-dimensions-lens-mid: color-mix(in srgb, var(--local-dimensions-info-edge) 60%, var(--local-dimensions-info-ink));
 }
 
 /* ============================================
@@ -9116,6 +9142,11 @@ a.local-dimensions-central-links-badge-warn:focus {
     --local-dimensions-hubv2-treecover: 0.5rem;
     /* How far off the window's foot that message sticks: above the bulk dock, whose height Hub.tsx adds. */
     --local-dimensions-hubv2-messagefoot: 0.5rem;
+    /* How tall what stands at the map's foot is, over which the map alone has that message: its toolbar, until MapFoot.tsx has
+       measured it. */
+    --local-dimensions-hubv2-mapfoot: 2.5rem;
+    /* The map's zoom, 1 at the most, which Hub.tsx writes on the canvas: what must keep its width far away is divided by it. */
+    --local-dimensions-hubv2-zoom: 1;
     /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
     --local-dimensions-hubv2-panel-width: 360px;
     border: 1px solid var(--local-dimensions-line);
@@ -9138,8 +9169,8 @@ a.local-dimensions-central-links-badge-warn:focus {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--local-dimensions-line);
 }
 
@@ -9203,8 +9234,8 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-splitter:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-splitter-grip {
@@ -9258,7 +9289,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-iconbtn:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
@@ -9315,8 +9346,8 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected,
@@ -9442,7 +9473,7 @@ a.local-dimensions-central-links-badge-warn:focus {
     border: 1px solid var(--local-dimensions-ink-muted);
     border-radius: var(--local-dimensions-radius-sm);
     background-color: var(--local-dimensions-surface);
-    box-shadow: 0 12px 32px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-lg);
     color: var(--local-dimensions-ink);
     font-size: 0.875rem;
 }
@@ -9510,7 +9541,8 @@ a.local-dimensions-central-links-badge-warn:focus {
     margin-inline-end: 0.125rem;
 }
 
-/* The band a competency's row starts its name with, in its own colour or its depth's. */
+/* The room of the band a competency's row starts its name with. The band is there for a colour somebody chose, and only then
+   (-band): the names stay in line without it. */
 .local-dimensions-hubv2-mark {
     flex: none;
     width: 0.25rem;
@@ -9519,20 +9551,10 @@ a.local-dimensions-central-links-badge-warn:focus {
     border-radius: var(--local-dimensions-radius-xs);
 }
 
-.local-dimensions-hubv2-mark-depth1 {
-    background-color: var(--local-dimensions-brand-ink);
-}
-
-.local-dimensions-hubv2-mark-depth2 {
-    background-color: var(--local-dimensions-info-ink);
-}
-
-.local-dimensions-hubv2-mark-depth3 {
-    background-color: var(--local-dimensions-success-ink);
-}
-
-.local-dimensions-hubv2-mark-depth4 {
-    background-color: var(--local-dimensions-neutral-ink);
+/* A competency's own colour, on its row and on its card. It is the site's and does not turn with the page, so a line keeps it
+   apart from a dark one (Design System D198). */
+.local-dimensions-hubv2-band {
+    outline: 1px solid var(--local-dimensions-line);
 }
 
 .local-dimensions-hubv2-oname {
@@ -9541,6 +9563,9 @@ a.local-dimensions-central-links-badge-warn:focus {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as a card's is, whatever language the page is in. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* The framework, the first competencies and the current row. */
@@ -9662,13 +9687,6 @@ a.local-dimensions-central-links-badge-warn:focus {
     font-weight: 600;
 }
 
-.local-dimensions-hubv2-bar .local-dimensions-hubv2-hint {
-    flex: none;
-    margin-left: auto;
-    font-size: 0.75rem;
-    color: var(--local-dimensions-ink-muted);
-}
-
 .local-dimensions-hubv2-panel {
     flex: 0 0 auto;
     width: var(--local-dimensions-hubv2-panel-width);
@@ -9784,7 +9802,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 .local-dimensions-hubv2-panel .local-dimensions-hubv2-mainfact:focus-visible,
 .local-dimensions-hubv2-panel .local-dimensions-hubv2-sectitle:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
@@ -9873,7 +9891,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 .local-dimensions-hubv2-number--opens:focus-visible,
 .local-dimensions-hubv2-goto:focus-visible,
 .local-dimensions-hubv2-usesort:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
@@ -10112,8 +10130,8 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 button.local-dimensions-hubv2-fold-row:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-fold-title {
@@ -10181,14 +10199,14 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
-    box-shadow: 0 6px 18px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-md);
 }
 
 .local-dimensions-hubv2-search-hit {
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: 6px 10px;
+    padding: 0.375rem 0.75rem;
     border: 0;
     background-color: transparent;
     color: var(--local-dimensions-ink);
@@ -10200,8 +10218,8 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 }
 
 .local-dimensions-hubv2-search-hit:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-search-name {
@@ -10213,129 +10231,162 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     color: var(--local-dimensions-ink-muted);
 }
 
-/* The cards. React Flow sizes the wrapper from graph.ts's CARD; the card fills it. */
+/* The cards. React Flow sizes the wrapper from graph.ts's CARD; the card fills it. The edge is drawn over the card and takes
+   no room of it (a border, which forced colours keep), so no state of it moves the text: a state sets its three properties. */
 .local-dimensions-hubv2-card {
+    --local-dimensions-hubv2-card-edge: 1px;
+    --local-dimensions-hubv2-card-edge-style: solid;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-line);
+
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
     box-sizing: border-box;
-    width: 240px;
-    height: 76px;
-    padding: 8px 10px;
-    border: 1px solid var(--local-dimensions-line);
+    width: 232px;
+    height: 72px;
+    padding: calc(0.5rem + 1px);
+    padding-inline-start: calc(1rem + 1px);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
-    box-shadow: 0 1px 3px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-sm);
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-selected {
-    border: 2px solid var(--local-dimensions-brand-edge);
-    box-shadow: 0 0 0 4px var(--local-dimensions-brand-tint);
+.local-dimensions-hubv2-card::before {
+    position: absolute;
+    inset: 0;
+    border-width: var(--local-dimensions-hubv2-card-edge);
+    border-style: var(--local-dimensions-hubv2-card-edge-style);
+    border-color: var(--local-dimensions-hubv2-card-edge-colour);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-moving {
-    border-style: dashed;
+/* Before the lenses, whose edges say more than the pointer. */
+.local-dimensions-hubv2-card:hover {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-control-line);
 }
 
-.local-dimensions-hubv2-card-more {
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-more {
+    --local-dimensions-hubv2-card-edge-style: dashed;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-control-line);
+
     justify-content: center;
-    border-style: dashed;
+    padding-inline-start: calc(0.5rem + 1px);
     box-shadow: none;
 }
 
-.local-dimensions-hubv2-tile {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--local-dimensions-radius-md);
-    font-size: 0.8125rem;
+.local-dimensions-hubv2-cardband {
+    position: absolute;
+    inset-block: calc(0.5rem + 1px);
+    inset-inline-start: calc(0.375rem + 1px);
+    width: 0.25rem;
+    border-radius: var(--local-dimensions-radius-xs);
 }
 
-.local-dimensions-hubv2-tile-framework {
+.local-dimensions-hubv2-cardband-framework {
     background-color: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
 }
 
-.local-dimensions-hubv2-tile-depth1 {
-    background-color: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-brand-ink);
-}
-
-.local-dimensions-hubv2-tile-depth2 {
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
-}
-
-.local-dimensions-hubv2-tile-depth3 {
-    background-color: var(--local-dimensions-success-tint);
-    color: var(--local-dimensions-success-ink);
-}
-
-.local-dimensions-hubv2-tile-depth4 {
-    background-color: var(--local-dimensions-neutral-tint);
-    color: var(--local-dimensions-neutral-ink);
+/* A band is its colour and nothing else. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-cardband,
+    .local-dimensions-hubv2-band {
+        forced-color-adjust: none;
+    }
 }
 
 .local-dimensions-hubv2-card-text {
-    display: flex;
     flex: 1 1 auto;
-    flex-direction: column;
     min-width: 0;
 }
 
 .local-dimensions-hubv2-card-title {
-    max-height: 2.5em;
+    display: -webkit-box;
     overflow: hidden;
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 600;
     line-height: 1.25;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
+/* Cut at its own end, whatever language the page is in: an ID number in Latin letters would lose its first ones on a page
+   written right to left. The sides stay the card's, since Moodle turns this alignment there. */
+.local-dimensions-hubv2-card-title,
+.local-dimensions-hubv2-card-words {
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+/* The line under the name: its words give way, its marks do not (cardline.ts says what it holds). */
 .local-dimensions-hubv2-card-sub {
-    overflow: hidden;
-    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.125rem;
     color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+}
+
+.local-dimensions-hubv2-card-sub > .fa {
+    flex: none;
+}
+
+.local-dimensions-hubv2-card-words {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.local-dimensions-hubv2-pill {
-    flex: none;
-    min-width: 24px;
-    padding: 1px 7px;
-    /* A counter: the one round shape the Design System allows. */
-    border-radius: 50rem;
-    background-color: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-strong);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
+/* As tall as the line it stands in, its border counted. */
+.local-dimensions-hubv2-card-sub .local-dimensions-hubv2-findmark {
+    line-height: 0.9375rem;
 }
 
-.local-dimensions-hubv2-toggle {
-    display: grid;
+/* The button that opens a card's children: how many, once they were read, and the way they open. */
+.local-dimensions-hubv2-open {
+    display: inline-flex;
     flex: none;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: 1px solid var(--local-dimensions-line);
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 0;
     border-radius: var(--local-dimensions-radius-md);
-    background-color: var(--local-dimensions-surface);
+    background-color: var(--local-dimensions-surface-inset);
     color: var(--local-dimensions-ink);
     font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
 }
 
-.local-dimensions-hubv2-toggle:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
+.local-dimensions-hubv2-open:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
-/* React Flow's base rules, scoped to the canvas. */
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-open {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* React Flow's base rules, scoped to the canvas. The library places everything from the left, whatever the page's language, and
+   graph.ts mirrors the tree: Moodle's right-to-left flip would turn this direction and these origins, and the cards would stand
+   outside the canvas. */
+/* rtl:begin:ignore */
 .local-dimensions-hubv2 .react-flow {
     position: relative;
     width: 100%;
@@ -10411,8 +10462,9 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     stroke-width: 1.5;
 }
 
+/* Only in the rules lens: a child its parent's rule counts. */
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-rule .react-flow__edge-path {
-    stroke: var(--local-dimensions-warning-edge);
+    stroke: var(--local-dimensions-info-ink);
     stroke-width: 2;
 }
 
@@ -10421,9 +10473,16 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 }
 
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-related .react-flow__edge-path {
-    stroke: var(--local-dimensions-info-edge);
+    stroke: var(--local-dimensions-info-ink);
     stroke-width: 2;
     stroke-dasharray: 4 5;
+}
+
+/* The browser forces the text's colour and none on a drawn line; its width and its dashes still tell one kind from another. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2 .react-flow__edges .react-flow__edge-path {
+        stroke: currentcolor;
+    }
 }
 
 .local-dimensions-hubv2 .react-flow__edgelabel-renderer {
@@ -10434,18 +10493,6 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     height: 100%;
     pointer-events: none;
     user-select: none;
-}
-
-.local-dimensions-hubv2 .local-dimensions-hubv2-edge-label {
-    position: absolute;
-    padding: 2px 8px;
-    border: 1px solid var(--local-dimensions-warning-edge);
-    border-radius: var(--local-dimensions-radius-sm);
-    background-color: var(--local-dimensions-warning-tint);
-    color: var(--local-dimensions-warning-ink);
-    font-size: 0.75rem;
-    font-weight: 700;
-    white-space: nowrap;
 }
 
 .local-dimensions-hubv2 .react-flow__nodes {
@@ -10467,9 +10514,13 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     cursor: pointer;
 }
 
+/* The ring is as wide on the screen, and as far off the card, at any zoom. In whole pixels upwards: a browser cuts a line's
+   fraction, and the ring would be thinner at 70 % than at 100. */
 .local-dimensions-hubv2 .react-flow__node:focus-visible {
-    outline: 3px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
+    outline-width: round(up, calc(var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom)), 1px);
+    outline-style: solid;
+    outline-color: var(--local-dimensions-focus-ring);
+    outline-offset: calc(2px / var(--local-dimensions-hubv2-zoom));
 }
 
 .local-dimensions-hubv2-picking .react-flow__node.selectable {
@@ -10500,73 +10551,18 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     transform: translate(50%, -50%);
 }
 
-/* As far from the map's edge as the outline's divider reaches over it. */
-.local-dimensions-hubv2 .react-flow__panel {
-    position: absolute;
-    z-index: 5;
-    margin: 1rem;
-}
-
-.local-dimensions-hubv2 .react-flow__panel.top {
-    top: 0;
-}
-
-.local-dimensions-hubv2 .react-flow__panel.bottom {
-    bottom: 0;
-}
-
-.local-dimensions-hubv2 .react-flow__panel.left {
-    left: 0;
-}
-
-.local-dimensions-hubv2 .react-flow__panel.right {
-    right: 0;
-}
-
-.local-dimensions-hubv2 .react-flow__controls {
-    display: flex;
-    flex-direction: column;
+/* rtl:end:ignore */
+/* Where the library's own panel would be placed on the map, it stands in the foot's column (MapFoot.tsx). */
+.local-dimensions-hubv2-mapend .react-flow__minimap {
+    position: static;
+    flex: none;
+    margin: 0;
     overflow: hidden;
     border: 1px solid var(--local-dimensions-line);
-    border-radius: var(--local-dimensions-radius-lg);
+    border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
-}
-
-.local-dimensions-hubv2 .react-flow__controls-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 6px;
-    border: 0;
-    border-bottom: 1px solid var(--local-dimensions-line);
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink);
-    cursor: pointer;
-}
-
-.local-dimensions-hubv2 .react-flow__controls-button:last-child {
-    border-bottom: 0;
-}
-
-.local-dimensions-hubv2 .react-flow__controls-button:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-.local-dimensions-hubv2 .react-flow__controls-button svg {
-    width: 100%;
-    max-width: 12px;
-    max-height: 12px;
-    fill: currentcolor;
-}
-
-.local-dimensions-hubv2 .react-flow__minimap {
-    overflow: hidden;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: var(--local-dimensions-radius-lg);
-    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    pointer-events: auto;
 }
 
 .local-dimensions-hubv2 .react-flow__minimap-svg {
@@ -10605,7 +10601,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
-    box-shadow: 0 4px 12px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-md);
     color: var(--local-dimensions-ink);
 }
 
@@ -10641,8 +10637,8 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 
 /* The items touch each other: the ring is drawn inwards so it never covers a neighbour. */
 .local-dimensions-hubv2-menu-item:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-menu-item[aria-checked="true"] {
@@ -10674,6 +10670,18 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 .local-dimensions-hubv2-menu-label {
     flex: 1 1 auto;
     min-width: 0;
+}
+
+.local-dimensions-hubv2-menu-head {
+    padding: 0.375rem 0.5rem 0.125rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-menu .local-dimensions-hubv2-menu-tick {
+    flex: none;
+    color: var(--local-dimensions-brand-ink);
 }
 
 .local-dimensions-hubv2-menu-box {
@@ -10731,10 +10739,6 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     margin-inline-start: auto;
 }
 
-.local-dimensions-hubv2-bar .local-dimensions-hubv2-hint + .local-dimensions-hubv2-cmdbtn {
-    margin-inline-start: 0;
-}
-
 .local-dimensions-hubv2-iconbtn-chevron {
     font-size: 0.75rem;
 }
@@ -10752,7 +10756,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
-    box-shadow: 0 4px 12px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-md);
     cursor: default;
 }
 
@@ -10911,11 +10915,113 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     bottom: 0;
 }
 
-.local-dimensions-hubv2-canvas > .local-dimensions-hubv2-movetoast {
+/* What stands at the map's foot, over the map and taking no room of it. It sticks to the window's foot, above the bulk dock,
+   where the page scrolls, as the tree's message does. */
+.local-dimensions-hubv2-mapslot {
+    position: sticky;
+    bottom: calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem);
+    z-index: 5;
+    height: 0;
+}
+
+/* As far from the map's edges as the outline's divider reaches over it. The toolbar at the start and the legend at the end share
+   the last line where both fit it; elsewhere the legend goes over the toolbar, and its entries wrap in it. */
+.local-dimensions-hubv2-mapfoot {
     position: absolute;
     inset-inline: 1rem;
     bottom: 1rem;
-    z-index: 6;
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-mapend {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+}
+
+/* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. On the narrowest maps its buttons give way,
+   none under the 28 px of a card's own, before its end leaves the map. */
+.local-dimensions-hubv2-maptools {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    max-width: 100%;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    color: var(--local-dimensions-ink);
+    pointer-events: auto;
+}
+
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
+    flex: 0 1 auto;
+    width: 2rem;
+    min-width: 1.75rem;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
+        width: 2.25rem;
+    }
+}
+
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-percent {
+    flex: none;
+    width: auto;
+    min-width: 3rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+    background-color: transparent;
+    color: var(--local-dimensions-ink-faint);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn[aria-pressed="true"],
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-iconbtn[aria-pressed="true"] {
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+}
+
+/* A tooltip starts where its button does: centred, the first one's would leave the map. The legend's, at the other side, ends
+   where it does. */
+.local-dimensions-hubv2-maptools .local-dimensions-tip::after,
+.local-dimensions-hubv2-legend .local-dimensions-tip::after {
+    right: auto;
+    left: auto;
+    inset-inline-start: 0;
+    transform: none;
+}
+
+.local-dimensions-hubv2-legend .local-dimensions-tip::after {
+    inset-inline: auto 0;
+}
+
+/* It goes with the pointer, though a pressed button keeps the focus: it would lie over the legend. */
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip:focus:not(:focus-visible, :hover)::after,
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip:focus:not(:focus-visible, :hover)::before {
+    opacity: 0;
+}
+
+.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
+    position: absolute;
+    inset-inline: 1rem;
+    bottom: calc(1.5rem + var(--local-dimensions-hubv2-mapfoot));
     width: fit-content;
     max-width: 24rem;
     margin-inline: auto;
@@ -10932,7 +11038,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     padding: 0.5rem 0.75rem;
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-ink);
-    box-shadow: 0 4px 12px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-md);
     color: var(--local-dimensions-surface);
     font-size: 0.875rem;
 }
@@ -11005,7 +11111,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 
 .local-dimensions-hubv2-movetoast-button:focus-visible,
 .local-dimensions-hubv2-movetoast-close:focus-visible {
-    outline: 2px solid currentcolor;
+    outline: var(--local-dimensions-focus-width) solid currentcolor;
     outline-offset: 2px;
 }
 
@@ -11094,7 +11200,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
-    box-shadow: 0 12px 32px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-lg);
     color: var(--local-dimensions-ink);
 }
 
@@ -11127,7 +11233,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-title:focus-visible,
 .local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 0.25rem;
 }
 
@@ -11306,14 +11412,14 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-dialog-title:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 0.25rem;
 }
 
 .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetab:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-usetabs {
@@ -11387,8 +11493,8 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-uselist:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 /* The rows of the order before, until the new one's replace them. */
@@ -11577,7 +11683,7 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-palette-input:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
@@ -11612,8 +11718,8 @@ body.local-dimensions-hubv2-held {
 
 /* The active option is the field's aria-activedescendant: drawn as the focus would be. */
 .local-dimensions-hubv2-palette-option.local-dimensions-hubv2-palette-option--active {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
     background-color: var(--local-dimensions-brand-tint);
     color: var(--local-dimensions-brand-ink);
 }
@@ -11679,8 +11785,8 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-pick:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 .local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
@@ -11780,8 +11886,9 @@ body.local-dimensions-hubv2-held {
 
 /*
  * The map's column headings (ColumnHeads.tsx): a strip inside the canvas's top edge, which the fitted view leaves
- * free (FIT in Hub.tsx), under the canvas's controls. Hub.tsx writes each heading's left and width from the view.
- * Presses go through the strip to the map, except on a manager's "Level names", the one control of the
+ * free (fitOptions in toolgroups.ts), under the canvas's controls. ColumnHeads.tsx writes each heading's left and width from the
+ * view. No card or line is drawn under them: the pane is clipped there, not covered, so a card's toolbar, which hangs over the
+ * pane, is whole. Presses go through the strip to the map, except on a manager's "Level names", the one control of the
  * strip, above the framework's column.
  */
 .local-dimensions-hubv2-colheads {
@@ -11793,6 +11900,10 @@ body.local-dimensions-hubv2-held {
     height: 2rem;
     overflow: hidden;
     pointer-events: none;
+}
+
+.local-dimensions-hubv2-colheads ~ .react-flow .react-flow__pane {
+    clip-path: inset(2rem 0 0);
 }
 
 .local-dimensions-hubv2-colhead {
@@ -11833,91 +11944,45 @@ body.local-dimensions-hubv2-held {
 }
 
 /*
- * The lenses and the checker (LensPanel.tsx, lenses.ts, findings.ts). A lens never speaks by colour alone: each
- * mark has a shape (a dashed edge, an icon, a thicker edge) and words on the card, in its name and in the panel.
- * The usage ramp is one hue, the brand's, from the token block (brand-tint, brand-edge, brand-fill), each ground
- * under an ink that clears 4.5:1 on the light and the dark page (colour_tokens_test PAIRS); the card's line takes
- * that ink, never ink-muted, on a stepped ground. A selected card keeps its own edge and ring over any lens's.
+ * The lenses and the checker (LensButton.tsx, Legend.tsx, LensPanel.tsx, lenses.ts, findings.ts). A lens never speaks by
+ * colour alone: each mark has a shape (a dashed edge, an icon) or a number, and words on the card, in its name and in the
+ * legend.
  */
-.local-dimensions-hubv2-lensswitch {
+/*
+ * The lens's button, which pushes itself, "Check" and "Commands" to the bar's end; "Commands" stays the last one, since the
+ * map's Tab stop follows it. On, it is tinted as an open menu's button is.
+ */
+.local-dimensions-hubv2-lensbtn {
     display: inline-flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-/* On a phone the workspace clips what is wider than itself, so the lenses take a second line instead. */
-.local-dimensions-hubv2-lensswitch .local-dimensions-hubv2-seg {
-    flex-wrap: wrap;
-}
-
-.local-dimensions-hubv2-lenslabel {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--local-dimensions-ink-muted);
-}
-
-/* The Design System's segmented control, as a view switch: aria-pressed cells on an inset platter. */
-.local-dimensions-hubv2-seg {
-    display: inline-flex;
-    gap: 0.125rem;
-    padding: 0.1875rem;
-    border: 1px solid transparent;
-    border-radius: var(--local-dimensions-radius-lg);
-    background-color: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-hubv2-seg.local-dimensions-hubv2-seg-wrap {
-    flex-wrap: wrap;
-    align-self: flex-start;
-}
-
-.local-dimensions-hubv2-seg .local-dimensions-hubv2-seg-cell {
-    display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 0.375rem;
-    height: 2rem;
-    padding: 0 0.75rem;
-    border: 0;
-    border-radius: var(--local-dimensions-radius-md);
-    background-color: transparent;
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.875rem;
-    font-weight: 500;
+    margin-inline-start: auto;
 }
 
-.local-dimensions-hubv2-seg .local-dimensions-hubv2-seg-cell[aria-pressed="true"] {
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink);
-    font-weight: 600;
-    box-shadow: 0 1px 2px var(--local-dimensions-shadow);
+.local-dimensions-hubv2-lensicon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
 }
 
-.local-dimensions-hubv2-seg .local-dimensions-hubv2-seg-cell:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
+.local-dimensions-hubv2-lensbtn.local-dimensions-hubv2-lensbtn-on,
+.local-dimensions-hubv2-lensbtn[aria-expanded="true"] {
+    --bs-btn-color: var(--local-dimensions-brand-ink);
+    --bs-btn-bg: var(--local-dimensions-brand-tint);
+    --bs-btn-hover-color: var(--local-dimensions-brand-ink);
+    --bs-btn-hover-bg: var(--local-dimensions-brand-tint);
+    --bs-btn-active-color: var(--local-dimensions-brand-ink);
+    --bs-btn-active-bg: var(--local-dimensions-brand-tint);
 }
 
-@media (pointer: coarse) {
-    .local-dimensions-hubv2-seg .local-dimensions-hubv2-seg-cell {
-        height: 2.25rem;
-    }
-}
-
-/*
- * The "Check" button and its quiet counter. It sits just before "Commands", which stays the bar's last control (the
- * map's Tab stop follows it), and takes over the push to the bar's end.
- */
+/* The "Check" button and its quiet counter. */
 .local-dimensions-hubv2-checkbtn {
     display: inline-flex;
     flex: none;
     align-items: center;
-    margin-inline-start: auto;
 }
 
-.local-dimensions-hubv2-bar .local-dimensions-hubv2-hint + .local-dimensions-hubv2-checkbtn,
 .local-dimensions-hubv2-bar .local-dimensions-hubv2-checkbtn + .local-dimensions-hubv2-cmdbtn {
     margin-inline-start: 0;
 }
@@ -11930,87 +11995,103 @@ body.local-dimensions-hubv2-held {
     font-variant-numeric: tabular-nums;
 }
 
-/* The usage lens's ramp: unused is a dashed edge; 1 to 2, 3 to 5 and 6 or more step through the brand's hue. */
+/*
+ * What a lens paints on a card, and the legend's swatch of it, which draws its edge from the same properties. The three lenses
+ * share the information tone, which is never the selection's; amber warns, and nothing else is amber. A step is told by its
+ * ground alone, since far away nothing else of a card is left. The card's line takes the card's ink: the muted one is too weak
+ * on these grounds.
+ */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-low,
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-used,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-ruled,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-related,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-low,
-.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-used {
-    background-color: var(--local-dimensions-brand-tint);
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-used,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-ruled,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-related {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-edge);
+
+    background-color: var(--local-dimensions-info-edge);
     color: var(--local-dimensions-ink-strong);
 }
 
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-mid,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-mid {
-    background-color: var(--local-dimensions-brand-edge);
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-lens-mid);
+
+    background-color: var(--local-dimensions-lens-mid);
     color: var(--local-dimensions-ink-strong);
 }
 
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-high,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-high {
-    background-color: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-ink);
+
+    background-color: var(--local-dimensions-info-ink);
+    color: var(--local-dimensions-surface);
 }
 
-.local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-high .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub {
-    color: inherit;
+/* A child its parent's rule counts: the colour of the line that leads to it. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-counted,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-counted {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-ink);
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-unused:not(.local-dimensions-hubv2-selected),
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-unused,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-unused {
-    border: 2px dashed var(--local-dimensions-ink-muted);
+    --local-dimensions-hubv2-card-edge: 2px;
+    --local-dimensions-hubv2-card-edge-style: dashed;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
+
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
 }
 
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-cannotfire,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
+    --local-dimensions-hubv2-card-edge: 2px;
+    --local-dimensions-hubv2-card-edge-style: dashed;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-warning-ink);
+
+    background-color: var(--local-dimensions-warning-tint);
+    color: var(--local-dimensions-warning-ink);
+}
+
 /* What a lens does not speak of is quieter, never hidden: the canvas's own ground, no shadow. */
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-quiet:not(.local-dimensions-hubv2-selected),
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-quiet,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-quiet {
     background-color: var(--local-dimensions-surface-alt);
     color: var(--local-dimensions-ink);
     box-shadow: none;
 }
 
-/* The rules lens: a ruled parent's edge is the rule edges' colour, a rule that cannot fire a dashed warning. */
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-ruled:not(.local-dimensions-hubv2-selected),
-.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-ruled {
-    border: 2px solid var(--local-dimensions-warning-edge);
+.local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-high .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-ruled .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-related .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub {
+    color: inherit;
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-cannotfire,
-.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
-    background-color: var(--local-dimensions-warning-tint);
-    color: var(--local-dimensions-warning-ink);
-}
+/* Forced colours keep no ground, so what is on by its tint alone has an edge: no outline, which is the focus's. The swatches
+   stay as the cards are. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn[aria-pressed="true"],
+    .local-dimensions-hubv2-legend .local-dimensions-hubv2-iconbtn[aria-pressed="true"] {
+        border: 1px solid;
+    }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-cannotfire:not(.local-dimensions-hubv2-selected),
-.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
-    border: 2px dashed var(--local-dimensions-warning-ink);
-}
+    .local-dimensions-hubv2-lensbtn.local-dimensions-hubv2-lensbtn-on {
+        border-width: 2px;
+    }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-counted:not(.local-dimensions-hubv2-selected) {
-    border-color: var(--local-dimensions-warning-edge);
-}
-
-/* The relations lens: a related competency's edge is the dotted relation edges' colour. */
-.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-related:not(.local-dimensions-hubv2-selected),
-.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-related {
-    border: 2px solid var(--local-dimensions-info-edge);
-}
-
-.local-dimensions-hubv2-elsewhere {
-    flex: none;
-    padding: 0 0.25rem;
-    border: 1px dashed var(--local-dimensions-info-ink);
-    border-radius: var(--local-dimensions-radius-xs);
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
+    .local-dimensions-hubv2-listname[aria-current='true'] {
+        border: 1px solid;
+    }
 }
 
 /* A finding's mark on a card and a row while the checker is open: a triangle and the count. */
@@ -12031,7 +12112,6 @@ body.local-dimensions-hubv2-held {
 
 /* The impact preview: what a change being confirmed touches, a dashed outline and a mark of its own. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-impact {
-    position: relative;
     outline: 2px dashed var(--local-dimensions-danger-ink);
     outline-offset: 3px;
 }
@@ -12065,36 +12145,156 @@ body.local-dimensions-hubv2-held {
     border-radius: var(--local-dimensions-radius-xs);
 }
 
-/* The panel's lens section and the checker. */
-.local-dimensions-hubv2-subtitle {
-    margin: 0.5rem 0 0;
-    font-size: 0.8125rem;
+/*
+ * The legend of a lens (Legend.tsx): on the map the capsule beside its toolbar, or over it; with the tree alone the last part of
+ * the tree's column, over its keys. Its title and its list's button stand at its two sides, and what it says wraps between them:
+ * wrapped with it, each would take a line of its own from the map. Nothing of it is cut.
+ */
+.local-dimensions-hubv2-legend {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.5rem;
+    padding: 0.1875rem 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    color: var(--local-dimensions-ink);
+    font-size: 0.75rem;
+    pointer-events: auto;
+}
+
+.local-dimensions-hubv2-legend.local-dimensions-hubv2-legend-tree {
+    flex: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-legend-title,
+.local-dimensions-hubv2-legend-fold {
+    flex: none;
     font-weight: 600;
+}
+
+.local-dimensions-hubv2-legend-body {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+}
+
+/* The title of a folded legend, which opens it. */
+.local-dimensions-hubv2-legend-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    margin-inline-start: -0.375rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
     color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-hubv2-legend {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.875rem;
+/* Its two buttons stay on one line, open or folded, and what it holds goes under them. */
+.local-dimensions-hubv2-legend.local-dimensions-hubv2-legend-folds {
+    flex-wrap: wrap;
 }
 
-.local-dimensions-hubv2-legend li {
+.local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-body {
+    flex-basis: 100%;
+    order: 1;
+    margin-bottom: 0.25rem;
+}
+
+.local-dimensions-hubv2-legend-fold:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-legend-fold:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-legend-entries {
     display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-legend-entries li {
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem;
 }
 
-.local-dimensions-hubv2-legend-label {
-    flex: 1 1 auto;
+/* "1 to 2" keeps its order on a page written right to left. */
+.local-dimensions-hubv2-legend-entries li > span {
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-legend-entries .fa {
+    color: var(--local-dimensions-ink-muted);
 }
 
 .local-dimensions-hubv2-legend-count {
-    font-size: 0.75rem;
     font-weight: 600;
-    color: var(--local-dimensions-ink-muted);
     font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-legend-notice {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-failed {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    color: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-hubv2-legend .btn-link,
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-list {
+    font-size: 0.75rem;
+}
+
+/* At the capsule's end, which it reaches as the toolbar's buttons reach theirs. */
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-list {
+    flex: none;
+    gap: 0.375rem;
+    margin-inline: auto -0.5rem;
+    font-weight: 600;
+}
+
+/* A look of the map: the line that has it, the card's ground and edge, or both. */
+.local-dimensions-hubv2-sign {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.local-dimensions-hubv2-signline {
+    width: 0.75rem;
+    border-top: 2px solid var(--local-dimensions-info-ink);
+}
+
+.local-dimensions-hubv2-signline-dashed {
+    width: 1.25rem;
+    border-top-style: dashed;
 }
 
 .local-dimensions-hubv2-count {
@@ -12105,35 +12305,121 @@ body.local-dimensions-hubv2-held {
     display: inline-block;
     flex: none;
     box-sizing: border-box;
-    width: 1rem;
-    height: 1rem;
-    border: 1px solid var(--local-dimensions-line);
+    width: 0.75rem;
+    height: 0.75rem;
+    border-width: var(--local-dimensions-hubv2-card-edge, 1px);
+    border-style: var(--local-dimensions-hubv2-card-edge-style, solid);
+    border-color: var(--local-dimensions-hubv2-card-edge-colour, var(--local-dimensions-line));
     border-radius: var(--local-dimensions-radius-xs);
     background-color: var(--local-dimensions-surface);
 }
 
-.local-dimensions-hubv2-lenslist {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
+/* A dashed one is thinner than its card's: at this size the card's own dashes leave a broken ring. */
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-unused,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
+    border-width: 1px;
 }
 
-.local-dimensions-hubv2-lens-notice {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--local-dimensions-info-edge);
-    border-radius: var(--local-dimensions-radius-md);
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
+/*
+ * A lens's list in the panel (LensList.tsx), and the way back to it over what it led to (Panel.tsx). A row is a button as wide as
+ * the list; a pair's row holds two, one for each end.
+ */
+.local-dimensions-hubv2-lenslist {
+    margin-inline: -0.5rem;
     font-size: 0.875rem;
 }
 
-.local-dimensions-hubv2-ruleblock {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-    padding-top: 0.5rem;
+.local-dimensions-hubv2-lenslist li + li {
     border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-listname {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    text-align: start;
+}
+
+.local-dimensions-hubv2-listname:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+/* The name the list was left by: the panel has just described it. */
+.local-dimensions-hubv2-listname[aria-current='true'] {
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-ink-strong);
+}
+
+.local-dimensions-hubv2-listname:focus-visible,
+.local-dimensions-hubv2-back .btn:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 0;
+}
+
+.local-dimensions-hubv2-listname-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-listname-text {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-listname-sub {
+    display: block;
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-listname:not([aria-current]) .local-dimensions-hubv2-listname-sub {
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-listname .fa-chevron-right {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-listpair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* The second end keeps the sign before it on a line of its own. */
+.local-dimensions-hubv2-listend {
+    display: flex;
+    flex: 1 1 9rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-listend:first-child {
+    flex-basis: 8rem;
+}
+
+.local-dimensions-hubv2-back {
+    padding: 0.5rem 1.25rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-back .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 0;
 }
 
 .local-dimensions-hubv2-status--warning {
@@ -12274,9 +12560,29 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-picked {
-    border-color: var(--local-dimensions-brand-edge);
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-brand-edge);
+
     background-color: var(--local-dimensions-brand-tint);
     color: var(--local-dimensions-ink);
+}
+
+/* After every other state, since a lens or a pick keeps its ground on the current card and this one the edge, which is as wide
+   on the screen at any zoom. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-selected {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-style: solid;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-brand-ink);
+
+    box-shadow: var(--local-dimensions-elevation-md);
+}
+
+/* The darkest step is as dark as that edge: a light line parts the two. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-selected.local-dimensions-hubv2-lens-high::before {
+    box-shadow: inset 0 0 0 calc(1px / var(--local-dimensions-hubv2-zoom)) var(--local-dimensions-surface);
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-moving {
+    --local-dimensions-hubv2-card-edge-style: dashed;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -12302,7 +12608,7 @@ body.local-dimensions-hubv2-held {
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
-    box-shadow: 0 3px 10px var(--local-dimensions-shadow);
+    box-shadow: var(--local-dimensions-elevation-md);
 }
 
 .local-dimensions-hubv2-dockcount {
