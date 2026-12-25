@@ -190,6 +190,11 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         );
         $mform->setType('parentid', PARAM_INT);
         $mform->addElement('html', $this->render_parent_rule_notice());
+        // What the notice above was drawn from, for parent_change() to tell a choice of the person's from what changed since.
+        $mform->addElement('hidden', 'drawnparentid');
+        $mform->setType('drawnparentid', PARAM_INT);
+        $mform->addElement('hidden', 'drawnrules');
+        $mform->setType('drawnrules', PARAM_SEQUENCE);
 
         $mform->addElement('text', 'shortname', get_string('shortname'), ['maxlength' => 100]);
         $mform->setType('shortname', PARAM_TEXT);
@@ -302,6 +307,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
 
     /**
      * Load existing values (and custom field data) when editing.
+     *
+     * @throws \moodle_exception When a new competency is asked for under a parent the form does not offer.
      */
     public function set_data_for_dynamic_submission(): void {
         $id = $this->get_competencyid();
@@ -310,6 +317,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             'id' => $id,
             'competencyframeworkid' => $this->get_frameworkid(),
             'parentid' => $this->optional_param('parentid', 0, PARAM_INT),
+            'drawnrules' => implode(',', array_keys($this->ruledparents)),
         ];
 
         if ($id > 0 && ($competency = competency::get_record(['id' => $id]))) {
@@ -324,6 +332,16 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $data->parentid = (int) $competency->get('parentid');
             competency_handler::create()->instance_form_before_set_data_with_image($data);
         }
+        // A parent deleted since the page was drawn, or of another framework: the select would show the top level instead. In a
+        // form that is sent, validation() says so on the field.
+        $asked = ['id' => $data->parentid, 'frameworkid' => $data->competencyframeworkid];
+        if (
+            !$id && $data->parentid !== 0 && !$this->is_submitted()
+            && !competency::record_exists_select('id = :id AND competencyframeworkid = :frameworkid', $asked)
+        ) {
+            throw new \moodle_exception('competency_add_parent_gone', 'local_dimensions');
+        }
+        $data->drawnparentid = $data->parentid;
 
         $this->set_data($data);
     }
@@ -342,6 +360,58 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
+     * Where the submission moves the competency, and what changed about that since the form was drawn.
+     *
+     * The parent moves only when the person chose another than the one drawn: a form left open over another manager's
+     * move would otherwise undo it, and core resets the rule of both parents each time. A choice made over such a move,
+     * or one that erases a rule set since, is refused once, and the form drawn again with what is true now. So is a parent
+     * chosen that the form no longer offers, whose id is never named: it may be one the person cannot see. The one the form
+     * was drawn with, untouched, is no choice even when it is gone.
+     *
+     * Not atomic: what another manager does between the check and the save is not seen, as in core's own form.
+     *
+     * @param array $data The submitted values.
+     * @return array{parentid: int, error: string} The parent to save with, and the refusal in words, HTML, '' for none.
+     */
+    private function parent_change(array $data): array {
+        $chosen = (int) ($data['parentid'] ?? 0);
+        $frameworkid = $this->get_frameworkid();
+        $competency = $this->get_competencyid() ? competency::get_record(['id' => $this->get_competencyid()]) : false;
+        $stored = $competency ? (int) $competency->get('parentid') : 0;
+        // The select drops a value it no longer offers, as a parent deleted meanwhile: that is no choice of the top level.
+        if (!isset($data['parentid'])) {
+            $untouched = $competency && $this->optional_param('parentid', -1, PARAM_INT) === (int) ($data['drawnparentid'] ?? 0);
+            $error = $untouched ? '' : get_string('competency_parent_gone', 'local_dimensions');
+            return ['parentid' => $stored, 'error' => $error];
+        }
+        if ($competency) {
+            // A caller that posts no drawn parent chose against the stored one.
+            $drawn = (int) ($data['drawnparentid'] ?? $stored);
+            if ($chosen === $drawn || $chosen === $stored) {
+                return ['parentid' => $stored, 'error' => ''];
+            }
+            if ($drawn !== $stored) {
+                $parent = $stored ? competency::get_record(['id' => $stored]) : false;
+                $name = $parent
+                    ? format_string($parent->get('shortname'), true, ['context' => $parent->get_context()])
+                    : get_string('competencyframeworkroot', 'tool_lp');
+                return ['parentid' => $chosen, 'error' => get_string('competency_parent_moved', 'local_dimensions', $name)];
+            }
+        }
+        // The parents whose rule core is about to reset: the new one and, on a move, the old one.
+        $known = array_map('intval', explode(',', (string) ($data['drawnrules'] ?? '')));
+        foreach (array_filter([$chosen, $stored]) as $id) {
+            $parent = isset($data['drawnrules']) && !in_array($id, $known, true)
+                ? competency::get_record(['id' => $id, 'competencyframeworkid' => $frameworkid]) : false;
+            if ($parent && $parent->get('ruletype')) {
+                $name = format_string($parent->get('shortname'), true, ['context' => $parent->get_context()]);
+                return ['parentid' => $chosen, 'error' => get_string('competency_parent_ruled', 'local_dimensions', $name)];
+            }
+        }
+        return ['parentid' => $chosen, 'error' => ''];
+    }
+
+    /**
      * Create or update the competency and persist its custom fields.
      *
      * @return array{competencyid: int}
@@ -349,7 +419,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     public function process_dynamic_submission() {
         $data = $this->get_data();
         $id = (int) ($data->id ?? 0);
-        $submittedparent = (int) ($data->parentid ?? 0);
+        $submittedparent = $this->parent_change((array) $data)['parentid'];
 
         // Core's update_competency() ignores parentid, so a new parent for an edited competency
         // goes through set_parent_competency() below, only when it differs from the stored one.
@@ -389,7 +459,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Validate id number uniqueness within the framework, the custom fields and the custom SCSS.
+     * Validate id number uniqueness within the framework, the parent against what the form showed, the custom fields and
+     * the custom SCSS.
      *
      * @param array $data
      * @param array $files
@@ -404,6 +475,22 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         ]);
         if ($existing && (int) $existing->get('id') !== (int) ($data['id'] ?? 0)) {
             $errors['idnumber'] = get_string('idnumbertaken');
+        }
+
+        $change = $this->parent_change($data);
+        if ($change['error'] !== '') {
+            $errors['parentid'] = $change['error'];
+        }
+        if ($change['error'] !== '' || !isset($data['parentid'])) {
+            // The form drawn again, for this or for another field, shows the parent and the rules as they are now: saved as it
+            // is, it is what the person chose.
+            $stored = competency::get_record(['id' => $this->get_competencyid()]);
+            $this->_form->setConstants([
+                // One that is gone cannot be shown: the select shows where the competency is.
+                'parentid' => $change['parentid'],
+                'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
+                'drawnrules' => implode(',', array_keys($this->ruledparents)),
+            ]);
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.
