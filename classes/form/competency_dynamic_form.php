@@ -291,6 +291,10 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     public function render() {
         global $PAGE;
 
+        if ($this->is_submitted()) {
+            $this->redraw_parent();
+        }
+
         $PAGE->requires->js_call_amd('tool_lp/scaleconfig', 'init', [
             '#id_scaleid_central',
             '#tool_lp_scaleconfiguration_central',
@@ -312,6 +316,23 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         ]);
 
         return parent::render();
+    }
+
+    /**
+     * Show the parent, and what the notice beside it is drawn from, as they are now.
+     *
+     * For a form drawn again after a refusal, the parent's or another field's: saved as it then is, it is what the person
+     * chose.
+     */
+    private function redraw_parent(): void {
+        $change = $this->parent_change($this->_form->exportValues());
+        $stored = competency::get_record(['id' => $this->get_competencyid()]);
+        $this->_form->setConstants([
+            // One that is gone cannot be shown: the select shows where the competency is.
+            'parentid' => $change['parentid'],
+            'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
+            'drawnrules' => implode(',', array_keys($this->ruledparents)),
+        ]);
     }
 
     /**
@@ -486,20 +507,9 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $errors['idnumber'] = get_string('idnumbertaken');
         }
 
-        $change = $this->parent_change($data);
-        if ($change['error'] !== '') {
-            $errors['parentid'] = $change['error'];
-        }
-        if ($change['error'] !== '' || !isset($data['parentid'])) {
-            // The form drawn again, for this or for another field, shows the parent and the rules as they are now: saved as it
-            // is, it is what the person chose.
-            $stored = competency::get_record(['id' => $this->get_competencyid()]);
-            $this->_form->setConstants([
-                // One that is gone cannot be shown: the select shows where the competency is.
-                'parentid' => $change['parentid'],
-                'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
-                'drawnrules' => implode(',', array_keys($this->ruledparents)),
-            ]);
+        $moved = $this->parent_change($data)['error'];
+        if ($moved !== '') {
+            $errors['parentid'] = $moved;
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

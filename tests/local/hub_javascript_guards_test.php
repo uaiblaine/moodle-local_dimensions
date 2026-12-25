@@ -867,20 +867,23 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The tab drawn again has no row selected: the one it had is off the page, and "Add competency" would ask for a
-     * parent that is deleted or of another structure.
+     * The tab drawn again forgets the row it had, which is off the page: "Add competency" would ask for a parent that is
+     * deleted or of another structure. It keeps one that is on the page, selected by a move before init() runs.
      *
-     * Change that must make it fail: keep the row over a reload of the tab.
+     * Changes that must make it fail: keep the row over a reload of the tab; forget it whatever row it is.
      *
      * @return void
      */
-    public function test_the_tab_drawn_again_has_no_row_selected(): void {
+    public function test_the_tab_drawn_again_forgets_a_row_that_is_gone(): void {
         $source = $this->source('structure');
         $init = $this->body($source, 'init');
         $this->assert_in_order($init, [
             'const region = document.querySelector(SELECTORS.region);',
             'activeRegion = region;',
+            'if (activeRow && !region.contains(activeRow)) {',
             'activeRow = null;',
+            'if (!activeRow && region.closest(',
+            'ActionFooter.hide();',
             "region.addEventListener('click'",
             'const parentid = activeRow ? activeRow.dataset.id : 0;',
         ]);
