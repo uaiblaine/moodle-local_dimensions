@@ -30,7 +30,8 @@ Feature: Add and delete competencies in the Competency hub
     And I click on "Save changes" "button" in the ".modal.show" "css_element"
     Then I should see "This ID number is already taken" in the ".modal.show" "css_element"
     And "[data-region='contrast-panel']" "css_element" should exist in the ".modal.show" "css_element"
-    When I set the field "ID number" to "BC3"
+    When I set the following fields in the ".modal.show" "css_element" to these values:
+      | ID number | BC3 |
     And I click on "Save changes" "button" in the ".modal.show" "css_element"
     Then I should see "Added Behat" in the "[data-region='tree-pane']" "css_element"
     And I should see "Staying Behat" in the "[data-region='tree-pane']" "css_element"
