@@ -424,6 +424,30 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Click the dimmed page around the dialogue in front, which core closes on that click.
+     *
+     * The click lands on the dialogue's container, as a person's does: Mink clicks the middle of an element, which here is
+     * the dialogue itself.
+     *
+     * @When I click outside the open Dimensions dialogue
+     * @return void
+     */
+    public function i_click_outside_the_open_dimensions_dialogue(): void {
+        $clicked = $this->getSession()->evaluateScript(
+            'return (function() {'
+                . ' var open = document.querySelectorAll(".local-dimensions-modal.show");'
+                . ' if (open.length === 0) { return false; }'
+                . ' open[open.length - 1].click();'
+                . ' return true;'
+                . '})();'
+        );
+        if (!$clicked) {
+            throw new ExpectationException('No dialogue of the plugin is open.', $this->getSession());
+        }
+        $this->wait_for_pending_js();
+    }
+
+    /**
      * Moves a competency under a parent in the same framework.
      *
      * Core's generator takes a parent only as an id, which a feature cannot know. Updating the

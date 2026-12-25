@@ -144,7 +144,7 @@ class apply_import_templates extends external_api {
         }
         $parsed = template_csv_serializer::parse($text, $params['encoding'], $params['delimiter']);
         if ($parsed['error'] !== '') {
-            throw new \moodle_exception('errorwithcsv', 'error', '', $parsed['error']);
+            throw new \moodle_exception('central_plans_import_unreadable', 'local_dimensions', '', $parsed['error']);
         }
 
         $importer = new template_csv_importer($parsed, $context, (bool) $params['updateexisting']);

@@ -187,6 +187,35 @@ final class preview_import_templates_test extends \advanced_testcase {
     }
 
     /**
+     * A file that is no template file is told in words, by the preview and by the step that writes.
+     *
+     * @return void
+     */
+    public function test_an_unreadable_file_is_told_in_words(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->prepare_site();
+        $contextid = (int) \context_system::instance()->id;
+        $calls = [
+            'preview' => fn(int $draftitemid) => preview_import_templates::execute($draftitemid, $contextid),
+            'apply' => fn(int $draftitemid) => apply_import_templates::execute($draftitemid, $contextid),
+        ];
+        foreach ($calls as $label => $call) {
+            try {
+                $call($this->upload("one,two\n1,2\n"));
+                $this->fail("The {$label} read a file that is no template file.");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_plans_import_unreadable', $e->errorcode, $label);
+                $this->assertStringContainsString(
+                    get_string('central_plans_import_unknownformat', 'local_dimensions'),
+                    $e->getMessage(),
+                    $label
+                );
+            }
+        }
+    }
+
+    /**
      * Seed the plugin fields, one structure and one competency.
      *
      * @return void
