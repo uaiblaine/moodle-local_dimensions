@@ -59,10 +59,18 @@ class chip_filters {
      * @return array<string, string> Map of shortname => stringified value (empty when missing).
      */
     public static function get_competency_values(int $competencyid, array $shortnames): array {
-        if (empty($shortnames)) {
-            return [];
-        }
-        return self::read_values('competency', $competencyid, $shortnames);
+        return self::get_competencies_values([$competencyid], $shortnames)[$competencyid] ?? [];
+    }
+
+    /**
+     * Read selected custom-field values for several competencies, in one statement.
+     *
+     * @param int[] $competencyids
+     * @param string[] $shortnames
+     * @return array Map of competency id => map of shortname => stringified value (empty when missing).
+     */
+    public static function get_competencies_values(array $competencyids, array $shortnames): array {
+        return self::read_values('competency', $competencyids, $shortnames);
     }
 
     /**
@@ -199,45 +207,42 @@ class chip_filters {
      * Read selected custom-field values for any local_dimensions area (lp/competency).
      *
      * @param string $area "lp" or "competency"
-     * @param int $instanceid
+     * @param int[] $instanceids
      * @param string[] $shortnames
-     * @return array<string, string>
+     * @return array Map of instance id => map of shortname => value; every id and shortname asked is there.
      */
-    protected static function read_values(string $area, int $instanceid, array $shortnames): array {
+    protected static function read_values(string $area, array $instanceids, array $shortnames): array {
         global $DB;
 
-        if (empty($shortnames)) {
+        if (empty($shortnames) || empty($instanceids)) {
             return [];
         }
 
-        [$insql, $inparams] = $DB->get_in_or_equal($shortnames, SQL_PARAMS_NAMED, 'sn');
+        [$snsql, $snparams] = $DB->get_in_or_equal($shortnames, SQL_PARAMS_NAMED, 'sn');
+        [$idsql, $idparams] = $DB->get_in_or_equal($instanceids, SQL_PARAMS_NAMED, 'inst');
 
         // Direct query on core's customfield tables: one round trip for all configured
-        // shortnames of one instance. Revisit it if core changes that schema again (5.1 added
+        // shortnames of all the instances. Revisit it if core changes that schema again (5.1 added
         // component, area and itemid to customfield_data). configdata carries a select's
         // options, so display_value() can map the stored index to its label.
-        $sql = "SELECT f.shortname, f.type, f.configdata, d.value
+        $sql = "SELECT d.id, d.instanceid, f.shortname, f.type, f.configdata, d.value
                   FROM {customfield_field} f
                   JOIN {customfield_category} c ON c.id = f.categoryid
-             LEFT JOIN {customfield_data} d ON d.fieldid = f.id AND d.instanceid = :instanceid
+                  JOIN {customfield_data} d ON d.fieldid = f.id
                  WHERE c.component = :component
                    AND c.area = :area
-                   AND f.shortname $insql";
+                   AND f.shortname $snsql
+                   AND d.instanceid $idsql";
 
-        $params = $inparams + [
+        $params = $snparams + $idparams + [
             'component' => 'local_dimensions',
             'area' => $area,
-            'instanceid' => $instanceid,
         ];
 
-        $rows = $DB->get_records_sql($sql, $params);
-        $values = [];
-        foreach ($shortnames as $sn) {
-            $values[$sn] = '';
-        }
-        foreach ($rows as $row) {
+        $values = array_fill_keys($instanceids, array_fill_keys($shortnames, ''));
+        foreach ($DB->get_records_sql($sql, $params) as $row) {
             $config = json_decode((string) $row->configdata, true);
-            $values[$row->shortname] = self::format_value(
+            $values[(int) $row->instanceid][$row->shortname] = self::format_value(
                 self::display_value($row->type, is_array($config) ? $config : [], $row->value)
             );
         }
@@ -258,7 +263,7 @@ class chip_filters {
         if ($value === '') {
             return '';
         }
-        return format_string($value, true, ['context' => \core\context\system::instance(), 'escape' => false]);
+        return local\plaintext::format($value, \core\context\system::instance());
     }
 
     /**
@@ -347,11 +352,7 @@ class chip_filters {
         foreach ($rows as $row) {
             if (!empty($row->name)) {
                 // Plain: chip_filters.mustache prints the label through a double stash.
-                $labels[$row->shortname] = format_string(
-                    $row->name,
-                    true,
-                    ['context' => \core\context\system::instance(), 'escape' => false]
-                );
+                $labels[$row->shortname] = local\plaintext::format($row->name, \core\context\system::instance());
             }
         }
         return $labels;

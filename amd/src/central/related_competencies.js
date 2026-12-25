@@ -29,9 +29,9 @@ import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -145,12 +145,13 @@ const restoreFocus = (state, preferred) => {
 
 /**
  * Remove a relation after a confirm.
+ * One press at a time.
  *
  * @param {Object} state Modal state.
  * @param {HTMLElement} rowEl The relation row.
  * @return {Promise<void>}
  */
-const removeRelated = async(state, rowEl) => {
+const removeRelated = oneAtATime(async(state, rowEl) => {
     const relatedid = Number(rowEl.dataset.relatedid);
     // The row holds the plain name and the confirm body is HTML: escaped here, once.
     const name = escapeHtml(rowEl.querySelector('.fw-medium').textContent);
@@ -158,9 +159,7 @@ const removeRelated = async(state, rowEl) => {
         getString('central_related_remove', 'local_dimensions'),
         getString('central_related_remove_confirm', 'local_dimensions', name),
     ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
+    if (!await askDelete(title, body)) {
         return;
     }
     await Ajax.call([{
@@ -176,7 +175,7 @@ const removeRelated = async(state, rowEl) => {
     // The confirm dialog restored focus to the now-detached row button.
     restoreFocus(state, state.relationsEl.querySelector('[data-action="remove-related"]'));
     addToast(state.removedlabel);
-};
+});
 
 /**
  * Add every checked competency as a relation, then refresh the rows and the tree.

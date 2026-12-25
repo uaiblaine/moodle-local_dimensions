@@ -91,7 +91,7 @@ final class set_enrol_instance_status_scope_test extends \advanced_testcase {
      * A template whose competency is linked to one course, with the template's cohort, as the
      * administrator.
      *
-     * @return array Keys: templateid, courseid, cohortid, course.
+     * @return array Keys: templateid, competencyid, courseid, cohortid, course.
      */
     private function linked_course(): array {
         $this->setAdminUser();
@@ -106,6 +106,7 @@ final class set_enrol_instance_status_scope_test extends \advanced_testcase {
         competencyapi::create_template_cohort($template->get('id'), $cohort->id);
         return [
             'templateid' => (int) $template->get('id'),
+            'competencyid' => (int) $competency->get('id'),
             'courseid' => (int) $course->id,
             'cohortid' => (int) $cohort->id,
             'course' => $course,
@@ -212,5 +213,87 @@ final class set_enrol_instance_status_scope_test extends \advanced_testcase {
         $DB->set_field('enrol', 'password', 'Secret-123', ['id' => $instanceid]);
         $this->assertTrue($this->toggle($f, process_enrol_method::METHOD_SELF, true)['active']);
         $this->assertSame(ENROL_INSTANCE_ENABLED, $this->instance_status($f, process_enrol_method::METHOD_SELF));
+    }
+
+    /**
+     * A manager whose enrolment in the course lapsed is refused by the pane's four services; active, they are served.
+     *
+     * The manager reads and manages templates at the site and teaches in the linked course, where guest access
+     * without a password is on as well.
+     *
+     * @dataProvider lapsed_enrolments
+     * @param array $lapsed The fields of the enrolment that closes it.
+     * @return void
+     */
+    public function test_a_lapsed_teacher_is_refused_by_every_service_of_the_pane(array $lapsed): void {
+        global $DB;
+        $this->resetAfterTest();
+        $f = $this->linked_course();
+        $dg = $this->getDataGenerator();
+        $studentroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        enrol_get_plugin('cohort')->add_instance($f['course'], ['customint1' => $f['cohortid'], 'roleid' => $studentroleid]);
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $f['courseid'], 'enrol' => 'guest']);
+        $manager = $dg->create_user();
+        $roleid = $dg->create_role();
+        foreach (['moodle/competency:templatemanage', 'moodle/competency:templateview'] as $cap) {
+            assign_capability($cap, CAP_ALLOW, $roleid, \context_system::instance()->id);
+        }
+        role_assign($roleid, (int) $manager->id, \context_system::instance()->id);
+        $dg->enrol_user((int) $manager->id, $f['courseid'], 'editingteacher');
+        $set = function (array $fields) use ($DB, $manager): void {
+            foreach ($fields as $field => $value) {
+                $DB->set_field('user_enrolments', $field, $value, ['userid' => $manager->id]);
+            }
+            // The session caches the enrolments it has seen.
+            $this->setUser($manager);
+        };
+        $served = function () use ($f, $studentroleid): array {
+            $courses = list_enrol_courses::execute($f['templateid'], $f['competencyid'], $f['cohortid']);
+            $poll = get_enrol_queue_status::execute($f['templateid'], $f['cohortid'], 'cohort', [$f['courseid']]);
+            $queue = queue_enrol_action::execute(
+                $f['templateid'],
+                $f['cohortid'],
+                'cohort',
+                $studentroleid,
+                process_enrol_method::ACTION_REMOVE,
+                [$f['courseid']]
+            );
+            return [
+                list_enrol_competencies::execute($f['templateid'])['totalcourses'],
+                $courses['total'],
+                count($poll['items']),
+                $queue['queued'],
+            ];
+        };
+
+        $set($lapsed);
+        $context = \context_course::instance($f['courseid']);
+        $this->assertTrue(has_all_capabilities(process_enrol_method::REQUIRED_CAPS, $context));
+        $this->assertTrue(can_access_course($f['course'], null, '', true), 'The guest door is open to them.');
+        $this->assertSame([0, 0, 0, 0], $served());
+        try {
+            $this->toggle($f, process_enrol_method::METHOD_COHORT, false);
+            $this->fail('A lapsed teacher changed the status.');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+        $this->assertSame(ENROL_INSTANCE_ENABLED, $this->instance_status($f, process_enrol_method::METHOD_COHORT));
+
+        $set(['status' => ENROL_USER_ACTIVE, 'timeend' => 0]);
+        $this->assertSame([1, 1, 1, 1], $served());
+        $this->toggle($f, process_enrol_method::METHOD_COHORT, false);
+        $this->assertSame(ENROL_INSTANCE_DISABLED, $this->instance_status($f, process_enrol_method::METHOD_COHORT));
+    }
+
+    /**
+     * The ways an enrolment closes while its role stays.
+     *
+     * @return array
+     */
+    public static function lapsed_enrolments(): array {
+        return [
+            'suspended' => [['status' => ENROL_USER_SUSPENDED]],
+            'expired' => [['timeend' => time() - DAYSECS]],
+        ];
     }
 }

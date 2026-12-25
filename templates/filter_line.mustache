@@ -50,13 +50,15 @@
     * scopelabel (string) - Accessible name of the scope group
     * scopehidden (bool) - Whether the scope waits for its counts (the tracker's do)
     * scope (array) - Cells: value, label, count, hascount, checked, absent
-    * searchlabel, searchplaceholder (string) - The field's name and placeholder
+    * searchlabel, searchplaceholder (string) - The field's name and placeholder; the module swaps the placeholder for
+      the short one in data-placeholder-short at the two-line step, whose field cannot hold it
     * itemslabel (string) - Heading of the matching items in the suggestions
     * hasstar (bool), star (object) - pressed, count, hidden
     * haschipfilters (bool), chipfilters (object) - The chip panel's context
     * showcount (int) - How many items the list shows at first paint, on the panel's "Show N"
     * hasorganise (bool), sortoptions (array) - value, label, checked
-    * hasviews (bool), views (array) - value, label, icon, current
+    * hasviews (bool), views (array) - value, label, icon, current, hidden (drawn hidden until a page module arms
+      the view it stands for, the plan overview's Journey)
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -97,8 +99,9 @@
         ],
         "hasviews": true,
         "views": [
-            {"value": "list", "label": "List", "icon": "fa-list", "current": true},
-            {"value": "grid", "label": "Cards", "icon": "fa-th-large", "current": false}
+            {"value": "list", "label": "List", "icon": "fa-list", "current": true, "hidden": false},
+            {"value": "grid", "label": "Cards", "icon": "fa-th-large", "current": false, "hidden": false},
+            {"value": "journey", "label": "Journey", "icon": "fa-history", "current": false, "hidden": true}
         ]
     }
 }}
@@ -114,7 +117,7 @@
         <div class="local-dimensions-line-search" data-region="local-dimensions-line-search">
             <label class="local-dimensions-line-sronly" for="{{id}}-search">{{searchlabel}}</label>
             <i class="fa fa-search local-dimensions-line-searchicon" aria-hidden="true"></i>
-            <input type="search" id="{{id}}-search" class="local-dimensions-search-input" placeholder="{{searchplaceholder}}" autocomplete="off">
+            <input type="search" id="{{id}}-search" class="local-dimensions-search-input" placeholder="{{searchplaceholder}}" data-placeholder-short="{{#str}}line_search_short, local_dimensions{{/str}}" autocomplete="off">
             <button type="button" class="local-dimensions-line-eraser local-dimensions-tip" data-action="local-dimensions-search-clear" aria-label="{{#str}}line_clear_text, local_dimensions{{/str}}" data-dim-tip="{{#str}}line_clear_text, local_dimensions{{/str}}" hidden><i class="fa fa-eraser" aria-hidden="true"></i></button>
         </div>
         <button type="button" class="local-dimensions-line-iconbtn local-dimensions-line-searchopen local-dimensions-line-slides" data-action="local-dimensions-search-open" aria-controls="{{id}}-search" aria-expanded="false" aria-label="{{searchlabel}}" title="{{searchlabel}}"><i class="fa fa-search" aria-hidden="true"></i></button>
@@ -150,7 +153,7 @@
                 <div class="local-dimensions-line-showas" role="group" aria-labelledby="{{id}}-showas" data-region="local-dimensions-line-showas">
                     <span class="local-dimensions-sort-heading" id="{{id}}-showas">{{#str}}line_show_as, local_dimensions{{/str}}</span>
                     {{#views}}
-                    <button type="button" class="local-dimensions-line-showasbtn" data-view="{{value}}" aria-pressed="{{#current}}true{{/current}}{{^current}}false{{/current}}"><i class="fa {{icon}}" aria-hidden="true"></i> {{label}}</button>
+                    <button type="button" class="local-dimensions-line-showasbtn" data-view="{{value}}" aria-pressed="{{#current}}true{{/current}}{{^current}}false{{/current}}"{{#hidden}} hidden{{/hidden}}><i class="fa {{icon}}" aria-hidden="true"></i> {{label}}</button>
                     {{/views}}
                 </div>
                 {{/hasviews}}
@@ -160,7 +163,7 @@
         {{#hasviews}}
         <div class="local-dimensions-view-toggle local-dimensions-line-view local-dimensions-line-slides" role="group" aria-label="{{#str}}line_view, local_dimensions{{/str}}" data-region="local-dimensions-line-view">
             {{#views}}
-            <button type="button" data-view="{{value}}" aria-pressed="{{#current}}true{{/current}}{{^current}}false{{/current}}" aria-label="{{label}}" title="{{label}}"><i class="fa {{icon}}" aria-hidden="true"></i></button>
+            <button type="button" data-view="{{value}}" aria-pressed="{{#current}}true{{/current}}{{^current}}false{{/current}}" aria-label="{{label}}" title="{{label}}"{{#hidden}} hidden{{/hidden}}><i class="fa {{icon}}" aria-hidden="true"></i></button>
             {{/views}}
         </div>
         {{/hasviews}}

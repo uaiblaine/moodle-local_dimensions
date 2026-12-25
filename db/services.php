@@ -72,6 +72,14 @@ $functions = [
         'ajax' => true,
         'readonlysession' => true,
     ],
+    'local_dimensions_get_plan_journey' => [
+        'classname' => 'local_dimensions\external\get_plan_journey',
+        'methodname' => 'execute',
+        'description' => 'One page of a plan\'s evidence over time, newest first, for the plan overview\'s Journey view.',
+        'type' => 'read',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
     'local_dimensions_get_competency_rule_data' => [
         'classname' => 'local_dimensions\external\get_competency_rule_data',
         'methodname' => 'execute',
@@ -100,6 +108,39 @@ $functions = [
         'description' => 'List the courses, activities and learning plan templates using a competency.',
         'type' => 'read',
         'capabilities' => 'moodle/competency:competencyview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+
+    // Competency hub — how many plans a template's deletion reaches, asked when Delete is pressed.
+    'local_dimensions_template_delete_check' => [
+        'classname' => 'local_dimensions\external\template_delete_check',
+        'methodname' => 'execute',
+        'description' => 'Count the learning plans the deletion of a template reaches, asked when Delete is pressed.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:templatemanage',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+
+    // Competency hub — whether core would delete a structure, asked when Delete is pressed.
+    'local_dimensions_framework_delete_check' => [
+        'classname' => 'local_dimensions\external\framework_delete_check',
+        'methodname' => 'execute',
+        'description' => 'Tell whether core would delete a competency structure, asked when Delete is pressed.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:competencymanage',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+
+    // Competency hub Structure tab — what deleting a competency would destroy, and whether core would refuse it.
+    'local_dimensions_competency_delete_check' => [
+        'classname' => 'local_dimensions\external\competency_delete_check',
+        'methodname' => 'execute',
+        'description' => 'Tell what deleting a competency and its descendants involves and whether core would refuse it.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:competencymanage',
         'ajax' => true,
         'readonlysession' => true,
     ],

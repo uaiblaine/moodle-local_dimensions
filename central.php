@@ -46,6 +46,10 @@ use local_dimensions\output\dynamictabs\structure;
  * preference.
  */
 $pagecontextid = optional_param('pagecontextid', 0, PARAM_INT);
+if ($pagecontextid) {
+    // Before the lookup, so a visitor who is not logged in gets one answer for every context id.
+    require_login(null, false);
+}
 $entrycontext = $pagecontextid > 0 ? context::instance_by_id($pagecontextid) : null;
 if ($entrycontext !== null && !in_array($entrycontext->contextlevel, [CONTEXT_SYSTEM, CONTEXT_COURSECAT], true)) {
     throw new moodle_exception('invalidcontext');
@@ -53,7 +57,6 @@ if ($entrycontext !== null && !in_array($entrycontext->contextlevel, [CONTEXT_SY
 $locked = $entrycontext !== null && $entrycontext->contextlevel === CONTEXT_COURSECAT;
 
 if ($locked) {
-    require_login(null, false);
     api::require_enabled();
     if (!helper::can_read_competency_context($entrycontext)) {
         throw new required_capability_exception($entrycontext, 'moodle/competency:competencyview', 'nopermissions', '');
@@ -167,6 +170,7 @@ $contextbar = new contextbar($contexttype, $categoryid, (bool) $nav['showhiddenc
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
 // The page-level sticky footer is shared by every tab; init its coordinator once.
 $PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');
+$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');
 
 $tablabels = [
     'frameworks' => get_string('central_frameworks_tab', 'local_dimensions'),

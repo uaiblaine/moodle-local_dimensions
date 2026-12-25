@@ -24,6 +24,7 @@
 
 namespace local_dimensions\local;
 
+use local_dimensions\helper;
 use local_dimensions\task\process_enrol_method;
 
 /**
@@ -141,25 +142,51 @@ class enrol_methods {
      * @return array Map of courseid => true (test membership with isset).
      */
     public static function allowed_map(array $courseids): array {
+        global $DB, $USER;
+
         $allowed = [];
-        foreach (array_unique($courseids) as $courseid) {
-            $courseid = (int) $courseid;
-            $context = \context_course::instance($courseid, IGNORE_MISSING);
-            if (!$context) {
-                continue;
-            }
-            $ok = true;
-            foreach (process_enrol_method::REQUIRED_CAPS as $cap) {
-                if (!has_capability($cap, $context)) {
-                    $ok = false;
-                    break;
-                }
-            }
-            if ($ok) {
-                $allowed[$courseid] = true;
+        foreach ($DB->get_records_list('course', 'id', array_unique($courseids), '', 'id, visible') as $course) {
+            if (self::can_configure($course, (int) $USER->id)) {
+                $allowed[(int) $course->id] = true;
             }
         }
         return $allowed;
+    }
+
+    /**
+     * Whether a user may configure enrolment methods in a course: the capabilities and a way into it.
+     *
+     * The capabilities alone do not answer it, because core keeps a role when the enrolment that gave
+     * it is suspended or ends. {@see self::may_enter()} is the door core's own enrolment pages stand behind.
+     *
+     * @param \stdClass $course Course record with id and visible.
+     * @param int $userid User whose rights decide.
+     * @return bool
+     */
+    public static function can_configure(\stdClass $course, int $userid): bool {
+        $context = \context_course::instance($course->id, IGNORE_MISSING);
+        return $context
+            && has_all_capabilities(process_enrol_method::REQUIRED_CAPS, $context, $userid)
+            && self::may_enter($course, $userid);
+    }
+
+    /**
+     * Whether a user may enter a course as staff: it is visible to them, and they are actively enrolled or
+     * may view it without an enrolment.
+     *
+     * Not can_access_course(): that also admits whoever a guest method without a password lets in.
+     * {@see helper::manageable_course_constraint()} asks the same of a whole list in SQL: keep them in step.
+     *
+     * @param \stdClass $course Course record with id and visible.
+     * @param int $userid User.
+     * @return bool
+     */
+    public static function may_enter(\stdClass $course, int $userid): bool {
+        $context = \context_course::instance($course->id);
+        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context, $userid)) {
+            return false;
+        }
+        return is_viewing($context, $userid) || is_enrolled($context, $userid, '', true);
     }
 
     /**
@@ -200,26 +227,25 @@ class enrol_methods {
     /**
      * Configured state of both methods for a set of courses against one cohort.
      *
-     * The "since", "active" and "roleid" values come from the earliest matching instance
-     * (0/false when none); "active" is true when that instance is enabled.
+     * The "since", "active", "roleid" and "haskey" values come from the earliest matching instance
+     * (0/false when none); "active" is true when that instance is enabled, "haskey" when a self
+     * enrolment asks for an enrolment key. The key itself is never returned.
      *
      * @param array $courseids Course ids.
      * @param int $cohortid Cohort id.
-     * @return array Map of courseid => [method => object {configured (bool), since (int), active (bool), roleid (int)}].
+     * @return array Map of courseid => [method => object {configured (bool), since (int), active (bool), roleid (int),
+     *               haskey (bool)}].
      */
     public static function status_map(array $courseids, int $cohortid): array {
         global $DB;
 
         $statuses = [];
         foreach ($courseids as $courseid) {
-            $statuses[(int) $courseid] = [
-                process_enrol_method::METHOD_COHORT => (object) [
-                    'configured' => false, 'since' => 0, 'active' => false, 'roleid' => 0,
-                ],
-                process_enrol_method::METHOD_SELF => (object) [
-                    'configured' => false, 'since' => 0, 'active' => false, 'roleid' => 0,
-                ],
-            ];
+            foreach ([process_enrol_method::METHOD_COHORT, process_enrol_method::METHOD_SELF] as $method) {
+                $statuses[(int) $courseid][$method] = (object) [
+                    'configured' => false, 'since' => 0, 'active' => false, 'roleid' => 0, 'haskey' => false,
+                ];
+            }
         }
         if (!$statuses) {
             return $statuses;
@@ -234,7 +260,7 @@ class enrol_methods {
             $select,
             $params,
             'id ASC',
-            'id, courseid, enrol, status, roleid, timecreated'
+            'id, courseid, enrol, status, roleid, timecreated, password'
         );
         foreach ($rows as $row) {
             $entry = $statuses[(int) $row->courseid][(string) $row->enrol];
@@ -243,9 +269,43 @@ class enrol_methods {
                 $entry->active = ((int) $row->status === ENROL_INSTANCE_ENABLED);
                 $entry->roleid = (int) $row->roleid;
                 $entry->since = (int) $row->timecreated;
+                $entry->haskey = (string) $row->enrol === process_enrol_method::METHOD_SELF
+                    && (string) $row->password !== '';
             }
             $entry->configured = true;
         }
         return $statuses;
+    }
+
+    /**
+     * The details the pane shows of each course's configured methods, ready for a web service answer.
+     *
+     * @param array $statuses Status map from {@see self::status_map()}.
+     * @return array Map of courseid => [method => array {configuredsince, active, rolename, haskey}], the text
+     *               ones empty and the flags false when the method is not configured. Role names are plain.
+     */
+    public static function status_details(array $statuses): array {
+        $roleids = [];
+        foreach ($statuses as $methods) {
+            foreach ($methods as $state) {
+                if ($state->roleid) {
+                    $roleids[$state->roleid] = true;
+                }
+            }
+        }
+        $rolenames = $roleids ? helper::plain_role_names(array_keys($roleids)) : [];
+        $dateformat = get_string('strftimedaydatetime', 'langconfig');
+        $details = [];
+        foreach ($statuses as $courseid => $methods) {
+            foreach ($methods as $method => $state) {
+                $details[$courseid][$method] = [
+                    'configuredsince' => ($state->configured && $state->since) ? userdate($state->since, $dateformat) : '',
+                    'active' => $state->configured && $state->active,
+                    'rolename' => $state->configured ? ($rolenames[$state->roleid] ?? '') : '',
+                    'haskey' => $state->configured && $state->haskey,
+                ];
+            }
+        }
+        return $details;
     }
 }

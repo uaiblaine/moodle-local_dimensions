@@ -28,7 +28,7 @@
  * Core's competency generator falls back to the system context when none is given, and its Behat
  * generator has no context column for frameworks and only a raw context id for templates, which a
  * feature cannot know. A scenario about the hub's category entry could therefore only create
- * site-wide objects, and would pass while proving nothing about category scoping. These two
+ * site-wide objects, and would pass while proving nothing about category scoping. The first two
  * methods take a course category id (the Behat generator resolves it from the idnumber) and hand
  * the matching context to core's generator.
  *
@@ -57,6 +57,20 @@ class local_dimensions_generator extends component_generator_base {
     public function create_template(array $record): \core_competency\template {
         return $this->datagenerator->get_plugin_generator('core_competency')
             ->create_template($this->with_category_context($record));
+    }
+
+    /**
+     * Create a learner's plan of a template, named after it, active unless the record says otherwise.
+     *
+     * @param array $record templateid and userid, and any other plan field.
+     * @return \core_competency\plan
+     */
+    public function create_template_plan(array $record): \core_competency\plan {
+        $template = new \core_competency\template((int) $record['templateid']);
+        return $this->datagenerator->get_plugin_generator('core_competency')->create_plan($record + [
+            'name' => $template->get('shortname'),
+            'status' => \core_competency\plan::STATUS_ACTIVE,
+        ]);
     }
 
     /**

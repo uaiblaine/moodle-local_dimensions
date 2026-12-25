@@ -134,6 +134,16 @@ class queue_enrol_action extends external_api {
             return isset($linked[$id]);
         }));
 
+        /* Decided before the lock, which is the whole site's: it only keeps one combination from being queued twice,
+           and the task asks all of this again when it runs. */
+        $skipped = [];
+        foreach ($requested as $courseid) {
+            $skipped[$courseid] = !isset($allowed[$courseid]) || (
+                $params['action'] === process_enrol_method::ACTION_APPLY
+                && !enrol_methods::can_apply_to_course($courseid, $params['roleid'], $params['cohortid'], (int) $USER->id)
+            );
+        }
+
         $lockfactory = \core\lock\lock_config::get_lock_factory('local_dimensions');
         $lock = $lockfactory->get_lock('enrolqueue', 10);
         if (!$lock) {
@@ -145,14 +155,7 @@ class queue_enrol_action extends external_api {
             $pending = process_enrol_method::pending_map();
             foreach ($requested as $courseid) {
                 $key = process_enrol_method::key($courseid, $params['method'], $params['cohortid']);
-                $applicable = $params['action'] !== process_enrol_method::ACTION_APPLY
-                    || (isset($allowed[$courseid]) && enrol_methods::can_apply_to_course(
-                        $courseid,
-                        $params['roleid'],
-                        $params['cohortid'],
-                        (int) $USER->id
-                    ));
-                if (!isset($linked[$courseid]) || !isset($allowed[$courseid]) || !$applicable) {
+                if ($skipped[$courseid]) {
                     $results[] = ['courseid' => $courseid, 'status' => 'skipped'];
                 } else if (isset($pending[$key])) {
                     $results[] = ['courseid' => $courseid, 'status' => 'processing'];

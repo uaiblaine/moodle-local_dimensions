@@ -224,8 +224,12 @@ if ($competency) {
         'competencyid' => $competencyid,
     ];
 
-    $PAGE->requires->string_for_js('learn_more', 'local_dimensions');
-    $PAGE->requires->string_for_js('available_at', 'local_dimensions');
+    /* Every string a card asks for comes with the page: core keeps a string it failed to fetch as failed for the life of
+       the page, and Retry could never succeed. */
+    $PAGE->requires->strings_for_js([
+        'aria_completion_percentage', 'available_at', 'continue_to', 'course_completed', 'item_not_completed',
+        'learn_more', 'locked', 'no_completion_tracking', 'view_section',
+    ], 'local_dimensions');
     $PAGE->requires->js_call_amd('local_dimensions/competency_view', 'init', [$uisettings]);
 }
 

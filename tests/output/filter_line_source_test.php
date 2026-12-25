@@ -177,6 +177,32 @@ final class filter_line_source_test extends \basic_testcase {
     }
 
     /**
+     * The two-line step shows the short placeholder, every other step the full one, and the empty field gives it the
+     * eraser's room.
+     *
+     * Changes that must make it fail: the full words at every step, which the narrow field cuts; the short ones kept
+     * once the line is wide again; the eraser's room kept while there is nothing to erase.
+     *
+     * @return void
+     */
+    public function test_the_placeholder_fits_the_field(): void {
+        $this->assertMatchesRegularExpression(
+            '~TRIES\.some\(.*?field\.placeholder = state\.step === TWO_LINES \? field\.dataset\.placeholderShort'
+                . ' : parts\.placeholder;~s',
+            $this->body('fit')
+        );
+        $this->assertStringContainsString('parts.placeholder = field.placeholder;', $this->body('arm'));
+        $this->assertStringContainsString(
+            'data-placeholder-short="{{#str}}line_search_short, local_dimensions{{/str}}"',
+            (string) file_get_contents($this->plugin_root() . '/templates/filter_line.mustache')
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.local-dimensions-line-search \.local-dimensions-search-input:placeholder-shown \{\s*padding-right: 0\.75rem;~',
+            (string) file_get_contents($this->plugin_root() . '/styles.css')
+        );
+    }
+
+    /**
      * The search grows over the line at the third and fourth steps, and closes back to its opener quietly.
      *
      * Changes that must make it fail: the morph at the first two steps; the close giving the focus to
@@ -222,6 +248,63 @@ final class filter_line_source_test extends \basic_testcase {
             $keys
         );
         $this->assertStringContainsString('closeSearch(true);', $this->body('onLineKey'), 'Escape from the close button too.');
+    }
+
+    /**
+     * A press outside the line folds the search as its click arrives: the chip row the fold brings moves the list, and
+     * a list that moves between the press and the release loses the click.
+     *
+     * Changes that must make it fail: the fold run on the press or on the focus leaving; the click not ending the
+     * wait, or a click made by code ending it; a release that waits for ever, or not at all; Tab, the context menu or
+     * a cancelled press left waiting; a waiting fold closing a search opened again; a chip replaced under its press.
+     *
+     * @return void
+     */
+    public function test_a_press_folds_the_search_only_as_its_click_arrives(): void {
+        $this->assertStringContainsString('const CLICK_WAIT = 400;', $this->source());
+        $this->assertMatchesRegularExpression(
+            '~^\s*if \(!press\.on\) \{\s*change\(\);\s*return;\s*\}\s*press\.waiting = change;~',
+            $this->body('afterPress')
+        );
+        $this->assertMatchesRegularExpression(
+            '~clearTimeout\(press\.timer\);\s*press\.on = false;\s*if \(press\.waiting\) \{\s*press\.waiting\(\);\s*\}'
+                . '\s*forget\(\);~',
+            $this->body('endPress')
+        );
+        $this->assertMatchesRegularExpression(
+            '~^\s*closeList\(\);\s*afterPress\(\(\) => closeSearch\(false\)\);\s*$~',
+            $this->body('foldSearch')
+        );
+
+        // Both ways out of the line go through it.
+        $this->assertMatchesRegularExpression(
+            "~line\.addEventListener\('focusout', .*?\n        foldSearch\(\);\n    \}\);~s",
+            $this->body('listenSearch')
+        );
+        $this->assertStringNotContainsString('closeSearch(false)', $this->body('listenSearch'));
+        $this->assertMatchesRegularExpression(
+            '~if \(\(state\.open \|\| state\.searching\) && !line\.contains\(target\)\) \{\s*foldSearch\(\);~',
+            $this->body('listenLayers')
+        );
+
+        // What begins and what ends a press, captured.
+        $listen = $this->body('listenPress');
+        $this->assertMatchesRegularExpression("~'pointerdown', \(\) => \{[^}]*press\.on = true;\s*\}, true\);~", $listen);
+        $this->assertMatchesRegularExpression(
+            "~'pointerup', \(\) => \{[^}]*press\.timer = window\.setTimeout\(endPress, CLICK_WAIT\);\s*\}, true\);~",
+            $listen
+        );
+        $this->assertMatchesRegularExpression(
+            "~'click', \(event\) => \{\s*if \(event\.isTrusted\) \{\s*endPress\(\);\s*\}\s*\}, true\);~",
+            $listen
+        );
+        $this->assertStringContainsString("document.addEventListener('contextmenu', endPress, true);", $listen);
+        $this->assertStringContainsString("document.addEventListener('pointercancel', endPress, true);", $listen);
+        $this->assertMatchesRegularExpression("~if \(event\.key === 'Tab'\) \{\s*endPress\(\);\s*\}\s*\}, true\);~", $listen);
+        $this->assertStringContainsString('listenPress();', $this->body('arm'));
+
+        $this->assertMatchesRegularExpression('~forget\(\);.*if \(morphs\(\)~s', $this->body('openSearch'));
+        $this->assertStringContainsString('chip: before ? before.chip : chipOf(param, words)', $this->body('paintChips'));
     }
 
     /**
@@ -299,13 +382,16 @@ final class filter_line_source_test extends \basic_testcase {
             $choose
         );
         $this->assertMatchesRegularExpression(
-            "~if \(item\.kind === 'item'\) \{\s*closeSearch\(false\);\s*hooks\.openItem\(item\.element\);~",
+            "~if \(item\.kind === 'item'\) \{[^}]*?state\.intent = false;\s*"
+                . "closeSearch\(false\);\s*hooks\.openItem\(item\.element\);~",
             $choose,
             'An item is the page module\'s to open.'
         );
         $code = $this->code();
         $this->assertStringNotContainsString('core/ajax', $code, 'The line makes no request.');
         $this->assertStringNotContainsString('methodname', $code);
+        // The plan's list repaints the line once it is filtered, before the Journey follows; a change of view does too.
+        $this->assertMatchesRegularExpression('~Line\.repaint\(\);\s*Journey\.refilter\(\);~', $this->code('accordion'));
         $drops = ['accordion' => 'dropTerm: applyFilter,', 'competency_view' => 'dropTerm: applyCardFilters,'];
         foreach ($drops as $module => $drop) {
             $source = $this->code($module);
@@ -327,7 +413,7 @@ final class filter_line_source_test extends \basic_testcase {
         foreach (
             [
                 "parts.listbox.setAttribute('role', 'listbox');",
-                "field.setAttribute('role', 'combobox');",
+                "field.setAttribute('role', 'combobox ');",
                 "field.setAttribute('aria-autocomplete', 'list');",
                 "field.setAttribute('aria-controls', parts.listbox.id);",
             ] as $line
@@ -338,6 +424,45 @@ final class filter_line_source_test extends \basic_testcase {
             "field.setAttribute('aria-activedescendant', options[state.active].id);",
             $this->body('activate')
         );
+    }
+
+    /**
+     * Theme_boost's own combobox handler matches no combobox of the plugin, each of which answers its keys itself.
+     *
+     * The handler finds [role="combobox"] exactly, and on Enter with no option marked its own way it throws. The role
+     * therefore ends in a space, which a browser drops when it splits the attribute into tokens. A second token would
+     * keep the handler away too, but axe reads the attribute whole and reports every aria-* of the field as a critical
+     * failure.
+     *
+     * @return void
+     */
+    public function test_core_drives_no_combobox_of_the_plugin(): void {
+        $root = dirname(__DIR__, 2);
+        $files = array_merge(
+            glob($root . '/amd/src/*.js'),
+            glob($root . '/amd/src/central/*.js'),
+            glob($root . '/templates/*.mustache'),
+            glob($root . '/templates/central/*.mustache')
+        );
+        $alone = [];
+        $paired = [];
+        $spaced = [];
+        foreach ($files as $file) {
+            $source = (string) file_get_contents($file);
+            // An attribute or its setter, not the selector a comment quotes.
+            if (preg_match('/(?:(?<!\[)role=|\'role\', )[\'"]combobox[\'"]/', $source)) {
+                $alone[] = basename($file);
+            }
+            if (preg_match('/[\'"](?:combobox\s+[a-z]+|[a-z]+\s+combobox)\s*[\'"]/', $source)) {
+                $paired[] = basename($file);
+            }
+            if (preg_match('/[\'"]combobox [\'"]/', $source)) {
+                $spaced[] = basename($file);
+            }
+        }
+        $this->assertSame([], $alone, 'Comboboxes theme_boost would drive');
+        $this->assertSame([], $paired, 'Comboboxes axe reports');
+        $this->assertSame(['filter_line.js'], $spaced, 'Control: the combobox the scan sees');
     }
 
     /**
@@ -437,6 +562,28 @@ final class filter_line_source_test extends \basic_testcase {
         $this->assertStringContainsString('parts.clearall.hidden = chips.length < 2;', $paint);
         $this->assertStringContainsString('parts.chips.hidden = chips.length === 0;', $paint);
         $this->assertStringContainsString("cross.className = 'fa fa-times';", $this->body('chipOf'), 'A chip has a cross.');
+    }
+
+    /**
+     * A chip that holds the focus keeps it through every later paint: the row is written only when its chips change,
+     * and what stays in it is given the focus back.
+     *
+     * The line paints its chips again whenever its width changes, and a button taken out of the page, even to be put
+     * back at once, loses the focus to the body.
+     *
+     * Changes that must make it fail: write the row on every paint; leave the focus where the change put it.
+     *
+     * @return void
+     */
+    public function test_a_later_paint_leaves_the_focus_on_its_chip(): void {
+        $this->assertMatchesRegularExpression(
+            '~const nodes = chips\.map\(\(entry\) => entry\.chip\);\s*const drawn = parts\.chiplist\.children;\s*'
+                . 'if \(drawn\.length !== nodes\.length \|\| nodes\.some\(\(node, at\) => node !== drawn\[at\]\)\) \{\s*'
+                . 'const held = document\.activeElement;\s*parts\.chiplist\.replaceChildren\(\.\.\.nodes\);\s*'
+                . 'quietly\(nodes\.includes\(held\) \? held : null\);\s*\}~',
+            $this->body('paintChips')
+        );
+        $this->assertSame(1, substr_count($this->code(), 'chiplist.replaceChildren('), 'The row is written in one place.');
     }
 
     /**
@@ -553,7 +700,7 @@ final class filter_line_source_test extends \basic_testcase {
      * @return void
      */
     public function test_the_builds_are_current(): void {
-        foreach (['filter_line', 'accordion', 'competency_view', 'chip_filters', 'learner_prefs'] as $module) {
+        foreach (['filter_line', 'accordion', 'competency_view', 'chip_filters', 'learner_prefs', 'learner_cues'] as $module) {
             $map = $this->plugin_root() . '/amd/build/' . $module . '.min.js.map';
             $this->assertFileExists($map);
             $decoded = json_decode((string) file_get_contents($map), true);

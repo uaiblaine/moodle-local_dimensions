@@ -201,6 +201,52 @@ final class hub_forms_submission_test extends \advanced_testcase {
     }
 
     /**
+     * The modules a form's answer starts.
+     *
+     * @param array $answer The answer of the dynamic form web service.
+     * @return string[] Their names, sorted.
+     */
+    private function modules(array $answer): array {
+        $this->assertFalse($answer['submitted']);
+        preg_match_all("~(?:local_dimensions|tool_lp)/[a-z_/]+~", $answer['javascript'], $matches);
+        $modules = array_values(array_unique($matches[0]));
+        sort($modules);
+        return $modules;
+    }
+
+    /**
+     * A form drawn again after a refusal starts the modules it started when it was opened: without them the competency's
+     * form says nothing of the rules a parent loses, its scale cannot be configured and the colours have no panel.
+     *
+     * Change that must make it fail: queue them in definition_after_data(), which has run by the time core collects them.
+     *
+     * @return void
+     */
+    public function test_a_form_drawn_again_starts_its_modules(): void {
+        $category = $this->category();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['contextid' => $category->id]);
+        $colours = ['local_dimensions/central/colour_swatch', 'local_dimensions/central/contrast'];
+        $forms = [
+            [
+                competency_dynamic_form::class,
+                ['id' => 0, 'competencyframeworkid' => (int) $framework->get('id')],
+                array_merge($colours, ['local_dimensions/central/rule_reset', 'tool_lp/scaleconfig']),
+            ],
+            [template_dynamic_form::class, ['id' => 0, 'contextid' => (int) $category->id], $colours],
+        ];
+        foreach ($forms as [$formclass, $args, $expected]) {
+            $opened = \core_form\external\dynamic_form::execute($formclass, http_build_query($args, '', '&'));
+            $this->assertSame($expected, $this->modules($opened), $formclass);
+            // Sent without a name, which both require.
+            $empty = ['shortname' => '', 'idnumber' => '', 'description' => ['text' => '', 'format' => FORMAT_HTML]];
+            $refused = $this->submit($formclass, $args + $empty);
+            $this->assertStringContainsString(get_string('required'), $refused['html'], $formclass);
+            $this->assertSame($expected, $this->modules($refused), $formclass);
+        }
+    }
+
+    /**
      * The competency modal stores the custom SCSS as plain text whatever format is posted, as the
      * template modal does.
      *

@@ -33,6 +33,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\enrol_methods;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: paginated competencies of a template, counting only courses the user may configure.
@@ -132,7 +133,7 @@ class list_enrol_competencies extends external_api {
             $competencyid = (int) $competency->get('id');
             // Plain spelling: the tab renders it through double stashes and str parameters, and the
             // name filter below must match what the user sees, not its escaped form.
-            $shortname = format_string($competency->get('shortname'), true, ['context' => $context, 'escape' => false]);
+            $shortname = plaintext::format($competency->get('shortname'), $context);
             if ($needle !== '' && strpos(self::normalize($shortname), $needle) === false) {
                 continue;
             }
@@ -184,7 +185,7 @@ class list_enrol_competencies extends external_api {
      * @param \context $context Template context (role names localisation).
      * @param array $records Course records map from course_records().
      * @param array $allowed Allowed map from allowed_map().
-     * @return array Keys: roles, defaultroleid, categories, cohortenabled, selfenabled.
+     * @return array Keys: roles, defaultroleid, categories, cohortenabled, selfenabled, selfneedskey.
      */
     private static function bootstrap(\context $context, array $records, array $allowed): array {
         $eligible = enrol_methods::eligible_roles($context);
@@ -203,7 +204,7 @@ class list_enrol_competencies extends external_api {
             }
             $categories[$catid] = [
                 'id' => $catid,
-                'name' => format_string((string) $course->categoryname, true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format((string) $course->categoryname, $context),
             ];
         }
         \core_collator::asort_array_of_arrays_by_key($categories, 'name');
@@ -213,6 +214,7 @@ class list_enrol_competencies extends external_api {
             'categories' => array_values($categories),
             'cohortenabled' => enrol_is_enabled('cohort'),
             'selfenabled' => enrol_is_enabled('self'),
+            'selfneedskey' => (bool) get_config('enrol_self', 'requirepassword'),
         ];
     }
 
@@ -242,6 +244,7 @@ class list_enrol_competencies extends external_api {
                 ])),
                 'cohortenabled' => new external_value(PARAM_BOOL, 'Whether enrol_cohort is enabled sitewide'),
                 'selfenabled' => new external_value(PARAM_BOOL, 'Whether enrol_self is enabled sitewide'),
+                'selfneedskey' => new external_value(PARAM_BOOL, 'Whether the site requires a self enrolment key'),
             ], 'Tab bootstrap data (only with includebootstrap)', VALUE_OPTIONAL),
         ]);
     }

@@ -76,7 +76,6 @@ class remove_template_cohort extends external_api {
 
         $relationid = (int) template_cohort::get_relation($template->get('id'), $params['cohortid'])->get('id');
         if ($relationid) {
-            // Through core, which refuses while competencies are disabled on the site.
             api::delete_template_cohort($template, $params['cohortid']);
 
             // Core fires no event for the template-cohort relation; log the decision.

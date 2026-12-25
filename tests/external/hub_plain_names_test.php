@@ -211,6 +211,20 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
+     * Set formatstringstriptags before the first name is formatted: format_string()'s cache key does not hold it.
+     *
+     * With it off format_string() returns HTML even with escaping off ("R&amp;D &lt; Ops"); the names must still
+     * travel as the same plain text.
+     *
+     * @param int $striptags The site's formatstringstriptags.
+     * @return void
+     */
+    private function set_striptags(int $striptags): void {
+        set_config('formatstringstriptags', $striptags);
+        \core\di::reset_container();
+    }
+
+    /**
      * Call a web service the way the page does, through its returns allowlist.
      *
      * @param string $methodname The registered function name.
@@ -255,11 +269,14 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The Frameworks tab sends each framework's name and ID number plain and renders them once.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_frameworks_tab_is_plain_and_renders_once(): void {
+    public function test_frameworks_tab_is_plain_and_renders_once(int $striptags): void {
         global $OUTPUT, $PAGE;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $data = (new frameworks(['contexttype' => 'system']))->export_for_template($PAGE->get_renderer('core'));
@@ -275,11 +292,14 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The Structure tab sends framework options and root nodes plain and renders them once.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_structure_tab_is_plain_and_renders_once(): void {
+    public function test_structure_tab_is_plain_and_renders_once(int $striptags): void {
         global $OUTPUT, $PAGE;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $tab = new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid']]);
@@ -302,11 +322,14 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The Plans tab sends template, competency, path, label and filter names plain and renders them once.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_plans_tab_is_plain_and_renders_once(): void {
+    public function test_plans_tab_is_plain_and_renders_once(int $striptags): void {
         global $OUTPUT, $PAGE;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $tab = new plans([
@@ -342,11 +365,14 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The Structure tree services send node names, scale and labels plain, and their node renders once.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_structure_services_send_plain_nodes(): void {
+    public function test_structure_services_send_plain_nodes(int $striptags): void {
         global $OUTPUT;
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $browse = $this->call_service('local_dimensions_browse_structure', [
@@ -391,12 +417,76 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * The competency searches and browsers send names, framework tags and ancestor paths plain.
+     * Both values of formatstringstriptags.
      *
+     * @return array
+     */
+    public static function striptags_provider(): array {
+        return ['tags stripped (the default)' => [1], 'tags kept' => [0]];
+    }
+
+    /**
+     * A type or tag label holding markup reaches the tree as the same plain text whatever formatstringstriptags
+     * says, through both structure services.
+     *
+     * With the setting off, format_string() keeps a label's tags ("Core <b>skills</b>" stays as typed), and one
+     * tag in a PARAM_TEXT return field fails the whole response: the tree would not load for anybody.
+     *
+     * Change that must make it fail, with tags kept: in helper::structure_nodes(), send a label as format_string()
+     * returns it.
+     *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_competency_search_services_send_plain_names_and_paths(): void {
+    public function test_structure_labels_are_plain_whatever_formatstringstriptags_says(int $striptags): void {
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
+        $f = $this->create_fixture();
+        $this->set_select_labels(helper::AREA_COMPETENCY, $f['childid'], 'Core <b>skills</b> & R&D');
+
+        $browse = $this->call_service('local_dimensions_browse_structure', [
+            'frameworkid' => $f['frameworkid'],
+            'parentid' => $f['parentid'],
+        ]);
+        $node = $this->item($browse['items'], 'id', $f['childid']);
+        $single = $this->call_service('local_dimensions_get_structure_node', ['competencyid' => $f['childid']]);
+        foreach (['type', 'tag1', 'tag2'] as $key) {
+            $this->assertSame('Core skills & R&D', $node[$key], $key);
+            $this->assertSame('Core skills & R&D', $single['node'][$key], $key);
+        }
+    }
+
+    /**
+     * A type or tag label typed with an escaped entity reaches the tree decoded once whatever formatstringstriptags
+     * says: "Tom &amp;lt;3" is the text "Tom &lt;3", never "Tom <3".
+     *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
+     * @return void
+     */
+    public function test_structure_labels_are_decoded_once_whatever_formatstringstriptags_says(int $striptags): void {
+        $this->resetAfterTest();
+        $this->set_striptags($striptags);
+        $f = $this->create_fixture();
+        $this->set_select_labels(helper::AREA_COMPETENCY, $f['childid'], 'Tom &amp;lt;3');
+
+        $single = $this->call_service('local_dimensions_get_structure_node', ['competencyid' => $f['childid']]);
+        foreach (['type', 'tag1', 'tag2'] as $key) {
+            $this->assertSame('Tom &lt;3', $single['node'][$key], $key);
+        }
+    }
+
+    /**
+     * The competency searches and browsers send names, framework tags and ancestor paths plain.
+     *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
+     * @return void
+     */
+    public function test_competency_search_services_send_plain_names_and_paths(int $striptags): void {
+        $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $search = $this->call_service('local_dimensions_search_competencies', ['query' => 'R&D']);
@@ -431,10 +521,13 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The Courses & activities services send course and activity names plain.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_link_services_send_plain_course_and_activity_names(): void {
+    public function test_link_services_send_plain_course_and_activity_names(int $striptags): void {
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
         $course1id = (int) $f['course1']->id;
         $course2id = (int) $f['course2']->id;
@@ -476,10 +569,13 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The enrolment-methods services send competency, course, category and role names plain.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_enrol_services_send_plain_names(): void {
+    public function test_enrol_services_send_plain_names(int $striptags): void {
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $competencies = $this->call_service('local_dimensions_list_enrol_competencies', [
@@ -511,10 +607,13 @@ final class hub_plain_names_test extends \advanced_testcase {
     /**
      * The participants services send cohort, role and template names plain.
      *
+     * @dataProvider striptags_provider
+     * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
-    public function test_participant_services_send_plain_names(): void {
+    public function test_participant_services_send_plain_names(int $striptags): void {
         $this->resetAfterTest();
+        $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
         $cohorts = $this->call_service('local_dimensions_list_template_cohorts', ['templateid' => $f['templateid']]);
@@ -624,7 +723,9 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(\'central_related_title\', \'local_dimensions\', escapeHtml\(opts\.competencyname\)\)/',
             ],
             'structure' => [
-                '/const name = escapeHtml\(row\.dataset\.name \|\| \'\'\);\s*const \[title, question\]/',
+                '/const name = escapeHtml\(row\.dataset\.name \|\| \'\'\);\s*const id = Number/',
+                '/DeleteCheck\.confirmBody\(name, answer\)/',
+                '/showDeleteBlocked\(name, answer\)/',
                 '/getString\(\'competencycannotbedeleted\', \'tool_lp\', name\)/',
                 '/label \+ \' — \' \+ escapeHtml\(row\.dataset\.name \|\| \'\'\)/',
             ],
@@ -633,7 +734,9 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],
-            'frameworks' => ['/\{name: escapeHtml\(row\.dataset\.name\), count: row\.dataset\.count\}/'],
+            // The delete's confirm is the one sink; its caller hands it the plain name (row data), pinned below, so it
+            // is escaped exactly once.
+            'frameworks' => ['/deleteQuestion\(escapeHtml\(name\), answer\.competencycount\)/'],
             'cohort_manager' => ['/const name = escapeHtml\(row\.querySelector\(\'th\'\)\.textContent\);/'],
             'roles_manager' => ['/getString\(\'central_roles_remove_confirm\', \'local_dimensions\', escapeHtml\(rolename\)\)/'],
             'participants_users' => [

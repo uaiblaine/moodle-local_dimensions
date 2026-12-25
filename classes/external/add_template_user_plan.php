@@ -30,6 +30,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\task\sync_template_cohort as sync_task;
 
 /**
  * Web service: create a plan from the template for one user, unless one already exists.
@@ -39,6 +40,9 @@ use core_external\external_value;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class add_template_user_plan extends external_api {
+    /** @var int Seconds the request waits for a cohort sync of the same template. */
+    private const LOCK_TIMEOUT = 10;
+
     /**
      * Parameters.
      *
@@ -57,6 +61,7 @@ class add_template_user_plan extends external_api {
      * @param int $templateid Template id.
      * @param int $userid User id.
      * @return array Keys: success (bool), created (bool).
+     * @throws \moodle_exception 'central_plans_busy' while a cohort sync of the template is still creating plans.
      */
     public static function execute(int $templateid, int $userid): array {
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -72,9 +77,15 @@ class add_template_user_plan extends external_api {
         api::require_enabled();
         require_capability('moodle/competency:templatemanage', $context);
 
-        // Core answers "already has one" (false) only after checking planmanage over that user, so
-        // asking it first never tells a template manager who holds a plan.
-        $plan = api::create_plan_from_template($template->get('id'), $params['userid']);
+        // A cohort sync of the template may be about to create this person's plan too.
+        $lock = sync_task::lock_plans((int) $template->get('id'), self::LOCK_TIMEOUT);
+        try {
+            // Core answers "already has one" (false) only after checking planmanage over that user, so
+            // asking it first never tells a template manager who holds a plan.
+            $plan = api::create_plan_from_template($template->get('id'), $params['userid']);
+        } finally {
+            $lock->release();
+        }
         return ['success' => true, 'created' => $plan !== false];
     }
 

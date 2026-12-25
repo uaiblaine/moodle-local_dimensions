@@ -1,0 +1,1 @@
+s/\{\{#completednote\}\} disabled /{{#completednote}} /;

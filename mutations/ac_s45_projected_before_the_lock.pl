@@ -1,0 +1,1 @@
+s/(\n        )(\$lock = \\core)/$1\$this->plan = (new template_import_analyser(\$this->parsed, \$this->target, \$this->updateexisting))->analyse();$1$2/; s/\n        \$this->plan = \$analyser->analyse\(\);//;

@@ -154,8 +154,20 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   adding a callback needs a `version.php` bump.
 - **A completed plan reads `{competency_usercompplan}`** (the archive) scoped to the plan, under
   a separate cache key (`_c`); `invalidate_plan()` and `invalidate_user()` delete both.
+- **Unlisted courses on the learner pages** (owner, 2026-12-23): a course `local_unlistedcourses` keeps out of
+  listings is still named on the plan page and the tracker when a competency links it. That plugin is a listing rule,
+  not a permission; `helper::readable_competency_courses()` asks core alone, and `optional_unlistedcourses_test` fails
+  on a second file that names the plugin.
+- **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
+  `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
+- **A list reads per page, not per row**: a renderable or service that loops rows takes its lookups from a batch
+  (`chip_filters::get_competencies_values()`, `plan_trail_cache::get_many()`, `competency_metadata_cache::get_many()`,
+  `picture_manager::get_image_urls()`, `helper::preload_contexts()`); `competency::get_context()` and `get_scale()`
+  read the database on every call. Pinned by tests that compare `perf_get_reads()` of a small and a larger set.
+- **"Proficient" in the two report sources that inherit core's usercompetency entity** stays as core has it.
 - **Caches**: a new query over cached metadata gets its invalidation in `observer.php`, not a
-  TTL. Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
+  TTL (a definition change of a custom field included: the caches keep option labels). What core's own services
+  change without an event is not cached (`template_course_cache` stores nothing). Keys never contain `:`; `plan_trail` is application mode on purpose (the staling change
   happens in another user's request); a new definition needs a `cachedef_<name>` string whose
   words match its mode and a `version.php` bump.
 - **Audit events** need no registration; `objecttable` over a core table requires `objectid`
@@ -176,12 +188,35 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   a draft-only reader sees the list and no detail; the template drops the region, the toggle
   returns on a missing `aria-controls`, `openDetailModal()` returns before `Modal.create()`.
   Spec `mutations/detail_access.conf`.
+- **Plan overview's address and actions** (`view-plan.php`): `competencyid` reaches the page module
+  only when the renderable finds it among the rows it lists and `candetail` holds; anything else is 0,
+  one answer for "not in the plan" and "does not exist"; `set_url` stays `id` alone (the stored return
+  context leads to the plan). The review flags are `plan_access::review_actions()`, core's
+  `plan_exporter` rule (pinned against it), and the buttons call core's two plan review services: no
+  web service of our own. The address path shows a hidden row for this view only (`revealItem()` sets
+  the controls through `setScope()`/`setFavouriteFilter()`, never `.click()`, since a press saves the
+  view preference and a GET must not). Spec `mutations/plan_overview_actions.conf`.
+- **Journey** (the overview's third layout, `local\plan_journey` + `local_dimensions_get_plan_journey` +
+  `amd/src/plan_journey.js`): read only after `plan_access::read_plan()` and `require_owner_readable()`
+  (the `candetail` rule); competencies from `plan::get_competencies()`, never the request; one keyset
+  statement on (timecreated, id), lookups in bulk (`perf_get_reads` constant in rows); a completed plan
+  stops at `timemodified` as `api::list_evidence()` does; non-core `ACTION_LOG` rows are left out of that
+  statement in SQL and counted by ONE bounded aggregate (24 month windows plus a remainder, a boundary row
+  counted on the page that lists the record after it).
+  Its buttons are drawn hidden and shown by `accordion.js` only once `Journey.arm()` found the frame; a
+  stored `journey` paints the list for a viewer without the detail and stays stored. Spec
+  `mutations/plan_journey.conf`.
 - **Reading a plan (`plan_access`)**: never wrap `api::read_plan()` in a catch that reports
   `invalidplan`; only `dml_missing_record_exception` means no plan. `competency_scope()` decides
   which competencies a plan reaches (own, related when both `showrelated*` resolve and the
   viewer holds `competencyview`, rule children); `require_owner_readable()` before describing
   the owner. The tracker describes the plan OWNER (filter, progress, completion) while the lock,
   enrol and pending state are the VIEWER's. Specs `sec_scope`, `sec_courses`, `followups_T1/T2`.
+- **Focus and speech on the learner pages** (`amd/src/learner_cues.js`): a control that goes with its own press
+  hands the focus on through `focusFirst()` (named candidates, in order), and what answers later asks
+  `focusWasLost()` first; a dialogue's pager speaks in `dialogueStatus()`, outside the body it replaces; the
+  filters' count goes to `[data-region="local-dimensions-line-count"]`, never spoken for what the page does
+  while loading. The plan's list is no live region.
 - **Enrolment state of the cards** (`local\enrolment_provider`, stage 5c; design record
   `moodle-dev/docs/enrolment-status-matrix/`): the rule lives in `local_unlistedcourses`, never
   here. `enrolment_provider_core` is FROZEN; `enrolment_provider_unlisted` only translates the
@@ -220,6 +255,36 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - Lang keys: `<key>` + `<key>_desc` for settings, `cachedef_<name>`, `dimensions:<capname>`;
   `tests/lang_string_references_test.php` checks every literal key exists in both files, so
   grep before deleting one.
+- **Who configures enrolment in a course**: `enrol_methods::can_configure()` (capabilities and
+  `may_enter()`), never the capabilities alone, which survive a suspended enrolment, and never
+  `can_access_course()`, which a guest method without a password answers.
+- **Core resets a parent's rule** on every create and move: a new door to either asks through
+  `amd/src/central/rule_reset.js`. Gates: `mutations/audit_2026_12_a.conf`.
+- **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
+  `amd/src/central/question.js`. Every question goes through that module's `askDelete()` and
+  `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not
+  load, nor the first on Escape, the cross or a click outside, and the flag would stay up for good. A number the question
+  names is asked on the press, never read from the page. Gates: `mutations/browser_pass_2026_12.conf`.
+- **A task that must not be queued twice goes through `local\task_queue::queue_once()`** (4.5, 5.1 and 5.2 only: 5.3's
+  core revives an exhausted request itself). Spec `mutations/backport_2026_12.conf`.
+- Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
+  site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
+- **An import row that waits for a decision shows what each update would change**: the differences are in the
+  fingerprint the apply step compares, so a choice made without them is a choice nobody checked. It lists every
+  decision it waits for (`template_import_analyser::decisions()`), never the first alone. Once written, the row drops
+  what a choice replaced (`template_import_preview::as_written()`): the projection is made before any choice, so a new
+  decision takes its field out there too.
+- **A dialogue that stays open after it wrote says so itself**, never in a toast alone, and `syncApply()` of
+  `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked. Closed before the answer,
+  it has no line to write on (`sayStatus()` returns false), and only then a toast says it.
+- **A `form-select` in a row**: every flex item around it says `min-width: 0`
+  (`local-dimensions-central-selectfield`), as Boost draws a select as wide as its longest option; a picker's prompt has
+  at most 32 characters, as core gives the field that many digits of width. `stylesheet_markup_contract_test` holds both.
+- **A string `renderCompetencySummary()` asks for is brought by `view-plan.php`**: core keeps a failed fetch for the life
+  of the page, and Retry would fail for ever.
+- **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
+- **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
+  a count when a use reaches the scale, never raise one. The same test fails on any `text-transform: uppercase`.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - Forms: `require_once($CFG->libdir . '/formslib.php')`; a submit label differs from any
@@ -251,7 +316,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `amd/src/filter_line.js` presents and folds, the page module (`accordion`, `competency_view`)
   filters and answers `countFor`/`items`; every hook is a data attribute of
   `templates/filter_line.mustache`, pinned by `filter_line_markup_test` and
-  `filter_line_source_test`; gates in `mutations/gates.conf`. Its code is written to travel to the
+  `filter_line_source_test`; gates in `mutations/gates.conf`. A change of layout caused by a press waits for its click
+  (`afterPress()`). Its code is written to travel to the
   405/501/502 branches: no 8.3-only syntax, plugin-owned class names, no Bootstrap data-API.
 - The Bootstrap 4 polyfill serves only `MOODLE_405_STABLE`; it is dead code on the other branches
   and leaves `main` (5.3) with the 4.5 compatibility code (`docs/moodle-53-branch-plan.md`, S5).

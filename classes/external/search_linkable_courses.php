@@ -32,6 +32,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: paginated search of courses linkable to a competency.
@@ -91,21 +92,19 @@ class search_linkable_courses extends external_api {
         \core_competency\api::require_enabled();
         require_capability('moodle/competency:competencyview', $frameworkcontext);
 
-        $manageable = helper::manageable_course_ids();
-        if ($manageable === []) {
+        $scope = helper::manageable_course_constraint('c.id', 'mc');
+        if ($scope === null) {
             return ['items' => [], 'total' => 0];
         }
 
-        // Build WHERE: visible, not the site course, not already linked, optionally restricted to manageable ids.
+        // Build WHERE: visible, not the site course, not already linked, restricted to the manageable courses.
         $where = 'c.id <> :siteid AND c.visible = 1';
         $sqlparams = ['siteid' => SITEID, 'competencyid' => $competencyid];
-        $where .= ' AND c.id NOT IN (SELECT cc.courseid FROM {competency_coursecomp} cc WHERE cc.competencyid = :competencyid)';
+        $where .= ' AND NOT EXISTS (
+                        SELECT 1 FROM {competency_coursecomp} cc WHERE cc.competencyid = :competencyid AND cc.courseid = c.id)';
 
-        if ($manageable !== null) {
-            [$insql, $inparams] = $DB->get_in_or_equal($manageable, SQL_PARAMS_NAMED, 'mc');
-            $where .= " AND c.id $insql";
-            $sqlparams += $inparams;
-        }
+        $where .= $scope[0];
+        $sqlparams += $scope[1];
         if ($query !== '') {
             $like = helper::sql_like_ai('c.fullname', ':q1')
                 . ' OR ' . helper::sql_like_ai('c.shortname', ':q2')
@@ -120,7 +119,7 @@ class search_linkable_courses extends external_api {
         $total = (int) $DB->count_records_sql("SELECT COUNT(1) FROM {course} c WHERE $where", $sqlparams);
 
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, c.shortname FROM {course} c WHERE $where ORDER BY c.fullname ASC",
+            "SELECT c.id, c.fullname, c.shortname FROM {course} c WHERE $where ORDER BY c.fullname ASC, c.id ASC",
             $sqlparams,
             $limitfrom,
             $limitnum
@@ -129,11 +128,11 @@ class search_linkable_courses extends external_api {
         $items = [];
         foreach ($records as $record) {
             // Plain spelling: course_datasource escapes each name once as it builds the label.
-            $plain = ['context' => context_course::instance((int) $record->id), 'escape' => false];
+            $coursecontext = context_course::instance((int) $record->id);
             $items[] = [
                 'id' => (int) $record->id,
-                'fullname' => format_string($record->fullname, true, $plain),
-                'shortname' => format_string($record->shortname, true, $plain),
+                'fullname' => plaintext::format($record->fullname, $coursecontext),
+                'shortname' => plaintext::format($record->shortname, $coursecontext),
             ];
         }
 
