@@ -1,1 +1,1 @@
-s/central_usage_nocourses/central_links_nocourses/;
+s/No linked courses among those you manage\./No courses linked./;
