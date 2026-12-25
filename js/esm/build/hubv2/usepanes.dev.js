@@ -22,12 +22,12 @@ import { isStacked, openingWidth, panelBounds } from "./panelwidth";
 import { clampWidth } from "./panewidth";
 const FRAME = '[data-region="panel-divider"], [data-action="hide-panel"], [data-action="show-panel"]';
 const usePanes = /* @__PURE__ */ __name((options) => {
-  const { saved, layout, checker, moving, root, panes, fallback, onHide } = options;
+  const { saved, layout, content, moving, root, panes, fallback, onHide } = options;
   const [outlinechosen, setOutline] = useState(saved.outline);
   const [panelchosen, setPanel] = useState(saved.panel);
   const [hidden, setHidden] = useState(saved.panelhidden);
   const [room, setRoom] = useState({ root: 0, panes: 0 });
-  const [view, setView] = useState(() => keptView(options.lens));
+  const [view, setView] = useState(keptView);
   const chosen = useRef({});
   const focus = useRef(null);
   const hiddenby = useRef("button");
@@ -72,7 +72,7 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     return () => observer.disconnect();
   }, [root, panes]);
   const stacked = isStacked(room.root);
-  const facts = { stacked, hidden, checker, moving, lensvisit: view.lensvisit };
+  const facts = { stacked, hidden, moving, ...content };
   const drawn = panelDrawn(facts);
   useLayoutEffect(() => {
     const place = focus.current;
@@ -96,7 +96,6 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     hiddenby.current = by;
     focus.current = "rail";
     onHide();
-    keep({ lensvisit: false });
     if (!hidden) {
       setHidden(true);
       save({ panelhidden: true });

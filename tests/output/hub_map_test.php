@@ -100,6 +100,16 @@ final class hub_map_test extends advanced_testcase {
             foreach (['total', 'loaded', 'opened', 'levels_loaded', 'rules', 'rules_loaded', 'relations', 'findings'] as $line) {
                 $gone[] = "hubv2_summary_{$line}";
             }
+            // The map's card names no course of a leaf, and says in its line what is off the map.
+            array_push($gone, 'hubv2_courses', 'hubv2_courses_one', 'hubv2_lens_elsewhere');
+            // A lens's list reads: the rule's own facts are on its card and in the panel.
+            array_push($gone, 'hubv2_lens_usage_desc', 'hubv2_lens_rules_desc', 'hubv2_lens_relations_desc');
+            $gone[] = 'hubv2_lens_unused_empty';
+            foreach (['type', 'asks', 'asks_all', 'available', 'requiredchildren'] as $fact) {
+                $gone[] = "hubv2_lens_rule_{$fact}";
+            }
+            // How the wheel zooms is in the zoom buttons' tooltips.
+            $gone[] = 'hubv2_zoomhint';
             foreach ($gone as $key) {
                 $this->assertArrayNotHasKey($key, $string, "lang/{$lang} still carries {$key}");
             }

@@ -28,8 +28,8 @@
  * With nothing selected, each number of the framework's summary leads to where it is told: the checker or a lens. They are
  * the insights the workspace reads anyway, and a zero is not drawn.
  *
- * A lens shown puts its section first (its sentence, legend and list, LensPanel.tsx), above whatever is selected;
- * the checker, while open, is the panel's whole content until its close button or a selection closes it.
+ * The checker (LensPanel.tsx) or a lens's list (LensList.tsx), while open, is the panel's whole content until its close button
+ * or a selection made elsewhere closes it. A competency reached from the list has the way back to it over its head.
  *
  * Last come the sections other plugins add (sections.ts), folded, one each in the order received: a definition list of
  * plain rows (a tone drawn as a status label around its text, never colour alone), a muted note and one link to a page of
@@ -48,6 +48,7 @@ import {appearanceOf} from './appearance';
 import type {ActionId, ActionView} from './commands';
 import {completionOf} from './completion';
 import {useHeldFocus} from './heldfocus';
+import type {HeldFocus} from './heldfocus';
 import type {InsightsState, Lens} from './insights';
 import {InsightsStatus} from './LensPanel';
 import PanelUsage from './PanelUsage';
@@ -110,10 +111,12 @@ export type PanelProps = {
     nameRef: RefObject<HTMLHeadingElement | null>,
     hideRef: RefObject<HTMLButtonElement | null>,
     summaryRef: RefObject<HTMLHeadingElement | null>,
-    // The lens's section (LensPanel.tsx LensSection), first in the panel while a lens is shown.
-    lens?: ReactNode,
-    // The checker (LensPanel.tsx Checker): while it is open it is the panel's whole content.
-    checker?: ReactNode,
+    // What fills the panel, the checker or a lens's list, and the panel's name meanwhile.
+    filled?: {label: string, content: ReactNode} | null,
+    // The way back to the list that led to what is selected, and how many the list is about.
+    back?: {count: number, onBack: () => void} | null,
+    // Notes the focus in the panel, for when what has it goes.
+    held?: HeldFocus,
     // The selected competency's companion sections (sections.ts); absent or idle draws nothing.
     sections?: SectionsState,
 };
@@ -608,23 +611,36 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
 };
 
 /**
+ * The way back to the list a competency was reached from.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The button.
+ */
+const Back = ({labels, count, onBack}: {labels: Labels, count: number, onBack: () => void}): ReactNode => (
+    <div className="local-dimensions-hubv2-back">
+        <button type="button" className="btn btn-link btn-sm" data-action="back-to-list" onClick={onBack}>
+            <i className="fa fa-arrow-left local-dimensions-hubv2-chevron" aria-hidden="true" />
+            <span>{labels.hubv2_lens_list_back}</span>{' '}
+            <span className="local-dimensions-hubv2-count">{count}</span>
+        </button>
+    </div>
+);
+
+/**
  * The panel.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The panel.
  */
 const Panel = (props: PanelProps): ReactNode => {
-    const {labels, framework, node, moving, moveactions, actions, lens, checker} = props;
-    let label = node ? node.shortname : framework.shortname;
-    if (checker) {
-        label = labels.hubv2_checker_title;
-    }
+    const {labels, framework, node, moving, moveactions, actions, filled, back, held} = props;
+    const label = filled ? filled.label : (node ?? framework).shortname;
     return (
-        <aside id={PANEL_ID} className="local-dimensions-hubv2-panel" aria-label={label}>
+        <aside id={PANEL_ID} className="local-dimensions-hubv2-panel" aria-label={label} {...held}>
             {moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null}
-            {checker ? checker : (
+            {filled ? filled.content : (
                 <>
-                    {lens}
+                    {back ? <Back labels={labels} {...back} /> : null}
                     {node ? <CompetencyBody {...props} node={node} /> : <FrameworkBody {...props} />}
                 </>
             )}

@@ -19,24 +19,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { layoutTree, mirrorLayout } from "./layout";
 import { ROOT, isExpanded, visibleItems } from "./tree";
-const CARD = { width: 240, height: 76 };
+const CARD = { width: 232, height: 72 };
 const FRAMEWORK_ID = "f";
 const EDGE_A11Y = { ariaRole: "presentation", ariaLabel: null, domAttributes: { "aria-hidden": true } };
-const cardCount = /* @__PURE__ */ __name((node, childcount) => {
-  if (childcount !== null) {
-    return { kind: "children", count: childcount };
-  }
-  if (node.haschildren) {
-    return null;
-  }
-  return node.coursecount > 0 ? { kind: "courses", count: node.coursecount } : null;
-}, "cardCount");
+const cardCount = /* @__PURE__ */ __name((node, childcount) => node.haschildren ? childcount : null, "cardCount");
 const competencyKey = /* @__PURE__ */ __name((id) => `c${id}`, "competencyKey");
 const parentKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "parentKey");
 const moreKey = /* @__PURE__ */ __name((parent) => `m${parent}`, "moreKey");
 const NODE_ATTRIBUTES = { tabIndex: -1, "aria-roledescription": void 0 };
 const competencyOf = /* @__PURE__ */ __name((key) => /^c\d+$/.test(key) ? Number(key.slice(1)) : null, "competencyOf");
-const addWords = /* @__PURE__ */ __name((info, lens, findings) => {
+const addWords = /* @__PURE__ */ __name((info, related, lens, findings) => {
+  if (related) {
+    info.related = related;
+  }
   if (lens) {
     info.lens = lens;
   }
@@ -51,10 +46,11 @@ const frameworkLabel = /* @__PURE__ */ __name((input, findings) => {
 }, "frameworkLabel");
 const cardDecor = /* @__PURE__ */ __name((decor, id) => ({
   mark: decor.marks?.get(id) ?? null,
+  relations: decor.relations?.(id) ?? 0,
   findings: decor.findings?.get(id) ?? 0,
   impact: !!decor.impact?.has(id)
 }), "cardDecor");
-const ruleStyled = /* @__PURE__ */ __name((parent, decor, parentid, child) => !!(parent && parent.ruletype) && (!decor.counts || decor.counts(parentid, child)), "ruleStyled");
+const ruleStyled = /* @__PURE__ */ __name((parent, decor, parentid, child) => !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child), "ruleStyled");
 const buildGraph = /* @__PURE__ */ __name((input) => {
   const { tree, framework, selected, related, moving, labels } = input;
   const decor = input.decor ?? {};
@@ -91,7 +87,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     domAttributes: { ...NODE_ATTRIBUTES, "aria-current": selected === null ? "true" : void 0 }
   }];
   const edges = [];
-  const ruled = /* @__PURE__ */ new Set();
+  const counted = [];
   items.forEach((item) => {
     if (item.kind === "more") {
       const key2 = moreKey(item.parent);
@@ -132,8 +128,16 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       rule: node.ruletype ? node.rulelabel : "",
       relatedto: relatedset.has(item.id) ? relatedto : null
     };
+    if (node.idnumber) {
+      info.idnumber = node.idnumber;
+    }
     const decorated = cardDecor(decor, item.id);
-    addWords(info, decorated.mark ? decorated.mark.said : "", said(decorated.findings));
+    addWords(
+      info,
+      decorated.relations > 0 && labels.related ? labels.related(decorated.relations) : "",
+      decorated.mark ? decorated.mark.said : "",
+      said(decorated.findings)
+    );
     const picked = !!input.picked?.has(item.id);
     if (picked && labels.picked) {
       info.picked = labels.picked;
@@ -164,20 +168,16 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     });
     const parent = item.parent === ROOT ? null : tree.nodes[item.parent];
     const hasrule = ruleStyled(parent, decor, item.parent, item.id);
-    const first = hasrule && !ruled.has(item.parent);
-    if (first) {
-      ruled.add(item.parent);
-    }
-    edges.push({
+    (hasrule ? counted : edges).push({
       id: `e-${key}`,
       source: parentKey(item.parent),
       target: key,
-      type: hasrule ? "rule" : "smoothstep",
+      type: "smoothstep",
       className: hasrule ? "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule" : "local-dimensions-hubv2-edge",
-      data: { label: first && parent ? parent.rulelabel : "" },
       ...EDGE_A11Y
     });
   });
+  edges.push(...counted);
   const paired = /* @__PURE__ */ new Set();
   (decor.pairs ?? []).forEach(([a, b]) => {
     paired.add(`${a}-${b}`);

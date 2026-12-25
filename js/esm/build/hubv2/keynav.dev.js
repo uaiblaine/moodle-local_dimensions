@@ -136,6 +136,9 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
     fill(labels.hubv2_a11y_level, String(info.level)),
     fillObject(labels.hubv2_a11y_position, { position: String(info.position), total: String(info.total) })
   ];
+  if (info.idnumber) {
+    parts.push(`${labels["core:idnumber"]} ${info.idnumber}`);
+  }
   if (info.expandable) {
     parts.push(labels[info.expanded ? "hubv2_a11y_expanded" : "hubv2_a11y_collapsed"]);
     if (info.children !== null) {
@@ -145,6 +148,7 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
   if (info.rule) {
     parts.push(fill(labels.hubv2_a11y_rule, info.rule));
   }
+  parts.push(info.related ?? "");
   if (info.relatedto) {
     parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
   }

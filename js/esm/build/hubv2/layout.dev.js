@@ -13,7 +13,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-const GRID = { columnWidth: 320, rowHeight: 100, groupGap: 40 };
+const GRID = { columnWidth: 300, rowHeight: 100, groupGap: 40 };
 const layoutTree = /* @__PURE__ */ __name((items, options = GRID) => {
   const keys = new Set(items.map((item) => item.key));
   const children = {};

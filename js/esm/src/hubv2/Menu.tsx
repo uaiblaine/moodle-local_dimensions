@@ -14,10 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A menu of the workspace: a node's actions, or the outline's display options.
+ * A menu of the workspace: a node's actions, the outline's display options, or the lens.
  *
  * The fleet Design System's menu (menu.md): an icon before every action, a check box before every
- * on/off choice, separators between groups, the destructive item last, shortcuts at the line's end.
+ * on/off choice, a tick after the one in force of a few, separators between groups, the destructive item last, shortcuts at
+ * the line's end.
  * The ARIA Menu pattern: role menu, one item holding the tab stop, the keys of menukeys.ts, Escape, Tab or
  * a press outside closes it and gives the focus back to what opened it (the caller's onClose).
  *
@@ -56,6 +57,8 @@ export type MenuItem = {
     // An on/off choice: a press toggles it and keeps the menu open.
     checkbox?: boolean,
     checked?: boolean,
+    // One choice of a few: the key of its group, whose items follow each other. The one in force has its tick at the end.
+    radio?: string,
 };
 
 /** The menu's props. */
@@ -63,6 +66,8 @@ export type MenuProps = {
     // The menu's accessible name.
     label: string,
     items: MenuItem[],
+    // The groups its choices stand in, by key: the name of each, and whether it is drawn over them.
+    groups?: Record<string, {label: string, heading: boolean}>,
     // The element the menu hangs from.
     anchor: HTMLElement,
     // Where on the anchor a right click opened it, from the anchor's top left corner; absent under the anchor.
@@ -98,13 +103,57 @@ const itemClass = (item: MenuItem): string => (item.danger
     : 'local-dimensions-hubv2-menu-item');
 
 /**
+ * The role of an item.
+ *
+ * @param {object} item The item.
+ * @returns {string} The role.
+ */
+const roleOf = (item: MenuItem): string => {
+    if (item.radio) {
+        return 'menuitemradio';
+    }
+    return item.checkbox ? 'menuitemcheckbox' : 'menuitem';
+};
+
+/** Items drawn together: the choices of one group, or a single item, with the place of the first among them all. */
+type Block = {radio: string | undefined, first: number, items: MenuItem[]};
+
+/**
+ * The items in the blocks they are drawn in.
+ *
+ * @param {Array} items The items.
+ * @returns {Array} The blocks.
+ */
+const blocksOf = (items: MenuItem[]): Block[] => items.reduce<Block[]>((blocks, item, index) => {
+    const last = blocks[blocks.length - 1];
+    return item.radio !== undefined && last?.radio === item.radio
+        ? [...blocks.slice(0, -1), {...last, items: [...last.items, item]}]
+        : [...blocks, {radio: item.radio, first: index, items: [item]}];
+}, []);
+
+/**
+ * What stands before an item's label: its icon, or the box of an on/off choice. A choice of a few may have neither.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It.
+ */
+const Glyph = ({item}: {item: MenuItem}): ReactNode => {
+    if (item.checkbox) {
+        return <span className="local-dimensions-hubv2-menu-box" aria-hidden="true"><i className="fa fa-check" /></span>;
+    }
+    return item.radio && !item.icon ? null
+        : <i className={`fa ${item.icon ?? 'fa-circle'} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />;
+};
+
+/**
  * The menu.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The menu, in a portal.
  */
-const Menu = ({label, items, anchor, at, pane, rtl, mac, onRun, onClose}: MenuProps): ReactNode => {
-    const [active, setActive] = useState(() => firstActive(items.map((item) => ({label: item.label, disabled: !!item.disabled}))));
+const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onClose}: MenuProps): ReactNode => {
+    const [active, setActive] = useState(() => firstActive(items.map((item) =>
+        ({label: item.label, disabled: !!item.disabled, checked: !!item.radio && !!item.checked}))));
     // Placed before the first paint (the layout effect below); never hidden meanwhile, since a hidden item
     // cannot take the focus the menu gives its first item on opening.
     const [place, setPlace] = useState<CSSProperties>({left: 0, top: 0});
@@ -209,6 +258,46 @@ const Menu = ({label, items, anchor, at, pane, rtl, mac, onRun, onClose}: MenuPr
         setActive(step.active);
     };
 
+    /**
+     * One item's button.
+     *
+     * @param {object} item The item.
+     * @param {number} index Its place among them all.
+     * @returns {ReactNode} The button.
+     */
+    const button = (item: MenuItem, index: number): ReactNode => (
+        <button
+            key={item.id}
+            ref={(element) => {
+                buttons.current[index] = element;
+            }}
+            type="button"
+            className={itemClass(item)}
+            role={roleOf(item)}
+            tabIndex={index === active ? 0 : -1}
+            aria-checked={item.checkbox || item.radio ? !!item.checked : undefined}
+            aria-disabled={item.disabled ? true : undefined}
+            aria-keyshortcuts={item.shortcut ? ariaShortcut(item.shortcut, mac) : undefined}
+            onClick={() => {
+                setActive(index);
+                if (!item.disabled) {
+                    onRun(item.id);
+                }
+            }}
+        >
+            <Glyph item={item} />
+            <span className="local-dimensions-hubv2-menu-label">{item.label}</span>
+            {item.radio && item.checked ? (
+                <i className="fa fa-check local-dimensions-hubv2-menu-tick" aria-hidden="true" />
+            ) : null}
+            {item.shortcut ? (
+                <span className="local-dimensions-hubv2-keys" aria-hidden="true">
+                    {shortcutCaps(item.shortcut, mac).map((cap) => <kbd key={cap}>{cap}</kbd>)}
+                </span>
+            ) : null}
+        </button>
+    );
+
     return createPortal(
         <div
             ref={box}
@@ -218,41 +307,19 @@ const Menu = ({label, items, anchor, at, pane, rtl, mac, onRun, onClose}: MenuPr
             style={place}
             onKeyDown={onKeyDown}
         >
-            {items.map((item, index) => (
-                <Fragment key={item.id}>
-                    {item.separator ? <div className="local-dimensions-hubv2-menu-sep" role="separator" /> : null}
-                    <button
-                        ref={(element) => {
-                            buttons.current[index] = element;
-                        }}
-                        type="button"
-                        className={itemClass(item)}
-                        role={item.checkbox ? 'menuitemcheckbox' : 'menuitem'}
-                        tabIndex={index === active ? 0 : -1}
-                        aria-checked={item.checkbox ? !!item.checked : undefined}
-                        aria-disabled={item.disabled ? true : undefined}
-                        aria-keyshortcuts={item.shortcut ? ariaShortcut(item.shortcut, mac) : undefined}
-                        onClick={() => {
-                            setActive(index);
-                            if (!item.disabled) {
-                                onRun(item.id);
-                            }
-                        }}
-                    >
-                        {item.checkbox ? (
-                            <span className="local-dimensions-hubv2-menu-box" aria-hidden="true">
-                                <i className="fa fa-check" />
-                            </span>
-                        ) : <i className={`fa ${item.icon ?? 'fa-circle'} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />}
-                        <span className="local-dimensions-hubv2-menu-label">{item.label}</span>
-                        {item.shortcut ? (
-                            <span className="local-dimensions-hubv2-keys" aria-hidden="true">
-                                {shortcutCaps(item.shortcut, mac).map((cap) => <kbd key={cap}>{cap}</kbd>)}
-                            </span>
+            {blocksOf(items).map(({radio, first, items: block}) => {
+                const group = radio === undefined ? undefined : groups[radio];
+                const drawn = block.map((item, index) => button(item, first + index));
+                return (
+                    <Fragment key={block[0].id}>
+                        {block[0].separator ? <div className="local-dimensions-hubv2-menu-sep" role="separator" /> : null}
+                        {group?.heading ? (
+                            <div className="local-dimensions-hubv2-menu-head" aria-hidden="true">{group.label}</div>
                         ) : null}
-                    </button>
-                </Fragment>
-            ))}
+                        {group ? <div role="group" aria-label={group.label}>{drawn}</div> : drawn}
+                    </Fragment>
+                );
+            })}
         </div>,
         document.body
     );

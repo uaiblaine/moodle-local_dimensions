@@ -35,6 +35,26 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/Legend": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LensButton": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LensList": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/MapFoot": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/MapTools": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Menu": {
     "eject": "risky",
     "wrap": "risky"

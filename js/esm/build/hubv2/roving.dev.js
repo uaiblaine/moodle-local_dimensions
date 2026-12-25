@@ -26,6 +26,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
   const [active, setActive] = useState(FRAMEWORK_ID);
   const activeRef = useRef(FRAMEWORK_ID);
   const inside = useRef(false);
+  const own = useRef(false);
   const previous = useRef(order);
   const latest = useRef(options);
   latest.current = options;
@@ -48,7 +49,9 @@ const useRoving = /* @__PURE__ */ __name((options) => {
         return false;
       }
       latest.current.beforeFocus?.(key, flag);
+      own.current = true;
       element.focus({ preventScroll: true });
+      own.current = false;
       return true;
     }, "attempt");
     if (attempt()) {
@@ -87,10 +90,14 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     if (!element || !event.currentTarget.contains(element)) {
       return;
     }
+    const came = !inside.current && !own.current && event.target === element;
     inside.current = true;
     const key = latest.current.keyOf(element);
     if (key !== void 0) {
       makeActive(key);
+      if (came && element.matches(":focus-visible")) {
+        latest.current.onEnter?.(key);
+      }
     }
   }, [makeActive]);
   const onBlur = useCallback((event) => {

@@ -93,13 +93,22 @@ import Editor from './Editor';
 import FormWindow from './FormWindow';
 import {codeTitle, findingCounts, orderFindings, stepFinding} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
-import {IDLE, LENSES, indexInsights, insightFacts, latest, lensOf} from './insights';
+import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
+import {lensLegend, listsNothing} from './legendview';
+import Legend from './Legend';
+import type {LegendProps} from './Legend';
+import LensButton from './LensButton';
 import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
-import {CheckButton, Checker, LensSection, LensSwitch} from './LensPanel';
+import LensList from './LensList';
+import {CheckButton, Checker} from './LensPanel';
+import MapFoot from './MapFoot';
+import {ZOOM} from './toolgroups';
+import type {ToolId} from './toolgroups';
 import {focusPlace, focusReturn, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane} from './focusreturn';
+import {useHeldFocus} from './heldfocus';
 import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
 import {cueOf} from './droptarget';
@@ -115,19 +124,15 @@ import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
 import {carryOf, focusIsFree, hold, useCarried} from './carry';
 import ColumnHeads from './ColumnHeads';
-import type {Viewport} from './ColumnHeads';
 import {columnHeads, deepestLevel} from './columns';
-import {
-    Background, BackgroundVariant, Controls, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow,
-} from '../../vendor/xyflow/xyflow.js';
-import type {AriaLabelConfig, FitViewOptions, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
+import {Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
+import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import {load, notifyError} from './amd';
 import type {RuleConfig} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
 import {branchTarget, entryKey, isTypeAheadKey, keyAction, navOrder, nodeName, panTarget, typeAhead} from './keynav';
-import type {Rect} from './keynav';
-import type {NameInfo} from './keynav';
+import type {NameInfo, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
 import type {OutlineActions, OutlineEditor, OutlineHint} from './Outline';
 import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows} from './outlinerows';
@@ -152,7 +157,7 @@ import type {Flight, MoveAsk, MoveOutcome, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
 import MoveToast from './MoveToast';
-import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, RuleEdge} from './Nodes';
+import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from './Nodes';
 import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {PanelActions, RelatedState} from './Panel';
@@ -179,6 +184,9 @@ import type {DeleteCheck, HubProps, PathItem, StructureNode, UsageKind} from './
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useEmptied, useFilling} from './usefilling';
+import {measureMap, useFraming} from './useframing';
+import {useLensSaid} from './uselenssaid';
 import {useMoves} from './usemoves';
 import type {MovesHost, Out, Question} from './usemoves';
 import {usePanes} from './usepanes';
@@ -186,6 +194,8 @@ import {useSections} from './usesections';
 import {useTreeDrag} from './usetreedrag';
 import type {DragHost, Dragged} from './usetreedrag';
 import {useUsage} from './useusage';
+import {useZoom} from './usezoom';
+import {viewportFeed} from './viewportfeed';
 
 /**
  * What the outline shows of a place: the drag's while there is one, and then what its drop showed, while the move is out.
@@ -215,32 +225,17 @@ const NODE_TYPES = {framework: FrameworkNode, competency: CompetencyNode, more: 
 /** The keys that turn the mouse wheel into zoom: the wheel alone scrolls the page. */
 const ZOOM_KEYS = ['Control', 'Meta'];
 
-/** The overview map's size, in pixels; FIT reserves the corner it covers. */
-const MINIMAP = {width: 140, height: 96};
-
-/**
- * How the tree is framed: a margin all round, above it room for the column headings (ColumnHeads.tsx) and
- * below it room for the overview map and the controls, so that no fitted node sits under any of them.
- */
-const FIT: FitViewOptions = {padding: {top: '56px', right: '32px', bottom: '140px', left: '32px'}, maxZoom: 1};
-
 /** The height a card's toolbar takes above the card, in pixels, which a card brought into view leaves free. */
 const TOOLBAR_ROOM = 32;
 
 /** The id of the canvas's description: the levels its columns are, in words. */
 const COLUMNS_ID = 'local-dimensions-hubv2-columns';
 
-/** Edge components by edge type. */
-const EDGE_TYPES = {rule: RuleEdge};
-
 /** A map node's wrapper, as React Flow draws it; its data-id is the node's key. */
 const NODE_SELECTOR = '.react-flow__node';
 
 /** An outline row; its data-key is the item's key. */
 const ROW_SELECTOR = '[role="treeitem"]';
-
-/** The map's own overlays a focused node must not sit under (WCAG 2.4.11). */
-const OVERLAYS = '.react-flow__minimap, .react-flow__controls';
 
 /** How long a pause ends a type-ahead query, in milliseconds (the APG examples' 500). */
 const TYPE_AHEAD_PAUSE = 500;
@@ -347,6 +342,8 @@ const PANEL_WIDTH_PROPERTY = '--local-dimensions-hubv2-panel-width';
 const MESSAGE_PROPERTY = '--local-dimensions-hubv2-messagefoot';
 const DOCK_STANDS = 12;
 
+/** The property with how tall what stands at the map's foot is, over which the map alone has that message. */
+const FOOT_PROPERTY = '--local-dimensions-hubv2-mapfoot';
 
 /** How long after the workspace mounts the insights are read, so the checker's count can show, in milliseconds. */
 const INSIGHTS_DELAY = 800;
@@ -394,6 +391,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [landed, setLanded] = useState<{key: string, serial: number} | null>(null);
     const [messageroom, setMessageroom] = useState(0);
     const [dockroom, setDockroom] = useState(0);
+    const [footroom, setFootroom] = useState(0);
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
@@ -433,7 +431,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [display, setDisplay] = useState<OutlineDisplay>(() => displayFrom({}));
     const rootRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLHeadingElement>(null);
-    const lensHeading = useRef<HTMLHeadingElement>(null);
     const mac = useMemo(isMac, []);
     // The pane that last had the focus: where a layer opened from another layer gives it back.
     const lastPane = useRef<Pane | null>(null);
@@ -457,11 +454,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         revealed.current?.();
         revealed.current = null;
     };
-    // The lens, its measure, the framework's insights (insights.ts) and the names the tree has not loaded.
+    // The lens, the framework's insights (insights.ts) and the names the tree has not loaded.
     const [lens, setLens] = useState<Lens>(() => lensOf(props.lens));
     const lensRef = useRef<Lens>(lens);
     lensRef.current = lens;
-    const [measure, setMeasure] = useState<Measure>('courses');
     const [insightsState, setInsights] = useState<InsightsState>(IDLE);
     const insightsStatus = useRef<InsightsState['status']>('idle');
     const indexRef = useRef<InsightsIndex | null>(null);
@@ -469,30 +465,32 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [names, setNames] = useState<Record<number, string>>({});
     const naming = useRef(new Set<number>());
     const namedPaths = useRef<Record<number, number[]>>({});
-    // The checker's panel mode, the finding chosen last, and whether a reveal from it keeps it open.
-    const [checker, setChecker] = useState(false);
+    // What fills the panel, the checker or the lens's list (usefilling.ts), and the finding chosen last.
     const [findingAt, setFindingAt] = useState<number | null>(null);
     const findingAtRef = useRef<number | null>(null);
-    const holdChecker = useRef(false);
     const checkButton = useRef<HTMLButtonElement>(null);
-    const checkerHeading = useRef<HTMLHeadingElement>(null);
+    const lensButton = useRef<HTMLButtonElement>(null);
+    const listButton = useRef<HTMLButtonElement>(null);
+    const fillingHeading = useRef<HTMLHeadingElement>(null);
+    const filling = useFilling({heading: fillingHeading, summary: summaryRef, listbutton: listButton, lensbutton: lensButton});
+    const {selected: endFilling} = filling;
+    const checker = filling.content.filling === 'checker';
     // The panes' widths, the panel's rail and what of the panel stays from one competency to the next.
     const side = usePanes({
         saved: props.panes,
-        lens: lensOf(props.lens),
         layout,
-        checker,
+        content: filling.content,
         moving: moving !== null,
         root: rootRef,
         panes: panesBox,
-        fallback: checkerHeading,
-        /**
-         * Hiding the panel closes the checker, which is in it.
-         *
-         * @returns {void}
-         */
-        onHide: () => setChecker(false),
+        fallback: fillingHeading,
+        onHide: filling.clear,
     });
+    // What had the focus in the panel goes with what the panel stops showing, or with the panel. A move's own buttons are let
+    // go of: where the focus goes from them is the move's to say.
+    const heldpanel = useHeldFocus((gone) => (gone.closest('.local-dimensions-hubv2-movesec') ? null
+        : side.refs.rail.current ?? side.refs.name.current ?? fillingHeading.current));
+    const {measure, minimap} = side.view;
     // Asked for only while the panel, which alone shows it, does.
     const usage = useUsage(props.usageaccess, side.describes);
     const {read: readUses, clear: clearUses} = usage;
@@ -690,23 +688,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [readUses, loadRelated]);
 
     /**
-     * Select a competency, or the framework with null, and keep it in the address. A selection closes the
-     * checker, unless the checker made it (holdChecker).
+     * Select a competency, or the framework with null, and keep it in the address. A selection ends what fills the panel,
+     * unless that is what led to it (panelstate.ts).
      *
      * @param {number|null} id The competency.
+     * @param {boolean} led Whether a finding or a name of the list led there.
      * @returns {void}
      */
-    const choose = useCallback((id: number | null): void => {
+    const choose = useCallback((id: number | null, led: boolean = false): void => {
         if (id !== selectedRef.current) {
             // It is of the competency selected until now, which may be gone.
             setUsageWindow(null);
         }
         selectedRef.current = id;
         setSelected(id);
-        // Selecting something closes the checker, unless the checker is what revealed it.
-        if (!holdChecker.current) {
-            setChecker(false);
-        }
+        endFilling(led);
         rememberSelection(id);
         setRelated({status: 'loading', items: []});
         if (id === null) {
@@ -717,19 +713,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         loadSelection(id);
         loadSections(id, false);
-    }, [clearUses, clearSections, loadSelection, loadSections]);
+    }, [clearUses, clearSections, endFilling, loadSelection, loadSections]);
 
     /**
      * Reveal a competency, select it and centre the canvas on it.
      *
      * @param {number} id The competency.
      * @param {Array} pathids Its ancestors, root first.
+     * @param {boolean} led Whether what fills the panel led there.
      * @returns {Promise} Resolves once revealed.
      */
-    const reveal = useCallback((id: number, pathids: number[]): Promise<void> =>
+    const reveal = useCallback((id: number, pathids: number[], led: boolean = false): Promise<void> =>
         ensureVisible(id, pathids).then(() => {
             centreOn.current = competencyKey(id);
-            choose(id);
+            choose(id, led);
             return undefined;
         }), [choose, ensureVisible]);
 
@@ -1038,44 +1035,35 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [setImpact]);
 
     /**
-     * Pan the map, unless a node is already wholly visible and clear of the overview map and the
-     * controls (keynav.panTarget); without animation when the viewer asks for reduced motion.
+     * The box of a card on the map, its toolbar's room above it included.
+     *
+     * @param {string} key The node's key.
+     * @returns {object|null} The box, in the map's coordinates, or null while it is not placed.
+     */
+    const boxOf = (key: string): Rect | null => {
+        const position = graphRef.current?.positions[key];
+        if (!position) {
+            return null;
+        }
+        // The toolbar keeps its size, so the room it takes above the card grows as the map is zoomed out.
+        const room = framework.canmanage ? TOOLBAR_ROOM / flow.getZoom() : 0;
+        return {x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room};
+    };
+
+    /**
+     * Pan the map, unless a node is already wholly visible and clear of what stands on the map
+     * (keynav.panTarget); without animation when the viewer asks for reduced motion.
      *
      * @param {string} key The node's key.
      * @returns {void}
      */
     const panTo = (key: string): void => {
-        const position = graphRef.current?.positions[key];
-        const canvas = measureCanvas();
-        if (!position || !canvas) {
-            return;
-        }
-        const viewport = flow.getViewport();
-        // The toolbar keeps its size, so the room it takes above the card grows as the map is zoomed out.
-        const room = framework.canmanage ? TOOLBAR_ROOM / viewport.zoom : 0;
-        const box = {x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room};
-        const target = panTarget(box, viewport, canvas.view, canvas.obstacles);
+        const box = boxOf(key);
+        const canvas = measureMap(canvasRef.current);
+        const target = box && canvas ? panTarget(box, flow.getViewport(), canvas.view, canvas.obstacles) : null;
         if (target) {
             flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), duration: motionDuration(200)}).catch(() => null);
         }
-    };
-
-    /**
-     * The map's size and its overlays (the overview map, the controls), in pixels from its top left corner.
-     *
-     * @returns {object|null} The view's size and the overlays' boxes, or null while the map is not drawn.
-     */
-    const measureCanvas = (): {view: {width: number, height: number}, obstacles: Rect[]} | null => {
-        const element = canvasRef.current?.querySelector<HTMLElement>('.react-flow');
-        if (!element) {
-            return null;
-        }
-        const box = element.getBoundingClientRect();
-        const obstacles = [...element.querySelectorAll<HTMLElement>(OVERLAYS)].map((overlay) => {
-            const rect = overlay.getBoundingClientRect();
-            return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
-        });
-        return {view: {width: box.width, height: box.height}, obstacles};
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
@@ -1112,6 +1100,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 panTo(key);
             }
         },
+        onEnter: panTo,
     });
 
     const outlineStop = useRoving({
@@ -2056,12 +2045,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * Reveal, select and centre a competency named by id only (a lens's list, a finding): its path is the tree's
      * when it is loaded, the one its name came with, or asked of the server; the framework is selected for ROOT.
      *
+     * What asks for one does not end what fills the panel: it is that, or it shows the one selected already.
+     *
      * @param {number} id The competency, ROOT for the framework.
      * @returns {Promise} Resolves once revealed (or found gone).
      */
     const revealId = (id: number): Promise<void> => {
         if (id === ROOT) {
-            choose(null);
+            choose(null, true);
             focusItem(FRAMEWORK_ID);
             return Promise.resolve();
         }
@@ -2073,7 +2064,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         } else {
             path = getNode(id).then((answer) => (answer.found ? answer.pathids ?? [] : null));
         }
-        return track('reveal', path.then((pathids) => (pathids === null ? undefined : reveal(id, pathids))));
+        return track('reveal', path.then((pathids) => (pathids === null ? undefined : reveal(id, pathids, true))));
     };
 
     /**
@@ -2101,12 +2092,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         findingAtRef.current = position;
         setFindingAt(position);
-        holdChecker.current = true;
-        try {
-            await revealId(check.competencyid);
-        } finally {
-            holdChecker.current = false;
-        }
+        await revealId(check.competencyid);
         const name = check.competencyid === ROOT
             ? framework.shortname
             : treeRef.current.nodes[check.competencyid]?.shortname ?? '';
@@ -2125,9 +2111,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const openChecker = (): void => {
         setMenu(null);
-        setChecker(true);
+        filling.open('checker');
         ensureInsights().catch(notifyError);
-        window.requestAnimationFrame(() => checkerHeading.current?.focus());
     };
 
     /**
@@ -2136,7 +2121,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const closeChecker = (): void => {
-        setChecker(false);
+        filling.clear();
         checkButton.current?.focus();
     };
 
@@ -2150,7 +2135,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const stepToFinding = (forward: boolean): void => {
         track('finding', (async() => {
             setMenu(null);
-            setChecker(true);
+            filling.open('checker', {quiet: true});
             if (!indexRef.current) {
                 await ensureInsights();
             }
@@ -2176,6 +2161,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const changeLens = (next: Lens): void => {
+        // The list is the other lens's.
+        filling.dropList();
         setLens(next);
         lensRef.current = next;
         rememberLens(next);
@@ -2190,25 +2177,49 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             })
             .catch(notifyError);
         if (next !== 'none') {
-            // Its legend, its measure and its failure are in the panel: a hidden one shows itself for the visit.
-            side.keep({lensvisit: true});
             ensureInsights().catch(notifyError);
         }
     };
 
     /**
-     * Turn on the lens a number of the framework's summary leads to, its heading focused.
+     * Choose what the usage lens counts, which turns that lens on. It lasts for the visit.
+     *
+     * @param {string} next The measure.
+     * @returns {void}
+     */
+    const changeMeasure = (next: Measure): void => {
+        side.keep({measure: next});
+        if (lensRef.current !== 'usage') {
+            changeLens('usage');
+        }
+    };
+
+    /**
+     * Open the lens's list in the panel from the legend, or close it, the focus staying on the button.
+     *
+     * @returns {void}
+     */
+    const toggleList = (): void => {
+        if (filling.content.filling === 'list') {
+            filling.clear();
+        } else {
+            filling.open('list');
+        }
+    };
+
+    /**
+     * Turn on the lens a number of the framework's summary leads to, and open its list.
      *
      * @param {string} next The lens.
      * @returns {void}
      */
     const leadToLens = (next: Lens): void => {
         changeLens(next);
-        window.requestAnimationFrame(() => lensHeading.current?.focus());
+        filling.open('list', {fromsummary: true});
     };
 
     /**
-     * Run an action of the registry on a competency named by a list (a rule block, a finding), revealing it first
+     * Run an action of the registry on a competency named by a finding, revealing it first
      * when the tree has not loaded it: the registry decides on the loaded competency.
      *
      * @param {string} action The action.
@@ -2228,10 +2239,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             run();
             return;
         }
-        holdChecker.current = true;
-        revealId(id).then(run).finally(() => {
-            holdChecker.current = false;
-        }).catch(notifyError);
+        revealId(id).then(run).catch(notifyError);
     };
 
     /**
@@ -3735,7 +3743,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {string} Its name, empty while unknown.
          */
         nameOf: (id) => tree.nodes[id]?.shortname ?? names[id] ?? '',
+        /**
+         * A competency's parent.
+         *
+         * @param {number} id The competency.
+         * @returns {number|null} The parent, null for a top-level one.
+         */
+        parentOf: (id) => tree.nodes[id]?.parentid || null,
     }) : NO_MARKS), [index, lens, drawn, labels, measure, mappairs, tree, names]);
+    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure), [labels, lens, insightsState, measure]);
+    useLensSaid(labels, lens, measure, legend, announce);
+    useEmptied(filling, listsNothing(index, legend));
     const findingsmarked = useMemo(
         () => (checker && index ? findingCounts(index.answer.checks) : NO_FINDINGS),
         [checker, index]
@@ -3746,6 +3764,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         findings: findingsmarked,
         findingwords,
         impact,
+        relations: lens !== 'relations' && index
+            /**
+             * How many competencies one is related to.
+             *
+             * @param {number} id The competency.
+             * @returns {number} The count.
+             */
+            ? (id: number): number => index.relations.get(id) ?? 0
+            : undefined,
         counts: lens === 'rules' && index
             /**
              * Whether the parent's rule counts the child.
@@ -3759,6 +3786,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         pairs: mappairs ? mappairs.edges : undefined,
     }), [marks, findingsmarked, findingwords, impact, lens, index, mappairs]);
 
+    const relatedwords = useCallback((total: number): string => fillCount(labels, 'hubv2_outline_related', total), [labels]);
     const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
     const pickedset = useMemo(() => new Set(picked.ids), [picked]);
     const graph = useMemo(() => buildGraph({
@@ -3773,11 +3801,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             name: nameOf,
             framework: frameworkName,
             picked: labels.hubv2_bulk_picked,
+            related: relatedwords,
         },
         rtl,
         decor,
         picked: pickedset,
-    }), [tree, framework, count, selected, relatedids, moving, labels, moreLabel, nameOf, frameworkName, rtl, decor, pickedset]);
+    }), [tree, framework, count, selected, relatedids, moving, labels, moreLabel, nameOf, frameworkName, relatedwords, rtl, decor,
+        pickedset]);
 
     // A pick that left the tree (deleted, or forgotten with a branch after a move) leaves the picks.
     useEffect(() => {
@@ -3912,7 +3942,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         const parent = graph.positions[competencyKey(id)];
-        const canvas = measureCanvas();
+        const canvas = measureMap(canvasRef.current);
         const done = revealed.current;
         revealing.current = null;
         revealed.current = null;
@@ -3977,17 +4007,49 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const onMapHover = useCallback((id: number, on: boolean): void => latestTools.current.hoverItem(id, 'map', on), []);
 
-    // The map's view, for the column headings: React Flow reports every move, and the headings listen.
-    const viewportListener = useRef<((viewport: Viewport) => void) | null>(null);
-    const subscribeViewport = useCallback((listener: (viewport: Viewport) => void): (() => void) => {
-        viewportListener.current = listener;
-        return () => {
-            if (viewportListener.current === listener) {
-                viewportListener.current = null;
-            }
-        };
-    }, []);
+    // The map's view: React Flow reports every move, the column headings and the canvas's own zoom listen.
+    const [viewfeed] = useState(viewportFeed);
     const readViewport = useCallback((): Viewport => flow.getViewport(), [flow]);
+    useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);
+    const stands = useMemo(() => ({legend, minimap}), [legend, minimap]);
+    const fitMap = useFraming({
+        flow, canvas: canvasRef, foot: footroom, dock: dockroom, shows: stands, settled: legend?.status !== 'reading',
+        /**
+         * The box of the card that is the map's Tab stop.
+         *
+         * @returns {object|null} The box.
+         */
+        current: () => boxOf(mapStop.activeRef.current),
+        onView: viewfeed.publish,
+    });
+    /**
+     * Run a tool of the map's toolbar.
+     *
+     * @param {string} id The tool.
+     * @returns {void}
+     */
+    const runMapTool = (id: ToolId): void => {
+        switch (id) {
+            case 'zoomin':
+                flow.zoomIn({duration: motionDuration(150)}).catch(() => null);
+                break;
+            case 'zoomout':
+                flow.zoomOut({duration: motionDuration(150)}).catch(() => null);
+                break;
+            case 'percent':
+                flow.zoomTo(1, {duration: motionDuration(200)}).catch(() => null);
+                break;
+            case 'fit':
+                fitMap();
+                break;
+            case 'expandall':
+            case 'collapseall':
+                runAction(id, null);
+                break;
+            default:
+                break;
+        }
+    };
     const levels = useMemo(() => deepestLevel(tree), [tree]);
     const heads = useMemo(
         () => columnHeads(levels, framework.taxonomies, framework.taxonomyfallback, rtl),
@@ -4210,11 +4272,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         'node.a11yDescription.keyboardDisabled': labels.hubv2_a11y_node,
         // Spoken when a node is moved by the arrow keys, which a node that cannot be dragged never is.
         'node.a11yDescription.ariaLiveMessage': silent,
-        'controls.ariaLabel': labels.hubv2_a11y_controls,
-        'controls.zoomIn.ariaLabel': labels.hubv2_zoomin,
-        'controls.zoomOut.ariaLabel': labels.hubv2_zoomout,
-        'controls.fitView.ariaLabel': labels.hubv2_fitview,
-        'controls.interactive.ariaLabel': labels.hubv2_a11y_controls,
         'minimap.ariaLabel': labels.hubv2_minimap,
         'handle.ariaLabel': labels.hubv2_a11y_handle,
     }), [labels]);
@@ -4431,9 +4488,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         [bulkmoving, tree, picked]
     );
 
-    // Usage is offered unless the viewer is told none; while it is the lens shown, its cell stays, pressed.
-    const offeredlenses = LENSES.filter((value) => value !== 'usage' || lens === 'usage' || index?.answer.usagelevel !== 'none');
     const facts = insightFacts(index);
+    const offeredlenses = offeredLenses({current: lens, usagelevel: facts.usagelevel, canmanage: framework.canmanage});
+    const legendprops: LegendProps | null = legend && {
+        labels, view: legend, listed: filling.content.filling === 'list', listRef: listButton, onList: toggleList,
+        onRetry: actions.retryInsights, lensRef: lensButton,
+    };
+    /**
+     * The legend at the tree's foot, while no map is drawn to have it.
+     *
+     * @returns {object|null} The legend.
+     */
+    const treeLegend = (): ReactNode => (legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null);
+    const wholetree = contextFor(null);
     const orderedfindings = orderFindings(facts.checks);
     const loadedids = Object.keys(tree.nodes).map(Number);
     /**
@@ -4445,11 +4512,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const fallbackState = (): ActionState => (framework.canmanage && moving === null ? 'enabled' : 'hidden');
 
     /**
-     * The checker's panel mode while it is open.
+     * The checker's panel mode.
      *
-     * @returns {object|null} The checker, or null while it is closed.
+     * @returns {object} The checker.
      */
-    const checkerPanel = (): ReactNode => (checker ? (
+    const checkerPanel = (): ReactNode => (
         <Checker
             labels={labels}
             state={insightsState}
@@ -4468,9 +4535,53 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 loadInsights().catch(notifyError);
             }}
             onClose={closeChecker}
-            headingRef={checkerHeading}
+            headingRef={fillingHeading}
         />
-    ) : null);
+    );
+
+    /**
+     * What fills the panel in place of what is selected.
+     *
+     * @returns {object|null} The checker or the lens's list with the panel's name, null while nothing does.
+     */
+    const filled = (): {label: string, content: ReactNode} | null => {
+        if (checker) {
+            return {label: labels.hubv2_checker_title, content: checkerPanel()};
+        }
+        const {content, closeList} = filling;
+        if (content.filling !== 'list' || legend === null || lens === 'none') {
+            return null;
+        }
+        return {label: legend.list?.title ?? legend.title, content: (
+            <LensList
+                key={`${lens} ${measure}`}
+                labels={labels}
+                lens={lens}
+                state={insightsState}
+                measure={measure}
+                view={legend}
+                loaded={loadedids}
+                trail={content.trail}
+                nameOf={nameById}
+                need={need}
+                onName={(id, trail) => {
+                    filling.leave(trail);
+                    revealListed(id);
+                }}
+                onRetry={actions.retryInsights}
+                onClose={closeList}
+                headingRef={fillingHeading}
+            />
+        )};
+    };
+
+    /**
+     * The way back to the list, while what is selected was reached from it.
+     *
+     * @returns {object|null} How many the list is about, and what brings it back.
+     */
+    const wayBack = (): {count: number, onBack: () => void} | null =>
+        (filling.content.trail && legend?.list ? {count: legend.list.count, onBack: filling.back} : null);
 
     /**
      * The panel with the divider that sizes it, or the rail that shows it again.
@@ -4514,24 +4625,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     nameRef={side.refs.name}
                     hideRef={side.refs.button}
                     summaryRef={summaryRef}
-                    lens={(
-                        <LensSection
-                            labels={labels}
-                            lens={lens}
-                            state={insightsState}
-                            measure={measure}
-                            loaded={loadedids}
-                            nameOf={nameById}
-                            need={need}
-                            reveal={revealListed}
-                            ruleState={(id) => (tree.nodes[id] ? actionState('rule', contextFor(id)) : fallbackState())}
-                            runOn={runOn}
-                            onMeasure={setMeasure}
-                            onRetry={actions.retryInsights}
-                            headingRef={lensHeading}
-                        />
-                    )}
-                    checker={checkerPanel()}
+                    filled={filled()}
+                    back={wayBack()}
+                    held={heldpanel}
                     sections={sectionsFor(sectionsState, selected)}
                 />
             ) : (
@@ -4605,7 +4701,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 <DragLayer labels={labels} layerRef={dragLayer} place={drag.place}
                     copy={{
                         name: source.shortname,
-                        band: bandOf(source, rows.find((row) => row.key === competencyKey(source.id))?.level ?? 1),
+                        band: bandOf(source),
                         children: branch || !source.haschildren ? branch?.total ?? 0 : null,
                     }}
                     words={dropWords(labels, dragged.target, nameNow)} refused={dragged.target.kind === 'refused'} />
@@ -4617,7 +4713,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const relatedcount = related.status === 'ready' ? related.items.length : null;
     const widthstyle = {
         [WIDTH_PROPERTY]: `${side.outline.width}px`, [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
-        [MESSAGE_PROPERTY]: `calc(0.5rem + ${dockroom}px)`,
+        [MESSAGE_PROPERTY]: `calc(0.5rem + ${dockroom}px)`, [FOOT_PROPERTY]: `${footroom}px`,
     } as CSSProperties;
     const rootclasses = ['local-dimensions-hubv2-layout', LAYOUT_CLASSES[layout]];
     if (moving !== null) {
@@ -4634,13 +4730,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         <div className={rootclasses.join(' ')} style={widthstyle} ref={rootRef} onKeyDown={onRootKeyDown}>
             <div className="local-dimensions-hubv2-main">
                 <div className="local-dimensions-hubv2-bar">
-                    <LensSwitch labels={labels} lens={lens} offered={offeredlenses} onChange={changeLens} />
                     <Search labels={labels} frameworkid={framework.id} onChoose={actions.reveal} />
-                    {panes.map ? (
-                        <span className="local-dimensions-hubv2-hint">
-                            <i className="fa fa-search-plus me-1" aria-hidden="true" />{labels.hubv2_zoomhint}
-                        </span>
-                    ) : null}
+                    <LensButton labels={labels} lens={lens} measure={measure} offered={offeredlenses} asked={question !== null}
+                        rtl={rtl} mac={mac} buttonRef={lensButton} onLens={changeLens} onMeasure={changeMeasure} />
                     <CheckButton labels={labels} findings={facts.findings} open={checker}
                         buttonRef={checkButton} onToggle={() => (checker ? closeChecker() : openChecker())} />
                     <button
@@ -4695,6 +4787,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             dragged={dragged}
                             cue={cueFor(rows, dragged, moves.out)}
                             message={message('outline')}
+                            legend={treeLegend()}
                             room={messageroom}
                             asked={question !== null}
                             landed={landed}
@@ -4757,7 +4850,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                 heads={heads}
                                 cardwidth={CARD.width}
                                 read={readViewport}
-                                subscribe={subscribeViewport}
+                                subscribe={viewfeed.subscribe}
                                 describedby={COLUMNS_ID}
                                 canedit={actionState('fwedit', contextFor(null)) === 'enabled'}
                                 onEdit={editLevels}
@@ -4767,9 +4860,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                     nodes={nodes}
                                     edges={graph.edges}
                                     nodeTypes={NODE_TYPES}
-                                    edgeTypes={EDGE_TYPES}
                                     onNodesChange={onNodesChange}
-                                    onMove={(event, viewport) => viewportListener.current?.(viewport)}
+                                    onMove={(event, viewport) => viewfeed.publish(viewport)}
                                     // The workspace's own keyboard (walk) replaces the library's: no tabindex 0 on
                                     // every node, no Enter, Space or Escape of its own, no pan on focus.
                                     nodesFocusable={false}
@@ -4787,10 +4879,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                     zoomOnPinch
                                     preventScrolling={false}
                                     zoomActivationKeyCode={ZOOM_KEYS}
-                                    fitView
-                                    fitViewOptions={FIT}
-                                    minZoom={0.2}
-                                    maxZoom={1.5}
+                                    minZoom={ZOOM.min}
+                                    maxZoom={ZOOM.max}
                                     ariaLabelConfig={aria}
                                     // The library's wrapper is an application; it is named after the framework it draws.
                                     aria-label={framework.shortname}
@@ -4798,11 +4888,24 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                 >
                                     <Background variant={BackgroundVariant.Dots} gap={18} size={1}
                                         className="local-dimensions-hubv2-dots" />
-                                    <Controls showInteractive={false} fitViewOptions={FIT} />
-                                    <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} />
                                 </ReactFlow>
                             </CanvasContext.Provider>
-                            {message('map')}
+                            <div className="local-dimensions-hubv2-mapslot">
+                                <MapFoot
+                                    labels={labels}
+                                    rtl={rtl}
+                                    facts={{alone: !panes.outline, expand: actionState('expandall', wholetree),
+                                        collapse: actionState('collapseall', wholetree)}}
+                                    read={readViewport}
+                                    subscribe={viewfeed.subscribe}
+                                    onRun={runMapTool}
+                                    minimap={minimap}
+                                    onMinimap={(shown) => side.keep({minimap: shown})}
+                                    legend={legendprops}
+                                    onRoom={setFootroom}
+                                />
+                                {message('map')}
+                            </div>
                         </div>
                     ) : null}
                 </div>

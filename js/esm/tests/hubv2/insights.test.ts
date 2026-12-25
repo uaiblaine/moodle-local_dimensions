@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LENSES, indexInsights, isLens, latest, usageOf} from '../../src/hubv2/insights';
+import {LENSES, indexInsights, insightFacts, isLens, latest, offeredLenses, usageOf} from '../../src/hubv2/insights';
 import type {Insights} from '../../src/hubv2/types';
 
 const ANSWER: Insights = {
@@ -56,6 +56,22 @@ describe('the lenses', () => {
         expect([...LENSES]).toEqual(['none', 'usage', 'rules', 'relations']);
         expect(['none', 'usage', 'rules', 'relations'].every(isLens)).toBe(true);
         ['', 'Usage', 'checker', null, 1].forEach((value) => expect(isLens(value)).toBe(false));
+    });
+
+    it('are all offered, but usage to who is told none; before the answer, to who manages the framework', () => {
+        const usage = (usagelevel: 'exact' | 'presence' | 'none' | null, canmanage: boolean): boolean =>
+            offeredLenses({current: 'none', usagelevel, canmanage}).includes('usage');
+        [true, false].forEach((manages) => {
+            expect([usage('exact', manages), usage('presence', manages), usage('none', manages)]).toEqual([true, true, false]);
+            expect(usage(null, manages)).toBe(manages);
+        });
+        expect(offeredLenses({current: 'none', usagelevel: 'none', canmanage: true})).toEqual(['none', 'rules', 'relations']);
+        // The one shown stays, though the answer says it is not told.
+        expect(offeredLenses({current: 'usage', usagelevel: 'none', canmanage: false})).toEqual([...LENSES]);
+    });
+
+    it('are offered by what the answer tells, once there is one', () => {
+        expect([insightFacts(null).usagelevel, insightFacts(indexInsights(ANSWER)).usagelevel]).toEqual([null, 'exact']);
     });
 });
 

@@ -14,31 +14,24 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The lenses' and the checker's controls and text: the lens switch and the "Check" button of the workspace's
- * bar, the lens's section at the top of the panel (its sentence, the legend with its counts, the list), and the
- * checker's panel mode (its heading and count, the codes present, "Check again", the findings, the codes found
- * nowhere).
+ * The checker's panel mode (its heading and count, the codes present, "Check again", the findings, the codes found nowhere), the
+ * "Check" button of the workspace's bar, and what the checker shares with a lens's list (LensList.tsx): the insights' states, a
+ * name that may not be known yet, and a list's pages.
  *
- * The switch is a view switch in the Design System's segmented form: buttons with aria-pressed in a labelled
- * group, as the tab's own view switch. Every list names competencies the tree may not have loaded: a name the
- * workspace does not know yet is a grey block until it does (the component asks for the names it shows, a page
- * at a time, through `need`). Every competency is a button that reveals it in both panes.
+ * A list names competencies the tree may not have loaded: a name the workspace does not know yet is a grey block until it
+ * does (the component asks for the names it shows, a page at a time, through `need`). Every competency is a button that reveals
+ * it in both panes.
  *
  * @module     local_dimensions/hubv2/LensPanel
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useId, useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import type {ActionId, ActionState} from './commands';
 import {absentCodes, codeTitle, findingGroups, findingSentence, fixFor} from './findings';
-import type {InsightsState, Lens, Measure} from './insights';
-import {MEASURES} from './insights';
-import {
-    BUCKET_CLASSES, BUCKET_LABELS, LENS_LABELS, MEASURE_LABELS, pairWords, relationsLegend, ruleFacts, rulesLegend,
-    unusedIds, usageLegend, usageNotice,
-} from './lenses';
+import type {InsightsState} from './insights';
 import {useHeldFocus} from './heldfocus';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
@@ -56,7 +49,7 @@ export type NameOf = (id: number) => string | null;
  * @param {object} props The props.
  * @returns {ReactNode} The name.
  */
-const Name = ({name}: {name: string | null}): ReactNode => (name !== null ? <>{name}</> : (
+export const Name = ({name}: {name: string | null}): ReactNode => (name !== null ? <>{name}</> : (
     <span className="local-dimensions-sk-block local-dimensions-hubv2-sk-name" aria-hidden="true" />
 ));
 
@@ -67,7 +60,7 @@ const Name = ({name}: {name: string | null}): ReactNode => (name !== null ? <>{n
  * @param {Function} need Asks the workspace for the names it does not know.
  * @returns {void}
  */
-const useNames = (ids: number[], need: (ids: number[]) => void): void => {
+export const useNames = (ids: number[], need: (ids: number[]) => void): void => {
     const key = ids.join(',');
     useEffect(() => {
         if (key !== '') {
@@ -82,49 +75,11 @@ const useNames = (ids: number[], need: (ids: number[]) => void): void => {
  * @param {object} props The props.
  * @returns {ReactNode} The button, or nothing when the list is whole.
  */
-const ShowMore = ({labels, left, onMore}: {labels: Labels, left: number, onMore: () => void}): ReactNode => (left > 0 ? (
-    <button type="button" className="btn btn-link btn-sm p-0" onClick={onMore}>
+export const ShowMore = ({labels, left, onMore}: {labels: Labels, left: number, onMore: () => void}): ReactNode => (left > 0 ? (
+    <button type="button" className="btn btn-link btn-sm p-0 align-self-start" data-control="more" onClick={onMore}>
         {fill(labels.hubv2_showmore, String(Math.min(left, LIST_PAGE)))}
     </button>
 ) : null);
-
-/** The lens switch's props. */
-export type LensSwitchProps = {
-    labels: Labels,
-    lens: Lens,
-    // The lenses offered: usage only when the viewer is told usage.
-    offered: Lens[],
-    onChange: (lens: Lens) => void,
-};
-
-/**
- * The lens switch of the workspace's bar: "Lens", then None, Usage, Rules and Relations.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The switch.
- */
-export const LensSwitch = ({labels, lens, offered, onChange}: LensSwitchProps): ReactNode => {
-    const id = useId();
-    return (
-        <div className="local-dimensions-hubv2-lensswitch">
-            <span id={`${id}-label`} className="local-dimensions-hubv2-lenslabel">{labels.hubv2_lens}</span>
-            <div className="local-dimensions-hubv2-seg" role="group" aria-labelledby={`${id}-label`}>
-                {offered.map((value) => (
-                    <button
-                        key={value}
-                        type="button"
-                        className="local-dimensions-hubv2-seg-cell"
-                        data-lens={value}
-                        aria-pressed={value === lens}
-                        onClick={() => onChange(value)}
-                    >
-                        {labels[LENS_LABELS[value]]}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-};
 
 /** The "Check" button's props. */
 export type CheckButtonProps = {
@@ -175,7 +130,7 @@ export type InsightsStatusProps = {
 };
 
 /**
- * The insights' loading and failure states, shared by the lens's section, the checker and the framework's summary.
+ * The insights' loading and failure states, shared by a lens's list, the checker and the framework's summary.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The skeleton, the failure with its retry, or nothing once read.
@@ -207,271 +162,6 @@ export const InsightsStatus = ({labels, state, onRetry, headingRef, quiet = fals
         );
     }
     return null;
-};
-
-/** One line of a legend: a swatch in the mark's shape, the words, the count. */
-type LegendItem = {key: string, swatch: string, label: string, count: number};
-
-/**
- * A legend: the marks a lens draws, each with its words and how many competencies carry it.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The legend.
- */
-const Legend = ({labels, items}: {labels: Labels, items: LegendItem[]}): ReactNode => (
-    <>
-        <h5 className="local-dimensions-hubv2-subtitle">{labels.hubv2_lens_legend}</h5>
-        <ul className="local-dimensions-hubv2-legend list-unstyled mb-0">
-            {items.map((item) => (
-                <li key={item.key}>
-                    <span className={`local-dimensions-hubv2-swatchbox ${item.swatch}`} aria-hidden="true" />
-                    <span className="local-dimensions-hubv2-legend-label">{item.label}</span>
-                    <span className="local-dimensions-hubv2-legend-count">{item.count}</span>
-                </li>
-            ))}
-        </ul>
-    </>
-);
-
-/** What the lens's section needs from the workspace. */
-export type LensSectionProps = {
-    labels: Labels,
-    lens: Lens,
-    state: InsightsState,
-    measure: Measure,
-    // The competencies the tree has loaded, in its order: the unused ones the answer cannot name.
-    loaded: number[],
-    nameOf: NameOf,
-    need: (ids: number[]) => void,
-    reveal: (id: number) => void,
-    // The registry's decision on the Rule action for a competency, and running it.
-    ruleState: (id: number) => ActionState,
-    runOn: (action: ActionId, id: number) => void,
-    onMeasure: (measure: Measure) => void,
-    onRetry: () => void,
-    // The section's heading, which takes the focus when the framework's summary led here.
-    headingRef?: RefObject<HTMLHeadingElement | null>,
-};
-
-/**
- * The usage lens's part of the panel: the measure switch, the legend and the unused competencies.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section's body.
- */
-const UsageBody = (props: LensSectionProps): ReactNode => {
-    const {labels, state, measure, loaded, nameOf, need, reveal, onMeasure} = props;
-    const [shown, setShown] = useState(LIST_PAGE);
-    const index = state.index;
-    const unused = index ? unusedIds(index, measure, loaded) : {ids: [], complete: true};
-    const visible = unused.ids.slice(0, shown);
-    useNames(visible, need);
-    const measureid = useId();
-    if (!index) {
-        return null;
-    }
-    const level = index.answer.usagelevel;
-    const notice = usageNotice(labels, level);
-    if (level === 'none') {
-        return <p className="local-dimensions-hubv2-lens-notice mb-0">{notice}</p>;
-    }
-    const legend = usageLegend(index, measure).map((line) => ({
-        key: line.bucket,
-        swatch: BUCKET_CLASSES[line.bucket],
-        label: labels[BUCKET_LABELS[line.bucket]],
-        count: line.count,
-    }));
-    return (
-        <>
-            <p className="text-muted small mb-2">{labels.hubv2_lens_usage_desc}</p>
-            {notice ? <p className="local-dimensions-hubv2-lens-notice small mb-2">{notice}</p> : null}
-            <span id={measureid} className="visually-hidden">{labels.hubv2_lens_measure}</span>
-            <div className="local-dimensions-hubv2-seg local-dimensions-hubv2-seg-wrap mb-2" role="group"
-                aria-labelledby={measureid}>
-                {MEASURES.map((value) => (
-                    <button key={value} type="button" className="local-dimensions-hubv2-seg-cell" aria-pressed={value === measure}
-                        onClick={() => onMeasure(value)}>
-                        {labels[MEASURE_LABELS[value]]}
-                    </button>
-                ))}
-            </div>
-            <Legend labels={labels} items={legend} />
-            <h5 className="local-dimensions-hubv2-subtitle">{fill(labels.hubv2_lens_unusedlist, String(unused.ids.length))}</h5>
-            {unused.ids.length === 0 ? <p className="text-muted small mb-0">{labels.hubv2_lens_unused_empty}</p> : null}
-            {!unused.complete ? <p className="text-muted small mb-1">{labels.hubv2_lens_unused_partial}</p> : null}
-            <ul className="local-dimensions-hubv2-lenslist list-unstyled mb-0">
-                {visible.map((id) => (
-                    <li key={id}>
-                        <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={() => reveal(id)}
-                            aria-busy={nameOf(id) === null ? true : undefined}>
-                            <Name name={nameOf(id)} />
-                        </button>
-                    </li>
-                ))}
-            </ul>
-            <ShowMore labels={labels} left={unused.ids.length - visible.length} onMore={() => setShown(shown + LIST_PAGE)} />
-        </>
-    );
-};
-
-/**
- * The rules lens's part of the panel: the legend, then one block per rule.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section's body.
- */
-const RulesBody = (props: LensSectionProps): ReactNode => {
-    const {labels, state, nameOf, need, reveal, ruleState, runOn} = props;
-    const [shown, setShown] = useState(LIST_PAGE);
-    const rules = state.index ? state.index.answer.rules : [];
-    const visible = rules.slice(0, shown);
-    useNames(visible.flatMap((rule) => [rule.competencyid, ...rule.children.filter((c) => c.required).map((c) => c.id)]), need);
-    if (!state.index) {
-        return null;
-    }
-    const counts = rulesLegend(state.index);
-    const legend: LegendItem[] = [
-        {key: 'fire', swatch: 'local-dimensions-hubv2-lens-ruled', label: labels.hubv2_lens_rule_with, count: counts.fire},
-        {key: 'cannotfire', swatch: 'local-dimensions-hubv2-lens-cannotfire', label: labels.hubv2_lens_rule_cannotfire,
-            count: counts.cannotfire},
-        {key: 'without', swatch: 'local-dimensions-hubv2-lens-quiet', label: labels.hubv2_lens_rule_without, count: counts.without},
-    ];
-    return (
-        <>
-            <p className="text-muted small mb-2">{labels.hubv2_lens_rules_desc}</p>
-            <Legend labels={labels} items={legend} />
-            {rules.length === 0 ? <p className="text-muted small mb-0">{labels.hubv2_lens_rules_empty}</p> : null}
-            {visible.map((rule) => {
-                const facts = ruleFacts(labels, rule);
-                const state = ruleState(rule.competencyid);
-                return (
-                    <div key={rule.competencyid} className="local-dimensions-hubv2-ruleblock">
-                        <h5 className="local-dimensions-hubv2-subtitle">
-                            <button type="button" className="btn btn-link btn-sm p-0 text-start"
-                                onClick={() => reveal(rule.competencyid)}>
-                                <Name name={nameOf(rule.competencyid)} />
-                            </button>
-                        </h5>
-                        {!facts.canfire ? (
-                            <p className="local-dimensions-hubv2-status local-dimensions-hubv2-status--warning mb-1">
-                                <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_lens_rule_cannotfire}
-                            </p>
-                        ) : null}
-                        <dl className="local-dimensions-hubv2-kv mb-1">
-                            <dt className="local-dimensions-hubv2-kv-label">{labels.hubv2_lens_rule_type}</dt>
-                            <dd className="local-dimensions-hubv2-kv-value">{facts.type}</dd>
-                            <dt className="local-dimensions-hubv2-kv-label">{labels.hubv2_lens_rule_asks}</dt>
-                            <dd className="local-dimensions-hubv2-kv-value">{facts.asks}</dd>
-                            {facts.available ? (
-                                <>
-                                    <dt className="local-dimensions-hubv2-kv-label">{labels.hubv2_lens_rule_available}</dt>
-                                    <dd className="local-dimensions-hubv2-kv-value">{facts.available}</dd>
-                                </>
-                            ) : null}
-                            {facts.required.length > 0 ? (
-                                <>
-                                    <dt className="local-dimensions-hubv2-kv-label">{labels.hubv2_lens_rule_requiredchildren}</dt>
-                                    <dd className="local-dimensions-hubv2-kv-value">
-                                        {facts.required.map((id, index) => (
-                                            <span key={id}>{index > 0 ? ', ' : null}<Name name={nameOf(id)} /></span>
-                                        ))}
-                                    </dd>
-                                </>
-                            ) : null}
-                            <dt className="local-dimensions-hubv2-kv-label">{labels['tool_lp:outcome']}</dt>
-                            <dd className="local-dimensions-hubv2-kv-value">{facts.outcome}</dd>
-                        </dl>
-                        {state !== 'hidden' ? (
-                            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={state === 'disabled'}
-                                title={state === 'disabled' ? labels.central_rule_nochildren : undefined}
-                                onClick={() => runOn('rule', rule.competencyid)}>
-                                <i className="fa fa-diagram-project me-1" aria-hidden="true" />{labels.hubv2_cmd_rule}
-                            </button>
-                        ) : null}
-                    </div>
-                );
-            })}
-            <ShowMore labels={labels} left={rules.length - visible.length} onMore={() => setShown(shown + LIST_PAGE)} />
-        </>
-    );
-};
-
-/**
- * The relations lens's part of the panel: the legend, then each related pair as two names.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section's body.
- */
-const RelationsBody = (props: LensSectionProps): ReactNode => {
-    const {labels, state, nameOf, need, reveal} = props;
-    const [shown, setShown] = useState(LIST_PAGE);
-    const pairs = state.index ? state.index.answer.pairs : [];
-    const visible = pairs.slice(0, shown);
-    useNames(visible.flatMap((pair) => [pair.a, pair.b]), need);
-    if (!state.index) {
-        return null;
-    }
-    const counts = relationsLegend(state.index);
-    const legend: LegendItem[] = [
-        {key: 'related', swatch: 'local-dimensions-hubv2-lens-related', label: labels.hubv2_lens_related, count: counts.related},
-        {key: 'unrelated', swatch: 'local-dimensions-hubv2-lens-quiet', label: labels.hubv2_lens_unrelated,
-            count: counts.unrelated},
-    ];
-    return (
-        <>
-            <p className="text-muted small mb-2">{labels.hubv2_lens_relations_desc}</p>
-            <Legend labels={labels} items={legend} />
-            <h5 className="local-dimensions-hubv2-subtitle">{fill(labels.hubv2_lens_pairs, String(pairs.length))}</h5>
-            {pairs.length === 0 ? <p className="text-muted small mb-0">{labels.hubv2_lens_pairs_empty}</p> : null}
-            <ul className="local-dimensions-hubv2-lenslist list-unstyled mb-0">
-                {visible.map((pair) => {
-                    const a = nameOf(pair.a);
-                    const b = nameOf(pair.b);
-                    return (
-                        <li key={`${pair.a}-${pair.b}`} aria-label={a !== null && b !== null ? pairWords(labels, a, b) : undefined}>
-                            <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={() => reveal(pair.a)}>
-                                <Name name={a} />
-                            </button>
-                            <i className="fa fa-arrows-left-right mx-2 local-dimensions-hubv2-pairsep" aria-hidden="true" />
-                            <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={() => reveal(pair.b)}>
-                                <Name name={b} />
-                            </button>
-                        </li>
-                    );
-                })}
-            </ul>
-            <ShowMore labels={labels} left={pairs.length - visible.length} onMore={() => setShown(shown + LIST_PAGE)} />
-        </>
-    );
-};
-
-/**
- * The lens's section at the top of the panel: its name, then its body once the insights are read.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section, or nothing without a lens.
- */
-export const LensSection = (props: LensSectionProps): ReactNode => {
-    const {labels, lens, state, headingRef: heading, onRetry} = props;
-    if (lens === 'none') {
-        return null;
-    }
-    let body: ReactNode = null;
-    if (lens === 'usage') {
-        body = <UsageBody {...props} />;
-    } else if (lens === 'rules') {
-        body = <RulesBody {...props} />;
-    } else {
-        body = <RelationsBody {...props} />;
-    }
-    return (
-        <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-lenssec" data-region="lens">
-            <p className="local-dimensions-hubv2-kicker">{labels.hubv2_lens}</p>
-            <h4 ref={heading} tabIndex={-1} className="local-dimensions-hubv2-mainfact">{labels[LENS_LABELS[lens]]}</h4>
-            <InsightsStatus labels={labels} state={state} onRetry={onRetry} headingRef={heading} />
-            {body}
-        </section>
-    );
 };
 
 /** What the checker's panel needs from the workspace. */

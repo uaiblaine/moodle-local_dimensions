@@ -270,7 +270,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - `surface-inset` is a platter, not a ground for coloured ink; `ink-faint` only for inactive
   text; `brand-fill` only under `on-brand-fill`. Focus is one `outline` chained on
   `--bs-emphasis-color`, never brand-coloured, never a `box-shadow` alone.
-- `tests/local/colour_tokens_test.php` (22 mutation-checked arms) holds all of it; the hero's
+- `tests/local/colour_tokens_test.php` (23 mutation-checked arms) holds all of it; the hero's
   inline `background-color` stays inside `{{^hasbgimage}}` and every template-to-stylesheet
   custom-property transport needs its own test (nothing in the pipeline reads that chain).
   `docs/design-kit/tokens.html` names `--mds-*` in documentation only; never in CSS.
@@ -335,8 +335,24 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   the workspace's own width gives it, never by a media query: the theme's drawers take their part of the window. After the
   first paint the page's store has the word over the props, and a write of `preferences.js` carries a member of
   `CHOSEN_ONLY` only when it was chosen since the last one. What lives only in the panel shows it when it is hidden
-  (`panelstate.ts`). A hidden panel asks for nothing that it alone shows, nor does one the checker fills
+  (`panelstate.ts`). A hidden panel asks for nothing that it alone shows, nor does one that something fills
   (`showsSelection()`): `useusage.ts` and `usesections.ts` keep what the selection wants until it is shown.
+- **One thing fills the panel at a time** (`panelstate.ts`, `usefilling.ts`): the checker or a lens's list, one state and never
+  two booleans. Every selection goes through `choose(id, led)`, which ends it unless what fills the panel led there; a panel that
+  went on showing a list said nothing of the row just clicked. A lens never opens the panel: `filling.open('list')` is the
+  legend's button's and the summary's. The focus is asked for with the change (`usefilling.ts`) and given once it is drawn. What
+  comes to fill the panel next (S6's picks) joins `Filling`, takes the shared heading ref, and has its rows in both tests.
+- **The card is 232 by 72 px, one number in three places**: `CARD` (`graph.ts`), the stylesheet and `GRID` (`layout.ts`), which leaves
+  68 and 28 px between cards (`test_a_card_is_the_size_the_layout_counts_on`). A state sets the card's three edge properties
+  (width, style, colour), never `border`: the edge is a `::before`, so the text does not move, and the legend's swatch reads
+  the same three. Ring and edge are divided by the map's zoom (`usezoom.ts`), the one form the ratchet takes for them.
+- **What stands on the map goes in its foot** (`MapFoot.tsx`, outside React Flow, whose canvas is always left to right) **and in
+  `OVERLAYS`** (`useframing.ts`), or a card the keyboard reaches can lie under it. The view is framed once the foot is measured,
+  and a press never pans it. Who follows the map's view subscribes to `viewfeed`; React Flow takes one `onMove`.
+- **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
+  has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
+- **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its
+  canvas in a page written right to left.
 - **A control that goes with its own press gives the focus on** (`heldfocus.ts`): the browser gives it to the page's body,
   where a dialogue's Escape is unheard. The usage window's rule is one, asked after every draw; a new "Try again" or "Load
   more" there carries `data-control`, and one in the panel stands inside a part that spreads the hook's handlers.
@@ -396,7 +412,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   of the page, and Retry would fail for ever.
 - **A new page, service, form, tab or task** goes into `tests/local/every_door_test.php` with its gate, or the suite fails.
 - **A new font size, weight, space, radius or duration off the Design System's scales** fails `scale_ratchet_test`; lower
-  a count when a use reaches the scale, never raise one. The same test fails on any `text-transform: uppercase`.
+  a count when a use reaches the scale, never raise one. The same test fails on any `text-transform: uppercase`, on a shadow
+  that is no elevation token, and on a focus ring whose width is not `--local-dimensions-focus-width`.
 - Web services: `execute_returns()` is an allowlist; when `helper::structure_nodes()` gains a
   field, update every WS that channels it.
 - **No `:has()` over the `class` or `style` attribute** in a shipped sheet: plugin CSS is on every
