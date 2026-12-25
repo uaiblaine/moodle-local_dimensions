@@ -81,7 +81,7 @@ Feature: Read a framework through the Competency hub's lenses and check its stru
     And I press the down key
     And the focused element is "//button[@role='menuitemradio'][normalize-space(.)='Usage']" "xpath_element"
     And I press the escape key
-    And "[role='menu']" "css_element" should not exist
+    And "[role='menu'][aria-label='Lens']" "css_element" should not exist
     And the focused element is ".local-dimensions-hubv2-lensbtn" "css_element"
 
   Scenario: A saved lens survives a later display choice and a visit whose address names no lens
@@ -116,6 +116,11 @@ Feature: Read a framework through the Competency hub's lenses and check its stru
     And I should see "How it is completed" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And "[data-region='lens']" "css_element" should not exist
     When I click on "Back to the list" "button"
+    Then the focused element is "//*[@data-region='lens']//button[starts-with(normalize-space(.), 'Domain A')]" "xpath_element"
+    # The legend's button goes back to the same place while there is a way back.
+    When I click on "Domain A" "button" in the "[data-region='lens']" "css_element"
+    And I should see "How it is completed" in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And I click on "List the rules" "button"
     Then the focused element is "//*[@data-region='lens']//button[starts-with(normalize-space(.), 'Domain A')]" "xpath_element"
     # What is selected anywhere else is what the panel describes, and there is no way back to the list then.
     When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Unused leaf']" "xpath_element"

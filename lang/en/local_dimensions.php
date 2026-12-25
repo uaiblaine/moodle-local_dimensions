@@ -1071,6 +1071,7 @@ $string['hubv2_reordered_down'] = '"{$a->name}" moved down, now {$a->position} o
 $string['hubv2_reordered_up'] = '"{$a->name}" moved up, now {$a->position} of {$a->total}.';
 $string['hubv2_resizeoutline'] = 'Resize the outline';
 $string['hubv2_resizepanel'] = 'Resize the panel';
+$string['hubv2_reveal_gone'] = 'This competency could not be found: it was deleted, or you no longer have access to it.';
 $string['hubv2_rootlevel'] = 'Top level';
 $string['hubv2_scale'] = 'Scale';
 $string['hubv2_scale_values'] = '{$a->name}, {$a->count} values';

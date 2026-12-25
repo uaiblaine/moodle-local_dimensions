@@ -9563,6 +9563,9 @@ a.local-dimensions-central-links-badge-warn:focus {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as a card's is, whatever language the page is in. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* The framework, the first competencies and the current row. */
@@ -10945,11 +10948,13 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     margin-inline-start: auto;
 }
 
-/* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. */
+/* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. On the narrowest maps its buttons give way,
+   none under the 28 px of a card's own, before its end leaves the map. */
 .local-dimensions-hubv2-maptools {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
     align-items: center;
+    max-width: 100%;
     gap: 0.125rem;
     padding: 0.1875rem;
     border: 1px solid var(--local-dimensions-line);
@@ -10960,7 +10965,21 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     pointer-events: auto;
 }
 
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
+    flex: 0 1 auto;
+    width: 2rem;
+    min-width: 1.75rem;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
+        width: 2.25rem;
+    }
+}
+
 .local-dimensions-hubv2-maptools .local-dimensions-hubv2-percent {
+    flex: none;
+    width: auto;
     min-width: 3rem;
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
@@ -11867,8 +11886,9 @@ body.local-dimensions-hubv2-held {
 
 /*
  * The map's column headings (ColumnHeads.tsx): a strip inside the canvas's top edge, which the fitted view leaves
- * free (FIT in Hub.tsx), under the canvas's controls. Hub.tsx writes each heading's left and width from the view.
- * Presses go through the strip to the map, except on a manager's "Level names", the one control of the
+ * free (fitOptions in toolgroups.ts), under the canvas's controls. ColumnHeads.tsx writes each heading's left and width from the
+ * view. No card or line is drawn under them: the pane is clipped there, not covered, so a card's toolbar, which hangs over the
+ * pane, is whole. Presses go through the strip to the map, except on a manager's "Level names", the one control of the
  * strip, above the framework's column.
  */
 .local-dimensions-hubv2-colheads {
@@ -11880,6 +11900,10 @@ body.local-dimensions-hubv2-held {
     height: 2rem;
     overflow: hidden;
     pointer-events: none;
+}
+
+.local-dimensions-hubv2-colheads ~ .react-flow .react-flow__pane {
+    clip-path: inset(2rem 0 0);
 }
 
 .local-dimensions-hubv2-colhead {
@@ -12123,12 +12147,12 @@ body.local-dimensions-hubv2-held {
 
 /*
  * The legend of a lens (Legend.tsx): on the map the capsule beside its toolbar, or over it; with the tree alone the last part of
- * the tree's column, over its keys. Its entries wrap in it, and nothing of it is cut.
+ * the tree's column, over its keys. Its title and its list's button stand at its two sides, and what it says wraps between them:
+ * wrapped with it, each would take a line of its own from the map. Nothing of it is cut.
  */
 .local-dimensions-hubv2-legend {
     display: flex;
     flex: 0 1 auto;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.75rem;
     box-sizing: border-box;
@@ -12154,7 +12178,17 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-legend-title,
 .local-dimensions-hubv2-legend-fold {
+    flex: none;
     font-weight: 600;
+}
+
+.local-dimensions-hubv2-legend-body {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
 }
 
 /* The title of a folded legend, which opens it. */
@@ -12172,8 +12206,11 @@ body.local-dimensions-hubv2-held {
 }
 
 /* Its two buttons stay on one line, open or folded, and what it holds goes under them. */
-.local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-entries,
-.local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-notice {
+.local-dimensions-hubv2-legend.local-dimensions-hubv2-legend-folds {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-body {
     flex-basis: 100%;
     order: 1;
     margin-bottom: 0.25rem;
@@ -12237,6 +12274,7 @@ body.local-dimensions-hubv2-held {
 
 /* At the capsule's end, which it reaches as the toolbar's buttons reach theirs. */
 .local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-list {
+    flex: none;
     gap: 0.375rem;
     margin-inline: auto -0.5rem;
     font-weight: 600;
@@ -12274,6 +12312,12 @@ body.local-dimensions-hubv2-held {
     border-color: var(--local-dimensions-hubv2-card-edge-colour, var(--local-dimensions-line));
     border-radius: var(--local-dimensions-radius-xs);
     background-color: var(--local-dimensions-surface);
+}
+
+/* A dashed one is thinner than its card's: at this size the card's own dashes leave a broken ring. */
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-unused,
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
+    border-width: 1px;
 }
 
 /*

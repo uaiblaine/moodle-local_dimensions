@@ -48,6 +48,9 @@ export type FillingState = {
     content: Content,
     // Open the checker or the list, the focus on its heading unless `quiet`. `fromsummary`: a number of the summary asked for it.
     open: (filling: Filling, options?: {quiet?: boolean, fromsummary?: boolean}) => void,
+    // The legend's button: close the list, the focus staying there; bring back the one a name was gone to from, as "Back to the
+    // list" does; or open it.
+    toggleList: () => void,
     // Close the list, the focus on what opened it.
     closeList: () => void,
     // Note the name being gone to, and where the list stands.
@@ -110,7 +113,17 @@ export const useFilling = (places: FillingPlaces): FillingState => {
     const dropList = useCallback((): void => setContent(withoutList), []);
     const clear = useCallback((): void => setContent(PLAIN), []);
 
-    return {content, open, closeList, leave, back, selected, dropList, clear};
+    const toggleList = useCallback((): void => {
+        if (content.filling === 'list') {
+            clear();
+        } else if (content.filling === null && content.trail) {
+            back();
+        } else {
+            open('list');
+        }
+    }, [content, clear, back, open]);
+
+    return {content, open, toggleList, closeList, leave, back, selected, dropList, clear};
 };
 
 /**

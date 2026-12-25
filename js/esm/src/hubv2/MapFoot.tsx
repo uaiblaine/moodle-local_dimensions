@@ -40,8 +40,8 @@ import {useRoom} from './useroom';
 /** The overview map's size, in pixels. */
 const MINIMAP = {width: 140, height: 96};
 
-/** Under this width of map, in pixels, the legend is folded. */
-export const NARROW = 480;
+/** Under this width of map, in pixels, the legend is folded; a common window with a drawer of Moodle's open leaves about 470. */
+export const NARROW = 400;
 
 /** The foot's props. */
 export type MapFootProps = Omit<MapToolsProps, 'facts'> & {

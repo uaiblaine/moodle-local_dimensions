@@ -45,14 +45,14 @@ const Canvas = ({drawn}: {drawn: boolean}): ReactNode => {
 };
 
 describe('the zoom on the canvas', () => {
-    it('is written when the map comes, and when the zoom changes by a whole per cent', () => {
+    it('is written when the map comes, and by no pan', () => {
         const {rerender, getByTestId} = render(<Canvas drawn={false} />);
         rerender(<Canvas drawn={true} />);
         const {style} = getByTestId('canvas');
         expect(style.getPropertyValue(PROPERTY)).toBe('0.5');
         const write = jest.spyOn(style, 'setProperty');
         feed.publish({x: 300, y: -40, zoom: 0.5});
-        feed.publish({x: 310, y: -40, zoom: 0.504});
+        feed.publish({x: 310, y: -40, zoom: 0.51});
         expect(write).not.toHaveBeenCalled();
         feed.publish({x: 310, y: -40, zoom: 0.2});
         expect(style.getPropertyValue(PROPERTY)).toBe('0.2');
@@ -61,5 +61,15 @@ describe('the zoom on the canvas', () => {
         rerender(<Canvas drawn={false} />);
         rerender(<Canvas drawn={true} />);
         expect(getByTestId('canvas').style.getPropertyValue(PROPERTY)).toBe('1');
+    });
+
+    it('is written a handful of times by a zoom from one end to the other: every card takes its style again each time', () => {
+        now = {x: 0, y: 0, zoom: 1};
+        const {getByTestId} = render(<Canvas drawn={true} />);
+        const write = jest.spyOn(getByTestId('canvas').style, 'setProperty');
+        for (let percent = 100; percent >= 20; percent--) {
+            feed.publish({x: 0, y: 0, zoom: percent / 100});
+        }
+        expect(write.mock.calls.map(([, value]) => value)).toEqual(['0.75', '0.5', '0.35', '0.25', '0.2']);
     });
 });

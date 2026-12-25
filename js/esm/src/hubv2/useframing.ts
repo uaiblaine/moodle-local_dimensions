@@ -15,7 +15,7 @@
 /**
  * How the map stands over its foot: the first view, framed once the foot has been measured, and again when the legend of the
  * lens the page opened with has its answer; the way back to it; and the least move that uncovers the current card when the
- * foot grows over it.
+ * foot grows over it, which waits for whoever has the map in their hand (usehand.ts).
  *
  * Nothing here is a constant of the foot's: it is as tall as the lens, the overview map and the map's width make it, and it
  * stands higher while the bulk dock or the window's own foot is over the map's (styles.css).
@@ -32,9 +32,11 @@ import {branchTarget} from './keynav';
 import type {Rect, Viewport} from './keynav';
 import {fitOptions} from './toolgroups';
 import {motionDuration} from './motion';
+import {useHand} from './usehand';
 
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
-export const OVERLAYS = '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap';
+export const OVERLAYS =
+    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap';
 
 /** The map's foot, and how far it stands off the map's own edge, in pixels. */
 const FOOT = '.local-dimensions-hubv2-mapfoot';
@@ -161,12 +163,26 @@ export const useFraming = (options: FramingOptions): (() => void) => {
         });
     }, [fit, reframe]);
 
-    useEffect(() => {
+    // Whether what stands on the map changed while somebody had it in their hand.
+    const owed = useRef(false);
+    const held = useRef<() => boolean>(() => false);
+
+    /**
+     * Take what stands on the map now, and move the map for it when that is due. Not under a hand: a wheel or a drag in progress
+     * goes on from where the map is.
+     *
+     * @returns {void}
+     */
+    const take = useCallback((): void => {
         const {flow, canvas, current, settled} = latest.current;
-        const measure = measureMap(canvas.current);
+        const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
         const before = stood.current;
-        stood.current = foot > 0 && measure ? measure.obstacles : null;
-        if (foot === 0 || !measure || (before !== null && framing.current)) {
+        owed.current = measure !== null && before !== null && held.current();
+        if (owed.current) {
+            return;
+        }
+        stood.current = measure ? measure.obstacles : null;
+        if (!measure || (before !== null && framing.current)) {
             return;
         }
         const viewport = flow.getViewport();
@@ -184,7 +200,14 @@ export const useFraming = (options: FramingOptions): (() => void) => {
         if (target) {
             flow.setCenter(target.x, target.y, {zoom: viewport.zoom, duration: motionDuration(200)}).catch(() => null);
         }
-    }, [foot, dock, shows, frame]);
+    }, [frame]);
+    held.current = useHand(options.canvas, foot > 0, () => {
+        if (owed.current) {
+            take();
+        }
+    });
+
+    useEffect(take, [foot, dock, shows, take]);
 
     return useCallback(() => {
         fit(motionDuration(300)).catch(() => null);

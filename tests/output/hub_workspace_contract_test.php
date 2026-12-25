@@ -184,14 +184,16 @@ final class hub_workspace_contract_test extends \basic_testcase {
      * Whatever stands on the map is one of its overlays, which a card that takes the focus is moved clear of (WCAG 2.4.11).
      *
      * Changes that must make it fail: leave one out of OVERLAYS; draw the library's own controls again, which nothing here
-     * moves a card clear of; look for them inside React Flow, where the foot is not.
+     * moves a card clear of; look for them inside React Flow, where the foot is not; draw the cards under the column headings,
+     * which have no ground of their own.
      *
      * @return void
      */
     public function test_the_maps_tools_are_kept_clear_of_the_focused_card(): void {
         $framing = $this->source('js/esm/src/hubv2/useframing.ts');
-        $this->assertSame(1, preg_match("/export const OVERLAYS = '([^']+)';/", $framing, $overlays));
+        $this->assertSame(1, preg_match("/export const OVERLAYS =\s+'([^']+)';/", $framing, $overlays));
         $components = [
+            '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
@@ -206,6 +208,47 @@ final class hub_workspace_contract_test extends \basic_testcase {
         foreach (['<Controls', '<MiniMap', '<Panel position'] as $library) {
             $this->assertStringNotContainsString($library, $hub);
         }
+        $css = $this->source('styles.css');
+        $this->assertSame(1, preg_match('/\n\.local-dimensions-hubv2-colheads \{[^}]*\n    height: ([\d.]+rem);/', $css, $strip));
+        $this->assertStringContainsString(
+            "\n.local-dimensions-hubv2-colheads ~ .react-flow .react-flow__pane {\n    clip-path: inset({$strip[1]} 0 0);\n}",
+            $css
+        );
+    }
+
+    /**
+     * What the tree and the legend draw small reads as what it stands for: a name is cut at its own end whatever way the page is
+     * written, as a card's is, and a dashed swatch has a line thin enough to show its dashes.
+     *
+     * Changes that must make it fail: leave a cut name to the page's direction; draw the swatch with the card's own edge.
+     *
+     * @return void
+     */
+    public function test_what_is_drawn_small_can_be_read(): void {
+        $css = $this->source('styles.css');
+        // A selector written alone or last in its list.
+        foreach (['.local-dimensions-hubv2-oname', '.local-dimensions-hubv2-card-words'] as $cut) {
+            $this->assertGreaterThan(0, preg_match_all('/\n' . preg_quote($cut, '/') . ' \{([^}]*)\}/', $css, $found), $cut);
+            $this->assertStringContainsString("\n    unicode-bidi: plaintext;\n", implode('', $found[1]), $cut);
+        }
+        $swatch = '.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-';
+        $this->assertStringContainsString("\n{$swatch}unused,\n{$swatch}cannotfire {\n    border-width: 1px;\n}", $css);
+    }
+
+    /**
+     * A competency reached by its name alone is selected only once the tree has it, and one that is gone is said to be
+     * (goto.test.ts): the workspace has no other way to go to one.
+     *
+     * Change that must make it fail: select it in reveal() without asking goTo().
+     *
+     * @return void
+     */
+    public function test_a_competency_that_is_gone_is_not_selected(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
+        $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
+        $this->assertStringContainsString('toast.add(labels.hubv2_reveal_gone,', $reveal[0]);
+        $this->assertStringContainsString('path.then((pathids) => reveal(id, pathids, true))', $hub);
     }
 
     /**
@@ -513,8 +556,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString('filling.dropList();', $change[0], 'Another lens ends the list of the one before.');
         $this->assertStringNotContainsString('side.', $change[0]);
         $this->assertStringNotContainsString('filling.open(', $change[0]);
-        // The legend's button and a number of the framework's summary.
-        $this->assertSame(2, substr_count($hub, "filling.open('list'"));
+        // A number of the framework's summary, and the legend's button.
+        $this->assertSame(1, substr_count($hub, "filling.open('list'"));
+        $this->assertStringContainsString('onList: filling.toggleList,', $hub);
         $this->assertStringContainsString('content: filling.content,', $hub);
         // Every selection says whether what fills the panel led there.
         $this->assertSame(1, preg_match('/\n    const choose = .*?\n    \}, \[/s', $hub, $choose));

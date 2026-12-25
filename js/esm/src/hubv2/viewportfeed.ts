@@ -64,12 +64,17 @@ export const viewportFeed = (): ViewportFeed => {
     };
 };
 
+/** The zooms the stylesheet is told of, the largest first; the last is as far as the map goes (ZOOM in toolgroups.ts). */
+export const ZOOM_STEPS = [1, 0.75, 0.5, 0.35, 0.25, 0.2];
+
 /**
- * The zoom as the stylesheet takes it. In whole per cent, so a pan changes nothing; rounded down, so what is divided by it is
- * never thinner than at 100 %, and never over 1, for the same reason. A hundredth of a per cent is let go: the library fits a
- * view at 0.99999.
+ * The zoom as the stylesheet takes it: the step at it or under it, so what is divided by it is never thinner than at 100 %, and
+ * less than half as wide again. Few of them, since every card inherits it: a browser works out the style of each again when it
+ * changes, and in whole per cent a zoom of a large tree was that at every frame. A hundredth of a per cent is let go: the library
+ * fits a view at 0.99999.
  *
  * @param {number} zoom The map's zoom.
  * @returns {string} The value.
  */
-export const zoomValue = (zoom: number): string => String(Math.min(100, Math.max(1, Math.floor(zoom * 100 + 0.01))) / 100);
+export const zoomValue = (zoom: number): string =>
+    String(ZOOM_STEPS.find((step) => step <= zoom + 0.0001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]);

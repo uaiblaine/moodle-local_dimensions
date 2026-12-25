@@ -187,7 +187,6 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       target: competencyKey(b),
       type: "default",
       className: "local-dimensions-hubv2-edge-related",
-      zIndex: 1,
       ...EDGE_A11Y
     });
   });
@@ -200,7 +199,6 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         target: competencyKey(id),
         type: "default",
         className: "local-dimensions-hubv2-edge-related",
-        zIndex: 1,
         ...EDGE_A11Y
       });
     });

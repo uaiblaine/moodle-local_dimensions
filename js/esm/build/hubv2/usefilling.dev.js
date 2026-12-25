@@ -47,7 +47,16 @@ const useFilling = /* @__PURE__ */ __name((places) => {
   const selected = useCallback((led) => setContent((current) => afterSelection(current, led)), []);
   const dropList = useCallback(() => setContent(withoutList), []);
   const clear = useCallback(() => setContent(PLAIN), []);
-  return { content, open, closeList, leave, back, selected, dropList, clear };
+  const toggleList = useCallback(() => {
+    if (content.filling === "list") {
+      clear();
+    } else if (content.filling === null && content.trail) {
+      back();
+    } else {
+      open("list");
+    }
+  }, [content, clear, back, open]);
+  return { content, open, toggleList, closeList, leave, back, selected, dropList, clear };
 }, "useFilling");
 const useEmptied = /* @__PURE__ */ __name(({ content, closeList, dropList }, emptied) => {
   useEffect(() => {

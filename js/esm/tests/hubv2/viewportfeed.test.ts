@@ -20,7 +20,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {viewportFeed, zoomValue} from '../../src/hubv2/viewportfeed';
+import {ZOOM} from '../../src/hubv2/toolgroups';
+import {ZOOM_STEPS, viewportFeed, zoomValue} from '../../src/hubv2/viewportfeed';
 
 describe('the feed of the map\'s view', () => {
     it('is heard by every listener, and by the others once one leaves', () => {
@@ -36,15 +37,24 @@ describe('the feed of the map\'s view', () => {
 });
 
 describe('the zoom the stylesheet divides by', () => {
-    it('is in whole per cent, rounded down', () => {
-        expect([0.2, 0.29, 0.5, 0.996, 1].map(zoomValue)).toEqual(['0.2', '0.29', '0.5', '0.99', '1']);
+    it('is one of a few steps, rounded down', () => {
+        expect([0.2, 0.24, 0.25, 0.49, 0.5, 0.74, 0.996, 1].map(zoomValue)).toEqual(
+            ['0.2', '0.2', '0.25', '0.35', '0.5', '0.5', '0.75', '1']);
         // What the library fits at 100 % is a hair under it.
         expect(zoomValue(0.99995)).toBe('1');
-        expect(zoomValue(0.50001)).toBe(zoomValue(0.5049));
+        expect(ZOOM_STEPS[ZOOM_STEPS.length - 1]).toBe(ZOOM.min);
     });
 
-    it('is 1 at the most, so nothing is thinner than at 100 %, and never nothing', () => {
+    it('draws two pixels no thinner than at 100 % and less than half as wide again, whatever the zoom', () => {
+        for (let percent = 20; percent <= 100; percent++) {
+            const drawn = Math.ceil(2 / Number(zoomValue(percent / 100))) * percent / 100;
+            expect(drawn).toBeGreaterThanOrEqual(2);
+            expect(drawn).toBeLessThan(3);
+        }
+    });
+
+    it('is 1 at the most, and never nothing', () => {
         expect(zoomValue(1.5)).toBe('1');
-        expect(zoomValue(0)).toBe('0.01');
+        expect(zoomValue(0)).toBe('0.2');
     });
 });

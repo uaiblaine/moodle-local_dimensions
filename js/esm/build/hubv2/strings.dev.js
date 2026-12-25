@@ -404,6 +404,7 @@ const KEYS = [
   "hubv2_reordered_up",
   "hubv2_resizeoutline",
   "hubv2_resizepanel",
+  "hubv2_reveal_gone",
   "hubv2_rootlevel",
   "hubv2_scale",
   "hubv2_scale_values",

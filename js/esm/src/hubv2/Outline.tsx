@@ -364,13 +364,14 @@ const rowClasses = (
  */
 const LensMeta = ({mark, findings}: {mark: ItemMark | null, findings: number}): ReactNode => {
     const meta = mark ? mark.meta : null;
+    const {kept} = rowMark(meta);
     return (
         <>
             {meta ? (
                 <span className="local-dimensions-hubv2-ometa local-dimensions-hubv2-olens" aria-hidden="true">
                     {meta.dashed ? <span className="local-dimensions-hubv2-ometa-unused" /> : null}
                     {meta.icon ? <i className={`fa ${meta.icon}`} /> : null}
-                    {rowMark(meta).kept}
+                    {kept ? <bdi>{kept}</bdi> : null}
                 </span>
             ) : null}
             {findings > 0 ? (
@@ -385,7 +386,8 @@ const LensMeta = ({mark, findings}: {mark: ItemMark | null, findings: number}): 
 /**
  * A row's end, hidden from assistive technology: what gives way before the name (styles.css, `-oend`), the last to go first,
  * and after it the marks that stay. The first of the two is always there: it takes the room the name leaves, so what follows
- * stands at the row's end. A toolbar takes the place of all of it but the ID number and the level's name.
+ * stands at the row's end. A toolbar takes the place of all of it but the ID number and the level's name. Words with a number
+ * in them are written in their own direction: "9 of 6 points" was put in another order on a page written right to left.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The end.
@@ -402,11 +404,13 @@ const RowEnd = ({shown, extras, mark, findings, tooled}: {
     return (
         <>
             <span className="local-dimensions-hubv2-oend" aria-hidden="true">
-                {words && !tooled ? <span className="local-dimensions-hubv2-ometa">{words}</span> : null}
+                {words && !tooled ? <span className="local-dimensions-hubv2-ometa"><bdi>{words}</bdi></span> : null}
                 {tooled ? null : shown}
                 {extras.length > 0 ? (
                     <span className="local-dimensions-hubv2-oextra">
-                        {extras.map((extra) => <span key={extra} className="local-dimensions-hubv2-ometa">{extra}</span>)}
+                        {extras.map((extra) => (
+                            <span key={extra} className="local-dimensions-hubv2-ometa"><bdi>{extra}</bdi></span>
+                        ))}
                     </span>
                 ) : null}
             </span>
@@ -543,7 +547,7 @@ const Row = (props: {
                     {label}
                 </button>
                 <span className="local-dimensions-hubv2-oend" aria-hidden="true">
-                    <span className="local-dimensions-hubv2-ometa">{remaining}</span>
+                    <span className="local-dimensions-hubv2-ometa"><bdi>{remaining}</bdi></span>
                 </span>
             </li>
         );

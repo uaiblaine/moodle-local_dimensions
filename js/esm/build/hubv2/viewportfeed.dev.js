@@ -36,8 +36,10 @@ const viewportFeed = /* @__PURE__ */ __name(() => {
     }, "subscribe")
   };
 }, "viewportFeed");
-const zoomValue = /* @__PURE__ */ __name((zoom) => String(Math.min(100, Math.max(1, Math.floor(zoom * 100 + 0.01))) / 100), "zoomValue");
+const ZOOM_STEPS = [1, 0.75, 0.5, 0.35, 0.25, 0.2];
+const zoomValue = /* @__PURE__ */ __name((zoom) => String(ZOOM_STEPS.find((step) => step <= zoom + 1e-4) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]), "zoomValue");
 export {
+  ZOOM_STEPS,
   viewportFeed,
   zoomValue
 };

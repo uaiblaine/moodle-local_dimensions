@@ -91,6 +91,10 @@ describe('the graph', () => {
         const input = {tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13, 2, 99], moving: null, labels: LABELS};
         const related = buildGraph(input).edges.filter((e) => e.className === 'local-dimensions-hubv2-edge-related');
         expect(related.map((e) => `${e.source}>${e.target}`)).toEqual(['c11>c13', 'c11>c2']);
+        // On the tree's own layer, which is under the cards: over them a line crosses out the names it passes. The lens's too.
+        const lens = buildGraph({...input, selected: null, related: [], decor: {pairs: [[11, 13]]}}).edges;
+        expect(lens.map((e) => e.id)).toContain('p-11-13');
+        [...related, ...lens].forEach((e) => expect(e.zIndex).toBeUndefined());
         expect(buildGraph({...input, selected: null}).edges.some((e) => e.id.startsWith('r-'))).toBe(false);
     });
 
