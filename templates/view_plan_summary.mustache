@@ -29,6 +29,7 @@
     * hascompetencies (bool) - Whether there are competencies
     * competencies (array) - Array of competency objects with:
         - id, planorder, shortname (plain text), isproficient, rating, hasrating, isfavourite
+        - starlabel (string) - The star's name, the fav_star string the renderable builds from the plain name
         - sublinetext, hassublinetext, filtervaluesjson
     * candetail (bool) - Whether the viewer may open a competency's detail; false renders plain headers and a notice
     * competencycount (int) - Total competencies
@@ -36,18 +37,23 @@
     * sortmode (string) - Stored sort: planorder, name, completed or favourites
     * sort_is_planorder / sort_is_name / sort_is_completed / sort_is_favourites (bool) - Which sort is checked
     * filter_is_incomplete / filter_is_all (bool) - Which completion tab starts active
-    * viewmode (string) - Stored layout: list or grid
-    * view_is_list / view_is_grid (bool) - Which layout starts active
+    * viewmode (string) - Layout painted first: list, grid or journey (journey only with candetail)
+    * view_is_list / view_is_grid / view_is_journey (bool) - Which layout starts active
+    * hasjourney (bool), journey (object) - Whether the Journey view is offered, and its frame's context
+      (local_dimensions/plan_journey)
     * showstar (bool) - Whether the learner owns this plan, so the favourites controls render
     * hasfavourites (bool) - Whether at least one is starred, so the favourites filter renders
     * favouritecount (int) - How many are starred, shown on the favourites pill
     * favonly (bool) - Whether the favourites-only filter starts active
     * viewstatejson (string) - The whole resolved view state, for the client to seed from
     * favouritesjson (string) - The whole stored favourites map, for the client to merge into
-    * nonfavouritecount (int) - How many competencies are not favourited
+    * nonfavouritecount (int) - How many competencies of the scope painted first are not favourited
+    * nonfavouritelabel (string) - The ghost card's title, the fav_ghost string the renderable builds from that count
     * haschipfilters, chipfilters - Chip-filter model
     * line (object) - The filter line's context (local_dimensions/filter_line)
     * hascustomcss, customcss - Compiled template SCSS
+    * opencompetencyid (int) - The competency the page module opens on load, 0 for none (read by view-plan.php)
+    * actions (object) - The actions row's context (local_dimensions/plan_actions)
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -77,6 +83,7 @@
                 "rating": "Not evaluated",
                 "hasrating": false,
                 "isfavourite": false,
+                "starlabel": "Favourite: Communication",
                 "sublinetext": "",
                 "hassublinetext": false,
                 "filtervaluesjson": "{}"
@@ -94,13 +101,26 @@
         "viewmode": "list",
         "view_is_list": true,
         "view_is_grid": false,
+        "view_is_journey": false,
+        "hasjourney": true,
+        "journey": {"planid": 10},
         "showstar": true,
         "hasfavourites": false,
         "favouritecount": 0,
         "favonly": false,
         "viewstatejson": "{}",
         "favouritesjson": "{}",
-        "nonfavouritecount": 0
+        "nonfavouritecount": 0,
+        "nonfavouritelabel": "0 more to explore",
+        "opencompetencyid": 0,
+        "actions": {
+            "planid": 10,
+            "hasstatus": false,
+            "isrequestreviewallowed": false,
+            "iscancelreviewrequestallowed": false,
+            "planurl": "https://example.com/admin/tool/lp/plan.php?id=10&noredirect=1",
+            "planlinklabel": "Manage plan"
+        }
     }
 }}
 {{! Custom SCSS compiled CSS from template }}
@@ -112,6 +132,12 @@
 {{#hero}}
 {{> local_dimensions/hero_header}}
 {{/hero}}
+
+{{! The plan's status, core's review action and the link to core's page: off the hero, whose colours
+    are the author's, and above the filter line. Drawn for a plan with no competency too. }}
+{{#actions}}
+{{> local_dimensions/plan_actions }}
+{{/actions}}
 
 <div class="percentagemode-{{percentagemode}}">
     {{#hascompetencies}}
@@ -139,13 +165,15 @@
         </div>
         {{/candetail}}
 
+        {{! How many competencies the filters leave, written by local_dimensions/learner_cues. The list is no
+            live region: opening, sorting or filtering it would have its content read. }}
+        <div class="visually-hidden" role="status" data-region="local-dimensions-line-count"></div>
+
         {{! Competency accordion }}
         <div id="local-dimensions-viewplan-accordion"
              class="local-dimensions-competency-accordion {{#view_is_grid}}local-dimensions-grid-mode{{/view_is_grid}}"
              role="list"
-             aria-label="{{#str}}plan_competencies, local_dimensions{{/str}}"
-             aria-live="polite"
-             aria-relevant="additions removals">
+             aria-label="{{#str}}plan_competencies, local_dimensions{{/str}}">
             {{#competencies}}
             <div class="local-dimensions-accordion-item {{#isproficient}}completed{{/isproficient}} {{#hasrating}}{{^isproficient}}rated{{/isproficient}}{{/hasrating}} {{#isfavourite}}local-dimensions-favourite{{/isfavourite}} {{^candetail}}local-dimensions-nodetail{{/candetail}}"
                  role="listitem"
@@ -162,7 +190,7 @@
                             data-fav-star
                             data-competency-id="{{id}}"
                             aria-pressed="{{#isfavourite}}true{{/isfavourite}}{{^isfavourite}}false{{/isfavourite}}"
-                            aria-label="{{#str}}fav_star, local_dimensions{{/str}}">
+                            aria-label="{{starlabel}}">
                         {{! The glyph carries the state, not only the colour (WCAG 1.4.1): filled
                             star when favourited, outline star when not. block_dimensions uses the
                             same pair, and accordion.js swaps them when the star is toggled. }}
@@ -221,6 +249,7 @@
                                 </span>
                                 {{/hassublinetext}}
                             {{/subline_is_text}}
+                            {{> local_dimensions/status_badges }}
                         </div>
                     {{#candetail}}
                         <i class="local-dimensions-accordion-icon fa fa-chevron-down" aria-hidden="true"></i>
@@ -246,9 +275,12 @@
                             </div>
                             {{! AJAX loaded content will be inserted here }}
                             <div class="local-dimensions-competency-summary-content" style="display: none;"></div>
-                            {{! Error message }}
-                            <div class="local-dimensions-competency-summary-error alert alert-danger" style="display: none;">
-                                {{#str}}error_loading_summary, local_dimensions{{/str}}
+                            {{! The failure and its Retry, which accordion.js shows and gives its handler }}
+                            <div class="local-dimensions-competency-summary-error alert alert-danger" role="alert" style="display: none;">
+                                <p class="mb-2">{{#str}}error_loading_summary, local_dimensions{{/str}}</p>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="retry-load">
+                                    {{#str}}course_load_retry, local_dimensions{{/str}}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -258,8 +290,8 @@
             {{/competencies}}
 
             {{#showstar}}
-            {{! Shown only while the favourites filter hides something, so the learner sees that
-                the rest of the plan is held back; activating it clears the filter. It sits inside
+            {{! Shown only while the favourites filter hides something the other filters would show, so the
+                learner sees what is held back; activating it clears the filter. It sits inside
                 the list so the grid lays it out as one more cell, but must not carry
                 local-dimensions-accordion-item, whose display the filter forces. }}
             <div class="local-dimensions-ghost-slot" role="listitem" data-ghost-slot hidden>
@@ -268,13 +300,21 @@
                         <i class="fa fa-plus" aria-hidden="true"></i>
                     </span>
                     <span class="local-dimensions-ghost-body">
-                        <span class="local-dimensions-ghost-title" data-ghost-count>{{#str}}fav_ghost, local_dimensions, {{nonfavouritecount}}{{/str}}</span>
+                        <span class="local-dimensions-ghost-title" data-ghost-count>{{nonfavouritelabel}}</span>
                         <span class="local-dimensions-ghost-text">{{#str}}fav_ghost_note, local_dimensions{{/str}}</span>
                     </span>
                 </button>
             </div>
             {{/showstar}}
         </div>
+
+        {{! The third view, Journey (local_dimensions/plan_journey), for a viewer who gets the detail: hidden
+            until its module shows it. }}
+        {{#hasjourney}}
+        {{#journey}}
+        {{> local_dimensions/plan_journey }}
+        {{/journey}}
+        {{/hasjourney}}
 
         {{! Sits outside the role="list" region, and must not carry
             local-dimensions-accordion-item - the filter-initialized rules force those to

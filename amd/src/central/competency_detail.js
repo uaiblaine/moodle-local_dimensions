@@ -27,7 +27,6 @@
 
 import Ajax from 'core/ajax';
 import Modal from 'core/modal';
-import Notification from 'core/notification';
 import Templates from 'core/templates';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
@@ -203,7 +202,7 @@ const populateDetailBody = (content, data, isactive, idscope) => {
             CollapsibleDescription.refresh(desctarget);
         }
         return null;
-    }).catch(Notification.exception);
+    }).catch(notifyError);
 };
 
 /**
@@ -294,6 +293,6 @@ export const openCompetencyDetailModal = async(competencyid) => {
     const closebtn = root[0].querySelector(SELECTORS.closeModal);
     if (closebtn) {
         closebtn.style.color = data.textcolor || '#fff';
-        closebtn.addEventListener('click', () => modal.hide());
+        closebtn.addEventListener('click', () => modal.destroy());
     }
 };

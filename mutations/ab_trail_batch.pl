@@ -1,0 +1,1 @@
+s/\$fetched = self::fetch_trails\(\$userid, \$missing\);/\$fetched = [];\n            foreach (\$missing as \$one => \$plan) {\n                \$fetched += self::fetch_trails(\$userid, [\$one => \$plan]);\n            }/;

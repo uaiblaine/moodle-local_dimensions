@@ -30,6 +30,7 @@ import ModalForm from 'core_form/modalform';
 import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -45,6 +46,7 @@ const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_framework_dynamic_form
 const SELECTORS = {
     region: '[data-region="frameworks"]',
     row: '[data-framework]',
+    select: '[data-action="select-framework"]',
 };
 
 /** @type {Boolean} Whether the document-level scale-config delegation is wired (once per page). */
@@ -58,19 +60,35 @@ let activeRegion = null;
 let activePane = null;
 
 /**
+ * The scale fields of the framework form an element is in.
+ *
+ * By name, not id: core_form\dynamic_form appends a random suffix to element ids (e.g. id_scaleid_c5fLCIS8ExDrcVf). By
+ * its own form: the competency's has a scale and a configuration of the same names, which core keeps in step itself.
+ *
+ * @param {Element} element An element of the form.
+ * @return {Object|null} The select, the hidden configuration and the summary; null in any other form.
+ */
+const scaleFields = (element) => {
+    const form = element.closest('form');
+    const summary = form && form.querySelector('[data-region="scaleconfig-summary"]');
+    return summary ? {
+        scale: form.querySelector('select[name="scaleid"]'),
+        hidden: form.querySelector('[name="scaleconfiguration"]'),
+        summary: summary,
+    } : null;
+};
+
+/**
  * Open the scale-config modal for the framework form's current scale and write the result back.
  *
+ * @param {Object|null} fields The form's scale fields.
  * @return {void}
  */
-const openScaleConfigForForm = () => {
-    // Select by name, not id: core_form\dynamic_form appends a random suffix to element ids
-    // (e.g. id_scaleid_c5fLCIS8ExDrcVf), so a fixed #id_scaleid selector never matches.
-    const scale = document.querySelector('select[name="scaleid"]');
-    const hidden = document.querySelector('[name="scaleconfiguration"]');
-    const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-    if (!scale || !hidden) {
+const openScaleConfigForForm = (fields) => {
+    if (!fields) {
         return;
     }
+    const {scale, hidden, summary} = fields;
     openScaleConfig(Number(scale.value), hidden.value)
         .then((json) => {
             if (!json) {
@@ -80,7 +98,7 @@ const openScaleConfigForForm = () => {
             return getString('central_frameworks_scaleconfigured', 'local_dimensions');
         })
         .then((label) => {
-            if (label && summary) {
+            if (label) {
                 summary.textContent = label;
             }
             return null;
@@ -103,9 +121,10 @@ const setupScaleConfigDelegation = () => {
     // Capture phase: fires on the way down from the document, before anything inside the modalform
     // can stop the click from propagating — so the handler runs regardless of the modal's internals.
     document.addEventListener('click', (event) => {
-        if (event.target.closest('[data-action="configure-scale"]')) {
+        const button = event.target.closest('[data-action="configure-scale"]');
+        if (button) {
             event.preventDefault();
-            openScaleConfigForForm();
+            openScaleConfigForForm(scaleFields(button));
         }
     }, true);
     document.addEventListener('change', (event) => {
@@ -114,13 +133,10 @@ const setupScaleConfigDelegation = () => {
             // proficiency config: the server pins scaleid via a form constant anyway.
             return;
         }
-        const hidden = document.querySelector('[name="scaleconfiguration"]');
-        const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-        if (hidden) {
-            hidden.value = '';
-        }
-        if (summary) {
-            summary.textContent = '';
+        const fields = scaleFields(event.target);
+        if (fields) {
+            fields.hidden.value = '';
+            fields.summary.textContent = '';
         }
     });
 };
@@ -361,38 +377,76 @@ const duplicateFramework = (pane, id) =>
         .then(() => reloadPane(pane));
 
 /**
+ * The question before a structure is deleted.
+ *
+ * @param {String} name The structure's name, already escaped for HTML.
+ * @param {Number} count How many competencies go with it.
+ * @return {Promise<String>} HTML.
+ */
+const deleteQuestion = (name, count) => {
+    if (count === 0) {
+        return getString('central_frameworks_delete_confirm_none', 'local_dimensions', name);
+    }
+    if (count === 1) {
+        return getString('central_frameworks_delete_confirm_one', 'local_dimensions', name);
+    }
+    return getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count});
+};
+
+/**
  * Delete a framework after a cascade confirm, or explain why it is blocked.
+ *
+ * Whether core would refuse, and how many competencies go, are asked now, before the question: the page that lists the
+ * framework may be old.
+ *
+ * @param {Object} framework What the confirmation names.
+ * @param {Number} framework.id The framework id.
+ * @param {String} framework.name Its name, the plain spelling.
+ * @return {Promise<Boolean>} Whether core deleted it; false at once while another deletion is asked or carried out.
+ */
+const confirmDelete = oneAtATime(async({id, name}) => {
+    const answer = await Ajax.call([{
+        methodname: 'local_dimensions_framework_delete_check',
+        args: {frameworkid: Number(id)},
+    }])[0];
+    if (!answer.candelete) {
+        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
+        return false;
+    }
+    // The name is the plain spelling and the confirm body is HTML.
+    const [title, body] = await Promise.all([
+        getString('delete'),
+        deleteQuestion(escapeHtml(name), answer.competencycount),
+    ]);
+    if (!await askDelete(title, body)) {
+        return false;
+    }
+    const success = await Ajax.call([{
+        methodname: 'core_competency_delete_competency_framework',
+        args: {id: Number(id)},
+    }])[0];
+    if (success === false) {
+        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
+        return false;
+    }
+    return true;
+});
+
+/**
+ * Delete a framework after a cascade confirm, or explain why it is blocked, then refresh the pane.
  *
  * @param {HTMLElement} pane The tab pane.
  * @param {HTMLElement} row The framework row.
  * @return {Promise<void>}
  */
 const deleteFramework = async(pane, row) => {
-    const id = Number(row.dataset.framework);
-    if (row.dataset.deletable !== '1') {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return;
+    const deleted = await confirmDelete({
+        id: Number(row.dataset.framework),
+        name: row.dataset.name,
+    });
+    if (deleted) {
+        await reloadPane(pane);
     }
-    // The row carries the plain name and the confirm body is HTML.
-    const [title, body] = await Promise.all([
-        getString('delete'),
-        getString('central_frameworks_delete_confirm', 'local_dimensions',
-            {name: escapeHtml(row.dataset.name), count: row.dataset.count}),
-    ]);
-    try {
-        await Notification.deleteCancelPromise(title, body);
-    } catch (e) {
-        return;
-    }
-    const success = await Ajax.call([{
-        methodname: 'core_competency_delete_competency_framework',
-        args: {id: id},
-    }])[0];
-    if (success === false) {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return;
-    }
-    await reloadPane(pane);
 };
 
 /**
@@ -433,8 +487,13 @@ const dispatchFrameworksAction = (target) => {
  */
 const selectFramework = (region, row) => {
     activeFrameworkRow = row;
-    region.querySelectorAll(SELECTORS.row).forEach((node) => node.classList.remove('active'));
+    region.querySelectorAll(SELECTORS.row).forEach((node) => {
+        node.classList.remove('active');
+        node.querySelector(SELECTORS.select).removeAttribute('aria-current');
+    });
     row.classList.add('active');
+    // Said, not only drawn: on the card's button, which is what the reader is on.
+    row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');
     if (region.dataset.canmanage !== '1') {
         ActionFooter.hide();
         return;
@@ -447,7 +506,7 @@ const selectFramework = (region, row) => {
             ActionFooter.show(html, dispatchFrameworksAction);
         }
         return null;
-    }).catch(Notification.exception);
+    }).catch(notifyError);
 };
 
 /**

@@ -1,1 +1,1 @@
-s/if \(\$iscomplete\) \{\n            \/\/ The archive holds/if (false) {\n            \/\/ The archive holds/;
+s/if \(!empty\(\$plan\['iscomplete'\]\)\) \{\n(\s+\/\/ The archive holds)/if (false) {\n$1/;

@@ -29,9 +29,9 @@
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import Modal from 'core/modal';
-import Notification from 'core/notification';
-import {notifyError} from 'local_dimensions/central/errors';
+import {isNetworkError, notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -102,7 +102,8 @@ const STATUS_BADGES = {
 const loadLabels = async() => {
     const [configured, processing, notconfigured, info, loadmore, hintcohort, hintself, methodcohort,
         methodself, competency, opencourse, categoryall, selfcohortonly, instanceenabled, instancedisabled,
-        nothing, category, visible, yes, no, inactive, role, hiddenfromstudents] = await getStrings([
+        nothing, category, visible, yes, no, inactive, role, hiddenfromstudents, hintselfkey,
+        haskey] = await getStrings([
         {key: 'central_enrol_status_configured', component: 'local_dimensions'},
         {key: 'central_enrol_status_processing', component: 'local_dimensions'},
         {key: 'central_enrol_status_notconfigured', component: 'local_dimensions'},
@@ -126,6 +127,8 @@ const loadLabels = async() => {
         {key: 'inactive', component: 'moodle'},
         {key: 'role', component: 'moodle'},
         {key: 'hiddenfromstudents', component: 'moodle'},
+        {key: 'central_enrol_hint_selfkey', component: 'local_dimensions'},
+        {key: 'central_enrol_haskey', component: 'local_dimensions'},
     ]);
     // The footer buttons name the method ("Apply · <method>"); resolve both methods' labels up
     // front so a method switch repaints the button text synchronously (no per-switch fetch, no
@@ -144,6 +147,8 @@ const loadLabels = async() => {
         'loadmore': loadmore,
         'hintcohort': hintcohort,
         'hintself': hintself,
+        'hintselfkey': hintselfkey,
+        'haskey': haskey,
         'methodcohort': methodcohort,
         'methodself': methodself,
         'competency': competency,
@@ -210,6 +215,39 @@ const setRowStatus = (row, method, status) => {
     } else {
         row.dataset.selfStatus = status;
     }
+};
+
+/**
+ * Store what the server says of a finished method on a row, so the role, the enabled state, the date
+ * and the key are those of the instance the task has just created.
+ *
+ * @param {HTMLElement} row Course row.
+ * @param {String} method 'cohort' or 'self'.
+ * @param {Object|undefined} item The course's item from the queue status service, if it answered for it.
+ * @return {void}
+ */
+const setRowDetails = (row, method, item) => {
+    const active = item?.active ? '1' : '0';
+    const rolename = item?.rolename ?? '';
+    const since = item?.configuredsince ?? '';
+    if (method === 'cohort') {
+        Object.assign(row.dataset, {cohortActive: active, cohortRole: rolename, cohortSince: since});
+    } else {
+        Object.assign(row.dataset, {selfActive: active, selfRole: rolename, selfSince: since,
+            selfKey: item?.haskey ? '1' : '0'});
+    }
+};
+
+/**
+ * Write the sentence that says what the selected method does; on a site that requires an enrolment key,
+ * self enrolment also says that one is generated and where to find it.
+ *
+ * @param {Object} state Tab state.
+ * @return {void}
+ */
+const paintHint = (state) => {
+    const self = state.labels.hintself + (state.selfneedskey ? ' ' + state.labels.hintselfkey : '');
+    state.root.querySelector(SELECTORS.hint).textContent = state.method === 'cohort' ? state.labels.hintcohort : self;
 };
 
 /**
@@ -379,6 +417,7 @@ const makeRow = async(state, item, competencyname) => {
     row.dataset.selfActive = item.selfactive ? '1' : '0';
     row.dataset.cohortRole = item.cohortrolename;
     row.dataset.selfRole = item.selfrolename;
+    row.dataset.selfKey = item.selfhaskey ? '1' : '0';
     row.dataset.courseurl = item.courseurl;
     row.dataset.visible = item.visible ? '1' : '0';
     row.dataset.shortname = item.shortname;
@@ -666,12 +705,13 @@ const onToggleStatus = async(state, row) => {
 
 /**
  * Queue the apply/remove action for the selected courses (remove asks for confirmation).
+ * One press at a time.
  *
  * @param {Object} state Tab state.
  * @param {String} action 'apply' or 'remove'.
  * @return {Promise<void>}
  */
-const queueAction = async(state, action) => {
+const queueAction = oneAtATime(async(state, action) => {
     const courseids = [...state.selected];
     if (!courseids.length) {
         return;
@@ -685,9 +725,7 @@ const queueAction = async(state, action) => {
             getString('central_enrol_confirm_remove', 'local_dimensions', {method: methodname, count: courseids.length}),
             getString('remove', 'moodle'),
         ]);
-        try {
-            await Notification.saveCancelPromise(title, body, label);
-        } catch (e) {
+        if (!await askSave(title, body, label)) {
             return;
         }
     }
@@ -713,15 +751,17 @@ const queueAction = async(state, action) => {
         ensurePolling(state);
     }
     addToast(await getString('central_enrol_apply_queued', 'local_dimensions', data.queued));
-};
+});
 
 /**
  * Poll the task queue once and flip finished rows to their fresh status.
  *
+ * One question at a time: core's requests have no time limit, and a slow site would collect them.
+ *
  * @param {Object} state Tab state.
  * @return {Promise<void>}
  */
-const poll = async(state) => {
+const poll = oneAtATime(async(state) => {
     if (!state.root.isConnected || !state.pending.size) {
         stopPolling(state);
         return;
@@ -739,15 +779,17 @@ const poll = async(state) => {
         return;
     }
     const stillpending = new Set(data.pendingcourseids.map(Number));
-    const configured = new Map(data.items.map((item) => [Number(item.courseid), Boolean(item.configured)]));
+    const items = new Map(data.items.map((item) => [Number(item.courseid), item]));
     tracked.forEach((courseid) => {
         if (stillpending.has(courseid)) {
             return;
         }
         state.pending.delete(courseid);
-        const status = configured.get(courseid) ? 'configured' : 'notconfigured';
+        const item = items.get(courseid);
+        const status = item?.configured ? 'configured' : 'notconfigured';
         state.root.querySelectorAll(`${SELECTORS.row}[data-courseid="${courseid}"]`).forEach((row) => {
             setRowStatus(row, method, status);
+            setRowDetails(row, method, item);
             paintRow(state, row);
             flashRow(row);
         });
@@ -756,7 +798,7 @@ const poll = async(state) => {
     if (!state.pending.size) {
         stopPolling(state);
     }
-};
+});
 
 /**
  * Start the queue poll when there are pending combinations and no timer yet.
@@ -769,8 +811,22 @@ const ensurePolling = (state) => {
         return;
     }
     state.polltimer = setInterval(() => {
-        poll(state).catch((error) => {
-            stopPolling(state);
+        poll(state).then((asked) => {
+            // False is a tick skipped while the question before it waits for its answer.
+            if (asked !== false) {
+                state.polllost = false;
+            }
+            return null;
+        }).catch((error) => {
+            // A lost answer says nothing of the rows, which would stay on "Processing": the next tick asks again,
+            // and the loss is told once.
+            if (!isNetworkError(error)) {
+                stopPolling(state);
+            } else if (state.polllost) {
+                return;
+            } else {
+                state.polllost = true;
+            }
             notifyError(error);
         });
     }, POLL_MS);
@@ -807,8 +863,7 @@ const applyMethodChange = (state, method) => {
         button.classList.toggle('btn-outline-secondary', !on);
         button.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    state.root.querySelector(SELECTORS.hint).textContent =
-        method === 'cohort' ? state.labels.hintcohort : state.labels.hintself;
+    paintHint(state);
     setActionLabels(state);
     state.pending.clear();
     state.root.querySelectorAll(SELECTORS.row).forEach((row) => {
@@ -843,7 +898,7 @@ const reload = async(state) => {
 /**
  * A status line for the details modal: for self enrolment it leads with the cohort-only
  * nature of the instance; when configured it appends the date, an Inactive marker when the
- * instance is disabled, and the assigned role.
+ * instance is disabled, the assigned role and, for self enrolment, that it asks for a key.
  *
  * @param {Object} state Tab state.
  * @param {HTMLElement} row Course row.
@@ -871,6 +926,9 @@ const statusLine = (state, row, method) => {
     }
     if (status === 'configured' && rolename) {
         parts.push(state.labels.role + ': ' + rolename);
+    }
+    if (status === 'configured' && !cohort && data.selfKey === '1') {
+        parts.push(state.labels.haskey);
     }
     return parts.join(' · ');
 };
@@ -1044,9 +1102,9 @@ const init = async(state) => {
         cohortselect.value = String(state.cohortid);
     }
     state.cohortid = Number(cohortselect.value) || 0;
+    state.selfneedskey = Boolean(bootstrap.selfneedskey);
     applyBootstrap(state, bootstrap);
-    state.root.querySelector(SELECTORS.hint).textContent =
-        state.method === 'cohort' ? state.labels.hintcohort : state.labels.hintself;
+    paintHint(state);
     setActionLabels(state);
     updateFooter(state);
     await loadCompetencies(state, 0, compdata);
@@ -1165,6 +1223,8 @@ export const mount = async(container, opts) => {
         roleid: 0,
         categoryid: 0,
         showhidden: false,
+        selfneedskey: false,
+        polllost: false,
         query: '',
         searchtimer: null,
         selected: new Set(),

@@ -28,3 +28,18 @@ Feature: Link a competency to courses and activities in the Competency hub
     When I click on "Alpha competency" "button"
     And I click on "Courses & activities" "button"
     Then I should see "Linked course"
+
+  Scenario: The dialogue closed by a click outside it works when it is opened again
+    Given the following "courses" exist:
+      | fullname     | shortname |
+      | Other course | OTHER1    |
+    And I visit "/local/dimensions/central.php"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Alpha competency" "button"
+    And I click on "Courses & activities" "button"
+    And I should see "Linked course"
+    When I click outside the open Dimensions dialogue
+    Then "[data-region=competency-links]" "css_element" should not exist
+    And I click on "Courses & activities" "button"
+    And I should see "Linked course"
+    And "[data-region=competency-links] input[data-fieldtype=autocomplete]" "css_element" should exist

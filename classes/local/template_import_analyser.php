@@ -146,10 +146,11 @@ class template_import_analyser {
         $items = [];
         $grouped = $this->group_links();
 
+        $matches = $this->resolve_identities();
         foreach (($this->parsed['templates'] ?? []) as $index => $row) {
             $itemkey = 't' . $index;
             $items[$itemkey] = $this->label_item(
-                $this->analyse_template($itemkey, (int) $index, $row, $grouped['bykey'][$index] ?? [])
+                $this->analyse_template($itemkey, (int) $index, $row, $grouped['bykey'][$index] ?? [], $matches[$index])
             );
         }
         foreach ($grouped['orphans'] as $offset => $link) {
@@ -260,14 +261,14 @@ class template_import_analyser {
      *     back to find the source row without having to parse the item key.
      * @param \stdClass $row The parsed template row.
      * @param array $linkrows The parsed link rows claimed by this template.
+     * @param array $match The row's entry of resolve_identities().
      * @return array
      */
-    protected function analyse_template(string $itemkey, int $index, \stdClass $row, array $linkrows): array {
+    protected function analyse_template(string $itemkey, int $index, \stdClass $row, array $linkrows, array $match): array {
         $shortname = (string) $row->shortname;
         $duedate = $row->duedate === null ? null : template_csv_serializer::parse_duedate((string) $row->duedate);
         $cf = (array) $row->cf;
 
-        $match = $this->resolve_identity($row);
         $links = $this->resolve_links($itemkey, $linkrows, (int) $match['id']);
 
         $item = [
@@ -284,6 +285,7 @@ class template_import_analyser {
             'reason' => template_import_verdict::REASON_NONE,
             'detail' => '',
             'remedies' => [],
+            'alsoreasons' => [],
             'diff' => [],
             'links' => $links,
             'linkstotal' => count($links),
@@ -302,16 +304,29 @@ class template_import_analyser {
             }
         }
 
-        // The row's own defects come first: they are true whatever it matches.
-        $blocked = $this->first_block($row, $shortname, $duedate, $cf, (int) $match['id']);
-        if ($blocked !== null) {
-            return $this->apply_block($item, $blocked);
+        // What nothing chosen in the row can settle comes first, and ends it.
+        $blocked = $this->first_block($row, $duedate, $cf, (int) $match['id']);
+        if ($blocked === null && $match['repeats'] > 0) {
+            $blocked = [
+                'reason' => template_import_verdict::REASON_DUPLICATEROW,
+                'detail' => get_string('central_plans_import_detail_row', 'local_dimensions', $match['repeats']),
+            ];
         }
-        if ($match['conflict'] !== '') {
-            return $this->apply_conflict($item, $match);
+        if ($blocked === null && $item['linksmatched'] === 0 && $item['linksunresolved'] > 0) {
+            $blocked = ['reason' => template_import_verdict::REASON_STRUCTUREMISSING, 'detail' => ''];
+        }
+        if ($blocked !== null) {
+            return $this->apply_block($item, template_import_verdict::VERDICT_BLOCKED, $blocked);
+        }
+        if ($match['conflict'] !== '' && empty($match['remedies'])) {
+            return $this->apply_block($item, template_import_verdict::VERDICT_CONFLICT, [
+                'reason' => $match['conflict'],
+                'detail' => (string) $match['detail'],
+            ]);
         }
 
         if ((int) $match['id'] > 0) {
+            // What an update would do, on a row that waits for a decision too: it is made, and fingerprinted, on this.
             $item['diff'] = $this->build_diff((int) $match['id'], $row, $duedate, $cf);
             $item['blast'] = $this->build_blast((int) $match['id'], $links);
             if ($item['blast']['cohorts'] > 0) {
@@ -332,55 +347,179 @@ class template_import_analyser {
             $item['blast']['linksadded'] = $item['linksmatched'];
         }
 
-        // The structure roll-up, last: it can only demote a row the rest of the pass accepted.
-        if ($item['linksmatched'] === 0 && $item['linksunresolved'] > 0) {
-            return $this->apply_block($item, [
-                'reason' => template_import_verdict::REASON_STRUCTUREMISSING,
-                'detail' => '',
-                'remedies' => [],
-            ]);
-        }
-        if ($item['linksunresolved'] > 0) {
-            $item['remedies'] = [$this->remedy(template_import_verdict::REMEDY_PARTIAL, true)];
-        }
-        if ($duedate !== null && $duedate > 0 && $duedate <= time() - 600) {
-            return $this->apply_duedate_block($item, (int) $match['id'], $duedate);
-        }
-
+        $item = $this->apply_decisions($item, $this->decisions($item, $shortname, $match, $duedate));
         $item['fingerprint'] = $this->fingerprint($item);
         return $item;
     }
 
     /**
-     * The first defect of the row itself, or null when it has none.
+     * Everything the row waits for before it can be written, each with the choices that settle it.
      *
-     * @param \stdClass $row The parsed template row.
-     * @param string $shortname The parsed short name.
-     * @param int|null $duedate The parsed due date: null when absent or unparseable.
-     * @param array $cf The row's custom-field cells.
-     * @param int $matchedid The matched template id, or 0.
-     * @return array|null An array of reason, detail and remedies, or null.
+     * All of them are listed, never the first alone: a row applied on one decision would meet the next as a failure.
+     *
+     * @param array $item The item so far.
+     * @param string $shortname The name in the file.
+     * @param array $match The identity resolution.
+     * @param int|null $duedate The parsed due date, or null when the column is absent.
+     * @return array Group name => an array of verdict, reason (empty for a choice that blocks nothing), detail, remedies.
      */
-    protected function first_block(\stdClass $row, string $shortname, ?int $duedate, array $cf, int $matchedid): ?array {
-        if ($shortname === '') {
-            return ['reason' => template_import_verdict::REASON_SHORTNAMEMISSING, 'detail' => '', 'remedies' => []];
-        }
+    protected function decisions(array $item, string $shortname, array $match, ?int $duedate): array {
+        $decisions = [];
         if (\core_text::strlen($shortname) > self::SHORTNAME_MAXLENGTH) {
-            return [
+            $decisions['name'] = [
+                'verdict' => template_import_verdict::VERDICT_BLOCKED,
                 'reason' => template_import_verdict::REASON_SHORTNAMETOOLONG,
                 'detail' => '',
                 'remedies' => [$this->remedy(template_import_verdict::REMEDY_TRUNCATE, true)],
             ];
         }
-        if ($row->duedate !== null && (string) $row->duedate !== '' && $duedate === null) {
-            return ['reason' => template_import_verdict::REASON_DUEDATEUNPARSEABLE, 'detail' => '', 'remedies' => []];
+        if ($match['conflict'] !== '') {
+            $decisions['identity'] = [
+                'verdict' => template_import_verdict::VERDICT_CONFLICT,
+                'reason' => $match['conflict'],
+                'detail' => (string) $match['detail'],
+                'remedies' => $match['remedies'],
+            ];
         }
-        $format = $this->parse_format($row);
-        if ($format !== null && !in_array($format, [FORMAT_HTML, FORMAT_MOODLE, FORMAT_PLAIN, FORMAT_MARKDOWN], true)) {
-            return ['reason' => template_import_verdict::REASON_INVALIDFORMAT, 'detail' => '', 'remedies' => []];
+        if ($item['linksunresolved'] > 0) {
+            $decisions['links'] = [
+                'verdict' => '',
+                'reason' => template_import_verdict::REASON_NONE,
+                'detail' => '',
+                'remedies' => [$this->remedy(template_import_verdict::REMEDY_PARTIAL, true)],
+            ];
+        }
+        $past = $this->duedate_decision($match, $duedate);
+        if ($past !== null) {
+            $decisions['duedate'] = $past;
+        }
+        return $decisions;
+    }
+
+    /**
+     * Put the decisions a row waits for on it: the first reason gives its verdict, the others are said beside it.
+     *
+     * @param array $item The item so far.
+     * @param array $decisions The decisions() result.
+     * @return array
+     */
+    protected function apply_decisions(array $item, array $decisions): array {
+        $waits = false;
+        foreach ($decisions as $group => $decision) {
+            foreach ($decision['remedies'] as $remedy) {
+                $item['remedies'][] = $remedy + ['group' => $group];
+            }
+            if ($decision['reason'] === template_import_verdict::REASON_NONE) {
+                continue;
+            }
+            if ($waits) {
+                $item['alsoreasons'][] = ['reason' => $decision['reason'], 'detail' => $decision['detail']];
+                continue;
+            }
+            $waits = true;
+            $item['verdict'] = $decision['verdict'];
+            $item['reason'] = $decision['reason'];
+            $item['detail'] = $decision['detail'];
+            $item['preselected'] = false;
+        }
+        return $item;
+    }
+
+    /**
+     * The name a row is stored and looked up under: a longer one is only ever written shortened (REMEDY_TRUNCATE).
+     *
+     * @param \stdClass $row The parsed template row.
+     * @return string
+     */
+    protected function stored_name(\stdClass $row): string {
+        return \core_text::substr((string) $row->shortname, 0, self::SHORTNAME_MAXLENGTH);
+    }
+
+    /**
+     * Resolve which template each row is about, and which rows name the template of an earlier one.
+     *
+     * Two rows name one template when they carry one ID number, when both match one template of the site, or when both
+     * would create one name and either has no ID number to tell the two apart at the next import. Only the first is
+     * written: the second would create it again, or undo the first.
+     *
+     * A row that could take over a template (its name is taken) is not offered one another row updates.
+     *
+     * @return array Row index => the resolve_identity() result plus repeats, the row number it repeats or 0.
+     */
+    protected function resolve_identities(): array {
+        global $DB;
+
+        $rows = $this->parsed['templates'] ?? [];
+        $matches = array_map(fn(\stdClass $row): array => $this->resolve_identity($row) + ['repeats' => 0], $rows);
+
+        $updatedby = [];
+        $byidnumber = [];
+        $bynewname = [];
+        foreach ($rows as $index => $row) {
+            $number = (int) $row->rownumber;
+            $idnumber = (string) $row->templateidnumber;
+            // As the lookup by name compares: MariaDB and MySQL find "plan" for "Plan", PostgreSQL does not.
+            $name = $this->stored_name($row);
+            $name = $DB->get_dbfamily() === 'mysql' ? \core_text::strtolower($name) : $name;
+            $id = (int) $matches[$index]['id'];
+            $repeats = $idnumber === '' ? 0 : ($byidnumber[$idnumber] ?? 0);
+            if ($id > 0 && $matches[$index]['conflict'] === '') {
+                $repeats = $repeats ?: ($updatedby[$id] ?? 0);
+                $updatedby[$id] ??= $number;
+            } else if ($id === 0 && $name !== '') {
+                $named = $bynewname[$name] ?? null;
+                if ($named !== null && ($idnumber === '' || $named['withoutidnumber'])) {
+                    $repeats = $repeats ?: $named['number'];
+                }
+                $bynewname[$name] = [
+                    'number' => $named['number'] ?? $number,
+                    'withoutidnumber' => $idnumber === '' || !empty($named['withoutidnumber']),
+                ];
+            }
+            if ($idnumber !== '') {
+                $byidnumber[$idnumber] ??= $number;
+            }
+            $matches[$index]['repeats'] = $repeats;
+        }
+
+        foreach ($matches as $index => $match) {
+            $id = (int) $match['id'];
+            if ($id === 0 || $match['conflict'] === '' || $match['repeats'] > 0) {
+                continue;
+            }
+            if (isset($updatedby[$id])) {
+                $matches[$index]['id'] = 0;
+                $matches[$index]['detail'] = get_string('central_plans_import_detail_row', 'local_dimensions', $updatedby[$id]);
+                $matches[$index]['remedies'] = [$this->remedy(template_import_verdict::REMEDY_CREATEHERE, true)];
+                continue;
+            }
+            $updatedby[$id] = (int) $rows[$index]->rownumber;
+        }
+        return $matches;
+    }
+
+    /**
+     * The first defect of the row itself no choice can settle, or null when it has none.
+     *
+     * @param \stdClass $row The parsed template row.
+     * @param int|null $duedate The parsed due date: null when absent or unparseable.
+     * @param array $cf The row's custom-field cells.
+     * @param int $matchedid The matched template id, or 0.
+     * @return array|null An array of reason and detail, or null.
+     */
+    protected function first_block(\stdClass $row, ?int $duedate, array $cf, int $matchedid): ?array {
+        $shortname = $this->stored_name($row);
+        if ($shortname === '') {
+            return ['reason' => template_import_verdict::REASON_SHORTNAMEMISSING, 'detail' => ''];
+        }
+        if ($row->duedate !== null && (string) $row->duedate !== '' && $duedate === null) {
+            return ['reason' => template_import_verdict::REASON_DUEDATEUNPARSEABLE, 'detail' => ''];
+        }
+        if ($this->parse_format($row) === template_csv_serializer::FORMAT_INVALID) {
+            return ['reason' => template_import_verdict::REASON_INVALIDFORMAT, 'detail' => ''];
         }
         if (!$this->canmanage) {
-            return ['reason' => template_import_verdict::REASON_NOCAPABILITY, 'detail' => '', 'remedies' => []];
+            return ['reason' => template_import_verdict::REASON_NOCAPABILITY, 'detail' => ''];
         }
 
         $unprovisioned = [];
@@ -419,21 +558,18 @@ class template_import_analyser {
             return [
                 'reason' => template_import_verdict::REASON_FIELDNOTPROVISIONED,
                 'detail' => implode(', ', $unprovisioned),
-                'remedies' => [],
             ];
         }
         if (!empty($unwritable)) {
             return [
                 'reason' => template_import_verdict::REASON_FIELDNOTWRITABLE,
                 'detail' => implode(', ', $unwritable),
-                'remedies' => [],
             ];
         }
         if (!empty($toolong)) {
             return [
                 'reason' => template_import_verdict::REASON_CFVALUETOOLONG,
                 'detail' => implode(', ', $toolong),
-                'remedies' => [],
             ];
         }
 
@@ -444,7 +580,6 @@ class template_import_analyser {
             return [
                 'reason' => template_import_verdict::REASON_VALIDATIONFAILED,
                 'detail' => $errors,
-                'remedies' => [],
             ];
         }
         return null;
@@ -539,7 +674,7 @@ class template_import_analyser {
             }
         }
 
-        $shortname = (string) $row->shortname;
+        $shortname = $this->stored_name($row);
         if ($shortname === '') {
             return $none;
         }
@@ -657,8 +792,8 @@ class template_import_analyser {
                 continue;
             }
             $context = $found->get_context();
-            // A context the viewer cannot read is not named.
-            $names[] = template::can_read_context($context)
+            // A context the viewer cannot read, or a category withheld from them, is not named.
+            $names[] = template::can_read_context($context) && unlisted_categories::filter_by_context([$found]) !== []
                 ? $context->get_context_name(false)
                 : get_string('central_plans_import_hiddencontext', 'local_dimensions');
         }
@@ -953,8 +1088,9 @@ class template_import_analyser {
         }
 
         $diff = [];
-        if ((string) $row->shortname !== (string) $stored->get('shortname')) {
-            $diff[] = ['field' => 'shortname', 'from' => (string) $stored->get('shortname'), 'to' => (string) $row->shortname];
+        $shortname = $this->stored_name($row);
+        if ($shortname !== (string) $stored->get('shortname')) {
+            $diff[] = ['field' => 'shortname', 'from' => (string) $stored->get('shortname'), 'to' => $shortname];
         }
         if ($row->description !== null) {
             $to = \clean_param((string) $row->description, PARAM_CLEANHTML);
@@ -1125,75 +1261,57 @@ class template_import_analyser {
     }
 
     /**
-     * Turn an item into a blocked one, keeping everything already resolved on it.
+     * Turn an item into one nothing can apply, keeping everything already resolved on it.
      *
      * @param array $item The item so far.
-     * @param array $block The reason, detail and remedies.
+     * @param string $verdict The verdict.
+     * @param array $block The reason and detail.
      * @return array
      */
-    protected function apply_block(array $item, array $block): array {
-        $item['verdict'] = template_import_verdict::VERDICT_BLOCKED;
+    protected function apply_block(array $item, string $verdict, array $block): array {
+        $item['verdict'] = $verdict;
         $item['reason'] = $block['reason'];
         $item['detail'] = (string) $block['detail'];
-        $item['remedies'] = $block['remedies'];
-        // A block with a remedy is still applicable: the remedy is what makes it applicable.
-        $item['selectable'] = !empty($block['remedies']);
+        $item['selectable'] = false;
         $item['preselected'] = false;
         $item['fingerprint'] = $this->fingerprint($item);
         return $item;
     }
 
     /**
-     * Turn an item into a conflicting one.
-     *
-     * @param array $item The item so far.
-     * @param array $match The identity resolution.
-     * @return array
-     */
-    protected function apply_conflict(array $item, array $match): array {
-        $item['verdict'] = template_import_verdict::VERDICT_CONFLICT;
-        $item['reason'] = $match['conflict'];
-        $item['detail'] = (string) $match['detail'];
-        $item['remedies'] = $match['remedies'];
-        $item['selectable'] = !empty($match['remedies']);
-        $item['preselected'] = false;
-        $item['fingerprint'] = $this->fingerprint($item);
-        return $item;
-    }
-
-    /**
-     * Block a row on its past due date, offering the ways out.
+     * The decision a past due date asks for, or null when core accepts the date.
      *
      * keepduedate is offered only against a matched template, where it means "do not send a due
      * date at all": what stays stored is then byte-identical to what is there now, which is the
-     * case template::validate_duedate() short-circuits as always valid.
+     * case template::validate_duedate() short-circuits as always valid. An unchanged date asks for
+     * nothing, unless the row may create a template, which has no stored date to be equal to.
      *
-     * @param array $item The item so far.
-     * @param int $matchedid The matched template id, or 0.
-     * @param int $duedate The parsed, past due date.
-     * @return array
+     * @param array $match The identity resolution.
+     * @param int|null $duedate The parsed due date, or null when the column is absent.
+     * @return array|null See decisions().
      */
-    protected function apply_duedate_block(array $item, int $matchedid, int $duedate): array {
-        if ($matchedid > 0) {
-            $stored = template::get_record(['id' => $matchedid]);
-            if ($stored && (int) $stored->get('duedate') === $duedate) {
-                // Unchanged: core accepts it, so there is nothing to block on.
-                $item['fingerprint'] = $this->fingerprint($item);
-                return $item;
-            }
+    protected function duedate_decision(array $match, ?int $duedate): ?array {
+        if ($duedate === null || $duedate <= 0 || $duedate > time() - 600) {
+            return null;
+        }
+        $stored = (int) $match['id'] > 0 ? template::get_record(['id' => (int) $match['id']]) : false;
+        $unchanged = $stored && (int) $stored->get('duedate') === $duedate;
+        if ($unchanged && $match['conflict'] === '') {
+            return null;
         }
         $remedies = [
-            $this->remedy(template_import_verdict::REMEDY_CLEARDUEDATE, true),
+            $this->remedy(template_import_verdict::REMEDY_CLEARDUEDATE, !$unchanged),
             $this->remedy(template_import_verdict::REMEDY_SHIFTDUEDATE, false),
         ];
-        if ($matchedid > 0) {
-            $remedies[] = $this->remedy(template_import_verdict::REMEDY_KEEPDUEDATE, false);
+        if ($stored) {
+            $remedies[] = $this->remedy(template_import_verdict::REMEDY_KEEPDUEDATE, $unchanged);
         }
-        return $this->apply_block($item, [
+        return [
+            'verdict' => template_import_verdict::VERDICT_BLOCKED,
             'reason' => template_import_verdict::REASON_DUEDATEPAST,
             'detail' => $this->describe_duedate($duedate),
             'remedies' => $remedies,
-        ]);
+        ];
     }
 
     /**
@@ -1218,6 +1336,7 @@ class template_import_analyser {
             'reason' => template_import_verdict::REASON_NOPARENT,
             'detail' => (string) $row->competencyidnumber,
             'remedies' => [],
+            'alsoreasons' => [],
             'diff' => [],
             'links' => [],
             'linkstotal' => 0,
@@ -1258,6 +1377,9 @@ class template_import_analyser {
         $item['verdictbadge'] = template_import_verdict::verdict_badge((string) $item['verdict']);
         $item['verdicthelp'] = template_import_verdict::verdict_help((string) $item['verdict']);
         $item['reasonlabel'] = template_import_verdict::reason_label((string) $item['reason']);
+        foreach ($item['alsoreasons'] as $index => $also) {
+            $item['alsoreasons'][$index]['label'] = template_import_verdict::reason_label((string) $also['reason']);
+        }
         return $item;
     }
 
@@ -1307,10 +1429,7 @@ class template_import_analyser {
      * @return int|null
      */
     protected function parse_format(\stdClass $row): ?int {
-        if ($row->descriptionformat === null || trim((string) $row->descriptionformat) === '') {
-            return null;
-        }
-        return (int) $row->descriptionformat;
+        return template_csv_serializer::parse_format($row->descriptionformat);
     }
 
     /**

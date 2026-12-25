@@ -25,10 +25,10 @@
 
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -179,12 +179,13 @@ const onAdd = (state) => {
 
 /**
  * Remove an assignment after a lightweight confirm.
+ * One press at a time.
  *
  * @param {Object} state Tab state.
  * @param {HTMLElement} row The assignment row.
  * @return {Promise<void>}
  */
-const onRemove = async(state, row) => {
+const onRemove = oneAtATime(async(state, row) => {
     const assignmentid = Number(row.dataset.assignmentid);
     const rolename = row.querySelector('[data-rolename]').dataset.rolename;
     const [title, body, removelabel] = await Promise.all([
@@ -193,9 +194,7 @@ const onRemove = async(state, row) => {
         getString('central_roles_remove_confirm', 'local_dimensions', escapeHtml(rolename)),
         getString('remove'),
     ]);
-    try {
-        await Notification.saveCancelPromise(title, body, removelabel);
-    } catch (e) {
+    if (!await askSave(title, body, removelabel)) {
         return;
     }
     await Ajax.call([{
@@ -209,7 +208,7 @@ const onRemove = async(state, row) => {
     if (nextaction) {
         nextaction.focus();
     }
-};
+});
 
 /**
  * Mount the roles manager into the Assign roles tab pane.

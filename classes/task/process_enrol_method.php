@@ -33,7 +33,10 @@ use local_dimensions\local\enrol_methods;
  * pending_map() keeps the same combination unavailable for re-queueing until it completes. The
  * task is idempotent (apply creates only where missing, remove deletes only what exists) and
  * exits silently when the course/cohort vanished, the enrol plugin was disabled or the
- * requesting user lost the course-level enrolment capabilities between queueing and execution.
+ * requesting user lost the course-level enrolment capabilities, or their way into the course,
+ * between queueing and execution ({@see enrol_methods::can_configure()});
+ * an apply also exits when that user can no longer assign the role or see the cohort from the
+ * course ({@see enrol_methods::can_apply_to_course()}).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -59,8 +62,8 @@ class process_enrol_method extends \core\task\adhoc_task {
      * Queue one apply/remove action for a (course, method, cohort) combination.
      *
      * Callers are expected to have consulted pending_map() under the shared queue lock so the
-     * same combination is not re-queued while still pending; the core checkforexisting flag
-     * only deduplicates byte-identical payloads and is kept as a safety net.
+     * same combination is not re-queued while still pending; queue_once() only deduplicates
+     * byte-identical payloads and is kept as a safety net.
      *
      * @param string $action self::ACTION_APPLY or self::ACTION_REMOVE.
      * @param int $courseid Course id.
@@ -90,7 +93,7 @@ class process_enrol_method extends \core\task\adhoc_task {
             'templateid' => $templateid,
         ]);
         $task->set_userid($userid);
-        \core\task\manager::queue_adhoc_task($task, true);
+        \local_dimensions\local\task_queue::queue_once($task);
     }
 
     /**
@@ -109,13 +112,18 @@ class process_enrol_method extends \core\task\adhoc_task {
      * Map of pending (queued or still running) combinations, keyed by key().
      *
      * Includes failed-and-retrying tasks on purpose: the combination stays "processing" until
-     * its task completes for good, so it cannot be re-queued meanwhile.
+     * its task completes for good, so it cannot be re-queued meanwhile. A task with no attempt left
+     * never runs again by itself, though core keeps its row for weeks, so it is no longer pending: the
+     * manager can ask again, and the row of an identical request makes way ({@see \local_dimensions\local\task_queue}).
      *
      * @return array Map of combination key => true (test membership with isset).
      */
     public static function pending_map(): array {
         $map = [];
         foreach (\core\task\manager::get_adhoc_tasks(self::class) as $task) {
+            if ($task->get_attempts_available() <= 0) {
+                continue;
+            }
             $data = $task->get_custom_data();
             if (empty($data->courseid) || empty($data->method) || empty($data->cohortid)) {
                 continue;
@@ -188,17 +196,6 @@ class process_enrol_method extends \core\task\adhoc_task {
         if (!enrol_is_enabled($method)) {
             return;
         }
-        $course = $DB->get_record('course', ['id' => $courseid]);
-        if (!$course || !$DB->record_exists('cohort', ['id' => $cohortid])) {
-            return;
-        }
-        $context = \context_course::instance($courseid);
-        $userid = (int) $this->get_userid();
-        foreach (self::REQUIRED_CAPS as $cap) {
-            if (!has_capability($cap, $context, $userid)) {
-                return;
-            }
-        }
         $plugin = enrol_get_plugin($method);
         if (!$plugin) {
             return;
@@ -211,6 +208,15 @@ class process_enrol_method extends \core\task\adhoc_task {
             throw new \moodle_exception('central_enrol_busy', 'local_dimensions');
         }
         try {
+            // Read under the lock: the wait is long enough for the course, the cohort or the requester's role to go.
+            $course = $DB->get_record('course', ['id' => $courseid]);
+            if (!$course || !$DB->record_exists('cohort', ['id' => $cohortid])) {
+                return;
+            }
+            if (!enrol_methods::can_configure($course, (int) $this->get_userid())) {
+                return;
+            }
+            $context = \context_course::instance($courseid);
             if ($action === self::ACTION_APPLY) {
                 $this->apply($plugin, $course, $method, $cohortid, $roleid, $templateid, $context);
             } else {
@@ -249,8 +255,19 @@ class process_enrol_method extends \core\task\adhoc_task {
             // The cohort plugin syncs the members itself at the end of add_instance(); no group.
             $fields = ['customint1' => $cohortid, 'roleid' => $roleid, 'customint2' => 0];
         } else {
-            // Self enrolment: site defaults, always restricted to cohort members via customint5.
-            $fields = array_merge($plugin->get_instance_defaults(), ['customint5' => $cohortid, 'roleid' => $roleid]);
+            /* Self enrolment: site defaults, always restricted to cohort members via customint5. Open, whatever
+               the site's defaults for a new course: applying the method is the request to let the cohort in, and
+               both fields must say so (customint6 closes an enabled method to new enrolments). */
+            $fields = array_merge($plugin->get_instance_defaults(), [
+                'customint5' => $cohortid,
+                'roleid' => $roleid,
+                'status' => ENROL_INSTANCE_ENABLED,
+                'customint6' => 1,
+            ]);
+            if ($plugin->get_config('requirepassword')) {
+                // As enrol_self's add_default_instance(): a site that requires a key never gets an open method.
+                $fields['password'] = generate_password(20);
+            }
         }
         if (!enrol_methods::can_apply_to_course((int) $course->id, $roleid, $cohortid, (int) $this->get_userid())) {
             return;

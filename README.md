@@ -69,7 +69,64 @@ Learners can sort the plan (plan order, name, completed first, favourites first)
 
 The header folds on both views: a handle on its bottom edge collapses the hero to a slim row — the title with the plan's due date beside it, no description — and opens it again. That choice is stored per plan and per competency — a plan you know by heart stays folded while one you opened today still greets you — and applied before the page paints, so a learner who returns lands on the header they left.
 
+Under the hero, one quiet row acts on the plan itself:
+
+- While the plan is a draft, waiting for review or in review, its status is named there.
+- **Request review** and **Cancel review request** appear exactly when Moodle's own plan page would
+  offer them to the viewer (an individual plan, not one based on a template; a viewer allowed to request
+  a review; a draft, or a plan waiting for review). They call Moodle's own web services; the plugin adds
+  none. They need JavaScript, as on Moodle's page.
+- A link to Moodle's plan page (`admin/tool/lp/plan.php`, with `noredirect=1` for a theme that sends
+  plan owners here from that page): **Manage plan** for a viewer who may manage the plan, otherwise
+  **Plan page in Moodle**.
+
+The address `view-plan.php?id=<plan>&competencyid=<competency>` opens that competency on arrival, as
+a press would: its row in the list, its dialog in the card layout, after showing it through the filter
+line when the current scope hides it. The row is shown for this view only: the line's controls are set
+to show it, nothing is saved, and the reader's stored view is unchanged. Only a competency of this plan, for a viewer who may open its
+detail; any other value shows the plain overview.
+
+**Journey** is a third layout beside the list and the cards: what happened in the plan, newest first, by month. Each
+record shows its day, the competency it belongs to (pressing the name opens that competency's detail, as
+a card does), the rating it brought, Moodle's own words for what happened, who did it, the note, and a link
+to its address when it has an http or https one. Every record of the plan's competencies is there, the
+ones from before the plan began included, as on Moodle's plan page; a completed plan stops at its
+completion, as Moodle's own list does. Records that other plugins write as plain logs are not listed one by one: each month says how many there were. The plan's
+start is the last marker, and older records come with *Load more*.
+
+- Offered only to a viewer who may open the competencies' detail (the owner, or whoever Moodle lets read
+  the owner's competencies), and only with JavaScript; without it the overview stays the list.
+- The layout is remembered with the others (the `local_dimensions_learner_view` preference).
+- The scope, the favourites star, the chip filters and the search apply as in the list: a record of a
+  competency the list would hide is hidden. The sort menu is not offered there; the order is the date.
+- It reads through the read web service `local_dimensions_get_plan_journey` (one page of records at a
+  time), which checks again that the viewer may read the plan and the owner's competencies. It reads
+  Moodle's competency evidence (`competency_evidence`, `competency_usercomp`) and stores nothing.
+
 A draggable **"Return to plan"** floating button brings learners back from course pages to the plan they came from.
+
+### Boost Union's course overview settings
+
+When the site's theme is Boost Union, or a child theme of it, three of Boost
+Union's course overview settings decide the course cards of the Full plan overview's *Related
+content* tab as well as Boost Union's own. They apply only under Boost Union or a child theme, and
+only while Boost Union is installed; the plugin adds no setting of its own for them, and under any
+other theme it keeps its own rule (progress shown, cover shown, the theme's primary colour for a
+course with no image). An administrator finds them under *Site administration › Appearance ›
+Boost Union › Look*, tab *Dashboard / My courses*.
+
+- **Show course progress** (`courseoverviewshowcourseprogress`). *No* removes the progress row and
+  its percentage from every card, and the progress ring of a card whose course has one section. A
+  completed course keeps its green *Completed* seal and the green base of its cover.
+- **Course image source** (`courseoverviewimagesource`). Decides the picture of a course that has
+  no course image of its own, which the plugin asks the theme for in the same request that loads
+  the cards. With *Course image with pattern fallback* (the default) that is the theme's generated
+  pattern; with *Course image with fallback image*
+  and a fallback image uploaded, every such course shows that image.
+- **Show course images** (`courseoverviewshowcourseimages`). With *Card* unchecked the cards are
+  drawn without their cover, over a thin top edge in the theme's primary colour, green once the
+  course is completed. *List* and *Summary* change nothing here: the plan has no list or summary
+  view of its courses.
 
 
 Competency hub
@@ -77,9 +134,9 @@ Competency hub
 
 The hub (`central.php`) gathers the dozens of screens Moodle spreads across the admin area into a single surface — three tabs, everything in modals backed by AJAX web services, no page reloads. It has two entries. **Site administration → Competencies → Competency Dimensions → Competency hub** opens it for anyone holding `moodle/competency:competencymanage` at the site (site configuration is not required), with a System / course category switch that remembers where you were. A **course category's "More" menu** — beside core's *Competency frameworks* and *Learning plan templates* — opens it for a manager holding `competencymanage` or `templatemanage` in that category only, locked to the category: no switch, the category and its subcategories listed (as core's own category pages do), and nothing from that visit written into the remembered context.
 
-- **Structures**: a lazy competency tree with search-and-reveal, drag-and-drop reorder and reparent, a native completion-rule editor, per-competency usage counters, and course/activity linking with rule outcomes.
-- **Learning plans**: master–detail template management — create and edit in modals, full duplication (custom fields, embedded files and images included), a competency picker with framework browser, and the **Manage participants** modal: cohorts with background plan generation, individual users, cohort-role rules, and **bulk enrolment methods** — apply or remove cohort sync / cohort-restricted self enrolment across all courses linked to the plan's competencies, processed as background tasks with live per-course status. Templates also travel between sites as **CSV** (competency links and the plugin's own custom fields included), and the import shows a **dry-run preview** — every row's projected outcome, its field diff and its effect on existing learner plans — before anything is written, then applies only what you tick.
-- **Frameworks**: native create/edit with scale configuration, duplication, visibility toggle, reason-gated delete, and CSV import/export.
+- **Structures**: a lazy competency tree with search-and-reveal, drag-and-drop reorder and reparent (core resets a parent's completion rule when a child is added under it or moves in or out: adding and dragging ask first when there is a rule to lose, and the competency form names the rules the chosen parent resets), a native completion-rule editor, per-competency usage counters, and course/activity linking with rule outcomes.
+- **Learning plans**: master–detail template management — create and edit in modals, full duplication (custom fields, embedded files and images included; the ID number stays with the original), a competency picker with framework browser, and the **Manage participants** modal: cohorts with background plan generation, individual users, cohort-role rules, and **bulk enrolment methods** — apply or remove cohort sync / cohort-restricted self enrolment across all courses linked to the plan's competencies, processed as background tasks with live per-course status. Only courses the person can enter and configure are offered. A self enrolment is created enabled and open to the cohort alone; on a site that requires enrolment keys it gets a generated key, which the tab mentions and never shows: it is in the method's settings in the course. Templates also travel between sites as **CSV** (competency links and the plugin's own custom fields included), and the import shows a **dry-run preview** — every row's projected outcome, its field diff and its effect on existing learner plans — before anything is written, then applies only what you tick, one import at a time on the site; a row that repeats a template of the same file is refused, and the dialogue then says what the run wrote.
+- **Frameworks**: native create/edit with scale configuration, duplication, visibility toggle, reason-gated delete, and CSV import/export. An import with *Update the existing structure* writes the file over the structure of the same ID number: a description or a completion rule the file leaves empty is emptied, a hidden structure stays hidden, and no competency is removed. A file with a competency whose parent it does not have, with a row without an ID number or a short name, with an ID number two rows have, or with a description format Moodle does not have, and a new structure whose ID number the site already uses, are refused before anything is written.
 
 The hub remembers where you were — tab, context, selected framework or template and display toggles persist per user across sessions and devices. And it logs the administrative decisions core never does (cohort attach/detach, links, duplication, bulk enrolment actions…) as regular Moodle events in the standard log.
 
@@ -163,6 +220,9 @@ reports*). Each source is offered only while competencies are enabled.
 
 - **Ratings** are named from the competency's scale (its own or its framework's). Each scale is
   read once per request, so a large report costs no query per row.
+- **"Proficient"** reads a competency nobody has rated as "No" in *Learning plan competencies* and
+  *Competency ratings in courses*, as the count of *Learning plans* does.
+- **Due date filters** leave out plans and templates without a due date; "Is empty" finds them.
 - **Dimensions custom fields** appear as columns, filters and conditions: tags, type, the template
   identifier and every field an administrator adds. The fields that only style or steer the
   learner pages (colours, images, custom SCSS, display settings) are left out.
@@ -239,6 +299,35 @@ Companion plugin
 
 Repository: https://github.com/uaiblaine/moodle-block_dimensions
 
+### For developers: competency status badges
+
+Another plugin can add small status pills beside a competency on the Full plan overview (in each
+accordion header) and on the Competency tracker (after the competency title) by listening to
+`\local_dimensions\hook\competency_status_badges`. Neither plugin needs the other: the hook is the
+whole contract, and nothing is drawn when no plugin listens.
+
+- The hook is dispatched once per page. `get_userid()` is the **owner**, the learner whose
+  competencies are shown (the plan's owner, the tracker's user), never the viewer; the listener
+  decides what the current user may see. `get_competencyids()` lists the ids on the page.
+- `add_badge(int $competencyid, string $label, string $tone)`: the label is **plain text** in the
+  viewer's language (the template escapes it); the tone is one of the class constants
+  `TONE_SUCCESS`, `TONE_WARNING`, `TONE_DANGER`, `TONE_INFO` or `TONE_NEUTRAL`, the family's five
+  tone tokens. Any other tone throws a `coding_exception`, because it becomes a CSS class.
+- An id that is not on the page, and an empty label, are ignored without an exception, so a listener
+  answering from a cached list cannot break the page.
+- There is no link and no HTML on purpose: the plan overview's header is a button, where a link is
+  invalid, and a plain label keeps a listener from injecting markup into a page it does not own. The
+  component that added a badge is not recorded.
+
+```php
+$callbacks = [
+    [
+        'hook' => \local_dimensions\hook\competency_status_badges::class,
+        'callback' => [\my_plugin\hook_callbacks::class, 'competency_status_badges'],
+    ],
+];
+```
+
 
 Plugin repositories
 -------------------
@@ -304,7 +393,7 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
   `competency_bgimage`, `competency_cardimage`, `template_bgimage` and `template_cardimage`. These
   describe a competency or a template, never a person. They are removed with their competency or
   template, and every one on uninstall.
-- **Caches** (MUC): metadata of templates and competencies, the courses of each template, compiled
+- **Caches** (MUC): metadata of templates and competencies, compiled
   custom SCSS, course custom field values and the icon map; `plan_trail`, which holds a
   plan's competencies with the owner's proficiency for five minutes and is cleared when a rating
   changes; and `returncontext`, a session cache of the plan a learner came from, which expires

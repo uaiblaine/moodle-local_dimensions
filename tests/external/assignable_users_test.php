@@ -313,4 +313,36 @@ final class assignable_users_test extends \advanced_testcase {
         }
         return null;
     }
+
+    /**
+     * The total says whether more users follow the page, read with the page itself: one user table read, not two.
+     *
+     * @return void
+     */
+    public function test_the_total_says_whether_more_follow(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $templateid = $this->create_template();
+        $ids = [];
+        foreach (['Ada', 'Bia', 'Cid', 'Dea'] as $lastname) {
+            $ids[] = (int) $this->getDataGenerator()->create_user(['firstname' => 'Zulmira', 'lastname' => $lastname])->id;
+        }
+        $page = static fn(int $from, int $size): array => search_assignable_users::execute($templateid, 'Zulmira', $from, $size);
+        $page(0, 1);
+
+        $before = $DB->perf_get_reads();
+        $first = $page(0, 2);
+        $reads = $DB->perf_get_reads() - $before;
+        $this->assertSame(array_slice($ids, 0, 2), array_column($first['items'], 'id'));
+        $this->assertSame(3, $first['total'], 'More follow');
+        $this->assertSame(array_slice($ids, 2), array_column($page(2, 2)['items'], 'id'));
+        $this->assertSame(4, $page(2, 2)['total'], 'The last page');
+        $this->assertSame(4, $page(0, 4)['total'], 'All of them');
+        // The template, the caller's capability filter and the page.
+        $before = $DB->perf_get_reads();
+        $template = \core_competency\template::get_record(['id' => $templateid]);
+        $template->get_context();
+        $this->assertSame(1 + $DB->perf_get_reads() - $before, $reads);
+    }
 }

@@ -66,7 +66,12 @@ class apply_import_templates extends external_api {
                     'itemkey' => new external_value(PARAM_ALPHANUM, 'The projected item key'),
                     'verdict' => new external_value(PARAM_ALPHA, 'The verdict the operator was shown'),
                     'fingerprint' => new external_value(PARAM_ALPHANUM, 'The projection fingerprint they decided on'),
-                    'remedy' => new external_value(PARAM_ALPHA, 'The chosen remedy', VALUE_DEFAULT, 'none'),
+                    'remedies' => new external_multiple_structure(
+                        new external_value(PARAM_ALPHA, 'A chosen remedy'),
+                        'The choice made for each decision the row waits for',
+                        VALUE_DEFAULT,
+                        []
+                    ),
                     'links' => new external_multiple_structure(
                         new external_value(PARAM_ALPHANUM, 'A ticked competency link item key'),
                         'The competency links to write',
@@ -139,7 +144,7 @@ class apply_import_templates extends external_api {
         }
         $parsed = template_csv_serializer::parse($text, $params['encoding'], $params['delimiter']);
         if ($parsed['error'] !== '') {
-            throw new \moodle_exception('errorwithcsv', 'error', '', $parsed['error']);
+            throw new \moodle_exception('central_plans_import_unreadable', 'local_dimensions', '', $parsed['error']);
         }
 
         $importer = new template_csv_importer($parsed, $context, (bool) $params['updateexisting']);
@@ -149,16 +154,18 @@ class apply_import_templates extends external_api {
         $output = $PAGE->get_renderer('core');
         $counts = array_fill_keys(template_import_verdict::outcomes(), 0);
         $payload = [];
-        foreach ($results as $result) {
+        foreach ($results as $index => $result) {
             $counts[$result['outcome']] = ($counts[$result['outcome']] ?? 0) + 1;
             $item = $plan ? $plan->get_item($result['itemkey']) : null;
+            // One result per selection, in their order.
+            $ticked = $params['selections'][$index]['links'];
             $payload[] = [
                 'itemkey' => $result['itemkey'],
                 'outcome' => $result['outcome'],
                 'message' => $result['message'],
                 'html' => $item === null ? '' : $output->render_from_template(
                     'local_dimensions/central/plans_import_row',
-                    template_import_preview::export_row($item, $result['outcome'])
+                    template_import_preview::export_row($item, $result['outcome'], $result['message'], $ticked)
                 ),
             ];
         }

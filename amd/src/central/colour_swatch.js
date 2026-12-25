@@ -29,7 +29,7 @@
  */
 
 import {getString} from 'core/str';
-import Notification from 'core/notification';
+import {notifyError} from 'local_dimensions/central/errors';
 
 /**
  * Return a normalised 3/6-digit hex colour, or an empty string.
@@ -126,5 +126,5 @@ export const init = (bgfield, textfield) => {
             decorate(textfield, pickerlabel);
             return pickerlabel;
         })
-        .catch(Notification.exception);
+        .catch(notifyError);
 };

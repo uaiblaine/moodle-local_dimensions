@@ -255,6 +255,7 @@ class behat_local_dimensions extends behat_base {
      * Recognised page names are:
      * | Page type       | Identifier meaning                               | Description            |
      * | View plan       | Learning plan name                               | The plan overview      |
+     * | View plan competency | Learning plan name > competency idnumber    | The plan overview, opening that competency |
      * | View competency | Learning plan name > competency idnumber         | The competency tracker |
      *
      * @param string $type Identifies which type of page this is.
@@ -267,6 +268,12 @@ class behat_local_dimensions extends behat_base {
             case 'view plan':
                 return new moodle_url('/local/dimensions/view-plan.php', [
                     'id' => $this->get_plan_id_by_name($identifier),
+                ]);
+            case 'view plan competency':
+                [$planname, $idnumber] = array_map('trim', array_pad(explode('>', $identifier, 2), 2, ''));
+                return new moodle_url('/local/dimensions/view-plan.php', [
+                    'id' => $this->get_plan_id_by_name($planname),
+                    'competencyid' => $this->get_competency_id_by_idnumber($idnumber),
                 ]);
             case 'view competency':
                 [$planname, $idnumber] = array_map('trim', array_pad(explode('>', $identifier, 2), 2, ''));
@@ -414,6 +421,30 @@ class behat_local_dimensions extends behat_base {
             [],
             behat_base::get_extended_timeout()
         );
+    }
+
+    /**
+     * Click the dimmed page around the dialogue in front, which core closes on that click.
+     *
+     * The click lands on the dialogue's container, as a person's does: Mink clicks the middle of an element, which here is
+     * the dialogue itself.
+     *
+     * @When I click outside the open Dimensions dialogue
+     * @return void
+     */
+    public function i_click_outside_the_open_dimensions_dialogue(): void {
+        $clicked = $this->getSession()->evaluateScript(
+            'return (function() {'
+                . ' var open = document.querySelectorAll(".local-dimensions-modal.show");'
+                . ' if (open.length === 0) { return false; }'
+                . ' open[open.length - 1].click();'
+                . ' return true;'
+                . '})();'
+        );
+        if (!$clicked) {
+            throw new ExpectationException('No dialogue of the plugin is open.', $this->getSession());
+        }
+        $this->wait_for_pending_js();
     }
 
     /**

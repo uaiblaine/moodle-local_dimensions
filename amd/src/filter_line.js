@@ -34,7 +34,9 @@
  * The search grows over the line from the third step ({@see openSearch}): the other controls slide
  * out, the field takes the line and a close button its last place; Escape or that button closes it
  * and gives the focus back to the control that opened it, without opening it again. A text left in
- * force while the field is folded away shows as a chip in the row under the line.
+ * force while the field is folded away shows as a chip in the row under the line. That row moves the
+ * list, so a press outside the line folds the search as its click arrives, never before
+ * ({@see foldSearch}): the click goes to what the press and the release have in common.
  *
  * The suggestions ({@see suggest}) are one listbox under the line, the field its combobox with the
  * active option named by aria-activedescendant, so the focus never leaves the field. Filters come
@@ -150,6 +152,12 @@ const MIN_LIST_WIDTH = 288;
 /** @type {Number} Milliseconds a Tab press counts as the reason the field was focused. */
 const TAB_INTENT = 1000;
 
+/**
+ * @type {Number} Milliseconds a release waits for its click: past the 300 to 350 ms a touch browser takes to rule out
+ * a double tap. A press that ends in no click (a drag) is over after it.
+ */
+const CLICK_WAIT = 400;
+
 /** @type {HTMLElement|null} The line. */
 let line = null;
 
@@ -185,6 +193,9 @@ const state = {
     items: [],
     chips: [],
 };
+
+/** @type {Object} The press in course: whether there is one, its timer, the change that waits for it and Behat's hold. */
+const press = {on: false, timer: 0, waiting: null, hold: null};
 
 /**
  * Text with its accents taken off and in lower case, character for character, so a match found in it
@@ -731,7 +742,8 @@ const chipOf = (param, words) => {
  * field is folded away, and "Clear all" from two chips up.
  *
  * The scope and the star are on the line and get no chip. A chip keeps a reference to the control
- * it stands for, which its press releases.
+ * it stands for, which its press releases; and it stays the same button from one paint to the next,
+ * since a fold that waited for its press paints the row between that press and its handler.
  *
  * @return {void}
  */
@@ -741,16 +753,27 @@ const paintChips = () => {
     }
     const chips = [];
     const term = typedTerm();
+    const add = (param, words, control) => {
+        const before = state.chips.find((entry) => entry.control === control && entry.words === words);
+        chips.push({chip: before ? before.chip : chipOf(param, words), control: control, words: words});
+    };
     if (term !== '' && state.folded && !state.searching) {
-        chips.push({chip: chipOf('q', term), control: null});
+        add('q', term, null);
     }
     if (parts.panel) {
         parts.panel.querySelectorAll(SELECTORS.chip + '[aria-pressed="true"]').forEach((control) => {
-            chips.push({chip: chipOf('chip', wordsOf(control)), control: control});
+            add('chip', wordsOf(control), control);
         });
     }
     state.chips = chips;
-    parts.chiplist.replaceChildren(...chips.map((entry) => entry.chip));
+    // Taking a button out drops its focus, so the row changes only when its chips do.
+    const nodes = chips.map((entry) => entry.chip);
+    const drawn = parts.chiplist.children;
+    if (drawn.length !== nodes.length || nodes.some((node, at) => node !== drawn[at])) {
+        const held = document.activeElement;
+        parts.chiplist.replaceChildren(...nodes);
+        quietly(nodes.includes(held) ? held : null);
+    }
     parts.chips.hidden = chips.length === 0;
     if (parts.clearall) {
         parts.clearall.hidden = chips.length < 2;
@@ -798,6 +821,8 @@ const fit = () => {
     absent.forEach((cell) => {
         cell.hidden = true;
     });
+    // The two-line step's field is too narrow for the full words; its label keeps them.
+    field.placeholder = state.step === TWO_LINES ? field.dataset.placeholderShort : parts.placeholder;
     // An open search is put back before the transitions are, so nothing slides out a second time.
     state.searching = searching && morphs();
     line.classList.toggle(CLASSES.searching, state.searching);
@@ -900,12 +925,56 @@ const render = () => {
 };
 
 /**
+ * Drop the change that waits for the press to end.
+ *
+ * @return {void}
+ */
+const forget = () => {
+    press.waiting = null;
+    if (press.hold) {
+        press.hold.resolve();
+        press.hold = null;
+    }
+};
+
+/**
+ * Run a change of layout now, or once the press in course has ended; the last one given wins.
+ *
+ * @param {Function} change The change.
+ * @return {void}
+ */
+const afterPress = (change) => {
+    if (!press.on) {
+        change();
+        return;
+    }
+    press.waiting = change;
+    press.hold = press.hold || new Pending('local_dimensions/filter_line:press');
+};
+
+/**
+ * The press is over, by its click or by what says there will be none: what waited runs, before the click's own handlers.
+ *
+ * @return {void}
+ */
+const endPress = () => {
+    window.clearTimeout(press.timer);
+    press.on = false;
+    if (press.waiting) {
+        press.waiting();
+    }
+    forget();
+};
+
+/**
  * Open the search: over the line from the third step, under the field before it, with the suggestions.
  *
  * @param {HTMLElement|null} from The control that opened it, which gets the focus back when it closes.
  * @return {void}
  */
 const openSearch = (from) => {
+    // A fold that still waits for an earlier press would close it again.
+    forget();
     if (morphs() && !state.searching) {
         state.searching = true;
         state.from = from || field;
@@ -951,6 +1020,17 @@ const closeSearch = (back) => {
 };
 
 /**
+ * Fold the search because the reader left it: the suggestions go at once, since they float over the list; the rest moves
+ * the list, so under a press it waits for the click.
+ *
+ * @return {void}
+ */
+const foldSearch = () => {
+    closeList();
+    afterPress(() => closeSearch(false));
+};
+
+/**
  * Show the eraser only while the field holds something to erase.
  *
  * @return {void}
@@ -977,6 +1057,8 @@ const choose = (index) => {
         return;
     }
     if (item.kind === 'item') {
+        // A press made to choose is no wish to search again once what opens gives the focus back.
+        state.intent = false;
         closeSearch(false);
         hooks.openItem(item.element);
         return;
@@ -1259,7 +1341,7 @@ const listenSearch = () => {
             return;
         }
         // The focus left the line: the search closes where it stands, and nothing it hid keeps the focus.
-        closeSearch(false);
+        foldSearch();
     });
     if (parts.chips) {
         parts.chips.addEventListener('click', (event) => {
@@ -1318,7 +1400,7 @@ const listenLayers = () => {
             return;
         }
         if ((state.open || state.searching) && !line.contains(target)) {
-            closeSearch(false);
+            foldSearch();
         }
         // A panel over the list - and the sheet, with nothing beside it to press again - closes on a press outside it.
         if (panelOpen() && !parts.panel.contains(target) && !(parts.filters && parts.filters.contains(target))) {
@@ -1332,6 +1414,39 @@ const listenLayers = () => {
             onSlash(event);
         }
     });
+};
+
+/**
+ * Follow the page's presses, for what must wait for the pointer to come up.
+ *
+ * Captured, so a handler that stops the event does not hide the press. On a touch screen the focus moves, and the click
+ * is aimed, after the finger has left, so the release alone does not end a press. A click made by code ends none: this
+ * module presses Filters itself, under the reader's press, to close its panel.
+ *
+ * @return {void}
+ */
+const listenPress = () => {
+    document.addEventListener('pointerdown', () => {
+        window.clearTimeout(press.timer);
+        press.on = true;
+    }, true);
+    document.addEventListener('pointerup', () => {
+        window.clearTimeout(press.timer);
+        press.timer = window.setTimeout(endPress, CLICK_WAIT);
+    }, true);
+    document.addEventListener('click', (event) => {
+        if (event.isTrusted) {
+            endPress();
+        }
+    }, true);
+    document.addEventListener('contextmenu', endPress, true);
+    document.addEventListener('pointercancel', endPress, true);
+    document.addEventListener('keydown', (event) => {
+        // The Tab key is about to move the focus: nothing it causes waits for a pointer.
+        if (event.key === 'Tab') {
+            endPress();
+        }
+    }, true);
 };
 
 /**
@@ -1387,6 +1502,7 @@ export const arm = (root, options) => {
         return;
     }
     hooks = Object.assign({countFor: () => null, items: () => [], openItem: () => null, dropTerm: () => null}, options || {});
+    parts.placeholder = field.placeholder;
     parts.search = line.querySelector(SELECTORS.search);
     parts.eraser = line.querySelector(SELECTORS.eraser);
     parts.opener = line.querySelector(SELECTORS.opener);
@@ -1404,11 +1520,14 @@ export const arm = (root, options) => {
     const label = field.labels && field.labels.length ? field.labels[0].textContent.trim() : '';
     parts.listbox.setAttribute('role', 'listbox');
     parts.listbox.setAttribute('aria-label', label);
-    field.setAttribute('role', 'combobox');
+    // The space at the end is on purpose. It is no part of the role, but theme_boost/aria, which drives every
+    // [role="combobox"] with a handler of its own, does not match it. Not a second role: axe reads the attribute whole.
+    field.setAttribute('role', 'combobox ');
     field.setAttribute('aria-autocomplete', 'list');
     field.setAttribute('aria-expanded', 'false');
     field.setAttribute('aria-controls', parts.listbox.id);
 
+    listenPress();
     listenSearch();
     listenLayers();
     listenRows();

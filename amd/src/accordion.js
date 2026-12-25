@@ -24,9 +24,10 @@
 define(
     ['core/ajax', 'core/templates', 'core/notification', 'core/str', 'core/modal', 'core/log',
         'local_dimensions/collapsible_description', 'local_dimensions/chip_filters',
-        'local_dimensions/learner_prefs', 'local_dimensions/central/modal_expander', 'local_dimensions/filter_line'],
+        'local_dimensions/learner_prefs', 'local_dimensions/central/modal_expander', 'local_dimensions/filter_line',
+        'core/pending', 'local_dimensions/plan_journey', 'local_dimensions/learner_cues'],
     function(Ajax, Templates, Notification, Str, Modal, Log, CollapsibleDescription, ChipFilters,
-        LearnerPrefs, ModalExpander, Line) {
+        LearnerPrefs, ModalExpander, Line, Pending, Journey, Cues) {
         'use strict';
 
         /* Which pane holds each competency's detail, rendered or on its way. It describes the DOM,
@@ -59,6 +60,12 @@ define(
         /* The filter line's favourites star: one aria-pressed toggle, the favourites-only filter. */
         const STAR_SELECTOR = '[data-region="local-dimensions-line-star"]';
 
+        /* What the count of the rows left is spoken with. */
+        const COUNT_STRINGS = {one: 'line_count_competencies_one', many: 'line_count_competencies'};
+
+        /* Whether a change of the list is the reader's: false until init() has applied the stored view. */
+        let countSpeaks = false;
+
         /* The chip filters' container on this page, which the panel's counts are painted into. */
         const CHIP_CONTAINER_ID = 'local-dimensions-viewplan-chip-filters';
 
@@ -88,7 +95,8 @@ define(
             showevidence: true,
             enableevidencesubmitbutton: false,
             showlockeddate: false,
-            lockedcardmode: 'blocked'
+            lockedcardmode: 'blocked',
+            opencompetencyid: 0
         };
 
         /**
@@ -182,6 +190,28 @@ define(
         }
 
         /**
+         * Show a pane's failure box, an alert whose Retry button loads the pane again.
+         *
+         * @param {HTMLElement|null} box The box
+         * @param {Error} error What failed, for the console
+         * @param {Function} retry Loads the pane again; it hides the box and shows the spinner
+         */
+        function showLoadError(box, error, retry) {
+            Log.debug('local_dimensions/accordion: a pane could not be loaded: ' + (error && error.message));
+            if (!box) {
+                return;
+            }
+            const holder = box.parentElement;
+            box.style.display = 'block';
+            // Assigned, not added: a pane closed on its failure and opened again keeps one handler.
+            box.querySelector('[data-action="retry-load"]').onclick = function() {
+                retry();
+                // The button went with the box: the pane holds the focus while it loads again.
+                Cues.focusFirst(holder);
+            };
+        }
+
+        /**
          * Render a competency's detail into a pane, fetching it only when this page has not yet.
          *
          * @param {HTMLElement} contentElement The accordion content element
@@ -224,7 +254,7 @@ define(
                 }
 
                 // Render the summary content (including course cards).
-                renderCompetencySummary(contentEl, summaryResponse, coursesResponse, planId, function() {
+                const rendered = renderCompetencySummary(contentEl, summaryResponse, coursesResponse, planId, function() {
                     return detailPanes.get(competencyId) === contentElement;
                 });
 
@@ -232,7 +262,7 @@ define(
                    request has already created any missing user competency row, so the log call
                    cannot race it to the insert. */
                 logCompetencyView(summaryResponse, competencyId, planId);
-                return null;
+                return rendered;
             }).catch(function(error) {
                 if (detailPanes.get(competencyId) !== contentElement) {
                     return;
@@ -244,10 +274,9 @@ define(
                 if (loadingEl) {
                     loadingEl.style.display = 'none';
                 }
-                if (errorEl) {
-                    errorEl.style.display = 'block';
-                }
-                Notification.exception(error);
+                showLoadError(errorEl, error, function() {
+                    loadCompetencySummary(contentElement, competencyId, planId);
+                });
             });
         }
 
@@ -349,11 +378,15 @@ define(
                 {key: 'learn_more', component: 'local_dimensions'},
                 {key: 'available_at', component: 'local_dimensions'},
                 {key: 'course_completed', component: 'local_dimensions'},
-                {key: 'filter_not_completed', component: 'local_dimensions'},
+                {key: 'item_not_completed', component: 'local_dimensions'},
                 {key: 'go_to_activity', component: 'local_dimensions'},
                 {key: 'access_content', component: 'local_dimensions'},
                 {key: 'aria_completion_percentage', component: 'local_dimensions'},
-                {key: 'evidence_hasfiles', component: 'local_dimensions'}
+                {key: 'evidence_hasfiles', component: 'local_dimensions'},
+                {key: 'course_card_progress', component: 'local_dimensions'},
+                {key: 'locked', component: 'local_dimensions'},
+                {key: 'error_loading_rules', component: 'local_dimensions'},
+                {key: 'course_load_retry', component: 'local_dimensions'}
             ]).then(function(strings) {
                 const strMap = {
                     ratingLabel: strings[0],
@@ -444,7 +477,11 @@ define(
                     goToActivity: strings[82],
                     accessContent: strings[83],
                     ariaSectionProgress: strings[84],
-                    evidenceHasFiles: strings[85]
+                    evidenceHasFiles: strings[85],
+                    courseCardProgress: strings[86],
+                    locked: strings[87],
+                    rulesLoadError: strings[88],
+                    loadRetry: strings[89]
                 };
 
                 /* The strings can be a network round trip of their own, and a layout switch landing
@@ -804,6 +841,11 @@ define(
             html += '<span class="visually-hidden">' + escapeHtml(strMap.rulesTab) + '</span>';
             html += '</div>';
             html += '<div class="local-dimensions-rules-content" style="display:none;"></div>';
+            html += '<div class="local-dimensions-rules-error alert alert-danger" role="alert" style="display:none;">';
+            html += '<p class="mb-2">' + escapeHtml(strMap.rulesLoadError) + '</p>';
+            html += '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="retry-load">' +
+                escapeHtml(strMap.loadRetry) + '</button>';
+            html += '</div>';
             html += '</div>';
             return html;
         }
@@ -948,12 +990,20 @@ define(
             const planId = Number.parseInt(pane.dataset.planId, 10);
             const loadingEl = pane.querySelector('.local-dimensions-rules-loading');
             const contentEl = pane.querySelector('.local-dimensions-rules-content');
+            const errorEl = pane.querySelector('.local-dimensions-rules-error');
 
             if (!competencyId || !planId) {
                 if (loadingEl) {
                     loadingEl.style.display = 'none';
                 }
                 return;
+            }
+
+            if (loadingEl) {
+                loadingEl.style.display = 'block';
+            }
+            if (errorEl) {
+                errorEl.style.display = 'none';
             }
 
             const key = competencyDataKey(competencyId, planId);
@@ -991,7 +1041,9 @@ define(
                 }
                 // Let the next activation of this pane try again.
                 pane.removeAttribute('data-rules-requested');
-                Notification.exception(error);
+                showLoadError(errorEl, error, function() {
+                    loadRulesTabIfNeeded(pane, strMap);
+                });
             });
         }
 
@@ -1293,6 +1345,12 @@ define(
             /* Set by the server on a prior-learning row only, and only for a viewer who may open
                the record; anyone else's payload has no such key. */
             const hasFiles = ev.hasfiles === true;
+            // Core's description may hold a link: the name takes its words.
+            const rowName = [
+                typeInfo.label,
+                fromExporter(ev.description).trim(),
+                ev.timecreated ? formatTimestamp(ev.timecreated, strMap.dateFormat) : ''
+            ].filter(Boolean).join(', ');
 
             /* The grid, role="button" and its handlers live on this inner element rather than on
                the <li> itself - overriding an <li>'s implicit listitem role would drop it out of
@@ -1304,7 +1362,7 @@ define(
                 html += ' role="button" tabindex="0"';
                 /* A role="button" is named by its aria-label alone, so the marker's own hidden
                    label below would never be read out here. */
-                html += ' aria-label="' + escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(typeInfo.label) +
+                html += ' aria-label="' + escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(rowName) +
                     (hasFiles ? ', ' + escapeHtml(strMap.evidenceHasFiles) : '') + '"';
             }
             html += '>';
@@ -1600,6 +1658,7 @@ define(
             }).then(function(modal) {
                 const root = modal.getRoot();
                 root.addClass('local-dimensions-modal');
+                Cues.dialogueStatus(root[0]);
 
                 // Delegated on the root, so the handler survives each body re-render.
                 root.on('click', '[data-ev-prev], [data-ev-next]', function(e) {
@@ -1609,12 +1668,36 @@ define(
                         return;
                     }
                     current = next;
-                    modal.setBody(Templates.render('local_dimensions/evidence_detail_modal',
-                        buildEvidenceModalContext(evidenceData[current], current, total, strMap, scaleConfig)));
+                    const context = buildEvidenceModalContext(evidenceData[current], current, total, strMap, scaleConfig);
+                    modal.setBody(Templates.render('local_dimensions/evidence_detail_modal', context));
+                    speakEvidenceStep(modal, step, context.pagerlabel);
                 });
 
                 modal.show();
                 return modal;
+            }).catch(Notification.exception);
+        }
+
+        /**
+         * After a step of the evidence dialogue, give the focus back to its pager and say the new position.
+         *
+         * The body took the pressed button with it, so the focus waits for the new one's.
+         *
+         * @param {Object} modal The dialogue
+         * @param {number} step 1 for the next record, -1 for the previous
+         * @param {string} position The new position, spoken from outside the body
+         */
+        function speakEvidenceStep(modal, step, position) {
+            const root = modal.getRoot()[0];
+            modal.getBodyPromise().then(function() {
+                const buttons = ['[data-ev-prev]', '[data-ev-next]'].map(function(selector) {
+                    return root.querySelector(selector);
+                });
+                if (Cues.focusWasLost()) {
+                    Cues.focusFirst(...(step > 0 ? buttons.reverse() : buttons));
+                }
+                Cues.dialogueStatus(root).textContent = position;
+                return null;
             }).catch(Notification.exception);
         }
 
@@ -1945,10 +2028,20 @@ define(
                     const sent = document.createElement('p');
                     sent.className = 'local-dimensions-ev-stale-sent';
                     sent.textContent = strMap.evidenceRuleReviewSent;
+                    // Disabling the button may already have dropped the focus: asked before it goes.
+                    const held = Cues.focusWasLost();
                     button.replaceWith(sent);
+                    if (held) {
+                        Cues.focusFirst(sent);
+                    }
                     return null;
                 }).catch(function(e) {
+                    const held = Cues.focusWasLost();
                     button.disabled = false;
+                    if (held) {
+                        // Before the error's dialogue, which gives the focus back to whatever holds it now.
+                        Cues.focusFirst(button);
+                    }
                     Notification.exception(e);
                 });
             };
@@ -2066,30 +2159,60 @@ define(
         }
 
         /**
-         * Render the badge saying what completing an item does to the competency.
+         * What completing an item does to the competency, when it decides something.
+         *
+         * Font Awesome 6 names: core 5.3 draws a version 4 name only through its shim.
+         *
+         * @param {number|string} outcome The link's ruleoutcome value
+         * @param {Object} strMap Language strings map
+         * @return {Object|null} The sentence (label) and the icon classes (icon), null unless the outcome is decisive
+         */
+        function outcomeOf(outcome, strMap) {
+            const value = Number.parseInt(outcome, 10);
+            if (value === OUTCOME_COMPLETE) {
+                return {label: strMap.outcomeComplete, icon: 'fa-solid fa-trophy'};
+            }
+            if (value === OUTCOME_RECOMMEND) {
+                return {label: strMap.outcomeRecommend, icon: 'fa-regular fa-paper-plane'};
+            }
+            return null;
+        }
+
+        /**
+         * Render the badge saying what completing an activity does to the competency, in a drawer row.
          *
          * @param {number|string} outcome The link's ruleoutcome value
          * @param {Object} strMap Language strings map
          * @return {string} HTML for the badge, empty unless the outcome is a decisive one
          */
         function renderOutcomeBadge(outcome, strMap) {
-            const value = Number.parseInt(outcome, 10);
-            let label = '';
-            let icon = '';
-
-            if (value === OUTCOME_COMPLETE) {
-                label = strMap.outcomeComplete;
-                icon = 'fa-trophy';
-            } else if (value === OUTCOME_RECOMMEND) {
-                label = strMap.outcomeRecommend;
-                icon = 'fa-paper-plane';
-            } else {
+            const decided = outcomeOf(outcome, strMap);
+            if (decided === null) {
                 return '';
             }
 
             return '<span class="local-dimensions-outcome-badge">' +
-                '<i class="fa ' + icon + '" aria-hidden="true"></i>' +
-                escapeHtml(label) + '</span>';
+                '<i class="' + decided.icon + '" aria-hidden="true"></i>' +
+                escapeHtml(decided.label) + '</span>';
+        }
+
+        /**
+         * Render a course card's plugin slot (the course card contract, section 2): what completing the course
+         * does to the competency, an icon and a sentence on a quiet ground.
+         *
+         * @param {number|string} outcome The link's ruleoutcome value
+         * @param {Object} strMap Language strings map
+         * @return {string} HTML for the slot, empty unless the outcome is a decisive one
+         */
+        function renderCourseExtra(outcome, strMap) {
+            const decided = outcomeOf(outcome, strMap);
+            if (decided === null) {
+                return '';
+            }
+
+            return '<p class="local-dimensions-course-extra">' +
+                '<i class="' + decided.icon + '" aria-hidden="true"></i>' +
+                '<span>' + escapeHtml(decided.label) + '</span></p>';
         }
 
         /**
@@ -2098,6 +2221,9 @@ define(
          * A restricted activity keeps its row but carries the course URL, because that is the
          * page where core explains the restriction; the server has already resolved that.
          *
+         * The icons are decoration: the activity's type and its state are hidden text, so the link's
+         * name, which is its content, says them and what completing the activity does.
+         *
          * @param {Object} activity One entry of a course's activities array
          * @param {Object} strMap Language strings map
          * @return {string} HTML for the row
@@ -2105,28 +2231,36 @@ define(
         function renderActivityRow(activity, strMap) {
             const name = activity.name || '';
             const hasLink = !!activity.url;
-            const label = activity.modtype ? activity.modtype + ': ' + name : name;
             let marker = '';
+            let state = '';
 
             if (activity.locked) {
                 marker = '<i class="fa fa-lock" aria-hidden="true"></i>';
+                state = strMap.locked;
             } else if (activity.has_completion && activity.is_completed) {
                 marker = '<i class="fa fa-check-circle local-dimensions-act-done" aria-hidden="true"></i>';
+                state = strMap.courseCompleted;
             } else if (activity.has_completion) {
                 marker = '<i class="fa fa-circle-o local-dimensions-act-todo" aria-hidden="true"></i>';
+                state = strMap.notCompleted;
+            }
+            if (state) {
+                marker += '<span class="visually-hidden">' + escapeHtml(state) + '</span>';
             }
 
             let html = '<li class="local-dimensions-course-act' +
                 (activity.locked ? ' local-dimensions-course-act-locked' : '') + '">';
             html += hasLink
-                ? '<a class="local-dimensions-course-act-row" href="' + escapeHtml(activity.url) +
-                    '" aria-label="' + escapeHtml(label) + '">'
+                ? '<a class="local-dimensions-course-act-row" href="' + escapeHtml(activity.url) + '">'
                 : '<span class="local-dimensions-course-act-row">';
             html += '<span class="local-dimensions-course-act-icon activityiconcontainer smaller ' +
                 escapeHtml(activity.purpose || '') + '">' +
                 '<img class="activityicon" src="' + escapeHtml(activity.iconurl) + '" alt="" loading="lazy">' +
                 '</span>';
             html += '<span class="local-dimensions-course-act-main">';
+            if (activity.modtype) {
+                html += '<span class="visually-hidden">' + escapeHtml(activity.modtype) + ':</span>';
+            }
             html += '<span class="local-dimensions-course-act-name">' + escapeHtml(name) + '</span>';
             html += renderOutcomeBadge(activity.ruleoutcome, strMap);
             html += '</span>';
@@ -2230,8 +2364,9 @@ define(
                 actionlabel = strMap.learnMore;
                 actionurl = M.cfg.wwwroot + '/course/view.php?id=' + course.id;
             }
+            // The card is not a link, so the state's own action is its main button (contract, section 3).
             if (actionurl) {
-                html += '<a class="local-dimensions-course-cta" href="' + escapeHtml(actionurl) + '">' +
+                html += '<a class="btn btn-primary btn-sm local-dimensions-course-cta" href="' + escapeHtml(actionurl) + '">' +
                     escapeHtml(actionlabel) + '</a>';
             }
             if (state.routeurl) {
@@ -2254,13 +2389,15 @@ define(
          *
          * @param {Object} course A course row from the web service
          * @param {Object} strMap Language strings map
+         * @param {boolean} showProgress Whether Boost Union's settings leave the card its percentage
          * @return {string} HTML, or an empty string when the normal progress bar should render
          */
-        function renderCourseShape(course, strMap) {
+        function renderCourseShape(course, strMap, showProgress) {
             if (course.cardmode === 'section' && course.section) {
                 let html = '<span class="local-dimensions-course-single">';
-                // A section with nothing trackable has no percentage to claim.
-                if (course.section.tracked) {
+                /* A section with nothing trackable has no percentage to claim, and the ring is a percentage, so
+                   Boost Union's "Show course progress" set to No takes it away too. */
+                if (course.section.tracked && showProgress) {
                     html += renderSectionRing(Number.parseInt(course.progress, 10) || 0, strMap);
                 }
                 if (course.section.hasownname) {
@@ -2274,7 +2411,7 @@ define(
             if (course.activity) {
                 let html = '<span class="local-dimensions-course-single">';
                 if (course.activity.tracked) {
-                    html += '<i class="fa ' + (course.activity.completed ? 'fa-check-circle' : 'fa-circle-o') +
+                    html += '<i class="' + (course.activity.completed ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle') +
                         ' local-dimensions-course-single-mark' +
                         (course.activity.completed ? ' local-dimensions-course-single-done' : '') +
                         '" aria-hidden="true"></i>';
@@ -2295,10 +2432,10 @@ define(
         }
 
         /**
-         * Render the call-to-action link for a compact card (activity or section mode).
+         * Render the main action of a compact card (activity or section mode).
          *
-         * In the compact modes the card itself links to the course, and this second link goes to
-         * the one activity or section the card summarises.
+         * In the compact modes the card itself links to the course, and this button, above the card's stretched
+         * link, goes to the one activity or section the card summarises (the course card contract, section 3).
          *
          * @param {Object} course A course row from the web service
          * @param {Object} strMap Language strings map
@@ -2312,11 +2449,9 @@ define(
             if (!gourl) {
                 return '';
             }
-            let html = '<a href="' + escapeHtml(gourl) + '" class="local-dimensions-course-go">';
-            html += escapeHtml(golabel);
-            html += '<i class="fa fa-arrow-right" aria-hidden="true"></i>';
-            html += '</a>';
-            return html;
+            return '<div class="local-dimensions-course-actions">' +
+                '<a href="' + escapeHtml(gourl) + '" class="btn btn-primary btn-sm local-dimensions-course-go">' +
+                escapeHtml(golabel) + '</a></div>';
         }
 
         /**
@@ -2360,23 +2495,53 @@ define(
         }
 
         /**
-         * Render the normal progress row of a course card.
+         * Render the state and progress slot of an open timeline card (the course card contract, section 3).
+         *
+         * A completed course draws the green seal in place of the bar (D4), whatever Boost Union's progress setting
+         * says (D13); a course still running draws the bar and its percentage unless that setting is No; a course
+         * with no completion tracking draws nothing, never "0 %".
          *
          * @param {Object} course A course row from the web service
-         * @return {string} HTML
+         * @param {Object} strMap Language strings map
+         * @param {boolean} showProgress Whether Boost Union's settings leave the card its progress row
+         * @param {boolean} isDone Whether the plan owner completed the course
+         * @return {string} HTML, empty when there is nothing to draw
          */
-        function renderCourseProgress(course) {
+        function renderCourseProgress(course, strMap, showProgress, isDone) {
+            if (isDone) {
+                return '<span class="local-dimensions-course-seal">' +
+                    '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>' +
+                    '<span>' + escapeHtml(strMap.courseCompleted) + '</span></span>';
+            }
+            if (!course.hascompletion || !showProgress) {
+                return '';
+            }
             const progress = Number.parseInt(course.progress, 10) || 0;
-            let html = '<div class="local-dimensions-course-progress-lg">';
+            const label = strMap.courseCardProgress.replace('{$a}', progress);
+            let html = '<div class="local-dimensions-course-progress-lg" role="progressbar" aria-valuenow="' + progress +
+                '" aria-valuemin="0" aria-valuemax="100" aria-label="' + escapeHtml(label) + '">';
             html += '<div class="local-dimensions-course-progress-track">';
             html += '<div class="local-dimensions-course-progress-fill-lg" style="width: ' + progress + '%;"></div>';
             html += '</div>';
-            html += '<span class="local-dimensions-course-progress-pct-lg">' + progress + '%</span>';
-            if (progress >= 100) {
-                html += '<i class="fa fa-check-circle local-dimensions-course-check" aria-hidden="true"></i>';
-            }
+            html += '<span class="local-dimensions-course-progress-pct-lg" aria-hidden="true">' + progress + '%</span>';
             html += '</div>';
             return html;
+        }
+
+        /**
+         * Render a course card's cover: the course image, else the theme's generated one (both in courseimage),
+         * else the cover fallback token under the overlay gradient.
+         *
+         * @param {Object} course A course row from the web service
+         * @return {string} HTML for the cover
+         */
+        function renderCourseCover(course) {
+            const image = course.courseimage ? course.courseimage.trim() : '';
+            if (image === '') {
+                return '<div class="local-dimensions-course-img local-dimensions-course-img-placeholder"></div>';
+            }
+            return '<div class="local-dimensions-course-img">' +
+                '<img src="' + escapeHtml(image) + '" alt="" loading="lazy"></div>';
         }
 
         /**
@@ -2418,62 +2583,58 @@ define(
             courses.forEach(function(course) {
                 const courseUrl = M.cfg.wwwroot + '/course/view.php?id=' + course.id;
                 const courseName = course.fullname || course.shortname || '';
-                const hasImage = course.courseimage && course.courseimage.trim() !== '';
                 const activities = course.activities || [];
                 const iscompact = course.cardmode === 'activity' || course.cardmode === 'section';
 
-                /* Only a card the viewer can open is a link and wears the open look. Any other
-                   state dims its image only, keeping the name, the outcome badge and the drawer at
-                   full strength, and drops the whole-card link: its state area carries the way in,
-                   when there is one, as a link of its own. */
+                /* Only a card the viewer can open is a link and wears the open look. Any other state
+                   recedes its cover only, keeping the name, the plugin slot and the drawer at full
+                   strength, and draws no link: its state area carries the way in, when there is one,
+                   as its main button. */
                 const isReachable = !!course.state && course.state.key === 'enrolled';
 
+                /* Boost Union's settings, decided on the server (local\card_settings); a row without them is
+                   drawn whole. */
+                const showCover = course.showcover !== false;
+                const showProgress = course.showprogress !== false;
+                const isDone = isReachable && !!course.hascompletion && (Number.parseInt(course.progress, 10) || 0) >= 100;
+
                 html += '<div class="local-dimensions-course-card-lg' +
-                    (isReachable ? '' : ' local-dimensions-course-card-dim local-dimensions-course-card-blocked') +
-                    (iscompact ? ' local-dimensions-course-card-compact' : '') + '">';
+                    (isReachable ? '' : ' local-dimensions-course-card-blocked') +
+                    (iscompact ? ' local-dimensions-course-card-compact' : '') +
+                    (isDone ? ' local-dimensions-course-card-done' : '') +
+                    (showCover ? '' : ' local-dimensions-course-card-nocover') + '">';
 
-                /* The whole card links to the course; a compact card (single activity or single
-                   section) adds a second target below for its call to action - see
-                   renderCourseGoLink. */
-                html += isReachable
-                    ? '<a href="' + escapeHtml(courseUrl) + '" class="local-dimensions-course-link">'
-                    : '<div class="local-dimensions-course-link">';
-
-                // Course image - the compact modes carry no cover image.
-                if (!iscompact) {
-                    if (hasImage) {
-                        html += '<div class="local-dimensions-course-img">';
-                        html += '<img src="' + escapeHtml(course.courseimage) + '" alt="" loading="lazy">';
-                        html += '</div>';
-                    } else {
-                        // Gradient placeholder with initials.
-                        const initials = getInitials(courseName);
-                        html += '<div class="local-dimensions-course-img local-dimensions-course-img-placeholder">';
-                        html += '<span>' + escapeHtml(initials) + '</span>';
-                        html += '</div>';
-                    }
+                if (showCover) {
+                    html += renderCourseCover(course);
                 }
 
                 // Course body.
                 html += '<div class="local-dimensions-course-body">';
-                html += '<h3 class="local-dimensions-course-name-lg">' + escapeHtml(courseName) + '</h3>';
-                html += renderOutcomeBadge(course.ruleoutcome, strMap);
+
+                /* The title's link stretches over the whole card (contract, section 4): one target, one hover,
+                   one link named by the course. A compact card's button and the drawer sit above it. */
+                html += '<h3 class="local-dimensions-course-name-lg">';
+                html += isReachable
+                    ? '<a href="' + escapeHtml(courseUrl) + '" class="local-dimensions-course-link">' +
+                        escapeHtml(courseName) + '</a>'
+                    : escapeHtml(courseName);
+                html += '</h3>';
+                html += renderCourseExtra(course.ruleoutcome, strMap);
 
                 if (isReachable) {
-                    // An enrolled card shows no state pill: it is the ordinary case.
-                    const shape = renderCourseShape(course, strMap);
-                    html += shape === '' ? renderCourseProgress(course) : shape;
+                    // An enrolled card shows no state pill: it is the ordinary case (D7).
+                    const shape = renderCourseShape(course, strMap, showProgress);
+                    html += shape === '' ? renderCourseProgress(course, strMap, showProgress, isDone) : shape;
+                    if (iscompact) {
+                        html += renderCourseGoLink(course, strMap);
+                    }
                 } else {
                     html += renderLockedState(course, strMap);
                 }
 
                 html += '</div>'; // End local-dimensions-course-body.
-                html += isReachable ? '</a>' : '</div>';
 
-                if (iscompact) {
-                    html += renderCourseGoLink(course, strMap);
-                }
-
+                // The card's foot, outside the link (D6).
                 html += renderCourseActivitiesDrawer(course, activities, strMap);
 
                 html += '</div>'; // End local-dimensions-course-card-lg.
@@ -2880,29 +3041,6 @@ define(
         }
 
         /**
-         * Build initials from a course name for image placeholders.
-         *
-         * @param {string} name Course name
-         * @return {string} Initials
-         */
-        function getInitials(name) {
-            if (!name || typeof name !== 'string') {
-                return '';
-            }
-
-            const parts = name.trim().split(/\s+/).filter(Boolean);
-            if (parts.length === 0) {
-                return '';
-            }
-
-            if (parts.length === 1) {
-                return parts[0].slice(0, 2).toUpperCase();
-            }
-
-            return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-        }
-
-        /**
          * Format a Unix timestamp with a Moodle strftime-style format (callers pass strftimedatefullshort).
          *
          * Supports %A %a %d %B %b %Y %y %m, each once; names come from toLocaleDateString() in the page language.
@@ -3069,7 +3207,7 @@ define(
             initSearch();
             initSort();
             initFavourites();
-            initViewToggle(planId);
+            initViewToggle(planId, armJourney(summary, planId));
 
             // Wire up custom-field chip filters (no-op when none rendered).
             ChipFilters.init(CHIP_CONTAINER_ID, function(selection) {
@@ -3087,7 +3225,9 @@ define(
                     return countWith(control, false);
                 },
                 items: drawnItems,
-                openItem: openItem,
+                openItem: function(item) {
+                    openSuggested(item, planId);
+                },
                 dropTerm: applyFilter,
             });
 
@@ -3099,6 +3239,90 @@ define(
             if (accordionContainer) {
                 accordionContainer.classList.add('local-dimensions-filter-initialized');
             }
+
+            // The competency the address named, once every row is armed and filtered.
+            openRequested(planId);
+            countSpeaks = true;
+        }
+
+        /**
+         * Open the competency the address named (view-plan.php's competencyid), the way a press would.
+         *
+         * The server hands over only a competency this page lists to a viewer who gets its detail, so a
+         * missing row means nothing to open. In the list the row's toggle is pressed, then the row is
+         * brought into view with the focus on its toggle (openItem); in the grid the detail dialogue
+         * opens, with the reader's stored width. Runs once per page load, under a pending token.
+         *
+         * @param {number} planId The plan id
+         */
+        function openRequested(planId) {
+            const competencyId = Number.parseInt(displaySettings.opencompetencyid, 10);
+            if (!(competencyId > 0)) {
+                return;
+            }
+            const item = document.querySelector('.local-dimensions-accordion-item[data-competency-id="' + competencyId + '"]');
+            if (!item) {
+                return;
+            }
+            const pending = new Pending('local_dimensions/accordion:openrequested');
+            revealItem(item);
+
+            if (opensInDialogue()) {
+                openDetailModal(item, planId).then(function() {
+                    pending.resolve();
+                    return null;
+                }).catch(Notification.exception);
+                return;
+            }
+
+            const toggle = item.querySelector('button.local-dimensions-accordion-toggle');
+            if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+                toggle.click();
+            }
+            openItem(item);
+            pending.resolve();
+        }
+
+        /**
+         * Show a row the line's filters hide, for this view only.
+         *
+         * Reached from the address, so it is a GET: it sets the controls the way a press would (the "All"
+         * cell checked, the star released, the chips cleared), so the line, its counts and the list agree
+         * and the reader undoes it with a press, but it saves nothing. A press of the reader saves as
+         * ever, and the stored view stays what the reader chose. Only what hides this row is changed:
+         * "All" for a completed row under "To do", the star for a row outside the favourites, and as a
+         * last resort the typed text and the chips cleared.
+         *
+         * @param {HTMLElement} item The accordion item
+         */
+        function revealItem(item) {
+            const hidden = function() {
+                return item.classList.contains('local-dimensions-hidden');
+            };
+            if (!hidden()) {
+                return;
+            }
+            const allCell = document.querySelector(SCOPE_CELL_SELECTOR + '[data-filter="all"]');
+            if (item.classList.contains('completed') && allCell && allCell.getAttribute('aria-checked') !== 'true') {
+                setScope(allCell);
+                applyFilter();
+            }
+            if (hidden() && isFavouritesOnly()) {
+                setFavouriteFilter(false);
+                applyFilter();
+            }
+            if (!hidden()) {
+                return;
+            }
+            const input = document.querySelector('.local-dimensions-search-input');
+            if (input) {
+                input.value = '';
+            }
+            const chipClear = document.querySelector('[data-chip-clear]');
+            if (chipClear) {
+                chipClear.click();
+            }
+            applyFilter();
         }
 
         // Active chip filter selection (shortname => string[]).
@@ -3136,6 +3360,17 @@ define(
         }
 
         /**
+         * Check one scope cell and uncheck the others, without filtering or saving.
+         *
+         * @param {HTMLElement} chosen The cell to check
+         */
+        function setScope(chosen) {
+            document.querySelectorAll(SCOPE_CELL_SELECTOR).forEach(function(other) {
+                other.setAttribute('aria-checked', other === chosen ? 'true' : 'false');
+            });
+        }
+
+        /**
          * Wire the scope's cells: the chosen one carries aria-checked, and the choice is remembered.
          *
          * The arrow keys and the roving focus are the line's (filter_line), which presses the cell it
@@ -3146,9 +3381,7 @@ define(
 
             cells.forEach(function(cell) {
                 cell.addEventListener('click', function() {
-                    cells.forEach(function(other) {
-                        other.setAttribute('aria-checked', other === cell ? 'true' : 'false');
-                    });
+                    setScope(cell);
                     applyFilter();
                     LearnerPrefs.save({filter: cell.dataset.filter});
                 });
@@ -3290,6 +3523,23 @@ define(
         }
 
         /**
+         * Open what a suggestion named: its detail dialogue in the Journey, where the list is not drawn, else its row.
+         *
+         * @param {HTMLElement} item The accordion item.
+         * @param {number} planId The plan id
+         */
+        function openSuggested(item, planId) {
+            const summary = document.querySelector('.local-dimensions-plan-summary');
+            if (summary && summary.classList.contains('local-dimensions-journey-on')) {
+                // The dialogue gives the focus back to what holds it now: the search, which a narrow line has folded.
+                Cues.focusFirst(Line.focusTarget(document.querySelector('.local-dimensions-search-input')));
+                openDetailModal(item, planId).catch(Notification.exception);
+                return;
+            }
+            openItem(item);
+        }
+
+        /**
          * Take the reader to a row a suggestion named: into view, the focus on its header.
          *
          * A row without detail has no button in its header, so the row itself takes the focus.
@@ -3311,16 +3561,13 @@ define(
          */
         function applyFilter() {
             const criteria = currentCriteria();
-            const favonly = criteria.favonly;
+            // What the list would show with the star released, every other filter still in force.
+            const released = Object.assign({}, criteria, {favonly: false});
             const accordionItems = document.querySelectorAll('.local-dimensions-accordion-item');
             let visiblecount = 0;
-            let nonfavcount = 0;
+            let heldcount = 0;
 
             accordionItems.forEach(function(item) {
-                if (!item.classList.contains('local-dimensions-favourite')) {
-                    nonfavcount++;
-                }
-
                 if (passes(item, criteria)) {
                     item.style.display = '';
                     item.classList.remove('local-dimensions-hidden');
@@ -3328,18 +3575,25 @@ define(
                 } else {
                     item.style.display = 'none';
                     item.classList.add('local-dimensions-hidden');
+                    if (passes(item, released)) {
+                        heldcount++;
+                    }
                 }
             });
 
             /* The ghost card and the no-results block are both empty-state messages, so only
-               one may show: in favourites-only mode the ghost is the more useful of the two,
-               because it names the filter that is hiding everything. */
-            const showghost = favonly && nonfavcount > 0;
-            updateGhost(showghost, nonfavcount);
+               one may show: while the star alone holds rows back the ghost is the more useful of
+               the two, because pressing it brings them; when another filter hides everything it
+               would bring nothing, and the no-results block says so. */
+            const showghost = heldcount > 0;
+            updateGhost(showghost, heldcount);
 
             const noresults = document.getElementById('local-dimensions-viewplan-noresults');
             if (noresults) {
                 noresults.hidden = visiblecount > 0 || showghost;
+            }
+            if (countSpeaks) {
+                Cues.announceCount(COUNT_STRINGS, noresults && !noresults.hidden ? null : visiblecount);
             }
 
             // The panel counts what each chip would leave, and the line follows the list.
@@ -3347,13 +3601,15 @@ define(
                 return countWith(chip, true);
             });
             Line.repaint();
+            // The Journey shows the records of the competencies the list shows.
+            Journey.refilter();
         }
 
         /**
          * Show or hide the ghost card and refresh its count.
          *
          * @param {boolean} show Whether the card belongs on screen at all
-         * @param {number} count How many competencies are not favourited
+         * @param {number} count How many rows pressing it brings, under the other filters in force
          */
         function updateGhost(show, count) {
             const slot = document.querySelector('[data-ghost-slot]');
@@ -3431,7 +3687,35 @@ define(
         }
 
         /**
-         * Wire the favourites controls: the per-row stars, the toolbar toggle and the ghost.
+         * Where the focus goes once the favourites filter has hidden the row whose star was pressed.
+         *
+         * The star of the next row on screen, else of the one before, else the line's own, else the search.
+         *
+         * @param {HTMLElement} item The row that went
+         */
+        function focusAfterUnstar(item) {
+            const items = Array.prototype.slice.call(document.querySelectorAll('.local-dimensions-accordion-item'));
+            const at = items.indexOf(item);
+            const row = items.slice(at + 1).concat(items.slice(0, at).reverse()).find(function(other) {
+                return !other.classList.contains('local-dimensions-hidden');
+            });
+            Cues.focusFirst(row && row.querySelector('[data-fav-star]'), ...lineTargets());
+        }
+
+        /**
+         * The line's controls that take the focus of one that went: its star, then its search.
+         *
+         * @return {Array}
+         */
+        function lineTargets() {
+            return [
+                document.querySelector(STAR_SELECTOR),
+                Line.focusTarget(document.querySelector('.local-dimensions-search-input'))
+            ];
+        }
+
+        /**
+         * Wire the favourites controls: the per-row stars, the line's star and the ghost.
          *
          * A star toggle does not re-sort, even under "Favourites first": rows jumping away from
          * the pointer are worse than an order that settles on the next visit.
@@ -3466,6 +3750,9 @@ define(
                     }
                     syncFavouriteToggle();
                     applyFilter();
+                    if (item && item.classList.contains('local-dimensions-hidden')) {
+                        focusAfterUnstar(item);
+                    }
                 });
             });
 
@@ -3486,6 +3773,7 @@ define(
                 ghost.addEventListener('click', function() {
                     if (isFavouritesOnly()) {
                         star.click();
+                        Cues.focusFirst(...lineTargets());
                     }
                 });
             }
@@ -3678,6 +3966,70 @@ define(
             }
             tearDownAccordionPanes();
             container.classList.toggle('local-dimensions-grid-mode', mode === 'grid');
+            const summary = document.querySelector('.local-dimensions-plan-summary');
+            if (summary) {
+                summary.dataset.viewmode = mode;
+            }
+            /* The stylesheet hides the list under the class the Journey earns here, once its module is armed
+               and its frame is shown: a module that failed before that leaves the list on the page. */
+            let journeyOn = false;
+            if (mode === 'journey') {
+                journeyOn = Journey.show();
+            } else {
+                Journey.hide();
+            }
+            if (summary) {
+                summary.classList.toggle('local-dimensions-journey-on', journeyOn);
+            }
+            // The Journey has no "Organise", so the line is folded again for the controls the view leaves on it.
+            Line.repaint();
+        }
+
+        /**
+         * Whether a competency opens in the detail dialogue rather than in its row: the grid and the Journey.
+         *
+         * @return {boolean}
+         */
+        function opensInDialogue() {
+            const summary = document.querySelector('.local-dimensions-plan-summary');
+            const container = document.getElementById('local-dimensions-viewplan-accordion');
+            return Boolean((summary && summary.dataset.viewmode === 'journey')
+                || (container && container.classList.contains('local-dimensions-grid-mode')));
+        }
+
+        /**
+         * Arm the Journey view (local_dimensions/plan_journey) on this page.
+         *
+         * It finds its frame only where the server drew one, for a viewer who gets the competencies' detail. A
+         * record's competency opens through the detail dialogue, the entry a card of the grid uses; a record is
+         * shown while the line's filters leave its competency's row in the list.
+         *
+         * @param {HTMLElement|null} summary The overview's container
+         * @param {number} planId The plan id
+         * @return {boolean} Whether the Journey is armed, so its view may be offered
+         */
+        function armJourney(summary, planId) {
+            const row = function(competencyId) {
+                return document.querySelector(
+                    '.local-dimensions-accordion-item[data-competency-id="' + Number(competencyId) + '"]'
+                );
+            };
+            return Journey.arm(summary, {
+                openCompetency: function(competencyId) {
+                    const item = row(competencyId);
+                    if (item) {
+                        openDetailModal(item, planId);
+                    }
+                },
+                isShown: function(competencyId) {
+                    const item = row(competencyId);
+                    return Boolean(item) && !item.classList.contains('local-dimensions-hidden');
+                },
+                saysNothingFound: function() {
+                    const noresults = document.getElementById('local-dimensions-viewplan-noresults');
+                    return Boolean(noresults) && !noresults.hidden;
+                },
+            });
         }
 
         /**
@@ -3689,6 +4041,7 @@ define(
          *
          * @param {HTMLElement} item The accordion item whose detail to show
          * @param {number} planId The plan id
+         * @return {Promise} Resolved once the dialogue is open, or at once when there is none to open
          */
         function openDetailModal(item, planId) {
             const competencyId = Number.parseInt(item.dataset.competencyId, 10);
@@ -3696,10 +4049,10 @@ define(
             const shell = content && content.querySelector('.local-dimensions-accordion-body');
             const title = item.querySelector('.local-dimensions-accordion-title');
             if (!shell) {
-                return;
+                return Promise.resolve();
             }
 
-            Modal.create({
+            return Modal.create({
                 // Plain text read from the page; core/modal writes its title as HTML.
                 title: title ? escapeHtml(title.textContent.trim()) : '',
                 body: '',
@@ -3726,7 +4079,8 @@ define(
                     }).catch(Notification.exception);
                 }
 
-                showCompetencyInModal(modal, item, planId);
+                Cues.dialogueStatus(root);
+                showCompetencyInModal(modal, item, planId, false);
                 return null;
             }).catch(Notification.exception);
         }
@@ -3740,8 +4094,9 @@ define(
          * @param {Object} modal The open modal
          * @param {HTMLElement} item The accordion item whose detail to show
          * @param {number} planId The plan id
+         * @param {boolean} stepped Whether the pager brought it here, so its position is spoken
          */
-        function showCompetencyInModal(modal, item, planId) {
+        function showCompetencyInModal(modal, item, planId, stepped) {
             const competencyId = Number.parseInt(item.dataset.competencyId, 10);
             const content = document.getElementById('competency-content-' + competencyId);
             const shell = content && content.querySelector('.local-dimensions-accordion-body');
@@ -3757,7 +4112,7 @@ define(
                so the copy carries the loading placeholder and its translated strings but no rendered
                ids; the pager must be the live element, or its late labels would land on a detached copy. */
             modalbody.textContent = '';
-            modalbody.appendChild(buildModalPager(item, modal, planId));
+            modalbody.appendChild(buildModalPager(item, modal, planId, stepped));
             modalbody.appendChild(shell.cloneNode(true));
 
             /* The clone is a new pane, so it always renders; a competency this page has already
@@ -3784,9 +4139,10 @@ define(
          * @param {HTMLElement} item The item the modal is opening for
          * @param {Object} modal The open modal, refilled when the learner steps
          * @param {number} planId The plan id
+         * @param {boolean} stepped Whether the pager brought the dialogue here
          * @return {HTMLElement}
          */
-        function buildModalPager(item, modal, planId) {
+        function buildModalPager(item, modal, planId, stepped) {
             const items = visibleItems();
             const index = items.indexOf(item);
             const pager = document.createElement('div');
@@ -3799,6 +4155,7 @@ define(
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'local-dimensions-modal-step';
+                button.dataset.step = String(offset);
                 const glyph = document.createElement('i');
                 glyph.className = 'fa ' + icon;
                 glyph.setAttribute('aria-hidden', 'true');
@@ -3809,7 +4166,13 @@ define(
                     button.disabled = true;
                 } else {
                     button.addEventListener('click', function() {
-                        showCompetencyInModal(modal, target, planId);
+                        const root = modal.getRoot()[0];
+                        const stepButton = function(way) {
+                            return root.querySelector('.local-dimensions-modal-step[data-step="' + way + '"]');
+                        };
+                        showCompetencyInModal(modal, target, planId, true);
+                        // The same button of the new pager, or the other one at either end.
+                        Cues.focusFirst(stepButton(offset), stepButton(-offset));
                     });
                 }
                 Str.get_string(key, 'local_dimensions').then(function(label) {
@@ -3826,6 +4189,12 @@ define(
                 total: items.length
             }).then(function(text) {
                 position.textContent = text;
+                // A pager another step has replaced says nothing.
+                if (stepped && position.isConnected) {
+                    const title = item.querySelector('.local-dimensions-accordion-title');
+                    Cues.dialogueStatus(modal.getRoot()[0]).textContent =
+                        (title ? title.textContent.trim() + ', ' : '') + text;
+                }
                 return null;
             }).catch(Notification.exception);
 
@@ -3836,25 +4205,47 @@ define(
         }
 
         /**
-         * Wire the list/grid toggle and the grid's card clicks.
+         * Wire the view toggle (list, grid and, when armed, Journey) and the grid's card clicks.
+         *
+         * The Journey's buttons are drawn hidden and shown only once its module is armed and their handler is
+         * attached, so a reader never meets a view that cannot open. A stored Journey the module could not arm
+         * is painted as the list, without saving: the reader's choice stays theirs.
          *
          * @param {number} planId The plan id
+         * @param {boolean} journeyArmed Whether local_dimensions/plan_journey found its frame
          */
-        function initViewToggle(planId) {
+        function initViewToggle(planId, journeyArmed) {
             const container = document.getElementById('local-dimensions-viewplan-accordion');
             if (!container) {
                 return;
             }
 
+            const press = function(view) {
+                document.querySelectorAll('[data-view]').forEach(function(other) {
+                    other.setAttribute('aria-pressed', other.dataset.view === view ? 'true' : 'false');
+                });
+            };
             document.querySelectorAll('[data-view]').forEach(function(button) {
                 button.addEventListener('click', function() {
-                    document.querySelectorAll('[data-view]').forEach(function(other) {
-                        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
-                    });
+                    press(button.dataset.view);
                     applyViewMode(button.dataset.view);
                     LearnerPrefs.save({view: button.dataset.view});
                 });
             });
+
+            const summary = document.querySelector('.local-dimensions-plan-summary');
+            const stored = summary ? summary.dataset.viewmode : 'list';
+            if (journeyArmed) {
+                document.querySelectorAll('[data-view="journey"]').forEach(function(button) {
+                    button.hidden = false;
+                });
+                if (stored === 'journey') {
+                    applyViewMode('journey');
+                }
+            } else if (stored === 'journey') {
+                press('list');
+                applyViewMode('list');
+            }
 
             /* Capture phase on the container: in grid mode a click anywhere on a card opens the
                modal and never reaches the header button's own pane handler. The star is let through. */

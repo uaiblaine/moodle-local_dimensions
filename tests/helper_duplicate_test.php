@@ -285,4 +285,44 @@ final class helper_duplicate_test extends \advanced_testcase {
 
         $this->assertSame(0, $DB->count_records('customfield_data', ['instanceid' => $targetid]));
     }
+
+    /**
+     * A copy starts without the ID number the CSV import knows its original by, so an update of the original
+     * still finds one template; an ID number the copy already has is left alone.
+     *
+     * @return void
+     */
+    public function test_the_id_number_is_not_copied(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_LP);
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $save = static function (int $id, array $values): void {
+            lp_handler::create()->instance_form_save(
+                (object) (['id' => $id] + helper::template_customfields_to_formdata($values)),
+                true
+            );
+        };
+        $sourceid = (int) $lpg->create_template(['shortname' => 'Source'])->get('id');
+        $save($sourceid, ['template_idnumber' => 'TPL-1', 'cf_bgcolor' => '#112233']);
+        $copyid = (int) $lpg->create_template(['shortname' => 'Copy'])->get('id');
+        $namedid = (int) $lpg->create_template(['shortname' => 'Named copy'])->get('id');
+        $save($namedid, ['template_idnumber' => 'TPL-2']);
+
+        helper::copy_template_plugin_data($sourceid, $copyid);
+        helper::copy_template_plugin_data($sourceid, $namedid);
+
+        $of = static fn(int $id): array => template_metadata_cache::get_template_metadata($id);
+        $this->assertSame('TPL-1', $of($sourceid)['idnumber']);
+        $this->assertSame('', (string) $of($copyid)['idnumber']);
+        $this->assertSame('TPL-2', $of($namedid)['idnumber']);
+        foreach ([$copyid, $namedid] as $id) {
+            $this->assertSame('#112233', $of($id)['bgcolor'], 'Control: the other fields are copied');
+        }
+        $this->assertSame(1, $DB->count_records('customfield_data', [
+            'fieldid' => $this->lp_field_id(constants::CFIELD_TEMPLATE_IDNUMBER),
+            'charvalue' => 'TPL-1',
+        ]));
+    }
 }

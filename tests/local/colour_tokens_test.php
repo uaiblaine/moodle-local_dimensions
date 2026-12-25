@@ -110,6 +110,23 @@ final class colour_tokens_test extends \basic_testcase {
         'favourite' => '#e8590c',
     ];
 
+    /** @var string The course card's root (moodle-dev/docs/course-card/CONTRACT.md): the one rule that declares its tokens. */
+    private const CARD_ROOT = '.local-dimensions-course-card-lg';
+
+    /** @var string The course card's token namespace, under this plugin's own. */
+    private const CARD_PREFIX = '--local-dimensions-card-';
+
+    /**
+     * @var array The course card contract's token suffixes (its section 7), each read as --dimensions-card-<suffix>
+     *            first. tests/local/course_card_contract_test.php holds the same list and checks the chains.
+     */
+    private const CARD_SUFFIXES = [
+        'radius', 'border-width', 'border', 'surface', 'ink', 'ink-muted', 'title-hover', 'cover-height',
+        'cover-fallback', 'cover-overlay', 'chip-bg', 'chip-ink', 'extra-bg', 'extra-icon', 'track', 'fill',
+        'track-height', 'done', 'done-bg', 'done-ink', 'done-edge', 'shadow', 'shadow-hover', 'focus-ring',
+        'focus-width', 'locked-opacity', 'close-bg', 'close-bg-hover', 'close-edge', 'transition',
+    ];
+
     /** @var array The only three tokens the mode layer may assign, and nothing else may join them. */
     private const DARK_OWNED = ['shadow', 'scrim', 'favourite'];
 
@@ -327,7 +344,7 @@ final class colour_tokens_test extends \basic_testcase {
      * The filter line's hovered "Clear all" is one (design system D176, brand ink under the pointer): a link
      * button paints no ground, and neither does the row it sits on.
      */
-    private const UNRESOLVED_BUDGET = 20;
+    private const UNRESOLVED_BUDGET = 19;
 
     /**
      * @var array Rules painted with an admin-chosen colour, inside which no mode token may appear.
@@ -1035,6 +1052,11 @@ final class colour_tokens_test extends \basic_testcase {
                     continue;
                 }
                 foreach ($this->declarations($rule['body']) as $property => $value) {
+                    /* The course card's tokens are a contract block of their own, on the card root: their literals
+                       are the contract's fallbacks, as the body block's are (test_card_tokens_live_on_the_card_root). */
+                    if ($rule['selector'] === self::CARD_ROOT && str_starts_with($property, self::CARD_PREFIX)) {
+                        continue;
+                    }
                     $iscolour = in_array($property, self::COLOUR_PROPERTIES, true)
                         || str_starts_with($property, 'border')
                         || str_starts_with($property, 'outline')
@@ -1150,6 +1172,53 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
+     * The course card's tokens live in one rule on the card root, which declares nothing else, and nowhere else.
+     *
+     * That rule is exempt from the literal scan for its token declarations only, so it must stay a token block:
+     * a colour written beside the tokens would pass the scan, and a card token declared on another rule would
+     * carry a literal past it.
+     *
+     * Changes that must make it fail: add a background with a literal to the token rule; redeclare a card token
+     * on another rule; drop a card token.
+     *
+     * @return void
+     */
+    public function test_card_tokens_live_on_the_card_root(): void {
+        $offenders = [];
+        $declared = [];
+        $blocks = 0;
+        foreach ($this->stylesheets() as $path) {
+            foreach ($this->rules($path) as $rule) {
+                $declarations = $this->declarations($rule['body']);
+                $tokens = array_filter(
+                    array_keys($declarations),
+                    static fn(string $property): bool => str_starts_with($property, self::CARD_PREFIX)
+                );
+                if (!$tokens) {
+                    continue;
+                }
+                if ($rule['selector'] !== self::CARD_ROOT) {
+                    $offenders[] = $rule['file'] . ':' . $rule['line'] . ' ' . $rule['selector'] . ' declares a card token';
+                    continue;
+                }
+                $blocks++;
+                foreach (array_keys($declarations) as $property) {
+                    if (!str_starts_with($property, self::CARD_PREFIX)) {
+                        $offenders[] = $rule['file'] . ':' . $rule['line'] . ' the card token rule also declares ' . $property;
+                    }
+                }
+                $declared = array_merge($declared, $tokens);
+            }
+        }
+        $this->assertSame(1, $blocks, 'Exactly one rule declares the course card\'s tokens.');
+        $expected = array_map(static fn(string $suffix): string => self::CARD_PREFIX . $suffix, self::CARD_SUFFIXES);
+        sort($expected);
+        sort($declared);
+        $this->assertSame($expected, $declared, 'The card token rule declares exactly the contract\'s thirty tokens.');
+        $this->assertSame([], $offenders, implode('; ', $offenders));
+    }
+
+    /**
      * The declared suffixes are the family's, byte for byte.
      *
      * The parity floor. It needs no sibling installed and no CI checkout, so a rename in one plugin
@@ -1251,10 +1320,11 @@ final class colour_tokens_test extends \basic_testcase {
             );
         }
         $offenders = [];
-        $jobs = preg_split('/\n  (?=[a-z0-9-]+:\n)/', file_get_contents($workflow));
+        $jobs = preg_split('/\n(?=  [a-z0-9-]+:\n)/', file_get_contents($workflow));
         $found = 0;
         foreach ($jobs as $job) {
-            if (!str_contains($job, 'moodle-plugin-ci.yml@main')) {
+            // The fleet pins the reusable workflow to a commit; a branch ref is accepted too.
+            if (!preg_match('/moodle-plugin-ci\.yml@(?:main|[0-9a-f]{40})\b/', $job)) {
                 continue;
             }
             $found++;
@@ -2262,6 +2332,60 @@ final class colour_tokens_test extends \basic_testcase {
             'Exactly these properties are read by the stylesheet and set on the element instead of in it, '
                 . 'and the list may not grow without a reason recorded beside it.'
         );
+    }
+
+    /**
+     * Every link drawn as a solid button keeps the ink of its fill under a colour scheme of local_accessibility.
+     *
+     * That plugin's schemes paint every link through --a11y-link, dark blue under the light ones, and the brand's fill
+     * does not change with them. The links are read from the templates and the modules that build markup, and their ink
+     * from the sheet, so a new solid link joins the rule or fails here. Highlighted links are left out: they stand on
+     * the scheme's own ground.
+     *
+     * Change that must make it fail: take one of the links out of either rule, or its :not() out of the first.
+     *
+     * @return void
+     */
+    public function test_solid_links_keep_their_ink_under_a_colour_scheme(): void {
+        $links = [];
+        foreach ($this->source_files() as $path) {
+            preg_match_all('~<a\s[^>]*?class="([^"]*)"~', file_get_contents($path), $matches);
+            foreach ($matches[1] as $classes) {
+                preg_match_all('~(?<![\w-])local-dimensions-[a-z0-9-]+~', $classes, $names);
+                $links = array_merge($links, $names[0]);
+            }
+        }
+        $links = array_unique($links);
+        $this->assertGreaterThan(5, count($links), 'control: the markup was read');
+
+        $ink = 'var(' . self::PREFIX . 'on-brand-fill)';
+        $solid = [];
+        $given = [];
+        $outlined = [];
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            $declarations = $this->declarations($rule['body']);
+            foreach (array_map('trim', explode(',', $rule['selector'])) as $selector) {
+                if (($declarations['color'] ?? '') === $ink && in_array(ltrim($selector, '.'), $links, true)) {
+                    $solid[] = ltrim($selector, '.');
+                }
+                if (($declarations['--a11y-link'] ?? '') === $ink) {
+                    $given[] = $selector;
+                }
+                $outline = array_keys($declarations) === ['outline-color'];
+                if ($outline && str_contains($selector, 'data-a11y-links="outline"')) {
+                    $outlined[] = $selector;
+                }
+            }
+        }
+        $solid = array_values(array_unique($solid));
+        sort($solid);
+        $this->assertContains('local-dimensions-return-fab', $solid, 'control: the button back to the plan is one of them');
+
+        $expect = static function (string $before) use ($solid): array {
+            return array_map(static fn(string $class): string => $before . $class, $solid);
+        };
+        $this->assertEqualsCanonicalizing($expect('html:not([data-a11y-links="highlight"]) .'), $given);
+        $this->assertEqualsCanonicalizing($expect('html:where([data-a11y-links="outline"]) body a.'), $outlined);
     }
 
     /* --------------------------------------------------------------------------------------- */

@@ -166,7 +166,7 @@ final class framework_csv_importer_test extends \advanced_testcase {
      *
      * @param string $fwscale Framework scale values.
      * @param string $compscale Competency scale values ('' inherits the framework's).
-     * @param string $compshortname Competency shortname ('' makes the importer skip the row).
+     * @param string $compshortname Competency shortname ('' makes the importer refuse the file).
      * @return array The parsed CSV.
      */
     private function parsed_with_scales(string $fwscale, string $compscale, string $compshortname = 'Scale C'): array {
@@ -234,9 +234,13 @@ final class framework_csv_importer_test extends \advanced_testcase {
      * A category manager without site scale management cannot make the import create a site scale,
      * and nothing is written, not even the rows imported before the scale was needed.
      *
+     * Run inside a transaction of the caller, where a refusal that came after the first write could not undo it alone:
+     * the caller's transaction would no longer commit. PHPUnit opens one itself on PostgreSQL only.
+     *
      * @return void
      */
     public function test_a_category_manager_cannot_create_a_global_scale(): void {
+        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
@@ -248,6 +252,7 @@ final class framework_csv_importer_test extends \advanced_testcase {
         // The framework reuses the existing scale; the competency then needs a new one.
         $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New');
         $before = $this->write_counts();
+        $callers = $DB->start_delegated_transaction();
         try {
             (new framework_csv_importer($parsed, $context, false))->import();
             $this->fail('A new site scale must be refused.');
@@ -256,14 +261,15 @@ final class framework_csv_importer_test extends \advanced_testcase {
             $this->assertStringContainsString('Brand,New', $e->getMessage());
         }
         $this->assertSame($before, $this->write_counts());
+        $callers->allow_commit();
     }
 
     /**
-     * A row the importer never creates does not make a category manager need its scale.
+     * A row without a short name is refused for that, before the import asks whether its scale may be created.
      *
      * @return void
      */
-    public function test_a_row_that_is_not_imported_does_not_need_its_scale(): void {
+    public function test_a_nameless_row_is_refused_before_its_scale_is_asked(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
@@ -272,13 +278,20 @@ final class framework_csv_importer_test extends \advanced_testcase {
         $context = \context_coursecat::instance($category->id);
         $this->become_category_competency_manager($context);
 
-        // The only row with an unknown scale has no shortname, so create_competency() skips it.
-        $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New', '');
         $before = $this->write_counts();
-        $result = (new framework_csv_importer($parsed, $context, false))->import();
-
-        $this->assertSame(0, $result['competencycount']);
-        $this->assertSame($before[2], $this->write_counts()[2]);
+        $codes = [];
+        foreach (['', 'Named'] as $shortname) {
+            $parsed = $this->parsed_with_scales('Not yet,Competent', 'Brand,New', $shortname);
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail('Imported');
+            } catch (\moodle_exception $e) {
+                $codes[] = $e->errorcode;
+            }
+        }
+        // Control: the named row is refused for its scale.
+        $this->assertSame(['central_frameworks_import_rows', 'central_frameworks_import_scalenotallowed'], $codes);
+        $this->assertSame($before, $this->write_counts());
     }
 
     /**
@@ -412,5 +425,312 @@ final class framework_csv_importer_test extends \advanced_testcase {
         $this->setAdminUser();
         (new framework_csv_importer($parsed, \context_system::instance(), false))->import();
         $this->assertGreaterThan($before, count($DB->get_fieldset_sql($sql, $params)));
+    }
+
+    /**
+     * An update leaves a hidden structure hidden, and takes an emptied description and rule as they are; a new
+     * structure is visible.
+     *
+     * @return void
+     */
+    public function test_an_update_keeps_hiding_and_takes_emptied_cells(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $csv = $this->source_csv();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+        $framework = new competency_framework($id);
+        $this->assertTrue((bool) $framework->get('visible'), 'A new structure is visible');
+        $framework->set('visible', 0);
+        $framework->update();
+        $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+        $root->set('description', 'Described');
+        $root->set('ruletype', \core_competency\competency_rule_all::class);
+        $root->set('ruleoutcome', competency::OUTCOME_EVIDENCE);
+        $root->update();
+
+        // Control: the file as exported now keeps both.
+        $current = framework_csv_serializer::parse(framework_csv_serializer::export_framework($id, false)['content']);
+        (new framework_csv_importer($current, $context, true))->import();
+        $root = competency::get_record(['id' => $root->get('id')]);
+        $this->assertSame('Described', $root->get('description'));
+        $this->assertSame(\core_competency\competency_rule_all::class, $root->get('ruletype'));
+
+        // The first file has no rule, and its description is emptied here.
+        $emptied = framework_csv_serializer::parse($csv);
+        $emptied['competencies']['CM']->description = '';
+        (new framework_csv_importer($emptied, $context, true))->import();
+        $root = competency::get_record(['id' => $root->get('id')]);
+        $this->assertSame('', $root->get('description'));
+        $this->assertNull($root->get('ruletype'));
+        $this->assertSame(competency::OUTCOME_NONE, (int) $root->get('ruleoutcome'));
+        $this->assertFalse((bool) (new competency_framework($id))->get('visible'), 'Still hidden');
+    }
+
+    /**
+     * A structure and its competencies keep each of core's text formats through the export and the import, and a
+     * format core does not accept is refused with nothing written, on either kind of row.
+     *
+     * @return void
+     */
+    public function test_text_formats_survive_and_others_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $context = \context_system::instance();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($this->source_csv()), $context, false))
+            ->import()['frameworkid'];
+
+        foreach ([FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN, FORMAT_MARKDOWN] as $format) {
+            $framework = new competency_framework($id);
+            $framework->set('descriptionformat', $format);
+            $framework->update();
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            $root->set('descriptionformat', $format);
+            $root->update();
+            $csv = framework_csv_serializer::export_framework($id, false)['content'];
+            \core_competency\api::delete_framework($id);
+
+            $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+            $this->assertSame((int) $format, (int) (new competency_framework($id))->get('descriptionformat'));
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            $this->assertSame((int) $format, (int) $root->get('descriptionformat'));
+        }
+
+        // Updating in place, so that a write would show: the stored rows stay as they are.
+        $csv = framework_csv_serializer::export_framework($id, false)['content'];
+        $before = $this->write_counts();
+        foreach (['3', '99', 'html', '1x'] as $cell) {
+            foreach (['SKILL', 'CM'] as $idnumber) {
+                $parsed = framework_csv_serializer::parse($this->with_format($csv, $idnumber, $cell));
+                try {
+                    (new framework_csv_importer($parsed, $context, true))->import();
+                    $this->fail("The format '{$cell}' was imported on {$idnumber}.");
+                } catch (\moodle_exception $e) {
+                    $this->assertSame('central_frameworks_import_rows', $e->errorcode, $cell);
+                    $this->assertStringContainsString(
+                        get_string('central_frameworks_import_rows_format', 'local_dimensions', $idnumber),
+                        $e->getMessage()
+                    );
+                }
+                $this->assertSame($before, $this->write_counts());
+                $this->assertSame((int) FORMAT_MARKDOWN, (int) (new competency_framework($id))->get('descriptionformat'));
+                $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+                $this->assertSame((int) FORMAT_MARKDOWN, (int) $root->get('descriptionformat'));
+            }
+        }
+    }
+
+    /**
+     * A structure's row with no ID number and a bad format is named by its row in the file, in the import and in the form.
+     *
+     * @return void
+     */
+    public function test_a_row_without_an_id_number_is_named_by_its_line(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $csv = $this->with_format($this->source_csv(), 'SKILL', 'html');
+        $named = framework_csv_importer::row_problems(framework_csv_serializer::parse($csv));
+        $this->assertSame(get_string('central_frameworks_import_rows_format', 'local_dimensions', 'SKILL'), $named, 'Control');
+
+        // The structure's row moved to the end, so that its place in the file is not the first one; no name either.
+        $lines = explode("\n", trim($csv));
+        $row = str_getcsv($lines[1], ',', '"', '');
+        $this->assertSame('SKILL', $row[1]);
+        $row[1] = '';
+        $row[2] = '';
+        unset($lines[1]);
+        $lines[] = implode(',', array_map(static fn(string $cell): string => '"' . str_replace('"', '""', $cell) . '"', $row));
+        $parsed = framework_csv_serializer::parse(implode("\n", $lines) . "\n");
+        $expected = get_string(
+            'central_frameworks_import_rows_format',
+            'local_dimensions',
+            get_string('central_frameworks_import_rows_line', 'local_dimensions', count($lines))
+        );
+        $this->assertStringContainsString((string) count($lines), $expected);
+        $this->assertSame($expected, framework_csv_importer::row_problems($parsed));
+        try {
+            (new framework_csv_importer($parsed, \context_system::instance(), false))->import();
+            $this->fail('The row was imported.');
+        } catch (\moodle_exception $e) {
+            $this->assertStringContainsString($expected, $e->getMessage());
+        }
+    }
+
+    /**
+     * An empty format cell says nothing: what is created gets core's own default, HTML, and what is updated keeps the
+     * format it has.
+     *
+     * @return void
+     */
+    public function test_an_empty_format_takes_the_default_or_keeps_the_stored_one(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $context = \context_system::instance();
+        $csv = $this->with_format($this->with_format($this->source_csv(), 'SKILL', ''), 'CM', ' ');
+        $formats = function (int $id): array {
+            $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+            return [
+                (int) (new competency_framework($id))->get('descriptionformat'),
+                (int) $root->get('descriptionformat'),
+                (string) $root->get('description'),
+            ];
+        };
+
+        $parsed = framework_csv_serializer::parse($csv);
+        $parsed['competencies']['CM']->description = 'Created';
+        $id = (new framework_csv_importer($parsed, $context, false))->import()['frameworkid'];
+        $this->assertSame([(int) FORMAT_HTML, (int) FORMAT_HTML, 'Created'], $formats($id));
+
+        $framework = new competency_framework($id);
+        $framework->set('descriptionformat', FORMAT_MARKDOWN);
+        $framework->update();
+        $root = competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM']);
+        $root->set('descriptionformat', FORMAT_PLAIN);
+        $root->update();
+        $parsed = framework_csv_serializer::parse($csv);
+        $parsed['competencies']['CM']->description = 'Updated';
+        (new framework_csv_importer($parsed, $context, true))->import();
+        $this->assertSame([(int) FORMAT_MARKDOWN, (int) FORMAT_PLAIN, 'Updated'], $formats($id));
+    }
+
+    /**
+     * An exported file with the format cell of one row changed.
+     *
+     * @param string $csv The file.
+     * @param string $idnumber The row's ID number.
+     * @param string $cell The new cell.
+     * @return string
+     */
+    private function with_format(string $csv, string $idnumber, string $cell): string {
+        $changed = 0;
+        $lines = [];
+        foreach (explode("\n", trim($csv)) as $line) {
+            $row = str_getcsv($line, ',', '"', '');
+            if ($row[1] === $idnumber) {
+                $row[4] = $cell;
+                $changed++;
+            }
+            $quoted = array_map(static fn(string $value): string => '"' . str_replace('"', '""', $value) . '"', $row);
+            $lines[] = implode(',', $quoted);
+        }
+        $this->assertSame(1, $changed, $idnumber);
+        return implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * A file with a competency no chain of parents links to the structure is refused whole, by the import and by
+     * the form, naming the rows; the same file with the parent corrected is imported.
+     *
+     * @return void
+     */
+    public function test_competencies_without_a_way_to_the_structure_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $good = framework_csv_serializer::parse($this->source_csv());
+        $cases = [
+            'a parent the file does not have' => ['CM-W' => 'GONE'],
+            'a circle' => ['CM' => 'CM-W'],
+        ];
+        $before = $this->write_counts();
+        foreach ($cases as $label => $parents) {
+            $parsed = $good;
+            $parsed['competencies'] = array_map(static fn($row) => clone $row, $good['competencies']);
+            foreach ($parents as $idnumber => $parent) {
+                $parsed['competencies'][$idnumber]->parentidnumber = $parent;
+            }
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail("Imported with $label");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_rows', $e->errorcode, $label);
+                $this->assertStringContainsString('CM-W', $e->getMessage());
+            }
+            $this->assertSame($before, $this->write_counts(), $label);
+        }
+        $this->assertSame(2, (new framework_csv_importer($good, $context, false))->import()['competencycount'], 'Control');
+        $this->assertSame('', framework_csv_importer::row_problems($good));
+    }
+
+    /**
+     * What a page stored while the import was running is dropped once it is committed.
+     *
+     * @return void
+     */
+    public function test_the_caches_are_cleared_after_the_commit(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $csv = $this->source_csv();
+        $id = (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, false))->import()['frameworkid'];
+        $competencyid = (int) competency::get_record(['competencyframeworkid' => $id, 'idnumber' => 'CM-W'])->get('id');
+
+        // Standing in for the page: it stores what it read before the commit, after each clearing inside the import.
+        \core\event\manager::phpunit_replace_observers([[
+            'eventname' => '*',
+            'callback' => static function () use ($competencyid): void {
+                \cache::make('local_dimensions', 'competency_metadata')->set($competencyid, ['tag1' => 'Stale']);
+                \cache::make('local_dimensions', 'competency_scss')->set('css_' . $competencyid, 'stale');
+            },
+            'priority' => -1000,
+        ]]);
+        (new framework_csv_importer(framework_csv_serializer::parse($csv), $context, true))->import();
+
+        $this->assertFalse(\cache::make('local_dimensions', 'competency_metadata')->get($competencyid));
+        $this->assertFalse(\cache::make('local_dimensions', 'competency_scss')->get('css_' . $competencyid));
+    }
+
+    /**
+     * A row the import would drop is refused with everything else, each kind named in one message: no short name
+     * (and with it whatever is under it), no ID number, an ID number two rows have. An empty row is no row.
+     *
+     * @return void
+     */
+    public function test_rows_the_import_would_drop_are_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $config = '[{"scaleid":"0"},{"id":2,"scaledefault":1,"proficient":1}]';
+        $csv = static function (array $rows) use ($config): string {
+            $lines = [
+                framework_csv_serializer::CORE_HEADERS,
+                ['', 'DROP', 'Structure', '', '1', 'No,Yes', $config, '', '', '', '', '', '1', 'competency'],
+            ];
+            foreach ($rows as [$parent, $idnumber, $shortname]) {
+                $lines[] = array_pad([$parent, $idnumber, $shortname], 14, '');
+            }
+            return implode("\n", array_map(static fn(array $row): string => implode(',', array_map(
+                static fn($cell): string => '"' . str_replace('"', '""', $cell) . '"',
+                $row
+            )), $lines)) . "\n";
+        };
+        $good = [['', 'A', 'Parent'], ['A', 'A1', 'Child'], ['', 'B', 'Other'], ['', '', '']];
+        $cases = [
+            'no short name' => [[0, ['', 'A', '']], ['A']],
+            'no ID number' => [[1, ['A', '', 'Child']], ['4', 'Child']],
+            'neither' => [[1, ['A', '', '']], ['4']],
+            'a repeated ID number' => [[2, ['', 'A1', 'Other']], ['A1']],
+        ];
+        $before = $this->write_counts();
+        foreach ($cases as $label => [[$position, $row], $named]) {
+            try {
+                (new framework_csv_importer(
+                    framework_csv_serializer::parse($csv(array_replace($good, [$position => $row]))),
+                    $context,
+                    false
+                ))->import();
+                $this->fail("Imported with $label");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_rows', $e->errorcode, $label);
+                foreach ($named as $name) {
+                    $this->assertMatchesRegularExpression('/\b' . $name . '\b/', $e->getMessage(), $label);
+                }
+            }
+            $this->assertSame($before, $this->write_counts(), $label);
+        }
+        $result = (new framework_csv_importer(framework_csv_serializer::parse($csv($good)), $context, false))->import();
+        $this->assertSame(3, $result['competencycount'], 'Control');
     }
 }

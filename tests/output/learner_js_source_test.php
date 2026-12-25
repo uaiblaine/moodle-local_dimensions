@@ -472,9 +472,10 @@ final class learner_js_source_test extends \basic_testcase {
         $cards = $this->function_body($source, 'renderCourseCardsScrollable');
 
         $this->assertStringContainsString("const isReachable = !!course.state && course.state.key === 'enrolled';", $cards);
+        // The title is the card's one link (the course card contract, section 4); a card that is not open draws its name.
         $this->assertMatchesRegularExpression(
-            "/html \+= isReachable\s*\? '<a href=\"' \+ escapeHtml\(courseUrl\) \+ '\" class=\"local-dimensions-course-link\">'"
-                . "\s*: '<div class=\"local-dimensions-course-link\">';/",
+            "/html \+= isReachable\s*\? '<a href=\"' \+ escapeHtml\(courseUrl\) \+ '\" class=\"local-dimensions-course-link\">' \+"
+                . "\s*escapeHtml\(courseName\) \+ '<\/a>'\s*: escapeHtml\(courseName\);/",
             $cards
         );
         // An enrolled card draws no state area, and a card that is not open keeps its pill in renderLockedState().
@@ -482,7 +483,7 @@ final class learner_js_source_test extends \basic_testcase {
         $this->assertStringNotContainsString('local-dimensions-state-area', $cards);
         $this->assert_in_order($cards, [
             'if (isReachable) {',
-            'renderCourseShape(course, strMap)',
+            'renderCourseShape(course, strMap, showProgress)',
             '} else {',
             'html += renderLockedState(course, strMap);',
         ]);
@@ -582,5 +583,322 @@ final class learner_js_source_test extends \basic_testcase {
         foreach ($selectors[1] as $selector) {
             $this->assertStringNotContainsString('video', $selector);
         }
+    }
+
+    /**
+     * An activity row says its type and its state in the link's content, with no aria-label hiding them.
+     *
+     * An aria-label replaces everything inside the link, so the completion badge went unsaid with it.
+     *
+     * @return void
+     */
+    public function test_an_activity_row_says_its_type_and_state(): void {
+        $source = $this->code($this->js_source('accordion'));
+        $row = $this->function_body($source, 'renderActivityRow');
+
+        $this->assertStringNotContainsString('aria-label', $row);
+        $this->assert_in_order($row, [
+            'fa fa-lock', 'state = strMap.locked;',
+            'local-dimensions-act-done', 'state = strMap.courseCompleted;',
+            'local-dimensions-act-todo', 'state = strMap.notCompleted;',
+            "marker += '<span class=\"visually-hidden\">' + escapeHtml(state) + '</span>';",
+        ]);
+        $this->assertStringContainsString("'<span class=\"visually-hidden\">' + escapeHtml(activity.modtype) + ':</span>'", $row);
+
+        $slots = $this->string_slots($source);
+        $this->assertSame('locked', $slots['locked']);
+        $this->assertSame('course_completed', $slots['courseCompleted']);
+        $this->assertSame('item_not_completed', $slots['notCompleted']);
+    }
+
+    /**
+     * A section's state is put into words, in the template's order of icons, and ends its link's name.
+     *
+     * @return void
+     */
+    public function test_a_section_says_its_state(): void {
+        $source = $this->code($this->js_source('competency_view'));
+
+        $this->assert_in_order($this->function_body($source, 'sectionStateKey'), [
+            'if (section.locked) {', "return 'locked';",
+            'if (section.is_completed) {', "return 'course_completed';",
+            'if (section.is_started) {', "return 'aria_completion_percentage';",
+            "return section.has_activities ? 'item_not_completed' : 'no_completion_tracking';",
+        ]);
+        $this->assert_in_order($source, [
+            'add(sectionStateKey(section), section.percentage || 0, function(text) {',
+            'section.statelabel = text;',
+            "section.viewlabel = (section.locked ? section.name : text) + ', ' + section.statelabel;",
+        ]);
+    }
+
+    /**
+     * The page brings every string a competency's detail asks for, so none is fetched when it opens.
+     *
+     * Core keeps the promise of a string it could not fetch, rejected, for the life of the page: a detail that had
+     * to fetch one would fail again at every Retry.
+     *
+     * @return void
+     */
+    public function test_the_page_brings_every_string_of_the_detail(): void {
+        $body = $this->function_body($this->js_source('accordion'), 'renderCompetencySummary');
+        $this->assertSame(1, preg_match('/Str\.get_strings\(\[(.*?)\]\)\.then/s', $body, $list));
+        preg_match_all("/\{key: '([a-z0-9_]+)', component: '([a-z_]+)'\}/", $list[1], $asked, PREG_SET_ORDER);
+        $this->assertGreaterThan(80, count($asked));
+
+        $page = (string) file_get_contents(dirname(__DIR__, 2) . '/view-plan.php');
+        $brought = [];
+        preg_match_all("/->string_for_js\('([a-z0-9_]+)', '([a-z_]+)'\);/", $page, $single, PREG_SET_ORDER);
+        foreach ($single as $call) {
+            $brought["{$call[2]}/{$call[1]}"] = true;
+        }
+        preg_match_all("/->strings_for_js\(\[(.*?)\], '([a-z_]+)'\);/s", $page, $lists, PREG_SET_ORDER);
+        foreach ($lists as $call) {
+            preg_match_all("/'([a-z0-9_]+)'/", $call[1], $keys);
+            foreach ($keys[1] as $key) {
+                $brought["{$call[2]}/{$key}"] = true;
+            }
+        }
+        $missing = array_filter($asked, fn(array $string): bool => !isset($brought["{$string[2]}/{$string[1]}"]));
+        $this->assertSame([], array_column($missing, 1), 'Strings the page does not bring.');
+    }
+
+    /**
+     * The tracker brings every string a card is drawn with, for the reason the plan page brings the detail's: core keeps
+     * a failed fetch for the life of the page, and Retry would fail for ever. The Journey's own line comes the same way.
+     *
+     * Changes that must make it fail: a string of the cards, or journey_fold, taken off the page's list.
+     *
+     * @return void
+     */
+    public function test_the_pages_bring_the_strings_of_what_is_retried(): void {
+        $view = $this->code($this->js_source('competency_view'));
+        preg_match_all("/\badd\('(\w+)',/", $this->function_body($view, 'addCardLabels'), $labels);
+        preg_match_all("/'(\w+)'/", $this->function_body($view, 'sectionStateKey'), $states);
+        $keys = array_unique(array_merge($labels[1], $states[1]));
+        $this->assertCount(8, $keys, 'Control: the scan reads every label.');
+        $page = (string) file_get_contents(dirname(__DIR__, 2) . '/view-competency.php');
+        $this->assertSame(1, preg_match('/strings_for_js\(\[(.*?)\], .local_dimensions.\);/s', $page, $list));
+        foreach ($keys as $key) {
+            $this->assertStringContainsString("'{$key}'", $list[1], $key);
+        }
+
+        $this->assertStringContainsString("getString('journey_fold', 'local_dimensions'", $this->js_source('plan_journey'));
+        $this->assertStringContainsString("'journey_fold'", (string) file_get_contents(dirname(__DIR__, 2) . '/view-plan.php'));
+    }
+
+    /**
+     * An evidence row's button is named by its own evidence: two rows of one type are two names.
+     *
+     * Changes that must make it fail: drop the description, or the date, from the name.
+     *
+     * @return void
+     */
+    public function test_an_evidence_row_is_named_by_its_own_evidence(): void {
+        $row = $this->function_body($this->code($this->js_source('accordion')), 'renderEvidenceRow');
+
+        $this->assertMatchesRegularExpression(
+            "/const rowName = \[\s*typeInfo\.label,\s*fromExporter\(ev\.description\)\.trim\(\),\s*"
+                . "ev\.timecreated \? formatTimestamp\(ev\.timecreated, strMap\.dateFormat\) : ''\s*"
+                . "\]\.filter\(Boolean\)\.join\(', '\);/",
+            $row
+        );
+        $this->assertStringContainsString("escapeHtml(strMap.evidenceViewDetails) + ': ' + escapeHtml(rowName) +", $row);
+    }
+
+    /**
+     * A competency's detail, or its rule, that fails to load says so in its own place with a Retry button.
+     *
+     * No dialogue: the box is an alert already. The clone the card layout shows carries the box and no
+     * handler, so the handler is given when the box is shown.
+     *
+     * Changes that must make it fail: leave the box without its button's handler, or put the dialogue back.
+     *
+     * @return void
+     */
+    public function test_a_failed_detail_and_a_failed_rule_offer_a_retry(): void {
+        $raw = $this->js_source('accordion');
+        $source = $this->code($raw);
+        $doors = [
+            'loadCompetencySummary' => 'loadCompetencySummary(contentElement, competencyId, planId);',
+            'loadRulesTabIfNeeded' => 'loadRulesTabIfNeeded(pane, strMap);',
+        ];
+        foreach ($doors as $function => $again) {
+            $body = $this->function_body($source, $function);
+            $this->assertSame(1, preg_match('/\}\)\.catch\(function\(error\) \{(.*)$/s', $body, $caught), $function);
+            $this->assertStringNotContainsString('Notification', $caught[1], $function);
+            $this->assert_in_order($caught[1], ['showLoadError(errorEl, ', $again]);
+            // The next try starts from the spinner, never beside the last failure.
+            $this->assertStringContainsString("errorEl.style.display = 'none';", $body, $function);
+        }
+        // A detail whose strings could not be fetched is a failed detail too, not an empty pane.
+        $this->assertStringContainsString('return rendered;', $this->function_body($source, 'loadCompetencySummary'));
+
+        $show = $this->function_body($source, 'showLoadError');
+        $this->assert_in_order($show, [
+            "box.style.display = 'block';",
+            "box.querySelector('[data-action=\"retry-load\"]').onclick = function() {",
+            'retry();',
+            'Cues.focusFirst(holder);',
+        ]);
+
+        // Both boxes are alerts and hold the button: the plan page's template and the rules pane.
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/view_plan_summary.mustache');
+        $this->assertMatchesRegularExpression(
+            '/<div class="local-dimensions-competency-summary-error [^"]*" role="alert"[^>]*>.*?data-action="retry-load"/s',
+            $template
+        );
+        $pane = $this->function_body($source, 'renderRulesPane');
+        $this->assertStringContainsString('local-dimensions-rules-error alert alert-danger" role="alert"', $pane);
+        $this->assertStringContainsString('data-action="retry-load"', $pane);
+        $slots = $this->string_slots($raw);
+        $this->assertSame('error_loading_rules', $slots['rulesLoadError']);
+        $this->assertSame('course_load_retry', $slots['loadRetry']);
+    }
+
+    /**
+     * The focus helper picks an element that can hold the focus, and says when the focus was lost.
+     *
+     * @return void
+     */
+    public function test_the_focus_helper_never_leaves_the_focus_on_the_body(): void {
+        $source = $this->code($this->js_source('learner_cues'));
+
+        $this->assertStringContainsString(
+            'candidates.find((candidate) => candidate && drawn(candidate) && !candidate.disabled);',
+            $source
+        );
+        $this->assertStringContainsString(
+            'return !active || active === document.body || active.disabled === true || !drawn(active);',
+            $source
+        );
+        $this->assert_in_order($source, ["target.setAttribute('tabindex', '-1');", 'target.focus();']);
+    }
+
+    /**
+     * Every control of the plan page that goes with its own press hands the focus on.
+     *
+     * Changes that must make it fail: drop one of the calls, or make it before the control has gone.
+     *
+     * @return void
+     */
+    public function test_the_plan_page_hands_the_focus_on(): void {
+        $source = $this->code($this->js_source('accordion'));
+
+        // The star of a row the favourites filter hides, and the line's star that hides itself.
+        $this->assertMatchesRegularExpression(
+            "/applyFilter\(\);\s*if \(item && item\.classList\.contains\('local-dimensions-hidden'\)\) \{"
+                . "\s*focusAfterUnstar\(item\);/",
+            $source
+        );
+        $this->assertMatchesRegularExpression('/star\.click\(\);\s*Cues\.focusFirst\(\.\.\.lineTargets\(\)\);/', $source);
+        $this->assert_in_order($this->function_body($source, 'focusAfterUnstar'), [
+            'items.slice(at + 1).concat(items.slice(0, at).reverse()).find(',
+            "Cues.focusFirst(row && row.querySelector('[data-fav-star]'), ...lineTargets());",
+        ]);
+
+        // The evidence dialogue waits for the new body.
+        $this->assert_in_order($source, [
+            "modal.setBody(Templates.render('local_dimensions/evidence_detail_modal', context));",
+            'speakEvidenceStep(modal, step, context.pagerlabel);',
+            'modal.getBodyPromise().then(function() {',
+            'if (Cues.focusWasLost()) {',
+            'Cues.focusFirst(...(step > 0 ? buttons.reverse() : buttons));',
+            'Cues.dialogueStatus(root).textContent = position;',
+        ]);
+        // The competency dialogue: the same button of the new pager, or the other at either end.
+        $this->assert_in_order($source, [
+            'showCompetencyInModal(modal, target, planId, true);',
+            'Cues.focusFirst(stepButton(offset), stepButton(-offset));',
+        ]);
+        // The review request: the sentence that took the button's place, or the button after a failure.
+        $this->assertMatchesRegularExpression(
+            '/button\.replaceWith\(sent\);\s*if \(held\) \{\s*Cues\.focusFirst\(sent\);/',
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            '/button\.disabled = false;\s*if \(held\) \{\s*Cues\.focusFirst\(button\);\s*\}\s*Notification\.exception\(e\);/',
+            $source
+        );
+    }
+
+    /**
+     * A tracker card's retry gives the focus to the card, and only then loads it again.
+     *
+     * @return void
+     */
+    public function test_a_tracker_cards_retry_keeps_the_focus_on_the_card(): void {
+        $this->assertMatchesRegularExpression(
+            "/Cues\.focusFirst\(container\.closest\('\.local-dimensions-course-card-wrapper'\)\[0\]\);\s*retryFn\(\);/",
+            $this->code($this->js_source('competency_view'))
+        );
+    }
+
+    /**
+     * A dialogue's pager speaks from outside the body it replaces.
+     *
+     * @return void
+     */
+    public function test_a_dialogues_position_is_spoken_outside_its_body(): void {
+        $cues = $this->code($this->js_source('learner_cues'));
+        $this->assertStringContainsString("setAttribute('role', 'status')", $cues);
+
+        $accordion = $this->code($this->js_source('accordion'));
+        $this->assertStringContainsString('Cues.dialogueStatus(root[0]);', $accordion);
+        $this->assertStringContainsString('if (stepped && position.isConnected) {', $accordion);
+
+        global $CFG;
+        $evidence = (string) file_get_contents($CFG->dirroot . '/local/dimensions/templates/evidence_detail_modal.mustache');
+        $this->assertStringNotContainsString('aria-live', $evidence);
+    }
+
+    /**
+     * The filters' count is spoken after the reader's change, never for what the page does while loading.
+     *
+     * @return void
+     */
+    public function test_only_the_readers_filters_speak_their_count(): void {
+        $accordion = $this->code($this->js_source('accordion'));
+        $this->assertStringContainsString('let countSpeaks = false;', $accordion);
+        $this->assertMatchesRegularExpression('/if \(countSpeaks\) \{\s*Cues\.announceCount\(COUNT_STRINGS,/', $accordion);
+        $this->assertMatchesRegularExpression('/openRequested\(planId\);\s*countSpeaks = true;/', $accordion);
+
+        $tracker = $this->code($this->js_source('competency_view'));
+        $this->assertMatchesRegularExpression(
+            '/if \(quiet !== true\) \{\s*Cues\.announceCount\(COUNT_STRINGS, visible > 0 \? visible : null\);/',
+            $tracker
+        );
+        $this->assertSame(2, substr_count($tracker, 'applyCardFilters(true);'));
+        // A timer hands its callback arguments of its own in some browsers, so it never names the function itself.
+        $this->assertStringNotContainsString('setTimeout(applyCardFilters', $tracker);
+
+        $this->assert_in_order($this->code($this->js_source('learner_cues')), [
+            'window.clearTimeout(waiting.timer);',
+            "count === null ? ''",
+            'if (line && waiting.timer === timer) {',
+            'line.textContent = text;',
+        ]);
+    }
+
+    /**
+     * The ghost card counts the rows its press brings: hidden now, and shown once the star is released.
+     *
+     * Changes that must make it fail: a count of every row that is not a favourite, whatever the other filters
+     * hide; the card shown when its press would bring nothing.
+     *
+     * @return void
+     */
+    public function test_the_ghost_card_counts_what_its_press_brings(): void {
+        $filter = $this->function_body($this->code($this->js_source('accordion')), 'applyFilter');
+        $this->assert_in_order($filter, [
+            'const released = Object.assign({}, criteria, {favonly: false});',
+            'if (passes(item, criteria)) {',
+            '} else {',
+            'if (passes(item, released)) {',
+            'heldcount++;',
+            'const showghost = heldcount > 0;',
+            'updateGhost(showghost, heldcount);',
+            'noresults.hidden = visiblecount > 0 || showghost;',
+        ]);
     }
 }

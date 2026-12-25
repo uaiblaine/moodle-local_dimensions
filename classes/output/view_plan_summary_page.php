@@ -30,9 +30,11 @@ use renderable;
 use templatable;
 use renderer_base;
 use core_competency\api;
+use core_competency\competency_framework;
 use core_competency\plan;
 use core_competency\user_competency;
 use local_dimensions\constants;
+use local_dimensions\local\plaintext;
 use local_dimensions\scss_manager;
 
 /**
@@ -51,13 +53,78 @@ class view_plan_summary_page implements renderable, templatable {
     /** @var plan The plan object */
     private $plan;
 
+    /** @var int The competency the address asked to open (view-plan.php's competencyid), not yet checked. */
+    private readonly int $requestedcompetencyid;
+
     /**
      * Constructor.
      *
      * @param plan $plan The learning plan
+     * @param int $requestedcompetencyid The competency the address asked to open, 0 for none; any value
+     *     is accepted here and handed on only when export_for_template() finds it among the plan's rows.
      */
-    public function __construct(plan $plan) {
+    public function __construct(plan $plan, int $requestedcompetencyid = 0) {
         $this->plan = $plan;
+        $this->requestedcompetencyid = $requestedcompetencyid;
+    }
+
+    /**
+     * The actions row between the hero and the filter line (local_dimensions/plan_actions).
+     *
+     * The plan's status is named only in the draft states the review actions are about; the actions
+     * are core's (plan_access::review_actions()); the link to core's plan page is drawn for every
+     * viewer, named after what core lets them do there. noredirect is read by a theme that sends plan
+     * owners from core's page to this one, so it does not send them back; core ignores it.
+     *
+     * @param plan $plan The plan being viewed.
+     * @return array The partial's context.
+     */
+    private static function plan_actions(plan $plan): array {
+        $planid = (int) $plan->get('id');
+        $review = \local_dimensions\local\plan_access::review_actions($plan);
+        $tones = [
+            plan::STATUS_DRAFT => 'neutral',
+            plan::STATUS_WAITING_FOR_REVIEW => 'warning',
+            plan::STATUS_IN_REVIEW => 'info',
+        ];
+        $status = (int) $plan->get('status');
+
+        $actions = [
+            'planid' => $planid,
+            'hasstatus' => isset($tones[$status]),
+            'isrequestreviewallowed' => $review['isrequestreviewallowed'],
+            'iscancelreviewrequestallowed' => $review['iscancelreviewrequestallowed'],
+            'hasreviewaction' => $review['isrequestreviewallowed'] || $review['iscancelreviewrequestallowed'],
+            'planurl' => (new \moodle_url('/admin/tool/lp/plan.php', ['id' => $planid, 'noredirect' => 1]))->out(false),
+            'planlinklabel' => $plan->can_manage()
+                ? get_string('plan_link_manage', 'local_dimensions')
+                : get_string('plan_link_core', 'local_dimensions'),
+        ];
+        if ($actions['hasstatus']) {
+            // Core's own status name, the words its plan page uses.
+            $actions['status'] = ['label' => $plan->get_statusname(), 'tone' => $tones[$status]];
+        }
+        return $actions;
+    }
+
+    /**
+     * The competency the page module opens on load: the requested one, or 0.
+     *
+     * Handed on only when it is one of the rows this page lists and the viewer may open a detail. Any
+     * other value - another plan's competency, one that does not exist, zero or less - is 0, the same
+     * answer for each, so the page is exactly the plain overview and says nothing about the id.
+     *
+     * @param int $requested The requested competency id.
+     * @param array $competencies The rows the page lists.
+     * @param bool $candetail Whether the viewer may open a competency's detail.
+     * @return int
+     */
+    private static function open_competency_id(int $requested, array $competencies, bool $candetail): int {
+        if (!$candetail || $requested <= 0) {
+            return 0;
+        }
+        $listed = array_map(fn($competency) => (int) $competency['id'], $competencies);
+        return in_array($requested, $listed, true) ? $requested : 0;
     }
 
     /**
@@ -88,14 +155,55 @@ class view_plan_summary_page implements renderable, templatable {
      * spelling: the template prints it through a double stash.
      *
      * @param string $label The stored label.
-     * @param \core_competency\competency $competency The competency the label belongs to.
+     * @param \core\context $context The context of the competency the label belongs to.
      * @return string
      */
-    private static function plain_label(string $label, \core_competency\competency $competency): string {
+    private static function plain_label(string $label, \core\context $context): string {
         if ($label === '') {
             return '';
         }
-        return format_string($label, true, ['context' => $competency->get_context(), 'escape' => false]);
+        return plaintext::format($label, $context);
+    }
+
+    /**
+     * The context and the scale items of each competency, read once per framework and scale.
+     *
+     * core_competency\competency::get_context() and get_scale() read the framework and the scale again
+     * on every call, which on a long plan is most of the page's statements.
+     *
+     * @param \core_competency\competency[] $competencies The plan's competencies.
+     * @return array Competency id => ['context' => \core\context, 'scale' => array of scale items].
+     */
+    private static function frameworks_and_scales(array $competencies): array {
+        global $DB;
+
+        if (!$competencies) {
+            return [];
+        }
+        $frameworkids = array_unique(array_map(fn($c) => (int) $c->get('competencyframeworkid'), $competencies));
+        [$insql, $params] = $DB->get_in_or_equal($frameworkids, SQL_PARAMS_NAMED);
+        $frameworks = competency_framework::get_records_select("id $insql", $params);
+
+        // A competency without a scale of its own uses its framework's.
+        $scaleids = [];
+        foreach ($competencies as $competency) {
+            $scaleids[(int) $competency->get('id')] = (int) ($competency->get('scaleid')
+                ?? $frameworks[$competency->get('competencyframeworkid')]->get('scaleid'));
+        }
+        $items = [];
+        foreach ($DB->get_records_list('scale', 'id', array_unique($scaleids)) as $scale) {
+            $items[(int) $scale->id] = (new \grade_scale($scale, false))->load_items();
+        }
+
+        $resolved = [];
+        foreach ($competencies as $competency) {
+            $id = (int) $competency->get('id');
+            $resolved[$id] = [
+                'context' => $frameworks[$competency->get('competencyframeworkid')]->get_context(),
+                'scale' => $items[$scaleids[$id]] ?? [],
+            ];
+        }
+        return $resolved;
     }
 
     /**
@@ -139,8 +247,10 @@ class view_plan_summary_page implements renderable, templatable {
      *
      * The scope is "To do" then "All"; the star is drawn for the plan's owner and hidden until a
      * favourite exists; the organise menu is the sort menu, "Favourites first" only beside the
-     * star; the view toggle is List then Cards. Every starting state is the one the export already
-     * resolved from the stored preference, so the line and the list below it agree at first paint.
+     * star; the view toggle is List, Cards and, for a viewer who gets the competencies' detail, Journey,
+     * drawn hidden until local_dimensions/plan_journey is armed (a view that needs JavaScript is never a
+     * dead button). Every starting state is the one the export already resolved from the stored
+     * preference, so the line and the list below it agree at first paint.
      *
      * @param array $data The page's export, with its counts, flags and chip filters set.
      * @return array The partial's context.
@@ -157,6 +267,33 @@ class view_plan_summary_page implements renderable, templatable {
         $sortoptions = [];
         foreach ($sorts as $value => $label) {
             $sortoptions[] = ['value' => $value, 'label' => $label, 'checked' => ($data['sortmode'] === $value)];
+        }
+
+        $views = [
+            [
+                'value' => 'list',
+                'label' => get_string('line_view_list', 'local_dimensions'),
+                'icon' => 'fa-list',
+                'current' => $data['view_is_list'],
+                'hidden' => false,
+            ],
+            [
+                'value' => 'grid',
+                'label' => get_string('line_view_cards', 'local_dimensions'),
+                'icon' => 'fa-th-large',
+                'current' => $data['view_is_grid'],
+                'hidden' => false,
+            ],
+        ];
+        if ($data['candetail']) {
+            // The Journey reads the competencies' evidence: the overview's detail rule (plan_journey::page()).
+            $views[] = [
+                'value' => 'journey',
+                'label' => get_string('line_view_journey', 'local_dimensions'),
+                'icon' => 'fa-history',
+                'current' => $data['view_is_journey'],
+                'hidden' => true,
+            ];
         }
 
         return [
@@ -196,20 +333,7 @@ class view_plan_summary_page implements renderable, templatable {
             'hasorganise' => true,
             'sortoptions' => $sortoptions,
             'hasviews' => true,
-            'views' => [
-                [
-                    'value' => 'list',
-                    'label' => get_string('line_view_list', 'local_dimensions'),
-                    'icon' => 'fa-list',
-                    'current' => $data['view_is_list'],
-                ],
-                [
-                    'value' => 'grid',
-                    'label' => get_string('line_view_cards', 'local_dimensions'),
-                    'icon' => 'fa-th-large',
-                    'current' => $data['view_is_grid'],
-                ],
-            ],
+            'views' => $views,
         ];
     }
 
@@ -324,8 +448,17 @@ class view_plan_summary_page implements renderable, templatable {
            show, as tool_lp's plan page does: an empty list would read as a plan with nothing in it. */
         $pclist = api::list_plan_competencies($this->plan->get('id'));
 
+        // Everything a row reads beside its rating comes from one read for the whole plan.
+        $listed = array_map(fn($pc) => $pc->competency, $pclist);
+        $listedids = array_map(fn($competency) => (int) $competency->get('id'), $listed);
+        $resolved = self::frameworks_and_scales($listed);
+        $metadata = $data['subline_is_text'] ? \local_dimensions\competency_metadata_cache::get_many($listedids) : [];
+        $chipvalues = \local_dimensions\chip_filters::get_competencies_values($listedids, $filtershortnames);
+
         foreach ($pclist as $pc) {
             $comp = $pc->competency;
+            $compid = (int) $comp->get('id');
+            $context = $resolved[$compid]['context'];
             $usercomp = $pc->$ucproperty;
 
             // Proficiency drives the row's completed state and its badge.
@@ -336,13 +469,9 @@ class view_plan_summary_page implements renderable, templatable {
             $hasrating = !empty($grade);
             $ratingtext = get_string('not_evaluated', 'local_dimensions');
             if ($grade) {
-                // Get scale value.
-                $scale = $comp->get_scale();
-                if ($scale) {
-                    $scalevalues = $scale->load_items();
-                    if (isset($scalevalues[$grade - 1])) {
-                        $ratingtext = self::plain_label($scalevalues[$grade - 1], $comp);
-                    }
+                $scalevalues = $resolved[$compid]['scale'];
+                if (isset($scalevalues[$grade - 1])) {
+                    $ratingtext = self::plain_label($scalevalues[$grade - 1], $context);
                 }
             }
 
@@ -355,13 +484,11 @@ class view_plan_summary_page implements renderable, templatable {
                     $sublinetext = $hasrating ? $ratingtext : '';
                     break;
                 case constants::SUBLINE_TAG1:
-                    // Tag1/tag2 are select custom fields: resolve the chosen option label.
-                    $label = \local_dimensions\helper::read_competency_select_label($comp->get('id'), constants::CFIELD_TAG1);
-                    $sublinetext = self::plain_label($label, $comp);
+                    // Tag1/tag2 are select custom fields: the metadata carries the chosen option's stored label.
+                    $sublinetext = self::plain_label((string) $metadata[$compid]['tag1'], $context);
                     break;
                 case constants::SUBLINE_TAG2:
-                    $label = \local_dimensions\helper::read_competency_select_label($comp->get('id'), constants::CFIELD_TAG2);
-                    $sublinetext = self::plain_label($label, $comp);
+                    $sublinetext = self::plain_label((string) $metadata[$compid]['tag2'], $context);
                     break;
                 case constants::SUBLINE_NONE:
                 case constants::SUBLINE_STATUS:
@@ -371,28 +498,32 @@ class view_plan_summary_page implements renderable, templatable {
                     break;
             }
 
-            // Read configured chip-filter values for this competency.
-            $filtervalues = !empty($filtershortnames)
-                ? \local_dimensions\chip_filters::get_competency_values($comp->get('id'), $filtershortnames)
-                : [];
-
             $data['competencies'][] = [
                 'id' => $comp->get('id'),
                 // The plan's own order, stamped before any sort so the client can restore it.
                 'planorder' => count($data['competencies']),
                 // Plain: the template's double stash escapes it, and the name sort compares it.
-                'shortname' => format_string(
-                    $comp->get('shortname'),
-                    true,
-                    ['context' => $comp->get_context(), 'escape' => false]
-                ),
+                'shortname' => plaintext::format($comp->get('shortname'), $context),
                 'isproficient' => $isproficient,
                 'rating' => $ratingtext,
                 'hasrating' => $hasrating,
                 'sublinetext' => $sublinetext,
                 'hassublinetext' => ($sublinetext !== ''),
-                'filtervaluesjson' => json_encode((object) $filtervalues),
+                'filtervaluesjson' => json_encode((object) ($chipvalues[$compid] ?? [])),
             ];
+        }
+
+        /* Other plugins may add status pills beside the rows. One dispatch for the whole page, before the
+           sort, with the plan owner (the listener decides what the viewer may see) and every id shown. */
+        $statushook = new \local_dimensions\hook\competency_status_badges(
+            (int) $this->plan->get('userid'),
+            array_map(fn($competency) => (int) $competency['id'], $data['competencies'])
+        );
+        \core\di::get(\core\hook\manager::class)->dispatch($statushook);
+        foreach ($data['competencies'] as $index => $competency) {
+            $badges = $statushook->get_badges((int) $competency['id']);
+            $data['competencies'][$index]['statusbadges'] = $badges;
+            $data['competencies'][$index]['hasstatusbadges'] = !empty($badges);
         }
 
         /* The star is the learner's own shortlist, so it is gated twice: by the admin toggle
@@ -409,6 +540,8 @@ class view_plan_summary_page implements renderable, templatable {
         $favouriteids = $showfavourites ? $favourites['ids'] : [];
         foreach ($data['competencies'] as $index => $competency) {
             $data['competencies'][$index]['isfavourite'] = in_array((int) $competency['id'], $favouriteids, true);
+            // One name per star, the same in both states: the pressed state says whether it is on.
+            $data['competencies'][$index]['starlabel'] = get_string('fav_star', 'local_dimensions', $competency['shortname']);
         }
 
         /* Resolve the learner's stored chrome and apply it here rather than after paint:
@@ -424,9 +557,15 @@ class view_plan_summary_page implements renderable, templatable {
         $data['sort_is_favourites'] = ($sort === 'favourites');
         $data['filter_is_incomplete'] = ($view['filter'] === 'incomplete');
         $data['filter_is_all'] = ($view['filter'] === 'all');
-        $data['viewmode'] = $view['view'];
-        $data['view_is_list'] = ($view['view'] === 'list');
-        $data['view_is_grid'] = ($view['view'] === 'grid');
+        /* Journey reads the competencies' evidence, so a viewer without the detail is painted the list; the
+           stored choice itself is seeded below untouched, so a save on this page does not overwrite it. */
+        $layout = ($view['view'] === 'journey' && !$data['candetail']) ? 'list' : $view['view'];
+        $data['viewmode'] = $layout;
+        $data['view_is_list'] = ($layout === 'list');
+        $data['view_is_grid'] = ($layout === 'grid');
+        $data['view_is_journey'] = ($layout === 'journey');
+        $data['hasjourney'] = $data['candetail'];
+        $data['journey'] = ['planid' => (int) $this->plan->get('id')];
         $data['showstar'] = $showfavourites;
         /* The filter appears only once there is something to filter to - the rule the
            companion block applies to its own favourites pill. */
@@ -447,10 +586,22 @@ class view_plan_summary_page implements renderable, templatable {
         ]);
         $data['favonly'] = $showfavourites && $view['favonly'] && $data['hasfavourites'];
         $data['favouritesjson'] = json_encode((object) $favourites['map']);
-        $data['nonfavouritecount'] = count(array_filter($data['competencies'], fn($c) => empty($c['isfavourite'])));
+        // What releasing the star would bring under the scope painted, the rule accordion.js applies to every filter.
+        $data['nonfavouritecount'] = count(array_filter(
+            $data['competencies'],
+            fn($c) => empty($c['isfavourite']) && !($data['filter_is_incomplete'] && $c['isproficient'])
+        ));
+        // The ghost card's title, printed escaped once; accordion.js rewrites it with the same string as the filters change.
+        $data['nonfavouritelabel'] = get_string('fav_ghost', 'local_dimensions', $data['nonfavouritecount']);
 
         $data['competencycount'] = count($data['competencies']);
         $data['hascompetencies'] = !empty($data['competencies']);
+        $data['opencompetencyid'] = self::open_competency_id(
+            $this->requestedcompetencyid,
+            $data['competencies'],
+            $data['candetail']
+        );
+        $data['actions'] = self::plan_actions($this->plan);
 
         // Count incomplete (not proficient) competencies for filter UI.
         $data['incompletecount'] = count(array_filter($data['competencies'], function ($c) {

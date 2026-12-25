@@ -32,8 +32,8 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
-use local_dimensions\helper;
 use local_dimensions\local\enrol_methods;
+use local_dimensions\local\plaintext;
 use local_dimensions\task\process_enrol_method;
 
 /**
@@ -155,19 +155,18 @@ class list_enrol_courses extends external_api {
         }, $courses);
         $statuses = enrol_methods::status_map($pageids, $params['cohortid']);
         $pending = process_enrol_method::pending_map();
-        $rolenames = self::role_names($statuses);
-        $dateformat = get_string('strftimedaydatetime', 'langconfig');
+        $details = enrol_methods::status_details($statuses);
 
         $items = [];
         foreach ($courses as $course) {
             $courseid = (int) $course->id;
             // Plain spelling: the enrolment tab writes these through textContent and double stashes.
-            $plain = ['context' => \context_course::instance($courseid), 'escape' => false];
+            $coursecontext = \context_course::instance($courseid);
             $item = [
                 'courseid' => $courseid,
-                'shortname' => format_string($course->shortname, true, $plain),
-                'fullname' => format_string($course->fullname, true, $plain),
-                'categoryname' => format_string((string) $course->categoryname, true, ['context' => $context, 'escape' => false]),
+                'shortname' => plaintext::format($course->shortname, $coursecontext),
+                'fullname' => plaintext::format($course->fullname, $coursecontext),
+                'categoryname' => plaintext::format((string) $course->categoryname, $context),
                 'visible' => (bool) $course->visible,
                 'courseurl' => (new \moodle_url('/course/view.php', ['id' => $courseid]))->out(false),
             ];
@@ -180,36 +179,14 @@ class list_enrol_courses extends external_api {
                     $status = $state->configured ? 'configured' : 'notconfigured';
                 }
                 $item[$method . 'status'] = $status;
-                $item[$method . 'configuredsince'] = ($state->configured && $state->since)
-                    ? userdate($state->since, $dateformat)
-                    : '';
-                $item[$method . 'active'] = $state->configured && $state->active;
-                $item[$method . 'rolename'] = $state->configured ? ($rolenames[$state->roleid] ?? '') : '';
+                foreach (['configuredsince', 'active', 'rolename'] as $field) {
+                    $item[$method . $field] = $details[$courseid][$method][$field];
+                }
             }
+            $item['selfhaskey'] = $details[$courseid][process_enrol_method::METHOD_SELF]['haskey'];
             $items[] = $item;
         }
         return ['items' => $items, 'total' => $total];
-    }
-
-    /**
-     * Localised names of the roles referenced by the page's enrol instances, in the plain spelling.
-     *
-     * @param array $statuses Status map from enrol_methods::status_map().
-     * @return array Map of roleid => localised role name.
-     */
-    private static function role_names(array $statuses): array {
-        $roleids = [];
-        foreach ($statuses as $methods) {
-            foreach ($methods as $state) {
-                if ($state->roleid) {
-                    $roleids[$state->roleid] = true;
-                }
-            }
-        }
-        if (!$roleids) {
-            return [];
-        }
-        return helper::plain_role_names(array_keys($roleids));
     }
 
     /**
@@ -234,6 +211,7 @@ class list_enrol_courses extends external_api {
                 'selfconfiguredsince' => new external_value(PARAM_TEXT, 'Self enrolment configured-since date, or empty'),
                 'selfactive' => new external_value(PARAM_BOOL, 'Whether the self enrolment instance is enabled'),
                 'selfrolename' => new external_value(PARAM_TEXT, 'Role the self enrolment instance assigns, or empty'),
+                'selfhaskey' => new external_value(PARAM_BOOL, 'Whether the self enrolment asks for an enrolment key'),
             ])),
             'total' => new external_value(PARAM_INT, 'Total configurable courses after filters'),
         ]);

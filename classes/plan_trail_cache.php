@@ -76,7 +76,7 @@ class plan_trail_cache {
      * Get trail data for a plan, through the cache.
      *
      * A completed plan reads the competencies and ratings core froze when it was completed, not
-     * the template's or the learner's current ones - see fetch_trail_data().
+     * the template's or the learner's current ones - see fetch_trails().
      *
      * @param int $planid Plan ID.
      * @param int $userid User ID.
@@ -95,9 +95,51 @@ class plan_trail_cache {
         }
 
         self::debug('cache miss for plan ' . $planid . ' user ' . $userid);
-        $payload = self::fetch_trail_data($planid, $userid, $templateid, $iscomplete);
+        $payload = self::fetch_trails($userid, [
+            $planid => ['templateid' => $templateid, 'iscomplete' => $iscomplete],
+        ])[$planid];
         $cache->set($key, $payload);
         return $payload;
+    }
+
+    /**
+     * Get the trail data of several plans of one user, through the cache.
+     *
+     * The plans not cached are read together, in at most three statements whatever their number.
+     *
+     * @param int $userid User ID, the owner of every plan.
+     * @param array $plans Plan id => ['templateid' => int|null, 'iscomplete' => bool], the arguments of
+     *     {@see self::get_trail_data()} for that plan.
+     * @return array Plan id => the payload get_trail_data() returns, for every plan asked.
+     */
+    public static function get_many(int $userid, array $plans): array {
+        $keys = [];
+        foreach ($plans as $planid => $plan) {
+            $keys[$planid] = self::cache_key((int) $planid, $userid, !empty($plan['iscomplete']));
+        }
+        if (!$keys) {
+            return [];
+        }
+        $cache = self::get_cache();
+        $cached = $cache->get_many($keys);
+        $payloads = [];
+        foreach ($keys as $planid => $key) {
+            if (is_array($cached[$key] ?? null) && isset($cached[$key]['total'])) {
+                $payloads[$planid] = $cached[$key];
+            }
+        }
+        $missing = array_diff_key($plans, $payloads);
+        self::debug(count($payloads) . ' cache hits and ' . count($missing) . ' misses for plans of user ' . $userid);
+        if ($missing) {
+            $fetched = self::fetch_trails($userid, $missing);
+            $tostore = [];
+            foreach ($fetched as $planid => $payload) {
+                $tostore[$keys[$planid]] = $payload;
+            }
+            $cache->set_many($tostore);
+            $payloads += $fetched;
+        }
+        return $payloads;
     }
 
     /**
@@ -145,7 +187,7 @@ class plan_trail_cache {
     }
 
     /**
-     * Fetch trail data from the database using a lightweight query.
+     * Fetch the trails of several plans of one user, one statement per kind of plan.
      *
      * Returns scalar rows (id, shortname, proficiency) without
      * instantiating Persistent objects.
@@ -159,73 +201,91 @@ class plan_trail_cache {
      * live tables would show a completed plan gaining competencies added to its template later,
      * and losing removed ones, where core's plan page shows the plan as it was completed.
      *
-     * @param int $planid Plan ID.
-     * @param int $userid User ID.
-     * @param int|null $templateid Template ID (null for manual plans).
-     * @param bool $iscomplete Whether the plan's status is complete.
-     * @return array{total: int, competencies: array}
+     * @param int $userid User ID, the owner of every plan.
+     * @param array $plans Plan id => ['templateid' => int|null, 'iscomplete' => bool].
+     * @return array Plan id => array{total: int, competencies: array}, for every plan asked.
      */
-    private static function fetch_trail_data(int $planid, int $userid, ?int $templateid, bool $iscomplete = false): array {
+    private static function fetch_trails(int $userid, array $plans): array {
+        // The plans each source row belongs to: several plans of one user can share a template.
+        $complete = [];
+        $templates = [];
+        $manual = [];
+        foreach ($plans as $planid => $plan) {
+            if (!empty($plan['iscomplete'])) {
+                // The archive holds the competency list too, whatever the plan's template.
+                $complete[$planid][] = $planid;
+            } else if (!empty($plan['templateid'])) {
+                $templates[(int) $plan['templateid']][] = $planid;
+            } else {
+                $manual[$planid][] = $planid;
+            }
+        }
+
+        $trails = self::read_trails(
+            "SELECT ucp.id, ucp.planid AS sourceid, c.id AS competencyid, c.shortname,
+                    COALESCE(ucp.proficiency, 0) AS proficiency
+               FROM {competency_usercompplan} ucp
+               JOIN {competency} c ON c.id = ucp.competencyid
+              WHERE ucp.userid = :userid AND ucp.planid %s
+           ORDER BY ucp.sortorder ASC, ucp.id ASC",
+            $userid,
+            $complete
+        );
+        $trails += self::read_trails(
+            "SELECT tc.id, tc.templateid AS sourceid, c.id AS competencyid, c.shortname,
+                    COALESCE(uc.proficiency, 0) AS proficiency
+               FROM {competency_templatecomp} tc
+               JOIN {competency} c ON c.id = tc.competencyid
+          LEFT JOIN {competency_usercomp} uc ON uc.competencyid = c.id AND uc.userid = :userid
+              WHERE tc.templateid %s
+           ORDER BY tc.sortorder ASC, tc.id ASC",
+            $userid,
+            $templates
+        );
+        $trails += self::read_trails(
+            "SELECT pc.id, pc.planid AS sourceid, c.id AS competencyid, c.shortname,
+                    COALESCE(uc.proficiency, 0) AS proficiency
+               FROM {competency_plancomp} pc
+               JOIN {competency} c ON c.id = pc.competencyid
+          LEFT JOIN {competency_usercomp} uc ON uc.competencyid = c.id AND uc.userid = :userid
+              WHERE pc.planid %s
+           ORDER BY pc.sortorder ASC, pc.id ASC",
+            $userid,
+            $manual
+        );
+        return $trails;
+    }
+
+    /**
+     * Run one of the fetch_trails() statements and split its rows by plan.
+     *
+     * @param string $sql The statement, with :userid and a %s for the condition on the source ids.
+     * @param int $userid User ID.
+     * @param array $sources Source id (a plan's or a template's) => the plan ids that read it.
+     * @return array Plan id => array{total: int, competencies: array}.
+     */
+    private static function read_trails(string $sql, int $userid, array $sources): array {
         global $DB;
 
-        if ($iscomplete) {
-            // The archive holds the competency list too, whatever the plan's template.
-            $sql = "SELECT c.id, c.shortname,
-                           COALESCE(ucp.proficiency, 0) AS proficiency
-                      FROM {competency_usercompplan} ucp
-                      JOIN {competency} c ON c.id = ucp.competencyid
-                     WHERE ucp.planid = :planid AND ucp.userid = :userid
-                  ORDER BY ucp.sortorder ASC, ucp.id ASC";
-
-            $params = [
-                'userid' => $userid,
-                'planid' => $planid,
-            ];
-        } else if ($templateid) {
-            // Template-based plan: competencies come from template_competency link.
-            $sql = "SELECT c.id, c.shortname,
-                           COALESCE(uc.proficiency, 0) AS proficiency
-                      FROM {competency_templatecomp} tc
-                      JOIN {competency} c ON c.id = tc.competencyid
-                 LEFT JOIN {competency_usercomp} uc ON uc.competencyid = c.id AND uc.userid = :userid
-                     WHERE tc.templateid = :templateid
-                  ORDER BY tc.sortorder ASC, tc.id ASC";
-
-            $params = [
-                'userid' => $userid,
-                'templateid' => $templateid,
-            ];
-        } else {
-            // Manual plan: competencies come from plan_competency link.
-            $sql = "SELECT c.id, c.shortname,
-                           COALESCE(uc.proficiency, 0) AS proficiency
-                      FROM {competency_plancomp} pc
-                      JOIN {competency} c ON c.id = pc.competencyid
-                 LEFT JOIN {competency_usercomp} uc ON uc.competencyid = c.id AND uc.userid = :userid
-                     WHERE pc.planid = :planid
-                  ORDER BY pc.sortorder ASC, pc.id ASC";
-
-            $params = [
-                'userid' => $userid,
-                'planid' => $planid,
-            ];
+        if (!$sources) {
+            return [];
         }
-
-        $rows = $DB->get_records_sql($sql, $params);
-
-        $competencies = [];
-        foreach ($rows as $row) {
-            $competencies[] = [
-                'id' => (int)$row->id,
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($sources), SQL_PARAMS_NAMED, 'src');
+        $bysource = [];
+        foreach ($DB->get_records_sql(sprintf($sql, $insql), $params + ['userid' => $userid]) as $row) {
+            // Keyed by competency: core puts no unique index on a template's competencies.
+            $bysource[(int) $row->sourceid][(int) $row->competencyid] ??= [
+                'id' => (int) $row->competencyid,
                 'shortname' => $row->shortname,
-                'proficiency' => (int)$row->proficiency,
+                'proficiency' => (int) $row->proficiency,
             ];
         }
-
-        return [
-            'total' => count($competencies),
-            'competencies' => $competencies,
-        ];
+        $trails = [];
+        foreach ($sources as $sourceid => $planids) {
+            $competencies = array_values($bysource[$sourceid] ?? []);
+            $trails += array_fill_keys($planids, ['total' => count($competencies), 'competencies' => $competencies]);
+        }
+        return $trails;
     }
 
     /**

@@ -37,6 +37,7 @@ use core_competency\plan;
 use core_competency\user_competency;
 use core_competency\user_competency_plan;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\plan_access;
 
 /**
@@ -168,13 +169,13 @@ class get_competency_rule_data extends external_api {
         $hasgrade = !empty($grade) && !empty($gradename);
 
         // Plain spellings: accordion.js escapes each value once as it builds the HTML.
-        $formatoptions = ['context' => $childcomp->get_context(), 'escape' => false];
+        $childcontext = $childcomp->get_context();
 
         return [
             'id' => $childcomp->get('id'),
-            'shortname' => format_string($childcomp->get('shortname'), true, $formatoptions),
+            'shortname' => plaintext::format($childcomp->get('shortname'), $childcontext),
             'hasgrade' => $hasgrade,
-            'gradename' => format_string($gradename, true, $formatoptions),
+            'gradename' => plaintext::format($gradename, $childcontext),
             'isproficient' => $isproficient,
         ];
     }
@@ -222,15 +223,20 @@ class get_competency_rule_data extends external_api {
     /**
      * Decode the stored rule configuration.
      *
+     * Only a JSON object or array is a configuration: malformed JSON and a JSON scalar ('5', 'true',
+     * '"x"') read as none, which the points builder already handles, instead of a TypeError on the
+     * return type.
+     *
      * @param string|null $ruleconfig Raw JSON config
-     * @return array|null
+     * @return array|null The decoded configuration, or null when there is none.
      */
     private static function decode_rule_config(?string $ruleconfig): ?array {
         if (empty($ruleconfig)) {
             return null;
         }
 
-        return json_decode($ruleconfig, true);
+        $config = json_decode($ruleconfig, true);
+        return is_array($config) ? $config : null;
     }
 
     /**
@@ -300,7 +306,7 @@ class get_competency_rule_data extends external_api {
         $childcompetencies = api::list_competencies([
             'parentid' => $competency->get('id'),
             'competencyframeworkid' => $competency->get('competencyframeworkid'),
-        ]);
+        ], 'sortorder');
 
         foreach ($childcompetencies as $childcomp) {
             $childdata = self::get_child_data($childcomp->get('id'), $userid, $planid, $iscomplete, $scale);
