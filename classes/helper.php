@@ -2968,7 +2968,8 @@ class helper {
             );
         }
 
-        // Batch: linked-activity counts, scoped to the modules in courses the viewer may manage.
+        // Batch: linked-activity counts, scoped to the modules in courses the viewer may manage, without those nobody can
+        // open. The list behind the number leaves out those its course hides from the viewer too, which only modinfo knows.
         $actcounts = [];
         $scope = self::manageable_course_constraint('cm.course', 'mgm');
         if ($scope !== null) {
@@ -2977,7 +2978,8 @@ class helper {
                 "SELECT mc.competencyid, COUNT(1)
                    FROM {competency_modulecomp} mc
                    JOIN {course_modules} cm ON cm.id = mc.cmid
-                  WHERE mc.competencyid $msql $scope[0]
+                   JOIN {modules} m ON m.id = cm.module
+                  WHERE mc.competencyid $msql AND cm.deletioninprogress = 0 AND m.visible = 1 $scope[0]
                GROUP BY mc.competencyid",
                 $mparams + $scope[1]
             );

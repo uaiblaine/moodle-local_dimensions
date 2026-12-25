@@ -33,6 +33,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\local\plaintext;
 use moodle_url;
 
@@ -59,8 +60,9 @@ class competency_usage extends external_api {
     /**
      * Collect the courses, activities and learning plan templates using the competency.
      *
-     * Courses and activities are filtered by the core API to what the caller may see;
-     * the template list mirrors what the hub Plans tab shows.
+     * Courses and activities follow the rule of the numbers that open these lists ({@see helper::structure_nodes()}):
+     * the courses whose competencies the caller manages and may still enter as staff, and the linked activities that
+     * those courses show them. The template list mirrors what the hub Plans tab shows.
      *
      * @param int $competencyid Competency id.
      * @return array Keys: courses, activities, templates (lists of display rows).
@@ -83,38 +85,7 @@ class competency_usage extends external_api {
             throw new \required_capability_exception($context, 'moodle/competency:competencyview', 'nopermissions', '');
         }
 
-        // Courses (core filters each by the caller's per-course capabilities). Names go out in the plain
-        // spelling ({@see plaintext}): the usage modal prints them through double stashes.
-        $courses = [];
-        $activities = [];
-        foreach (api::list_courses_using_competency($competencyid) as $course) {
-            $coursecontext = \core\context\course::instance($course->id);
-            $coursename = plaintext::format($course->fullname, $coursecontext);
-            $courseshortname = plaintext::format($course->shortname, $coursecontext);
-            $courses[] = [
-                'id' => (int) $course->id,
-                'name' => $coursename,
-                'shortname' => $courseshortname,
-                'url' => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
-            ];
-
-            // Activities linked within this course, labelled with their course.
-            $modinfo = get_fast_modinfo($course->id);
-            foreach (api::list_course_modules_using_competency($competencyid, $course->id) as $cmid) {
-                $cm = $modinfo->cms[$cmid] ?? null;
-                if (!$cm) {
-                    continue;
-                }
-                $cmurl = $cm->url;
-                $activities[] = [
-                    'cmid' => (int) $cmid,
-                    'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
-                    'coursename' => $coursename,
-                    'courseshortname' => $courseshortname,
-                    'url' => $cmurl ? $cmurl->out(false) : '',
-                ];
-            }
-        }
+        [$courses, $activities] = self::managed_uses($competencyid);
 
         // Learning plan templates bundling the competency. Not api::list_templates_using_competency(),
         // which requires template read access in the system context and throws otherwise, so a
@@ -138,6 +109,85 @@ class competency_usage extends external_api {
         }
 
         return ['courses' => $courses, 'activities' => $activities, 'templates' => $templates];
+    }
+
+    /**
+     * The courses using the competency that the current user manages, and the activities that those show them.
+     *
+     * Not core's list_courses_using_competency(): it answers for every holder of coursecompetencyview, which is every
+     * user. No course context is validated: that would enrol the caller, or admit them as a guest.
+     *
+     * @param int $competencyid Competency id.
+     * @return array [courses, activities], lists of display rows.
+     */
+    private static function managed_uses(int $competencyid): array {
+        global $DB;
+
+        $scope = helper::manageable_course_constraint('cc.courseid', 'mgc');
+        if ($scope === null) {
+            return [[], []];
+        }
+        $contextfields = \context_helper::get_preload_record_columns_sql('ctx');
+        $records = $DB->get_records_sql(
+            "SELECT c.*, $contextfields
+               FROM {competency_coursecomp} cc
+               JOIN {course} c ON c.id = cc.courseid
+               JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :ctxlevel
+              WHERE cc.competencyid = :competencyid $scope[0]
+           ORDER BY c.fullname, c.id",
+            ['competencyid' => $competencyid, 'ctxlevel' => CONTEXT_COURSE] + $scope[1]
+        );
+        // Read for the courses below only: core asks for the course's link before it adds an activity's.
+        $cmids = [];
+        $links = $DB->get_records_sql_menu(
+            "SELECT mc.cmid, cm.course
+               FROM {competency_modulecomp} mc
+               JOIN {course_modules} cm ON cm.id = mc.cmid
+              WHERE mc.competencyid = :competencyid
+           ORDER BY mc.cmid",
+            ['competencyid' => $competencyid]
+        );
+        foreach ($links as $cmid => $courseid) {
+            $cmids[(int) $courseid][] = (int) $cmid;
+        }
+
+        // Names go out in the plain spelling ({@see plaintext}): the usage modal prints them through double stashes.
+        $courses = [];
+        $activities = [];
+        foreach ($records as $course) {
+            \context_helper::preload_from_record($course);
+            $coursecontext = \core\context\course::instance($course->id);
+            $coursename = plaintext::format($course->fullname, $coursecontext);
+            $courseshortname = plaintext::format($course->shortname, $coursecontext);
+            $courses[] = [
+                'id' => (int) $course->id,
+                'name' => $coursename,
+                'shortname' => $courseshortname,
+                'url' => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
+            ];
+            if (!isset($cmids[(int) $course->id])) {
+                continue;
+            }
+
+            // Activities linked within this course, labelled with their course. Modinfo, rebuilt, has none of a type that is
+            // turned off, and shows nobody one that is being deleted.
+            $modinfo = get_fast_modinfo($course);
+            foreach ($cmids[(int) $course->id] as $cmid) {
+                $cm = $modinfo->cms[$cmid] ?? null;
+                if (!$cm || !$cm->uservisible) {
+                    continue;
+                }
+                $cmurl = $cm->url;
+                $activities[] = [
+                    'cmid' => $cmid,
+                    'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
+                    'coursename' => $coursename,
+                    'courseshortname' => $courseshortname,
+                    'url' => $cmurl ? $cmurl->out(false) : '',
+                ];
+            }
+        }
+        return [$courses, $activities];
     }
 
     /**
