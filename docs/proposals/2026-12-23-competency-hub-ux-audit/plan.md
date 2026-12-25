@@ -68,14 +68,18 @@ could put the rule back.
 - For S6: the checker, whole, which fills the panel with F8 as before; picking an area, whose tool joins the toolbar's second group;
   the room under the panes for the dock, of which only the map's foot was moved out of the way. The pick box covers the top of a
   card's band.
+- For S6, S8 and S9, which add tools: the toolbar's buttons are already 30 px wide on a phone's map of 292 px, and 28 is their
+  least, so another group needs another way there.
 - For S8: "Relate", the toolbar's last group; what a target of a move looks like; and the move's own controls ("Make it a
   top-level competency", "Cancel move"), which are still in the panel and had no stage: S8 needs a capsule on the map for its own
   mode, and decides there whether these join it.
 - For S9: from far away a lens is told by its ground alone, since the words cannot be read at 20 %. The far view has to carry it by
   shape as well. The arrangement's menu takes the toolbar's third group, with "Expand all" and "Collapse all" in it.
 - For whoever takes it: a selected card's toolbar keeps its size as the map shrinks, and at 50 % and under it can cover a
-  neighbour that has the focus. In a page written right to left, a name of the tree that is cut loses its beginning, and
-  "9 of 6 points" is reordered there; the cards were mended. The move's message can cover a card with the map alone.
+  neighbour that has the focus. The list of what stands on the map (`OVERLAYS`) cannot settle it: the toolbar hangs from its card,
+  so moving the map moves both; it has to give way to the neighbour. A line between two related cards of one column passes behind
+  both, so only its middle and its two ends are seen: S8 draws the arc of `canvas-links.md`. The move's message can cover a card
+  with the map alone.
 - Told to the owner with the pull request: no band without a chosen colour, in the tree too; a leaf's number of courses gone from
   its card; the lists behind "List", without "Set the rule…"; the legend over the toolbar in the usual view at 1440 px, where the two
   do not fit side by side; one Tab stop for the toolbar, where the Design System's file gives each button its own.
