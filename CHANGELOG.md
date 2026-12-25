@@ -65,6 +65,12 @@ No database changes.
 - **A completion rule is not reset without a word.** Moodle removes the rule of a competency when a child is added under
   it or moves in or out. Adding and dragging ask first when a parent has a rule at that moment, and the competency form
   says which rules the chosen parent resets.
+- **A competency form left open while another manager moved the competency** put it back under its old parent, which also
+  erased both parents' completion rules. The parent now changes only when you change it, and a change over such a move, or
+  one that would erase a rule set meanwhile, is asked about once.
+- A parent deleted before the form was saved put the competency, a new one included, at the top level without a word. The
+  save is refused on that field, and adding under a competency that is gone says so in place of opening the form.
+- Changing the scale in a competency's form, after a structure's had been opened, emptied its configuration.
 - The number of learning plans on a competency counts the templates its list shows, those the reader may read; a plan
   unlinked from its template is listed among the participants only for somebody who may read its owner's plans.
 - Plans of one template are created by one run at a time, a single plan added by hand included, so a person in two
@@ -135,6 +141,8 @@ No database changes.
 - The children of an "all children" rule come in the structure's order.
 - *Retry* on a course card works after its texts could not be fetched; it failed until the page was loaded again.
 - A locked course card no longer has its progress worked out.
+- Under a light colour scheme of the `local_accessibility` plugin (optional), *Return to plan* and the links drawn as solid
+  buttons on the course cards were dark blue on the brand's colour. They keep the ink of their fill.
 
 ### Fixed: names and sentences
 
