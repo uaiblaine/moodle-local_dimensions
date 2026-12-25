@@ -38,6 +38,12 @@ describe('menuKey', () => {
         expect(firstActive([])).toBe(-1);
     });
 
+    it('opens on the choice in force, unless it cannot run', () => {
+        const choices = items.map((item, index) => ({...item, checked: index > 1}));
+        expect(firstActive(choices)).toBe(2);
+        expect(firstActive([{label: 'A', disabled: false}, {label: 'B', disabled: true, checked: true}])).toBe(0);
+    });
+
     it('moves with Up and Down, wrapping, and reaches a disabled item', () => {
         expect(menuKey(items, 0, {key: 'ArrowDown'}).active).toBe(1);
         expect(menuKey(items, 4, {key: 'ArrowDown'}).active).toBe(0);

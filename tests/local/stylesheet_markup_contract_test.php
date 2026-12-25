@@ -677,7 +677,8 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
     }
 
     /**
-     * What the hub draws on one line gives way on a phone: the bars' switches, and the labels that hold a name.
+     * What the hub draws on one line gives way on a phone: the bars' switches, what stands at the map's foot, and the labels
+     * that hold a name.
      *
      * Changes that must make it fail: any of these declarations taken away.
      *
@@ -686,9 +687,11 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
     public function test_the_hubs_single_line_controls_give_way(): void {
         $css = $this->base_declarations();
         $this->assertSame('wrap', $css['.local-dimensions-central-viewswitch']['flex-wrap'] ?? null);
-        $this->assertSame('wrap', $css['.local-dimensions-hubv2-lensswitch']['flex-wrap'] ?? null);
-        $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-lensswitch']['flex'] ?? null);
-        $this->assertSame('wrap', $css['.local-dimensions-hubv2-lensswitch .local-dimensions-hubv2-seg']['flex-wrap'] ?? null);
+        // The map's foot: the legend goes over the toolbar where both do not fit a line, and its entries wrap in it.
+        $this->assertSame('wrap-reverse', $css['.local-dimensions-hubv2-mapfoot']['flex-wrap'] ?? null);
+        $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend']['flex-wrap'] ?? null);
+        $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-legend']['flex'] ?? null);
+        $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend-entries']['flex-wrap'] ?? null);
 
         $chip = $css['.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent'] ?? [];
         $this->assertSame('normal', $chip['white-space'] ?? null);

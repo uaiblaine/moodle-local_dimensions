@@ -25,7 +25,8 @@
  */
 
 import {
-    ACTIONS, actionState, actionsFor, ariaShortcut, menuActionsFor, shortcutAction, shortcutCaps, waitsForMoves,
+    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, lensAction, menuActionsFor, shortcutAction, shortcutCaps,
+    waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -83,7 +84,8 @@ describe('a reader', () => {
         expect(actionState('addtop', context({node: null}))).toBe('enabled');
         expect(offered(['workspace'], reader)).toEqual([
             'viewoutline', 'viewmap', 'expandall', 'collapseall', 'summary',
-            'lensusage', 'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding',
+            // Usage waits for what the answer tells a reader.
+            'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding',
         ]);
     });
 
@@ -370,6 +372,13 @@ describe('the lenses and the checker in the registry', () => {
         expect(lensids(context({lens: 'rules'}))).toEqual(['lensnone', 'lensusage', 'lensrelations']);
         expect(lensids(context({usagelevel: 'none'}))).toEqual(['lensrules', 'lensrelations']);
         expect(lensids(context({usagelevel: 'presence'}))).toContain('lensusage');
+        // The menu's rule: before the answer a reader is not offered what the answer may take away.
+        expect(lensids(context({frameworkcanmanage: false}))).toEqual(['lensrules', 'lensrelations']);
+        expect(lensids(context({frameworkcanmanage: false, usagelevel: 'exact'}))).toContain('lensusage');
+    });
+
+    it('have an action for each lens', () => {
+        (['none', 'usage', 'rules', 'relations'] as const).forEach((lens) => expect(LENS_ACTIONS[lensAction(lens)]).toBe(lens));
     });
 
     it('offer "Check structure" always, and the walk unless the checker found nothing', () => {

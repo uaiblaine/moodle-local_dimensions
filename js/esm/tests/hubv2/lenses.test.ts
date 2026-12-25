@@ -27,7 +27,7 @@ import type {Measure} from '../../src/hubv2/insights';
 import {nodeName} from '../../src/hubv2/keynav';
 import {
     childLine, countsChild, drawnSet, itemMark, lensMarks, marksRule, markWords, pairsOnMap, relationsLegend, rowMark,
-    ruleFacts, ruleLine, rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
+    ruleLine, rulesInOrder, rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
 } from '../../src/hubv2/lenses';
 import type {MarkContext} from '../../src/hubv2/lenses';
 import type {Labels} from '../../src/hubv2/strings';
@@ -60,17 +60,17 @@ const LABELS: Labels = {
     'hubv2_lens_rule_required': 'required',
     'hubv2_lens_rule_cannotfire': 'Can never fire',
     'hubv2_lens_rule_childsaid': '{$a->points} in the rule of {$a->name}',
-    'hubv2_lens_rule_asks_all': 'Every child competency',
+    'hubv2_lens_rule_all': 'All children',
+    'hubv2_lens_rule_counted': 'Counts for the rule',
+    'hubv2_lens_rule_countedsaid': 'counts for the rule of {$a}',
+    'hubv2_lens_rule_gives': 'gives {$a}',
+    'hubv2_lens_offmap': '{$a->away} of {$a->total} off the map',
     'hubv2_lens_elsewhere_said': '{$a} related not on the map',
     'hubv2_lens_elsewhere_said_one': '1 related not on the map',
     'hubv2_outline_related': '{$a} related',
     'hubv2_outline_related_one': '1 related',
     'hubv2_lens_usage_none': 'NOT SHOWN',
     'hubv2_lens_usage_presence': 'PRESENCE ONLY',
-    'tool_lp:competencyoutcome_none': 'None',
-    'tool_lp:competencyoutcome_evidence': 'Attach an evidence',
-    'tool_lp:competencyoutcome_complete': 'Mark as complete',
-    'tool_lp:competencyoutcome_recommend': 'Recommend the competency',
 };
 
 /**
@@ -103,8 +103,8 @@ const answer = (extra: Partial<Insights> = {}): Insights => ({
         {competencyid: 21, courses: 5, modules: 0, templates: 0, plans: 0},
         {competencyid: 22, courses: 6, modules: 0, templates: 0, plans: 0},
     ],
-    rules: [pointsRule(), {competencyid: 2, type: 'all', label: 'All children', outcome: 'evidence', required: 0, available: 0,
-        requiredchildren: 0, children: [], canfire: true}],
+    rules: [pointsRule(), {competencyid: 2, type: 'all', label: 'All children are complete', outcome: 'evidence',
+        required: 0, available: 0, requiredchildren: 0, children: [], canfire: true}],
     relations: [{competencyid: 11, count: 2}, {competencyid: 21, count: 1}, {competencyid: 23, count: 1}],
     pairs: [{a: 11, b: 21}, {a: 11, b: 23}],
     checks: [{code: 'unused', competencyid: 2, params: []}, {code: 'unused', competencyid: 23, params: []}],
@@ -152,6 +152,8 @@ const context = (given: Insights = answer(), measure: Measure = 'courses'): Mark
         labels: LABELS, index, measure,
         elsewhere: pairsOnMap(given.pairs, drawnSet(tree())).elsewhere,
         nameOf: (id) => `C${id}`,
+        // Two digits: the first is the parent.
+        parentOf: (id) => (id > 9 ? Math.floor(id / 10) : null),
     };
 };
 
@@ -213,7 +215,7 @@ describe('the usage buckets', () => {
 describe('the rules model', () => {
     it('says a points rule as the points asked of those available, any other by its label', () => {
         expect(ruleLine(LABELS, pointsRule({required: 6, available: 8}))).toBe('6 of 8 points');
-        expect(ruleLine(LABELS, answer().rules[1])).toBe('All children');
+        expect(ruleLine(LABELS, answer().rules[1])).toBe('All children are complete');
     });
 
     it('says what a child gives, singular for one point, with "required" when it is', () => {
@@ -221,12 +223,11 @@ describe('the rules model', () => {
         expect(childLine(LABELS, {points: 1, required: true})).toBe('1 point · required');
     });
 
-    it('lists the required children, the outcome in core\'s words, and whether it can fire', () => {
-        const facts = ruleFacts(LABELS, pointsRule({canfire: false, required: 9}));
-        expect(facts).toEqual({id: 1, type: 'Points', asks: '9 points', available: '6 points', required: [12],
-            outcome: 'Mark as complete', canfire: false});
-        expect(ruleFacts(LABELS, answer().rules[1])).toMatchObject({asks: 'Every child competency', available: '',
-            required: [], outcome: 'Attach an evidence'});
+    it('lists the rules that can never fire first, each part as it came', () => {
+        const rules = [pointsRule({competencyid: 1}), pointsRule({competencyid: 2, canfire: false}),
+            pointsRule({competencyid: 3}), pointsRule({competencyid: 4, canfire: false})];
+        expect(rulesInOrder(rules).map((rule) => rule.competencyid)).toEqual([2, 4, 1, 3]);
+        expect(rules.map((rule) => rule.competencyid)).toEqual([1, 2, 3, 4]);
     });
 
     it('draws in the rule\'s style only the children a points rule counts, every child of any other rule', () => {
@@ -274,7 +275,7 @@ describe('each lens\'s mark', () => {
 
     it('under usage: the count in words and as the row\'s counter, unused as a dashed mark', () => {
         expect(itemMark('usage', 22, context())).toEqual({className: 'local-dimensions-hubv2-lens-high', line: '6 courses',
-            said: '6 courses', meta: {text: '6', icon: '', dashed: false}, icon: '', elsewhere: 0});
+            full: '6 courses', said: '6 courses', meta: {text: '6', icon: '', dashed: false}, icon: ''});
         expect(itemMark('usage', 11, context())?.said).toBe('1 course');
         expect(itemMark('usage', 1, context())).toMatchObject({className: 'local-dimensions-hubv2-lens-unused',
             line: 'Not used', said: 'not used', meta: {dashed: true}});
@@ -297,17 +298,69 @@ describe('each lens\'s mark', () => {
             line: '6 of 6 points', said: '6 of 6 points', icon: 'fa-diagram-project'});
         expect(itemMark('rules', 12, context())).toMatchObject({className: 'local-dimensions-hubv2-lens-counted',
             line: '2 points · required', said: '2 points · required in the rule of C1'});
-        expect(itemMark('rules', 21, context())?.className).toBe('local-dimensions-hubv2-lens-quiet');
         const broken = answer({rules: [pointsRule({canfire: false, required: 9})]});
         expect(itemMark('rules', 1, context(broken))).toMatchObject({className: 'local-dimensions-hubv2-lens-cannotfire',
-            line: '9 of 6 points · Can never fire', said: '9 of 6 points, Can never fire', icon: 'fa-triangle-exclamation'});
+            line: 'Can never fire · 9 of 6 points', said: '9 of 6 points, Can never fire', icon: 'fa-triangle-exclamation'});
         // An "all" rule's label is already in the name ("rule: All children"): the lens adds no words.
         expect(itemMark('rules', 2, context())?.said).toBe('');
     });
 
+    it('under rules, a rule of all children: short on its card, and each child counted, though the answer lists none', () => {
+        expect(itemMark('rules', 2, context())).toMatchObject({className: 'local-dimensions-hubv2-lens-ruled',
+            line: 'All children', full: 'All children are complete', meta: {text: ''}});
+        // The look and the line to it agree (countsChild); the row's own meta has nothing to add.
+        expect(itemMark('rules', 21, context())).toEqual({className: 'local-dimensions-hubv2-lens-counted',
+            line: 'Counts for the rule', full: 'Counts for the rule', said: 'counts for the rule of C2', meta: null, icon: ''});
+        // One whose parent has no rule is quiet.
+        expect(itemMark('rules', 31, context()))
+            .toMatchObject({className: 'local-dimensions-hubv2-lens-quiet', line: '', said: ''});
+    });
+
+    it('under rules, any other rule by its own label, never as "All children"', () => {
+        const given = context(answer({rules: [{...answer().rules[1], type: 'mastery', label: 'Mastery path'}]}));
+        expect(itemMark('rules', 2, given)).toMatchObject({line: 'Mastery path', full: 'Mastery path'});
+        expect(itemMark('rules', 21, given)?.className).toBe('local-dimensions-hubv2-lens-counted');
+    });
+
+    it('under rules, a child a points rule lists without points: its words on a quiet card', () => {
+        const given = context(answer({rules: [pointsRule({children: [{id: 11, points: 0, required: false}]})]}));
+        expect(itemMark('rules', 11, given)).toMatchObject({className: 'local-dimensions-hubv2-lens-quiet', line: '0 points'});
+        expect(itemMark('rules', 12, given)?.line).toBe('');
+    });
+
+    it('under rules, the middle level: the warning, its own rule, then what it gives, short, and the rest in the name', () => {
+        const own = pointsRule({competencyid: 12, required: 6, available: 8, children: []});
+        const given = context(answer({rules: [pointsRule(), own]}));
+        expect(itemMark('rules', 12, given)).toMatchObject({className: 'local-dimensions-hubv2-lens-ruled',
+            line: '6 of 8 points · gives 2', full: '6 of 8 points · 2 points · required',
+            said: '6 of 8 points, 2 points · required in the rule of C1', icon: 'fa-diagram-project'});
+        const never = context(answer({rules: [pointsRule(), {...own, canfire: false}]}));
+        expect(itemMark('rules', 12, never)).toMatchObject({className: 'local-dimensions-hubv2-lens-cannotfire',
+            line: 'Can never fire · 6 of 8 points · gives 2', icon: 'fa-triangle-exclamation'});
+        // Under a rule of all children the line and the edge say that it counts, and the name does.
+        const under = context(answer({rules: [answer().rules[1], {...own, competencyid: 21}]}));
+        expect(itemMark('rules', 21, under)).toMatchObject({line: '6 of 8 points', full: '6 of 8 points · Counts for the rule',
+            said: '6 of 8 points, counts for the rule of C2'});
+        // Required with no points: there is no number to give.
+        const bare = context(answer({rules: [pointsRule({children: [{id: 12, points: 0, required: true}]}), own]}));
+        expect(itemMark('rules', 12, bare)?.line).toBe('6 of 8 points · required');
+    });
+
+    it('under rules, the middle level in Portuguese is short enough to be read on a card', () => {
+        const pt: Labels = {...LABELS, 'hubv2_lens_rule_points': '{$a->required} de {$a->available} pontos',
+            'hubv2_lens_rule_gives': 'vale {$a}'};
+        const own = pointsRule({competencyid: 12, required: 6, available: 8, children: []});
+        expect(itemMark('rules', 12, {...context(answer({rules: [pointsRule(), own]})), labels: pt})?.line)
+            .toBe('6 de 8 pontos · vale 2');
+    });
+
     it('under relations: the count, the ones off the map, and quiet without any', () => {
         expect(itemMark('relations', 11, context())).toMatchObject({className: 'local-dimensions-hubv2-lens-related',
-            line: '2 related', said: '2 related, 2 related not on the map', elsewhere: 2});
+            line: '2 of 2 off the map', full: '2 related, 2 related not on the map', said: '2 related, 2 related not on the map',
+            meta: {text: '2', icon: 'fa-share-nodes', dashed: false}});
+        // With both ends drawn, the count alone.
+        expect(itemMark('relations', 11, {...context(), elsewhere: new Map()}))
+            .toMatchObject({line: '2 related', said: '2 related'});
         expect(itemMark('relations', 12, context())?.className).toBe('local-dimensions-hubv2-lens-quiet');
     });
 });
@@ -350,6 +403,7 @@ describe('the words of a lens in a name', () => {
 
     it('tell a competency\'s own rule from what it gives in another\'s', () => {
         expect(marksRule(itemMark('rules', 1, context()))).toBe(true);
+        expect(marksRule(itemMark('rules', 11, context()))).toBe(false);
         expect(marksRule(itemMark('rules', 21, context()))).toBe(false);
         expect(marksRule(itemMark('usage', 1, context()))).toBe(false);
         expect(marksRule(null)).toBe(false);
@@ -358,7 +412,7 @@ describe('the words of a lens in a name', () => {
     it('end a row\'s description: the lens\'s words, then the findings', () => {
         expect(markWords(itemMark('usage', 1, context()), 0, findingwords)).toEqual(['not used']);
         expect(markWords(itemMark('relations', 21, context()), 3, findingwords)).toEqual(['1 related', '3 findings']);
-        expect(markWords(itemMark('rules', 21, context()), 0, findingwords)).toEqual([]);
+        expect(markWords(itemMark('rules', 31, context()), 0, findingwords)).toEqual([]);
         expect(markWords(null, 1, findingwords)).toEqual(['1 finding']);
     });
 });

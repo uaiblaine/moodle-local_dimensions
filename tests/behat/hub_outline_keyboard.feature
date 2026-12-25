@@ -74,9 +74,15 @@ Feature: Walk the Competency hub's outline and map with the keyboard
     When I press the tab key
     # With nothing selected, Tab enters at the framework node.
     Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"
-    # One Tab stop: the next Tab leaves the nodes for the map's controls, and Shift+Tab comes back.
+    # One Tab stop: the next Tab leaves the nodes for the map's toolbar, one stop too, whose buttons the arrows walk.
     And I press the tab key
+    And the focused element is "Zoom out" "button"
+    And I press the right key
+    And I press the right key
     And the focused element is "Zoom in" "button"
+    # With the map alone the toolbar ends with the whole tree's two buttons.
+    And I press the end key
+    And the focused element is "Collapse all" "button"
     And I press the shift tab key
     And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"
     # Right on the framework (always open) goes to its first child.

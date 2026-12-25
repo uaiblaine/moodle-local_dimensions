@@ -277,6 +277,10 @@ export type NameInfo = {
     children: number | null,
     rule: string,
     relatedto: string | null,
+    // Its ID number, which its card may cut or give up to a lens's words; absent for none.
+    idnumber?: string,
+    // How many competencies it is related to, in words ("2 related"), once that was read; '' or absent for none.
+    related?: string,
     // What the lens shown says of it, in words (lenses.ItemMark said); '' or absent for none.
     lens?: string,
     // Its findings while the checker is open, in words ("2 findings"); '' or absent for none.
@@ -289,7 +293,7 @@ export type NameInfo = {
  * A competency node's accessible name on the map: what the Tree View pattern's states would say, in
  * words, because a node of React Flow's application is a group, which carries none of them.
  *
- * "Domain 1, level 2, 1 of 8, collapsed, rule: All", "Leaf, level 3, 3 of 3, related to Domain 2"; then
+ * "Domain 1, level 2, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 3, 3 of 3, related to Domain 2"; then
  * "selected" when it is picked for the bulk dock (the panel's competency is aria-current, never this word), what
  * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings").
  *
@@ -303,6 +307,9 @@ export const nodeName = (labels: Labels, info: NameInfo): string => {
         fill(labels.hubv2_a11y_level, String(info.level)),
         fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
     ];
+    if (info.idnumber) {
+        parts.push(`${labels['core:idnumber']} ${info.idnumber}`);
+    }
     if (info.expandable) {
         parts.push(labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed']);
         if (info.children !== null) {
@@ -312,6 +319,7 @@ export const nodeName = (labels: Labels, info: NameInfo): string => {
     if (info.rule) {
         parts.push(fill(labels.hubv2_a11y_rule, info.rule));
     }
+    parts.push(info.related ?? '');
     if (info.relatedto) {
         parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
     }
@@ -337,7 +345,7 @@ const overlaps = (a: Rect, b: Rect): boolean =>
 
 /**
  * Where to centre the view so that a focused node is wholly visible and under none of the map's
- * own overlays (the overview map, the controls: WCAG 2.4.11), or null when it already is.
+ * own overlays (useframing.ts OVERLAYS: WCAG 2.4.11), or null when it already is.
  *
  * The node is placed at the view's centre when that spot is clear. On a short or narrow canvas the
  * centre can fall under an overlay (they sit in the bottom corners), so the node is then tried at

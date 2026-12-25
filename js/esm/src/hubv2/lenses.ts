@@ -19,14 +19,14 @@
  *
  * On the map a card takes a mark that differs in shape or pattern, never in hue alone (a dashed edge, an icon,
  * a line of words under the name); in the outline a row takes a quiet counter or a small mark at its end; and
- * the panel lists the legend with its counts and the competencies in words. Every mark's words are in the
+ * the legend has the counts and the panel lists the competencies. Every mark's words are in the
  * card's and the row's accessible name too (I26: a lens never speaks by colour alone).
  *
  * Usage: a competency's own use by the measure chosen, never its children's sum, in four buckets (0; 1 to 2;
  * 3 to 5; 6 or more) under exact counts, or used and unused under presence counts. Rules: each rule on its
  * parent, the points it asks against those its children give, the children it counts with their points and
  * "required", and whether it can ever fire. Relations: every related pair of the framework; a pair whose two
- * ends are drawn is a dotted edge, one with a single end drawn a count on that end.
+ * ends are drawn is a dotted edge, one with a single end drawn is counted on that end's card.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -78,7 +78,7 @@ export const COUNT_KEYS: Record<Measure, string> = {
     plans: 'hubv2_lens_count_plans',
 };
 
-/** Each measure's label in the measure switch. */
+/** Each measure's label in the menu. */
 export const MEASURE_LABELS: Record<Measure, string> = {
     courses: 'hubv2_lens_measure_courses',
     modules: 'hubv2_lens_measure_modules',
@@ -86,7 +86,7 @@ export const MEASURE_LABELS: Record<Measure, string> = {
     plans: 'hubv2_lens_measure_plans',
 };
 
-/** Each lens's label in the switch. */
+/** Each lens's label in the menu. */
 export const LENS_LABELS: Record<Lens, string> = {
     none: 'hubv2_lens_none',
     usage: 'hubv2_lens_usage',
@@ -213,13 +213,13 @@ export const childLine = (labels: Labels, entry: {points: number, required: bool
 };
 
 /**
- * The children a rule names as required, in the rule's order.
+ * The rules in the order a list tells them: those that can never fire first, each part as it came.
  *
- * @param {object} rule The rule.
- * @returns {Array} Their ids.
+ * @param {Array} rules The rules.
+ * @returns {Array} The rules.
  */
-export const requiredChildren = (rule: InsightRule): number[] =>
-    rule.children.filter((child) => child.required).map((child) => child.id);
+export const rulesInOrder = (rules: InsightRule[]): InsightRule[] =>
+    [...rules.filter((rule) => !rule.canfire), ...rules.filter((rule) => rule.canfire)];
 
 /**
  * Whether a parent's rule counts a child, so their edge is drawn in the rule's style: a points rule counts the
@@ -312,16 +312,16 @@ export const drawnSet = (tree: Tree): Set<number> =>
 export type ItemMark = {
     // The card's class, written whole; '' for none.
     className: string,
-    // The card's line under the name, in place of its taxonomy; '' keeps the taxonomy.
+    // The card's line under the name, in place of its ID number and marks (cardline.ts), as short as it can be said; '' for none.
     line: string,
+    // The same line with nothing left out, for who points at it.
+    full: string,
     // The words in the card's accessible name and the row's description.
     said: string,
     // The row's quiet meta: short text, an icon, or the dashed mark of an unused competency.
     meta: {text: string, icon: string, dashed: boolean} | null,
     // The icon before the card's line, the mark's shape; '' for none.
     icon: string,
-    // Related competencies not drawn, the count mark on the card.
-    elsewhere: number,
 };
 
 /** What the marks are computed from besides the lens and the competency. */
@@ -333,6 +333,8 @@ export type MarkContext = {
     elsewhere: Map<number, number>,
     // A competency's name: the parent a child's points belong to is named.
     nameOf: (id: number) => string,
+    // A competency's parent in the tree, null for a top-level one.
+    parentOf: (id: number) => number | null,
 };
 
 /**
@@ -362,7 +364,7 @@ export const rowMark = (meta: ItemMark['meta']): {kept: string, words: string} =
 };
 
 /** A quiet mark: the card drawn quieter, no line, no words. */
-const QUIET: ItemMark = {className: MARK_CLASSES.quiet, line: '', said: '', meta: null, icon: '', elsewhere: 0};
+const QUIET: ItemMark = {className: MARK_CLASSES.quiet, line: '', full: '', said: '', meta: null, icon: ''};
 
 /**
  * The usage lens's mark on a competency.
@@ -380,63 +382,124 @@ const usageMark = (id: number, context: MarkContext): ItemMark | null => {
     const count = usageOf(index, id, measure);
     const bucket = usageBucket(count, level);
     if (bucket === 'unused') {
-        return {className: BUCKET_CLASSES.unused, line: labels.hubv2_lens_bucket_unused, said: labels.hubv2_lens_unused_said,
-            meta: {text: '', icon: '', dashed: true}, icon: '', elsewhere: 0};
+        return {className: BUCKET_CLASSES.unused, line: labels.hubv2_lens_bucket_unused,
+            full: labels.hubv2_lens_bucket_unused, said: labels.hubv2_lens_unused_said,
+            meta: {text: '', icon: '', dashed: true}, icon: ''};
     }
     if (bucket === 'used') {
-        return {className: BUCKET_CLASSES.used, line: labels.hubv2_lens_bucket_used, said: labels.hubv2_lens_used_said,
-            meta: null, icon: '', elsewhere: 0};
+        return {className: BUCKET_CLASSES.used, line: labels.hubv2_lens_bucket_used,
+            full: labels.hubv2_lens_bucket_used, said: labels.hubv2_lens_used_said, meta: null, icon: ''};
     }
     const words = fillCount(labels, COUNT_KEYS[measure], count);
-    return {className: BUCKET_CLASSES[bucket], line: words, said: words, meta: {text: String(count), icon: '', dashed: false},
-        icon: '', elsewhere: 0};
+    return {className: BUCKET_CLASSES[bucket], line: words, full: words, said: words,
+        meta: {text: String(count), icon: '', dashed: false}, icon: ''};
+};
+
+/** A line of a card in its two lengths: as short as it can be said, and with nothing left out. */
+type Words = {line: string[], full: string[]};
+
+/**
+ * What a competency's own rule asks, for its card: the points, or "All children" for the rule of all of them; any other rule by
+ * its label. A rule that can never fire says so first, since the end of the line is what gets cut.
+ *
+ * @param {object} labels The labels.
+ * @param {object} rule The rule.
+ * @returns {object} The words.
+ */
+const ownWords = (labels: Labels, rule: InsightRule): Words => {
+    const whole = ruleLine(labels, rule);
+    const never = rule.canfire ? [] : [labels.hubv2_lens_rule_cannotfire];
+    return {line: [...never, rule.type === 'all' ? labels.hubv2_lens_rule_all : whole], full: [...never, whole]};
 };
 
 /**
- * The rules lens's mark on a competency: its own rule, what it gives in its parent's points rule, both, or quiet.
+ * What a competency gives its parent's rule, for its card. One with a rule of its own says it shorter: the points it gives, and
+ * nothing under a rule of all children, which its edge and the line that leads to it show.
+ *
+ * @param {object} labels The labels.
+ * @param {object|undefined} entry Its entry in a points rule, absent under any other rule.
+ * @param {boolean} short Whether it has a rule of its own.
+ * @returns {object} The words.
+ */
+const givenWords = (labels: Labels, entry: {points: number, required: boolean} | undefined, short: boolean): Words => {
+    if (!entry) {
+        return {line: short ? [] : [labels.hubv2_lens_rule_counted], full: [labels.hubv2_lens_rule_counted]};
+    }
+    const whole = childLine(labels, entry);
+    if (!short) {
+        return {line: [whole], full: [whole]};
+    }
+    return {line: [entry.points > 0 ? fill(labels.hubv2_lens_rule_gives, String(entry.points)) : labels.hubv2_lens_rule_required],
+        full: [whole]};
+};
+
+/**
+ * The card's class, icon and row meta under a competency's own rule.
+ *
+ * @param {object} labels The labels.
+ * @param {object} rule The rule.
+ * @returns {object} The three.
+ */
+const ownMark = (labels: Labels, rule: InsightRule): Pick<ItemMark, 'className' | 'icon' | 'meta'> => {
+    const icon = rule.canfire ? 'fa-diagram-project' : 'fa-triangle-exclamation';
+    return {
+        className: rule.canfire ? MARK_CLASSES.ruled : MARK_CLASSES.cannotfire,
+        icon,
+        meta: {text: rule.type === 'points' ? ruleLine(labels, rule) : '', icon, dashed: false},
+    };
+};
+
+/**
+ * What a competency's own rule adds to its accessible name, which already says the rule's label: the points, and that the rule
+ * can never fire.
+ *
+ * @param {object} labels The labels.
+ * @param {object} rule The rule.
+ * @returns {Array} The words.
+ */
+const ownSaid = (labels: Labels, rule: InsightRule): string[] => [
+    ...(rule.type === 'points' ? [ruleLine(labels, rule)] : []),
+    ...(rule.canfire ? [] : [labels.hubv2_lens_rule_cannotfire]),
+];
+
+/**
+ * The rules lens's mark on a competency: its own rule, that its parent's rule counts it and with how much, both, or quiet.
  *
  * @param {number} id The competency.
  * @param {object} context What the marks read.
  * @returns {object} The mark.
  */
 const rulesMark = (id: number, context: MarkContext): ItemMark => {
-    const {labels, index, nameOf} = context;
+    const {labels, index, nameOf, parentOf} = context;
     const rule = index.rules.get(id);
     const entry = index.ruled.get(id);
-    if (!rule && !entry) {
+    const parent = parentOf(id);
+    const counts = parent !== null && countsChild(index, parent, id);
+    if (!rule && !entry && !counts) {
         return QUIET;
     }
-    const lines: string[] = [];
-    const said: string[] = [];
-    let className: string = MARK_CLASSES.counted;
-    let icon = '';
-    let meta: ItemMark['meta'] = null;
-    if (rule) {
-        const line = ruleLine(labels, rule);
-        lines.push(line);
-        // The rule's label is already in the name (rule: ...); the points are not.
-        if (rule.type === 'points') {
-            said.push(line);
-        }
-        className = MARK_CLASSES.ruled;
-        icon = 'fa-diagram-project';
-        if (!rule.canfire) {
-            lines.push(labels.hubv2_lens_rule_cannotfire);
-            said.push(labels.hubv2_lens_rule_cannotfire);
-            className = MARK_CLASSES.cannotfire;
-            icon = 'fa-triangle-exclamation';
-        }
-        meta = {text: rule.type === 'points' ? line : '', icon, dashed: false};
+    const words: Words[] = rule ? [ownWords(labels, rule)] : [];
+    const said = rule ? ownSaid(labels, rule) : [];
+    if (counts || (entry && !rule)) {
+        // A child that a points rule lists with no points says so, on a quiet card.
+        words.push(givenWords(labels, entry, !!rule));
     }
     if (entry) {
-        const line = childLine(labels, entry);
-        lines.push(line);
-        said.push(fillObject(labels.hubv2_lens_rule_childsaid, {points: line, name: nameOf(entry.parent)}));
-        if (!meta) {
-            meta = {text: line, icon: '', dashed: false};
-        }
+        said.push(fillObject(labels.hubv2_lens_rule_childsaid, {points: childLine(labels, entry), name: nameOf(entry.parent)}));
+    } else if (counts) {
+        said.push(fill(labels.hubv2_lens_rule_countedsaid, nameOf(parent)));
     }
-    return {className, line: lines.join(' · '), said: said.join(', '), meta, icon, elsewhere: 0};
+    const look = rule ? ownMark(labels, rule) : {
+        className: counts ? MARK_CLASSES.counted : MARK_CLASSES.quiet,
+        icon: '',
+        meta: entry ? {text: childLine(labels, entry), icon: '', dashed: false} : null,
+    };
+    return {
+        ...look,
+        line: words.flatMap((part) => part.line).join(' · '),
+        full: words.flatMap((part) => part.full).join(' · '),
+        said: said.join(', '),
+    };
 };
 
 /**
@@ -458,8 +521,9 @@ const relationsMark = (id: number, context: MarkContext): ItemMark => {
     if (away > 0) {
         said.push(fillCount(labels, 'hubv2_lens_elsewhere_said', away));
     }
-    return {className: MARK_CLASSES.related, line: words, said: said.join(', '),
-        meta: {text: String(count), icon: 'fa-share-nodes', dashed: false}, icon: 'fa-share-nodes', elsewhere: away};
+    const line = away > 0 ? fillObject(labels.hubv2_lens_offmap, {away: String(away), total: String(count)}) : words;
+    return {className: MARK_CLASSES.related, line, full: said.join(', '), said: said.join(', '),
+        meta: {text: String(count), icon: 'fa-share-nodes', dashed: false}, icon: 'fa-share-nodes'};
 };
 
 /**
@@ -506,58 +570,6 @@ export const lensMarks = (lens: Lens, ids: number[], context: MarkContext): Map<
 };
 
 /**
- * The label of a rule's outcome, core's own wording (tool_lp).
- *
- * @param {object} labels The labels.
- * @param {string} outcome The outcome: none, evidence, complete or recommend.
- * @returns {string} The label.
- */
-export const outcomeLabel = (labels: Labels, outcome: string): string => {
-    switch (outcome) {
-        case 'evidence':
-            return labels['tool_lp:competencyoutcome_evidence'];
-        case 'complete':
-            return labels['tool_lp:competencyoutcome_complete'];
-        case 'recommend':
-            return labels['tool_lp:competencyoutcome_recommend'];
-        default:
-            return labels['tool_lp:competencyoutcome_none'];
-    }
-};
-
-/** One rule as the panel's block says it. */
-export type RuleFacts = {
-    id: number,
-    type: string,
-    asks: string,
-    available: string,
-    required: number[],
-    outcome: string,
-    canfire: boolean,
-};
-
-/**
- * What the panel says of one rule: its type, what it asks, what its children make available, the children it
- * requires, its outcome, and whether it can ever fire.
- *
- * @param {object} labels The labels.
- * @param {object} rule The rule.
- * @returns {object} The facts.
- */
-export const ruleFacts = (labels: Labels, rule: InsightRule): RuleFacts => {
-    const points = rule.type === 'points';
-    return {
-        id: rule.competencyid,
-        type: rule.label,
-        asks: points ? fillCount(labels, 'hubv2_lens_rule_childpoints', rule.required) : labels.hubv2_lens_rule_asks_all,
-        available: points ? fillCount(labels, 'hubv2_lens_rule_childpoints', rule.available) : '',
-        required: requiredChildren(rule),
-        outcome: outcomeLabel(labels, rule.outcome),
-        canfire: rule.canfire,
-    };
-};
-
-/**
  * The usage lens's sentence on what the viewer is told: why there is no usage, or that only presence is shown.
  *
  * @param {object} labels The labels.
@@ -580,15 +592,6 @@ export const usageNotice = (labels: Labels, level: UsageLevel): string => {
  * @returns {string} The words.
  */
 export const pairWords = (labels: Labels, a: string, b: string): string => fillObject(labels.hubv2_lens_pair, {a, b});
-
-/**
- * The "+2 elsewhere" mark's text.
- *
- * @param {object} labels The labels.
- * @param {number} count How many related competencies are not drawn.
- * @returns {string} The text.
- */
-export const elsewhereText = (labels: Labels, count: number): string => fill(labels.hubv2_lens_elsewhere, String(count));
 
 /**
  * The words a lens's mark and the checker's findings add to an outline row's description, in that order.

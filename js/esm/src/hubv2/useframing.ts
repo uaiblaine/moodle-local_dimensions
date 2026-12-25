@@ -1,0 +1,192 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * How the map stands over its foot: the first view, framed once the foot has been measured, and again when the legend of the
+ * lens the page opened with has its answer; the way back to it; and the least move that uncovers the current card when the
+ * foot grows over it.
+ *
+ * Nothing here is a constant of the foot's: it is as tall as the lens, the overview map and the map's width make it, and it
+ * stands higher while the bulk dock or the window's own foot is over the map's (styles.css).
+ *
+ * @module     local_dimensions/hubv2/useframing
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useCallback, useEffect, useRef} from 'react';
+import type {RefObject} from 'react';
+import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
+import {branchTarget} from './keynav';
+import type {Rect, Viewport} from './keynav';
+import {fitOptions} from './toolgroups';
+import {motionDuration} from './motion';
+
+/** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
+export const OVERLAYS = '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap';
+
+/** The map's foot, and how far it stands off the map's own edge, in pixels. */
+const FOOT = '.local-dimensions-hubv2-mapfoot';
+const FOOT_STANDS = 16;
+
+/** The map's size and what stands on it, in pixels from its top left corner. */
+export type MapMeasure = {view: {width: number, height: number}, obstacles: Rect[]};
+
+/**
+ * Measure the map and what stands on it.
+ *
+ * @param {HTMLElement|null} canvas The map's box.
+ * @returns {object|null} The measures, or null while the map is not drawn.
+ */
+export const measureMap = (canvas: HTMLElement | null): MapMeasure | null => {
+    const map = canvas?.querySelector<HTMLElement>('.react-flow');
+    if (!canvas || !map) {
+        return null;
+    }
+    const box = map.getBoundingClientRect();
+    const obstacles = [...canvas.querySelectorAll<HTMLElement>(OVERLAYS)].map((overlay) => {
+        const rect = overlay.getBoundingClientRect();
+        return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
+    });
+    return {view: {width: box.width, height: box.height}, obstacles};
+};
+
+/**
+ * How much of the map's foot is covered: from the top of what stands there down to where it would rest. Never more than half
+ * the map, or a tree would be framed in what is left.
+ *
+ * @param {HTMLElement|null} canvas The map's box.
+ * @returns {number} The height, in pixels.
+ */
+export const coveredFoot = (canvas: HTMLElement | null): number => {
+    const foot = canvas?.querySelector<HTMLElement>(FOOT);
+    if (!canvas || !foot) {
+        return 0;
+    }
+    const box = canvas.getBoundingClientRect();
+    return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS, box.height / 2));
+};
+
+/** What the hook needs of the map. */
+export type FramingOptions = {
+    flow: ReactFlowInstance,
+    canvas: RefObject<HTMLElement | null>,
+    // How tall the foot is, 0 while the map is not drawn, and what else moves it or changes what stands there.
+    foot: number,
+    dock: number,
+    shows: unknown,
+    // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
+    settled: boolean,
+    // The box of the current card, in the map's coordinates, null while it is not drawn.
+    current: () => Rect | null,
+    // Told the view the map was framed in, which React Flow tells nobody.
+    onView: (viewport: Viewport) => void,
+};
+
+/**
+ * Whether the map stands where a view left it.
+ *
+ * @param {object|null} left The view, null for none.
+ * @param {object} now Where it stands.
+ * @returns {boolean} Whether it does.
+ */
+const sameView = (left: Viewport | null, now: Viewport): boolean =>
+    left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom;
+
+/**
+ * Frame the map.
+ *
+ * @param {object} options What it needs.
+ * @returns {Function} Frames the whole tree again.
+ */
+export const useFraming = (options: FramingOptions): (() => void) => {
+    const {foot, dock, shows} = options;
+    const latest = useRef(options);
+    latest.current = options;
+    // What stood on the map before it changed, null until the first view is framed.
+    const stood = useRef<Rect[] | null>(null);
+    // The first view the map was framed in, and whether the legend was waiting for its answer then.
+    const early = useRef<Viewport | null>(null);
+    const waited = useRef(false);
+    // Whether a first view is on its way: React Flow frames only once it has measured the cards.
+    const framing = useRef(false);
+
+    const fit = useCallback((duration: number): Promise<void> => {
+        const {flow, canvas, onView} = latest.current;
+        return flow.fitView({...fitOptions(coveredFoot(canvas.current)), duration}).then(() => onView(flow.getViewport()));
+    }, []);
+
+    /**
+     * Frame the first view once more, a frame later: the panes stack once they are measured, React Flow hears of the map's width
+     * after its cards', and the legend may have had its answer. Not when somebody moved the map meanwhile.
+     *
+     * @returns {void}
+     */
+    const reframe = useCallback((): void => {
+        const {flow, settled} = latest.current;
+        framing.current = false;
+        waited.current = !settled;
+        if (stood.current !== null && sameView(early.current, flow.getViewport())) {
+            fit(0).then(() => {
+                early.current = flow.getViewport();
+                return null;
+            }).catch(() => null);
+        }
+    }, [fit]);
+
+    /**
+     * Frame the first view.
+     *
+     * @returns {void}
+     */
+    const frame = useCallback((): void => {
+        framing.current = true;
+        fit(0).then(() => {
+            early.current = latest.current.flow.getViewport();
+            window.requestAnimationFrame(reframe);
+            return null;
+        }).catch(() => {
+            framing.current = false;
+        });
+    }, [fit, reframe]);
+
+    useEffect(() => {
+        const {flow, canvas, current, settled} = latest.current;
+        const measure = measureMap(canvas.current);
+        const before = stood.current;
+        stood.current = foot > 0 && measure ? measure.obstacles : null;
+        if (foot === 0 || !measure || (before !== null && framing.current)) {
+            return;
+        }
+        const viewport = flow.getViewport();
+        if (before === null || (waited.current && settled && sameView(early.current, viewport))) {
+            frame();
+            return;
+        }
+        waited.current = waited.current && !settled;
+        const card = current();
+        // One that was out of sight, or covered already, was left so by whoever moved the map.
+        if (!card || branchTarget(card, [], viewport, measure.view, before)) {
+            return;
+        }
+        const target = branchTarget(card, [], viewport, measure.view, measure.obstacles);
+        if (target) {
+            flow.setCenter(target.x, target.y, {zoom: viewport.zoom, duration: motionDuration(200)}).catch(() => null);
+        }
+    }, [foot, dock, shows, frame]);
+
+    return useCallback(() => {
+        fit(motionDuration(300)).catch(() => null);
+    }, [fit]);
+};

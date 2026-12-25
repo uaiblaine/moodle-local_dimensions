@@ -19,7 +19,8 @@ const firstActive = /* @__PURE__ */ __name((items) => {
   if (items.length === 0) {
     return -1;
   }
-  const index = items.findIndex((item) => !item.disabled);
+  const chosen = items.findIndex((item) => item.checked && !item.disabled);
+  const index = chosen < 0 ? items.findIndex((item) => !item.disabled) : chosen;
   return index < 0 ? 0 : index;
 }, "firstActive");
 const menuKey = /* @__PURE__ */ __name((items, active, key, query = "") => {

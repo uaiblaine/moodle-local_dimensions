@@ -122,13 +122,28 @@ const titles = (): string[] => screen.getAllByRole('heading', {level: 4}).map((h
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('the checker', () => {
+describe('the checker, or a lens\'s list', () => {
     it('fills the panel: no number of the selected competency is drawn', () => {
-        const {container, rerender} = render(panel({checker: <p>Findings</p>}));
+        const {container, rerender} = render(panel({filled: {label: 'Rules (4)', content: <p>Findings</p>},
+            back: {count: 4, onBack: jest.fn()}}));
+        expect(screen.getByRole('complementary', {name: 'Rules (4)'})).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /hubv2_lens_list_back/})).toBeNull();
         expect(screen.getByText('Findings')).toBeInTheDocument();
         expect(container.querySelector('[data-region="usage"]')).toBeNull();
         rerender(panel());
         expect(container.querySelector('[data-region="usage"]')).not.toBeNull();
+    });
+
+    it('has a way back over the competency it led to, with how many it is about, and none otherwise', () => {
+        const onBack = jest.fn();
+        const {rerender} = render(panel({back: {count: 4, onBack}}));
+        const button = screen.getByRole('button', {name: 'hubv2_lens_list_back 4'});
+        // Over the name, so that it is met first.
+        expect(button.compareDocumentPosition(screen.getByRole('heading', {level: 3}))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        fireEvent.click(button);
+        expect(onBack).toHaveBeenCalledTimes(1);
+        rerender(panel());
+        expect(screen.queryByRole('button', {name: /hubv2_lens_list_back/})).toBeNull();
     });
 });
 

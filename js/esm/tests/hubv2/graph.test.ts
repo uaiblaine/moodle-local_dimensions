@@ -14,13 +14,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for what the canvas hands React Flow: nodes, the rule's label once, the related edges.
+ * Tests for what the canvas hands React Flow: nodes, the lines a rule counts, the related edges.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf} from '../../src/hubv2/graph';
+import type {Graph} from '../../src/hubv2/graph';
+import type {NameInfo} from '../../src/hubv2/keynav';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -65,12 +67,24 @@ describe('the graph', () => {
         expect(competencyOf('m1')).toBeNull();
     });
 
-    it('draws a rule parent\'s edges in the rule type, with its label on the first one only', () => {
-        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS});
-        const fromrule = graph.edges.filter((e) => e.source === 'c1');
-        expect(fromrule.map((e) => e.type)).toEqual(['rule', 'rule', 'rule']);
-        expect(fromrule.map((e) => e.data?.label)).toEqual(['Points', '', '']);
-        expect(graph.edges.find((e) => e.target === 'c2')?.type).toBe('smoothstep');
+    it('draws every line to a child alike at rest, and under the rules lens colours the ones a rule counts', () => {
+        const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS};
+        const ruledlines = (graph: Graph): string[] => graph.edges
+            .filter((e) => e.className?.includes('local-dimensions-hubv2-edge-rule')).map((e) => e.target);
+        const rest = buildGraph(input);
+        expect(ruledlines(rest)).toEqual([]);
+        const counts = jest.fn((parent: number, child: number) => child !== 12);
+        const lens = buildGraph({...input, decor: {counts}});
+        expect(ruledlines(lens)).toEqual(['c11', 'c13']);
+        // Asked of the children of a parent with a rule alone.
+        expect(counts.mock.calls.map(([parent]) => parent)).toEqual([1, 1, 1]);
+        // Over the plain ones, which share their first stretch.
+        expect(lens.edges.map((e) => e.target)).toEqual(['c1', 'c12', 'c2', 'c11', 'c13']);
+        [...rest.edges, ...lens.edges].forEach((edge) => {
+            expect(edge.type).toBe('smoothstep');
+            expect(edge.data).toBeUndefined();
+            expect(edge.label).toBeUndefined();
+        });
     });
 
     it('adds a dotted edge to each related competency on the canvas, for the selected one only', () => {
@@ -139,6 +153,30 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
         expect(names[12]).toMatchObject({relatedto: null});
     });
 
+    it('says the ID number, and the related competencies once they were read and while no lens says them', () => {
+        const names: Record<string, NameInfo> = {};
+        const labels = {
+            ...LABELS,
+            name: (info: NameInfo) => {
+                names[info.name] = info;
+                return info.name;
+            },
+            related: (count: number) => `${count} related`,
+        };
+        const tree = createTree({items: [node(1, ROOT, {idnumber: 'D1'}), node(2)], total: 2});
+        const input = {tree, framework: FRAMEWORK, selected: null, related: [], moving: null, labels};
+        const relations = (id: number): number => (id === 1 ? 2 : 0);
+        const read = buildGraph({...input, decor: {relations}});
+        expect(names.C1).toMatchObject({idnumber: 'D1', related: '2 related'});
+        expect(names.C2).not.toHaveProperty('related');
+        expect(names.C2).not.toHaveProperty('idnumber');
+        expect(read.nodes.map((n) => (n.data.kind === 'competency' ? n.data.relations : null))).toEqual([null, 2, 0]);
+        // Before the insights, and under the relations lens, which hands no counts over.
+        const before = buildGraph(input);
+        expect(names.C1).not.toHaveProperty('related');
+        expect(before.nodes.map((n) => (n.data.kind === 'competency' ? n.data.relations : null))).toEqual([null, 0, 0]);
+    });
+
     it('says no relation when the selected competency is not on the map', () => {
         const names: Record<number, {relatedto: string | null}> = {};
         const labels = {...LABELS, name: (info: {name: string, relatedto: string | null}) => {
@@ -157,12 +195,12 @@ describe('the number on a card', () => {
     });
 
     it('shows the children count once they are loaded, even when it is the only number', () => {
-        expect(cardCount(node(1, ROOT, {haschildren: true, coursecount: 4}), 3)).toEqual({kind: 'children', count: 3});
+        expect(cardCount(node(1, ROOT, {haschildren: true, coursecount: 4}), 3)).toBe(3);
     });
 
-    it('shows a leaf\'s linked courses only above zero', () => {
-        expect(cardCount(node(2), null)).toBeNull();
-        expect(cardCount(node(2, ROOT, {coursecount: 2}), null)).toEqual({kind: 'courses', count: 2});
+    it('is not on a leaf, whatever courses it has', () => {
+        expect(cardCount(node(2, ROOT, {coursecount: 2}), null)).toBeNull();
+        expect(cardCount(node(2), 0)).toBeNull();
     });
 });
 

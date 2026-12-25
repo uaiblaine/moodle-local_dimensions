@@ -147,6 +147,38 @@ final class colour_tokens_test extends \basic_testcase {
         'hover' => 'color-mix(in srgb, var(--local-dimensions-brand-edge) 30%, transparent)',
     ];
 
+    /** @var array The width of the family's focus ring, in the :root rule, suffix => the fallback it carries. */
+    private const RING = ['focus-width' => '2px'];
+
+    /**
+     * @var array The Design System's elevations, suffix => the fallback each carries: the plugin's own shadow colour, which
+     *            has a dark value, so that these need none.
+     */
+    private const ELEVATION = [
+        'elevation-sm' => '0 1px 2px var(--local-dimensions-shadow), 0 1px 3px var(--local-dimensions-shadow)',
+        'elevation-md' => '0 4px 12px var(--local-dimensions-shadow)',
+        'elevation-lg' => '0 12px 32px var(--local-dimensions-shadow)',
+    ];
+
+    /** @var array The line of a control, darker than a hairline (Design System D36), suffix => the fallback it carries. */
+    private const CONTROL_LINE = ['control-line' => 'var(--bs-gray-500, #8f959e)'];
+
+    /**
+     * @var array The hub's lens grounds, class suffix => [the ground's token, the ink's]. One tone: what the usage lens counts
+     *            steps from its edge to its ink, and the other two lenses paint their first step.
+     */
+    private const LENS_GROUNDS = [
+        'unused' => ['surface', 'ink'],
+        'low' => ['info-edge', 'ink-strong'],
+        'used' => ['info-edge', 'ink-strong'],
+        'ruled' => ['info-edge', 'ink-strong'],
+        'related' => ['info-edge', 'ink-strong'],
+        'mid' => ['lens-mid', 'ink-strong'],
+        'high' => ['info-ink', 'surface'],
+        'cannotfire' => ['warning-tint', 'warning-ink'],
+        'quiet' => ['surface-alt', 'ink'],
+    ];
+
     /** @var string The course card's root (moodle-dev/docs/course-card/CONTRACT.md): the one rule that declares its tokens. */
     private const CARD_ROOT = '.local-dimensions-course-card-lg';
 
@@ -282,10 +314,11 @@ final class colour_tokens_test extends \basic_testcase {
     ];
 
     /**
-     * @var array Foreground token, background token, WCAG floor.
+     * @var array Foreground token, background token, WCAG floor and, where they are not all three, the resolutions checked.
      *
      * Every row is checked in three resolutions - 5.x light, 5.x dark and the Moodle 4.5 fallback
      * (see resolve_bs4()) - so a chain that is right on one branch and wrong on another cannot pass.
+     * Only the lenses' middle step leaves the last one out: its page is React's, which no Moodle before 5.2 draws.
      *
      * Omitted on purpose: accent, brand-ink and danger-ink as normal text on surface-inset measure
      * 4.50, 4.50 and 4.20 in dark - core's own values against core's own surface - so they are
@@ -321,10 +354,15 @@ final class colour_tokens_test extends \basic_testcase {
         ['danger-ink', 'danger-tint', 4.5],
         ['info-ink', 'info-tint', 4.5],
         ['neutral-ink', 'neutral-tint', 4.5],
-        // The hub's usage lens: a single-hue ramp of the brand's tint, edge and fill, each under its declared ink
-        // (on-brand-fill on brand-fill is above). Moving a step's ink or ground must keep these.
+        // The checker's chosen finding.
         ['ink-strong', 'brand-tint', 4.5],
-        ['ink-strong', 'brand-edge', 4.5],
+        // The hub's lenses: the information tone's edge, the mix of it with its ink, and its ink, each under its own ink.
+        ['ink-strong', 'info-edge', 4.5],
+        ['ink-strong', 'lens-mid', 4.5, ['light', 'dark']],
+        ['surface', 'info-ink', 4.5],
+        // On the map's canvas: the current card's edge, and the lines a lens draws.
+        ['brand-ink', 'surface-alt', 3.0],
+        ['info-ink', 'surface-alt', 3.0],
     ];
 
     /**
@@ -803,7 +841,8 @@ final class colour_tokens_test extends \basic_testcase {
             if ($property === '') {
                 continue;
             }
-            $found[$property] = trim(preg_replace('/\s+/', ' ', $value));
+            // On one line, as a function written over several would be.
+            $found[$property] = trim(preg_replace(['/\s+/', '/\( /', '/ \)/'], [' ', '(', ')'], $value));
         }
 
         return $found;
@@ -1093,6 +1132,32 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
+     * The lenses' middle step as a browser mixes it, from the two tokens and the share its declaration names.
+     *
+     * @param string $mode One of light, dark or bs4.
+     * @return string|null The colour, or null when the declaration is not such a mix.
+     */
+    private function lens_mix(string $mode): ?string {
+        $token = preg_quote(self::PREFIX, '/') . '([a-z-]+)';
+        $pattern = '/^color-mix\(in srgb, var\(' . $token . '\) (\d+)%, var\(' . $token . '\)\)$/';
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            $value = $rule['selector'] === 'body' ? $this->declarations($rule['body'])[self::PREFIX . 'lens-mid'] ?? '' : '';
+            if (!preg_match($pattern, $value, $m)) {
+                continue;
+            }
+            $one = $this->parse_colour($this->resolve($m[1], $mode) ?? '');
+            $other = $this->parse_colour($this->resolve($m[3], $mode) ?? '');
+            if ($one === null || $other === null) {
+                return null;
+            }
+            $one[3] = (int) $m[2] / 100;
+            return vsprintf('rgb(%.3F %.3F %.3F)', $this->composite($one, $other));
+        }
+
+        return null;
+    }
+
+    /**
      * Resolve one token to a concrete colour in one of the three resolutions.
      *
      * The declaration is read out of the stylesheet. In light and dark mode the chain's first var()
@@ -1112,6 +1177,9 @@ final class colour_tokens_test extends \basic_testcase {
             if (isset($dark[$name])) {
                 return $this->family_unwrap($dark[$name]);
             }
+        }
+        if ($suffix === 'lens-mid') {
+            return $this->lens_mix($mode);
         }
         $declaration = $this->token_block()[$name] ?? null;
         if ($declaration === null) {
@@ -1318,7 +1386,8 @@ final class colour_tokens_test extends \basic_testcase {
                     $suffix = substr($property, strlen(self::PREFIX));
                     $incontract = in_array($suffix, $contract, true) || in_array($suffix, $card, true)
                         || array_key_exists($suffix, self::MOTION) || array_key_exists($suffix, self::RADIUS)
-                        || array_key_exists($suffix, self::STATE_ALIASES) || array_key_exists($suffix, self::MIXES);
+                        || array_key_exists($suffix, self::STATE_ALIASES) || array_key_exists($suffix, self::MIXES)
+                        || array_key_exists($suffix, self::RING + self::ELEVATION + self::CONTROL_LINE);
                     if (!$incontract && preg_match('/(?<![a-z0-9-])' . preg_quote(self::FAMILY, '/') . '/', $value)) {
                         $offenders[] = $rule['line'] . ': ' . $property . ' is outside the contract but reads ' . $value;
                     }
@@ -1333,6 +1402,7 @@ final class colour_tokens_test extends \basic_testcase {
                 array_keys(self::MOTION),
                 array_keys(self::RADIUS),
                 array_keys(self::MIXES),
+                array_keys(self::RING + self::ELEVATION + self::CONTROL_LINE),
                 array_keys(self::STATE_ALIASES)
             );
             foreach (array_unique($names[1]) as $name) {
@@ -1352,13 +1422,13 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
-     * The local-only tokens (3 motion, 5 radius, 1 mix, 18 state) read their family token first.
+     * The local-only tokens (3 motion, 5 radius, 1 ring, 1 mix, 3 elevation, 1 line, 18 state) read their family token first.
      *
-     * They live outside the shared block: motion and the radius scale in the :root rule, the state
-     * aliases in a second bare body rule. A motion or state fallback is exactly what the token carried
+     * They live outside the shared block: motion, the radius scale and the ring's width in the :root rule, the
+     * others in bare body rules of their own. A motion or state fallback is exactly what the token carried
      * before the family layer; a radius fallback is the family scale's own step.
      *
-     * Changes that must make it fail: unwrap one of them; change a motion or a radius fallback.
+     * Changes that must make it fail: unwrap one of them; change a motion, a radius or an elevation fallback.
      *
      * @return void
      */
@@ -1372,13 +1442,14 @@ final class colour_tokens_test extends \basic_testcase {
             }
         }
         $expected = [];
-        foreach (self::MOTION + self::RADIUS + self::MIXES as $suffix => $fallback) {
+        $wrapped = self::MOTION + self::RADIUS + self::RING + self::MIXES + self::ELEVATION + self::CONTROL_LINE;
+        foreach ($wrapped as $suffix => $fallback) {
             $expected[$suffix] = 'var(' . self::FAMILY . $suffix . ', ' . $fallback . ')';
         }
         foreach (self::STATE_ALIASES as $suffix => $target) {
             $expected[$suffix] = 'var(' . self::FAMILY . $suffix . ', var(' . self::PREFIX . $target . '))';
         }
-        $this->assertCount(27, $expected);
+        $this->assertCount(32, $expected);
         $offenders = [];
         foreach ($expected as $suffix => $value) {
             if (($found[$suffix] ?? null) !== $value) {
@@ -1864,7 +1935,11 @@ final class colour_tokens_test extends \basic_testcase {
     public function test_declared_values_clear_their_floor(): void {
         $offenders = [];
         foreach (['light', 'dark', 'bs4'] as $mode) {
-            foreach (self::PAIRS as [$foreground, $background, $floor]) {
+            foreach (self::PAIRS as $pair) {
+                [$foreground, $background, $floor] = $pair;
+                if (!in_array($mode, $pair[3] ?? ['light', 'dark', 'bs4'], true)) {
+                    continue;
+                }
                 $fore = $this->resolve($foreground, $mode);
                 $back = $this->resolve($background, $mode);
                 if ($fore === null || $back === null) {
@@ -1898,6 +1973,53 @@ final class colour_tokens_test extends \basic_testcase {
             'Every token pairing must clear its WCAG floor on the light page, on the dark page and on the '
                 . 'Moodle 4.5 fallbacks: ' . implode('; ', $offenders)
         );
+    }
+
+    /**
+     * The hub's lenses are told apart with no word read: far away a card is its ground alone.
+     *
+     * Each class paints the ground LENS_GROUNDS names, on a card and on its swatch. The first step stands at least 1.6:1 off a
+     * plain card, on the light page and on the dark one, and each step at least 1.6:1 off the one before, further from the card.
+     *
+     * Changes that must make it fail: paint a step in the brand's colour, or in the tone's tint, which is 1.31:1 off a card in
+     * light and 1.11:1 in dark; give the mix more of the edge than leaves the steps apart; swap two steps.
+     *
+     * @return void
+     */
+    public function test_the_lenses_steps_are_told_apart_without_words(): void {
+        $painted = [];
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            $declarations = $this->declarations($rule['body']);
+            preg_match_all(
+                '/\.local-dimensions-hubv2-(card|swatchbox)\.local-dimensions-hubv2-lens-([a-z]+)(?=,|$)/',
+                $rule['selector'],
+                $found,
+                PREG_SET_ORDER
+            );
+            foreach (isset($declarations['background-color']) ? $found : [] as [, $on, $lens]) {
+                $painted[$lens][$on][] = [$declarations['background-color'], $declarations['color'] ?? ''];
+            }
+        }
+        $expected = [];
+        foreach (self::LENS_GROUNDS as $lens => $pair) {
+            $pair = array_map(static fn(string $suffix): string => 'var(' . self::PREFIX . $suffix . ')', $pair);
+            $expected[$lens] = ['card' => [$pair], 'swatchbox' => [$pair]];
+        }
+        ksort($painted);
+        ksort($expected);
+        $this->assertSame($expected, $painted);
+
+        foreach (['light', 'dark'] as $mode) {
+            $before = $this->resolve('surface', $mode);
+            $off = 1.0;
+            foreach (['low', 'mid', 'high'] as $step) {
+                $ground = $this->resolve(self::LENS_GROUNDS[$step][0], $mode);
+                $this->assertGreaterThanOrEqual(1.6, $this->contrast($ground, $before), "{$mode}: {$step} and what comes before");
+                $from = $this->contrast($ground, $this->resolve('surface', $mode));
+                $this->assertGreaterThan($off, $from, "{$mode}: {$step} is no further from a card than the step before");
+                [$before, $off] = [$ground, $from];
+            }
+        }
     }
 
     /**

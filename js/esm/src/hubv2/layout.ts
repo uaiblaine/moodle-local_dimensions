@@ -36,8 +36,8 @@ export type LayoutOptions = {columnWidth: number, rowHeight: number, groupGap: n
 /** A node's top-left corner. */
 export type Point = {x: number, y: number};
 
-/** The canvas's grid: a card is 240 by 76, so columns and rows leave room for the edges. */
-export const GRID: LayoutOptions = {columnWidth: 320, rowHeight: 100, groupGap: 40};
+/** The canvas's grid: round a card (graph.ts CARD) it leaves 68 px across for the edges and 28 down for a card's toolbar. */
+export const GRID: LayoutOptions = {columnWidth: 300, rowHeight: 100, groupGap: 40};
 
 /**
  * Place a tree.

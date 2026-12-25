@@ -73,14 +73,6 @@ import type {ItemTools} from './itemtools';
 import type {Framework, StructureNode} from './types';
 import {useFoot} from './usefoot';
 
-/** The band's colours by depth, when the competency has no colour of its own; deeper ones take the last. */
-const DEPTH_MARKS = [
-    'local-dimensions-hubv2-mark-depth1',
-    'local-dimensions-hubv2-mark-depth2',
-    'local-dimensions-hubv2-mark-depth3',
-    'local-dimensions-hubv2-mark-depth4',
-];
-
 /** The outline's id, which the splitter controls, and the prefix of its rows' ids; one workspace per page. */
 const ID = 'local-dimensions-hubv2-outline';
 
@@ -180,6 +172,8 @@ export type OutlineProps = {
     // The message about the last move, which lies over the foot of the tree, and how tall it is, in pixels.
     message: ReactNode,
     room: number,
+    // The legend of the lens, while no map is drawn to have it.
+    legend?: ReactNode,
     // Whether a move asks its question, over everything: the display options' menu closes.
     asked: boolean,
     // The row a move ended at, to be brought into view; another serial is another move.
@@ -197,19 +191,16 @@ const EDITOR_SELECTOR = '.local-dimensions-hubv2-oeditor';
 const MESSAGE_STANDS = 12;
 
 /**
- * A competency's band: its own colour, or its depth's.
+ * A competency's band: the colour somebody chose for it, or its room alone. A colour nobody chose would pass for one.
  *
- * @param {object} node The competency, null for the framework.
- * @param {number} level Its row's level.
+ * @param {object|null} node The competency, null for the framework.
  * @returns {object} The class, and the style for a colour of its own.
  */
-export const bandOf = (node: StructureNode | null, level: number): {className: string, style: CSSProperties | undefined} => {
-    if (node && isHexColour(node.bgcolor)) {
-        return {className: 'local-dimensions-hubv2-mark', style: {backgroundColor: node.bgcolor}};
-    }
-    const depth = DEPTH_MARKS[Math.min(level - 1, DEPTH_MARKS.length) - 1];
-    return {className: `local-dimensions-hubv2-mark ${depth}`, style: undefined};
-};
+export const bandOf = (node: StructureNode | null): {className: string, style: CSSProperties | undefined} => (
+    node && isHexColour(node.bgcolor)
+        ? {className: 'local-dimensions-hubv2-mark local-dimensions-hubv2-band', style: {backgroundColor: node.bgcolor}}
+        : {className: 'local-dimensions-hubv2-mark', style: undefined}
+);
 
 /**
  * The rows that go with a drag: the competency's own, and those drawn under it.
@@ -563,7 +554,7 @@ const Row = (props: {
     const extras = displayed(labels, node, display, term);
     const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords)]
         .filter((part) => part !== '').join(', ');
-    const band = bandOf(node, row.level);
+    const band = bandOf(node);
     const tools = toolsFor(row, hovered);
     const classes = rowClasses(selected, moving, impact, picked, tools !== null, out !== null, drag);
     /**
@@ -684,7 +675,7 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
         listRef, actions, display, narrow, toolsFor, menuOpen, editor, hints, mac, marks, findings, findingwords, impact,
-        multiselect, picked, out, dragged, cue, message, room, asked,
+        multiselect, picked, out, dragged, cue, message, room, legend, asked,
         landed} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
@@ -881,6 +872,7 @@ const Outline = (props: OutlineProps): ReactNode => {
                 {items}
             </ul>
             <div className="local-dimensions-hubv2-messageslot">{message}</div>
+            {legend}
             {loading.length > 0 ? <span className="visually-hidden" role="status">{labels.hubv2_loading}</span> : null}
             {hints.length > 0 && !empty ? (
                 <p className="local-dimensions-hubv2-ohints">

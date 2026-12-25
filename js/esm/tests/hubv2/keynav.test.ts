@@ -328,6 +328,10 @@ describe('a competency node\'s name', () => {
 
     it('says the relation to the selected competency', () => {
         expect(nodeName(labels, {...base, relatedto: 'Domain 2'})).toBe('Domain 1, level 1, 1 of 8, related to Domain 2');
+        // The ID number after the place, so that the name stays first; the related ones after the rule; a lens's words last.
+        expect(nodeName({...labels, 'core:idnumber': 'ID number'}, {...base, idnumber: 'D1', expandable: true, rule: 'All',
+            related: '2 related', lens: '4 courses'}))
+            .toBe('Domain 1, level 1, 1 of 8, ID number D1, collapsed, rule: All, 2 related, 4 courses');
     });
 });
 

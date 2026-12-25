@@ -247,6 +247,9 @@ export declare function getSmoothStepPath(params: {sourceX: number, sourceY: num
 export type ReactFlowInstance = {
     setCenter: (x: number, y: number, options?: {zoom?: number, duration?: number}) => Promise<boolean>,
     fitView: (options?: FitViewOptions) => Promise<boolean>,
+    zoomIn: (options?: {duration?: number}) => Promise<boolean>,
+    zoomOut: (options?: {duration?: number}) => Promise<boolean>,
+    zoomTo: (zoom: number, options?: {duration?: number}) => Promise<boolean>,
     getZoom: () => number,
     getViewport: () => {x: number, y: number, zoom: number},
 };

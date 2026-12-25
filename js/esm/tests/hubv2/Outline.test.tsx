@@ -121,7 +121,7 @@ const parts = (element: Element): string[] =>
  */
 const said = (key: string): string => document.getElementById(row(key).getAttribute('aria-describedby') ?? '')?.textContent ?? '';
 
-const lensmark = (className: string): ItemMark => ({className, line: '', said: 'lens words', icon: '', elsewhere: 0,
+const lensmark = (className: string): ItemMark => ({className, line: '', full: '', said: 'lens words', icon: '',
     meta: {text: '7', icon: '', dashed: false}});
 
 describe('a row', () => {
@@ -290,6 +290,14 @@ describe('the message about a move', () => {
         const foot = (tree.parentElement as HTMLElement).style.getPropertyValue('--local-dimensions-hubv2-treefoot');
         // With what it stands off the foot.
         expect(foot).toBe('calc(0.5rem + 56px)');
+    });
+
+    it('stays between the tree and the legend of a lens, which the keys follow', () => {
+        draw({message: <button type="button">Undo</button>, legend: <div>Legend</div>, hints: [{shortcut: {key: 'F2'},
+            label: 'Rename'}]});
+        const slot = screen.getByRole('tree').nextElementSibling;
+        expect([slot?.textContent, slot?.nextElementSibling?.textContent]).toEqual(['Undo', 'Legend']);
+        expect(slot?.nextElementSibling?.nextElementSibling?.textContent).toContain('Rename');
     });
 
     /**

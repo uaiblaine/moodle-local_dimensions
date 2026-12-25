@@ -14,13 +14,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The canvas's node cards and its rule edge.
+ * The canvas's node cards.
+ *
+ * A competency's card is its name, in two lines at most, one line under it (cardline.ts) and, on a parent, the button that
+ * opens its children. The band at its start is the colour somebody chose for it, and is not there without one.
  *
  * A lens's mark (lenses.ts) adds a class to a card (a stepped ground with its own ink, a dashed edge, a quieter
- * card), replaces the line under its name with the lens's words and may put an icon and a "+2 elsewhere" count
- * on it; while the checker is open a card with findings carries a warning mark and their count; while a
- * dialogue confirms a change, the cards it touches carry the impact mark. Each is said in the node's name
- * (graph.ts), never by the drawing alone.
+ * card) and gives it the line under the name; while the checker is open a card with findings carries a warning mark
+ * and their count at that line's end; while a dialogue confirms a change, the cards it touches carry the impact
+ * mark. Each is said in the node's name (graph.ts), never by the drawing alone.
  *
  * React Flow wraps each card in an element (role group, named by graph.ts) that the workspace's
  * keyboard (keynav.ts) moves the focus between; the card holds the one control a node has of its
@@ -46,12 +48,12 @@
 
 import {createContext, useContext, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
-import {BaseEdge, EdgeLabelRenderer, Handle, NodeToolbar, Position, getSmoothStepPath} from '../../vendor/xyflow/xyflow.js';
-import type {EdgeProps, NodeProps} from '../../vendor/xyflow/xyflow.js';
+import {Handle, NodeToolbar, Position} from '../../vendor/xyflow/xyflow.js';
+import type {NodeProps} from '../../vendor/xyflow/xyflow.js';
+import {MARK_ICONS, cardLine} from './cardline';
 import {cardCount} from './graph';
-import type {CanvasEdge, CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
+import type {CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
 import {isHexColour} from './html';
-import {elsewhereText} from './lenses';
 import type {ItemMark} from './lenses';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
@@ -109,14 +111,6 @@ const keepKeys = (event: KeyboardEvent): void => {
 
 /** The class of a card's connection points, which the stylesheet hides. */
 const HANDLE = 'local-dimensions-hubv2-handle';
-
-/** The tile's colours by depth, when the competency has no colour of its own; deeper ones take the last. */
-const DEPTH_TILES = [
-    'local-dimensions-hubv2-tile-depth1',
-    'local-dimensions-hubv2-tile-depth2',
-    'local-dimensions-hubv2-tile-depth3',
-    'local-dimensions-hubv2-tile-depth4',
-];
 
 /** The class of a card a change being confirmed touches (an impact preview). */
 const IMPACT = 'local-dimensions-hubv2-impact';
@@ -181,7 +175,7 @@ export const chevron = (expanded: boolean, rtl: boolean): string =>
  */
 const TOOLBAR_OVERLAP = 4;
 
-/** The toolbar's layer: above the zoomed one, under the overview map and the controls. */
+/** The toolbar's layer: above the zoomed one, under what stands at the map's foot. */
 const TOOLBAR_LAYER = {zIndex: 5};
 
 /**
@@ -246,28 +240,18 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
             <CardTools id={ROOT} name={framework.shortname} hovered={hovered} />
             <ImpactMark on={impact} />
-            <span className="local-dimensions-hubv2-tile local-dimensions-hubv2-tile-framework" aria-hidden="true">
-                <i className="fa fa-sitemap" />
-            </span>
-            <span className="local-dimensions-hubv2-card-text">
-                <span className="local-dimensions-hubv2-card-title">{framework.shortname}</span>
-                <span className="local-dimensions-hubv2-card-sub">{fillCount(labels, 'hubv2_competencies', count)}</span>
-            </span>
-            <FindingMark count={findings} />
+            <span className="local-dimensions-hubv2-cardband local-dimensions-hubv2-cardband-framework" aria-hidden="true" />
+            <div className="local-dimensions-hubv2-card-text">
+                <div className="local-dimensions-hubv2-card-title" title={framework.shortname}>{framework.shortname}</div>
+                <div className="local-dimensions-hubv2-card-sub">
+                    <span className="local-dimensions-hubv2-card-words">{fillCount(labels, 'hubv2_competencies', count)}</span>
+                    <FindingMark count={findings} />
+                </div>
+            </div>
             <Handles target={false} />
         </div>
     );
 };
-
-/**
- * The "+2 elsewhere" mark of a card whose related competencies are not all drawn; its words are in the name.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The mark, or nothing.
- */
-const Elsewhere = ({labels, mark}: {labels: Labels, mark: ItemMark | null}): ReactNode => (mark && mark.elsewhere > 0 ? (
-    <span className="local-dimensions-hubv2-elsewhere" aria-hidden="true">{elsewhereText(labels, mark.elsewhere)}</span>
-) : null);
 
 /**
  * A competency card's classes: selected, being moved, the lens's mark, touched by a change being confirmed, picked.
@@ -300,46 +284,38 @@ const cardClasses = (selected: boolean, moving: boolean, mark: ItemMark | null, 
 };
 
 /**
- * The line under a competency's name: the lens's answer, with its icon, in place of the taxonomy; without a lens,
- * the rule's label or the taxonomy.
+ * The line under a competency's name (cardline.ts). Its marks are drawing alone: the card's name says each in words.
  *
  * @param {object} props The props.
- * @returns {ReactNode} The line.
+ * @returns {ReactNode} The line, or nothing when it would be empty, and the name then stands in the card's middle.
  */
-const CardLine = ({data}: {data: CompetencyData}): ReactNode => {
-    const {node, mark} = data;
-    if (!mark || !mark.line) {
-        return node.ruletype ? node.rulelabel : node.taxonomy;
-    }
-    return (
-        <>
-            {mark.icon ? <i className={`fa ${mark.icon} me-1`} aria-hidden="true" /> : null}
-            {mark.line}
-        </>
-    );
+const CardSub = ({data}: {data: CompetencyData}): ReactNode => {
+    const line = cardLine(data.node, data.mark, data.relations, data.findings);
+    return line ? (
+        <div className="local-dimensions-hubv2-card-sub">
+            {line.icon ? <i className={`fa ${line.icon}`} aria-hidden="true" /> : null}
+            {line.words ? <span className="local-dimensions-hubv2-card-words" title={line.title}>{line.words}</span> : null}
+            {line.marks.map((mark) => <i key={mark} className={`fa ${MARK_ICONS[mark]}`} aria-hidden="true" />)}
+            <FindingMark count={line.findings} />
+        </div>
+    ) : null;
 };
 
 /**
- * A competency's card: its colour or depth tile, its name, its taxonomy or rule, a count, and
- * the button that opens its children.
+ * The button that opens or closes a card's children, for the pointer alone: how many there are, once that was read, and a
+ * chevron, in one name.
  *
- * @param {object} props The node's props.
- * @returns {ReactNode} The card.
+ * @param {object} props The props.
+ * @returns {ReactNode} The button, or nothing on a leaf.
  */
-export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, rtl, toggle, multiselect, pick} = useCanvas();
-    const {node, expanded, childcount, depth, moving, mark, findings, impact, picked} = data as CompetencyData;
-    const {hovered, turn} = useHover(node.id);
-    // The admin's colours go straight into the style, never through the stylesheet: only a hex value passes.
-    const tilestyle = isHexColour(node.bgcolor)
-        ? {backgroundColor: node.bgcolor, color: isHexColour(node.textcolor) ? node.textcolor : undefined}
-        : undefined;
-    const tileclass = tilestyle ? 'local-dimensions-hubv2-tile-custom' : DEPTH_TILES[Math.min(depth, DEPTH_TILES.length) - 1];
-    // Without the admin's text colour the custom tile is a swatch: no glyph whose contrast is unknown.
-    const glyph = !tilestyle || tilestyle.color ? <i className="fa fa-bullseye" /> : null;
-    const shown = cardCount(node, childcount);
-    const countlabel = shown ? fillCount(labels, shown.kind === 'children' ? 'hubv2_children' : 'hubv2_courses', shown.count) : '';
-    const classes = cardClasses(!!selected, moving, mark, impact, picked);
+const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
+    const {labels, rtl, toggle} = useCanvas();
+    const {node, expanded, childcount} = data;
+    if (!node.haschildren) {
+        return null;
+    }
+    const count = cardCount(node, childcount);
+    const name = fill(labels[expanded ? 'hubv2_collapse' : 'hubv2_expand'], node.shortname);
     /**
      * Open or close the children, without selecting the node.
      *
@@ -350,6 +326,33 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
         event.stopPropagation();
         toggle(node.id);
     };
+    return (
+        <button
+            type="button"
+            className="local-dimensions-hubv2-open nodrag nopan"
+            aria-expanded={expanded}
+            aria-label={count === null ? name : `${name}, ${fillCount(labels, 'hubv2_children', count)}`}
+            tabIndex={-1}
+            onClick={onToggle}
+            onKeyDown={keepKeys}
+        >
+            {count === null ? null : <span aria-hidden="true">{count}</span>}
+            <i className={`fa ${chevron(expanded, rtl)}`} aria-hidden="true" />
+        </button>
+    );
+};
+
+/**
+ * A competency's card: its colour, its name, the line under it, and the button that opens its children.
+ *
+ * @param {object} props The node's props.
+ * @returns {ReactNode} The card.
+ */
+export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
+    const {labels, rtl, multiselect, pick} = useCanvas();
+    const {node, moving, mark, impact, picked} = data as CompetencyData;
+    const {hovered, turn} = useHover(node.id);
+    const classes = cardClasses(!!selected, moving, mark, impact, picked);
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
@@ -365,32 +368,16 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
                 </label>
             ) : null}
             <ImpactMark on={impact} />
-            <span className={`local-dimensions-hubv2-tile ${tileclass}`} style={tilestyle} aria-hidden="true">{glyph}</span>
-            <span className="local-dimensions-hubv2-card-text">
-                <span className="local-dimensions-hubv2-card-title">{node.shortname}</span>
-                <span className="local-dimensions-hubv2-card-sub"><CardLine data={data as CompetencyData} /></span>
-            </span>
-            <Elsewhere labels={labels} mark={mark} />
-            <FindingMark count={findings} />
-            {shown ? (
-                <span className="local-dimensions-hubv2-pill" title={countlabel}>
-                    <span aria-hidden="true">{shown.count}</span>
-                    <span className="visually-hidden">{countlabel}</span>
-                </span>
+            {isHexColour(node.bgcolor) ? (
+                // The site's colour goes straight into the style, never through the stylesheet: only a hex value passes.
+                <span className="local-dimensions-hubv2-cardband local-dimensions-hubv2-band" aria-hidden="true"
+                    style={{backgroundColor: node.bgcolor}} />
             ) : null}
-            {node.haschildren ? (
-                <button
-                    type="button"
-                    className="local-dimensions-hubv2-toggle nodrag nopan"
-                    aria-expanded={expanded}
-                    aria-label={fill(labels[expanded ? 'hubv2_collapse' : 'hubv2_expand'], node.shortname)}
-                    tabIndex={-1}
-                    onClick={onToggle}
-                    onKeyDown={keepKeys}
-                >
-                    <i className={`fa ${chevron(expanded, rtl)}`} aria-hidden="true" />
-                </button>
-            ) : null}
+            <div className="local-dimensions-hubv2-card-text">
+                <div className="local-dimensions-hubv2-card-title" title={node.shortname}>{node.shortname}</div>
+                <CardSub data={data as CompetencyData} />
+            </div>
+            <OpenButton data={data as CompetencyData} />
         </div>
     );
 };
@@ -412,36 +399,5 @@ export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
                 {fill(labels.hubv2_loadmore, String(Math.min(remaining, pagesize)))}
             </button>
         </div>
-    );
-};
-
-/**
- * The edge from a competency with a rule to one of its children: the rule's colour, and the
- * rule's label once, near the parent, on the first child's edge, on the side the children are.
- *
- * @param {object} props The edge's props.
- * @returns {ReactNode} The edge.
- */
-export const RuleEdge = (props: EdgeProps<CanvasEdge>): ReactNode => {
-    const {id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data} = props;
-    const [path] = getSmoothStepPath({sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition});
-    // Right to left, the children are to the parent's left: the label ends 14px left of the handle.
-    const placement = sourcePosition === Position.Left
-        ? `translate(-100%, -50%) translate(${sourceX - 14}px, ${sourceY}px)`
-        : `translate(0, -50%) translate(${sourceX + 14}px, ${sourceY}px)`;
-    return (
-        <>
-            <BaseEdge id={id} path={path} />
-            {data && data.label ? (
-                <EdgeLabelRenderer>
-                    <div
-                        className="local-dimensions-hubv2-edge-label"
-                        style={{transform: placement}}
-                    >
-                        {data.label}
-                    </div>
-                </EdgeLabelRenderer>
-            ) : null}
-        </>
     );
 };
