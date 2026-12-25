@@ -32,7 +32,7 @@ import ModalEvents from 'core/modal_events';
 let armed = false;
 
 /**
- * Listen, once a page, for the clicks outside every dialogue that wears the plugin's class.
+ * Listen, once a page, for the clicks outside every dialogue that wears a class of the plugin.
  *
  * Core's event is a jQuery one, which a native listener never hears. As in core, a dialogue that holds a form stays.
  *
@@ -43,7 +43,7 @@ export const init = () => {
         return;
     }
     armed = true;
-    $(document).on(ModalEvents.outsideClick, '.local-dimensions-modal', (event, modal) => {
+    $(document).on(ModalEvents.outsideClick, '.local-dimensions-modal, .local-dimensions-related-modal', (event, modal) => {
         if (event.isDefaultPrevented() || !modal || !modal.removeOnClose || modal.getModal().find('form').length > 0) {
             return;
         }

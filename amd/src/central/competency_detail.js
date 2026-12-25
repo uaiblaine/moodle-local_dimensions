@@ -293,6 +293,6 @@ export const openCompetencyDetailModal = async(competencyid) => {
     const closebtn = root[0].querySelector(SELECTORS.closeModal);
     if (closebtn) {
         closebtn.style.color = data.textcolor || '#fff';
-        closebtn.addEventListener('click', () => modal.hide());
+        closebtn.addEventListener('click', () => modal.destroy());
     }
 };

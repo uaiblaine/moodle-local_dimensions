@@ -69,6 +69,7 @@ No database changes.
   unlinked from its template is listed among the participants only for somebody who may read its owner's plans.
 - Plans of one template are created by one run at a time, a single plan added by hand included, so a person in two
   cohorts no longer gets two plans.
+- A cohort taken off a template while its plans wait for another run gets none.
 - Reports: a completed plan's competencies carry the order Moodle archived.
 - Custom CSS edited while *Enable custom SCSS* is off shows when it is switched on again; renaming an option of a custom
   field reaches the cards and filters at once; deleting the SCSS field takes its CSS off the pages.
@@ -100,7 +101,7 @@ No database changes.
   *Add* or a drop opens no second question, and neither does one on any *Remove* of the hub's dialogues; a question that
   could not be loaded is reported.
 - A lost connection while an enrolment action runs no longer leaves its row on "Processing": the hub asks again. One that
-  is lost when a row is selected is told; before, the action bar simply did not come.
+  is lost when a row is selected, or when a learner asks for a review, is told in words, not in an empty dialogue.
 - A drag whose move fails puts the competency back; the parent list of the competency form is in tree order; attaching a
   cohort that was attached already is not logged again; the category entry asks for the login before it looks the category
   up; the chosen structure is said to a screen reader.
