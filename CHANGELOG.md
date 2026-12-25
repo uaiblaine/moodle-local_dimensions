@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [v5.1.0.2] - 2026-12-24
+## [v4.5.0.2] - 2026-12-24
 
-The corrections and improvements the Moodle 5.3 line received since v5.1-r1, carried to this branch. The new features
+The corrections and improvements the Moodle 5.3 line received since v4.5-r1, carried to this branch. The new features
 that need Moodle 5.3 (the hub's React workspace and its map) stay there.
 
 ### Upgrading
