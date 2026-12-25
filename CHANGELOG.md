@@ -74,6 +74,12 @@ No database changes.
   field reaches the cards and filters at once; deleting the SCSS field takes its CSS off the pages.
 - A stored rule configuration that is not an object ended the Rules tab in an error.
 
+### Security
+
+- **Template counts for template readers only.** The hub told any logged-in user how many learning plan templates a
+  category, the site and the subtree of a category entry hold. They read 0 for a viewer who may not read templates there,
+  since Moodle shows such a viewer no template.
+
 ### Fixed: imports
 
 - Structure import: a taken ID number is an error on the file, which says where only to who may know; a competency whose

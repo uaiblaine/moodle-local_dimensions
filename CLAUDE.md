@@ -157,7 +157,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **Unlisted courses on the learner pages** (owner, 2026-12-23): a course `local_unlistedcourses` keeps out of
   listings is still named on the plan page and the tracker when a competency links it. That plugin is a listing rule,
   not a permission; `helper::readable_competency_courses()` asks core alone, and `optional_unlistedcourses_test` fails
-  on a third file that names the plugin.
+  on a second file that names the plugin.
 - **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
   `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
 - **A list reads per page, not per row**: a renderable or service that loops rows takes its lookups from a batch

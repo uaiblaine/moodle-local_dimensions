@@ -2902,7 +2902,10 @@ class helper {
                 continue;
             }
             $frameworkcount = (int) ($frameworkcounts[$catid] ?? 0);
-            $templatecount = (int) ($templatecounts[$catid] ?? 0);
+            // Core shows a learner no template, so neither does a count.
+            $templatecount = \core_competency\template::can_read_context(\context_coursecat::instance($catid))
+                ? (int) ($templatecounts[$catid] ?? 0)
+                : 0;
             $options[] = [
                 'id' => $catid,
                 'name' => plaintext::from_formatted($category->get_nested_name(false, ' / ', ['escape' => false])),
