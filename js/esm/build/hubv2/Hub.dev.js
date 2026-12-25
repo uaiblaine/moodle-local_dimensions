@@ -288,7 +288,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   pickedRef.current = picked;
   const [bulk, setBulk] = useState(null);
   const layersRef = useRef(false);
-  layersRef.current = editor !== null || moveDialog !== null || bulk !== null;
+  layersRef.current = [editor, moveDialog, bulk].some((layer) => layer !== null);
   const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
   useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);
   useEffect(() => {

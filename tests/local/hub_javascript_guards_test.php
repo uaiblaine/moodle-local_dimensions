@@ -864,7 +864,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
         );
         $this->assertStringContainsString(
-            'layersRef.current = editor !== null || moveDialog !== null || bulk !== null;',
+            'layersRef.current = [editor, moveDialog, bulk].some((layer) => layer !== null);',
             $hub
         );
         $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current)', $hub);
