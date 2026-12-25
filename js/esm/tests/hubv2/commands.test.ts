@@ -25,7 +25,7 @@
  */
 
 import {
-    ACTIONS, actionState, actionsFor, ariaShortcut, menuActionsFor, shortcutAction, shortcutCaps,
+    ACTIONS, actionState, actionsFor, ariaShortcut, menuActionsFor, shortcutAction, shortcutCaps, waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -212,6 +212,36 @@ describe('the workspace\'s commands', () => {
         expect(actionState('collapseall', context({empty: true}))).toBe('hidden');
         expect(actionState('expandall', context({expanding: true}))).toBe('disabled');
         expect(actionState('expandall', context())).toBe('enabled');
+    });
+});
+
+describe('undoing the last move', () => {
+    it('is offered only while there is one to undo, and never on an item', () => {
+        expect(actionState('undomove', context())).toBe('hidden');
+        expect(actionState('undomove', context({undoable: true}))).toBe('enabled');
+        expect(offered(['node', 'move'], context({undoable: true}))).not.toContain('undomove');
+        expect(menuActionsFor(context({undoable: true})).map((view) => view.spec.id)).not.toContain('undomove');
+    });
+
+    it('has Ctrl+Z and Cmd+Z, and leaves redoing and the plain letter alone', () => {
+        expect(shortcutAction({key: 'z', ctrlKey: true}, 'outline')).toBe('undomove');
+        expect(shortcutAction({key: 'Z', metaKey: true}, 'map')).toBe('undomove');
+        expect(shortcutAction({key: 'z', ctrlKey: true, shiftKey: true}, 'outline')).toBeNull();
+        expect(shortcutAction({key: 'z', ctrlKey: true, altKey: true}, 'outline')).toBeNull();
+        expect(shortcutAction({key: 'z'}, 'outline')).toBeNull();
+    });
+});
+
+describe('an action while a move is being written', () => {
+    it('waits when it opens something or writes, and goes on when it only looks', () => {
+        const waiting = ACTIONS.filter((spec) => waitsForMoves(spec.id)).map((spec) => spec.id);
+        expect(waiting).toEqual([
+            'edit', 'rename', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'relate', 'delete',
+            'fwedit', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete', 'addtop', 'fwnew', 'fwimport',
+            'bulkappearance', 'bulkmove', 'bulkdelete',
+        ]);
+        // The control: a step stands in the same line as the moves, and a view changes nothing.
+        expect([waitsForMoves('moveup'), waitsForMoves('viewmap'), waitsForMoves('check')]).toEqual([false, false, false]);
     });
 });
 

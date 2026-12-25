@@ -1,0 +1,94 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * Tests for a move's two requests: what each call becomes, how the answers are told apart, and the end of a wait core never ends.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {load} from '../../src/hubv2/amd';
+import {isRefusal} from '../../src/hubv2/moves';
+import {
+    PATIENCE, browse, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
+} from '../../src/hubv2/repository';
+
+jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
+
+const call = jest.fn();
+
+describe('a move\'s requests', () => {
+    beforeEach(() => {
+        call.mockReset();
+        (load as unknown as jest.Mock).mockResolvedValue({call});
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('send core\'s own calls together, in order, with ids alone', async() => {
+        call.mockReturnValue([Promise.resolve(true), Promise.resolve(true), Promise.resolve(false)]);
+        await sendMoves(5, [{kind: 'parent', parent: 2}, {kind: 'up'}, {kind: 'down'}]);
+        expect(call.mock.calls).toEqual([[[
+            {methodname: 'core_competency_set_parent_competency', args: {competencyid: 5, parentid: 2}},
+            {methodname: 'core_competency_move_up_competency', args: {id: 5}},
+            {methodname: 'core_competency_move_down_competency', args: {id: 5}},
+        ]]]);
+    });
+
+    it('read competencies and pages in one, and tell the answers apart', async() => {
+        const page = {items: [], total: 4};
+        call.mockReturnValue([Promise.resolve({found: true}), Promise.resolve({found: false}), Promise.resolve(page)]);
+        const answer = await readForMove(9, {nodes: [5, 2], pages: [{parent: 2, from: 50, count: 100}]});
+        expect(answer).toEqual({nodes: [{found: true}, {found: false}], pages: [page]});
+        expect(call).toHaveBeenCalledTimes(1);
+        expect(call.mock.calls[0][0][2]).toEqual({
+            methodname: 'local_dimensions_browse_structure', args: {frameworkid: 9, parentid: 2, limitfrom: 50, limitnum: 100},
+        });
+    });
+
+    it('hand on core\'s refusal as it came', async() => {
+        const refused = {errorcode: 'nopermissions', message: 'No.'};
+        call.mockReturnValue([Promise.reject(refused)]);
+        await expect(sendMoves(5, [{kind: 'up'}])).rejects.toBe(refused);
+    });
+
+    const asked: [string, () => Promise<unknown>][] = [
+        ['a move\'s calls', () => sendMoves(5, [{kind: 'up'}])],
+        ['what a move is decided from', () => readForMove(9, {nodes: [5], pages: []})],
+        ['a branch read again after a step', () => browse(9, 2, 0, 100)],
+        ['a competency looked for', () => getNode(5)],
+        ['a creation', () => createCompetency(9, 2, 'A', 'A1')],
+        ['the count after it', () => countCompetencies(9)],
+        ['the check before a deletion', () => deleteCheck(5)],
+    ];
+    it.each(asked)('give up on an answer that never comes, as on a lost one: %s', async(what, ask) => {
+        jest.useFakeTimers();
+        call.mockReturnValue([new Promise(() => undefined)]);
+        const sent = ask().then(() => 'answered', (error: unknown) => error);
+        await jest.advanceTimersByTimeAsync(PATIENCE - 1);
+        let settled = false;
+        sent.then(() => {
+            settled = true;
+            return null;
+        }).catch(() => null);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(false);
+        await jest.advanceTimersByTimeAsync(1);
+        const error = await sent;
+        expect(error).toBeInstanceOf(Error);
+        expect(isRefusal(error)).toBe(false);
+        // What the hub's error router takes for a connection that failed, and not for a fault to show in a dialogue.
+        expect((error as Error).message).toMatch(/^HTTP 5\d\d: /);
+    });
+});

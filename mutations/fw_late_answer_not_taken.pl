@@ -1,1 +1,1 @@
-s/event\.preventDefault\(\);(\s*redraw\.run\()/$1/m;
+s/event\.preventDefault\(\);(\s*const \{task\} = \(event as CustomEvent)/$1/m;

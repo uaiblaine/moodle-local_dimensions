@@ -33,6 +33,7 @@
  */
 
 import {FRAMEWORK_ID, competencyKey, moreKey, parentKey} from './graph';
+import {indentOf} from './outlinewidth';
 import {ROOT, isExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 import type {StructureNode} from './types';
@@ -94,23 +95,53 @@ export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => 
     return rows;
 };
 
-/** One part of a row's quiet meta, after its name. */
+/** The display options of the outline, which the classic list shares; each shows or leaves out one part of every row. */
+export type OutlineDisplay = {idnumber: boolean, taxonomy: boolean, rule: boolean};
+
+/** One of them. */
+export type DisplayOption = keyof OutlineDisplay;
+
+/** The options in the order of their menu, each with the member of the kept preference that holds it. */
+export const DISPLAY_MEMBERS: Record<DisplayOption, 'id' | 'tax' | 'rule'> = {idnumber: 'id', taxonomy: 'tax', rule: 'rule'};
+
+/**
+ * The display options as the preference holds them; the rule is shown until it is turned off.
+ *
+ * @param {object} kept The preference's `structure` section.
+ * @returns {object} The options.
+ */
+export const displayFrom = (kept: Record<string, unknown>): OutlineDisplay =>
+    ({idnumber: !!kept.id, taxonomy: !!kept.tax, rule: kept.rule !== false});
+
+/**
+ * Where a row's parts start, for its `padding-inline-start`: one formula for the outline's rows, those of a branch being
+ * loaded, the inline editor and the tree of the move dialogue.
+ *
+ * @param {number} level The row's level, the framework's being 1.
+ * @param {boolean} narrow Whether the outline is a narrow one, whose levels are indented less.
+ * @returns {string} The length.
+ */
+export const rowIndent = (level: number, narrow = false): string => `${0.25 + indentOf(level, narrow)}rem`;
+
+/** One part of a row's quiet meta, at its end. */
 export type MetaPart = {kind: 'count', value: number} | {kind: 'rule', label: string} | {kind: 'related', value: number};
 
 /**
- * What a row shows after its name, in that order: its count (the framework's competencies, a loaded
- * parent's children), a rule's mark, and its related competencies when they are known and any.
+ * What a row shows at its end, the last to give way first: its count (the framework's competencies, a loaded
+ * parent's children), a rule's mark unless the display options leave it out, and its related competencies when they
+ * are known and any. The count stands last on the row, so they are drawn in the other order (styles.css).
  *
- * Each part is short (a number, an icon, an icon and a number) and gives way before the name does;
- * the rule's label and the words of each part are in the row's description, never only on screen.
+ * Each part is short (a number, an icon, an icon and a number), and is drawn whole or not at all, before the name loses
+ * anything; the rule's label and the words of each part are in the row's description, never only on screen.
  * A "load more" row carries none: it says what is left in its own name.
  *
  * @param {object} row The row.
  * @param {number} competencies The framework's competency count.
  * @param {number|null} related The row's related competencies, when known.
+ * @param {boolean} rule Whether rules are shown.
  * @returns {Array} The parts.
  */
-export const rowMeta = (row: OutlineRow, competencies: number, related: number | null): MetaPart[] => {
+export const rowMeta = (row: OutlineRow, competencies: number, related: number | null, rule: boolean): MetaPart[] => {
     if (row.kind === 'more') {
         return [];
     }
@@ -121,7 +152,7 @@ export const rowMeta = (row: OutlineRow, competencies: number, related: number |
     if (row.childcount !== null) {
         parts.push({kind: 'count', value: row.childcount});
     }
-    if (row.node?.ruletype) {
+    if (rule && row.node?.ruletype) {
         parts.push({kind: 'rule', label: row.node.rulelabel});
     }
     if (related !== null && related > 0) {

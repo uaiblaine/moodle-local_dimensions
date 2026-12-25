@@ -9,12 +9,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * then. A layer opened by another layer that has since closed (the palette or a menu running "Move to") gives
  * it to the selected item of the pane that last had the focus, or of the pane still drawn.
  *
- * Pure: Jest pins it without a DOM.
+ * What comes with an answer (a move that ended) takes the focus only where it left it: a person who went on to the search or
+ * the panel meanwhile keeps it.
  *
  * @module     local_dimensions/hubv2/focusreturn
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { isTextField } from "./gestures";
+const PLACES = [
+  ["toast", '[data-region="move-toast"]'],
+  ["tree", ".local-dimensions-hubv2-tree"],
+  ["map", ".local-dimensions-hubv2-canvas"]
+];
 const drawnPane = /* @__PURE__ */ __name((wanted, panes) => {
   if (wanted && panes[wanted]) {
     return wanted;
@@ -28,8 +35,21 @@ const focusReturn = /* @__PURE__ */ __name((origin, lastpane, panes) => {
   const pane = drawnPane(origin.kind === "item" ? origin.pane : lastpane, panes);
   return pane ? { kind: "item", pane } : { kind: "none" };
 }, "focusReturn");
+const focusPlace = /* @__PURE__ */ __name((active, workspace) => {
+  if (active === null || active === document.body) {
+    return "nothing";
+  }
+  if (isTextField(active)) {
+    return "field";
+  }
+  const place = workspace?.contains(active) ? PLACES.find(([, selector]) => active.closest(selector) !== null) : void 0;
+  return place ? place[0] : "elsewhere";
+}, "focusPlace");
+const mayTakeFocus = /* @__PURE__ */ __name((active, workspace) => !["field", "elsewhere"].includes(focusPlace(active, workspace)), "mayTakeFocus");
 export {
   drawnPane,
-  focusReturn
+  focusPlace,
+  focusReturn,
+  mayTakeFocus
 };
 //# sourceMappingURL=focusreturn.dev.js.map

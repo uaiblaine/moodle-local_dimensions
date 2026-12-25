@@ -84,7 +84,7 @@ The Competencies tab has three views, switched beside the framework select: **Ou
 their side; switching among them keeps the opened branches and the selection, and does not reload
 the tab.
 
-- **Outline**: the framework as a real tree (an ARIA tree view) of 32 px rows (40 px on a touch
+- **Outline**: the framework as a real tree (an ARIA tree view) of 36 px rows (48 px on a touch
   screen), indented by level, each with an expand chevron, the competency's colour, its name and,
   at the end, its number of children, its rule and, for the selected one, its related competencies.
   It is one Tab stop: the arrow keys walk it (Right opens a branch or goes into it, Left closes it or
@@ -93,8 +93,8 @@ the tab.
   branch ends in a "Load more" row. **Expand all** opens every branch level by level and stops at
   500 competencies, saying so; **Collapse all** closes them all.
 - **Map**: the tree as a canvas of nodes, below.
-- **Both**: the outline at the left (about 264 px, resizable by dragging its divider or with the
-  arrow keys, Home and End) and the map beside it. Selecting in the outline selects on the map and
+- **Both**: the outline at the left (360 px, less where the map and the panel need the room, resizable by
+  dragging its divider or with the arrow keys, Home and End) and the map beside it. Selecting in the outline selects on the map and
   brings the node into view; selecting on the map scrolls the outline to the row.
 
 The outline, the map and the panel stand one under the other where the workspace itself is under 816 px
@@ -108,8 +108,8 @@ parent-child edges in the rule's colour under a competency with a rule, and dott
 selected competency's related ones. The tree loads lazily (25 children at a time), pans and zooms,
 and has an overview map. The item's actions are the hub's
 own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
-on the map, by click or Enter; the confirmation names the current or new parent whose rule core
-resets), move up or down, and delete. The map is one Tab stop
+on the map, by click or Enter; it asks first only when core would erase the current or the new parent's
+rule), move up or down, and delete. The map is one Tab stop
 too, walked by the same keys as the outline, each node named with its level, its position among its
 siblings, whether it is open, its children, its rule and its relation to the selected competency. Delete first asks the read-only `local_dimensions_competency_delete_check` service: when
 core would refuse (the competency or one of its descendants is in a learning plan template, a
@@ -235,8 +235,8 @@ command palette. The panel only describes. Hovering a card or a row shows its to
 child** and the "more" button, which opens the menu. On the selected item it stays, and on the map, or in
 the Tree view, **Link courses and activities** and **Set the rule** join it; beside each other, the tree
 and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
-toolbar is hidden while competencies are picked and while a move is being picked. A row of a narrow tree
-shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
+toolbar is hidden while competencies are picked and while a move is being picked. A row whose name the
+buttons would leave no room for shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
 it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
 and its keys and gestures do nothing; core checks the right again on every change.
 
@@ -247,10 +247,12 @@ and its keys and gestures do nothing; core checks the right again on every chang
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
+| | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move, while nothing else was written since; with the focus on the outline, the map, the message about the move or on nothing |
 | | Delete | Delete the competency, after the usual check and confirmation |
 | On a row of the outline | F2 | Rename the competency in place |
 | | Ctrl+Enter (Cmd+Enter), Insert | Type a new sibling right below: a name and an ID number (the next one is offered when the siblings' numbers show a pattern); Enter saves and opens the next one, Escape stops |
 | | Ctrl+Shift+Enter | Type a new first child |
+| | Drag with the mouse | Move the competency, its children with it, to another place; **Move to…** reaches the same places by keyboard. Escape gives the drag up |
 
 #### Acting on several competencies at once
 
@@ -276,18 +278,44 @@ The dock says how many are picked and offers:
   "Competency custom fields updated" event per competency that changed.
 - **Move under…**: the **Move to** dialogue for every picked competency whose parent is not picked too;
   those already under the chosen parent are skipped, the others move one by one, in the tree's order,
-  and the first one core refuses stops the run and is named.
+  and the first one that cannot go stops the run and is named, with why: core refused it, or it would erase a rule that
+  another manager set meanwhile.
 - **Delete…**: asks core first, for each picked competency whose parent is not picked too, then one
   confirmation says how many can be deleted, what goes with them, and which core will refuse and why;
   only those core allows are deleted.
 
 What core refuses stays picked; everything else is released when the action is done.
 
-**Move to…** in the menu or the palette opens a dialogue to choose the new parent from a tree of the
-framework or by searching; it cannot offer the competency itself or one of its descendants, marks the
-current parent, and says which parent's rule core will reset before the move is confirmed. Adding a
-competency under a parent that has a rule asks first, because core resets that rule too. The
-outline's **Display options** (identifiers, taxonomy) are the classic list's, saved in the same
+**Move to…** in the menu or the palette opens a dialogue on the parent and the place the competency has. *Under* chooses the
+parent, from a tree of the framework or by searching; it cannot offer the competency itself or one of its descendants.
+*Position* chooses the place there: a list of places, each named by what stands before it, or, over a hundred siblings, a
+number with that name under it. Before the move is confirmed it says which parent's rule core will erase, and that such a
+move cannot be undone. A new parent picked on the map moves the competency at once, to the end of its children, and opens the
+same dialogue only when a rule would go.
+
+**Dragging a row** of the outline with the mouse moves the competency as well, by any part of the row that is not a control. Over
+the upper or the lower edge of a row a line shows the place between two rows, and over its middle the row is tinted: the
+competency becomes its last child. On the structure's row it goes to the top level. Under the last child of a branch, moving
+the pointer towards the start of the row climbs to the level above, one for each 16 px. Words beside the pointer say the
+place ("In Teaching and learning, position 2 of 5"). Resting on a closed branch, or on "Load more", opens it, and near an edge the
+outline scrolls after a moment, for a pointer that went towards the edge. A row cannot be dropped inside itself; a press let go
+at once, or where the row already is, is a click. A row does not drag while competencies are picked or while another move is
+out, and says so; held until that move ends, it does, and is dropped once the pointer has gone on, since the rows may have moved
+under it. Escape gives it up while it waits as well. When the drop would erase a rule,
+**Move to…** opens filled in and asks first. A finger or a pen scrolls the outline instead, and moves with **Move to…**.
+
+A move reads the competency, both parents and the order again just before it writes, so what another manager did meanwhile
+is found out and said instead of overwritten. While it is out the competency waits in its place, says how far it is when it
+takes more than a second, and the browser asks before the page is left. A message over the foot of the tree then says where
+it is, with **Undo**, for twenty seconds and as long as the pointer or the focus is on it; Ctrl+Z (Cmd+Z) and **Undo the last
+move** in the palette do the same until something else is written. A move that erased a rule cannot be undone.
+
+A write the server never answers is given up after 90 seconds and told as what it is: not known to have been done. That goes for
+a move, a new competency, a rename, a deletion (of one or of several, where the run ends) and an appearance. What it may have
+changed is read again, and the message says so when that could not be read either.
+
+Adding a competency under a parent that has a rule asks first, because core erases that rule too. The
+outline's **Display options** (identifiers, taxonomy, the rule's icon) are the classic list's, saved in the same
 preference.
 
 The read-only `local_dimensions_get_framework_insights` service answers, for one framework, how each
@@ -330,9 +358,10 @@ number the site already uses, are refused before anything is written. The same a
 ### Competencies and their rules
 
 The classic view of the Competencies tab shows one framework as a lazy tree with search-and-reveal and drag-and-drop
-to reorder and reparent. Core resets a parent's completion rule when a child is added under it or
+to reorder and reparent; a competency is never moved inside itself, which core would accept, breaking its branch up. Core
+erases a parent's completion rule when a child is added under it or
 moves in or out: adding and dragging ask first when there is a rule to lose, and the competency form
-names the rules the chosen parent resets. *Show competency rule* puts each parent's completion rule beside it as a
+names the rules the chosen parent erases. *Show competency rule* puts each parent's completion rule beside it as a
 chip ("All children are complete", "Points required are met"); *Show taxonomy* and *Show
 identifiers* add the rest. Selecting a competency opens its detail: its label, ID number,
 tags, how many courses, activities and learning plans use it, its description and its related

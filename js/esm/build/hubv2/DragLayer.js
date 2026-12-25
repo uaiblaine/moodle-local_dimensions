@@ -1,0 +1,11 @@
+import{useLayoutEffect as u}from"react";import{ROOT as d}from"./tree";import{fill as p,fillCount as m,fillObject as c}from"./strings";import{jsx as o,jsxs as l}from"react/jsx-runtime";/**
+ * What follows the pointer while a row of the outline is dragged: the copy of the row, and the words for where it would land,
+ * or the words alone where a drag was tried that cannot be. And the line drawn between two rows (DropLine).
+ *
+ * All of it is for the eye. The drag says nothing to a screen reader but its cancelling, as "Move to" is the way for whoever
+ * uses one, and the move it ends in is told as any other.
+ *
+ * @module     local_dimensions/hubv2/DragLayer
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const y=(n,e,r)=>{if(e.kind==="refused")return n.hubv2_drag_self;if(e.kind!=="place")return"";const{parent:a,position:i}=e.place;return i==="last"?a===d?n.hubv2_drag_intotop:p(n.hubv2_drag_into,r(a)):c(a===d?n.hubv2_drag_intop:n.hubv2_drag_in,{parent:r(a),position:String(i+1),total:String(e.total??i+1)})},g=(n,e)=>e===null?n.hubv2_drag_withsome:e===0?"":m(n,"hubv2_drag_with",e),b=({labels:n,copy:e,words:r,refused:a,layerRef:i,place:t})=>{const s=e?g(n,e.children):"";return u(()=>t(),[t,r,s]),l("div",{ref:i,className:"local-dimensions-hubv2-drag","data-region":"drag-layer","aria-hidden":"true",children:[e?l("div",{className:"local-dimensions-hubv2-dragcopy",children:[o("span",{className:e.band.className,style:e.band.style}),o("span",{className:"local-dimensions-hubv2-dragcopy-name",children:e.name}),s?o("span",{className:"local-dimensions-hubv2-dragcopy-with",children:s}):null]}):null,r?o("div",{className:a?"local-dimensions-hubv2-dragwords local-dimensions-hubv2-dragwords--refused":"local-dimensions-hubv2-dragwords",children:r}):null]})},N=({indent:n,boxed:e})=>l("li",{role:"none","aria-hidden":"true",className:e?"local-dimensions-hubv2-dropline local-dimensions-hubv2-dropline--boxed":"local-dimensions-hubv2-dropline",style:{paddingInlineStart:n},children:[o("span",{className:"local-dimensions-hubv2-dropline-ring"}),o("span",{className:"local-dimensions-hubv2-dropline-rule"})]});var _=b;export{N as DropLine,_ as default,y as dropWords};

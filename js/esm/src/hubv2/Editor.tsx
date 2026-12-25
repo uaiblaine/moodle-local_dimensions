@@ -31,6 +31,7 @@
 
 import {useEffect, useId, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
+import {rowIndent} from './outlinerows';
 import type {Labels} from './strings';
 
 /** The editor's props. */
@@ -42,6 +43,8 @@ export type EditorProps = {
     label: string,
     // The level the row stands at, for its indent.
     level: number,
+    // Whether the outline is a narrow one, whose levels are indented less.
+    narrow: boolean,
     initialname: string,
     initialidnumber: string,
     // Store what was typed; resolves with the server's refusal in words, or null once stored.
@@ -55,7 +58,8 @@ export type EditorProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The row.
  */
-const Editor = ({labels, mode, label, level, initialname, initialidnumber, onSave, onCancel}: EditorProps): ReactNode => {
+const Editor = (props: EditorProps): ReactNode => {
+    const {labels, mode, label, level, narrow, initialname, initialidnumber, onSave, onCancel} = props;
     const [name, setName] = useState(initialname);
     const [idnumber, setIdnumber] = useState(initialidnumber);
     const [error, setError] = useState('');
@@ -123,7 +127,7 @@ const Editor = ({labels, mode, label, level, initialname, initialidnumber, onSav
 
     const described = error ? errorid : undefined;
     return (
-        <li role="none" className="local-dimensions-hubv2-oeditor" style={{paddingInlineStart: `${0.25 + (level - 1) * 1.25}rem`}}>
+        <li role="none" className="local-dimensions-hubv2-oeditor" style={{paddingInlineStart: rowIndent(level, narrow)}}>
             <div role="group" aria-label={label} className="local-dimensions-hubv2-oeditor-group" onKeyDown={onKeyDown}>
                 <span className="local-dimensions-hubv2-otoggle" aria-hidden="true" />
                 <input

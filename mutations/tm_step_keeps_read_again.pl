@@ -1,0 +1,1 @@
+s/wrote\(\[id\]\);/wrote();/;

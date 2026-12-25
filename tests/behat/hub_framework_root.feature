@@ -29,7 +29,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
 
   Scenario: A manager renames the structure through "Edit structure" on the root, and the outline and the select follow
     Given I log in as "admin"
-    # Wide enough for the outline to have its default width, where the row carries its whole toolbar.
+    # Wide enough for the outline to have its first width, where the row carries its whole toolbar.
     And I change window size to "1600x1000"
     When I visit "/local/dimensions/central.php"
     Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"

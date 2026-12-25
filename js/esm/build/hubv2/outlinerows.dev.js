@@ -19,6 +19,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { FRAMEWORK_ID, competencyKey, moreKey, parentKey } from "./graph";
+import { indentOf } from "./outlinewidth";
 import { ROOT, isExpanded, visibleItems } from "./tree";
 const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
   const rows = [{
@@ -77,7 +78,10 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
   });
   return rows;
 }, "outlineRows");
-const rowMeta = /* @__PURE__ */ __name((row, competencies, related) => {
+const DISPLAY_MEMBERS = { idnumber: "id", taxonomy: "tax", rule: "rule" };
+const displayFrom = /* @__PURE__ */ __name((kept) => ({ idnumber: !!kept.id, taxonomy: !!kept.tax, rule: kept.rule !== false }), "displayFrom");
+const rowIndent = /* @__PURE__ */ __name((level, narrow = false) => `${0.25 + indentOf(level, narrow)}rem`, "rowIndent");
+const rowMeta = /* @__PURE__ */ __name((row, competencies, related, rule) => {
   if (row.kind === "more") {
     return [];
   }
@@ -88,7 +92,7 @@ const rowMeta = /* @__PURE__ */ __name((row, competencies, related) => {
   if (row.childcount !== null) {
     parts.push({ kind: "count", value: row.childcount });
   }
-  if (row.node?.ruletype) {
+  if (rule && row.node?.ruletype) {
     parts.push({ kind: "rule", label: row.node.rulelabel });
   }
   if (related !== null && related > 0) {
@@ -121,8 +125,11 @@ const editorSlot = /* @__PURE__ */ __name((rows, parentkey, afterkey) => {
   return rows[last].key;
 }, "editorSlot");
 export {
+  DISPLAY_MEMBERS,
+  displayFrom,
   editorSlot,
   outlineRows,
+  rowIndent,
   rowMeta,
   scrollToShow
 };

@@ -520,6 +520,66 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * A competency's row, or the framework's, in the tree of the hub's workspace.
+     *
+     * @param string $name The name in the row.
+     * @return \Behat\Mink\Element\NodeElement The row.
+     */
+    protected function get_competency_row(string $name): \Behat\Mink\Element\NodeElement {
+        $has = static fn(string $class): string => "contains(concat(' ', normalize-space(@class), ' '), ' {$class} ')";
+        return $this->find('xpath', '//ul[' . $has('local-dimensions-hubv2-tree') . "]/li[@role='treeitem'][.//span["
+            . $has('local-dimensions-hubv2-oname') . '][.=' . behat_context_helper::escape($name) . ']]');
+    }
+
+    /**
+     * Drags a row of the workspace's tree with the mouse over a part of another row, and keeps the button down.
+     *
+     * Core's own step lets go in the middle of its target, so it reaches no place between two rows, and it is over in about
+     * the time under which the workspace takes a press for a hurried click (QUICK in usetreedrag.ts). This one waits longer
+     * than that before it ends. The button is let go by the step after it.
+     *
+     * @When I drag the competency row :source over the :part of the competency row :target
+     * @param string $source The name in the row to drag.
+     * @param string $part The part of the other row: top, middle or bottom.
+     * @param string $target The name in the other row.
+     * @return void
+     */
+    public function i_drag_the_competency_row_over(string $source, string $part, string $target): void {
+        // How far from the row's middle, in halves of its height: before it, inside it and after it.
+        $parts = ['top' => -0.8, 'middle' => 0, 'bottom' => 0.8];
+        if (!isset($parts[$part])) {
+            throw new ExpectationException('A row has a top, a middle and a bottom, not a "' . $part . '".', $this->getSession());
+        }
+        $from = $this->get_webdriver_element_from_node_element($this->get_competency_row($source));
+        $to = $this->get_webdriver_element_from_node_element($this->get_competency_row($target));
+        $driver = $this->getSession()->getDriver()->getWebDriver();
+        // The offset counts from the middle of the element, as WebDriver has it.
+        $offset = (int) round($parts[$part] * $to->getSize()->getHeight() / 2);
+        $driver->action()->clickAndHold($from)->moveToElement($to, 0, $offset)->perform();
+        usleep(400000);
+    }
+
+    /**
+     * Lets go of what the mouse drags, where it is.
+     *
+     * @When I let go of the competency row
+     * @return void
+     */
+    public function i_let_go_of_the_competency_row(): void {
+        $this->getSession()->getDriver()->getWebDriver()->action()->release()->perform();
+    }
+
+    /**
+     * Presses Shift+F10, the keyboard's way to a context menu; core's step for a named key has no F keys.
+     *
+     * @When I press Shift+F10
+     * @return void
+     */
+    public function i_press_shift_f10(): void {
+        behat_base::type_keys($this->getSession(), [behat_keys::SHIFT, behat_keys::F10]);
+    }
+
+    /**
      * Checks that two competencies hold the same data: their own fields, their custom fields and their files.
      *
      * What two competencies cannot share is left out: ids, the ID number, their place among their siblings and the

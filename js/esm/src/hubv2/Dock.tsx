@@ -29,10 +29,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useRef} from 'react';
 import type {MouseEvent, ReactNode} from 'react';
 import type {ActionId, ActionView} from './commands';
 import {dockCount} from './bulk';
 import type {Labels} from './strings';
+import {useRoom} from './useroom';
 
 /** The dock's props. */
 export type DockProps = {
@@ -44,6 +46,8 @@ export type DockProps = {
     actions: ActionView[],
     onRun: (id: ActionId, button: HTMLButtonElement) => void,
     onClear: () => void,
+    // Told how tall it is, in pixels, and 0 once it is gone.
+    onRoom?: (height: number) => void,
 };
 
 /**
@@ -62,16 +66,15 @@ const buttonClass = (view: ActionView, index: number): string => {
 };
 
 /**
- * The dock.
+ * The dock as it is drawn.
  *
  * @param {object} props The props.
- * @returns {ReactNode} The dock, or nothing when no action is offered.
+ * @returns {ReactNode} The dock.
  */
-const Dock = (props: DockProps): ReactNode => {
-    const {labels, count, hidden, actions, onRun, onClear} = props;
-    if (actions.length === 0) {
-        return null;
-    }
+const Bar = (props: DockProps): ReactNode => {
+    const {labels, count, hidden, actions, onRun, onClear, onRoom} = props;
+    const box = useRef<HTMLDivElement>(null);
+    useRoom(box, onRoom);
     const plain = actions.filter((view) => !view.spec.danger);
     const danger = actions.filter((view) => view.spec.danger);
     /**
@@ -94,7 +97,7 @@ const Dock = (props: DockProps): ReactNode => {
         </button>
     );
     return (
-        <div className="local-dimensions-hubv2-dock" role="region" aria-label={labels.hubv2_bulk_dock}
+        <div ref={box} className="local-dimensions-hubv2-dock" role="region" aria-label={labels.hubv2_bulk_dock}
             data-region="bulk-dock">
             <span className="local-dimensions-hubv2-dockcount" aria-live="polite">
                 {dockCount(labels, count, hidden)}
@@ -107,5 +110,13 @@ const Dock = (props: DockProps): ReactNode => {
         </div>
     );
 };
+
+/**
+ * The dock.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The dock, or nothing when no action is offered.
+ */
+const Dock = (props: DockProps): ReactNode => (props.actions.length === 0 ? null : <Bar {...props} />);
 
 export default Dock;

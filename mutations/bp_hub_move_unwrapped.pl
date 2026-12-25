@@ -1,1 +1,1 @@
-s/!await askOnce\(\(\) => askMove\(source, target\)\)/!await askMove(source, target)/;
+s/return inLane\(async\(tools\) => \{/return (async(tools: MoveTools) => {/;

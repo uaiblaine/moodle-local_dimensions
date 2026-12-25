@@ -1,0 +1,653 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * The workspace's one door to a move: it binds moves.ts to the server, the lane, the tree, the words, the offer to undo and
+ * the focus.
+ *
+ * One thing at a time. A move being written and an open layer never exist together: a move starts only while nothing is
+ * open, and what opens something or writes waits here for the lane to be empty (afterwards()) and reads what it needs only
+ * then. The question about a rule is no wait: the move ends, "Move to" opens filled in, and its answer is another move, read
+ * again from the start.
+ *
+ * The tree is drawn once, when the server has answered, from what was read after the writes. Until then the row stays where
+ * it was and says that it is moving, in words after a second.
+ *
+ * While writes are out the browser asks before the page is left, since core keeps the calls already done. A page brought
+ * back from memory lets go of the lane, as core never settles what it left behind, and reads the move that was out again.
+ *
+ * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
+ * for the words (failure()) and hands them on.
+ *
+ * What changes an order or a parent and is not a single move (a step, a new competency, the dock's run) goes through run(),
+ * in the same lane. The state of a move lives in this page alone; nothing of it is stored.
+ *
+ * @module     local_dimensions/hubv2/usemoves
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useEffect, useState} from 'react';
+import type {RefObject} from 'react';
+import {notifyError} from './amd';
+import {shortcutCaps, specOf} from './commands';
+import type {Shortcut} from './commands';
+import {createLane} from './lane';
+import {outcomeWords} from './move';
+import type {MoveWords} from './move';
+import {isRefusal, offerEvent, readAgain, runMove, undoAsk} from './moves';
+import type {ErasedRule, Flight, MoveAsk, MoveDeps, MoveOutcome} from './moves';
+import type {Place} from './movesteps';
+import {track} from './pending';
+import {readForMove, sendMoves} from './repository';
+import {fill, fillObject} from './strings';
+import type {Labels} from './strings';
+import type {Placed, Tree} from './tree';
+import {offerAfter, takesUndoKey} from './undo';
+import type {FocusPlace, UndoRecord} from './undo';
+
+/** How long a move goes on before it is said to, in milliseconds. */
+export const SILENCE = 1000;
+
+/** The competency on its way: where to, when one place was asked for, and what to say of it, empty at first. */
+export type Out = {id: number, place: Place | null, words: string};
+
+/** The message about the last move. */
+export type Toast = MoveWords & {
+    // Another number for another message, though the words be the same.
+    serial: number,
+    // Whether the move can be undone from it.
+    undo: boolean,
+    // The move nobody knows the end of, to be read again; null for any other.
+    flight: Flight | null,
+};
+
+/** A move that would erase rules nobody agreed to: "Move to" asks, filled in. */
+export type Question = {ask: MoveAsk, rules: ErasedRule[]};
+
+/** What the moves need of the workspace, read when it is needed. */
+export type MovesHost = {
+    tree: () => Tree,
+    nameOf: (id: number) => string,
+    // Draw what was read after a move: the tree in one change, the competency current and in view, and the focus on it when
+    // the person has not taken it elsewhere. `joined` says that it has another parent than before.
+    land: (placed: Placed, joined: boolean) => Promise<void>,
+    // Take out of the tree what the server no longer has.
+    drop: (ids: number[]) => void,
+    say: (message: string) => void,
+    // Give an item's row the focus: the control pressed is about to go.
+    focus: (id: number) => void,
+    focusPlace: () => FocusPlace,
+    layerOpen: () => boolean,
+    // Whether a form or a dialogue is open or on its way, as of this moment and not as last drawn.
+    taken: () => boolean,
+    // Close what opened over the panes while a move was read: its question is about to be asked there.
+    clear: () => void,
+    // A competency changed its parent: what is said of the framework is read again.
+    changed: () => void,
+};
+
+/** What a job of the lane is given: what a move needs, and what marks a competency as on its way. */
+export type MoveTools = {
+    fly: (ask: MoveAsk) => Promise<MoveOutcome>,
+    live: () => boolean,
+    // Whether nothing has the person's attention: a question, or a dialogue asked for, came while the job waited its turn. A
+    // dialogue that is only on its way is told, since there is nothing to see of it.
+    free: () => boolean,
+    mark: (id: number, place: Place | null) => void,
+};
+
+/** The moves of a workspace. */
+export type Moves = {
+    out: Out | null,
+    toast: Toast | null,
+    question: Question | null,
+    // Whether anything is in the lane, as last drawn; busy() is the answer of this moment.
+    working: boolean,
+    busy: () => boolean,
+    // Whether a competency's own move is out: it takes no command.
+    holds: (id: number) => boolean,
+    // Whether the last move can be undone now.
+    undoable: () => boolean,
+    // Move a competency (moves.moveAsk()). Resolves once it is told; never rejects.
+    move: (ask: MoveAsk) => Promise<void>,
+    undo: () => void,
+    // Read a move again whose end is not known.
+    again: (flight: Flight) => void,
+    // Run something that changes an order in the lane; null when the page was left and brought back meanwhile.
+    run: <T>(job: (tools: MoveTools) => Promise<T>) => Promise<T | null>,
+    // Do something once nothing is in the lane, at once when nothing is. Only the last asked for is done.
+    afterwards: (task: () => void) => void,
+    // Resolves once nothing is in the lane.
+    whenQuiet: () => Promise<void>,
+    // Say what a job of its own has to say of a move, in the message as well; with the move nobody knows the end of, it can be
+    // read again from there.
+    tell: (words: MoveWords, lost?: Flight | null) => void,
+    // What went wrong and the person has not closed yet, in words; null for nothing.
+    failure: () => string | null,
+    // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
+    // a move of theirs again.
+    wrote: (placed?: number[]) => void,
+    closeToast: () => void,
+    closeQuestion: () => void,
+};
+
+/**
+ * The flight of a competency that was created and whose move has not begun: what a page brought back from memory looks for, and
+ * tells. That it exists is told whatever became of the move.
+ *
+ * @param {object} ask The move.
+ * @returns {object} The flight.
+ */
+const unsent = (ask: MoveAsk): Flight => ({
+    ask, rules: [],
+    was: {parent: ask.from, index: -1, after: null, before: null, total: 0},
+    position: typeof ask.place.position === 'number' ? ask.place.position : -1,
+});
+
+/**
+ * What the browser asks before the page is left.
+ *
+ * @param {object} event The beforeunload event.
+ * @returns {void}
+ */
+const askToStay = (event: BeforeUnloadEvent): void => {
+    event.preventDefault();
+    // Safari asks for this one.
+    event.returnValue = true;
+};
+
+/**
+ * The moves of a workspace.
+ *
+ * @param {object} labels The labels.
+ * @param {number} frameworkid The framework.
+ * @param {boolean} mac Whether Cmd stands for Ctrl.
+ * @param {object} host What they need of the workspace; set before anything is pressed.
+ * @returns {object} The moves.
+ */
+export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host: RefObject<MovesHost | null>): Moves => {
+    const [out, setOut] = useState<Out | null>(null);
+    const [toast, setToast] = useState<Toast | null>(null);
+    const [question, setQuestion] = useState<Question | null>(null);
+    const [working, setWorking] = useState(false);
+
+    // An initialiser, which runs at the mount alone: one lane for the life of the workspace.
+    const [moves] = useState(() => {
+        const lane = createLane(() => setWorking(false));
+        let offer: UndoRecord | null = null;
+        let asked: Question | null = null;
+        let flight: Flight | null = null;
+        let waiting: (() => void) | null = null;
+        let current: Out | null = null;
+        let shown: Toast | null = null;
+        let serial = 0;
+        let timer = 0;
+        // What is said of a move that takes long, once it does.
+        let pace = '';
+
+        /**
+         * The workspace.
+         *
+         * @returns {object} What it lends.
+         */
+        const at = (): MovesHost => host.current as MovesHost;
+
+        /**
+         * Change what is on its way.
+         *
+         * @param {object|null} next The competency, or null for none.
+         * @returns {void}
+         */
+        const show = (next: Out | null): void => {
+            current = next;
+            setOut(next);
+        };
+
+        /**
+         * Change the message.
+         *
+         * @param {object|null} next The message, or null for none.
+         * @returns {void}
+         */
+        const post = (next: Toast | null): void => {
+            shown = next;
+            setToast(next);
+        };
+
+        /**
+         * Put a question to the person, or take it away. Nothing else stays open under it.
+         *
+         * @param {object|null} next The question.
+         * @returns {void}
+         */
+        const ask = (next: Question | null): void => {
+            if (next) {
+                at().clear();
+            }
+            asked = next;
+            setQuestion(next);
+        };
+
+        /**
+         * A competency is on its way: draw it, and say so when it takes long.
+         *
+         * @param {number} id The competency.
+         * @param {object|null} place Where to, null when it is not one place.
+         * @returns {void}
+         */
+        const mark = (id: number, place: Place | null): void => {
+            window.clearTimeout(timer);
+            show({id, place, words: ''});
+        };
+
+        /**
+         * Nothing is on its way any more: the page may be left.
+         *
+         * @returns {void}
+         */
+        const rest = (): void => {
+            window.clearTimeout(timer);
+            window.removeEventListener('beforeunload', askToStay);
+            flight = null;
+            show(null);
+        };
+
+        /**
+         * Ask the server, telling a refusal of core's from a request nobody answered, whose own words are for a developer.
+         *
+         * @param {Promise} work The request.
+         * @returns {Promise} The same, a lost one rejecting with words for a person.
+         */
+        const answered = <T>(work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
+            throw isRefusal(error) ? error : new Error(labels.hubv2_move_noanswer);
+        });
+
+        /**
+         * What a move needs from outside.
+         *
+         * @param {Function} live Whether it is still wanted.
+         * @returns {object} The needs.
+         */
+        const depsOf = (live: () => boolean): MoveDeps => ({
+            live,
+            /**
+             * Read competencies and pages of children.
+             *
+             * @param {object} wanted What to read.
+             * @returns {Promise} Resolves with the answers.
+             */
+            read: (wanted) => answered(readForMove(frameworkid, wanted)),
+            /**
+             * Send core's calls on a competency.
+             *
+             * @param {number} id The competency.
+             * @param {Array} calls The calls.
+             * @returns {Promise} Resolves once they ran.
+             */
+            send: (id, calls) => answered(sendMoves(id, calls)),
+            /**
+             * Wait.
+             *
+             * @param {number} time How long, in milliseconds.
+             * @returns {Promise} Resolves after it.
+             */
+            wait: (time) => new Promise((resolve) => {
+                window.setTimeout(resolve, time);
+            }),
+            /**
+             * Note the move whose writes begin, and have the browser ask before the page is left.
+             *
+             * @param {object} next The move.
+             * @returns {void}
+             */
+            onsend: (next) => {
+                flight = next;
+                window.addEventListener('beforeunload', askToStay);
+            },
+            /**
+             * Say how far a move of more than one request is.
+             *
+             * @param {object} progress How far.
+             * @returns {void}
+             */
+            onprogress: ({done, calls, requests}) => {
+                if (requests < 2 || !current) {
+                    return;
+                }
+                const words = fillObject(labels.hubv2_bulk_move_progress, {position: String(done + 1), total: String(calls)});
+                if (current.words === '') {
+                    pace = words;
+                } else {
+                    show({...current, words});
+                }
+            },
+        });
+
+        /**
+         * Whether a dialogue asked for keeps a move from starting, which is told: it may wait for the server for long, and shows
+         * nothing meanwhile. The offer to undo stays, and so does what went wrong.
+         *
+         * @returns {boolean} Whether one does.
+         */
+        const held = (): boolean => {
+            if (!at().taken()) {
+                return false;
+            }
+            const words = labels.hubv2_move_held;
+            if (!shown?.failed) {
+                serial++;
+                post({undo: false, flight: null, ...shown, text: words, said: words, tail: '', failed: false, serial});
+            }
+            at().say(words);
+            return true;
+        };
+
+        /**
+         * Run a job in the lane, with what it needs.
+         *
+         * @param {Function} job The job.
+         * @param {number|undefined} id The competency it is about, when that is one.
+         * @returns {Promise} Resolves with its answer, null when the lane was emptied; rejects as the job does.
+         */
+        const inLane = <T>(job: (tools: MoveTools) => Promise<T>, id?: number): Promise<T | null> => {
+            setWorking(true);
+            return track('move', lane.run(async(live) => {
+                const deps = depsOf(live);
+                try {
+                    return await job({
+                        live,
+                        mark,
+                        /**
+                         * Whether nothing has the person's attention.
+                         *
+                         * @returns {boolean} Whether nothing has.
+                         */
+                        free: () => asked === null && !held(),
+                        /**
+                         * Move one competency.
+                         *
+                         * @param {object} next The move.
+                         * @returns {Promise} Resolves with the outcome.
+                         */
+                        fly: (next) => {
+                            if (next.created !== undefined) {
+                                flight = unsent(next);
+                            }
+                            return runMove(next, deps);
+                        },
+                    });
+                } finally {
+                    // An emptied lane has another job's move out already.
+                    if (live()) {
+                        rest();
+                    }
+                }
+            }, id));
+        };
+
+        /**
+         * Show a message and say it.
+         *
+         * @param {object} words The words.
+         * @param {boolean} undo Whether the move can be undone from it.
+         * @param {object|null} lost The move to read again.
+         * @returns {void}
+         */
+        const say = (words: MoveWords, undo: boolean, lost: Flight | null): void => {
+            serial++;
+            post({...words, serial, undo, flight: lost});
+            const caps = shortcutCaps(specOf('undomove').shortcut as Shortcut, mac)
+                .map((cap) => (cap === '⌘' ? 'Command' : cap)).join('+');
+            at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, caps)}` : words.said);
+        };
+
+        /**
+         * Draw how a move ended, tell it, and offer to undo it when it can be.
+         *
+         * @param {object} next The move.
+         * @param {object} outcome How it ended.
+         * @returns {Promise} Resolves once drawn.
+         */
+        const settle = async(next: MoveAsk, outcome: MoveOutcome): Promise<void> => {
+            const wrote = flight !== null;
+            const words = outcomeWords(labels, next, outcome, wrote, (id) => at().nameOf(id));
+            offer = offerAfter(offer, offerEvent(next, outcome));
+            if (outcome.kind === 'ask') {
+                ask({ask: next, rules: outcome.rules});
+                return;
+            }
+            if ('placed' in outcome && outcome.placed) {
+                const joined = outcome.placed.node.parentid !== next.from;
+                await at().land(outcome.placed, joined);
+                if (joined) {
+                    at().changed();
+                }
+            } else if (outcome.kind === 'gone' && outcome.remove.length > 0) {
+                at().drop(outcome.remove);
+            }
+            if (words) {
+                say(words, offer !== null && (outcome.kind === 'moved' || outcome.kind === 'partly'),
+                    outcome.kind === 'unknown' ? outcome.flight : null);
+            }
+        };
+
+        /**
+         * Carry a move out and tell how it ended.
+         *
+         * @param {object} next The move.
+         * @param {Function} work What ends in its outcome.
+         * @returns {Promise} Resolves once told; never rejects.
+         */
+        const carry = (next: MoveAsk, work: (tools: MoveTools) => Promise<MoveOutcome>): Promise<void> => {
+            post(null);
+            // Emptied, so that the same words are a change again, which is what is read.
+            at().say('');
+            return inLane(async(tools) => {
+                mark(next.id, next.place);
+                pace = labels.hubv2_moving;
+                timer = window.setTimeout(() => {
+                    if (current && tools.live()) {
+                        show({...current, words: pace});
+                        at().say(pace);
+                    }
+                }, SILENCE);
+                const outcome = await work(tools);
+                window.clearTimeout(timer);
+                if (tools.live()) {
+                    await settle(next, outcome);
+                }
+            }, next.id).then(() => undefined, notifyError);
+        };
+
+        /**
+         * Read a move again whose end is not known.
+         *
+         * @param {object} lost The move.
+         * @returns {Promise} Resolves once told; never rejects.
+         */
+        const again = (lost: Flight): Promise<void> => carry(lost.ask, (tools) => {
+            const deps = depsOf(tools.live);
+            // Its writes are what is looked for, so whatever is found is said as after them.
+            flight = lost;
+            return readAgain(lost, deps);
+        });
+
+        /**
+         * End the offer to undo, with the message that carries it. One about a move nobody knows the end of stays, and still
+         * reads it unless this gave that competency a place: what would be read then is what was written since.
+         *
+         * @param {Array} placed The competencies whose place was written.
+         * @returns {void}
+         */
+        const wrote = (placed: number[] = []): void => {
+            offer = offerAfter(offer, {kind: 'wrote'});
+            if (shown?.undo) {
+                post(null);
+            } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
+                post({...shown, flight: null});
+            }
+        };
+
+        /**
+         * Whether the last move can be undone now. Not while another is out: the offer is of the one before.
+         *
+         * @returns {boolean} Whether it can.
+         */
+        const undoable = (): boolean => offer !== null && !lane.busy();
+
+        return {
+            again, inLane, undoable, wrote,
+            busy: lane.busy,
+            holds: lane.holds,
+            whenQuiet: lane.whenEmpty,
+            /**
+             * Move a competency.
+             *
+             * @param {object} next The move.
+             * @returns {Promise} Resolves once told; never rejects.
+             */
+            move: (next: MoveAsk) => carry(next, ({fly}) => fly(next)),
+            /**
+             * Undo the last move, where it still can be, and not while a dialogue asked for is on its way: what it asks about
+             * was counted without the move.
+             *
+             * @returns {void}
+             */
+            undo: () => {
+                if (offer === null || lane.busy() || held()) {
+                    return;
+                }
+                const next = undoAsk(at().tree(), offer);
+                at().focus(next.id);
+                carry(next, ({fly}) => fly(next));
+            },
+            /**
+             * Do something once the lane is empty.
+             *
+             * @param {Function} task What to do.
+             * @returns {void}
+             */
+            afterwards: (task: () => void) => {
+                if (!lane.busy()) {
+                    task();
+                    return;
+                }
+                waiting = task;
+                lane.whenEmpty().then(() => {
+                    // A move that ended in a question has the person's attention: what they pressed before it is let go.
+                    if (waiting === task && asked === null) {
+                        waiting = null;
+                        task();
+                    }
+                    return null;
+                }).catch(notifyError);
+            },
+            /**
+             * Say how a move of a job's own ended.
+             *
+             * @param {object} words The words.
+             * @param {object|null} lost The move to read again.
+             * @returns {void}
+             */
+            tell: (words: MoveWords, lost: Flight | null = null) => say(words, false, lost),
+            /**
+             * What went wrong and was not closed yet.
+             *
+             * @returns {string|null} The words.
+             */
+            failure: () => (shown?.failed ? shown.said : null),
+            /**
+             * Close the message.
+             *
+             * @returns {void}
+             */
+            closeToast: () => post(null),
+            /**
+             * Let the question go unanswered, or take it away with its answer.
+             *
+             * @returns {void}
+             */
+            closeQuestion: () => ask(null),
+            /**
+             * Whether Ctrl+Z (Cmd+Z) is the workspace's now.
+             *
+             * @returns {boolean} Whether to undo.
+             */
+            takesKey: (): boolean => undoable() && takesUndoKey(offer, at().focusPlace(), at().layerOpen()),
+            /**
+             * Let go of everything the page was waiting for when it was left, and read the move that was out again.
+             *
+             * @returns {void}
+             */
+            resume: () => {
+                const lost = flight;
+                waiting = null;
+                lane.empty();
+                rest();
+                if (lost) {
+                    again(lost);
+                }
+            },
+        };
+    });
+
+    useEffect(() => {
+        /**
+         * Undo on Ctrl+Z (Cmd+Z), wherever in the workspace the focus is, or on nothing.
+         *
+         * @param {object} event The key event.
+         * @returns {void}
+         */
+        const onKey = (event: KeyboardEvent): void => {
+            const undoes = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+            if (undoes && !event.defaultPrevented && moves.takesKey()) {
+                event.preventDefault();
+                moves.undo();
+            }
+        };
+        /**
+         * Take up a page the browser brings back from memory.
+         *
+         * @param {object} event The pageshow event.
+         * @returns {void}
+         */
+        const onShow = (event: PageTransitionEvent): void => {
+            if (event.persisted) {
+                moves.resume();
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        window.addEventListener('pageshow', onShow);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            window.removeEventListener('pageshow', onShow);
+        };
+    }, [moves]);
+
+    const {inLane, again, ...rest} = moves;
+    return {
+        ...rest, out, toast, question, working,
+        /**
+         * Read a move again whose end is not known.
+         *
+         * @param {object} flight The move.
+         * @returns {void}
+         */
+        again: (flight) => {
+            again(flight).catch(notifyError);
+        },
+        run: inLane,
+    };
+};

@@ -14,25 +14,29 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * "Move to": the searchable way to give a competency a new parent, beside picking it on the map.
+ * "Move to": the searchable way to put a competency under another parent, or at another place under its own.
  *
  * A dialogue titled with the competency's name: a search field, then either the possible parents as a
  * single-select tree (an APG Tree View over the workspace's store, moveparents.ts; one Tab stop, the
  * keys of keynav.ts, its branches loaded as they are opened) or, for a text of two characters or more,
  * the search service's hits as a single-select list, each with its path. The framework's row stands for
- * the top level. The competency, its descendants and its current parent cannot be chosen.
+ * the top level. The competency and its descendants cannot be chosen. It opens on the parent the competency has,
+ * the tree open down to it, and on its place there; "Position" follows the parent chosen (useplaces.ts,
+ * PositionField.tsx), so it reaches every place a drag reaches.
  *
  * Once a parent is chosen, the dialogue reads both parents afresh and says, before its buttons, which of
- * them has a rule that core resets (move.ruleNotes, the same sentences the pick-on-the-map flow shows).
- * The commit button names the target and calls the workspace's one move (Hub.tsx moveUnder), which the
- * dialogue itself is the confirmation of. "Pick on the map" starts the pick-on-the-map flow instead.
+ * them has a rule that core erases (move.ruleNotes). The commit button names the parent and hands over the place and
+ * the rules that were named; the workspace's one move (usemoves.ts) reads them all again, and one that nobody was told of
+ * brings the dialogue back. So it also opens by itself, as the question of a move asked for elsewhere: the parent and
+ * the position chosen, the note in sight, the focus on its title. "Pick on the map" starts the pick-on-the-map flow instead.
  * It is opened by another layer (a menu, the palette), already closed: on close the focus goes to
- * the selected item of the pane that last had it (focusreturn.ts).
+ * the competency (focusreturn.ts).
  *
  * The bulk dock opens it with several competencies, the topmost picked (bulk.topmost): its title counts them, its
  * body names the first five, none of them or their descendants can be chosen, a parent they all have is refused, and
- * once a parent is chosen it says how many already under it are skipped. Its rule notes name the parents of the
- * ones that move. It then returns the focus to the dock's button, and "Pick on the map" is not offered.
+ * once a parent is chosen it says how many already under it are skipped. They go to the end, so it has no position. Its rule
+ * notes name the parents of the ones that move. It then returns the focus to the dock's button, and "Pick on the map" is not
+ * offered.
  *
  * @module     local_dimensions/hubv2/MoveDialog
  * @copyright  2026 Anderson Blaine
@@ -43,21 +47,27 @@ import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 import {notifyError} from './amd';
 import Dialog from './Dialog';
-import {FRAMEWORK_ID} from './graph';
+import {FRAMEWORK_ID, parentKey} from './graph';
 import {keyAction, navOrder} from './keynav';
 import {ruleNotes} from './move';
-import type {MoveParent} from './move';
+import type {ErasedRule, ReadAsk, Reading} from './moves';
+import {atTheEnd} from './movesteps';
+import type {Place} from './movesteps';
 import {movePlan, preview} from './bulk';
 import {hitSelectable, parentChoices, pickerTree, sharedParent} from './moveparents';
 import type {ParentChoice} from './moveparents';
+import {rowIndent} from './outlinerows';
 import {searchable} from './paletteitems';
 import {track} from './pending';
+import PositionField from './PositionField';
 import {search} from './repository';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
-import {ROOT} from './tree';
+import {ROOT, ancestors} from './tree';
 import type {Tree} from './tree';
 import type {PathItem, StructureNode} from './types';
+import {usePlaces} from './useplaces';
+import type {Mover, Places} from './useplaces';
 
 /** The wait after the last key before the search runs, in milliseconds (as Search.tsx). */
 const DEBOUNCE_MS = 300;
@@ -76,10 +86,13 @@ export type MoveDialogProps = {
     canpick: boolean,
     // Load a parent's first page, or its next one, into the workspace's store.
     loadBranch: (id: number, more: boolean) => Promise<void>,
-    // A parent as it is now on the server, null for the top level or one gone.
-    freshParent: (id: number) => Promise<MoveParent | null>,
+    // Competencies and pages of children as they are now on the server.
+    read: (ask: ReadAsk) => Promise<Reading>,
+    // A move already asked for that would erase these rules: the dialogue is its question.
+    question?: {place: Place, rules: ErasedRule[]} | null,
     onPick: () => void,
-    onCommit: (target: number) => void,
+    // The place, and the parents whose rule the note said would be erased.
+    onCommit: (place: Place, agreed: number[]) => void,
     onClose: () => void,
     onLostFocus: () => void,
     // Where the focus goes on close: the item (a node's menu, the default) or the control that opened the
@@ -91,6 +104,23 @@ export type MoveDialogProps = {
 
 /** The chosen parent: ROOT for the top level. */
 type Target = {id: number, name: string};
+
+/**
+ * The parent the dialogue opens on: the one asked for, else the one the competency has; none for several.
+ *
+ * @param {object} tree The workspace's tree.
+ * @param {Array} subjects The competencies to move.
+ * @param {object|null} place The place asked for already.
+ * @param {string} topname The top level's name.
+ * @returns {object|null} The parent.
+ */
+const openingTarget = (tree: Tree, subjects: StructureNode[], place: Place | null, topname: string): Target | null => {
+    if (subjects.length > 1) {
+        return null;
+    }
+    const id = place ? place.parent : subjects[0].parentid;
+    return {id, name: id === ROOT ? topname : tree.nodes[id]?.shortname ?? ''};
+};
 
 /**
  * The chevron of a parent row: down when open, towards the children's side when closed.
@@ -128,24 +158,35 @@ const titleOf = (labels: Labels, subjects: StructureNode[]): string => (subjects
     : fill(labels.hubv2_moveto_title, subjects[0].shortname));
 
 /**
- * The commit button's words: the target named once chosen, with the number the bulk dock moves.
+ * The commit button's words: the target named once chosen, with the number the bulk dock moves. Under the parent it has, one
+ * competency only changes its position.
  *
  * @param {object} labels The labels.
  * @param {object|null} target The chosen parent.
- * @param {boolean} bulk Whether several competencies move.
+ * @param {string|null} readname Its name as it was just read, for one the store has not loaded.
  * @param {number} count How many will move.
+ * @param {boolean} bulk Whether several competencies move.
+ * @param {number|null} currentparent The parent they all have now.
  * @returns {string} The words.
  */
-const commitLabelOf = (labels: Labels, target: Target | null, bulk: boolean, count: number): string => {
-    if (!target) {
+const commitLabelOf = (
+    labels: Labels,
+    target: Target | null,
+    readname: string | null,
+    count: number,
+    bulk: boolean,
+    currentparent: number | null,
+): string => {
+    if (!target || (!bulk && target.id === currentparent)) {
         return labels.hubv2_move;
     }
+    const name = target.name || readname || '';
     if (bulk) {
         return target.id === ROOT
             ? fillCount(labels, 'hubv2_bulk_move_commitroot', count)
-            : fillObject(labels.hubv2_bulk_move_commit, {count: String(count), name: target.name});
+            : fillObject(labels.hubv2_bulk_move_commit, {count: String(count), name});
     }
-    return target.id === ROOT ? labels.hubv2_moveto_commitroot : fill(labels.hubv2_moveto_commit, target.name);
+    return target.id === ROOT ? labels.hubv2_moveto_commitroot : fill(labels.hubv2_moveto_commit, name);
 };
 
 /**
@@ -175,36 +216,108 @@ const BulkLines = (props: {labels: Labels, subjects: StructureNode[], skipped: n
 };
 
 /**
+ * What the dialogue warns of before its buttons: each rule that core erases, and that the move is then for good. Nothing
+ * when none is.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The note, or nothing.
+ */
+const RuleNote = ({labels, id, rules}: {labels: Labels, id: string, rules: ErasedRule[]}): ReactNode => (rules.length === 0
+    ? null : (
+        <div id={id} className="local-dimensions-hubv2-dialog-note">
+            <i className="fa fa-triangle-exclamation" aria-hidden="true" />
+            <div>
+                {[...new Set([...ruleNotes(labels, rules), labels.hubv2_moverule_final])]
+                    .map((note) => <p key={note} className="mb-0">{note}</p>)}
+            </div>
+        </div>
+    ));
+
+/**
+ * The parent a move would join, when it is another than the one the competency has.
+ *
+ * @param {object|null} target The chosen parent.
+ * @param {number|null} currentparent The parent it has; null for several competencies, which are told apart one by one.
+ * @returns {number|null} The parent, or null.
+ */
+const newParentOf = (target: Target | null, currentparent: number | null): number | null =>
+    (target && target.id !== currentparent ? target.id : null);
+
+/**
+ * How the dialogue opens: at its search field, or, as a question, at its title with the note read after it.
+ *
+ * @param {boolean} isquestion Whether it is the question of a move asked for already.
+ * @param {string} noteid The note's id.
+ * @returns {object} What the dialogue and its title carry.
+ */
+const openingOf = (isquestion: boolean, noteid: string): {describedby?: string, tabIndex?: number} =>
+    (isquestion ? {describedby: noteid, tabIndex: -1} : {});
+
+/**
+ * The one competency whose position is chosen, as the dialogue opens; none for several.
+ *
+ * @param {object} tree The workspace's tree.
+ * @param {Array} subjects The competencies to move.
+ * @param {object|null} asked The place asked for already.
+ * @returns {object|null} The competency.
+ */
+const moverOf = (tree: Tree, subjects: StructureNode[], asked: Place | null): Mover | null => {
+    if (subjects.length > 1) {
+        return null;
+    }
+    const [{id, parentid}] = subjects;
+    return {id, parent: parentid, index: tree.branches[parentid]?.ids.indexOf(id) ?? -1, asked};
+};
+
+/**
+ * The place the button hands over.
+ *
+ * @param {object|null} target The chosen parent.
+ * @param {object} places The choice of the position.
+ * @param {number} moving How many competencies would move.
+ * @param {boolean} bulk Whether several do, which go to the end.
+ * @returns {object|null} The place; null while it is not known, or when nothing would change.
+ */
+const placeToSend = (target: Target | null, places: Places, moving: number, bulk: boolean): Place | null => {
+    if (target === null || places.reading || places.same || moving === 0) {
+        return null;
+    }
+    return bulk ? atTheEnd(target.id) : places.place;
+};
+
+/**
  * The dialogue.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The dialogue.
  */
 const MoveDialog = (props: MoveDialogProps): ReactNode => {
-    const {labels, tree, subjects, frameworkid, frameworkname, rtl, loadBranch, freshParent, onPick, onCommit, onClose,
+    const {labels, tree, subjects, frameworkid, frameworkname, rtl, loadBranch, read, question, onPick, onCommit, onClose,
         onLostFocus, onTarget} = props;
     const bulk = subjects.length > 1;
     const canpick = props.canpick && !bulk;
     const ids = useMemo(() => subjects.map((subject) => subject.id), [subjects]);
     const currentparent = sharedParent(tree, ids);
-    const [open, setOpen] = useState<number[]>([]);
-    const [active, setActive] = useState<string>(FRAMEWORK_ID);
-    const [target, setTarget] = useState<Target | null>(null);
-    const [notes, setNotes] = useState<string[]>([]);
+    const topname = fill(labels.hubv2_moveto_top, frameworkname);
+    const asking = question ?? {place: null, rules: []};
+    const [target, setTarget] = useState<Target | null>(() => openingTarget(tree, subjects, asking.place, topname));
+    // The tree opens down to the parent chosen, which is where Tab enters it.
+    const [open, setOpen] = useState<number[]>(() => (target && target.id !== ROOT ? ancestors(tree, target.id) : []));
+    const [active, setActive] = useState<string>(() => (target ? parentKey(target.id) : FRAMEWORK_ID));
     const [query, setQuery] = useState('');
     const [hits, setHits] = useState<{items: PathItem[], total: number} | null>(null);
     const [activehit, setActivehit] = useState(0);
     const field = useRef<HTMLInputElement>(null);
+    const title = useRef<HTMLHeadingElement>(null);
     const treeRef = useRef<HTMLUListElement>(null);
     const hitsRef = useRef<HTMLUListElement>(null);
     const asked = useRef(0);
-    const noted = useRef(0);
     const id = useId();
     const titleid = `${id}-title`;
-    const topname = fill(labels.hubv2_moveto_top, frameworkname);
+    const opening = openingOf(asking.place !== null, `${id}-note`);
 
     // The workspace marks the old and the new parent while a new one is chosen.
-    const targetid = target ? target.id : null;
+    const targetid = newParentOf(target, bulk ? null : currentparent);
     useEffect(() => {
         onTarget?.(targetid);
     }, [targetid, onTarget]);
@@ -212,7 +325,7 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     const choices = useMemo(() => parentChoices(tree, open, ids, topname), [tree, open, ids, topname]);
     const order = useMemo(() => navOrder(pickerTree(tree, open, ids)), [tree, open, ids]);
     // Which of the subjects a chosen parent would move, and which it already holds.
-    const plan = target ? movePlan(tree, ids, target.id) : {move: ids, skipped: []};
+    const plan = bulk && target ? movePlan(tree, ids, target.id) : {move: ids, skipped: []};
     // The parents the moved ones leave, each once, as a key the notes' effect can compare.
     const leaving = [...new Set(plan.move.map((subject) => tree.nodes[subject]?.parentid ?? ROOT))].join(',');
     const searching = searchable(query);
@@ -239,25 +352,14 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
         return () => window.clearTimeout(timer);
     }, [query, frameworkid]);
 
-    // Once a parent is chosen, the parents are read afresh: whether each has a rule is what the note says. Several
-    // subjects may leave several parents; each is named once.
+    // Read once, as the dialogue opens: a question that comes again opens another.
+    const [mover] = useState(() => moverOf(tree, subjects, asking.place));
+    const places = usePlaces(target ? target.id : null, leaving, mover, asking.rules, read);
+
+    // The parent the tree opens on is in sight.
     useEffect(() => {
-        const ask = ++noted.current;
-        if (!target) {
-            setNotes([]);
-            return;
-        }
-        const parents = leaving === '' ? [] : leaving.split(',').map(Number);
-        track('moveto', Promise.all([Promise.all(parents.map(freshParent)), freshParent(target.id)]))
-            .then(([oldparents, newparent]) => {
-                if (ask === noted.current) {
-                    const notes = oldparents.flatMap((oldparent) => ruleNotes(labels, oldparent, null));
-                    setNotes([...new Set([...notes, ...ruleNotes(labels, null, newparent)])]);
-                }
-                return null;
-            })
-            .catch(notifyError);
-    }, [target, leaving, freshParent, labels]);
+        treeRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
+    }, []);
 
     /**
      * Focus a row of the tree once it is drawn.
@@ -378,14 +480,15 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
         }
     };
 
-    const commitlabel = commitLabelOf(labels, target, bulk, plan.move.length);
+    const place = placeToSend(target, places, plan.move.length, bulk);
     const activekey = choices.some((choice) => choice.key === active) ? active : FRAMEWORK_ID;
 
     return (
-        <Dialog labelledby={titleid} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog"
-            initialFocus={field} returnTo={props.returnTo ?? 'item'} onClose={onClose} onLostFocus={onLostFocus}>
+        <Dialog labelledby={titleid} describedby={opening.describedby}
+            className="local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog"
+            initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
-                <h2 id={titleid} className="local-dimensions-hubv2-dialog-title">
+                <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title">
                     {titleOf(labels, subjects)}
                 </h2>
                 <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
@@ -461,10 +564,10 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                                 aria-selected={row.kind === 'more' ? undefined : target !== null && target.id === row.id}
                                 aria-disabled={row.disabled ? true : undefined}
                                 tabIndex={row.key === activekey ? 0 : -1}
-                                style={{paddingInlineStart: `${0.25 + (row.level - 1) * 1.25}rem`}}
+                                style={{paddingInlineStart: rowIndent(row.level)}}
                                 onClick={() => chooseRow(row)}
                             >
-                                {row.expandable ? (
+                                {row.expandable && row.kind === 'competency' ? (
                                     <span
                                         className="local-dimensions-hubv2-otoggle local-dimensions-hubv2-otoggle-on"
                                         aria-hidden="true"
@@ -478,7 +581,11 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                                         }}>
                                         <i className={`fa ${chevron(row.expanded, rtl)}`} />
                                     </span>
-                                ) : <span className="local-dimensions-hubv2-otoggle" aria-hidden="true" />}
+                                ) : (
+                                    <span className="local-dimensions-hubv2-otoggle" aria-hidden="true">
+                                        {row.kind === 'framework' ? <i className="fa fa-layer-group" /> : null}
+                                    </span>
+                                )}
                                 <span className="local-dimensions-hubv2-pick-name">
                                     {row.kind === 'more' ? fill(labels.hubv2_loadmore, String(row.remaining)) : row.name}
                                 </span>
@@ -494,12 +601,8 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                         ))}
                     </ul>
                 )}
-                {notes.length > 0 ? (
-                    <div className="local-dimensions-hubv2-dialog-note">
-                        <i className="fa fa-circle-info" aria-hidden="true" />
-                        <div>{notes.map((note) => <p key={note} className="mb-0">{note}</p>)}</div>
-                    </div>
-                ) : null}
+                {!bulk && target ? <PositionField labels={labels} places={places} /> : null}
+                <RuleNote labels={labels} id={`${id}-note`} rules={places.rules} />
             </div>
             <div className="local-dimensions-hubv2-dialog-foot">
                 {canpick ? (
@@ -508,13 +611,13 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                     </button>
                 ) : null}
                 <button type="button" className="btn btn-sm btn-secondary" onClick={onClose}>{labels['core:cancel']}</button>
-                <button type="button" className="btn btn-sm btn-primary" disabled={!target || plan.move.length === 0}
+                <button type="button" className="btn btn-sm btn-primary" disabled={place === null}
                     onClick={() => {
-                        if (target) {
-                            onCommit(target.id);
+                        if (place) {
+                            onCommit(place, places.rules.map((rule) => rule.id));
                         }
                     }}>
-                    {commitlabel}
+                    {commitLabelOf(labels, target, places.name, plan.move.length, bulk, currentparent)}
                 </button>
             </div>
         </Dialog>

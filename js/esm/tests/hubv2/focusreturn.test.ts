@@ -14,13 +14,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for where the focus goes when a menu, the palette or "Move to" closes: never the page's body.
+ * Tests for where the focus goes when a menu, the palette or "Move to" closes: never the page's body; and for when an answer
+ * may take it.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {drawnPane, focusReturn} from '../../src/hubv2/focusreturn';
+import {drawnPane, focusPlace, focusReturn, mayTakeFocus} from '../../src/hubv2/focusreturn';
 
 const both = {outline: true, map: true};
 const maponly = {outline: false, map: true};
@@ -55,5 +56,41 @@ describe('drawnPane', () => {
         expect(drawnPane(null, both)).toBe('outline');
         expect(drawnPane('outline', maponly)).toBe('map');
         expect(drawnPane(null, {outline: false, map: false})).toBeNull();
+    });
+});
+
+describe('an answer that comes later', () => {
+    /**
+     * Give an element the focus in a page with a workspace, and read where it is.
+     *
+     * @param {string} id The element.
+     * @returns {Array} The place, and whether an answer may take the focus from there.
+     */
+    const from = (id: string): [string, boolean] => {
+        document.body.innerHTML = '<button id="page">x</button>'
+            + '<ul class="local-dimensions-hubv2-tree"><li id="other" tabindex="0"></li></ul>'
+            + '<div id="work"><input id="search"><button id="panel">x</button>'
+            + '<ul class="local-dimensions-hubv2-tree"><li id="row" tabindex="0"></li><li><input id="editor"></li></ul>'
+            + '<div class="local-dimensions-hubv2-canvas"><div id="card" tabindex="0"></div>'
+            + '<div data-region="move-toast"><button id="undo">x</button></div></div></div>';
+        document.getElementById(id)?.focus();
+        const workspace = document.getElementById('work');
+        return [focusPlace(document.activeElement, workspace), mayTakeFocus(document.activeElement, workspace)];
+    };
+
+    it('takes the focus from the panes, from its own message and from nothing', () => {
+        expect(from('row')).toEqual(['tree', true]);
+        expect(from('card')).toEqual(['map', true]);
+        expect(from('undo')).toEqual(['toast', true]);
+        expect(from('nobody')).toEqual(['nothing', true]);
+    });
+
+    it('leaves it where the person went on to: a field, the panel, the rest of the page', () => {
+        expect(from('search')).toEqual(['field', false]);
+        expect(from('editor')).toEqual(['field', false]);
+        expect(from('panel')).toEqual(['elsewhere', false]);
+        expect(from('page')).toEqual(['elsewhere', false]);
+        // A tree that is not the workspace's own.
+        expect(from('other')).toEqual(['elsewhere', false]);
     });
 });
