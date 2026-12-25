@@ -57,7 +57,7 @@ class sync_template_cohort extends \core\task\adhoc_task {
            click both queue for the same pair): a doubled run would race
            get_missing_plans and create every plan twice — competency_plan has
            no unique index on (templateid, userid). */
-        \core\task\manager::queue_adhoc_task($task, true);
+        \local_dimensions\local\task_queue::queue_once($task);
     }
 
     /**
