@@ -278,23 +278,36 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Attach the modal's JavaScript (scale configuration, parent rule notice).
-     *
-     * Not in definition(): core_form\external\dynamic_form constructs the form before it calls
-     * $PAGE->start_collecting_javascript_requirements(), so a js_call_amd queued there never
-     * reaches the modal. definition_after_data() runs inside render(), within that window.
-     * The scaleconfig selectors are the fixed ids set in definition().
+     * Apply the handler's after-data field tweaks. The form's JavaScript is queued in render().
      */
     #[\Override]
     public function definition_after_data() {
-        global $PAGE;
-
         parent::definition_after_data();
         competency_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         competency_handler::create()->instance_form_definition_after_data($this->_form, $this->get_competencyid());
 
         // SCSS is plain text: pin its editor to FORMAT_PLAIN so it never opens as a rich editor.
         helper::force_customscss_plain($this->_form);
+    }
+
+    /**
+     * Draw the form with its JavaScript (scale configuration, parent rule notice).
+     *
+     * core_form\external\dynamic_form starts collecting the window's JavaScript right before it calls this, and what was
+     * queued earlier never reaches the window. definition() always runs earlier; definition_after_data() does when the
+     * form was sent, so a form drawn again after a refusal would come without its scripts.
+     * The scaleconfig selectors are the fixed ids set in definition().
+     *
+     * @return string HTML
+     */
+    #[\Override]
+    public function render() {
+        global $PAGE;
+
+        // Refused: a button that saves nothing has core make the form anew, and nothing was checked then.
+        if ($this->is_submitted() && !$this->no_submit_button_pressed()) {
+            $this->redraw_parent();
+        }
 
         $PAGE->requires->js_call_amd('tool_lp/scaleconfig', 'init', [
             '#id_scaleid_central',
@@ -303,6 +316,26 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         ]);
 
         $PAGE->requires->js_call_amd('local_dimensions/central/rule_reset', 'initForm');
+
+        return parent::render();
+    }
+
+    /**
+     * Show the parent, and what the notice beside it is drawn from, as they are now.
+     *
+     * For a form drawn again after a refusal, the parent's or another field's: saved as it then is, it is what the person
+     * chose. With the old parent the notice, which is drawn from the stored one, would speak of a move that the save does
+     * not make.
+     */
+    private function redraw_parent(): void {
+        $change = $this->parent_change($this->_form->exportValues());
+        $stored = competency::get_record(['id' => $this->get_competencyid()]);
+        $this->_form->setConstants([
+            // One that is gone cannot be shown: the select shows where the competency is.
+            'parentid' => $change['parentid'],
+            'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
+            'drawnrules' => implode(',', array_keys($this->ruledparents)),
+        ]);
     }
 
     /**
@@ -481,20 +514,9 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $errors['idnumber'] = get_string('idnumbertaken', 'error');
         }
 
-        $change = $this->parent_change($data);
-        if ($change['error'] !== '') {
-            $errors['parentid'] = $change['error'];
-        }
-        if ($change['error'] !== '' || !isset($data['parentid'])) {
-            // The form drawn again, for this or for another field, shows the parent and the rules as they are now: saved as it
-            // is, it is what the person chose.
-            $stored = competency::get_record(['id' => $this->get_competencyid()]);
-            $this->_form->setConstants([
-                // One that is gone cannot be shown: the select shows where the competency is.
-                'parentid' => $change['parentid'],
-                'drawnparentid' => $stored ? (int) $stored->get('parentid') : $change['parentid'],
-                'drawnrules' => implode(',', array_keys($this->ruledparents)),
-            ]);
+        $parenterror = $this->parent_change($data)['error'];
+        if ($parenterror !== '') {
+            $errors['parentid'] = $parenterror;
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

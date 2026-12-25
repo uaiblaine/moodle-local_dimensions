@@ -302,26 +302,20 @@ class get_framework_insights extends external_api {
      * per context what it lists: {@see \core_competency\api::list_courses_using_competency()} per
      * course, {@see \core_competency\plan::can_read_user()} per user, templates per category. A count
      * over the whole framework is only exact when no such refusal can exist, so one negative row
-     * demotes every viewer but the site administrator. The row's own context does not bound its reach:
-     * a role definition's prohibit, written at the site, applies in every context where that role is
-     * assigned to the viewer, a course included, so no context is excluded. A stock site has no such
-     * row. One statement, run only for a viewer who already holds every group at the site.
+     * demotes every viewer but the site administrator ({@see helper::is_refused_somewhere()}). One
+     * statement, run only for a viewer who already holds every group at the site.
      *
      * @return bool True when a negative permission exists for any capability of EXACT_CAPABILITIES.
      */
     private static function has_negative_exact_row(): bool {
-        global $DB;
-
-        $names = array_merge(...self::EXACT_CAPABILITIES);
-        [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED, 'cap');
-        return $DB->record_exists_select('role_capabilities', "permission < 0 AND capability $insql", $params);
+        return helper::is_refused_somewhere(array_merge(...self::EXACT_CAPABILITIES));
     }
 
     /**
      * Count, per competency of the framework, the courses, activities, templates and plans using it.
      *
-     * Four statements whatever the framework's size. An activity being deleted is not
-     * counted (modinfo, which core's lists read, leaves it out).
+     * Four statements whatever the framework's size. An activity being deleted, or of a type
+     * that is turned off, is not counted (modinfo, which core's lists read, leaves both out).
      *
      * @param int $fwid The framework id.
      * @param bool $exact Whether the plans are counted; false finds out only which competencies have one, as 1.
@@ -354,8 +348,10 @@ class get_framework_insights extends external_api {
                FROM {' . course_module_competency::TABLE . '} mc
                JOIN {' . competency::TABLE . '} c ON c.id = mc.competencyid
                JOIN {course_modules} cm ON cm.id = mc.cmid
+               JOIN {modules} m ON m.id = cm.module
               WHERE c.competencyframeworkid = :fw
                 AND cm.deletioninprogress = 0
+                AND m.visible = 1
            GROUP BY mc.competencyid',
             ['fw' => $fwid]
         ), 'modules');

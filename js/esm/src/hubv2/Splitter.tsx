@@ -14,11 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The splitter between the outline and the map in the Both layout: an APG Window Splitter, moved by
- * the arrow keys, Home and End, or a drag; a double click goes back to the default width.
+ * The divider between two panes: an APG Window Splitter, moved by the arrow keys, Home and End, or a drag; a double click
+ * goes back to the first width. Enter hides the pane it sizes, where the pane can be hidden.
  *
- * The widths and the keys are outlinewidth.ts's; the width lives in the workspace, which hands it to the
- * stylesheet. Below the stacked breakpoint the stylesheet does not draw it.
+ * The widths and the keys are panewidth.ts's; the width lives in the workspace, which hands it to the stylesheet. The
+ * workspace does not draw a divider while its panes stand one under the other.
  *
  * @module     local_dimensions/hubv2/Splitter
  * @copyright  2026 Anderson Blaine
@@ -26,32 +26,40 @@
  */
 
 import {useRef} from 'react';
-import type {KeyboardEvent, PointerEvent, ReactNode} from 'react';
-import {OUTLINE_WIDTH, dragWidth, keyWidth, upperBound} from './outlinewidth';
+import type {KeyboardEvent, PointerEvent, ReactNode, RefObject} from 'react';
+import {dragWidth, keyWidth, upperBound} from './panewidth';
+import type {PaneBounds, PaneSide} from './panewidth';
 
-/** The splitter's props. */
+/** The divider's props. */
 export type SplitterProps = {
     label: string,
-    // The id of the outline the splitter sizes.
+    // The id of the pane the divider sizes, and which side of the page it is at.
     controls: string,
+    side: PaneSide,
+    // What other code finds the divider by.
+    region?: string,
     width: number,
-    // The width of the outline, the splitter and the map together, read when it is needed.
-    available: () => number,
+    // The widths the pane may take, read when they are needed.
+    bounds: () => PaneBounds,
     rtl: boolean,
     // A new width; final when the key or the drop that made it ends.
     onWidth: (width: number, final: boolean) => void,
     onReset: () => void,
+    // Hide the pane, where it can be hidden.
+    onToggle?: () => void,
+    dividerRef?: RefObject<HTMLDivElement | null>,
 };
 
 /**
- * The splitter.
+ * The divider.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The separator.
  */
 const Splitter = (props: SplitterProps): ReactNode => {
-    const {label, controls, width, available, rtl, onWidth, onReset} = props;
-    const drag = useRef<{startx: number, start: number, last: number} | null>(null);
+    const {label, controls, side, region, width, bounds, rtl, onWidth, onReset, onToggle, dividerRef} = props;
+    const drag = useRef<{x: number, width: number, last: number} | null>(null);
+    const way = {side, rtl};
 
     /**
      * Move it by the keyboard.
@@ -63,7 +71,15 @@ const Splitter = (props: SplitterProps): ReactNode => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
             return;
         }
-        const next = keyWidth(event.key, width, available(), rtl);
+        if (event.key === 'Enter' && onToggle) {
+            event.preventDefault();
+            // A key held down would hide the pane and show it again.
+            if (!event.repeat) {
+                onToggle();
+            }
+            return;
+        }
+        const next = keyWidth(bounds(), way, event.key, width);
         if (next === null) {
             return;
         }
@@ -72,14 +88,14 @@ const Splitter = (props: SplitterProps): ReactNode => {
     };
 
     /**
-     * Start a drag from the grab point, so the splitter never jumps.
+     * Start a drag from the grab point, so the divider never jumps.
      *
      * @param {object} event The pointer event.
      * @returns {void}
      */
     const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
         event.preventDefault();
-        drag.current = {startx: event.clientX, start: width, last: width};
+        drag.current = {x: event.clientX, width, last: width};
         event.currentTarget.setPointerCapture(event.pointerId);
     };
 
@@ -94,12 +110,13 @@ const Splitter = (props: SplitterProps): ReactNode => {
         if (!state) {
             return;
         }
-        state.last = dragWidth(state.start, state.startx, event.clientX, available(), rtl);
+        state.last = dragWidth(bounds(), way, state, event.clientX);
         onWidth(state.last, false);
     };
 
     /**
-     * End a drag at the width it last showed: a cancelled pointer's coordinates are no drop point.
+     * End a drag at the width it last showed: a cancelled pointer's coordinates are no drop point. A press that moved
+     * nothing chose no width.
      *
      * @returns {void}
      */
@@ -109,19 +126,24 @@ const Splitter = (props: SplitterProps): ReactNode => {
             return;
         }
         drag.current = null;
-        onWidth(state.last, true);
+        if (state.last !== state.width) {
+            onWidth(state.last, true);
+        }
     };
 
+    const {minimum} = bounds();
     return (
         <div
+            ref={dividerRef}
             className="local-dimensions-hubv2-splitter"
             role="separator"
+            data-region={region}
             aria-orientation="vertical"
             aria-label={label}
             aria-controls={controls}
             aria-valuenow={width}
-            aria-valuemin={OUTLINE_WIDTH.minimum}
-            aria-valuemax={upperBound(available())}
+            aria-valuemin={minimum}
+            aria-valuemax={upperBound(bounds())}
             tabIndex={0}
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}

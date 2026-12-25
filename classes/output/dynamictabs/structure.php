@@ -292,7 +292,8 @@ class structure extends \core\output\dynamic_tabs\base {
                 hub_map::reveal_target($selected, (int) ($data['competencyid'] ?? 0)),
                 $view,
                 $structures,
-                hub_map::resolve_lens((string) ($data['lens'] ?? ''), (string) $prefs['display']['structure']['lens'])
+                hub_map::resolve_lens((string) ($data['lens'] ?? ''), (string) $prefs['display']['structure']['lens']),
+                $prefs['display']['structure']
             );
             // Read back by core's React helper with JSON.parse; the hex flags keep the markup inert, and a
             // stray invalid byte in admin text must not empty the whole props, and the mount with them.

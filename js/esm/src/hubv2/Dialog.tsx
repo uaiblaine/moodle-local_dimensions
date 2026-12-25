@@ -40,6 +40,7 @@
 import {useEffect, useRef} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
+import type {HeldDialogue} from './heldfocus';
 import {watchFocus} from './layerfocus';
 
 /** The class of the page's body while a window holds it still, and the property with the room its scroll bar took. */
@@ -64,6 +65,8 @@ export type DialogProps = {
     holds?: 'controls' | 'form',
     onClose: () => void,
     onLostFocus: () => void,
+    // Keeps the focus inside it (heldfocus.ts), where its controls go as it is drawn.
+    held?: HeldDialogue,
     children: ReactNode,
 };
 
@@ -113,7 +116,7 @@ const holdPage = (page: HTMLElement | null): (() => void) => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, children} = props;
+    const {labelledby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, held, children} = props;
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
@@ -197,7 +200,7 @@ const Dialog = (props: DialogProps): ReactNode => {
                 data-region={holds === 'form' ? 'modal' : undefined}
                 // A press beside the fields gives it the focus, which would fall on the page's body and leave Escape unheard.
                 tabIndex={holds === 'form' ? -1 : undefined}
-                onKeyDown={onKeyDown}>
+                {...held} onKeyDown={onKeyDown}>
                 {children}
             </div>
         </div>,

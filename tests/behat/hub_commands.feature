@@ -52,8 +52,11 @@ Feature: Run the Competency hub's commands from the keyboard
     And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[12]" "xpath_element" should not exist
     And I press the escape key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']]" "xpath_element"
-    # The panel describes and does not act.
-    And "button" "css_element" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
+    # The panel describes and does not act: its buttons open lists and move the view.
+    And "Hide the panel" "button" should exist in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And "Edit" "button" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And "Add child" "button" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
+    And "Delete" "button" should not exist in the "aside.local-dimensions-hubv2-panel" "css_element"
     # The selected row carries the menu's button; Enter on it opens the menu on its first action.
     When I set the focus on the "Actions of Leaf A1" "button"
     And I press the enter key

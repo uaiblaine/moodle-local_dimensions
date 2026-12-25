@@ -118,3 +118,22 @@ Feature: Edit a structure in the workspace's window
     Then ".modal.show .modal-form-dialogue" "css_element" should exist
     And ".local-dimensions-hubv2-window" "css_element" should not exist
     And "Open scales page" "link" should exist in the "New structure" "dialogue"
+
+  Scenario: A new structure that was refused still says that its scale is configured, and is saved with it
+    Given I click on "Structures" "button" in the "[data-region='structures-menu']" "css_element"
+    And I click on "New structure" "button" in the "[data-region='structures-menu']" "css_element"
+    And I set the following fields in the "New structure" "dialogue" to these values:
+      | Name      | Third framework |
+      | ID number | BF2             |
+    And I click on "Configure scale" "button" in the "New structure" "dialogue"
+    And I click on "[data-value='2'] [data-role='default']" "css_element" in the "Configure scale" "dialogue"
+    And I click on "[data-value='2'] [data-role='proficient']" "css_element" in the "Configure scale" "dialogue"
+    And I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    And I should see "Configured" in the "[data-region='scaleconfig-summary']" "css_element"
+    When I click on "Save changes" "button" in the "New structure" "dialogue"
+    Then I should see "This ID number is already in use" in the "New structure" "dialogue"
+    And I should see "Configured" in the "[data-region='scaleconfig-summary']" "css_element"
+    And I set the field "ID number" in the "New structure" "dialogue" to "BF3"
+    And I click on "Save changes" "button" in the "New structure" "dialogue"
+    And I should see "Structure saved."
+    And I should see "Third framework" in the "[data-region='framework-select']" "css_element"

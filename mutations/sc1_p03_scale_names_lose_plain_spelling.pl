@@ -1,1 +1,1 @@
-s/\$scalenames\[\(int\) \$scale->id\] = plaintext::format\(\$scale->name, \$context\)/\$scalenames[(int) \$scale->id] = format_string(\$scale->name, true, ['context' => \$context])/;
+s/string => plaintext::format\(\$scale->name, \$context\), \$scales/string => format_string(\$scale->name, true, ['context' => \$context]), \$scales/;

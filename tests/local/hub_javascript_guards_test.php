@@ -63,6 +63,87 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The classic usage list asks for the kind that was pressed, takes the answer's word for a viewer without access, and
+     * says what the answer left out: rows past its bound, and courses whose activities were not read.
+     *
+     * @return void
+     */
+    public function test_the_usage_modal_reads_the_word_and_says_what_was_cut(): void {
+        $source = $this->source('structure');
+        $open = $this->body($source, 'openUsageModal');
+        $this->assertStringContainsString('args: {competencyid: Number(row.dataset.id), kind: labelkey},', $open);
+        $this->assertStringContainsString("noaccess: usage.summary[labelkey].access === 'none',", $open);
+        $this->assertStringContainsString('cut: await cutLines(usage, labelkey),', $open);
+
+        $this->assert_in_order($this->body($source, 'cutLines'), [
+            'if (shown < matching) {',
+            "getString('hubv2_usage_shown', 'local_dimensions', {shown, total: matching})",
+            'if (coursesread < coursestotal) {',
+            "getString('hubv2_usage_read', 'local_dimensions', {read: coursesread, total: coursestotal})",
+        ]);
+    }
+
+    /**
+     * A competency whose node tells no number of activities has them counted by the service behind their list, and says
+     * so when more courses are left to read. An answer for a competency no longer shown writes nothing. The answer's word
+     * is read before its zeros: a viewer without access gets a dash for the courses and the activities, whose word is one,
+     * and nothing more is asked on the page.
+     *
+     * @return void
+     */
+    public function test_the_classic_card_counts_the_activities_its_list_names(): void {
+        $source = $this->source('competency_detail');
+        $this->assertStringContainsString(
+            "activities: node.activitycount === null ? '' : String(node.activitycount),",
+            $this->code($source)
+        );
+        $this->assertStringNotContainsString("data.activities || '0'", $source);
+        $this->assert_in_order($this->body($source, 'populateDetailBody'), [
+            "if (data.activities === '') {",
+            'countActivities(content, Number(data.id), isactive);',
+        ]);
+        $this->assert_in_order($this->body($source, 'countActivities'), [
+            "if (noaccess) {\n        sayNoAccess(content);\n        return;",
+            'window.setTimeout(',
+            'if (!isactive()) {',
+            "args: {competencyid, kind: 'activities', limitnum: 1},",
+            'const {access, total, coursesread, coursestotal} = summary.activities;',
+            "noaccess = access === 'none';",
+            'if (!isactive()) {',
+            "if (noaccess) {\n                sayNoAccess(content);\n            } else {",
+            'target.textContent = coursesread < coursestotal ?',
+        ]);
+        $this->assert_in_order($this->body($source, 'sayNoAccess'), [
+            "content.querySelector(SELECTORS.detailCourses).textContent = '-';",
+            "content.querySelector(SELECTORS.detailActivities).textContent = '-';",
+        ]);
+    }
+
+    /**
+     * The tab drawn again forgets the row it had, which is off the page: "Add competency" would ask for a parent that is
+     * deleted or of another structure. It keeps one that is on the page, selected by a move before init() runs, and the
+     * footer with that row's actions.
+     *
+     * Changes that must make it fail: keep the row over a reload of the tab; forget it whatever row it is.
+     *
+     * @return void
+     */
+    public function test_the_tab_drawn_again_forgets_a_row_that_is_gone(): void {
+        $source = $this->source('structure');
+        $this->assert_in_order($this->body($source, 'init'), [
+            'const region = document.querySelector(SELECTORS.region);',
+            'activeRegion = region;',
+            'if (activeRow && !region.contains(activeRow)) {',
+            'activeRow = null;',
+            'if (!activeRow && region.closest(',
+            'ActionFooter.hide();',
+            'if (WORKSPACE_VIEWS.includes(view)) {',
+            "region.addEventListener('click'",
+            'const parentid = activeRow ? activeRow.dataset.id : 0;',
+        ]);
+    }
+
+    /**
      * A tree browser page that answers after a mode, query or framework switch is dropped.
      *
      * @return void
@@ -172,6 +253,30 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertMatchesRegularExpression(
             '/if \(token === state\.loadtoken\) \{/',
             $this->between($this->body($source, 'onToggleStatus'), '}])[0];', 'paintRow(')
+        );
+    }
+
+    /**
+     * A write of the display preference carries the lens and the panes only when they were chosen since the last one, so a
+     * page left open never puts its own back over what was chosen in another.
+     *
+     * @return void
+     */
+    public function test_a_write_carries_only_what_was_chosen_since(): void {
+        $source = $this->code($this->source('preferences'));
+        $this->assertStringContainsString(
+            "const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];",
+            $source
+        );
+        $this->assert_in_order($this->body($source, 'displayPayload'), [
+            'const payload = clone(display);',
+            'CHOSEN_ONLY.filter((member) => !chosen.has(member)).forEach((member) => delete payload.structure[member]);',
+            'chosen.clear();',
+            'return payload;',
+        ]);
+        $this->assertStringContainsString(
+            'CHOSEN_ONLY.filter((member) => member in partial.structure).forEach((member) => chosen.add(member));',
+            $this->body($source, 'saveDisplay')
         );
     }
 
@@ -864,12 +969,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
         );
         $this->assertStringContainsString(
-            'layersRef.current = [editor, moveDialog, bulk].some((layer) => layer !== null);',
+            'layersRef.current = [editor, moveDialog, bulk, usageWindow].some((layer) => layer !== null);',
             $hub
         );
         $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current)', $hub);
         $this->assertStringContainsString(
-            'useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);',
+            'useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk, usageWindow]);',
             $hub
         );
     }

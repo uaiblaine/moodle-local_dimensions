@@ -51,6 +51,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/PanelUsage": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Search": {
     "eject": "risky",
     "wrap": "risky"
@@ -60,6 +64,10 @@
     "wrap": "risky"
   },
   "hubv2/Toolbar": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/UsageWindow": {
     "eject": "risky",
     "wrap": "risky"
   },
