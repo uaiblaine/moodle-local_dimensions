@@ -38,6 +38,7 @@ use local_dimensions\customfield\lp_handler;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\local\plaintext;
 use local_dimensions\local\unlisted_categories;
+use local_dimensions\local\usage_access;
 
 /**
  * Custom-field provisioning and cascade resolution, CSV custom-field conversion, the return-button
@@ -2665,7 +2666,9 @@ class helper {
                 'lens' => in_array($structsrc['lens'] ?? null, \local_dimensions\output\hub_map::LENSES, true)
                     ? (string) $structsrc['lens']
                     : '',
-            ],
+            // The workspace's panes: 0 for a width nobody chose, which is each pane's first one.
+            ] + \local_dimensions\output\hub_map::clean_panes($structsrc)
+                + ['outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false],
             'planslist' => [
                 'id' => $dispbool($listsrc, 'id', false),
                 'duedate' => $dispbool($listsrc, 'duedate', false),
@@ -3041,18 +3044,22 @@ class helper {
             );
         }
 
-        // Batch: linked-activity counts, scoped to the modules in courses the viewer may manage.
-        $actcounts = [];
-        $scope = self::manageable_course_constraint('cm.course', 'mgm');
-        if ($scope !== null) {
+        // Batch: linked-activity counts, for a viewer from whom no activity can be hidden. Any other is told no number:
+        // only modinfo knows which activities a course shows them, and a count of the links would tell of the rest
+        // (competency_usage counts what its list names). One being deleted, or of a type that is turned off, is in no list.
+        $actcounts = null;
+        if (usage_access::of('activities') === usage_access::ALL) {
             [$msql, $mparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'mid');
             $actcounts = $DB->get_records_sql_menu(
                 "SELECT mc.competencyid, COUNT(1)
                    FROM {competency_modulecomp} mc
                    JOIN {course_modules} cm ON cm.id = mc.cmid
-                  WHERE mc.competencyid $msql $scope[0]
+                   JOIN {modules} m ON m.id = cm.module
+                  WHERE mc.competencyid $msql
+                    AND cm.deletioninprogress = 0
+                    AND m.visible = 1
                GROUP BY mc.competencyid",
-                $mparams + $scope[1]
+                $mparams
             );
         }
 
@@ -3072,12 +3079,8 @@ class helper {
             }
         }
         $scaleids = array_values(array_unique(array_filter($scaleids)));
-        $scalenames = [];
-        if (!empty($scaleids)) {
-            foreach ($DB->get_records_list('scale', 'id', $scaleids) as $scale) {
-                $scalenames[(int) $scale->id] = plaintext::format($scale->name, $context);
-            }
-        }
+        $scales = empty($scaleids) ? [] : $DB->get_records_list('scale', 'id', $scaleids);
+        $scalenames = array_map(static fn(\stdClass $scale): string => plaintext::format($scale->name, $context), $scales);
 
         // Batch: type/tag labels and custom colours, one query.
         $cfdata = self::structure_customfield_data($ids);
@@ -3112,9 +3115,13 @@ class helper {
                 'idnumber' => (string) $record->get('idnumber'),
                 'taxonomy' => (string) ($taxonomies[$taxonomy] ?? $taxonomies[competency_framework::TAXONOMY_COMPETENCY]),
                 'scale' => (string) ($scalenames[$effectivescaleid] ?? ''),
+                // Only of a scale of its own: the framework's is told once, with the framework.
+                'scalevalues' => $scaleid > 0 && isset($scales[$scaleid])
+                    ? self::scale_values($scales[$scaleid]->scale, (string) $record->get('scaleconfiguration'), $context)
+                    : [],
                 'description' => $description,
                 'coursecount' => (int) ($counts[$id] ?? 0),
-                'activitycount' => (int) ($actcounts[$id] ?? 0),
+                'activitycount' => $actcounts === null ? null : (int) ($actcounts[$id] ?? 0),
                 'templatecount' => (int) ($tplcounts[$id] ?? 0),
                 'depth' => $depth,
                 'indent' => $depth * 22,
@@ -3132,6 +3139,41 @@ class helper {
             ];
         }
         return $nodes;
+    }
+
+    /**
+     * The values of a scale, each with the marks a competency or a framework puts on it.
+     *
+     * The value ids are 1-based positions, as core's get_scale_values service and the scaleconfiguration JSON
+     * number them.
+     *
+     * @param string $scale The scale's stored values, separated by commas.
+     * @param string $configuration The scaleconfiguration JSON of the competency or the framework.
+     * @param \context $context Context for format_string.
+     * @return array List of values, each: id (int), name (string, plain), isdefault (bool), proficient (bool).
+     */
+    public static function scale_values(string $scale, string $configuration, \context $context): array {
+        $marks = [];
+        $config = json_decode($configuration);
+        if (is_array($config)) {
+            foreach (array_slice($config, 1) as $value) {
+                if (is_object($value) && isset($value->id)) {
+                    $marks[(int) $value->id] = $value;
+                }
+            }
+        }
+        $values = [];
+        // Split as grade_scale::load_items() does, so the positions are core's.
+        foreach (explode(',', $scale) as $index => $name) {
+            $id = $index + 1;
+            $values[] = [
+                'id' => $id,
+                'name' => plaintext::format(trim($name), $context),
+                'isdefault' => !empty($marks[$id]->scaledefault),
+                'proficient' => !empty($marks[$id]->proficient),
+            ];
+        }
+        return $values;
     }
 
     /**
@@ -3457,6 +3499,53 @@ class helper {
                        )))",
             $params,
         ];
+    }
+
+    /**
+     * Whether the current user manages the competencies of at least one course, by the rule of the lists.
+     *
+     * Asked of the courses and not of the capability alone: a role in a category without courses and a suspended
+     * enrolment both hold it, and {@see self::manageable_course_constraint()} gives them no course.
+     *
+     * @return bool
+     */
+    public static function manages_any_course(): bool {
+        global $DB;
+        $scope = self::manageable_course_constraint('c.id', 'mac');
+        if ($scope === null) {
+            return false;
+        }
+        return $scope[0] === '' || $DB->record_exists_sql("SELECT 1 FROM {course} c WHERE 1 = 1 $scope[0]", $scope[1]);
+    }
+
+    /**
+     * Whether the current user holds a capability in any context at all.
+     *
+     * @param string $capability The capability.
+     * @return bool
+     */
+    public static function holds_anywhere(string $capability): bool {
+        // An administrator needs no role, and the condition is built from roles.
+        $params = [];
+        return is_siteadmin() || self::context_condition($capability, 'any', $params) !== null;
+    }
+
+    /**
+     * Whether any role, in any context, refuses one of the capabilities (a prevent or a prohibit).
+     *
+     * What a viewer holds at the site says nothing of a refusal in a lower context, and core decides per context
+     * what it lists. An answer over the whole site is only complete when no such refusal can exist. The row's own
+     * context does not bound its reach: a role definition's prohibit, written at the site, applies in every context
+     * where that role is assigned to the viewer, a course included, so no context is excluded. A stock site has no
+     * such row.
+     *
+     * @param array $capabilities The capabilities, at least one.
+     * @return bool True when a negative permission exists for any of them.
+     */
+    public static function is_refused_somewhere(array $capabilities): bool {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal($capabilities, SQL_PARAMS_NAMED, 'cap');
+        return $DB->record_exists_select('role_capabilities', "permission < 0 AND capability $insql", $params);
     }
 
     /**

@@ -1,0 +1,1 @@
+s#\$coursestotal = \$scope === null \? 0 : self::count_courses\(\$competencyid, \$scope\);#\$coursestotal = \\count(\\array_unique(\$DB->get_fieldset_sql('SELECT cm.course FROM {competency_modulecomp} mc JOIN {course_modules} cm ON cm.id = mc.cmid WHERE mc.competencyid = ?', [\$competencyid])));#;

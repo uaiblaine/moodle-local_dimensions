@@ -101,12 +101,13 @@ export type JQueryModule = (target: Document) => {
 
 /**
  * Local_dimensions/central/preferences: the hub's saved display choices, which the classic list's
- * "Display options" and the outline's share (structure.id, structure.tax), and the workspace's lens
- * (structure.lens).
+ * "Display options" and the outline's share (structure.id, structure.tax), and the workspace's lens and panes
+ * (structure.lens, .outlinewidth, .panelwidth, .panelhidden). Only a store the page seeded knows the viewer's.
  */
 export type PreferencesModule = {
     getDisplay: () => {structure: Record<string, unknown>},
-    saveDisplay: (partial: {structure: Record<string, boolean | string>}) => void,
+    isInitialised: () => boolean,
+    saveDisplay: (partial: {structure: Record<string, boolean | string | number>}) => void,
 };
 
 /**

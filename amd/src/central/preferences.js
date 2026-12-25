@@ -43,6 +43,11 @@ const STRUCTURE_VIEWS = ['list', 'outline', 'map', 'both'];
  * unknown saved lens is kept as none saved ('').
  */
 const STRUCTURE_LENSES = ['none', 'usage', 'rules', 'relations'];
+/**
+ * @type {String[]} The members of the structure section that a write carries only when they were chosen since the last one:
+ * the lens, and what the workspace's panes are drawn at (hub_map::clean_display() keeps the stored ones otherwise).
+ */
+const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];
 /** @type {Number} Debounce (ms) before a change is written to the server. */
 const SAVE_DELAY = 400;
 
@@ -52,7 +57,10 @@ const NAV_DEFAULTS = {
 };
 /** @type {Object} Default display state. */
 const DISPLAY_DEFAULTS = {
-    structure: {tax: false, id: false, rule: true, showhidden: false, view: '', lens: ''},
+    structure: {
+        tax: false, id: false, rule: true, showhidden: false, view: '', lens: '',
+        outlinewidth: 0, panelwidth: 0, panelhidden: false,
+    },
     planslist: {id: false, duedate: false},
     plansdetail: {tax: false, path: false, id: false},
     panels: {structure: true, planslist: true, plansdetail: true},
@@ -73,6 +81,8 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 let nav = clone(NAV_DEFAULTS);
 /** @type {Object} Live display state (authoritative for this page load). */
 let display = clone(DISPLAY_DEFAULTS);
+/** @type {Boolean} Whether init() seeded the store: a page that never did holds the defaults, not the viewer's choices. */
+let initialised = false;
 /** @type {Object} Pending debounce timer ids, keyed by preference name. */
 const timers = {};
 /**
@@ -132,22 +142,19 @@ const scheduleSave = (name, value) => {
     }, SAVE_DELAY);
 };
 
-/** @type {Boolean} Whether the lens was chosen since the last write: only then does a write carry it. */
-let lenschosen = false;
+/** @type {Set} The members of CHOSEN_ONLY chosen since the last write. */
+const chosen = new Set();
 
 /**
- * The display state as one write sends it: the lens only when it was chosen since the last write, so a page left
- * open never writes the lens it loaded with over one chosen since in another (hub_map::clean_display() keeps the
- * stored lens of a write without one).
+ * The display state as one write sends it: each member of CHOSEN_ONLY only when it was chosen since the last write, so a
+ * page left open never writes the lens or the widths it loaded with over ones chosen since in another.
  *
  * @return {Object}
  */
 const displayPayload = () => {
     const payload = clone(display);
-    if (!lenschosen) {
-        delete payload.structure.lens;
-    }
-    lenschosen = false;
+    CHOSEN_ONLY.filter((member) => !chosen.has(member)).forEach((member) => delete payload.structure[member]);
+    chosen.clear();
     return payload;
 };
 
@@ -158,6 +165,7 @@ const displayPayload = () => {
  */
 export const init = (state) => {
     const seed = state || {};
+    initialised = true;
     nav = {...clone(NAV_DEFAULTS), ...(seed.nav || {})};
     pinnedcontext = null;
     if (seed.lockedcontext && seed.storedcontext) {
@@ -194,6 +202,13 @@ export const init = (state) => {
 export const getNav = () => nav;
 
 /**
+ * Whether the store holds what the page was loaded with and every choice since.
+ *
+ * @return {Boolean}
+ */
+export const isInitialised = () => initialised;
+
+/**
  * The current display state.
  *
  * @return {Object}
@@ -214,14 +229,14 @@ export const saveNav = (partial) => {
  * Merge a partial display change (one level deep for the nested sections) and persist it.
  *
  * The store never holds the hub's mode (`classic`), so it never writes it: the server keeps the stored one on
- * every client write (hub_mode::clean_display()), and only the context bar's link changes it. The lens is written
- * only by the write that follows its choice (displayPayload()); every other write leaves the stored one.
+ * every client write (hub_mode::clean_display()), and only the context bar's link changes it. The lens and the panes
+ * are written only by the write that follows their choice (displayPayload()); every other write leaves the stored ones.
  *
  * @param {Object} partial e.g. {structure: {tax: true}} or {plansshowdisabled: true}.
  */
 export const saveDisplay = (partial) => {
-    if (partial.structure && typeof partial.structure === 'object' && 'lens' in partial.structure) {
-        lenschosen = true;
+    if (partial.structure && typeof partial.structure === 'object') {
+        CHOSEN_ONLY.filter((member) => member in partial.structure).forEach((member) => chosen.add(member));
     }
     Object.keys(partial).forEach((key) => {
         const value = partial[key];

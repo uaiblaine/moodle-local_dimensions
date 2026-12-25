@@ -14,63 +14,102 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The panel beside the outline and the map: the selected competency's details, or the framework's when
- * nothing is selected, and the controls of the move mode while it lasts.
+ * The panel beside the outline and the map: it reads. What is selected, the numbers that open their lists, how it is
+ * completed, its text, its relations, and the rest folded; or the framework, when nothing is selected. During a move it
+ * holds the move's own controls, which no item does.
  *
- * Every related competency is listed in words, each a button that reveals it in both panes; the map
- * draws, besides, a dotted edge to those it shows. A relation is never said by the drawing alone.
+ * It holds no action on the item: the item itself acts (Toolbar.tsx, its menu, its keys). What is empty is not drawn, and a
+ * reader's panel differs from a manager's only in what there is to say: a viewer with no access to the uses reads so in the
+ * numbers' place (PanelUsage.tsx), never a zero.
  *
- * It only describes: the item itself acts (Toolbar.tsx, its menu, its keys). With nothing selected the root is
- * selected, and the panel shows the framework: its name, ID number, context, visibility (a status label), scale
- * with the values the framework counts as proficient, the taxonomy term of each level, the competencies' total
- * and the summary (summary.ts), which the palette's command brings into view. During a move it shows what the
- * move needs, which no item does.
+ * Every related competency is listed in words, each a button that goes to it; the map draws, besides, a dotted edge to
+ * those it shows. A relation is never said by the drawing alone.
+ *
+ * With nothing selected, each number of the framework's summary leads to where it is told: the checker or a lens. They are
+ * the insights the workspace reads anyway, and a zero is not drawn.
  *
  * A lens shown puts its section first (its sentence, legend and list, LensPanel.tsx), above whatever is selected;
  * the checker, while open, is the panel's whole content until its close button or a selection closes it.
  *
- * Under a selected competency's own content come the sections other plugins add (sections.ts), one block each
- * in the order received: a heading, a definition list of plain rows (a tone drawn as a status label around its
- * text, never colour alone), a muted note and one link to a page of this site in the same tab. No section draws
- * nothing at all; a failed read says so in one muted line and leaves the rest of the panel as it is.
+ * Last come the sections other plugins add (sections.ts), folded, one each in the order received: a definition list of
+ * plain rows (a tone drawn as a status label around its text, never colour alone), a muted note and one link to a page of
+ * this site in the same tab. No section draws nothing at all; a failed read says so in one muted line.
+ *
+ * What is unfolded, and which list is open, stay from one competency to the next: comparing neighbours is what for.
  *
  * @module     local_dimensions/hubv2/Panel
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {Fragment, useId, useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
+import {appearanceOf} from './appearance';
 import type {ActionId, ActionView} from './commands';
-import {isHexColour} from './html';
-import type {SummaryLine} from './summary';
+import {completionOf} from './completion';
+import {useHeldFocus} from './heldfocus';
+import type {InsightsState, Lens} from './insights';
+import {InsightsStatus} from './LensPanel';
+import PanelUsage from './PanelUsage';
 import {headingId, toneClass} from './sections';
 import type {SectionsState} from './sections';
-import {fill, fillCount} from './strings';
+import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
-import type {Framework, PanelSection, PathItem, StructureNode, Usage} from './types';
+import type {Framework, InsightRule, PanelSection, PathItem, ScaleValue, StructureNode, UsageKind} from './types';
+import {offeredKinds} from './usage';
+import type {UsageState} from './usage';
 
-/** What the panel's buttons do: run an action of the move, reveal a relation. */
+/** The panel's id, which its divider names. */
+export const PANEL_ID = 'local-dimensions-hubv2-panel';
+
+/** The selection's related competencies, and where their reading stands. */
+export type RelatedState = {status: 'loading' | 'ready' | 'failed', items: PathItem[]};
+
+/** What the panel's buttons do; none acts on the item. */
 export type PanelActions = {
+    // An action of the move in progress.
     run: (id: ActionId) => void,
     reveal: (item: PathItem) => void,
+    // Show the selected competency in the tree and on the map.
+    locate: () => void,
+    hide: () => void,
+    fold: (key: string) => void,
+    // Open a kind's list under the numbers, or close it with null; open the window on a kind.
+    list: (kind: UsageKind | null) => void,
+    window: (kind: UsageKind) => void,
+    check: () => void,
+    lens: (lens: Lens) => void,
+    retryUsage: () => void,
+    retryRelated: () => void,
+    retryInsights: () => void,
 };
 
 /** The panel's props. */
 export type PanelProps = {
     labels: Labels,
     framework: Framework,
-    count: number,
     node: StructureNode | null,
+    // The names of its ancestors, root first.
     path: string[],
-    usage: Usage | null,
-    related: PathItem[],
+    usage: UsageState,
+    // The kind whose list was opened last, and the sections unfolded.
+    list: UsageKind | null,
+    folds: string[],
+    related: RelatedState,
+    insights: InsightsState,
     moving: StructureNode | null,
     // The registry's actions on the move in progress.
     moveactions: ActionView[],
-    summary: SummaryLine[],
-    // The summary's heading, which the palette's "Framework summary" focuses.
-    summaryRef: RefObject<HTMLHeadingElement | null>,
     actions: PanelActions,
+    // Whether the panel can be hidden now: not while the panes stack, nor during a move, whose buttons live here.
+    canhide: boolean,
+    // How its width draws the numbers and the list under them (panelwidth.ts).
+    asrows: boolean,
+    astable: boolean,
+    // What the workspace gives the focus to.
+    nameRef: RefObject<HTMLHeadingElement | null>,
+    hideRef: RefObject<HTMLButtonElement | null>,
+    summaryRef: RefObject<HTMLHeadingElement | null>,
     // The lens's section (LensPanel.tsx LensSection), first in the panel while a lens is shown.
     lens?: ReactNode,
     // The checker (LensPanel.tsx Checker): while it is open it is the panel's whole content.
@@ -93,85 +132,152 @@ const Pair = ({label, children}: {label: string, children: ReactNode}): ReactNod
 );
 
 /**
- * The usage lists, behind the "See usage" disclosure.
+ * A colour's swatch: decorative, since its code or its verdict stands beside it.
  *
  * @param {object} props The props.
- * @returns {ReactNode} The lists.
+ * @returns {ReactNode} The swatch, nothing for no colour.
  */
-const UsageLists = ({labels, usage}: {labels: Labels, usage: Usage | null}): ReactNode => {
-    if (!usage) {
-        return <p className="text-muted small mb-0">{labels.hubv2_loading}</p>;
-    }
-    const empty = usage.templates.length + usage.courses.length + usage.activities.length === 0;
-    if (empty) {
-        return <p className="text-muted small mb-0">{labels.hubv2_usage_none}</p>;
-    }
-    return (
-        <div className="local-dimensions-hubv2-usagelists small">
-            {usage.templates.length > 0 ? (
-                <>
-                    <h4 className="h6 mt-2">{labels.hubv2_usage_templates}</h4>
-                    <ul className="list-unstyled mb-0">{usage.templates.map((t) => <li key={`t${t.id}`}>{t.name}</li>)}</ul>
-                </>
-            ) : null}
-            {usage.courses.length > 0 ? (
-                <>
-                    <h4 className="h6 mt-2">{labels.hubv2_usage_courses}</h4>
-                    <ul className="list-unstyled mb-0">
-                        {usage.courses.map((c) => <li key={`c${c.id}`}><a href={c.url}>{c.name}</a></li>)}
-                    </ul>
-                </>
-            ) : null}
-            {usage.activities.length > 0 ? (
-                <>
-                    <h4 className="h6 mt-2">{labels.hubv2_usage_activities}</h4>
-                    <ul className="list-unstyled mb-0">
-                        {usage.activities.map((a) => (
-                            <li key={`a${a.cmid}`}>
-                                {a.url ? <a href={a.url}>{a.name}</a> : a.name}
-                                <span className="text-muted"> · {a.courseshortname}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </>
-            ) : null}
-        </div>
-    );
+const Swatch = ({colour}: {colour: string}): ReactNode => (colour === '' ? null : (
+    <span className="local-dimensions-hubv2-swatch" aria-hidden="true" style={{backgroundColor: colour}} />
+));
+
+/** A folded row's props. */
+type FoldProps = {
+    title: string,
+    // What it says while folded.
+    value: ReactNode,
+    open: boolean,
+    onToggle: () => void,
+    // The id of its heading, and what other code finds the section by.
+    headingid?: string,
+    region?: string,
+    regionkey?: string,
+    // What it holds; none makes it a plain row, which nothing opens.
+    children: ReactNode,
 };
 
 /**
- * The classes of the framework's visibility label: the success tone while visible, the neutral one while hidden.
- *
- * @param {boolean} visible Whether the framework is visible.
- * @returns {string} The classes.
- */
-const visibilityClass = (visible: boolean): string => (visible
-    ? 'local-dimensions-hubv2-status local-dimensions-hubv2-status--success'
-    : 'local-dimensions-hubv2-status');
-
-/**
- * The framework's facts on the root's panel: its context, visibility, scale (each value with its marks) and the
- * taxonomy term of each level it names.
+ * A section folded in one row: its title and its value, and the rest when it is opened.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const FrameworkFacts = ({labels, framework}: {labels: Labels, framework: Framework}): ReactNode => (
-    <>
-        <section className="local-dimensions-hubv2-sec">
-            <dl className="local-dimensions-hubv2-kv mb-0">
-                <Pair label={labels.hubv2_fw_context}>{framework.contextname}</Pair>
-                <Pair label={labels.hubv2_fw_visibility}>
-                    <span data-region="framework-visibility" className={visibilityClass(framework.visible)}>
-                        <i className={`fa ${framework.visible ? 'fa-eye' : 'fa-eye-slash'}`} aria-hidden="true" />
-                        {labels[framework.visible ? 'tool_lp:visible' : 'tool_lp:hidden']}
-                    </span>
-                </Pair>
-                <Pair label={labels.hubv2_scale}>{framework.scale.name || '-'}</Pair>
-            </dl>
-            {framework.scale.values.length > 0 ? (
+const Fold = ({title, value, open, onToggle, headingid, region, regionkey, children}: FoldProps): ReactNode => {
+    const id = useId();
+    const heading = headingid ?? `${id}-heading`;
+    const words = (
+        <>
+            <span className="local-dimensions-hubv2-fold-title">{title}</span>{' '}
+            <span className="local-dimensions-hubv2-fold-value">{value}</span>
+        </>
+    );
+    return (
+        <section className="local-dimensions-hubv2-fold" data-region={region} data-key={regionkey} aria-labelledby={heading}>
+            <h4 id={heading} className="local-dimensions-hubv2-fold-head">
+                {children === null ? <span className="local-dimensions-hubv2-fold-row">{words}</span> : (
+                    <button type="button" className="local-dimensions-hubv2-fold-row" aria-expanded={open}
+                        aria-controls={`${id}-body`} onClick={onToggle}>
+                        <i className={`fa ${open ? 'fa-chevron-down' : 'fa-chevron-right'} local-dimensions-hubv2-chevron`}
+                            aria-hidden="true" />
+                        {words}
+                    </button>
+                )}
+            </h4>
+            {open && children !== null ? (
+                <div id={`${id}-body`} className="local-dimensions-hubv2-fold-body">{children}</div>
+            ) : null}
+        </section>
+    );
+};
+
+/**
+ * The panel's head: the kind and the ID number, the name, where it belongs, and the panel's own two buttons.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The head.
+ */
+const Head = ({labels, joined = false, eyebrow, idnumber, name, nameRef, hideRef, canhide, onHide, onLocate, children}: {
+    labels: Labels,
+    // The numbers stand right under it, with no line between.
+    joined?: boolean,
+    eyebrow: string,
+    idnumber: string,
+    name: string,
+    nameRef: RefObject<HTMLHeadingElement | null>,
+    hideRef: RefObject<HTMLButtonElement | null>,
+    canhide: boolean,
+    onHide: () => void,
+    onLocate?: () => void,
+    children: ReactNode,
+}): ReactNode => (
+    <section className={joined
+        ? 'local-dimensions-hubv2-sec local-dimensions-hubv2-head local-dimensions-hubv2-head--joined'
+        : 'local-dimensions-hubv2-sec local-dimensions-hubv2-head'}>
+        <div className="local-dimensions-hubv2-head-top">
+            <p className="local-dimensions-hubv2-kicker">
+                {eyebrow}
+                {idnumber ? (
+                    <> · <span className="visually-hidden">{labels['core:idnumber']} </span><bdi>{idnumber}</bdi></>
+                ) : null}
+            </p>
+            {onLocate ? (
+                <button type="button" className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                    aria-label={labels.hubv2_panel_locate} data-dim-tip={labels.hubv2_panel_locate} onClick={onLocate}>
+                    <i className="fa fa-crosshairs" aria-hidden="true" />
+                </button>
+            ) : null}
+            {canhide ? (
+                <button ref={hideRef} type="button" data-action="hide-panel"
+                    className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                    aria-label={labels.hubv2_panel_hide} data-dim-tip={labels.hubv2_panel_hide} onClick={onHide}>
+                    <i className="fa fa-angles-right local-dimensions-hubv2-chevron" aria-hidden="true" />
+                </button>
+            ) : null}
+        </div>
+        <h3 ref={nameRef} tabIndex={-1} className="local-dimensions-hubv2-name">{name}</h3>
+        <p className="local-dimensions-hubv2-place">{children}</p>
+    </section>
+);
+
+/**
+ * A text written with the site's editor.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The section, nothing for no text.
+ */
+const Description = ({labels, html}: {labels: Labels, html: string}): ReactNode => (html === '' ? null : (
+    <section className="local-dimensions-hubv2-sec">
+        <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_description}</h4>
+        {/* The one HTML sink of the canvas, for a competency's text and the framework's: helper::structure_nodes() and
+            hub_map::framework_facts() ran each through format_text() in the framework's context, so it is trusted server
+            HTML. */}
+        <div className="local-dimensions-hubv2-description" dangerouslySetInnerHTML={{__html: html}} />
+    </section>
+));
+
+/**
+ * A scale folded: its name and how many values it has, then each with its marks. Without known values, its name alone.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The row, nothing without a scale.
+ */
+const ScaleFold = ({labels, name, values, open, onToggle}: {
+    labels: Labels,
+    name: string,
+    values: ScaleValue[],
+    open: boolean,
+    onToggle: () => void,
+}): ReactNode => {
+    if (name === '') {
+        return null;
+    }
+    const words = labels[values.length === 1 ? 'hubv2_scale_values_one' : 'hubv2_scale_values'];
+    return (
+        <Fold title={labels.hubv2_scale} open={open} onToggle={onToggle}
+            value={values.length === 0 ? name : fillObject(words, {name, count: String(values.length)})}>
+            {values.length === 0 ? null : (
                 <ul className="local-dimensions-hubv2-scalevalues list-unstyled mb-0">
-                    {framework.scale.values.map((value) => (
+                    {values.map((value) => (
                         <li key={value.id}>
                             <span className="local-dimensions-hubv2-scalevalue">{value.name}</span>
                             {value.proficient ? (
@@ -185,20 +291,51 @@ const FrameworkFacts = ({labels, framework}: {labels: Labels, framework: Framewo
                         </li>
                     ))}
                 </ul>
-            ) : null}
-        </section>
-        {framework.taxonomies.length > 0 ? (
-            <section className="local-dimensions-hubv2-sec">
-                <h4 className="local-dimensions-hubv2-sectitle">{labels['tool_lp:taxonomies']}</h4>
-                <dl className="local-dimensions-hubv2-kv mb-0">
-                    {framework.taxonomies.map((term, index) => (
-                        <Pair key={index} label={fill(labels.hubv2_fw_level, String(index + 1))}>{term}</Pair>
+            )}
+        </Fold>
+    );
+};
+
+/**
+ * The framework's summary: the numbers that lead somewhere, each a button that goes there.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The section.
+ */
+const Summary = ({labels, insights, actions, summaryRef}: {
+    labels: Labels,
+    insights: InsightsState,
+    actions: PanelActions,
+    summaryRef: RefObject<HTMLHeadingElement | null>,
+}): ReactNode => {
+    const numbers = insights.index?.answer.summary;
+    const rows = numbers ? [
+        {key: 'hubv2_goto_findings', count: numbers.findings, lens: null},
+        {key: 'hubv2_goto_rules', count: numbers.withrule, lens: 'rules' as const},
+        {key: 'hubv2_goto_relations', count: numbers.relations, lens: 'relations' as const},
+    ].filter((row) => row.count > 0) : null;
+    return (
+        <section className="local-dimensions-hubv2-sec">
+            <h4 ref={summaryRef} tabIndex={-1} className="local-dimensions-hubv2-sectitle">{labels.hubv2_summary_title}</h4>
+            {rows ? (
+                <ul className="local-dimensions-hubv2-gotos list-unstyled mb-0">
+                    {rows.map((row) => (
+                        <li key={row.key}>
+                            <button type="button" className="local-dimensions-hubv2-goto"
+                                onClick={() => (row.lens ? actions.lens(row.lens) : actions.check())}>
+                                <span className="local-dimensions-hubv2-goto-count">{row.count}</span>{' '}
+                                <span className="local-dimensions-hubv2-goto-words">{fillCount(labels, row.key, row.count)}</span>
+                                <i className="fa fa-chevron-right local-dimensions-hubv2-chevron" aria-hidden="true" />
+                            </button>
+                        </li>
                     ))}
-                </dl>
-            </section>
-        ) : null}
-    </>
-);
+                </ul>
+            ) : null}
+            {rows && rows.length === 0 ? <p className="text-muted small mb-0">{labels.hubv2_goto_none}</p> : null}
+            <InsightsStatus labels={labels} state={insights} onRetry={actions.retryInsights} headingRef={summaryRef} quiet />
+        </section>
+    );
+};
 
 /**
  * The move mode's controls: what to do next, and the move's own actions (top level, cancel).
@@ -226,29 +363,37 @@ const MoveSection = ({labels, moving, views, run}: {
 );
 
 /**
- * One section another plugin adds: its heading, its rows, its note and its link, every text plain.
+ * One section another plugin adds, folded: its first value in the row, then its rows, its note and its link, every text
+ * plain.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const CompanionSection = ({section}: {section: PanelSection}): ReactNode => (
-    <section className="local-dimensions-hubv2-sec" data-region="companion-section" data-key={section.key}
-        aria-labelledby={headingId(section.key)}>
-        <h4 id={headingId(section.key)} className="local-dimensions-hubv2-sectitle">{section.title}</h4>
-        {section.rows.length > 0 ? (
-            <dl className="local-dimensions-hubv2-kv mb-0">
-                {section.rows.map((row, index) => (
-                    <Pair key={index} label={row.label}>
-                        {row.tone ? <span className={toneClass(row.tone)}>{row.value}</span> : row.value}
-                    </Pair>
-                ))}
-            </dl>
-        ) : null}
-        {section.note ? <p className="text-muted small mb-0">{section.note}</p> : null}
-        {section.linkurl ? (
-            <a className="btn btn-link btn-sm p-0 text-start" href={section.linkurl}>{section.linklabel}</a>
-        ) : null}
-    </section>
+const CompanionSection = ({section, open, onToggle}: {
+    section: PanelSection,
+    open: boolean,
+    onToggle: () => void,
+}): ReactNode => (
+    <Fold title={section.title} value={section.rows[0]?.value ?? ''} open={open} onToggle={onToggle}
+        headingid={headingId(section.key)} region="companion-section" regionkey={section.key}>
+        {section.rows.length === 0 && !section.note && !section.linkurl ? null : (
+            <>
+                {section.rows.length > 0 ? (
+                    <dl className="local-dimensions-hubv2-kv mb-0">
+                        {section.rows.map((row, index) => (
+                            <Pair key={index} label={row.label}>
+                                {row.tone ? <span className={toneClass(row.tone)}>{row.value}</span> : row.value}
+                            </Pair>
+                        ))}
+                    </dl>
+                ) : null}
+                {section.note ? <p className="text-muted small mb-0">{section.note}</p> : null}
+                {section.linkurl ? (
+                    <a className="btn btn-link btn-sm p-0 text-start" href={section.linkurl}>{section.linklabel}</a>
+                ) : null}
+            </>
+        )}
+    </Fold>
 );
 
 /**
@@ -257,7 +402,12 @@ const CompanionSection = ({section}: {section: PanelSection}): ReactNode => (
  * @param {object} props The props.
  * @returns {ReactNode} The sections, the line, or nothing.
  */
-export const CompanionSections = ({labels, state}: {labels: Labels, state?: SectionsState}): ReactNode => {
+const CompanionSections = ({labels, state, folds, onToggle}: {
+    labels: Labels,
+    state?: SectionsState,
+    folds: string[],
+    onToggle: (key: string) => void,
+}): ReactNode => {
     if (!state) {
         return null;
     }
@@ -268,7 +418,193 @@ export const CompanionSections = ({labels, state}: {labels: Labels, state?: Sect
             </p>
         );
     }
-    return <>{state.sections.map((section) => <CompanionSection key={section.key} section={section} />)}</>;
+    return state.sections.map((section) => {
+        const key = `companion:${section.key}`;
+        return <CompanionSection key={section.key} section={section} open={folds.includes(key)} onToggle={() => onToggle(key)} />;
+    });
+};
+
+/**
+ * The related competencies: each a button that goes to it, then where it is.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The section, nothing when there is none.
+ */
+const Related = ({labels, related, actions, nameRef}: {
+    labels: Labels,
+    related: RelatedState,
+    actions: PanelActions,
+    nameRef: RefObject<HTMLElement | null>,
+}): ReactNode => {
+    const title = useRef<HTMLHeadingElement>(null);
+    // The button that tries again goes with what it brings, a link with a list that has changed: the title takes the focus,
+    // or the panel's name when nothing is related.
+    const held = useHeldFocus(() => title.current ?? nameRef.current);
+    if (related.status !== 'failed' && related.items.length === 0) {
+        return null;
+    }
+    const [before, after = ''] = (labels.hubv2_related_in || '').split('{$a}');
+    return (
+        <section className="local-dimensions-hubv2-sec" data-region="related" {...held}>
+            <h4 ref={title} tabIndex={-1} className="local-dimensions-hubv2-sectitle">{labels.hubv2_lens_related}</h4>
+            {related.status === 'failed' ? (
+                <div className="local-dimensions-hubv2-failed" role="status">
+                    <p className="mb-0">{labels.hubv2_related_failed}</p>
+                    <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={actions.retryRelated}>
+                        {labels.hubv2_insights_retry}
+                    </button>
+                </div>
+            ) : (
+                <ul className="local-dimensions-hubv2-related list-unstyled mb-0">
+                    {related.items.map((item) => (
+                        <li key={item.id}>
+                            <button type="button" className="btn btn-link btn-sm p-0 text-start"
+                                onClick={() => actions.reveal(item)}>
+                                <bdi>{item.shortname}</bdi>
+                            </button>
+                            {item.path ? <span className="text-muted"> {before}<bdi>{item.path}</bdi>{after}</span> : null}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+};
+
+/**
+ * How the competency is completed.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The section.
+ */
+const Completion = ({labels, node, known}: {labels: Labels, node: StructureNode, known: InsightRule | null}): ReactNode => {
+    const {main, more, never} = completionOf(labels, node, known);
+    return (
+        <section className="local-dimensions-hubv2-sec" data-region="completion">
+            <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_done}</h4>
+            <p className="local-dimensions-hubv2-mainfact">{main}</p>
+            {more.length > 0 ? (
+                <div>{more.map((line) => <p key={line} className="local-dimensions-hubv2-subfact">{line}</p>)}</div>
+            ) : null}
+            {never ? (
+                <p className="local-dimensions-hubv2-status local-dimensions-hubv2-status--warning mb-0">
+                    <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_lens_rule_cannotfire}
+                </p>
+            ) : null}
+        </section>
+    );
+};
+
+/**
+ * The appearance, folded: what its colours give, or its tags; a manager is told when nothing is set, a reader could do
+ * nothing about it.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The row, or nothing.
+ */
+const AppearanceFold = ({labels, node, open, onToggle}: {
+    labels: Labels,
+    node: StructureNode,
+    open: boolean,
+    onToggle: () => void,
+}): ReactNode => {
+    const {value, code, colour, lines} = appearanceOf(labels, node);
+    if (lines.length === 0) {
+        return node.canmanage ? (
+            <Fold title={labels.hubv2_appearance} value={labels.hubv2_nocolour} open={false} onToggle={onToggle}>{null}</Fold>
+        ) : null;
+    }
+    return (
+        <Fold title={labels.hubv2_appearance} open={open} onToggle={onToggle}
+            value={<><Swatch colour={colour} />{code ? <bdi dir="ltr">{value}</bdi> : <bdi>{value}</bdi>}</>}>
+            <dl className="local-dimensions-hubv2-kv mb-0">
+                {lines.map((line) => (
+                    <Pair key={line.key} label={line.label}>
+                        <Swatch colour={line.colour} />
+                        {line.colour ? <bdi dir="ltr">{line.value}</bdi> : line.value}
+                    </Pair>
+                ))}
+            </dl>
+        </Fold>
+    );
+};
+
+/**
+ * What the panel says of the framework, with nothing selected.
+ *
+ * @param {object} props The panel's.
+ * @returns {ReactNode} The sections.
+ */
+const FrameworkBody = (props: PanelProps): ReactNode => {
+    const {labels, framework, folds, insights, actions, canhide, nameRef, hideRef, summaryRef} = props;
+    const terms = framework.taxonomies;
+    return (
+        <>
+            <Head labels={labels} eyebrow={labels.central_browseframeworks_framework} idnumber={framework.idnumber}
+                name={framework.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide} onHide={actions.hide}>
+                <i className={`fa ${framework.visible ? 'fa-eye' : 'fa-eye-slash'} me-1`} aria-hidden="true" />
+                <span className="visually-hidden">{labels.hubv2_fw_visibility}: </span>
+                <span data-region="framework-visibility">{labels[framework.visible ? 'tool_lp:visible' : 'tool_lp:hidden']}</span>
+                {' · '}
+                <span className="visually-hidden">{labels.hubv2_fw_context}: </span>
+                <bdi>{framework.contextname}</bdi>
+            </Head>
+            <Description labels={labels} html={framework.description ?? ''} />
+            <Summary labels={labels} insights={insights} actions={actions} summaryRef={summaryRef} />
+            {terms.length > 0 ? (
+                <Fold title={labels.hubv2_summary_levels} value={terms.slice(0, 3).join(', ')} open={folds.includes('levels')}
+                    onToggle={() => actions.fold('levels')}>
+                    <dl className="local-dimensions-hubv2-kv mb-0">
+                        {terms.map((term, index) => (
+                            <Pair key={index} label={fill(labels.hubv2_fw_level, String(index + 1))}>{term}</Pair>
+                        ))}
+                    </dl>
+                </Fold>
+            ) : null}
+            <ScaleFold labels={labels} name={framework.scale.name} values={framework.scale.values} open={folds.includes('scale')}
+                onToggle={() => actions.fold('scale')} />
+        </>
+    );
+};
+
+/**
+ * What the panel says of a competency.
+ *
+ * @param {object} props The panel's, with the competency.
+ * @returns {ReactNode} The sections.
+ */
+const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
+    const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, asrows, astable, nameRef,
+        hideRef, sections} = props;
+    // While the insights are read again they are of before the change, and the competency's own configuration is not.
+    const known = insights.status === 'ready' ? insights.index?.rules.get(node.id) ?? null : null;
+    // An empty list says that the scale is the framework's; none at all, that the server did not say.
+    const values = node.scalevalues?.length === 0 ? framework.scale.values : node.scalevalues ?? [];
+    return (
+        <>
+            <Head labels={labels} joined={offeredKinds(usage.access).length > 0} eyebrow={node.taxonomy}
+                idnumber={node.idnumber} name={node.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide}
+                onHide={actions.hide} onLocate={actions.locate}>
+                <span className="visually-hidden">{labels.hubv2_path}: </span>
+                {path.length === 0 ? labels.hubv2_rootlevel : path.map((name, index) => (
+                    <Fragment key={index}>
+                        {index > 0 ? <span className="local-dimensions-hubv2-pathsep"> › </span> : null}
+                        <bdi>{name}</bdi>
+                    </Fragment>
+                ))}
+            </Head>
+            <PanelUsage labels={labels} state={usage} coursecount={node.coursecount} chosen={list} onChoose={actions.list}
+                onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
+            <Completion labels={labels} node={node} known={known} />
+            <Description labels={labels} html={node.description} />
+            <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
+            <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}
+                onToggle={() => actions.fold('scale')} />
+            <AppearanceFold labels={labels} node={node} open={folds.includes('appearance')}
+                onToggle={() => actions.fold('appearance')} />
+            <CompanionSections labels={labels} state={sections} folds={folds} onToggle={actions.fold} />
+        </>
+    );
 };
 
 /**
@@ -278,129 +614,20 @@ export const CompanionSections = ({labels, state}: {labels: Labels, state?: Sect
  * @returns {ReactNode} The panel.
  */
 const Panel = (props: PanelProps): ReactNode => {
-    const {labels, framework, count, node, path, usage, related, moving, moveactions, summary, summaryRef, actions, lens,
-        checker, sections} = props;
-    const movesection = moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null;
-
+    const {labels, framework, node, moving, moveactions, actions, lens, checker} = props;
+    let label = node ? node.shortname : framework.shortname;
     if (checker) {
-        return (
-            <aside className="local-dimensions-hubv2-panel" aria-label={labels.hubv2_checker_title}>
-                {movesection}
-                {checker}
-            </aside>
-        );
+        label = labels.hubv2_checker_title;
     }
-
-    if (!node) {
-        return (
-            <aside className="local-dimensions-hubv2-panel" aria-label={framework.shortname}>
-                {movesection}
-                {lens}
-                <section className="local-dimensions-hubv2-sec">
-                    <p className="local-dimensions-hubv2-kicker">
-                        {labels.central_browseframeworks_framework}
-                        {framework.idnumber ? <> · {framework.idnumber}</> : null}
-                    </p>
-                    <h3 className="h5 mb-1">{framework.shortname}</h3>
-                    <p className="text-muted mb-0">{fillCount(labels, 'hubv2_competencies', count)}</p>
-                </section>
-                <FrameworkFacts labels={labels} framework={framework} />
-                <section className="local-dimensions-hubv2-sec">
-                    <h4 ref={summaryRef} tabIndex={-1} className="local-dimensions-hubv2-sectitle">{labels.hubv2_summary_title}</h4>
-                    <dl className="local-dimensions-hubv2-kv mb-0">
-                        {summary.map((line) => <Pair key={line.label} label={line.label}>{line.value}</Pair>)}
-                    </dl>
-                    <p className="text-muted small mb-0">{labels.hubv2_noselection}</p>
-                </section>
-            </aside>
-        );
-    }
-
     return (
-        <aside className="local-dimensions-hubv2-panel" aria-label={node.shortname}>
-            {movesection}
-            {lens}
-            <section className="local-dimensions-hubv2-sec">
-                <p className="local-dimensions-hubv2-kicker">
-                    {node.taxonomy}
-                    {node.idnumber ? (
-                        <> · <span className="visually-hidden">{labels['core:idnumber']} </span>{node.idnumber}</>
-                    ) : null}
-                </p>
-                <h3 className="h5 mb-1">{node.shortname}</h3>
-                <p className="text-muted small mb-0">
-                    <span className="visually-hidden">{labels.hubv2_path}: </span>
-                    {path.length > 0 ? path.join(' / ') : labels.hubv2_rootlevel}
-                </p>
-            </section>
-
-            <section className="local-dimensions-hubv2-sec">
-                <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_usage}</h4>
-                <ul className="local-dimensions-hubv2-usage list-unstyled mb-2">
-                    <li><b>{node.templatecount}</b><span>{labels.hubv2_usage_templates}</span></li>
-                    <li><b>{node.coursecount}</b><span>{labels.hubv2_usage_courses}</span></li>
-                    <li><b>{node.activitycount}</b><span>{labels.hubv2_usage_activities}</span></li>
-                </ul>
-                <details className="local-dimensions-hubv2-details">
-                    <summary>{labels.hubv2_seeusage}</summary>
-                    <UsageLists labels={labels} usage={usage} />
-                </details>
-            </section>
-
-            <section className="local-dimensions-hubv2-sec">
-                <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_assessment}</h4>
-                <dl className="local-dimensions-hubv2-kv mb-0">
-                    <Pair label={labels.hubv2_scale}>{node.scale}</Pair>
-                    <Pair label={labels.hubv2_rule}>{node.ruletype ? node.rulelabel : labels.managecompetencies_norule}</Pair>
-                </dl>
-            </section>
-
-            <section className="local-dimensions-hubv2-sec">
-                <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_appearance}</h4>
-                <dl className="local-dimensions-hubv2-kv mb-0">
-                    <Pair label={labels.hubv2_colour}>
-                        {isHexColour(node.bgcolor) ? (
-                            <>
-                                <span className="local-dimensions-hubv2-swatch" aria-hidden="true"
-                                    style={{backgroundColor: node.bgcolor}} />
-                                {node.bgcolor}
-                            </>
-                        ) : labels.hubv2_nocolour}
-                    </Pair>
-                    <Pair label={labels.hubv2_tag1}>{node.tag1 || '-'}</Pair>
-                    <Pair label={labels.hubv2_tag2}>{node.tag2 || '-'}</Pair>
-                    <Pair label={labels.hubv2_type}>{node.type || '-'}</Pair>
-                </dl>
-            </section>
-
-            {node.description ? (
-                <section className="local-dimensions-hubv2-sec">
-                    <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_description}</h4>
-                    {/* The one HTML sink of the canvas: helper::structure_nodes() ran the description through
-                        format_text() in the framework's context, so it is trusted server HTML. */}
-                    <div className="local-dimensions-hubv2-description" dangerouslySetInnerHTML={{__html: node.description}} />
-                </section>
-            ) : null}
-
-            <section className="local-dimensions-hubv2-sec">
-                <h4 className="local-dimensions-hubv2-sectitle">{labels.central_related_button} ({related.length})</h4>
-                {related.length === 0 ? <p className="text-muted small mb-0">{labels.central_related_empty}</p> : null}
-                {related.length > 0 ? (
-                    <ul className="list-unstyled small mb-0">
-                        {related.map((item) => (
-                            <li key={item.id}>
-                                <button type="button" className="btn btn-link btn-sm p-0 text-start"
-                                    onClick={() => actions.reveal(item)}>
-                                    {item.shortname}
-                                </button>
-                                {item.path ? <span className="text-muted"> · {item.path}</span> : null}
-                            </li>
-                        ))}
-                    </ul>
-                ) : null}
-            </section>
-
-            <CompanionSections labels={labels} state={sections} />
+        <aside id={PANEL_ID} className="local-dimensions-hubv2-panel" aria-label={label}>
+            {moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null}
+            {checker ? checker : (
+                <>
+                    {lens}
+                    {node ? <CompetencyBody {...props} node={node} /> : <FrameworkBody {...props} />}
+                </>
+            )}
         </aside>
     );
 };

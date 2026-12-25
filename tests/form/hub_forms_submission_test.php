@@ -264,6 +264,108 @@ final class hub_forms_submission_test extends \advanced_testcase {
     }
 
     /**
+     * The modules a form's answer starts, each as many times as it does.
+     *
+     * @param array $answer The answer of the dynamic form web service.
+     * @return string[] Their names, sorted.
+     */
+    private function modules(array $answer): array {
+        $this->assertFalse($answer['submitted']);
+        preg_match_all("~require\(\['((?:local_dimensions|tool_lp)/[a-z_/]+)'\]~", $answer['javascript'], $matches);
+        $modules = $matches[1];
+        sort($modules);
+        return $modules;
+    }
+
+    /**
+     * A form drawn again after a refusal starts the modules it started when it was opened, once: without them the
+     * competency's form says nothing of the rules a parent loses, and its scale cannot be configured. The colours' panel
+     * is a place core mounts by itself, there once too; the structure's form is served from the page.
+     *
+     * Change that must make it fail: queue them in definition_after_data(), which has run by the time core collects them.
+     *
+     * @return void
+     */
+    public function test_a_form_drawn_again_starts_its_modules(): void {
+        $category = $this->category();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['contextid' => $category->id]);
+        $forms = [
+            [
+                competency_dynamic_form::class,
+                ['id' => 0, 'competencyframeworkid' => (int) $framework->get('id')],
+                ['local_dimensions/central/rule_reset', 'tool_lp/scaleconfig'],
+                1,
+            ],
+            [template_dynamic_form::class, ['id' => 0, 'contextid' => (int) $category->id], [], 1],
+            [framework_dynamic_form::class, ['id' => 0, 'contextid' => (int) $category->id], [], 0],
+        ];
+        foreach ($forms as [$formclass, $args, $modules, $panels]) {
+            $opened = \core_form\external\dynamic_form::execute($formclass, http_build_query($args, '', '&'));
+            // Sent without a name, which the three require.
+            $empty = ['shortname' => '', 'idnumber' => '', 'description' => ['text' => '', 'format' => FORMAT_HTML]];
+            $refused = $this->submit($formclass, $args + $empty);
+            $this->assertStringContainsString(get_string('required'), $refused['html'], $formclass);
+            foreach ([$opened, $refused] as $answer) {
+                $this->assertSame($modules, $this->modules($answer), $formclass);
+                $this->assertSame($panels, substr_count($answer['html'], 'hubv2/ColourFields'), $formclass);
+            }
+        }
+    }
+
+    /**
+     * The structure's form says "Configured" of the scale configuration it holds, and not of the stored one: drawn again
+     * after a refusal it has what was sent.
+     *
+     * Change that must make it fail: read the stored configuration alone.
+     *
+     * @return void
+     */
+    public function test_a_structure_drawn_again_speaks_of_the_configuration_it_holds(): void {
+        $category = $this->category();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['contextid' => $category->id]);
+        $complete = (string) $framework->get('scaleconfiguration');
+        $this->assertTrue(helper::scaleconfig_is_complete($complete));
+        $says = function (array $answer): array {
+            $this->assertFalse($answer['submitted']);
+            $document = new \DOMDocument();
+            libxml_use_internal_errors(true);
+            $document->loadHTML('<?xml encoding="utf-8"?>' . $answer['html']);
+            libxml_clear_errors();
+            $xpath = new \DOMXPath($document);
+            return [
+                trim($xpath->evaluate('string(//*[@data-region="scaleconfig-summary"])')),
+                $xpath->evaluate('string(//input[@name="scaleconfiguration"]/@value)'),
+            ];
+        };
+        $configured = get_string('central_frameworks_scaleconfigured', 'local_dimensions');
+        $new = ['id' => 0, 'contextid' => (int) $category->id];
+        $stored = ['id' => (int) $framework->get('id'), 'contextid' => (int) $category->id];
+        $sent = [
+            'shortname' => '',
+            'idnumber' => 'NEW',
+            'description' => ['text' => '', 'format' => FORMAT_HTML],
+            'scaleid' => (int) $framework->get('scaleid'),
+        ];
+
+        // The controls: opened, each says what is stored.
+        foreach ([[$new, ['', '']], [$stored, [$configured, $complete]]] as [$args, $expected]) {
+            $opened = \core_form\external\dynamic_form::execute(
+                framework_dynamic_form::class,
+                http_build_query($args, '', '&')
+            );
+            $this->assertSame($expected, $says($opened));
+        }
+        // Configured in the form of a new one; another scale chosen, and not configured, in that of a stored one.
+        $refused = $this->submit(framework_dynamic_form::class, $new + $sent + ['scaleconfiguration' => $complete]);
+        $this->assertSame([$configured, $complete], $says($refused));
+        $refused = $this->submit(framework_dynamic_form::class, $stored + $sent + ['scaleconfiguration' => '']);
+        $this->assertStringContainsString(get_string('central_frameworks_scaleincomplete', 'local_dimensions'), $refused['html']);
+        $this->assertSame(['', ''], $says($refused));
+    }
+
+    /**
      * The competency modal stores the custom SCSS as plain text whatever format is posted, as the
      * template modal does.
      *

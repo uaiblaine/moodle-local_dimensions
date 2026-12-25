@@ -1,0 +1,17 @@
+import{sameOriginHref as i}from"./sections";import{USAGE_KINDS as u}from"./types";/**
+ * Where the selected competency is used, as the panel holds it: for each kind of use the viewer may be told about, its
+ * number and, while there are few, its first rows, which come with the number.
+ *
+ * The number is the one the usage service gives with its list, so the two can never disagree. A kind the viewer has no
+ * access to is not asked for: the word that says so describes the viewer, and is the same on every competency. While an
+ * answer is on its way the numbers already shown stay when they are the same competency's (a reload after a change), and
+ * go at once when they are not.
+ *
+ * Each selection has its number (`ask`); an answer to another one is dropped.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/usage
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const p=5,d=(e,s,l)=>e==="courses"?s.courses.map(({id:t,name:r,shortname:a,url:o})=>({id:t,name:r,code:a,course:"",url:i(o,l),visible:!0})):e==="activities"?s.activities.map(({cmid:t,name:r,coursename:a,courseshortname:o,url:n})=>({id:t,name:r,code:o,course:a,url:i(n,l),visible:!0})):s.templates.map(({id:t,name:r,visible:a})=>({id:t,name:r,code:"",course:"",url:"",visible:a})),m=({coursesread:e,coursestotal:s})=>(e??0)<(s??0),c=e=>u.filter(s=>e[s]!=="none"),w=e=>({competencyid:null,ask:0,access:e,cells:{}}),g=(e,s,l)=>{if(e.access[s]===l)return e;const t={...e.cells};return l==="none"&&delete t[s],{...e,access:{...e.access,[s]:l},cells:t}},U=(e,s,l,t)=>{const r=l?.summary[s];if(!l||!r){const n=e.cells[s]?.list??null;return{...e,cells:{...e.cells,[s]:{status:"failed",list:n}}}}const a=g(e,s,r.access);if(r.access==="none")return a;const o={total:r.total,partial:m(r),rows:d(s,l,t)};return{...a,cells:{...a.cells,[s]:{status:"ready",list:o}}}},S=(e,s)=>{switch(s.type){case"select":{const l=s.competencyid===e.competencyid,t={};return c(e.access).forEach(r=>{t[r]={status:"loading",list:l?e.cells[r]?.list??null:null}}),{...e,ask:s.ask,competencyid:s.competencyid,cells:t}}case"retry":{const l={...e.cells};return f(e).forEach(t=>{l[t]={status:"loading",list:l[t]?.list??null}}),{...e,cells:l}}case"answer":return s.ask===e.ask?U(e,s.kind,s.answer,s.origin):e;case"access":return g(e,s.kind,s.access);case"clear":return{...e,ask:s.ask,competencyid:null,cells:{}};default:return e}},K=(e,s)=>{const l=e.cells[s];return l?.status==="ready"&&l.list?l.list.total:null},f=e=>u.filter(s=>e.cells[s]?.status==="failed"),A=(e,s)=>c(e.access).filter(l=>e.cells[l]!==void 0&&(e.cells[l].status!=="failed"||e.cells[l].list)).map(l=>{const t=e.cells[l]?.list??null,r=t?.total??(l==="courses"?s:null),a=t?.partial??!1;if(r===null)return{kind:l,form:"loading",total:0,partial:!1,rows:null};const o=r===0?"zero":"list";return{kind:l,form:a||r>p?"window":o,total:r,partial:a,rows:t?.rows??null}}),h=(e,s)=>e.find(l=>l.kind===s&&l.form==="list"),y=[["courses","hubv2_usage_noaccess_courses"],["templates","hubv2_usage_noaccess_templates"]],_=e=>c(e).length===0?["hubv2_usage_noaccess"]:y.filter(([s])=>e[s]==="none").map(([,s])=>s),v=e=>c(e).some(s=>e[s]==="some");export{p as FEW,f as failedKinds,m as isPartial,v as isScoped,c as offeredKinds,h as openBox,d as rowsOf,w as startUsage,K as toldTotal,A as usageBoxes,S as usageReducer,_ as withheldLines};

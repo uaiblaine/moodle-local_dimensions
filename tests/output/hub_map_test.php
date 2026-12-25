@@ -94,7 +94,13 @@ final class hub_map_test extends advanced_testcase {
                 $this->assertArrayHasKey($key, $string, "lang/{$lang} lacks {$key}");
             }
             // The retired page's own strings are gone with it, and the panel lists every relation (H10).
-            foreach (['hubv2', 'hubv2_apply', 'hubv2_listview', 'hubv2_related_offcanvas'] as $key) {
+            $gone = ['hubv2', 'hubv2_apply', 'hubv2_listview', 'hubv2_related_offcanvas'];
+            // And those of the panel that listed the uses under a disclosure and counted what the browser had loaded.
+            array_push($gone, 'hubv2_seeusage', 'hubv2_usage_none', 'hubv2_assessment', 'hubv2_noselection');
+            foreach (['total', 'loaded', 'opened', 'levels_loaded', 'rules', 'rules_loaded', 'relations', 'findings'] as $line) {
+                $gone[] = "hubv2_summary_{$line}";
+            }
+            foreach ($gone as $key) {
                 $this->assertArrayNotHasKey($key, $string, "lang/{$lang} still carries {$key}");
             }
         }
@@ -195,6 +201,107 @@ final class hub_map_test extends advanced_testcase {
         $none = json_decode(\core_user::clean_preference(json_encode(['structure' => ['id' => true]]), $name), true);
         $this->assertSame(['id' => true], $none['structure']);
         $this->assertArrayNotHasKey('structure', json_decode(\core_user::clean_preference(json_encode([]), $name), true));
+    }
+
+    /**
+     * A client write keeps the stored width of each pane and whether the panel is hidden, unless it carries a valid one.
+     *
+     * @return void
+     */
+    public function test_a_display_write_keeps_the_panes_it_does_not_choose(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        $stored = ['lens' => 'rules', 'outlinewidth' => 300, 'panelwidth' => 500, 'panelhidden' => true];
+        set_user_preference($name, json_encode(['structure' => $stored]));
+        $write = static function (array $structure) use ($name): array {
+            return json_decode(\core_user::clean_preference(json_encode(['structure' => $structure]), $name), true)['structure'];
+        };
+
+        // A page left open saves another choice.
+        $this->assertEquals(['tax' => true] + $stored, $write(['tax' => true]));
+
+        // The control: each is taken when it is chosen, 0 and false included, and the others stay.
+        $chosen = ['lens' => 'none', 'outlinewidth' => 0, 'panelwidth' => 640, 'panelhidden' => false];
+        foreach ($chosen as $member => $value) {
+            $this->assertEquals([$member => $value] + $stored, $write([$member => $value]), $member);
+        }
+
+        // What is no width and no answer is no choice.
+        $invalid = [
+            'outlinewidth' => [199, 561, '300', 300.5, [300], true, null],
+            'panelwidth' => [279, 641, 'wide', 100000, -1, [400], null],
+            'panelhidden' => ['false', 0, null, []],
+        ];
+        foreach ($invalid as $member => $values) {
+            foreach ($values as $value) {
+                $this->assertEquals($stored, $write([$member => $value]), $member . ': ' . json_encode($value));
+            }
+        }
+
+        // With nothing stored, nothing is written down.
+        unset_user_preference($name);
+        $this->assertSame(['id' => true], $write(['id' => true]));
+    }
+
+    /**
+     * The props carry what the panes were saved at, each only when it is valid, and nobody's choice as none.
+     *
+     * @return void
+     */
+    public function test_the_props_carry_the_panes(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
+        $panes = static fn(array $display): array =>
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, 'none', $display)['panes'];
+        $none = ['outline' => 0, 'panel' => 0, 'panelhidden' => false];
+        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['panes']);
+        $this->assertSame($none, $panes(['outlinewidth' => 20, 'panelwidth' => 'x', 'panelhidden' => 1, 'lens' => 'rules']));
+        $this->assertSame(
+            ['outline' => 300, 'panel' => 500, 'panelhidden' => true],
+            $panes(['outlinewidth' => 300, 'panelwidth' => 500, 'panelhidden' => true])
+        );
+    }
+
+    /**
+     * The props say how much of the usage the viewer may be told, so a reader's panel asks nothing.
+     *
+     * @return void
+     */
+    public function test_the_props_say_the_viewers_access_to_the_usage(): void {
+        $this->resetAfterTest();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
+        $words = static fn(): array => hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['usageaccess'];
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertSame(['courses' => 'none', 'activities' => 'none', 'templates' => 'none'], $words());
+        // The control.
+        $this->setAdminUser();
+        $this->assertSame(['courses' => 'all', 'activities' => 'all', 'templates' => 'all'], $words());
+    }
+
+    /**
+     * The framework's description reaches the panel formatted, without what could run, and as nothing when it says nothing.
+     *
+     * @return void
+     */
+    public function test_the_framework_describes_itself_in_trusted_markup(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $described = static function (string $text, int $format = FORMAT_HTML) use ($generator): string {
+            $framework = $generator->create_framework(['description' => $text, 'descriptionformat' => $format]);
+            return hub_map::framework_facts($framework, 0, true)['description'];
+        };
+        $html = $described('<p>Reviewed <em>every</em> year.</p><script>alert(1)</script><img src="x" onerror="alert(2)">');
+        $this->assertStringContainsString('<em>every</em>', $html);
+        $this->assertStringNotContainsString('alert(', $html);
+        // The format is the stored one.
+        $this->assertStringContainsString('<strong>every</strong>', $described('Reviewed **every** year.', FORMAT_MARKDOWN));
+        $this->assertSame('', $described('<p> </p><p><br></p>'));
+        $this->assertSame('', $described(''));
     }
 
     /**

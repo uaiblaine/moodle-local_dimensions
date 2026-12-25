@@ -1,0 +1,1 @@
+s#'panelwidth' => 0, 'panelhidden' => false\];\n        // What#'panelwidth' => 0];\n        // What#;

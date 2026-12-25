@@ -156,45 +156,144 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * The splitter's width reaches the stylesheet through the one custom property both name.
+     * The width of each pane reaches the stylesheet through the one custom property both name.
      *
-     * The transport has three ends: the stylesheet declares the property's default on the workspace's
-     * root, `.local-dimensions-hubv2-layout`, at the splitter's own default (outlinewidth.ts); the
-     * workspace writes the chosen width inline on that same root, which wins over the sheet; and the
-     * Both layout's outline reads it. A name or a default changed at one end only would leave the
-     * outline at a width nobody chose, and no other gate reads the chain.
+     * The transport has three ends: the stylesheet declares the property's default on the workspace's root,
+     * `.local-dimensions-hubv2-layout`, at the pane's own first width (outlinewidth.ts, panelwidth.ts); the workspace
+     * writes the width drawn inline on that same root, which wins over the sheet; and the pane's rule reads it. A name
+     * or a default changed at one end only would leave the pane at a width nobody chose, and no other gate reads the
+     * chain.
      *
-     * Changes that must make it fail: rename the property in the Both layout's outline rule of
-     * styles.css; move the inline style off the root's element in Hub.tsx; change the default at one end.
+     * Changes that must make it fail: rename a property in its pane's rule of styles.css; move the inline style off the
+     * root's element in Hub.tsx; change a default at one end.
      *
      * @return void
      */
-    public function test_the_outline_width_reaches_the_stylesheet(): void {
+    public function test_the_widths_of_the_panes_reach_the_stylesheet(): void {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertSame(1, preg_match("/const WIDTH_PROPERTY = '(--local-dimensions-hubv2-[a-z-]+)';/", $hub, $m));
-        $property = preg_quote($m[1], '/');
-        // The workspace writes it inline on the root it renders, the element the sheet declares it on
-        // (\x60 is the template literal's quote, which the coding standard keeps out of PHP strings).
-        $this->assertMatchesRegularExpression('/const widthstyle = \{\[WIDTH_PROPERTY\]: \x60\$\{outlineWidth\}px\x60\}/', $hub);
+        $css = $this->source('styles.css');
         // The root's opening tag carries the style; other attributes it holds (its ref, the workspace's own
         // key handler) follow it on the same tag, so the style cannot move to another element.
         $this->assertMatchesRegularExpression(
-            "/const rootclasses = \['local-dimensions-hubv2-layout',[^\n]*\n(?:[^\n]*\n){0,8}"
+            "/const rootclasses = \['local-dimensions-hubv2-layout',[^\n]*\n(?:[^\n]*\n){0,11}"
                 . "\s*<div className=\{rootclasses\.join\(' '\)\} style=\{widthstyle\}(?: [a-zA-Z]+=\{[a-zA-Z]+\})*>/",
             $hub
         );
-
-        $css = $this->source('styles.css');
+        $this->assertSame(1, preg_match('/const widthstyle = \{(.*?)\n    \} as CSSProperties;/s', $hub, $style));
         $this->assertSame(1, preg_match('/\n\.local-dimensions-hubv2-layout \{([^}]*)\}/', $css, $root));
-        $this->assertSame(1, preg_match('/' . $property . ': (\d+)px;/', $root[1], $default), 'The root declares no default.');
-        $this->assertSame(
-            1,
-            preg_match('/initial: (\d+)/', $this->source('js/esm/src/hubv2/outlinewidth.ts'), $initial)
-        );
-        $this->assertSame($initial[1], $default[1], 'The sheet\'s default and the splitter\'s differ.');
+        $panes = [
+            'WIDTH_PROPERTY' => [
+                'outline',
+                'outlinewidth.ts',
+                '\.local-dimensions-hubv2-layout-both \.local-dimensions-hubv2-outline',
+            ],
+            'PANEL_WIDTH_PROPERTY' => ['panel', 'panelwidth.ts', '\.local-dimensions-hubv2-panel'],
+        ];
+        foreach ($panes as $constant => [$pane, $module, $selector]) {
+            $this->assertSame(1, preg_match("/const {$constant} = '(--local-dimensions-hubv2-[a-z-]+)';/", $hub, $m), $pane);
+            $property = preg_quote($m[1], '/');
+            // The inline style, on the root it renders (\x60 is the template literal's quote, which the coding standard
+            // keeps out of PHP strings).
+            $this->assertMatchesRegularExpression("/\[{$constant}\]: \x60\\$\{side\.{$pane}\.width\}px\x60/", $style[1]);
+            $declared = preg_match("/{$property}: (\d+)px;/", $root[1], $default);
+            $this->assertSame(1, $declared, "The root declares no {$pane} default.");
+            $this->assertSame(1, preg_match('/initial: (\d+)/', $this->source("js/esm/src/hubv2/{$module}"), $initial));
+            $this->assertSame($initial[1], $default[1], "The sheet's default and the divider's differ: {$pane}.");
+            $this->assertMatchesRegularExpression("/\n{$selector} \{[^}]*width: var\({$property}\);/", $css);
+        }
+    }
+
+    /**
+     * The server saves the widths the dividers offer, and no other.
+     *
+     * Change that must make it fail: raise the panel's maximum in js/esm/src/hubv2/panelwidth.ts.
+     *
+     * @return void
+     */
+    public function test_the_server_and_the_dividers_know_the_same_bounds(): void {
+        $modules = ['outlinewidth' => 'OUTLINE_WIDTH', 'panelwidth' => 'PANEL_WIDTH'];
+        $this->assertSame(array_keys($modules), array_keys(hub_map::PANE_WIDTHS));
+        foreach ($modules as $member => $constant) {
+            $source = $this->source("js/esm/src/hubv2/{$member}.ts");
+            $this->assertSame(1, preg_match("/const {$constant}: PaneSize = \{[^}]*minimum: (\d+), maximum: (\d+)/", $source, $m));
+            $this->assertSame(hub_map::PANE_WIDTHS[$member], [(int) $m[1], (int) $m[2]], $member);
+            // The page's store knows the member, and writes it only after its choice.
+            $store = $this->source('amd/src/central/preferences.js');
+            $this->assertMatchesRegularExpression("/structure: \{[^}]*\b{$member}: 0/", $store);
+            $this->assertContains($member, $this->list_of($store, 'CHOSEN_ONLY'));
+        }
+    }
+
+    /**
+     * The panes stand one under the other by the workspace's own width, which a class says, and never by the window's:
+     * the theme's drawers take their part of it.
+     *
+     * @return void
+     */
+    public function test_the_panes_stack_by_a_class(): void {
+        $css = $this->source('styles.css');
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString("rootclasses.push('local-dimensions-hubv2-stacked')", $hub);
         $this->assertMatchesRegularExpression(
-            '/\.local-dimensions-hubv2-layout-both \.local-dimensions-hubv2-outline \{[^}]*width: var\(' . $property . '\);/',
+            '/\.local-dimensions-hubv2-stacked \.local-dimensions-hubv2-panes \{\s*flex-direction: column;/',
             $css
         );
+        // The control: there are such blocks in the sheet, the classic list's among them.
+        $blocks = preg_split('/\n(?=@media)/', $css);
+        $wide = array_filter($blocks, static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)'));
+        $this->assertNotEmpty($wide);
+        foreach ($wide as $block) {
+            $this->assertStringNotContainsString('hubv2', substr($block, 0, (int) strpos($block, "\n}")));
+        }
+    }
+
+    /**
+     * What the viewer chose of the panes is read from the page's own store when it has it, since the tab may be drawn again
+     * before the server hears of the last choice; but never over what they chose in this very workspace. The width an earlier
+     * version kept in the browser is taken from it only once there is a store to keep it in.
+     *
+     * @return void
+     */
+    public function test_the_store_has_the_word_over_the_props(): void {
+        $panes = $this->source('js/esm/src/hubv2/usepanes.ts');
+        $guard = strpos($panes, 'if (!preferences.isInitialised()) {');
+        $this->assertNotFalse($guard);
+        $takes = [
+            'const choice = {...preferences.getDisplay().structure, ...chosen.current};',
+            'const kept = takeStoredWidth();',
+            'setPanel(Number(choice.panelwidth));',
+            'setHidden(choice.panelhidden === true);',
+            'setOutline(outline || stored);',
+        ];
+        foreach ($takes as $taken) {
+            $this->assertGreaterThan($guard, (int) strpos($panes, $taken), $taken);
+        }
+        $store = $this->source('amd/src/central/preferences.js');
+        $this->assertStringContainsString('export const isInitialised = () => initialised;', $store);
+        $this->assertSame(1, preg_match('/\nexport const init = .*?\n\};/s', $store, $init));
+        $this->assertStringContainsString('initialised = true;', $init[0]);
+        $this->assertSame(1, substr_count($store, 'initialised = true;'));
+    }
+
+    /**
+     * Where a competency is used is asked for only while the panel, which alone shows it, is drawn and not filled by the
+     * checker, whose walk selects one competency after another: the activities cost the server every course they are in. When
+     * it is asked is held by useusage.test.tsx, and what the panel shows by panelstate.test.ts and usepanes.test.tsx; here,
+     * that the workspace passes that on, and has no other way to ask.
+     *
+     * Change that must make it fail: pass true, or side.drawn, in place of side.describes in js/esm/src/hubv2/Hub.tsx.
+     *
+     * @return void
+     */
+    public function test_a_hidden_panel_asks_for_no_usage(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, substr_count($hub, 'useUsage(props.usageaccess, side.describes);'));
+        $this->assertStringNotContainsString('readUsage', $hub);
+        // The sections other plugins add stand in the panel alone too.
+        $this->assertSame(1, substr_count($hub, 'useSections(props.sections === true, side.describes);'));
+        $this->assertStringNotContainsString('panelSections', $hub);
+        $this->assertStringContainsString('panelSections(', $this->source('js/esm/src/hubv2/usesections.ts'));
+        // The control: the hook is what asks.
+        $this->assertStringContainsString('readUsage(', $this->source('js/esm/src/hubv2/useusage.ts'));
     }
 }

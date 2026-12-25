@@ -1306,10 +1306,31 @@ const USAGE_SECTIONS = {
 };
 
 /**
+ * What a usage list left out, in words: the rows past the most an answer holds, and the courses not read. The classic
+ * list has no way to go on from there, so it says that it was cut.
+ *
+ * @param {Object} usage The answer of local_dimensions_competency_usage.
+ * @param {String} kind 'courses', 'activities' or 'templates'.
+ * @return {Promise<String[]>} Empty when the list is whole.
+ */
+const cutLines = (usage, kind) => {
+    const {matching, coursesread, coursestotal} = usage.summary[kind];
+    const shown = usage[kind].length;
+    const lines = [];
+    if (shown < matching) {
+        lines.push(getString('hubv2_usage_shown', 'local_dimensions', {shown, total: matching}));
+    }
+    if (coursesread < coursestotal) {
+        lines.push(getString('hubv2_usage_read', 'local_dimensions', {read: coursesread, total: coursestotal}));
+    }
+    return Promise.all(lines);
+};
+
+/**
  * Fetch and show one usage list for the active competency, matching the counter the
  * user clicked: linked courses, linked activities (each labelled with its course) or
  * the learning plan templates bundling it. The web service is shared; only the
- * clicked section is rendered.
+ * clicked section is asked for and rendered.
  *
  * @param {HTMLElement} row The active tree row.
  * @param {String} section 'courses', 'activities' or 'templates'.
@@ -1319,9 +1340,11 @@ const openUsageModal = async(row, section) => {
     const labelkey = USAGE_SECTIONS[section] ? section : 'courses';
     const usage = await Ajax.call([{
         methodname: 'local_dimensions_competency_usage',
-        args: {competencyid: Number(row.dataset.id)},
+        args: {competencyid: Number(row.dataset.id), kind: labelkey},
     }])[0];
     const {html} = await Templates.renderForPromise('local_dimensions/central/competency_usage_modal', {
+        noaccess: usage.summary[labelkey].access === 'none',
+        cut: await cutLines(usage, labelkey),
         showcourses: labelkey === 'courses',
         hascourses: usage.courses.length > 0,
         courses: usage.courses,
@@ -1645,10 +1668,15 @@ export const init = () => {
     activeFrameworkid = Number(frameworkid || 0);
     activeRegion = region;
     activePane = pane;
+    // The row selected before is off the page: deleted, of another structure, or of the list left for the workspace. One
+    // that is on it was selected since, by what drew the tab again: this runs a moment after the tree is there.
+    if (activeRow && !region.contains(activeRow)) {
+        activeRow = null;
+    }
     // Reset the shared sticky footer on entry, but only when this tab is the active one:
     // dynamic tabs re-run init from an async load, so a late/out-of-order load for a tab
     // the user already left must not wipe the current tab's footer. selectRow re-shows it.
-    if (region.closest('.tab-pane.active')) {
+    if (!activeRow && region.closest('.tab-pane.active')) {
         ActionFooter.hide();
     }
 
@@ -1663,7 +1691,6 @@ export const init = () => {
 
     initSharedControls(region, pane, view);
     if (WORKSPACE_VIEWS.includes(view)) {
-        activeRow = null;
         return;
     }
 

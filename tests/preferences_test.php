@@ -217,6 +217,41 @@ final class preferences_test extends advanced_testcase {
     }
 
     /**
+     * The widths of the workspace's panes are whole numbers within their bounds, or 0 for the first one, and its panel is
+     * drawn unless a true was stored; the toggles beside them are read untouched.
+     *
+     * @return void
+     */
+    public function test_get_central_prefs_sanitises_the_panes(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $stored = static function (string $member, $value) use ($USER) {
+            $structure = [$member => $value, 'tax' => true];
+            set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['structure' => $structure]), $USER->id);
+            $read = helper::get_central_prefs()['display']['structure'];
+            self::assertTrue($read['tax']);
+            return $read[$member];
+        };
+        foreach (['outlinewidth' => [200, 560], 'panelwidth' => [280, 640]] as $member => [$least, $most]) {
+            foreach ([0, $least, 400, $most] as $width) {
+                $this->assertSame($width, $stored($member, $width), $member);
+            }
+            foreach ([$least - 1, $most + 1, -300, 100000, '400', 400.5, true, null, [400]] as $value) {
+                $this->assertSame(0, $stored($member, $value), "$member: " . json_encode($value));
+            }
+        }
+        $this->assertTrue($stored('panelhidden', true));
+        foreach ([false, 'true', 1, null, [true]] as $value) {
+            $this->assertFalse($stored('panelhidden', $value), json_encode($value));
+        }
+        // With nothing stored.
+        unset_user_preference(constants::PREF_CENTRAL_DISPLAY, $USER->id);
+        $structure = helper::get_central_prefs()['display']['structure'];
+        $this->assertSame([0, 0, false], [$structure['outlinewidth'], $structure['panelwidth'], $structure['panelhidden']]);
+    }
+
+    /**
      * The hub's mode is off unless stored true; any stored value is read as a boolean, a missing one as off.
      *
      * @return void

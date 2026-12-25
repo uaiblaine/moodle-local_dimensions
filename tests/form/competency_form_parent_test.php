@@ -225,6 +225,84 @@ final class competency_form_parent_test extends \advanced_testcase {
     }
 
     /**
+     * The form drawn again after a refusal names every rule its next save removes, those the refusal did not speak of
+     * included: its notice has them all, with the parent the competency is under now, and the script that paints it.
+     *
+     * Change that must make it fail: draw the form again without its script.
+     *
+     * @return void
+     */
+    public function test_the_form_drawn_again_names_every_rule(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        $this->rule('B');
+        $this->rule('C');
+
+        $answer = $this->call($this->post($form, ['parentid' => $this->id('C')]));
+        $this->assertFalse($answer['submitted']);
+        $document = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $answer['html']);
+        libxml_clear_errors();
+        $notice = (new \DOMXPath($document))->query('//*[@data-region="parent-rule-notice"]')->item(0);
+        $this->assertSame((string) $this->id('B'), $notice->getAttribute('data-parentid'));
+        $rules = json_decode($notice->getAttribute('data-rules'), true);
+        $this->assertSame([$this->id('B') => 'B & co', $this->id('C') => 'C'], $rules);
+        $this->assertStringContainsString('local_dimensions/central/rule_reset', $answer['javascript']);
+        $this->assertSame((string) $this->id('C'), $this->post($answer['html'], [])['parentid']);
+    }
+
+    /**
+     * A form refused for another field, by its own check or by a rule of the field, is drawn with the parent the competency
+     * is under now and the rules of now, which its notice names: with the old parent, the notice would speak of a move that
+     * the save does not make. A button that saves nothing checks nothing: what was sent stays, for the save to ask about.
+     *
+     * Changes that must make it fail: show the parent as it is now only when the refusal is the parent's; do so for a form
+     * nothing refused.
+     *
+     * @return void
+     */
+    public function test_a_form_refused_for_another_field_shows_the_parent_of_now(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        $this->rule('B');
+
+        foreach ([['idnumber' => 'C'], ['shortname' => '']] as $refused) {
+            $answer = $this->call($this->post($form, $refused));
+            $this->assertFalse($answer['submitted']);
+            $again = $this->post($answer['html'], ['idnumber' => 'X', 'shortname' => 'X']);
+            $this->assertSame((string) $this->id('B'), $again['parentid']);
+            $this->assertSame((string) $this->id('B'), $again['drawnparentid']);
+            $this->assertSame((string) $this->id('B'), $again['drawnrules']);
+        }
+        $this->assertTrue($this->call($again)['submitted']);
+        $this->assertSame($this->id('B'), (int) $this->stored('X')->get('parentid'));
+        $this->assertSame(self::RULE, $this->stored('B')->get('ruletype'));
+
+        $post = $this->post($form, ['parentid' => $this->id('C')]);
+        $unchecked = new class (null, null, 'post', '', [], true, $post, true) extends competency_dynamic_form {
+            #[\Override]
+            protected function get_form_identifier() {
+                return str_replace('\\', '_', competency_dynamic_form::class);
+            }
+
+            #[\Override]
+            public function no_submit_button_pressed() {
+                return true;
+            }
+        };
+        $unchecked->set_data_for_dynamic_submission();
+        $kept = $this->post($unchecked->render(), []);
+        $this->assertSame([(string) $this->id('C'), $post['drawnparentid']], [$kept['parentid'], $kept['drawnparentid']]);
+        $this->assertStringContainsString(
+            get_string('competency_parent_moved', 'local_dimensions', 'B &#38; co'),
+            str_replace('&amp;', '&#38;', $this->call($kept)['html'])
+        );
+    }
+
+    /**
      * A competency of another framework, with a rule, which no form of this one may name or touch.
      *
      * @return competency
