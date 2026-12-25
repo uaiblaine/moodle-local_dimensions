@@ -204,6 +204,26 @@ final class sync_template_cohort_test extends \advanced_testcase {
     }
 
     /**
+     * A cohort taken off the template while the task waits for another run gets no plan.
+     *
+     * Change that must make it fail: ask for the relation before the lock.
+     *
+     * @return void
+     */
+    public function test_a_cohort_removed_during_the_wait_gets_no_plan(): void {
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $asked = false;
+        \local_dimensions\held_lock_factory::$meanwhile = function () use (&$asked): void {
+            $asked = true;
+            api::delete_template_cohort($this->templateid, (int) $this->cohort->id);
+        };
+        $this->with_held([], fn() => $this->run_task());
+
+        $this->assertTrue($asked, 'Control: the task waited for the lock.');
+        $this->assertSame(0, $this->plans());
+    }
+
+    /**
      * Two cohorts that share a member are serialised too: the lock is the template's, not the pair's.
      *
      * While another run holds the template's lock, neither the second cohort's task nor a single plan

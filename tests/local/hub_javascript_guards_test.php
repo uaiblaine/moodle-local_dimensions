@@ -585,14 +585,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString("const {$function} = oneAtATime(async(", $this->source($module), $module);
             }
         }
-        // Control: nothing else of the hub asks.
+        // Control: nothing else of the hub asks, but the rules' own question, whose callers are wrapped
+        // (test_a_second_press_adds_and_moves_once).
         $asking = [];
         foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
-            if (preg_match('/await ask(?:Save|Delete)\(/', $this->code((string) file_get_contents($path)))) {
+            if (preg_match('/(?<!function )\bask(?:Save|Delete)\(/', $this->code((string) file_get_contents($path)))) {
                 $asking[] = basename($path, '.js');
             }
         }
-        $this->assertEqualsCanonicalizing(array_keys($removals), $asking);
+        $this->assertEqualsCanonicalizing(array_merge(array_keys($removals), ['rule_reset']), $asking);
     }
 
     /**
@@ -605,6 +606,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_lost_poll_asks_again(): void {
         $polling = $this->body($this->source('enrol_methods'), 'ensurePolling');
         $this->assert_in_order($polling, [
+            'if (state.polling) {',
+            'return;',
+            'state.polling = true;',
             'poll(state).then(() => {',
             'state.polllost = false;',
             '}).catch((error) => {',
@@ -614,13 +618,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'return;',
             'state.polllost = true;',
             'notifyError(error);',
+            '.finally(() => {',
+            'state.polling = false;',
         ]);
         $this->assertSame(1, substr_count($polling, 'stopPolling('));
     }
 
     /**
-     * No module of the hub hands a rejection to core's exception dialogue itself: core/ajax rejects a dropped connection
-     * with a bare string here, on which core's exception() throws, and nothing would be said.
+     * No module of the hub hands a rejection to core's exception dialogue itself, nor do the plan's actions: core/ajax
+     * rejects a dropped connection with a bare string here, of which core's exception() draws a dialogue with no words.
      *
      * Change that must make it fail: catch(Notification.exception) in any module of the hub.
      *
@@ -634,6 +640,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
             }
         }
         $this->assertSame(['errors.js'], $modules);
+        $actions = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/plan_actions.js'));
+        $this->assertStringNotContainsString('Notification.exception', $actions);
+        $this->assertStringContainsString('notifyError(error);', $actions);
         // Core's alert() throws on a null title.
         $this->assertStringNotContainsString('Notification.alert(null', $this->source('structure'));
     }
@@ -656,13 +665,27 @@ final class hub_javascript_guards_test extends \basic_testcase {
             );
         }
         $this->assert_in_order($this->code((string) file_get_contents($root . '/amd/src/modal_backdrop.js')), [
-            "\$(document).on(ModalEvents.outsideClick, '.local-dimensions-modal', (event, modal) => {",
+            '$(document).on(ModalEvents.outsideClick, ',
+            "'.local-dimensions-modal, .local-dimensions-related-modal', (event, modal) => {",
             '!modal.removeOnClose',
             ".find('form').length > 0",
             'return;',
             'event.preventDefault();',
             'modal.destroy();',
         ]);
+        // Every dialogue removed on closing wears one of the two classes, and no button of its own only hides it.
+        foreach (glob($root . '/amd/src/{,central/}*.js', GLOB_BRACE) as $path) {
+            $source = $this->code((string) file_get_contents($path));
+            $removed = preg_match_all('/removeOnClose: true|setRemoveOnClose\(true\)/', $source);
+            $this->assertGreaterThanOrEqual(
+                $removed,
+                preg_match_all('/local-dimensions-(?:related-)?modal\b(?!-)/', $source),
+                basename($path)
+            );
+            if ($removed > 0) {
+                $this->assertStringNotContainsString('modal.hide()', $source, basename($path));
+            }
+        }
     }
 
     /**

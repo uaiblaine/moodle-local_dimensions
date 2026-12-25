@@ -809,6 +809,11 @@ const ensurePolling = (state) => {
         return;
     }
     state.polltimer = setInterval(() => {
+        // One question at a time: core's requests have no time limit, and a slow site would collect them.
+        if (state.polling) {
+            return;
+        }
+        state.polling = true;
         poll(state).then(() => {
             state.polllost = false;
             return null;
@@ -823,6 +828,8 @@ const ensurePolling = (state) => {
                 state.polllost = true;
             }
             notifyError(error);
+        }).finally(() => {
+            state.polling = false;
         });
     }, POLL_MS);
 };
@@ -1220,6 +1227,7 @@ export const mount = async(container, opts) => {
         showhidden: false,
         selfneedskey: false,
         polllost: false,
+        polling: false,
         query: '',
         searchtimer: null,
         selected: new Set(),

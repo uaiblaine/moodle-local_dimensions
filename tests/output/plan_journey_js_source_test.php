@@ -207,7 +207,7 @@ final class plan_journey_js_source_test extends \basic_testcase {
         $source = $this->code($this->js_source('accordion'));
         $this->assertMatchesRegularExpression('/openItem: function\(item\) \{\s*openSuggested\(item, planId\);\s*\}/', $source);
         $this->assertMatchesRegularExpression(
-            '/contains\(.local-dimensions-journey-on.\)\) \{\s*openDetailModal\(item, planId\)\.catch\(Notification\.exception\);'
+            '/contains\(.local-dimensions-journey-on.\)\) \{\s*Cues\.focusFirst\(Line\.focusTarget\([^;]*\)\);\s*openDetailModal\(item, planId\)\.catch\(Notification\.exception\);'
                 . '\s*return;\s*\}\s*openItem\(item\);/',
             $this->body($source, 'openSuggested', '        ')
         );

@@ -3531,6 +3531,8 @@ define(
         function openSuggested(item, planId) {
             const summary = document.querySelector('.local-dimensions-plan-summary');
             if (summary && summary.classList.contains('local-dimensions-journey-on')) {
+                // The dialogue gives the focus back to what holds it now: the search, which a narrow line has folded.
+                Cues.focusFirst(Line.focusTarget(document.querySelector('.local-dimensions-search-input')));
                 openDetailModal(item, planId).catch(Notification.exception);
                 return;
             }
