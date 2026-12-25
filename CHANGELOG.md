@@ -70,7 +70,9 @@ No database changes.
   one that would erase a rule set meanwhile, is asked about once.
 - A parent deleted before the form was saved put the competency, a new one included, at the top level without a word. The
   save is refused on that field, and adding under a competency that is gone says so in place of opening the form.
-- Changing the scale in a competency's form, after a structure's had been opened, emptied its configuration.
+- Changing the scale in a competency's form, once the *Structures* tab had been opened, emptied its configuration.
+- The competency's and the template's forms, drawn again after a value was refused, came without their scripts: the warning
+  about a parent's rule, *Configure scales*, the colour squares and the contrast panel.
 - The number of learning plans on a competency counts the templates its list shows, those the reader may read; a plan
   unlinked from its template is listed among the participants only for somebody who may read its owner's plans.
 - Plans of one template are created by one run at a time, a single plan added by hand included, so a person in two

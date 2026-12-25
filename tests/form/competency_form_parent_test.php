@@ -224,6 +224,35 @@ final class competency_form_parent_test extends \advanced_testcase {
     }
 
     /**
+     * The form drawn again after a refusal names every rule its next save removes, those the refusal did not speak of
+     * included: its notice has them all, with the parent the competency is under now, and the script that paints it.
+     *
+     * Changes that must make it fail: draw the form again without its script; read the rules when the form was opened.
+     *
+     * @return void
+     */
+    public function test_the_form_drawn_again_names_every_rule(): void {
+        $this->tree();
+        $form = $this->draw('X', 'A');
+        api::set_parent_competency($this->id('X'), $this->id('B'));
+        $this->rule('B');
+        $this->rule('C');
+
+        $answer = $this->call($this->post($form, ['parentid' => $this->id('C')]));
+        $this->assertFalse($answer['submitted']);
+        $document = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $answer['html']);
+        libxml_clear_errors();
+        $notice = (new \DOMXPath($document))->query('//*[@data-region="parent-rule-notice"]')->item(0);
+        $this->assertSame((string) $this->id('B'), $notice->getAttribute('data-parentid'));
+        $rules = json_decode($notice->getAttribute('data-rules'), true);
+        $this->assertSame([$this->id('B') => 'B & co', $this->id('C') => 'C'], $rules);
+        $this->assertStringContainsString('local_dimensions/central/rule_reset', $answer['javascript']);
+        $this->assertSame((string) $this->id('C'), $this->post($answer['html'], [])['parentid']);
+    }
+
+    /**
      * A competency of another framework, with a rule, which no form of this one may name or touch.
      *
      * @return competency
