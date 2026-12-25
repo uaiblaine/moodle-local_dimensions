@@ -80,7 +80,7 @@ export type Framework = {
 };
 
 /** The commands not about one framework: creating or importing one in the tab's context, and the scales page. */
-export type Structures = {contextid: number, cancreate: boolean, canscalespage: boolean};
+export type Structures = {contextid: number, cancreate: boolean, canscalespage: boolean, scalesurl: string};
 
 /** Where a competency is used (local_dimensions_competency_usage). */
 export type Usage = {

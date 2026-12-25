@@ -1,0 +1,108 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+import { jsxDEV } from "react/jsx-dev-runtime";
+/**
+ * The frame of a window of the workspace's that holds a form: a header with its title and its cross, a body that
+ * scrolls, and a footer whose buttons stay in view (board 19 of docs/proposals/2026-12-23-competency-hub-ux-audit).
+ *
+ * It decides nothing: the cross, Escape and the caller's own Cancel all ask the caller (onDismiss), who closes it or
+ * not. Its height does not follow its content, so the buttons stay where they are while a form is drawn and an editor
+ * loads. The title takes the focus at the opening, and the focus goes back to the element that had it (Dialog.tsx).
+ *
+ * @module     local_dimensions/hubv2/Window
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { useId, useRef } from "react";
+import Dialog from "./Dialog";
+const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostFocus, foot, children }) => {
+  const heading = useRef(null);
+  const id = useId();
+  return /* @__PURE__ */ jsxDEV(
+    Dialog,
+    {
+      labelledby: `${id}-title`,
+      className: "local-dimensions-hubv2-dialog local-dimensions-hubv2-window",
+      initialFocus: heading,
+      returnTo: "opener",
+      holds: "form",
+      onClose: onDismiss,
+      onLostFocus,
+      children: [
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-head", children: [
+          /* @__PURE__ */ jsxDEV(
+            "h2",
+            {
+              id: `${id}-title`,
+              ref: heading,
+              tabIndex: -1,
+              className: "local-dimensions-hubv2-dialog-title",
+              "data-region": "title",
+              children: title
+            },
+            void 0,
+            false,
+            {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+              lineNumber: 63,
+              columnNumber: 17
+            }
+          ),
+          /* @__PURE__ */ jsxDEV(
+            "button",
+            {
+              type: "button",
+              className: "local-dimensions-hubv2-iconbtn",
+              "aria-label": labels["core:closebuttontitle"],
+              "aria-disabled": busy ? true : void 0,
+              onClick: onDismiss,
+              children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
+                fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+                lineNumber: 67,
+                columnNumber: 21
+              })
+            },
+            void 0,
+            false,
+            {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+              lineNumber: 65,
+              columnNumber: 17
+            }
+          )
+        ] }, void 0, true, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+          lineNumber: 62,
+          columnNumber: 13
+        }),
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-window-body", children }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+          lineNumber: 70,
+          columnNumber: 13
+        }),
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: foot }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+          lineNumber: 71,
+          columnNumber: 13
+        }),
+        /* @__PURE__ */ jsxDEV("div", { className: "toast-wrapper mx-auto py-0 fixed-top", role: "status", "aria-live": "polite" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+          lineNumber: 74,
+          columnNumber: 13
+        })
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
+      lineNumber: 60,
+      columnNumber: 9
+    }
+  );
+}, "Window");
+var Window_default = Window;
+export {
+  Window_default as default
+};
+//# sourceMappingURL=Window.dev.js.map

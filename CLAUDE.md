@@ -126,9 +126,9 @@ classes/
 db/                    access, caches, events, hooks, services, install, upgrade, uninstall; NO install.xml
 templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
-                     the React Flow map on it, one key map (keynav.ts); bundled into
-                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest
-                     tests in js/esm/tests
+                     the React Flow map on it, one key map (keynav.ts), the window around a form of
+                     core's (FormWindow.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
+                     (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)
@@ -286,6 +286,35 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it. The toolbar's buttons never take the focus: the item does, since the button may be gone when a layer closes. No
   button stands on a row's middle, where a click selects: with Moodle's drawer open, a 1366 px page leaves the tree 200 px
   (`outlinewidth.isNarrow`).
+- **The competency's and the framework's forms open in the workspace's own window** (`FormWindow.tsx`), and so will the next
+  form moved there:
+  `Window.tsx` is the frame, `formhost.ts` drives `core_form/dynamicform` in an element React draws once and never looks
+  into, `formphase.ts` and `formdom.ts` decide. What modalform does and dynamicform does not is done there: CRLF line ends
+  in what is sent (both must store the same text alike), the form's buttons freed after a lost request, the help icons set
+  up. The question before a loss is the window's own: core's dialogue has none. The page behind is `inert` and nothing
+  pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top, and
+  `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
+  as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
+  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The Structures menu, the classic list and
+  the Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
+  row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
+- **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), from the workspace and
+  from the Structures menu: a reload would take the form, the name or the dialogue opened since. It asks by an event the
+  workspace on the page takes and hands to `redraw.run()` (`whenfree.ts`), as the one that asked may be gone. A new layer
+  that holds input joins `layersRef`.
+- **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
+  that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
+- **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the
+  rules it was drawn with, since core resets both parents' rules on a move. A new field the server compares goes there.
+  A select's value core no longer offers arrives as no value at all: refuse it, on a create too, never read it as 0, unless
+  it is the parent the form was drawn with, which nobody chose. A form that is asked for under a parent that is gone is not
+  drawn (`competency_add_parent_gone`), and `confirmAdd()` says so before.
+- **The colour fields and their contrast panel are one React root** (`ColourFields.tsx`), placed by
+  `local\colour_fields::lay_out()` and mounted by core's `react_autoinit` in any window: the per-file build serves it, not
+  the bundle. It never sets `aria-invalid` on core's field, which would stop dynamicform from saving, and takes only its
+  own id out of `aria-describedby`, which core writes in too. A field's description is an element of its own,
+  `<field>_static`, and moves with it. `end_section_with()` puts the images at the end of the colours' section. A `}}` in a
+  template's example closes its comment early and prints the rest.
 - **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
   `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question goes through that module's `askDelete()` and
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not

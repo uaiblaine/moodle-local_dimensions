@@ -28,6 +28,7 @@
 namespace local_dimensions;
 
 use core\context\system as context_system;
+use local_dimensions\local\colour_fields;
 use moodle_url;
 use MoodleQuickForm;
 use stdClass;
@@ -155,14 +156,18 @@ class picture_manager {
     }
 
     /**
-     * Add all built-in filemanager elements (background + card image) to the form.
+     * Add all built-in filemanager elements (background + card image) to the form, under the colours.
      *
      * @param MoodleQuickForm $mform The form object.
      * @param string $area 'competency' or 'lp'.
      */
     public static function add_all_filemanagers_to_form(MoodleQuickForm $mform, string $area): void {
-        self::add_filemanager_to_form($mform, $area, 'bgimage');
-        self::add_filemanager_to_form($mform, $area, 'cardimage');
+        $names = [];
+        foreach (['bgimage', 'cardimage'] as $type) {
+            self::add_filemanager_to_form($mform, $area, $type);
+            $names[] = self::get_form_element_name($area, $type);
+        }
+        colour_fields::end_section_with($mform, $names);
     }
 
     /**

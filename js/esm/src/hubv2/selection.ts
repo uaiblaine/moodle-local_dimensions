@@ -48,6 +48,13 @@ export type Layout = typeof LAYOUTS[number];
 export const LAYOUT_EVENT = 'local_dimensions:hubv2-layout';
 
 /**
+ * The event the tab (amd/src/central/structure.js whenNothingIsOpen()) sends before it draws itself again with the result
+ * of something that was asked for a while ago. Its detail is {task}. The workspace shown then takes it, by preventing
+ * the default, and runs it once nothing is open that the drawing would throw away.
+ */
+export const REDRAW_EVENT = 'local_dimensions:hubv2-redraw';
+
+/**
  * Whether a value is one of the workspace's layouts.
  *
  * @param {unknown} value The value.

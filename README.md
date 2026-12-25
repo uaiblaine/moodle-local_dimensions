@@ -119,6 +119,28 @@ sees which reasons apply); otherwise the confirmation says that the competency a
 descendant, their relations and their prior-learning links are deleted permanently; the list view
 deletes through the same check and dialogues.
 
+#### The competency's form
+
+**Edit** and **Add competency** open Moodle's own form in a window of the workspace, with the text editor, the two
+images and every custom field, those your site added included: Moodle draws, checks and saves it. **Save changes** and
+**Cancel** stay in view while the form scrolls. Escape, the cross and **Cancel** ask before they lose something that was
+changed, and ask nothing otherwise. A value the server refuses is shown on its field, which takes the focus, and nothing
+typed is lost. A save the server has not answered for eight seconds can be left, after a question: it may still go through.
+Adding under a competency with a rule, which core would reset, asks before the window opens; choosing another parent in
+the form says which rules would go. If another manager moved the competency while the form was open, saving leaves it where
+it is now, unless you chose a parent yourself: then the form asks once more. It also asks once about a rule set meanwhile
+on a parent the save would reset. Adding under a competency that was deleted meanwhile opens nothing: the hub says so and
+takes it off the tree. The two images stand under the colours, before any section your site added. The classic view and the **Learning plans** tab open the same form in Moodle's own
+dialogue.
+
+**Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
+**Configure scale** opens it at the scale. A new framework and the import, in the **Structures** menu, use Moodle's dialogue.
+
+Beside the background and text colours, in every view and in a template's form, a panel measures their contrast as you type:
+the ratio, rounded down, a verdict, what it means for who reads, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1, optional).
+Below AA it offers the nearest shade of the text and of the background that would pass, and **Apply** writes it in the field.
+A field left with a text that is no colour says so, and so does the panel. It only advises: any colour can be saved.
+
 #### The framework on the root
 
 The framework is the root of the outline and of the map. Selected (as it is when nothing else is), the
@@ -193,7 +215,7 @@ and its keys and gestures do nothing; core checks the right again on every chang
 | Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency and the framework summary |
 | | F8, Shift+F8 | The next or the previous finding of the structure check, revealed and selected |
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
-| | Alt+Enter, or a double click | The item's edit form; on the root, the framework's |
+| | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
 | | Delete | Delete the competency, after the usual check and confirmation |
 | On a row of the outline | F2 | Rename the competency in place |
