@@ -14,10 +14,10 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S0** Repairs, done in `2026100563` | U1's cut names (one CSS rule); U15, the count over "Check"; U19 and U25, one term each | any change of layout | Tier 1: phpcs, phpdoc, grunt, the touched tests, a look in the browser |
 | **S1** The node acts, done in `2026100564` | Toolbar on hover, pinned on click; double click and Alt+Enter edit; right click opens the menu; the menu's 11 items; "+" on the framework's row; the panel loses its "Actions" (points 2, 6, 7; U3, U8, U9, U11) | the panel's new order; drag | Tier 2 with Behat |
 | **S2** The panel reads, done in `2026100567` | New order; the numbers open their lists, below for up to five and in a window for more, with the classic columns and a search; folded sections; no empty rows; width by drag and keys; hide and show; the framework's description; the honest answer for a reader (points 1, 3, 4; U12, U13, U16) | adding or removing links from the lists: that stays in its dialogue | Tier 3 with Behat: the usage service returns more, by capability |
-| **S3** The tree moves | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
+| **S3** The tree moves, done in `2026100568` | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
 | **S4** The map | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
-| **S6** Several, and the checker | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22) | new bulk actions, new checks | Tier 2 with Behat |
+| **S6** Several, and the checker | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); to decide there: whether several moved together get a position, which S3 left at the end | new bulk actions, new checks | Tier 2 with Behat |
 | **S7** Other widths and states | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
@@ -55,9 +55,15 @@ controls are still in the panel: until S4 moves the legend to the map, a lens sh
 own three levels, so a framework manager can read "used" there and "no access" in the panel. The classic list's number of
 activities is read from the usage service, and goes with it.
 
-**A cost to know in S3.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
-competency last, then one call per place upwards, sent as a single request (`repository.ts:219` does this already).
-In a branch of 24, the worst drop is 24 small calls.
+**What S3 left.** Several competencies moved together still go to the end of the parent chosen: whether they get a position,
+and what becomes of those already there, is a question for S6. So is the pick box at rest, which stays in sight. Only a mouse
+drags, only in the tree and one competency at a time: a finger or a pen has "Move to…" until S7, and the map has no drag. A
+row with others picked does not drag and says so. Only the last move is undone, and not one that erased a rule (O6), though core
+could put the rule back.
+
+**What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
+competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
+worst drop is 25 small calls in one request; in one of 300 it is 301 in seven, and the row says how far it is.
 
 ## 2. The owner's decisions, all accepted as recommended
 
