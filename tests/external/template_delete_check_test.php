@@ -133,7 +133,8 @@ final class template_delete_check_test extends \advanced_testcase {
             api::delete_template($f['templateid'], false);
             $this->fail('Core unlinked a completed plan.');
         } catch (\coding_exception $e) {
-            $this->assertStringContainsString('Only draft or active plan can be unlinked', $e->getMessage());
+            // Moodle 4.5's own spelling.
+            $this->assertStringContainsString('Only draft or active plan can be unliked', $e->getMessage());
         }
 
         // Control: the same deletion with plans of every other status.
