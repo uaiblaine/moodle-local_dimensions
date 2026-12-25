@@ -108,6 +108,7 @@ if (!empty($templatedata['actions']['hasreviewaction'])) {
 // Initialise the collapsible description for the hero (accordion description
 // tabs are wired up by accordion.js after AJAX load).
 $PAGE->requires->js_call_amd('local_dimensions/collapsible_description', 'init');
+$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');
 
 // Wire the hero's open/slim handle. The stored state is already rendered.
 $PAGE->requires->js_call_amd('local_dimensions/hero_collapse', 'init');

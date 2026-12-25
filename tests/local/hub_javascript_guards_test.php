@@ -639,6 +639,33 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * A click outside a dialogue takes it off the page, on every page that opens one: Moodle 4.5's core hides it only,
+     * and the next dialogue of its kind would find the hidden one's fields.
+     *
+     * Changes that must make it fail: a page that does not listen; a dialogue hidden and not destroyed.
+     *
+     * @return void
+     */
+    public function test_a_click_outside_removes_the_dialogue(): void {
+        $root = dirname(__DIR__, 2);
+        foreach (['central.php', 'view-plan.php'] as $page) {
+            $this->assertStringContainsString(
+                "\$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');",
+                (string) file_get_contents("{$root}/{$page}"),
+                $page
+            );
+        }
+        $this->assert_in_order($this->code((string) file_get_contents($root . '/amd/src/modal_backdrop.js')), [
+            "\$(document).on(ModalEvents.outsideClick, '.local-dimensions-modal', (event, modal) => {",
+            '!modal.removeOnClose',
+            ".find('form').length > 0",
+            'return;',
+            'event.preventDefault();',
+            'modal.destroy();',
+        ]);
+    }
+
+    /**
      * A question that did not load is told to whoever pressed, not taken for a refusal.
      *
      * @return void

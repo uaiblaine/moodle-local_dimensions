@@ -170,6 +170,7 @@ $contextbar = new contextbar($contexttype, $categoryid, (bool) $nav['showhiddenc
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
 // The page-level sticky footer is shared by every tab; init its coordinator once.
 $PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');
+$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');
 
 $tablabels = [
     'frameworks' => get_string('central_frameworks_tab', 'local_dimensions'),

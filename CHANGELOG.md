@@ -105,6 +105,11 @@ No database changes.
   cohort that was attached already is not logged again; the category entry asks for the login before it looks the category
   up; the chosen structure is said to a screen reader.
 - An answer that refuses a request (HTTP 4xx) is shown as such, not as "Connection lost".
+- A dialogue closed by a click outside it leaves the page. Where Moodle only hid it, the next one of its kind found the
+  hidden one's fields: the course search of *Courses & activities* did not answer, and a second import preview opened the
+  groups of the first.
+- A competency's ID number already in use, and a template file that cannot be read, are told in words. The form showed
+  `[[idnumberexists]]`, the import `error/errorwithcsv`.
 - On a phone, the structure select no longer widens the page, and neither do the other selects that share a row.
 - The two forms say in one line which settings are inherited, with a help that explains each choice.
 - One name for one thing: the relation between two competencies is *Related* everywhere.
