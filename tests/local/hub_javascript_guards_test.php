@@ -867,6 +867,26 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The tab drawn again has no row selected: the one it had is off the page, and "Add competency" would ask for a
+     * parent that is deleted or of another structure.
+     *
+     * Change that must make it fail: keep the row over a reload of the tab.
+     *
+     * @return void
+     */
+    public function test_the_tab_drawn_again_has_no_row_selected(): void {
+        $source = $this->source('structure');
+        $init = $this->body($source, 'init');
+        $this->assert_in_order($init, [
+            'const region = document.querySelector(SELECTORS.region);',
+            'activeRegion = region;',
+            'activeRow = null;',
+            "region.addEventListener('click'",
+            'const parentid = activeRow ? activeRow.dataset.id : 0;',
+        ]);
+    }
+
+    /**
      * The structure's scale handlers, which listen on the whole page, touch the form the event came from and only a
      * structure's: the competency's form has a scale and a configuration of the same names.
      *

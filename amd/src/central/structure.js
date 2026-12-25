@@ -1432,6 +1432,8 @@ export const init = () => {
     activeFrameworkid = Number(frameworkid || 0);
     activeRegion = region;
     activePane = pane;
+    // The row selected before is off the page: deleted, or of another structure.
+    activeRow = null;
     // Reset the shared sticky footer on entry, but only when this tab is the active one:
     // dynamic tabs re-run init from an async load, so a late/out-of-order load for a tab
     // the user already left must not wipe the current tab's footer. selectRow re-shows it.

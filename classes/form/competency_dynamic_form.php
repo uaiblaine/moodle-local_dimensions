@@ -267,22 +267,29 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Attach the modal's JavaScript (scale configuration, parent rule notice, colour swatch, contrast panel).
-     *
-     * Not in definition(): core_form\external\dynamic_form constructs the form before it calls
-     * $PAGE->start_collecting_javascript_requirements(), so a js_call_amd queued there never
-     * reaches the modal. definition_after_data() runs inside render(), within that window.
-     * The scaleconfig selectors are the fixed ids set in definition().
+     * Apply the handler's after-data field tweaks. The form's JavaScript is queued in render().
      */
     public function definition_after_data() {
-        global $PAGE;
-
         parent::definition_after_data();
         competency_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         competency_handler::create()->instance_form_definition_after_data($this->_form, $this->get_competencyid());
 
         // SCSS is plain text: pin its editor to FORMAT_PLAIN so it never opens as a rich editor.
         helper::force_customscss_plain($this->_form);
+    }
+
+    /**
+     * Draw the form with its JavaScript (scale configuration, parent rule notice, colour swatch, contrast panel).
+     *
+     * core_form\external\dynamic_form starts collecting the modal's JavaScript right before it calls this, and what was
+     * queued earlier never reaches the modal. definition() always runs earlier; definition_after_data() does when the form
+     * was sent, so a form drawn again after a refusal would come without its scripts.
+     * The scaleconfig selectors are the fixed ids set in definition().
+     *
+     * @return string HTML
+     */
+    public function render() {
+        global $PAGE;
 
         $PAGE->requires->js_call_amd('tool_lp/scaleconfig', 'init', [
             '#id_scaleid_central',
@@ -292,7 +299,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
 
         $PAGE->requires->js_call_amd('local_dimensions/central/rule_reset', 'initForm');
 
-        // Live swatch next to the bg/text colour custom fields (same timing window).
+        // Live swatch next to the bg/text colour custom fields.
         $PAGE->requires->js_call_amd('local_dimensions/central/colour_swatch', 'init', [
             constants::CFIELD_CUSTOMBGCOLOR,
             constants::CFIELD_CUSTOMTEXTCOLOR,
@@ -303,6 +310,8 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             constants::CFIELD_CUSTOMBGCOLOR,
             constants::CFIELD_CUSTOMTEXTCOLOR,
         ]);
+
+        return parent::render();
     }
 
     /**
