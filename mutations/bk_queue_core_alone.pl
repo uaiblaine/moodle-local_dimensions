@@ -1,5 +1,1 @@
-s/            if \(
-                \$queued->get_attempts_available\(\) <= 0
-/            if (
-                false
-/;
+s/'attemptsavailable' => 0\];/'attemptsavailable' => -1];/;

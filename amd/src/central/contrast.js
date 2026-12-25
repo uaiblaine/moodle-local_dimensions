@@ -34,7 +34,7 @@
 
 import Templates from 'core/templates';
 import {getStrings} from 'core/str';
-import Notification from 'core/notification';
+import {notifyError} from 'local_dimensions/central/errors';
 
 /** @var {RegExp} Matches a #RGB or #RRGGBB hex colour. */
 const HEXRE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -562,5 +562,5 @@ const setup = async(bgfield, textfield) => {
  * @param {String} textfield Text-colour custom-field shortname.
  */
 export const init = (bgfield, textfield) => {
-    setup(bgfield, textfield).catch(Notification.exception);
+    setup(bgfield, textfield).catch(notifyError);
 };

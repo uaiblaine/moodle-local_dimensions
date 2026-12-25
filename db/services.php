@@ -134,7 +134,7 @@ $functions = [
         'readonlysession' => true,
     ],
 
-    // Competency hub Competencies tab — what deleting a competency would destroy, and whether core would refuse it.
+    // Competency hub Structure tab — what deleting a competency would destroy, and whether core would refuse it.
     'local_dimensions_competency_delete_check' => [
         'classname' => 'local_dimensions\external\competency_delete_check',
         'methodname' => 'execute',

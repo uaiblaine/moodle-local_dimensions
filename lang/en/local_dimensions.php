@@ -284,6 +284,7 @@ $string['central_participants_title'] = 'Manage participants';
 $string['central_participants_unlink'] = 'Unlink';
 $string['central_plans'] = 'plans in this context';
 $string['central_plans_addfilter'] = 'Add to filter';
+$string['central_plans_busy'] = 'Learning plans of this template are being created for a cohort. Please try again shortly.';
 $string['central_plans_cohorts'] = '{$a} cohorts';
 $string['central_plans_colstructure'] = 'Structure';
 $string['central_plans_competencylist'] = 'Plan competencies';

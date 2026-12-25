@@ -664,6 +664,30 @@ final class learner_js_source_test extends \basic_testcase {
     }
 
     /**
+     * The tracker brings every string a card is drawn with, for the reason the plan page brings the detail's: core keeps
+     * a failed fetch for the life of the page, and Retry would fail for ever. The Journey's own line comes the same way.
+     *
+     * Changes that must make it fail: a string of the cards, or journey_fold, taken off the page's list.
+     *
+     * @return void
+     */
+    public function test_the_pages_bring_the_strings_of_what_is_retried(): void {
+        $view = $this->code($this->js_source('competency_view'));
+        preg_match_all("/\badd\('(\w+)',/", $this->function_body($view, 'addCardLabels'), $labels);
+        preg_match_all("/'(\w+)'/", $this->function_body($view, 'sectionStateKey'), $states);
+        $keys = array_unique(array_merge($labels[1], $states[1]));
+        $this->assertCount(8, $keys, 'Control: the scan reads every label.');
+        $page = (string) file_get_contents(dirname(__DIR__, 2) . '/view-competency.php');
+        $this->assertSame(1, preg_match('/strings_for_js\(\[(.*?)\], .local_dimensions.\);/s', $page, $list));
+        foreach ($keys as $key) {
+            $this->assertStringContainsString("'{$key}'", $list[1], $key);
+        }
+
+        $this->assertStringContainsString("getString('journey_fold', 'local_dimensions'", $this->js_source('plan_journey'));
+        $this->assertStringContainsString("'journey_fold'", (string) file_get_contents(dirname(__DIR__, 2) . '/view-plan.php'));
+    }
+
+    /**
      * An evidence row's button is named by its own evidence: two rows of one type are two names.
      *
      * Changes that must make it fail: drop the description, or the date, from the name.

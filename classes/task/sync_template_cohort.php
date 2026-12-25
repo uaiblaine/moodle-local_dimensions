@@ -118,13 +118,13 @@ class sync_template_cohort extends \core\task\adhoc_task {
      * @param int $templateid The template.
      * @param int $timeout Seconds to wait for another run.
      * @return \core\lock\lock The lock, for the caller to release.
-     * @throws \moodle_exception 'locktimeout' when another run still holds it.
+     * @throws \moodle_exception 'central_plans_busy' when another run still holds it.
      */
     public static function lock_plans(int $templateid, int $timeout): \core\lock\lock {
         $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')
             ->get_lock('template_plans_' . $templateid, $timeout);
         if (!$lock) {
-            throw new \moodle_exception('locktimeout');
+            throw new \moodle_exception('central_plans_busy', 'local_dimensions');
         }
         return $lock;
     }

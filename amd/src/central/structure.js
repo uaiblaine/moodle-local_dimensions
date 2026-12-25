@@ -568,7 +568,7 @@ const selectRow = (region, row) => {
                 ActionFooter.show(html, dispatchStructureAction);
             }
             return null;
-        }).catch(Notification.exception);
+        }).catch(notifyError);
     }
 };
 
@@ -869,7 +869,7 @@ const confirmDelete = oneAtATime(async(pane, row) => {
             // Something started using it between the check and the delete: say what.
             const again = await DeleteCheck.check(id);
             if (again.candelete) {
-                await Notification.alert(null, await getString('competencycannotbedeleted', 'tool_lp', name));
+                await Notification.alert('', await getString('competencycannotbedeleted', 'tool_lp', name));
             } else {
                 await showDeleteBlocked(name, again);
             }

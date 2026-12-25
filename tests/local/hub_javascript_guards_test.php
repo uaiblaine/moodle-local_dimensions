@@ -562,6 +562,83 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * Every removal of the hub's dialogues is asked one press at a time: its strings are fetched before its question.
+     *
+     * Change that must make it fail: a removal that does not go through the wrapper.
+     *
+     * @return void
+     */
+    public function test_every_removal_is_asked_once(): void {
+        $removals = [
+            'cohort_manager' => ['removeCohort'],
+            'participants_users' => ['deletePlan'],
+            'plans' => ['removeCompetency', 'deleteTemplate'],
+            'competency_links' => ['removeCourse', 'removeModule'],
+            'related_competencies' => ['removeRelated'],
+            'roles_manager' => ['onRemove'],
+            'enrol_methods' => ['queueAction'],
+            'frameworks' => ['confirmDelete'],
+            'structure' => ['confirmDelete'],
+        ];
+        foreach ($removals as $module => $functions) {
+            foreach ($functions as $function) {
+                $this->assertStringContainsString("const {$function} = oneAtATime(async(", $this->source($module), $module);
+            }
+        }
+        // Control: nothing else of the hub asks.
+        $asking = [];
+        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
+            if (preg_match('/await ask(?:Save|Delete)\(/', $this->code((string) file_get_contents($path)))) {
+                $asking[] = basename($path, '.js');
+            }
+        }
+        $this->assertEqualsCanonicalizing(array_keys($removals), $asking);
+    }
+
+    /**
+     * A lost answer of the enrolment queue does not end the poll, which alone takes a row off "Processing"; it is told once.
+     *
+     * Change that must make it fail: stop polling whatever the error.
+     *
+     * @return void
+     */
+    public function test_a_lost_poll_asks_again(): void {
+        $polling = $this->body($this->source('enrol_methods'), 'ensurePolling');
+        $this->assert_in_order($polling, [
+            'poll(state).then(() => {',
+            'state.polllost = false;',
+            '}).catch((error) => {',
+            'if (!isNetworkError(error)) {',
+            'stopPolling(state);',
+            '} else if (state.polllost) {',
+            'return;',
+            'state.polllost = true;',
+            'notifyError(error);',
+        ]);
+        $this->assertSame(1, substr_count($polling, 'stopPolling('));
+    }
+
+    /**
+     * No module of the hub hands a rejection to core's exception dialogue itself: core/ajax rejects a dropped connection
+     * with a bare string here, on which core's exception() throws, and nothing would be said.
+     *
+     * Change that must make it fail: catch(Notification.exception) in any module of the hub.
+     *
+     * @return void
+     */
+    public function test_the_hub_tells_every_error_through_its_own_module(): void {
+        $modules = [];
+        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
+            if (str_contains($this->code((string) file_get_contents($path)), 'Notification.exception')) {
+                $modules[] = basename($path);
+            }
+        }
+        $this->assertSame(['errors.js'], $modules);
+        // Core's alert() throws on a null title.
+        $this->assertStringNotContainsString('Notification.alert(null', $this->source('structure'));
+    }
+
+    /**
      * A question that did not load is told to whoever pressed, not taken for a refusal.
      *
      * @return void
