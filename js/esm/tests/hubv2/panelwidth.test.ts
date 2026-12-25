@@ -1,0 +1,68 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the panel's width beside the panes, and for when the panes stand one under the other.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {PANEL_WIDTH, STACK_BELOW, boxesAsRows, isStacked, listAsTable, panelBounds} from '../../src/hubv2/panelwidth';
+import {firstWidth, keyWidth, upperBound} from '../../src/hubv2/panewidth';
+
+const END = {side: 'end', rtl: false} as const;
+
+describe('the panes', () => {
+    it('stack under one width, which is the narrowest everything fits side by side at', () => {
+        expect(STACK_BELOW).toBe(816);
+        expect(isStacked(815)).toBe(true);
+        expect(isStacked(816)).toBe(false);
+        expect(isStacked(0)).toBe(false);
+        expect(upperBound(panelBounds(816, 'both', 264))).toBe(PANEL_WIDTH.minimum);
+    });
+});
+
+describe('the panel', () => {
+    it('leaves the outline or the map 320 px beside its divider, and both of them 528', () => {
+        expect(upperBound(panelBounds(900, 'map', 264))).toBe(900 - 8 - 320);
+        expect(upperBound(panelBounds(900, 'outline', 264))).toBe(900 - 8 - 320);
+        expect(upperBound(panelBounds(1100, 'both', 264))).toBe(1100 - 8 - 528);
+        expect(upperBound(panelBounds(2000, 'both', 264))).toBe(PANEL_WIDTH.maximum);
+        expect(upperBound(panelBounds(0, 'both', 264))).toBe(PANEL_WIDTH.maximum);
+    });
+
+    it('opens at its first width, or at the one that leaves the outline its toolbar', () => {
+        expect(firstWidth(panelBounds(1400, 'both', 264))).toBe(360);
+        // A 1366 px page with the theme's drawer open.
+        expect(firstWidth(panelBounds(928, 'both', 264))).toBe(352);
+        expect(firstWidth(panelBounds(928, 'map', 264))).toBe(360);
+    });
+
+    it('stops with the arrow where the outline would shrink, and goes on with End', () => {
+        const bounds = panelBounds(928, 'both', 264);
+        expect(keyWidth(bounds, END, 'ArrowLeft', 340)).toBe(352);
+        expect(keyWidth(bounds, END, 'End', 352)).toBe(392);
+        expect(keyWidth(bounds, END, 'ArrowLeft', 392)).toBe(392);
+        // An outline the viewer made narrower than its toolbar asks for keeps that width, and leaves the panel the rest.
+        expect(keyWidth(panelBounds(928, 'both', 200), END, 'ArrowLeft', 380)).toBe(392);
+    });
+
+    it('draws its numbers one under the other when they do not fit, and its list as a table when it does', () => {
+        expect([329, 330].map(boxesAsRows)).toEqual([true, false]);
+        expect(boxesAsRows(0)).toBe(false);
+        expect([479, 480].map(listAsTable)).toEqual([false, true]);
+    });
+});

@@ -31,10 +31,17 @@ const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_
   pairs: answer.pairs ?? []
 })), "insights");
 const search = /* @__PURE__ */ __name((frameworkid, query) => call("local_dimensions_search_structure", { frameworkid, query, limitfrom: 0, limitnum: 25 }), "search");
-const selectionData = /* @__PURE__ */ __name((competencyid) => callMany([
-  { methodname: "local_dimensions_competency_usage", args: { competencyid } },
-  { methodname: "local_dimensions_list_related_competencies", args: { competencyid } }
-]).then(([usage, related]) => [usage, related.items]), "selectionData");
+const readUsage = /* @__PURE__ */ __name(async (requests) => {
+  const calls = requests.map((args) => ({ methodname: "local_dimensions_competency_usage", args }));
+  try {
+    const ajax = await load("core/ajax");
+    const answers = await Promise.allSettled(ajax.call(calls));
+    return answers.map((answer) => answer.status === "fulfilled" ? answer.value : null);
+  } catch {
+    return requests.map(() => null);
+  }
+}, "readUsage");
+const relatedTo = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_list_related_competencies", { competencyid }).then((answer) => answer.items), "relatedTo");
 const panelSections = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_competency_panel_sections", { competencyid }).then((answer) => answer.sections), "panelSections");
 const deleteCheck = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_competency_delete_check", { competencyid }), "deleteCheck");
 const deleteChecks = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_competency_delete_check", args: { competencyid } }))).then((answers) => answers), "deleteChecks");
@@ -67,9 +74,10 @@ export {
   moveOne,
   moveUpTimes,
   panelSections,
+  readUsage,
+  relatedTo,
   renameCompetency,
   search,
-  selectionData,
   setAppearance,
   setParent,
   updateRule

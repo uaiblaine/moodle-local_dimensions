@@ -192,7 +192,11 @@ final class linkable_courses_test extends \advanced_testcase {
         $competency = new \core_competency\competency($linked);
         $framework = $competency->get_framework();
         $node = \local_dimensions\helper::structure_nodes([$competency], $framework, $framework->get_context())[0];
-        $this->assertSame([count($expected), count($expected)], [$node['coursecount'], $node['activitycount']], "$who: tree");
+        $this->assertSame(count($expected), $node['coursecount'], "$who: tree");
+        // The tree tells the number of activities to the administrator alone; the others read it off their own list.
+        $listed = competency_usage::execute($linked, 'activities')['summary']['activities']['total'];
+        $this->assertSame(count($expected), $listed, "$who: activities");
+        $this->assertSame(is_siteadmin() ? count($expected) : null, $node['activitycount'], "$who: tree, activities");
     }
 
     /**

@@ -26,7 +26,7 @@
 import {load} from './amd';
 import type {AjaxRequest, RuleConfig} from './amd';
 import type {FieldEntry} from './bulk';
-import type {AppearanceAnswer, DeleteCheck, Insights, NodePage, PathItem, StructureNode, Usage} from './types';
+import type {AppearanceAnswer, DeleteCheck, Insights, NodePage, PathItem, StructureNode, Usage, UsageRequest} from './types';
 
 /** A child competency as the rule dialogue lists it. */
 type Child = {id: number, shortname: string};
@@ -131,17 +131,30 @@ export const search = (frameworkid: number, query: string): Promise<{items: Path
     call('local_dimensions_search_structure', {frameworkid, query, limitfrom: 0, limitnum: 25});
 
 /**
- * What the panel shows beyond the node: where the competency is used and what it is related to,
- * in one request.
+ * Where a competency is used, one kind or several in one request. An answer that fails leaves the others standing.
+ *
+ * @param {Array} requests What to ask, a kind each.
+ * @returns {Promise} Resolves with the answers in the same order, null for one that could not be read.
+ */
+export const readUsage = async(requests: UsageRequest[]): Promise<(Usage | null)[]> => {
+    const calls = requests.map((args) => ({methodname: 'local_dimensions_competency_usage', args}));
+    try {
+        const ajax = await load('core/ajax');
+        const answers = await Promise.allSettled(ajax.call(calls));
+        return answers.map((answer) => (answer.status === 'fulfilled' ? answer.value as Usage : null));
+    } catch {
+        return requests.map(() => null);
+    }
+};
+
+/**
+ * The competencies related to one.
  *
  * @param {number} competencyid The competency.
- * @returns {Promise} Resolves with [usage, related].
+ * @returns {Promise} Resolves with them.
  */
-export const selectionData = (competencyid: number): Promise<[Usage, PathItem[]]> =>
-    callMany([
-        {methodname: 'local_dimensions_competency_usage', args: {competencyid}},
-        {methodname: 'local_dimensions_list_related_competencies', args: {competencyid}},
-    ]).then(([usage, related]) => [usage as Usage, (related as {items: PathItem[]}).items]);
+export const relatedTo = (competencyid: number): Promise<PathItem[]> =>
+    call<{items: PathItem[]}>('local_dimensions_list_related_competencies', {competencyid}).then((answer) => answer.items);
 
 /**
  * The sections other plugins add to the panel for one competency, as received: sections.ts readSections() reads

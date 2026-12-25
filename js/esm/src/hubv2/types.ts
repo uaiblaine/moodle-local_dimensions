@@ -21,10 +21,15 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/** One value of a scale, with the marks a framework or a competency puts on it (helper::scale_values()). */
+export type ScaleValue = {id: number, name: string, isdefault: boolean, proficient: boolean};
+
 /**
  * One competency of the tree: helper::structure_nodes(), declared field for field in
  * classes/external/browse_structure.php node_structure(). Names are the plain spelling;
- * description is formatted, trusted server HTML.
+ * description is formatted, trusted server HTML. `activitycount` is null for a viewer some activities may be hidden
+ * from, whom only the usage service tells theirs; `scalevalues` is empty when the competency uses the framework's scale,
+ * and absent from an older server.
  */
 export type StructureNode = {
     id: number,
@@ -33,9 +38,10 @@ export type StructureNode = {
     idnumber: string,
     taxonomy: string,
     scale: string,
+    scalevalues?: ScaleValue[],
     description: string,
     coursecount: number,
-    activitycount: number,
+    activitycount: number | null,
     templatecount: number,
     depth: number,
     indent: number,
@@ -58,18 +64,17 @@ export type NodePage = {items: StructureNode[], total: number};
 /** A competency named by id with its ancestors (search_structure, list_related_competencies). */
 export type PathItem = {id: number, shortname: string, idnumber: string, path: string, pathids: number[]};
 
-/** One value of the framework's scale, with the framework's marks on it (hub_map::framework_facts()). */
-export type ScaleValue = {id: number, name: string, isdefault: boolean, proficient: boolean};
-
 /**
  * The framework the canvas shows, and what its root node says of it (hub_map::framework_facts()). Names are the
- * plain spelling. `taxonomies` holds the term of each level the framework names, level 1 first; a deeper level
- * is `taxonomyfallback`, as core's competency_framework::get_taxonomy() reads it.
+ * plain spelling; `description` is formatted, trusted server HTML, '' when it says nothing. `taxonomies` holds the
+ * term of each level the framework names, level 1 first; a deeper level is `taxonomyfallback`, as core's
+ * competency_framework::get_taxonomy() reads it.
  */
 export type Framework = {
     id: number,
     shortname: string,
     idnumber: string,
+    description?: string,
     competencycount: number,
     canmanage: boolean,
     visible: boolean,
@@ -82,11 +87,41 @@ export type Framework = {
 /** The commands not about one framework: creating or importing one in the tab's context, and the scales page. */
 export type Structures = {contextid: number, cancreate: boolean, canscalespage: boolean, scalesurl: string};
 
-/** Where a competency is used (local_dimensions_competency_usage). */
+/** The kinds of use, in the order they are shown (usage_access::KINDS). */
+export const USAGE_KINDS = ['courses', 'activities', 'templates'] as const;
+
+/** One kind of use. */
+export type UsageKind = typeof USAGE_KINDS[number];
+
+/**
+ * How much of a kind of use the viewer may be told, on any competency (classes/local/usage_access.php): nothing, what they
+ * have access to, or all there is.
+ */
+export type AccessWord = 'none' | 'some' | 'all';
+
+/** The word of each kind. */
+export type UsageAccess = Record<UsageKind, AccessWord>;
+
+/** What local_dimensions_competency_usage says of one kind. The courses read are the activities' alone. */
+export type UsageSummary = {access: AccessWord, total: number, matching: number, coursesread?: number, coursestotal?: number};
+
+/** What local_dimensions_competency_usage is asked; what is left out takes the service's default. */
+export type UsageRequest = {
+    competencyid: number,
+    kind: UsageKind,
+    query?: string,
+    descending?: boolean,
+    limitfrom?: number,
+    limitnum?: number,
+    coursefrom?: number,
+};
+
+/** Where a competency is used (local_dimensions_competency_usage); a kind not asked for is empty and has no summary. */
 export type Usage = {
     courses: {id: number, name: string, shortname: string, url: string}[],
     activities: {cmid: number, name: string, coursename: string, courseshortname: string, url: string}[],
     templates: {id: number, name: string, visible: boolean}[],
+    summary: Partial<Record<UsageKind, UsageSummary>>,
 };
 
 /** What deleting a competency involves (local_dimensions_competency_delete_check). */
@@ -198,4 +233,8 @@ export type HubProps = {
     appearance?: AppearanceOptions | null,
     /** Whether a plugin listens for the panel's companion sections (hub_map::has_panel_sections()); absent from an older page. */
     sections?: boolean,
+    /** How much of any competency's usage the viewer may be told (usage_access::all()). */
+    usageaccess: UsageAccess,
+    /** What the panes were saved at, for the first paint: 0 for a width nobody chose (hub_map::PANE_WIDTHS). */
+    panes: {outline: number, panel: number, panelhidden: boolean},
 };

@@ -214,4 +214,52 @@ final class helper_structure_nodes_test extends advanced_testcase {
         $this->assertSame($domain, $nodes[0]['taxonomy']);
         $this->assertSame($skill, $nodes[1]['taxonomy']);
     }
+
+    /**
+     * A competency with a scale of its own carries its values with its own marks; one that uses the framework's carries
+     * none, since the framework tells them once. No statement is added for them.
+     *
+     * @return void
+     */
+    public function test_nodes_carry_the_values_of_a_scale_of_their_own(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator();
+        $scale = $generator->create_scale(['name' => 'Steps', 'scale' => 'Not yet, Nearly <b>there</b>, R&D done']);
+        $cgen = $generator->get_plugin_generator('core_competency');
+        $framework = $cgen->create_framework();
+        $plain = $cgen->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        $own = $cgen->create_competency([
+            'competencyframeworkid' => $framework->get('id'),
+            'scaleid' => $scale->id,
+            'scaleconfiguration' => json_encode([
+                ['scaleid' => $scale->id],
+                ['id' => 1, 'scaledefault' => 1, 'proficient' => 0],
+                ['id' => 3, 'scaledefault' => 0, 'proficient' => 1],
+            ]),
+        ]);
+
+        $context = $framework->get_context();
+        helper::structure_nodes([$plain], $framework, $context);
+        $before = $DB->perf_get_reads();
+        $nodes = helper::structure_nodes([$plain], $framework, $context);
+        $reads = $DB->perf_get_reads() - $before;
+        $this->assertSame([], $nodes[0]['scalevalues']);
+
+        $before = $DB->perf_get_reads();
+        $nodes = helper::structure_nodes([$own], $framework, $context);
+        $this->assertSame($reads, $DB->perf_get_reads() - $before);
+        $this->assertSame('Steps', $nodes[0]['scale']);
+        $this->assertSame([
+            ['id' => 1, 'name' => 'Not yet', 'isdefault' => true, 'proficient' => false],
+            ['id' => 2, 'name' => 'Nearly there', 'isdefault' => false, 'proficient' => false],
+            ['id' => 3, 'name' => 'R&D done', 'isdefault' => false, 'proficient' => true],
+        ], $nodes[0]['scalevalues']);
+
+        // The web services declare them.
+        $cleaned = \core_external\external_api::clean_returnvalue(external\browse_structure::node_structure(), $nodes[0]);
+        $this->assertSame($nodes[0]['scalevalues'], $cleaned['scalevalues']);
+    }
 }

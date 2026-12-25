@@ -6,6 +6,92 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the panel of the hub's workspace reads
+
+Version `2026100567`.
+
+- **The numbers open their lists.** *Courses*, *Activities* and *Plan templates* are buttons. Up to five uses are listed
+  under them; more open in a window with a tab for each kind, a search, a heading that sorts and stays in view, and the
+  next hundred as you scroll. Links open in another tab, as in the classic view. *See usage* is gone. While a new order is
+  read the old rows stay, dimmed, and what you press never drops the focus out of the window or the panel.
+- **The panel is as wide as you make it, and can be hidden.** Drag its divider, or focus it and use the arrows, Home and
+  End (280 to 640 px); Enter hides the panel, as its » button does, and the button left in its place shows it again. A
+  double click gives back the first width, 360 px (it was fixed at 400). The width, that of the tree and whether the
+  panel is hidden are kept with your other display choices in the hub, on any browser; the tree's width was kept by the
+  browser, and is taken over from it. Both dividers have a clear handle and are found by the pointer over 24 px. A hidden
+  panel asks the server nothing about where a competency is used until it is shown. It shows itself for the structure check, for a move being picked and,
+  for the visit, for a lens, whose legend is in it.
+- **A new order**: what is selected, its numbers, *How it is completed* in words ("Reach 5 points in its children"), the
+  description, the related competencies with where each one is, and then the scale, the appearance and the sections other
+  plugins add, each folded in one row that says its value. What is empty is not drawn. What you unfold stays unfolded from
+  one competency to the next.
+- **A viewer with no access to the usage reads so**, in place of zeros; one with access to a part of it reads which part,
+  and "Counts only what you have access to."
+- With nothing selected the panel shows the framework's **description** too, and its summary is three numbers that lead
+  somewhere: the findings, to the structure check; the competencies with a rule and the related pairs, to their lenses.
+  The counts of loaded competencies and open branches are gone.
+- A button beside the name shows the selected competency in the tree and on the map again.
+- The tree, the map and the panel stand one under the other when the workspace itself is under 816 px wide, and not when
+  the window is under 992: with Moodle's drawers open they used to be squeezed side by side.
+- In a language written right to left, what points to a side of the page points to the other one.
+- If where a competency is used, or what it is related to, cannot be read, the panel says so in its place with *Try again*;
+  it opened Moodle's error dialogue, and lost both.
+
+No database changes. New members of the preference `local_dimensions_central_display`: `outlinewidth`, `panelwidth` and
+`panelhidden`, exported with it. The nodes of `local_dimensions_browse_structure` and `local_dimensions_get_structure_node`
+carry `scalevalues`. New strings under `hubv2_done_`, `hubv2_goto_`, `hubv2_panel_`, `hubv2_usage_` and a few more; 14 are
+gone. New gates in `mutations/hub_panel_reads.conf`.
+
+### Fixed: the classic list after a deletion, and the hub's forms after a refused save
+
+Version `2026100567`.
+
+- After the selected competency was deleted, or another structure was chosen, *Add competency* in the classic list said at
+  every press that the competency no longer exists, until another one was selected. It adds at the top level. After a move
+  to the top level, the competency moved stays selected with its actions, and the next one is added under it.
+- The competency's form, shown again because a value was refused, had lost *Configure scale*, which did nothing, and the
+  warning about the completion rules that saving resets, so the next save could erase a rule nobody had named. Both are
+  there again, in the workspace's window and in the classic dialogue.
+- That form shows the parent the competency has now when another manager moved it meanwhile, whichever field was refused. It
+  kept the old one beside a warning about a move that saving would not make.
+- The structure's form, shown again after a refusal, says *Configured* of the scale configuration it holds. For a new
+  structure it said nothing, and for one whose scale had just been changed it still spoke of the saved one.
+
+No database changes. New gates in `mutations/hub_form_window.conf`.
+
+### Fixed: the usage lists of the hub name only what their numbers count
+
+Version `2026100566`.
+
+- **A person who manages no course no longer reads the names of the courses and activities that use a competency**, in the
+  classic list's *Linked courses* and *Linked activities* and in the workspace's *See usage*. The number above the list
+  counted only the courses the viewer manages, and the list named every course: everybody who opens the hub read a zero
+  over a list of names. Both follow one rule now. A course is counted and named for who manages its competencies and can
+  still enter it, so a teacher whose enrolment was suspended, or a manager of a category without courses, reads none. An
+  activity is counted and named in these lists only where its course shows it to the viewer. The usage lens, the structure
+  check, the check before a deletion and Moodle's own lists keep the rules they had.
+- In the classic view, a viewer without access reads "You have no access to the courses and activities that use it.", or
+  the same of the plan templates, in place of "No courses linked."
+- The number of activities beside each course in *Courses & activities* no longer counts the ones that the course hides from
+  the viewer: it is the length of the list that opens under it.
+- In the classic view, a viewer without access reads a dash in place of a zero for the linked courses and activities, and the
+  hub asks once for the page and not at every selection.
+- The number of activities in the classic list no longer counts the ones hidden from the viewer: it is the length of the
+  list it opens, read a moment after a competency is selected. The nodes of `local_dimensions_browse_structure` and
+  `local_dimensions_get_structure_node` carry it, `activitycount`, for the administrator alone, and `null` for others.
+- Fixed: one activity of a type of module that the site turned off made the whole list fail. It is left out, and so is an
+  activity that is being deleted; the usage lens and the number of activities beside each linked course leave both out too.
+- A list in the classic view holds up to 1,000 rows, and the activities those of up to 200 courses. What is left out is
+  said under it.
+- `local_dimensions_competency_usage` takes a kind, a text to find, an order, a page and, for the activities, how many of
+  the courses were read; every one is optional. It answers with a `summary` too: for each kind the total, what the text
+  finds, and `none`, `some` or `all`, which describes the viewer and is the same on every competency, so it never tells
+  that something was withheld. Courses are found and ordered by their stored names: on a multilingual site a search finds
+  a course by any of its languages, and on PostgreSQL without the `unaccent` extension it minds the accents.
+
+No database changes. New strings: `hubv2_usage_noaccess_courses`, `hubv2_usage_noaccess_templates`, `hubv2_usage_read` and
+`hubv2_usage_shown`. New gates in `mutations/hub_panel_reads.conf`.
+
 ### Changed: the hub's competency and structure forms open in a window of its own, and the contrast panel is redrawn
 
 Version `2026100565`.

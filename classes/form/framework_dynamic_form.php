@@ -194,7 +194,9 @@ class framework_dynamic_form extends \core_form\dynamic_form {
         $mform->addElement('hidden', 'scaleconfiguration', '', ['id' => 'id_scaleconfiguration']);
         $mform->setType('scaleconfiguration', PARAM_RAW);
 
-        $configured = $framework && helper::scaleconfig_is_complete((string) $framework->get('scaleconfiguration'));
+        // Of the configuration the form holds: what was sent, in a form drawn again after a refusal.
+        $stored = $framework ? (string) $framework->get('scaleconfiguration') : '';
+        $configured = helper::scaleconfig_is_complete($this->optional_param('scaleconfiguration', $stored, PARAM_RAW));
         $summary = $configured ? get_string('central_frameworks_scaleconfigured', 'local_dimensions') : '';
         $configbutton = '<button type="button" class="btn btn-outline-secondary" '
             . 'data-action="configure-scale">'

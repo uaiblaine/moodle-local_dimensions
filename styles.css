@@ -9098,6 +9098,8 @@ a.local-dimensions-central-links-badge-warn:focus {
     --local-dimensions-hubv2-height: calc(100vh - 14rem);
     /* The outline's default width in Both; the splitter writes the chosen one inline on this root (Hub.tsx). */
     --local-dimensions-hubv2-outline-width: 264px;
+    /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
+    --local-dimensions-hubv2-panel-width: 360px;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
@@ -9156,7 +9158,11 @@ a.local-dimensions-central-links-badge-warn:focus {
     width: var(--local-dimensions-hubv2-outline-width);
 }
 
+/* It takes eight pixels of the layout, and the pointer finds it over sixteen more, on the side where nothing but empty room
+   is that near: the map for the outline's, whose rows end in a scroll bar; the panel's own padding for the panel's. */
 .local-dimensions-hubv2-splitter {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex: none;
     align-items: center;
@@ -9169,15 +9175,24 @@ a.local-dimensions-central-links-badge-warn:focus {
     touch-action: none;
 }
 
+.local-dimensions-hubv2-splitter::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    width: 1.5rem;
+    content: "";
+}
+
 .local-dimensions-hubv2-splitter:focus-visible {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: -2px;
 }
 
 .local-dimensions-hubv2-splitter-grip {
-    display: block;
-    width: 2px;
-    height: 2rem;
+    flex: none;
+    width: 5px;
+    height: 2.25rem;
     border-radius: var(--local-dimensions-radius-xs);
     background-color: var(--local-dimensions-ink-muted);
 }
@@ -9456,73 +9471,141 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-panel {
-    flex: 0 0 400px;
-    width: 400px;
-    max-height: calc(var(--local-dimensions-hubv2-height) + 57px);
+    flex: 0 0 auto;
+    width: var(--local-dimensions-hubv2-panel-width);
+    min-width: 0;
+    /* As tall as the panes beside it, whatever it holds: its own content asks for no height, and scrolls. */
+    contain: size;
+    overflow-x: hidden;
     overflow-y: auto;
-    border-left: 1px solid var(--local-dimensions-line);
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
 }
 
-/* Below the large breakpoint the panes stack (outline, map, panel) and the splitter is not drawn. */
-@media (max-width: 991.98px) {
-    .local-dimensions-hubv2-layout {
-        flex-direction: column;
-    }
+/* What is left of a hidden panel: the one button that shows it again. */
+.local-dimensions-hubv2-rail {
+    flex: 0 0 auto;
+    width: 2.75rem;
+    padding: 0.375rem;
+    border-inline-start: 1px solid var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+}
 
-    .local-dimensions-hubv2-panes {
-        flex-direction: column;
-    }
+/* Where the workspace itself is too narrow for its panes side by side (panelwidth.ts), they stand one under the other:
+   outline, map, panel, and no divider is drawn. The class is the script's: the window's width says nothing of it, as the
+   theme's drawers take their part. */
+.local-dimensions-hubv2-layout.local-dimensions-hubv2-stacked,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-panes {
+    flex-direction: column;
+}
 
-    .local-dimensions-hubv2-outline,
-    .local-dimensions-hubv2-layout-both .local-dimensions-hubv2-outline {
-        width: auto;
-        height: auto;
-        min-height: 0;
-        max-height: 24rem;
-    }
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-outline {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-height: 24rem;
+}
 
-    .local-dimensions-hubv2-layout-outline .local-dimensions-hubv2-outline {
-        max-height: none;
-    }
+.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-both .local-dimensions-hubv2-outline {
+    width: auto;
+}
 
-    .local-dimensions-hubv2-layout-both .local-dimensions-hubv2-canvas {
-        border-top: 1px solid var(--local-dimensions-line);
-    }
+.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-outline .local-dimensions-hubv2-outline {
+    max-height: none;
+}
 
-    .local-dimensions-hubv2-splitter {
-        display: none;
-    }
+.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-both .local-dimensions-hubv2-canvas {
+    border-top: 1px solid var(--local-dimensions-line);
+}
 
-    .local-dimensions-hubv2-panel {
-        flex: 0 0 auto;
-        width: auto;
-        max-height: none;
-        border-left: 0;
-        border-top: 1px solid var(--local-dimensions-line);
-    }
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-panel {
+    width: auto;
+    contain: none;
+    border-top: 1px solid var(--local-dimensions-line);
 }
 
 .local-dimensions-hubv2-sec {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 14px 18px;
+    gap: 0.375rem;
+    padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--local-dimensions-line);
 }
 
-.local-dimensions-hubv2-sectitle {
+/* A section's title and what stands above the name: the Design System's eyebrow label. */
+.local-dimensions-hubv2-sectitle,
+.local-dimensions-hubv2-kicker {
     margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: 0.75rem;
+    font-weight: 600;
     color: var(--local-dimensions-ink-muted);
 }
 
-.local-dimensions-hubv2-kicker {
+/* The panel's head: what is selected, and the panel's own two buttons. The numbers under it belong to it. */
+.local-dimensions-hubv2-head {
+    gap: 0.125rem;
+}
+
+.local-dimensions-hubv2-head.local-dimensions-hubv2-head--joined {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.local-dimensions-hubv2-head-top {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2rem;
+}
+
+.local-dimensions-hubv2-head-top .local-dimensions-hubv2-kicker {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Their tooltips open towards the panel, which clips what leaves it. */
+.local-dimensions-hubv2-head-top .local-dimensions-tip::after,
+.local-dimensions-hubv2-rail .local-dimensions-tip::after {
+    right: auto;
+    left: auto;
+    inset-inline-end: 0;
+    transform: none;
+}
+
+.local-dimensions-hubv2-name {
     margin: 0;
-    font-size: 0.8125rem;
+    color: var(--local-dimensions-ink);
+    font-size: 1.25rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-name:focus-visible,
+.local-dimensions-hubv2-panel .local-dimensions-hubv2-mainfact:focus-visible,
+.local-dimensions-hubv2-panel .local-dimensions-hubv2-sectitle:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-place,
+.local-dimensions-hubv2-subfact {
+    margin: 0;
     color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-mainfact {
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* What points to a side of the page points to the other one in a page written right to left. */
+.dir-rtl .local-dimensions-hubv2-chevron {
+    transform: scaleX(-1);
 }
 
 .local-dimensions-hubv2-movesec {
@@ -9544,42 +9627,330 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 .local-dimensions-hubv2-kv .local-dimensions-hubv2-kv-value {
     margin: 0;
-    text-align: right;
+    text-align: end;
 }
 
-.local-dimensions-hubv2-usage {
+/* Where the competency is used: a box a kind, equal in width, and what opens under them. */
+.local-dimensions-hubv2-numbersec {
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+}
+
+.local-dimensions-hubv2-numbers {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.5rem;
 }
 
-.local-dimensions-hubv2-usage li {
+.local-dimensions-hubv2-number {
+    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 8px;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-md);
-    font-size: 0.75rem;
-    color: var(--local-dimensions-ink-muted);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+    text-align: start;
 }
 
-.local-dimensions-hubv2-usage b {
-    font-size: 1.125rem;
+.local-dimensions-hubv2-number--opens {
+    border-color: var(--bs-gray-500, var(--local-dimensions-ink-muted));
+}
+
+.local-dimensions-hubv2-number--opens:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-number--opens[aria-expanded="true"] {
+    border-color: var(--local-dimensions-brand-edge);
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-number--opens:focus-visible,
+.local-dimensions-hubv2-goto:focus-visible,
+.local-dimensions-hubv2-usesort:focus-visible {
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-number-count {
+    font-size: 1.25rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--local-dimensions-ink-strong);
+    line-height: 1.2;
 }
 
-.local-dimensions-hubv2-details summary {
-    cursor: pointer;
+.local-dimensions-hubv2-number-noun {
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-number-icon {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 0.75rem;
+    font-size: 0.75rem;
+}
+
+/* The skeleton's own indent is that of a list of rows. */
+.local-dimensions-hubv2-number .local-dimensions-sk,
+.local-dimensions-hubv2-usesk.local-dimensions-sk {
+    padding-left: 0;
+}
+
+.local-dimensions-hubv2-sk-number {
+    width: 2rem;
+    height: 1.25rem;
+    margin: 0.125rem 0;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+/* A narrow panel has no room for three abreast: each takes a line. */
+.local-dimensions-hubv2-numbers--rows {
+    grid-auto-flow: row;
+}
+
+.local-dimensions-hubv2-numbers--rows .local-dimensions-hubv2-number {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-numbers--rows .local-dimensions-hubv2-number-icon {
+    position: static;
+    margin-inline-start: auto;
+}
+
+.local-dimensions-hubv2-few {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-few > * {
+    max-width: 100%;
+}
+
+.local-dimensions-hubv2-uselines,
+.local-dimensions-hubv2-few > [aria-busy] {
+    align-self: stretch;
+}
+
+.local-dimensions-hubv2-uselines li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
     font-size: 0.875rem;
 }
 
-.local-dimensions-hubv2-swatch {
+.local-dimensions-hubv2-usename {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-usedetail {
+    flex: none;
+    max-width: 40%;
+    overflow-wrap: anywhere;
+    text-align: end;
+}
+
+.local-dimensions-hubv2-useshort {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-newtab {
+    margin-inline-start: 0.375rem;
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-usesk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+/* Its lines stand under its rows alone; apart from each other, so that the heading keeps its own while the rows pass. */
+.local-dimensions-hubv2-usetable {
+    width: 100%;
+    border: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-usetable th {
+    padding: 0.5rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-usetable td {
+    padding: 0.5rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    overflow-wrap: anywhere;
+    vertical-align: baseline;
+}
+
+.local-dimensions-hubv2-usetable th:first-child,
+.local-dimensions-hubv2-usetable td:first-child {
+    width: 60%;
+    padding-inline-end: 1rem;
+}
+
+.local-dimensions-hubv2-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-related {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.875rem;
+}
+
+/* The framework's numbers, each leading to where it is told. */
+.local-dimensions-hubv2-gotos li + li {
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-goto {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-goto:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-goto-count {
+    min-width: 1.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-goto-words {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-goto .fa,
+.local-dimensions-hubv2-fold-row .fa {
+    flex: none;
+    width: 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+/* A section folded in one row; one that holds nothing more is the same row, its title where the others' are. */
+.local-dimensions-hubv2-fold {
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-fold-head {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+/* Its button reaches the panel's edge, over the room the divider's pointer area takes there. */
+.local-dimensions-hubv2-fold-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem;
+    border: 0;
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    text-align: start;
+}
+
+/* The room of the chevron it has not. */
+span.local-dimensions-hubv2-fold-row::before {
+    flex: none;
+    width: 0.75rem;
+    content: "";
+}
+
+button.local-dimensions-hubv2-fold-row:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+button.local-dimensions-hubv2-fold-row:focus-visible {
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: -2px;
+}
+
+.local-dimensions-hubv2-fold-title {
+    flex: none;
+    max-width: 60%;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-fold-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--local-dimensions-ink-muted);
+    overflow-wrap: anywhere;
+    text-align: end;
+}
+
+.local-dimensions-hubv2-fold-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-inline-start: 1.25rem;
+    padding: 0 1.25rem 1rem;
+}
+
+.local-dimensions-hubv2-fold-body > .local-dimensions-hubv2-kv,
+.local-dimensions-hubv2-fold-body > .local-dimensions-hubv2-scalevalues {
+    align-self: stretch;
+    margin-top: 0;
+}
+
+.local-dimensions-hubv2-panel .local-dimensions-hubv2-swatch {
     display: inline-block;
     width: 14px;
     height: 14px;
-    margin-right: 6px;
+    margin-inline-end: 0.375rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-xs);
     vertical-align: -2px;
@@ -9587,6 +9958,11 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 .local-dimensions-hubv2-description {
     font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-description > :last-child {
+    margin-bottom: 0;
 }
 
 .local-dimensions-hubv2-search {
@@ -9925,10 +10301,11 @@ a.local-dimensions-central-links-badge-warn:focus {
     transform: translate(50%, -50%);
 }
 
+/* As far from the map's edge as the outline's divider reaches over it. */
 .local-dimensions-hubv2 .react-flow__panel {
     position: absolute;
     z-index: 5;
-    margin: 15px;
+    margin: 1rem;
 }
 
 .local-dimensions-hubv2 .react-flow__panel.top {
@@ -10567,6 +10944,211 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-palette {
     max-width: 36rem;
+}
+
+/* Where a competency is used, in a window whose height does not follow its rows: a tab and a search change them. */
+.local-dimensions-hubv2-usagewin {
+    max-width: 51.25rem;
+    height: 40rem;
+}
+
+.local-dimensions-hubv2-usagewin .local-dimensions-hubv2-dialog-title {
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-usagewin .local-dimensions-hubv2-dialog-title:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: 0.25rem;
+}
+
+.local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetab:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: -2px;
+}
+
+.local-dimensions-hubv2-usetabs {
+    display: flex;
+    flex: none;
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    overflow-x: auto;
+}
+
+.local-dimensions-hubv2-usetab {
+    flex: none;
+    padding: 0.75rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-usetab:hover {
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-usetab[aria-selected="true"] {
+    border-bottom-color: var(--local-dimensions-accent);
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-usetab-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-usebar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0.25rem;
+}
+
+.local-dimensions-hubv2-usefield {
+    position: relative;
+    display: block;
+}
+
+.local-dimensions-hubv2-usefield .fa {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    transform: translateY(-50%);
+}
+
+.local-dimensions-hubv2-usefield .form-control {
+    padding-inline-start: 2rem;
+}
+
+.local-dimensions-hubv2-uselist {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.local-dimensions-hubv2-uselist:focus-visible {
+    outline: 2px solid var(--local-dimensions-focus-ring);
+    outline-offset: -2px;
+}
+
+/* The rows of the order before, until the new one's replace them. */
+.local-dimensions-hubv2-usetable[aria-busy="true"] tbody {
+    opacity: 0.6;
+}
+
+.local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.local-dimensions-hubv2-usesort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-usesort:hover {
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-useend,
+.local-dimensions-hubv2-usefailed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-usefoot {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--local-dimensions-line);
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+}
+
+/* On a phone the window is the page, and a row is its name with the rest under it. The heading keeps its one button. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-usagewin {
+        position: fixed;
+        inset: 0.5rem;
+        width: auto;
+        height: auto;
+        max-height: none;
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable,
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable thead,
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable tbody,
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable tr,
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable td {
+        display: block;
+        width: auto;
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable tr {
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--local-dimensions-line);
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable td {
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background-color: var(--local-dimensions-surface);
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable th {
+        display: block;
+        position: static;
+        width: auto;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .local-dimensions-hubv2-uselist .local-dimensions-hubv2-usetable th + th {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 
 .local-dimensions-hubv2-movedialog {
@@ -11230,6 +11812,12 @@ body.local-dimensions-hubv2-held {
     background-color: var(--local-dimensions-danger-tint);
     color: var(--local-dimensions-danger-ink);
     font-size: 0.875rem;
+}
+
+/* The button's own grey is under 4.5:1 on that ground. */
+.local-dimensions-hubv2-insights-failed .btn {
+    --bs-btn-color: var(--local-dimensions-danger-ink);
+    --bs-btn-border-color: var(--local-dimensions-danger-ink);
 }
 
 .local-dimensions-hubv2-checker-head {

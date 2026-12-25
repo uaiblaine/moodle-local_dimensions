@@ -1,1 +1,1 @@
-s/if \(\$change\[\x27error\x27\] !== \x27\x27 \|\| !isset\(\$data\[\x27parentid\x27\]\)\) \{/if (\$change[\x27error\x27] !== \x27\x27) {/m;
+s/if \(\$this->is_submitted\(\) && !\$this->no_submit_button_pressed\(\)\) \{/if (\$this->is_submitted() && \$this->_form->getElementError(\x27parentid\x27)) {/;

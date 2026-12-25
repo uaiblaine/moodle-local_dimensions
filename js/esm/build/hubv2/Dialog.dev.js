@@ -54,7 +54,7 @@ const holdPage = /* @__PURE__ */ __name((page) => {
   };
 }, "holdPage");
 const Dialog = /* @__PURE__ */ __name((props) => {
-  const { labelledby, className, initialFocus, returnTo, holds = "controls", onClose, onLostFocus, children } = props;
+  const { labelledby, className, initialFocus, returnTo, holds = "controls", onClose, onLostFocus, held, children } = props;
   const box = useRef(null);
   const place = useRef(null);
   const latest = useRef({ onLostFocus, returnTo });
@@ -123,6 +123,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
         "aria-labelledby": labelledby,
         "data-region": holds === "form" ? "modal" : void 0,
         tabIndex: holds === "form" ? -1 : void 0,
+        ...held,
         onKeyDown,
         children
       },
@@ -130,12 +131,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 195,
+        lineNumber: 198,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 194,
+      lineNumber: 197,
       columnNumber: 9
     }),
     document.body
@@ -143,13 +144,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 206,
+      lineNumber: 209,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 206,
+    lineNumber: 209,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

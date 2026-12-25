@@ -28,11 +28,21 @@
 import Ajax from 'core/ajax';
 import Modal from 'core/modal';
 import Notification from 'core/notification';
+import Pending from 'core/pending';
 import Templates from 'core/templates';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {notifyError} from 'local_dimensions/central/errors';
 import CollapsibleDescription from 'local_dimensions/collapsible_description';
+
+/** @type {Number} How long a competency has to stay shown before its activities are counted, in milliseconds. */
+const COUNT_DELAY = 250;
+
+/**
+ * @type {Boolean} Whether the service said that this viewer is told of no course and no activity. The word is about the
+ * viewer (local\usage_access) and the same on every competency, so it is asked for once on a page.
+ */
+let noaccess = false;
 
 const SELECTORS = {
     detailContent: '[data-region="detail-content"]',
@@ -170,6 +180,62 @@ const populateDetailChips = (content, data, isactive) => {
 };
 
 /**
+ * Write that the viewer has no access in place of the numbers of the courses and the activities, whose word is one: a zero
+ * would say that nothing uses the competency.
+ *
+ * @param {HTMLElement} content The detail-content container.
+ */
+const sayNoAccess = (content) => {
+    content.querySelector(SELECTORS.detailCourses).textContent = '-';
+    content.querySelector(SELECTORS.detailActivities).textContent = '-';
+};
+
+/**
+ * Write how many activities the viewer's own list holds, for a viewer whom the node tells no number: some of the linked
+ * activities may be hidden from them, and only the service behind the list knows which. Asked a moment after the
+ * competency is shown, so that running through the tree asks for the last one alone, and never again once the answer was
+ * that the viewer has no access.
+ *
+ * @param {HTMLElement} content The detail-content container.
+ * @param {Number} competencyid The competency.
+ * @param {Function} isactive Returns whether this detail is still the shown one.
+ */
+const countActivities = (content, competencyid, isactive) => {
+    if (noaccess) {
+        sayNoAccess(content);
+        return;
+    }
+    const target = content.querySelector(SELECTORS.detailActivities);
+    const pending = new Pending('local_dimensions/central/competency_detail:activities');
+    window.setTimeout(async() => {
+        try {
+            if (!isactive()) {
+                return;
+            }
+            const {summary} = await Ajax.call([{
+                methodname: 'local_dimensions_competency_usage',
+                args: {competencyid, kind: 'activities', limitnum: 1},
+            }])[0];
+            const {access, total, coursesread, coursestotal} = summary.activities;
+            noaccess = access === 'none';
+            if (!isactive()) {
+                return;
+            }
+            if (noaccess) {
+                sayNoAccess(content);
+            } else {
+                target.textContent = coursesread < coursestotal ? `${total}+` : String(total);
+            }
+        } catch {
+            // The number is one line of the card: its absence is said there, and its list asks again when pressed.
+            target.textContent = isactive() ? '-' : target.textContent;
+        } finally {
+            pending.resolve();
+        }
+    }, COUNT_DELAY);
+};
+
+/**
  * Populate the metric counts and the collapsible description from the detail data.
  *
  * @param {HTMLElement} content The detail-content container.
@@ -179,7 +245,11 @@ const populateDetailChips = (content, data, isactive) => {
  */
 const populateDetailBody = (content, data, isactive, idscope) => {
     content.querySelector(SELECTORS.detailCourses).textContent = data.courses || '0';
-    content.querySelector(SELECTORS.detailActivities).textContent = data.activities || '0';
+    const activities = content.querySelector(SELECTORS.detailActivities);
+    activities.textContent = data.activities;
+    if (data.activities === '') {
+        countActivities(content, Number(data.id), isactive);
+    }
     content.querySelector(SELECTORS.detailPlans).textContent = data.templates || '0';
 
     const description = data.description || '';
@@ -246,7 +316,7 @@ export const nodeToDetailData = (node) => ({
     bgcolor: node.bgcolor || '',
     textcolor: node.textcolor || '',
     courses: String(node.coursecount),
-    activities: String(node.activitycount),
+    activities: node.activitycount === null ? '' : String(node.activitycount),
     templates: String(node.templatecount),
     haschildren: node.haschildren ? '1' : '',
     ruletype: node.ruletype || '',

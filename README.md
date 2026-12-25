@@ -93,10 +93,12 @@ the tab.
   branch ends in a "Load more" row. **Expand all** opens every branch level by level and stops at
   500 competencies, saying so; **Collapse all** closes them all.
 - **Map**: the tree as a canvas of nodes, below.
-- **Both**: the outline at the left (about 264 px, resizable by dragging its splitter or with the
-  arrow keys, Home and End, the width kept in the browser) and the map beside it. Selecting in the
-  outline selects on the map and brings the node into view; selecting on the map scrolls the
-  outline to the row. Below 992 px wide the outline, the map and the panel are stacked.
+- **Both**: the outline at the left (about 264 px, resizable by dragging its divider or with the
+  arrow keys, Home and End) and the map beside it. Selecting in the outline selects on the map and
+  brings the node into view; selecting on the map scrolls the outline to the row.
+
+The outline, the map and the panel stand one under the other where the workspace itself is under 816 px
+wide, whatever the window's width: the theme's drawers take their part of it.
 
 The map draws the selected framework's tree as a canvas of nodes: the framework at the left (at the right in a language written right to
 left), a column per level, headed by the level's taxonomy term as the framework names it (core's own
@@ -104,12 +106,10 @@ words; a manager's pencil on a heading opens the framework's form, where the ter
 card with its colour, name, taxonomy or rule and a count,
 parent-child edges in the rule's colour under a competency with a rule, and dotted edges to the
 selected competency's related ones. The tree loads lazily (25 children at a time), pans and zooms,
-and has an overview map. The panel beside it shows the selected competency (path, where it is used,
-scale and rule, appearance, description, related competencies). The item's actions are the hub's
+and has an overview map. The item's actions are the hub's
 own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
 on the map, by click or Enter; the confirmation names the current or new parent whose rule core
-resets), move up or down, and delete. The panel lists every related competency in words, each a
-button that reveals it; the map also draws a dotted edge to those it shows. The map is one Tab stop
+resets), move up or down, and delete. The map is one Tab stop
 too, walked by the same keys as the outline, each node named with its level, its position among its
 siblings, whether it is open, its children, its rule and its relation to the selected competency. Delete first asks the read-only `local_dimensions_competency_delete_check` service: when
 core would refuse (the competency or one of its descendants is in a learning plan template, a
@@ -118,6 +118,34 @@ the reasons, with counts that are exact only for a site-level manager (a course 
 sees which reasons apply); otherwise the confirmation says that the competency and every
 descendant, their relations and their prior-learning links are deleted permanently; the list view
 deletes through the same check and dialogues.
+
+#### The panel
+
+The panel at the side reads; it holds no action on the item. For a competency it shows, in this order:
+
+- its level, ID number and name, and where it is;
+- **where it is used**: how many courses, activities and plan templates. Up to five are listed under their number;
+  more open in a window with a tab for each kind, a search and a heading that sorts, a hundred rows at a time. A course
+  or an activity opens in another tab;
+- **how it is completed**: what its rule asks of its children, and what happens when they give it;
+- its description, and its related competencies, each a button that goes to it;
+- folded, each with its value in the row: the scale with its values, the appearance with the contrast of its two colours,
+  and the sections other plugins add.
+
+What is empty is not shown. The list you open and the rows you unfold stay so from one competency to the next.
+
+**What each viewer is told of the usage.** A course counts for who manages its competencies
+(`moodle/competency:coursecompetencymanage`) and can still enter it as staff; an activity, when its course counts and shows
+it to them; a plan template, for who may read it, and a hidden one for who manages it. Whoever has access to none of a kind
+reads that in words, never a zero; whoever has access to some reads "Counts only what you have access to.", whatever the
+numbers are, so that nothing tells how much was left out. The activities are read from up to 200 courses at a time: when
+there are more, the number carries a "+", and the window reads the next courses when asked.
+
+**Its width and its place.** Drag the divider at its edge, or focus it: the arrows move it 24 px, Home and End go to 280 and
+640 px (less where the tree and the map need the room), a double click gives back the first width. Enter there, or the
+panel's » button, hides it; the button left in its place shows it. Both widths and whether the panel is hidden are kept in
+`local_dimensions_central_display`, with the hub's other display choices. A hidden panel shows itself for the structure
+check, for a move being picked and, for the visit, for a lens.
 
 #### The competency's form
 
@@ -144,8 +172,10 @@ A field left with a text that is no colour says so, and so does the panel. It on
 #### The framework on the root
 
 The framework is the root of the outline and of the map. Selected (as it is when nothing else is), the
-panel shows its name, ID number, context (the site or the category), visibility, scale with the
-values it counts as proficient and its default one, the taxonomy term of each level and its summary.
+panel shows its name, ID number, visibility, context (the site or the category) and description, then
+its summary: the findings of the structure check, the competencies with a rule and the related pairs,
+each a button that leads there. The taxonomy term of each level and the scale, with its default value and
+the ones it counts as proficient, are folded under it.
 The root's toolbar holds **Edit structure** and **Add competency** (its row always shows the "+"), and its
 menu, besides, **Configure scale**, **Hide structure** or **Show structure**, **Duplicate**, **Export to
 CSV** and **Delete structure**. The framework's are the
@@ -835,7 +865,8 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
 
 - **Five user preferences**: `local_dimensions_central_nav` and `local_dimensions_central_display`
   (the Competency hub's last tab, context, selection, display toggles, the Competencies tab's
-  view and lens and whether the hub opens in its classic view),
+  view, lens, the widths of its panes and whether its panel is hidden, and whether the hub opens in
+  its classic view),
   `local_dimensions_learner_view` (each learner view's scope, sort and layout),
   `local_dimensions_learner_fav` (the favourite competencies, per plan) and
   `local_dimensions_learner_hero` (which headers are folded). They are kept until the user changes
@@ -852,9 +883,9 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
   changes; and `returncontext`, a session cache of the plan a learner came from, which expires
   after four hours.
 - **Browser storage**, in the user's own browser only and never sent to the site: the widths of
-  the Competency hub's resizable panes in `localStorage` (`local_dimensions_structure_master_width`,
-  `local_dimensions_plans_master_width`, `local_dimensions_hubv2_outline_width`), and the position of the *Return to plan* button in
-  `sessionStorage` (`local_dimensions_fab_pos`), which the browser drops when the tab closes.
+  the resizable panes of the Learning plans tab and of the classic list in `localStorage`
+  (`local_dimensions_plans_master_width`, `local_dimensions_structure_master_width`), and the position of the *Return to plan*
+  button in `sessionStorage` (`local_dimensions_fab_pos`), which the browser drops when the tab closes.
 - **Events** in the standard log for the hub's administrative decisions (cohort attach and detach,
   links, duplication, cohort roles, bulk enrolment methods, custom field changes). The log store
   keeps and exports them.
