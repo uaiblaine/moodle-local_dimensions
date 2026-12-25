@@ -2334,6 +2334,60 @@ final class colour_tokens_test extends \basic_testcase {
         );
     }
 
+    /**
+     * Every link drawn as a solid button keeps the ink of its fill under a colour scheme of local_accessibility.
+     *
+     * That plugin's schemes paint every link through --a11y-link, dark blue under the light ones, and the brand's fill
+     * does not change with them. The links are read from the templates and the modules that build markup, and their ink
+     * from the sheet, so a new solid link joins the rule or fails here. Highlighted links are left out: they stand on
+     * the scheme's own ground.
+     *
+     * Change that must make it fail: take one of the links out of either rule, or its :not() out of the first.
+     *
+     * @return void
+     */
+    public function test_solid_links_keep_their_ink_under_a_colour_scheme(): void {
+        $links = [];
+        foreach ($this->source_files() as $path) {
+            preg_match_all('~<a\s[^>]*?class="([^"]*)"~', file_get_contents($path), $matches);
+            foreach ($matches[1] as $classes) {
+                preg_match_all('~(?<![\w-])local-dimensions-[a-z0-9-]+~', $classes, $names);
+                $links = array_merge($links, $names[0]);
+            }
+        }
+        $links = array_unique($links);
+        $this->assertGreaterThan(5, count($links), 'control: the markup was read');
+
+        $ink = 'var(' . self::PREFIX . 'on-brand-fill)';
+        $solid = [];
+        $given = [];
+        $outlined = [];
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            $declarations = $this->declarations($rule['body']);
+            foreach (array_map('trim', explode(',', $rule['selector'])) as $selector) {
+                if (($declarations['color'] ?? '') === $ink && in_array(ltrim($selector, '.'), $links, true)) {
+                    $solid[] = ltrim($selector, '.');
+                }
+                if (($declarations['--a11y-link'] ?? '') === $ink) {
+                    $given[] = $selector;
+                }
+                $outline = array_keys($declarations) === ['outline-color'];
+                if ($outline && str_contains($selector, 'data-a11y-links="outline"')) {
+                    $outlined[] = $selector;
+                }
+            }
+        }
+        $solid = array_values(array_unique($solid));
+        sort($solid);
+        $this->assertContains('local-dimensions-return-fab', $solid, 'control: the button back to the plan is one of them');
+
+        $expect = static function (string $before) use ($solid): array {
+            return array_map(static fn(string $class): string => $before . $class, $solid);
+        };
+        $this->assertEqualsCanonicalizing($expect('html:not([data-a11y-links="highlight"]) .'), $given);
+        $this->assertEqualsCanonicalizing($expect('html:where([data-a11y-links="outline"]) body a.'), $outlined);
+    }
+
     /* --------------------------------------------------------------------------------------- */
     /* The two markup rules no stylesheet scan can reach.                                        */
     /* --------------------------------------------------------------------------------------- */

@@ -799,7 +799,8 @@ const refreshNode = async(pane, id) => {
 /**
  * Open the competency modal form. On success, editing an existing competency refreshes just
  * that node in place (keeping the tree expansion + selection); creating one reloads the tab so
- * the new node appears. Adding under a parent with a completion rule asks first: core resets it.
+ * the new node appears. Adding under a parent with a completion rule asks first: core resets it; under one that is gone
+ * nothing opens, and the tab is reloaded without it.
  * One press at a time, until the form is on the page.
  *
  * @param {HTMLElement} pane
@@ -808,7 +809,7 @@ const refreshNode = async(pane, id) => {
  */
 const openForm = oneAtATime(async(pane, args, titlekey) => {
     const editingid = Number(args.id) || 0;
-    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0)) {
+    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))) {
         return;
     }
     const form = new ModalForm({

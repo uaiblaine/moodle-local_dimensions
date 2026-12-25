@@ -60,19 +60,35 @@ let activeRegion = null;
 let activePane = null;
 
 /**
+ * The scale fields of the framework form an element is in.
+ *
+ * By name, not id: core_form\dynamic_form appends a random suffix to element ids (e.g. id_scaleid_c5fLCIS8ExDrcVf). By
+ * its own form: the competency's has a scale and a configuration of the same names, which core keeps in step itself.
+ *
+ * @param {Element} element An element of the form.
+ * @return {Object|null} The select, the hidden configuration and the summary; null in any other form.
+ */
+const scaleFields = (element) => {
+    const form = element.closest('form');
+    const summary = form && form.querySelector('[data-region="scaleconfig-summary"]');
+    return summary ? {
+        scale: form.querySelector('select[name="scaleid"]'),
+        hidden: form.querySelector('[name="scaleconfiguration"]'),
+        summary: summary,
+    } : null;
+};
+
+/**
  * Open the scale-config modal for the framework form's current scale and write the result back.
  *
+ * @param {Object|null} fields The form's scale fields.
  * @return {void}
  */
-const openScaleConfigForForm = () => {
-    // Select by name, not id: core_form\dynamic_form appends a random suffix to element ids
-    // (e.g. id_scaleid_c5fLCIS8ExDrcVf), so a fixed #id_scaleid selector never matches.
-    const scale = document.querySelector('select[name="scaleid"]');
-    const hidden = document.querySelector('[name="scaleconfiguration"]');
-    const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-    if (!scale || !hidden) {
+const openScaleConfigForForm = (fields) => {
+    if (!fields) {
         return;
     }
+    const {scale, hidden, summary} = fields;
     openScaleConfig(Number(scale.value), hidden.value)
         .then((json) => {
             if (!json) {
@@ -82,7 +98,7 @@ const openScaleConfigForForm = () => {
             return getString('central_frameworks_scaleconfigured', 'local_dimensions');
         })
         .then((label) => {
-            if (label && summary) {
+            if (label) {
                 summary.textContent = label;
             }
             return null;
@@ -105,9 +121,10 @@ const setupScaleConfigDelegation = () => {
     // Capture phase: fires on the way down from the document, before anything inside the modalform
     // can stop the click from propagating — so the handler runs regardless of the modal's internals.
     document.addEventListener('click', (event) => {
-        if (event.target.closest('[data-action="configure-scale"]')) {
+        const button = event.target.closest('[data-action="configure-scale"]');
+        if (button) {
             event.preventDefault();
-            openScaleConfigForForm();
+            openScaleConfigForForm(scaleFields(button));
         }
     }, true);
     document.addEventListener('change', (event) => {
@@ -116,13 +133,10 @@ const setupScaleConfigDelegation = () => {
             // proficiency config: the server pins scaleid via a form constant anyway.
             return;
         }
-        const hidden = document.querySelector('[name="scaleconfiguration"]');
-        const summary = document.querySelector('[data-region="scaleconfig-summary"]');
-        if (hidden) {
-            hidden.value = '';
-        }
-        if (summary) {
-            summary.textContent = '';
+        const fields = scaleFields(event.target);
+        if (fields) {
+            fields.hidden.value = '';
+            fields.summary.textContent = '';
         }
     });
 };

@@ -820,20 +820,22 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_the_rule_questions_read_the_parents_again(): void {
         $source = $this->source('rule_reset');
 
-        $this->assert_in_order($this->body($source, 'ruledName'), [
+        $this->assert_in_order($this->body($source, 'readParent'), [
             'if (!(id > 0)) {',
+            'return {gone: false, ruled: null};',
             "methodname: 'local_dimensions_get_structure_node'",
-            'answer.found && answer.node && answer.node.ruletype ? answer.node.shortname : null;',
+            'const node = answer.found && answer.node ? answer.node : null;',
+            'return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};',
         ]);
         $this->assert_in_order($this->body($source, 'confirmAdd'), [
-            'await ruledName(parentid);',
+            'await readParent(parentid);',
             'if (name === null) {',
             'return true;',
             "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
             'return askSave(',
         ]);
         $this->assert_in_order($this->body($source, 'confirmMove'), [
-            'Promise.all([ruledName(oldparentid), ruledName(newparentid)]);',
+            'Promise.all([readParent(oldparentid), readParent(newparentid)]);',
             'if (oldname === null && newname === null) {',
             'return true;',
             'escapeHtml(name)',
@@ -842,6 +844,56 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
             'return askSave(',
         ]);
+    }
+
+    /**
+     * Adding under a parent that is gone says so, opens nothing, and reads the tab again: the form would offer the top
+     * level in its place.
+     *
+     * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was.
+     *
+     * @return void
+     */
+    public function test_nothing_is_added_under_a_parent_that_is_gone(): void {
+        $this->assertMatchesRegularExpression(
+            "/if \(gone\) \{\s*onGone\(\);\s*await addToast\(getString\('competency_add_parent_gone', 'local_dimensions'\)"
+                . ", \{type: 'danger'\}\);\s*return false;\s*\}\s*if \(name === null\) \{/",
+            $this->body($this->source('rule_reset'), 'confirmAdd')
+        );
+        $this->assertStringContainsString(
+            'RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))',
+            $this->source('structure')
+        );
+    }
+
+    /**
+     * The structure's scale handlers, which listen on the whole page, touch the form the event came from and only a
+     * structure's: the competency's form has a scale and a configuration of the same names.
+     *
+     * Change that must make it fail: look the fields up in the document, as before.
+     *
+     * @return void
+     */
+    public function test_a_change_of_scale_empties_its_own_form_alone(): void {
+        $source = $this->source('frameworks');
+        $this->assert_in_order($this->body($source, 'scaleFields'), [
+            "element.closest('form');",
+            "form && form.querySelector('[data-region=\"scaleconfig-summary\"]');",
+            'return summary ? {',
+            "form.querySelector('[name=\"scaleconfiguration\"]')",
+            '} : null;',
+        ]);
+        $this->assert_in_order($this->body($source, 'setupScaleConfigDelegation'), [
+            'openScaleConfigForForm(scaleFields(button));',
+            'const fields = scaleFields(event.target);',
+            'if (fields) {',
+            "fields.hidden.value = '';",
+        ]);
+        $this->assertDoesNotMatchRegularExpression('/document\.querySelector\([^)]*scale/', $source);
+        $this->assertStringContainsString(
+            'data-region="scaleconfig-summary"',
+            (string) file_get_contents(dirname(__DIR__, 2) . '/classes/form/framework_dynamic_form.php')
+        );
     }
 
     /**
@@ -854,7 +906,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $source = $this->source('structure');
 
         $this->assertMatchesRegularExpression(
-            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0\)\) \{\s*return;\s*\}'
+            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0, [^\n]*\)\) \{\s*return;\s*\}'
                 . '\s*const form = new ModalForm\(/',
             $this->body($source, 'openForm')
         );
