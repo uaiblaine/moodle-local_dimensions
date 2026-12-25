@@ -19,6 +19,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/DragLayer": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Editor": {
     "eject": "risky",
     "wrap": "risky"
@@ -39,6 +43,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/MoveToast": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Outline": {
     "eject": "risky",
     "wrap": "risky"
@@ -52,6 +60,10 @@
     "wrap": "risky"
   },
   "hubv2/PanelUsage": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/PositionField": {
     "eject": "risky",
     "wrap": "risky"
   },

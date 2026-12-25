@@ -119,17 +119,20 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * An outline row never overflows its pane, and its name is the last thing to give way.
+     * An outline row never overflows its pane, draws each part of its end whole or not at all, and cuts its name last.
      *
-     * The list scrolls vertically only; each row clips what is left after its indent; the meta shrinks
-     * a million times faster than the name, which truncates with an ellipsis. With the meta at
-     * `flex: none`, a rule's label pushed the name out of a 264 px outline.
+     * The list scrolls vertically only and each row clips. The name asks for its own width and the end for none, so the end
+     * gets what the name leaves; it wraps, and a part that does not fit is on a second line, which is clipped. Without the
+     * empty item in front the first part would never wrap, and a count of 24 would be drawn as a 2.
      *
-     * Change that must make it fail: set .local-dimensions-hubv2-ometa back to `flex: none`.
+     * A lens's and the checker's marks stand outside that end, since the person has just asked for them.
+     *
+     * Changes that must make it fail: let the parts of the end shrink; take its wrapping or the empty item away; draw the
+     * lens's marks inside the end.
      *
      * @return void
      */
-    public function test_an_outline_row_keeps_its_name_and_stays_in_its_pane(): void {
+    public function test_an_outline_row_draws_its_end_whole_or_not_at_all(): void {
         $css = $this->source('styles.css');
         $rule = function (string $selector) use ($css): string {
             $this->assertSame(
@@ -139,20 +142,72 @@ final class hub_workspace_contract_test extends \basic_testcase {
             );
             return $m[1];
         };
-        $this->assertStringContainsString('overflow-x: hidden;', $rule('.local-dimensions-hubv2-tree'));
-        $row = $rule('.local-dimensions-hubv2-orow');
-        $this->assertStringContainsString('overflow: hidden;', $row);
-        $this->assertStringContainsString('min-width: 0;', $row);
-        $name = $rule('.local-dimensions-hubv2-oname');
-        foreach (['flex: 1 1 auto;', 'min-width: 0;', 'text-overflow: ellipsis;', 'white-space: nowrap;'] as $declaration) {
-            $this->assertStringContainsString($declaration, $name);
+        $expected = [
+            '.local-dimensions-hubv2-tree' => ['overflow-x: hidden;'],
+            '.local-dimensions-hubv2-orow' => ['overflow: hidden;', 'min-width: 0;'],
+            '.local-dimensions-hubv2-oname' => [
+                'flex: 0 1 auto;', 'min-width: 0;', 'text-overflow: ellipsis;', 'white-space: nowrap;',
+            ],
+            '.local-dimensions-hubv2-oend' => [
+                'flex: 1 1 0;', 'flex-flow: row-reverse wrap;', 'min-width: 0;', 'height: 1.25rem;', 'overflow: hidden;',
+            ],
+            '.local-dimensions-hubv2-ometa' => ['flex: none;', 'height: 1.25rem;'],
+            '.local-dimensions-hubv2-findmark' => ['flex: none;'],
+            ".local-dimensions-hubv2-oend::before,\n.local-dimensions-hubv2-oextra::before" => [
+                'flex: none;', 'width: 0;', 'height: 1.25rem;', 'content: "";',
+            ],
+        ];
+        foreach ($expected as $selector => $declarations) {
+            foreach ($declarations as $declaration) {
+                $this->assertStringContainsString($declaration, $rule($selector), $selector);
+            }
         }
-        $meta = $rule('.local-dimensions-hubv2-ometa');
-        $this->assertStringContainsString('flex: 0 1000000 auto;', $meta);
-        $this->assertStringContainsString('min-width: 0;', $meta);
-        // The rule is a mark in the row: its label is never drawn there, only said in the description.
         $outline = $this->source('js/esm/src/hubv2/Outline.tsx');
+        $pattern = '/const RowEnd = .*?\n(            <span className="local-dimensions-hubv2-oend".*?\n            <\/span>)/s';
+        $this->assertSame(1, preg_match($pattern, $outline, $end));
+        $this->assertStringContainsString('? null : shown}', $end[1]);
+        $this->assertStringNotContainsString('LensMeta', $end[1]);
+        $this->assertStringContainsString('<LensMeta mark={mark} findings={findings} />', $outline);
+        // The rule is a mark in the row: its label is never drawn there, only said in the description.
         $this->assertDoesNotMatchRegularExpression('/ometa-rule[^\n]*\n?[^\n]*\{part\.label\}/', $outline);
+    }
+
+    /**
+     * The width from which the first competencies carry three buttons is a number of its own, which a new first width of the
+     * outline does not move: it is also what the panel's divider leaves the outline.
+     *
+     * Change that must make it fail: work WHOLE_TOOLBAR out from OUTLINE_WIDTH again.
+     *
+     * @return void
+     */
+    public function test_the_toolbars_width_does_not_follow_the_first_width(): void {
+        $source = $this->source('js/esm/src/hubv2/outlinewidth.ts');
+        $this->assertStringContainsString("\nexport const WHOLE_TOOLBAR = 240;\n", $source);
+        $this->assertStringContainsString('initial: 360,', $source);
+        $this->assertStringContainsString('Math.min(WHOLE_TOOLBAR, outline)', $this->source('js/esm/src/hubv2/panelwidth.ts'));
+    }
+
+    /**
+     * The outline's display options write the members of the preference that the classic list reads, one for each, and the
+     * rule is shown until it is turned off, as the server has it.
+     *
+     * Change that must make it fail: name another member in DISPLAY_MEMBERS, or read a rule never chosen as turned off.
+     *
+     * @return void
+     */
+    public function test_the_display_options_are_the_classic_lists(): void {
+        $rows = $this->source('js/esm/src/hubv2/outlinerows.ts');
+        $this->assertStringContainsString("{idnumber: 'id', taxonomy: 'tax', rule: 'rule'};", $rows);
+        $this->assertStringContainsString('rule: kept.rule !== false', $rows);
+        $this->assertStringContainsString(
+            '{structure: {[DISPLAY_MEMBERS[option]]: next[option]}}',
+            $this->source('js/esm/src/hubv2/Hub.tsx')
+        );
+        // The page's store holds the three, and has the rule on before anybody chooses; preferences_test holds the server's.
+        $store = $this->source('amd/src/central/preferences.js');
+        foreach (['id: false', 'tax: false', 'rule: true'] as $member) {
+            $this->assertMatchesRegularExpression("/structure: \{[^}]*\b{$member}/", $store);
+        }
     }
 
     /**

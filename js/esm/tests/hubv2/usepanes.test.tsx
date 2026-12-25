@@ -92,7 +92,7 @@ describe('the width this browser kept', () => {
 
     it('waits for the next visit on a page whose store is not there', async() => {
         await draw(false)();
-        expect([panes.outline.width, saved, window.localStorage.getItem(STORAGE_KEY)]).toEqual([264, [], '334']);
+        expect([panes.outline.width, saved, window.localStorage.getItem(STORAGE_KEY)]).toEqual([360, [], '334']);
     });
 
     it('is kept though the viewer hid the panel before the store came, which hides it still', async() => {
@@ -108,6 +108,6 @@ describe('the width this browser kept', () => {
         const come = draw(true, {outlinewidth: 300});
         act(() => panes.outline.resize(0, true));
         await come();
-        expect([panes.outline.width, saved]).toEqual([264, [{outlinewidth: 0}]]);
+        expect([panes.outline.width, saved]).toEqual([360, [{outlinewidth: 0}]]);
     });
 });

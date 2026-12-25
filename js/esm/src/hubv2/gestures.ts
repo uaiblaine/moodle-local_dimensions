@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The pointer's gestures on an item: which presses are the item's, and which two make a double click.
+ * The pointer's gestures on an item: which presses are the item's, which two make a double click, and how far one goes before
+ * it is no click any more.
  *
  * The first click of a double click selects the item, and the toolbar it pins can come up under the pointer: the
  * second click then lands on a button the person never aimed at. It is read here as the second press on the item.
@@ -29,9 +30,11 @@
 /** A press on an item: where, when (an event's timeStamp), and whether a move was being picked. */
 export type Press = {id: number, x: number, y: number, at: number, moving: boolean};
 
-/** How long, in milliseconds, and how far, in pixels, two presses of one double click may be apart. */
+/** How long two presses of one double click may be apart, in milliseconds. */
 const DOUBLE_TIME = 500;
-const DOUBLE_REACH = 5;
+
+/** How far a hand that means to stay still may go, in pixels: between the two presses of a double click, and in one press. */
+const REACH = 5;
 
 /** What has a press of its own inside an item: its controls, the row's chevron, the inline editor, the toolbar. */
 const OWN_PRESS = 'button, a, input, label, select, textarea, [role="toolbar"], .local-dimensions-hubv2-otoggle-on, '
@@ -41,6 +44,16 @@ const OWN_PRESS = 'button, a, input, label, select, textarea, [role="toolbar"], 
 const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"])';
 
 /**
+ * Whether the pointer is still where it was, as far as a hand can tell.
+ *
+ * @param {object} from Where it was.
+ * @param {object} to Where it is.
+ * @returns {boolean} Whether it is.
+ */
+export const withinReach = (from: {x: number, y: number}, to: {x: number, y: number}): boolean =>
+    Math.abs(to.x - from.x) <= REACH && Math.abs(to.y - from.y) <= REACH;
+
+/**
  * Whether a press is the second of a double click on the same item.
  *
  * @param {object|null} first The press before it.
@@ -48,8 +61,7 @@ const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"])';
  * @returns {boolean} Whether it is.
  */
 export const isSecondPress = (first: Press | null, next: Press): boolean => first !== null && first.id === next.id
-    && next.at - first.at <= DOUBLE_TIME && Math.abs(next.x - first.x) <= DOUBLE_REACH
-    && Math.abs(next.y - first.y) <= DOUBLE_REACH;
+    && next.at - first.at <= DOUBLE_TIME && withinReach(first, next);
 
 /**
  * The press to remember: a double click whose first press picked the new parent of a move stays the move's, though

@@ -139,6 +139,14 @@ final class colour_tokens_test extends \basic_testcase {
         'radius-xl' => '16px',
     ];
 
+    /**
+     * @var array Colours of the family outside the 34-token contract, suffix => the fallback each carries: one of
+     *            the token block's at an alpha, which follows the page's mode without a rule of its own there.
+     */
+    private const MIXES = [
+        'hover' => 'color-mix(in srgb, var(--local-dimensions-brand-edge) 30%, transparent)',
+    ];
+
     /** @var string The course card's root (moodle-dev/docs/course-card/CONTRACT.md): the one rule that declares its tokens. */
     private const CARD_ROOT = '.local-dimensions-course-card-lg';
 
@@ -1310,7 +1318,7 @@ final class colour_tokens_test extends \basic_testcase {
                     $suffix = substr($property, strlen(self::PREFIX));
                     $incontract = in_array($suffix, $contract, true) || in_array($suffix, $card, true)
                         || array_key_exists($suffix, self::MOTION) || array_key_exists($suffix, self::RADIUS)
-                        || array_key_exists($suffix, self::STATE_ALIASES);
+                        || array_key_exists($suffix, self::STATE_ALIASES) || array_key_exists($suffix, self::MIXES);
                     if (!$incontract && preg_match('/(?<![a-z0-9-])' . preg_quote(self::FAMILY, '/') . '/', $value)) {
                         $offenders[] = $rule['line'] . ': ' . $property . ' is outside the contract but reads ' . $value;
                     }
@@ -1324,6 +1332,7 @@ final class colour_tokens_test extends \basic_testcase {
                 $card,
                 array_keys(self::MOTION),
                 array_keys(self::RADIUS),
+                array_keys(self::MIXES),
                 array_keys(self::STATE_ALIASES)
             );
             foreach (array_unique($names[1]) as $name) {
@@ -1343,7 +1352,7 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
-     * The local-only tokens (3 motion, 5 radius, 18 state) read their family token first.
+     * The local-only tokens (3 motion, 5 radius, 1 mix, 18 state) read their family token first.
      *
      * They live outside the shared block: motion and the radius scale in the :root rule, the state
      * aliases in a second bare body rule. A motion or state fallback is exactly what the token carried
@@ -1363,13 +1372,13 @@ final class colour_tokens_test extends \basic_testcase {
             }
         }
         $expected = [];
-        foreach (self::MOTION + self::RADIUS as $suffix => $fallback) {
+        foreach (self::MOTION + self::RADIUS + self::MIXES as $suffix => $fallback) {
             $expected[$suffix] = 'var(' . self::FAMILY . $suffix . ', ' . $fallback . ')';
         }
         foreach (self::STATE_ALIASES as $suffix => $target) {
             $expected[$suffix] = 'var(' . self::FAMILY . $suffix . ', var(' . self::PREFIX . $target . '))';
         }
-        $this->assertCount(26, $expected);
+        $this->assertCount(27, $expected);
         $offenders = [];
         foreach ($expected as $suffix => $value) {
             if (($found[$suffix] ?? null) !== $value) {

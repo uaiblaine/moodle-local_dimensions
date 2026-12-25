@@ -335,6 +335,32 @@ export type MarkContext = {
     nameOf: (id: number) => string,
 };
 
+/**
+ * Whether a mark is the rules lens's on a competency that has a rule. Its words leave out the rule's label, which the row
+ * then says though the display options leave the rule out.
+ *
+ * @param {object|null} mark The mark.
+ * @returns {boolean} Whether it is.
+ */
+export const marksRule = (mark: ItemMark | null): boolean =>
+    mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire);
+
+/**
+ * What an outline row draws of a lens's mark: the part that always stays (an icon and its number, or the shortest words of a
+ * mark without an icon), and the words that go when the name needs their room.
+ *
+ * @param {object|null} meta The row's share of the mark.
+ * @returns {object} The two.
+ */
+export const rowMark = (meta: ItemMark['meta']): {kept: string, words: string} => {
+    const text = meta?.text ?? '';
+    if ((/^\d*$/).test(text)) {
+        return {kept: text, words: ''};
+    }
+    const [first, ...rest] = text.split(' · ');
+    return meta?.icon ? {kept: '', words: text} : {kept: first, words: rest.join(' · ')};
+};
+
 /** A quiet mark: the card drawn quieter, no line, no words. */
 const QUIET: ItemMark = {className: MARK_CLASSES.quiet, line: '', said: '', meta: null, icon: '', elsewhere: 0};
 

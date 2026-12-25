@@ -22,7 +22,7 @@
  */
 
 import {navOrder} from '../../src/hubv2/keynav';
-import {editorSlot, outlineRows, rowMeta, scrollToShow} from '../../src/hubv2/outlinerows';
+import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows, rowIndent, rowMeta, scrollToShow} from '../../src/hubv2/outlinerows';
 import type {OutlineRow} from '../../src/hubv2/outlinerows';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -104,28 +104,47 @@ describe('the outline\'s rows', () => {
     });
 });
 
-describe('what a row shows after its name', () => {
+describe('what a row shows at its end', () => {
     const rows = outlineRows(sample(), 'Framework');
     const row = (key: string) => rows.find((candidate) => candidate.key === key) as OutlineRow;
 
     it('is the framework\'s competency count on the root', () => {
-        expect(rowMeta(row('f'), 120, null)).toEqual([{kind: 'count', value: 120}]);
+        expect(rowMeta(row('f'), 120, null, true)).toEqual([{kind: 'count', value: 120}]);
     });
 
     it('is a loaded parent\'s child count, then its rule\'s mark, then its related competencies when any', () => {
-        expect(rowMeta(row('c12'), 120, 2)).toEqual([
+        expect(rowMeta(row('c12'), 120, 2, true)).toEqual([
             {kind: 'count', value: 1},
             {kind: 'rule', label: 'All'},
             {kind: 'related', value: 2},
         ]);
-        expect(rowMeta(row('c1'), 120, null)).toEqual([{kind: 'count', value: 30}]);
+        expect(rowMeta(row('c1'), 120, null, true)).toEqual([{kind: 'count', value: 30}]);
     });
 
     it('is nothing for a leaf without relations, a parent not loaded yet, or a "load more" row', () => {
-        expect(rowMeta(row('c11'), 120, null)).toEqual([]);
-        expect(rowMeta(row('c11'), 120, 0)).toEqual([]);
-        expect(rowMeta(row('c2'), 120, null)).toEqual([]);
-        expect(rowMeta(row('m1'), 120, 5)).toEqual([]);
+        expect(rowMeta(row('c11'), 120, null, true)).toEqual([]);
+        expect(rowMeta(row('c11'), 120, 0, true)).toEqual([]);
+        expect(rowMeta(row('c2'), 120, null, true)).toEqual([]);
+        expect(rowMeta(row('m1'), 120, 5, true)).toEqual([]);
+    });
+
+    it('leaves the rule out alone when rules are not shown', () => {
+        expect(rowMeta(row('c12'), 120, 2, false)).toEqual([{kind: 'count', value: 1}, {kind: 'related', value: 2}]);
+    });
+});
+
+describe('the display options', () => {
+    it('are read from the members the classic list keeps, the rule shown until it is turned off', () => {
+        expect(displayFrom({})).toEqual({idnumber: false, taxonomy: false, rule: true});
+        expect(displayFrom({id: true, tax: true, rule: false})).toEqual({idnumber: true, taxonomy: true, rule: false});
+        expect(Object.values(DISPLAY_MEMBERS)).toEqual(['id', 'tax', 'rule']);
+    });
+});
+
+describe('a row\'s indent', () => {
+    it('is one for the framework and the first competencies, then a step a level', () => {
+        expect([1, 2, 3, 7].map((level) => rowIndent(level))).toEqual(['0.25rem', '0.25rem', '1.25rem', '5.25rem']);
+        expect([2, 3, 7].map((level) => rowIndent(level, true))).toEqual(['0.25rem', '0.875rem', '3.375rem']);
     });
 });
 

@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {isSecondPress, isTextField, ownsPress, pressAfter} from '../../src/hubv2/gestures';
+import {isSecondPress, isTextField, ownsPress, pressAfter, withinReach} from '../../src/hubv2/gestures';
 import type {Press} from '../../src/hubv2/gestures';
 
 const first: Press = {id: 5, x: 100, y: 40, at: 1000, moving: false};
@@ -33,6 +33,14 @@ describe('isSecondPress', () => {
         expect(isSecondPress(first, {...first, x: 140, at: 1200})).toBe(false);
         expect(isSecondPress(first, {...first, y: 60, at: 1200})).toBe(false);
         expect(isSecondPress(first, {...first, at: 1501})).toBe(false);
+    });
+});
+
+describe('withinReach', () => {
+    it('is five pixels either way, along each side', () => {
+        expect(withinReach({x: 100, y: 40}, {x: 105, y: 35})).toBe(true);
+        expect(withinReach({x: 100, y: 40}, {x: 106, y: 40})).toBe(false);
+        expect(withinReach({x: 100, y: 40}, {x: 100, y: 34})).toBe(false);
     });
 });
 

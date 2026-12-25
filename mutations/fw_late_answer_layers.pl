@@ -1,1 +1,1 @@
-s/ \|\| layersRef\.current\), \[\]\)/), [])/m;
+s/ \|\| layersRef\.current \|\| busy\(\)\), \[busy\]\)/ || busy()), [busy])/m;

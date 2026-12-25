@@ -47,6 +47,7 @@ export type ActionId =
     | 'rule' | 'links' | 'relate'
     | 'delete'
     | 'moveroot' | 'movecancel'
+    | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandall' | 'collapseall' | 'addtop' | 'summary'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding'
     | 'fwedit' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
@@ -118,6 +119,8 @@ export type ActionContext = {
     findings?: number | null,
     // How many competencies are picked for the bulk dock; none when not said.
     picked?: number,
+    // Whether the last move can be undone now (undo.ts).
+    undoable?: boolean,
 };
 
 /** Every action, in the menu's order. */
@@ -151,6 +154,8 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'fwdelete', scope: 'framework', group: 3, label: 'hubv2_fw_delete', icon: 'fa-trash', danger: true},
     {id: 'moveroot', scope: 'move', group: 1, label: 'hubv2_moveroot', icon: 'fa-turn-up', changes: true},
     {id: 'movecancel', scope: 'move', group: 1, label: 'hubv2_movecancel', icon: 'fa-xmark'},
+    {id: 'undomove', scope: 'workspace', group: 0, label: 'hubv2_cmd_undomove', icon: 'fa-rotate-left',
+        shortcut: {key: 'Z', mod: true}},
     {id: 'viewoutline', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewoutline', icon: 'fa-list'},
     {id: 'viewmap', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewmap', icon: 'fa-sitemap'},
     {id: 'viewboth', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewboth', icon: 'fa-table-columns'},
@@ -255,6 +260,8 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
         return lensState(lens, context);
     }
     switch (spec.id) {
+        case 'undomove':
+            return context.undoable ? 'enabled' : 'hidden';
         case 'expandall':
             if (context.empty) {
                 return 'hidden';
@@ -326,6 +333,18 @@ export const actionState = (id: ActionId, context: ActionContext): ActionState =
         return spec.id === 'moveroot' && context.moving.parentid === ROOT ? 'hidden' : 'enabled';
     }
     return workspaceState(spec, context);
+};
+
+/**
+ * Whether an action waits for a move that is still being written: one that opens something or writes would act on an order or
+ * a parent about to change. What only looks goes on, and a step up or down stands in the same line as the moves (lane.ts).
+ *
+ * @param {string} id The action.
+ * @returns {boolean} Whether it waits.
+ */
+export const waitsForMoves = (id: ActionId): boolean => {
+    const {scope} = specOf(id);
+    return id === 'addtop' || (!['workspace', 'move'].includes(scope) && id !== 'moveup' && id !== 'movedown');
 };
 
 /** An action as a place draws it. */
@@ -400,8 +419,8 @@ const findingCommand = (key: KeyPress): KeyCommand | null => {
 /**
  * The commands both panes share: the menu (Shift+F10, the context-menu key), the palette (Ctrl+K,
  * Cmd+K), reordering (Alt+Up, Alt+Down, as core's reorder lists do), editing (Alt+Enter, the double click's
- * key: Enter alone selects), Delete, which still confirms, and the
- * checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it).
+ * key: Enter alone selects), Delete, which still confirms, undoing the last move (Ctrl+Z, Cmd+Z, heard on the page: the
+ * focus may be on nothing) and the checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it).
  *
  * @param {object} key The key and its modifiers.
  * @returns {string|null} The command.
@@ -410,8 +429,10 @@ const sharedCommand = (key: KeyPress): KeyCommand | null => {
     if ((key.key === 'F10' && key.shiftKey && !key.altKey && !withMod(key)) || (key.key === 'ContextMenu' && bare(key))) {
         return 'menu';
     }
-    if (withMod(key) && !key.altKey && !key.shiftKey && key.key.toLowerCase() === 'k') {
-        return 'palette';
+    const letters: Record<string, KeyCommand> = {k: 'palette', z: 'undomove'};
+    const letter = letters[key.key.toLowerCase()];
+    if (letter && withMod(key) && !key.altKey && !key.shiftKey) {
+        return letter;
     }
     const finding = findingCommand(key);
     if (finding) {

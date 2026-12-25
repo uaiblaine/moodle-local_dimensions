@@ -20,8 +20,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {PANEL_WIDTH, STACK_BELOW, boxesAsRows, isStacked, listAsTable, panelBounds} from '../../src/hubv2/panelwidth';
-import {firstWidth, keyWidth, upperBound} from '../../src/hubv2/panewidth';
+import {PANEL_WIDTH, STACK_BELOW, boxesAsRows, isStacked, listAsTable, openingWidth, panelBounds} from '../../src/hubv2/panelwidth';
+import {OUTLINE_WIDTH, outlineBounds} from '../../src/hubv2/outlinewidth';
+import {clampWidth, keyWidth, upperBound} from '../../src/hubv2/panewidth';
 
 const END = {side: 'end', rtl: false} as const;
 
@@ -44,11 +45,31 @@ describe('the panel', () => {
         expect(upperBound(panelBounds(0, 'both', 264))).toBe(PANEL_WIDTH.maximum);
     });
 
-    it('opens at its first width, or at the one that leaves the outline its toolbar', () => {
-        expect(firstWidth(panelBounds(1400, 'both', 264))).toBe(360);
+    it('opens at its first width, and goes down to 330 px before the outline goes under its own', () => {
+        /**
+         * The panel's and the outline's widths in a workspace where nobody chose any.
+         *
+         * @param {number} workspace The workspace's width.
+         * @returns {Array} The panel's and the outline's.
+         */
+        const opening = (workspace: number): number[] => {
+            const panel = openingWidth(workspace, 'both', OUTLINE_WIDTH.initial);
+            return [panel, clampWidth(outlineBounds(workspace - 8 - panel), OUTLINE_WIDTH.initial)];
+        };
+        expect(opening(1400)).toEqual([360, 360]);
+        expect(opening(1056)).toEqual([360, 360]);
+        expect(opening(1040)).toEqual([344, 360]);
+        expect(opening(1026)).toEqual([330, 360]);
         // A 1366 px page with the theme's drawer open.
-        expect(firstWidth(panelBounds(928, 'both', 264))).toBe(352);
-        expect(firstWidth(panelBounds(928, 'map', 264))).toBe(360);
+        expect(opening(928)).toEqual([330, 270]);
+        // Where 330 px would leave the outline less than its toolbar needs, the panel gives way again.
+        expect(opening(880)[0]).toBe(304);
+        expect(openingWidth(928, 'map', 360)).toBe(360);
+        expect(openingWidth(0, 'both', 360)).toBe(360);
+    });
+
+    it('stays as it opened when the outline is given a width, so its divider moves nothing else', () => {
+        expect([200, 240, 264, 300, 560].map((outline) => openingWidth(928, 'both', outline))).toEqual([330, 330, 330, 330, 330]);
     });
 
     it('stops with the arrow where the outline would shrink, and goes on with End', () => {

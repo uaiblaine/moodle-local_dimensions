@@ -19,7 +19,8 @@
  *
  * What decides is the workspace's own width and never the window's, since the theme's drawers take their part of it. In the
  * Both layout the panel has a softer bound (panewidth.ts): the width at which the outline would be drawn too narrow for its
- * rows' toolbar, or narrower than the viewer made it.
+ * rows' toolbar, or narrower than the viewer made it. Until the viewer gives the panel a width, it opens narrower than its
+ * first one where that leaves the outline its own.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -29,6 +30,7 @@
  */
 
 import {MAP_RESERVE, OUTLINE_WIDTH, WHOLE_TOOLBAR} from './outlinewidth';
+import {firstWidth} from './panewidth';
 import type {PaneBounds, PaneSize} from './panewidth';
 import type {Layout} from './selection';
 
@@ -72,6 +74,25 @@ export const panelBounds = (workspace: number, layout: Layout, outline: number):
     return workspace > 0
         ? {...PANEL_WIDTH, room, soft: beside - DIVIDER - Math.min(WHOLE_TOOLBAR, outline)}
         : {...PANEL_WIDTH, room};
+};
+
+/**
+ * The width the panel has until the viewer gives it one: in the Both layout it goes down to what its three numbers need before
+ * the outline goes under its first width. What the outline was given does not count, or the panel would move as soon as the
+ * outline's divider is dragged.
+ *
+ * @param {number} workspace The workspace's width, 0 while it is not known.
+ * @param {string} layout The layout.
+ * @param {number} outline The width chosen for the outline.
+ * @returns {number} The width.
+ */
+export const openingWidth = (workspace: number, layout: Layout, outline: number): number => {
+    const bounds = panelBounds(workspace, layout, outline);
+    if (layout !== 'both' || workspace === 0) {
+        return firstWidth(bounds);
+    }
+    const left = workspace - 2 * DIVIDER - MAP_RESERVE - OUTLINE_WIDTH.initial;
+    return firstWidth({...bounds, initial: Math.min(PANEL_WIDTH.initial, Math.max(BOXES_FIT, left))});
 };
 
 /**

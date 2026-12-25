@@ -89,7 +89,12 @@ const moveOutcome = /* @__PURE__ */ __name((labels, result) => {
     parts.push(fillCount(labels, "hubv2_bulk_move_skipped", result.skipped));
   }
   if (result.refused) {
-    parts.push(fillObject(labels.hubv2_bulk_move_refused, { name: result.refused.name, reason: result.refused.reason }));
+    const { name, reason } = result.refused;
+    if (reason) {
+      parts.push(fillObject(labels.hubv2_bulk_move_refused, { name, reason }));
+    } else {
+      parts.push(fill(reason === null ? labels.hubv2_move_unknown : labels.hubv2_move_not, name));
+    }
     if (result.left > 0) {
       parts.push(fillCount(labels, "hubv2_bulk_move_left", result.left));
     }

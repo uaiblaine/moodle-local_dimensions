@@ -1,0 +1,25 @@
+import{useEffect as X,useState as p}from"react";import{notifyError as k}from"./amd";import{shortcutCaps as Y,specOf as Z}from"./commands";import{createLane as x}from"./lane";import{outcomeWords as ee}from"./move";import{isRefusal as oe,offerEvent as ne,readAgain as te,runMove as se,undoAsk as le}from"./moves";import{track as re}from"./pending";import{readForMove as ie,sendMoves as ae}from"./repository";import{fill as ue,fillObject as de}from"./strings";import{offerAfter as _,takesUndoKey as ce}from"./undo";/**
+ * The workspace's one door to a move: it binds moves.ts to the server, the lane, the tree, the words, the offer to undo and
+ * the focus.
+ *
+ * One thing at a time. A move being written and an open layer never exist together: a move starts only while nothing is
+ * open, and what opens something or writes waits here for the lane to be empty (afterwards()) and reads what it needs only
+ * then. The question about a rule is no wait: the move ends, "Move to" opens filled in, and its answer is another move, read
+ * again from the start.
+ *
+ * The tree is drawn once, when the server has answered, from what was read after the writes. Until then the row stays where
+ * it was and says that it is moving, in words after a second.
+ *
+ * While writes are out the browser asks before the page is left, since core keeps the calls already done. A page brought
+ * back from memory lets go of the lane, as core never settles what it left behind, and reads the move that was out again.
+ *
+ * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
+ * for the words (failure()) and hands them on.
+ *
+ * What changes an order or a parent and is not a single move (a step, a new competency, the dock's run) goes through run(),
+ * in the same lane. The state of a move lives in this page alone; nothing of it is stored.
+ *
+ * @module     local_dimensions/hubv2/usemoves
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const me=1e3,j=u=>{u.preventDefault(),u.returnValue=!0},Te=(u,R,W,C)=>{const[D,H]=p(null),[U,q]=p(null),[$,z]=p(null),[B,M]=p(!1),[v]=p(()=>{const t=x(()=>M(!1));let r=null,l=null,d=null,w=null,c=null,m=null,T=0,y=0,h="";const s=()=>C.current,b=e=>{c=e,H(e)},f=e=>{m=e,q(e)},P=e=>{e&&s().clear(),l=e,z(e)},E=(e,o)=>{window.clearTimeout(y),b({id:e,place:o,words:""})},O=()=>{window.clearTimeout(y),window.removeEventListener("beforeunload",j),d=null,b(null)},L=e=>e.catch(o=>{throw oe(o)?o:new Error(u.hubv2_move_noanswer)}),F=e=>({live:e,read:o=>L(ie(R,o)),send:(o,n)=>L(ae(o,n)),wait:o=>new Promise(n=>{window.setTimeout(n,o)}),onsend:o=>{d=o,window.addEventListener("beforeunload",j)},onprogress:({done:o,calls:n,requests:a})=>{if(a<2||!c)return;const i=de(u.hubv2_bulk_move_progress,{position:String(o+1),total:String(n)});c.words===""?h=i:b({...c,words:i})}}),A=(e,o)=>(M(!0),re("move",t.run(async n=>{const a=F(n);try{return await e({live:n,mark:E,free:()=>l===null&&!s().taken(),fly:i=>se(i,a)})}finally{n()&&O()}},o))),Q=(e,o,n)=>{T++,f({...e,serial:T,undo:o,flight:n});const a=Y(Z("undomove").shortcut,W).map(i=>i==="\u2318"?"Command":i).join("+");s().say(o?`${e.said} ${ue(u.hubv2_undo_key,a)}`:e.said)},G=async(e,o)=>{const a=ee(u,e,o,d!==null,i=>s().nameOf(i));if(r=_(r,ne(e,o)),o.kind==="ask"){P({ask:e,rules:o.rules});return}if("placed"in o&&o.placed){const i=o.placed.node.parentid!==e.from;await s().land(o.placed,i),i&&s().changed()}else o.kind==="gone"&&o.remove.length>0&&s().drop(o.remove);a&&Q(a,r!==null&&(o.kind==="moved"||o.kind==="partly"),o.kind==="unknown"?o.flight:null)},g=(e,o)=>(f(null),s().say(""),A(async n=>{E(e.id,e.place),h=u.hubv2_moving,y=window.setTimeout(()=>{c&&n.live()&&(b({...c,words:h}),s().say(h))},me);const a=await o(n);window.clearTimeout(y),n.live()&&await G(e,a)},e.id).then(()=>{},k)),K=e=>g(e.ask,o=>{const n=F(o.live);return d=e,te(e,n)}),J=()=>{r=_(r,{kind:"wrote"}),m?.undo?f(null):m?.flight&&f({...m,flight:null})},S=()=>r!==null&&!t.busy();return{again:K,inLane:A,undoable:S,wrote:J,busy:t.busy,holds:t.holds,whenQuiet:t.whenEmpty,move:e=>g(e,({fly:o})=>o(e)),undo:()=>{if(r===null||t.busy()||s().taken())return;const e=le(s().tree(),r);s().focus(e.id),g(e,({fly:o})=>o(e))},afterwards:e=>{if(!t.busy()){e();return}w=e,t.whenEmpty().then(()=>(w===e&&l===null&&(w=null,e()),null)).catch(k)},tell:(e,o=null)=>Q(e,!1,o),failure:()=>m?.failed?m.said:null,closeToast:()=>f(null),closeQuestion:()=>P(null),takesKey:()=>S()&&ce(r,s().focusPlace(),s().layerOpen()),resume:()=>{const e=d;w=null,t.empty(),O(),e&&K(e)}}});X(()=>{const t=l=>{l.key.toLowerCase()==="z"&&(l.ctrlKey||l.metaKey)&&!l.altKey&&!l.shiftKey&&!l.defaultPrevented&&v.takesKey()&&(l.preventDefault(),v.undo())},r=l=>{l.persisted&&v.resume()};return document.addEventListener("keydown",t),window.addEventListener("pageshow",r),()=>{document.removeEventListener("keydown",t),window.removeEventListener("pageshow",r)}},[v]);const{inLane:I,again:N,...V}=v;return{...V,out:D,toast:U,question:$,working:B,again:t=>{N(t).catch(k)},run:I}};export{me as SILENCE,Te as useMoves};

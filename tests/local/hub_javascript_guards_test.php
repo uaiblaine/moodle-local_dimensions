@@ -836,10 +836,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
      *
      * Both ask the server for the parents' rules first. In the classic list an addition is over once its form is on the
      * page. In the workspace the question is let go as the form's window is asked for, and from there on the window
-     * itself refuses the next press: its ref is written at once, before React has drawn anything. A move is let go once
-     * it is answered: the next one, while the first is being saved, is another move and is not dropped.
+     * itself refuses the next press: its ref is written at once, before React has drawn anything. A move of the workspace
+     * needs no wrapper: it asks nothing before it stands in the lane (test_every_move_goes_through_the_lane()).
      *
-     * Changes that must make it fail: an addition or a move that does not go through the wrapper; the classic form not
+     * Changes that must make it fail: an addition or a classic move that does not go through the wrapper; the classic form not
      * waited for; the workspace's flag not tested, or kept after a failure; the window's ref not tested before anything
      * is asked, not written with the window, or written after it; the window opened from anywhere but showForm().
      *
@@ -894,14 +894,368 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertSame(1, substr_count($hub, 'setForm('));
         $create = $this->between($hub, 'const startCreate = (', "\n    };");
         $this->assert_in_order($create, ['askOnce(async() => {', 'await mayAddUnder(', '}).catch(notifyError);']);
-        $this->assert_in_order($this->between($hub, 'const moveUnder = (', "\n    };"), [
-            'if (confirm && !await askOnce(() => askMove(source, target))) {',
-            'return;',
-            'endMove(false);',
-            'setParent(',
+    }
+
+    /**
+     * One of the workspace's sources, without its comments.
+     *
+     * @param string $name The module's file, under js/esm/src/hubv2.
+     * @return string
+     */
+    private function workspace_source(string $name): string {
+        return $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/' . $name));
+    }
+
+    /**
+     * Whatever changes an order or a parent in the workspace is sent by one function, and only from inside the lane: core's
+     * steps have no lock around them, and each counts from the order the one before left.
+     *
+     * The files are listed from the tree, so a new one is held to it too. What the lane does is Jest's (lane.test.ts,
+     * usemoves.test.tsx), and what a move decides moves.test.ts's.
+     *
+     * Changes that must make it fail: name one of core's three services anywhere else; send a step, a new competency's place
+     * or one of the dock's moves outside moves.run(); carry a move out without the lane.
+     *
+     * @return void
+     */
+    public function test_every_move_goes_through_the_lane(): void {
+        $services = '/core_competency_(?:set_parent|move_up|move_down|move_\$)/';
+        $naming = [];
+        $sending = [];
+        $running = [];
+        foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
+            $source = $this->workspace_source(basename($file));
+            if (preg_match($services, $source)) {
+                $naming[] = basename($file);
+            }
+            if (str_contains($source, 'sendMoves(')) {
+                $sending[] = basename($file);
+            }
+            if (str_contains($source, 'runMove(')) {
+                $running[] = basename($file);
+            }
+        }
+        $this->assertSame(['repository.ts'], $naming);
+        $this->assertSame(['Hub.tsx', 'usemoves.ts'], $sending);
+        $this->assertSame(['usemoves.ts'], $running);
+
+        $moves = $this->workspace_source('usemoves.ts');
+        $this->assertSame(1, substr_count($moves, 'lane.run('));
+        $this->assertStringContainsString("return track('move', lane.run(async(live) => {", $moves);
+        $this->assert_in_order($this->between($moves, 'const inLane = ', "\n        };"), [
+            'lane.run(async(live) => {',
+            'const deps = depsOf(live);',
+            'fly: (next) => runMove(next, deps),',
+            '}, id));',
         ]);
-        $this->assertStringContainsString('freshParent(target)', $this->between($hub, 'const askMove = async(', "\n    };"));
-        $this->assertSame(2, substr_count($hub, 'freshParent(source.parentid)') + substr_count($hub, 'freshParent(target)'));
+        $carry = $this->between($moves, 'const carry = (', "\n        };");
+        $this->assertStringContainsString('return inLane(async(tools) => {', $carry);
+
+        $hub = $this->workspace_source('Hub.tsx');
+        $jobs = [
+            'const stepMove = (' => 'await sendMoves(id, ',
+            'const bulkMove = (' => 'await fly(moveAsk(',
+            'const saveCreate = async(' => 'await fly(placeCreated(',
+        ];
+        foreach ($jobs as $start => $call) {
+            $job = $this->between($hub, $start, "\n    };");
+            $pattern = '/moves\.run\(async\(\{[a-z, ]+\}\) => \{.*' . preg_quote($call, '/') . '/s';
+            $this->assertMatchesRegularExpression($pattern, $job, $start);
+        }
+        $this->assertSame(1, substr_count($hub, 'sendMoves(id'));
+    }
+
+    /**
+     * A move is decided from what was read just before it: the new parent's own path, since core accepts a parent inside the
+     * competency and breaks the branch up, and both parents, whose rules core erases. It is read again after its writes,
+     * whether they went well or not.
+     *
+     * Changes that must make it fail: refuse an inside parent from the tree, or not at all; leave the parents out of the first
+     * reading; go on over a rule nobody agreed to; read nothing after a write that failed.
+     *
+     * @return void
+     */
+    public function test_a_move_is_decided_from_a_fresh_reading(): void {
+        $moves = $this->workspace_source('moves.ts');
+        $this->assertStringContainsString(
+            "if (place.parent === id || fresh.parents[place.parent]?.pathids?.includes(id)) {\n        return {kind: 'inside'};",
+            $moves
+        );
+        $this->assertStringNotContainsString('isWithin', $moves);
+        $this->assertStringContainsString('await deps.read({nodes: [id, ...parents], pages: asks});', $moves);
+        $this->assertStringContainsString(
+            "if (rules.some((rule) => !agreed.includes(rule.id))) {\n        return {kind: 'ask', rules};",
+            $moves
+        );
+        $this->assert_in_order($this->between($moves, 'export const runMove = async(', "\n};"), [
+            'await readBefore(ask, wanted);',
+            'decide(ask, fresh);',
+            'return await fly(flight, decision.calls, deps);',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/let failure = await sendAll\([^\n]+\);\s*let sight = failure && !isRefusal\(failure\.error\) '
+                . '\? await lookUntilStill\(flight, wanted\) : await tryLook\(flight, wanted\);/',
+            $moves
+        );
+    }
+
+    /**
+     * A move being written holds what would leave nobody to tell how it ended: the page, the tab drawn again, and whatever
+     * opens or writes something else. A page brought back from memory lets go of it all.
+     *
+     * Changes that must make it fail: do not ask before the page is left, or go on asking; draw the tab again over a move; let
+     * the framework select or the classic view's button draw it at once; run an action that waits; keep the lane of a page the
+     * browser kept in memory; offer the menu or the toolbar of the competency that is on its way.
+     *
+     * @return void
+     */
+    public function test_a_move_being_written_is_waited_for(): void {
+        $moves = $this->workspace_source('usemoves.ts');
+        $this->assert_in_order($this->between($moves, 'onsend: (next) => {', '},'), [
+            'flight = next;',
+            "window.addEventListener('beforeunload', askToStay);",
+        ]);
+        $this->assertStringContainsString(
+            "window.removeEventListener('beforeunload', askToStay);",
+            $this->between($moves, 'const rest = (', "\n        };")
+        );
+        $this->assertMatchesRegularExpression('/finally \{\s*if \(live\(\)\) \{\s*rest\(\);/', $moves);
+        $this->assertMatchesRegularExpression('/if \(event\.persisted\) \{\s*moves\.resume\(\);\s*\}/', $moves);
+        $this->assert_in_order($this->between($moves, 'resume: () => {', "\n            },"), [
+            'const lost = flight;',
+            'lane.empty();',
+            'again(lost);',
+        ]);
+
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertMatchesRegularExpression(
+            '/if \(waitsForMoves\(id\) && moves\.busy\(\)\) \{\s*'
+                . 'moves\.afterwards\(\(\) => runAction\(id, targetid\)\);\s*return;/',
+            $this->between($hub, 'const runAction = (', "\n    };")
+        );
+        $this->assertStringContainsString('!moves.holds(id) ? menuActionsFor(context) : [];', $hub);
+        $this->assertStringContainsString('|| moves.holds(id)) {', $this->between($hub, 'const toolsFor = (', "\n    };"));
+        $this->assertStringContainsString('moves.afterwards(() => startCreate(ROOT, null));', $hub);
+        $rename = $this->between($hub, 'const saveRename = async(', "\n    };");
+        $this->assertStringContainsString('await moves.whenQuiet();', $rename);
+
+        // The tab's own switches ask first, as an answer that comes late does.
+        $structure = $this->source('structure');
+        $this->assertStringContainsString(
+            'whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(notifyError));',
+            $structure
+        );
+        $this->assertMatchesRegularExpression(
+            '/if \(!inworkspace\) \{\s*whenNothingIsOpen\(\(\) => showOtherView\(next\)\);\s*return;/',
+            $structure
+        );
+        $this->assertSame(1, substr_count($structure, 'showOtherView(next)'));
+    }
+
+    /**
+     * A row dragged is a move like any other: only a manager's row drags, not with several picked, not while something is open
+     * or on its way there, not while a move is out; its drop goes through the one door of every move, unless something opened
+     * meanwhile; and a press let go at once is a click, however far it went.
+     *
+     * What the pointer does is Jest's (usetreedrag.test.tsx).
+     *
+     * Changes that must make it fail: let a reader's row drag, or one with others picked, or one while a move is out; drop over
+     * what opened during the drag; take a hurried click for a drop; scroll the list under a press that began at its edge.
+     *
+     * @return void
+     */
+    public function test_a_drop_is_a_move_like_any_other(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $host = $this->between($hub, 'dragHost.current = {', "\n    };");
+        $this->assertMatchesRegularExpression(
+            '/bar: \(\) => \{\s*if \(!framework\.canmanage \|\| covered\(\)\) \{\s*'
+                . "return 'silent';\s*\}\s*if \(pickedRef\.current\.ids\.length > 0\) \{\s*return 'picks';\s*\}\s*"
+                . "return moves\.busy\(\) \? 'moves' : null;/",
+            $host
+        );
+        $this->assertMatchesRegularExpression(
+            '/drop: \(id, place\) => \{\s*if \(!covered\(\)\) \{\s*moveTo\(id, place\);\s*\}\s*\},/',
+            $host
+        );
+        $this->assertStringContainsString(
+            'moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);',
+            $this->between($hub, 'const moveTo = (', "\n    };")
+        );
+        $covered = $this->between($hub, 'const covered = ()', ';');
+        foreach (['taken()', 'layers.some(', 'palette', 'movingRef.current !== null', '.modal.show'] as $over) {
+            $this->assertStringContainsString($over, $covered);
+        }
+        // What is on its way there counts as open.
+        $this->assertStringContainsString(
+            'const taken = (): boolean => formRef.current !== null || asking.current !== null;',
+            $hub
+        );
+
+        $drag = $this->workspace_source('usetreedrag.ts');
+        $this->assertStringContainsString('export const QUICK = 200;', $drag);
+        $this->assertStringContainsString('const quick = event.timeStamp - press.at < QUICK;', $drag);
+        $this->assert_in_order($this->between($drag, 'const onUp = (', "\n        };"), [
+            "if (was === 'pressed' || (was === 'dragging' && (quick || last.kind === 'same'))) {",
+            'at().select(id);',
+            "} else if (was === 'dragging' && last.kind === 'place') {",
+            'at().drop(id, last.place);',
+        ]);
+        $this->assertSame(1, substr_count($drag, '.drop('));
+        // The last row in sight stands in the edge's zone: a press there scrolls nothing until it goes towards the edge.
+        $this->assertStringContainsString('!(away || meansEdge(press.y, pointer.y, top, bottom)) ? 0 : near;', $drag);
+    }
+
+    /**
+     * A question and whatever else has the person's attention are never open together, nor with a move: what was opened while
+     * a move was read closes as its question is asked, a step whose turn comes under one is let go of, and no Undo starts
+     * while a dialogue is on its way.
+     *
+     * What the moves do of it is Jest's (usemoves.test.tsx).
+     *
+     * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
+     * without asking; let an Undo start under a dialogue that was asked for.
+     *
+     * @return void
+     */
+    public function test_nothing_moves_under_a_question_or_a_dialogue(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $host = $this->between($hub, 'movesHost.current = {', "\n    };");
+        $this->assertMatchesRegularExpression('/^\s*taken,\s*$/m', $host);
+        $this->assertMatchesRegularExpression(
+            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*\},/',
+            $host
+        );
+        $this->assertStringContainsString('layerOpen: () => covered() || menu !== null || drag.active(),', $host);
+        $this->assertMatchesRegularExpression(
+            '/^async\(\{live, free\}\) => \{\s*if \(!free\(\)\) \{\s*return;\s*\}/',
+            $this->between($hub, 'const stepMove = (id: number, up: boolean): void => {' . "\n        moves.run(", "\n    };")
+        );
+        $moves = $this->workspace_source('usemoves.ts');
+        $this->assertMatchesRegularExpression('/if \(next\) \{\s*at\(\)\.clear\(\);\s*\}\s*asked = next;/', $moves);
+        $this->assertStringContainsString('free: () => asked === null && !at().taken(),', $moves);
+        $this->assertStringContainsString('if (offer === null || lane.busy() || at().taken()) {', $moves);
+    }
+
+    /**
+     * How a move ended is never lost, nor told as something else: what went wrong goes on to the page's messages, escaped as
+     * core draws them as markup, when the tab is drawn again; a move nobody knows the end of is said to be so, by the dock as
+     * well, with the way to read it again; and one read again offers no Undo, which could be of somebody else's move.
+     *
+     * Changes that must make it fail: draw the tab again without the words, or hand them on unescaped; tell of the dock's
+     * lost move as of one that was refused; offer to undo what a late reading found; tell of a creation nobody answered as
+     * refused.
+     *
+     * @return void
+     */
+    public function test_how_a_move_ended_is_not_lost(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assert_in_order($this->between($hub, 'const handOn = (', "\n        };"), [
+            'const words = failure();',
+            'if (words !== null) {',
+            "toast.add(escapeHtml(words), {type: 'danger', autohide: false})",
+        ]);
+        $dock = $this->between($hub, 'const bulkMove = (', "\n    };");
+        $this->assert_in_order($dock, [
+            "lost = outcome.kind === 'unknown' ? outcome.flight : null;",
+            'result.refused = {name, reason: lost ? null : reason};',
+            // Any later write ends "Read again".
+            "settled('bulkmove');",
+            'moves.tell({text: words, said: words, failed: true}, lost);',
+        ]);
+        $create = $this->between($hub, 'const saveCreate = async(', "\n    };");
+        $this->assert_in_order($create, [
+            'made.id = id;',
+            "settled('quicksibling');",
+            "moves.tell(words, outcome.kind === 'unknown' ? outcome.flight : null);",
+            'if (made.id === null) {',
+            'return await createdOrNot(parent, name);',
+            'return made.id === null && !isRefusal(error) ? createdOrNot(parent, name) : messageOf(error);',
+        ]);
+        $moves = $this->workspace_source('moves.ts');
+        $this->assertStringContainsString(
+            "return 'undo' in outcome ? {...outcome, undo: null} : outcome;",
+            $this->between($moves, 'export const readAgain = async(', "\n};")
+        );
+    }
+
+    /**
+     * No request of the workspace is waited for without end: core never settles some, and one inside the lane would hold every
+     * later move, edit and deletion.
+     *
+     * Change that must make it fail: ask core/ajax anywhere without the limit.
+     *
+     * @return void
+     */
+    public function test_no_request_is_waited_for_without_end(): void {
+        $calls = [];
+        foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
+            preg_match_all('/^.*\bajax\.call\(.*$/m', $this->workspace_source(basename($file)), $lines);
+            foreach ($lines[0] as $line) {
+                $calls[] = basename($file);
+                $this->assertStringContainsString('inTime(', $line);
+            }
+        }
+        $this->assertSame(['repository.ts', 'repository.ts'], $calls);
+    }
+
+    /**
+     * Whatever else the workspace writes ends the offer to undo the last move: a person who renames a competency and presses
+     * Ctrl+Z means the name.
+     *
+     * Change that must make it fail: leave the offer standing over any of them.
+     *
+     * @return void
+     */
+    public function test_another_write_ends_the_offer_to_undo(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $writes = [
+            'const stepMove = (' => 'sendMoves(', 'const storeRule = (' => 'updateRule(', 'const remove = (' => 'deleteCompetency(',
+            'const commitAppearance = async(' => 'setAppearance(', 'const bulkMove = (' => 'fly(',
+            'const bulkDelete = (' => 'deleteCompetency(', 'const saveCreate = async(' => 'createCompetency(',
+            'const saveRename = async(' => 'renameCompetency(',
+        ];
+        foreach ($writes as $start => $write) {
+            $this->assert_in_order($this->between($hub, $start, "\n    };"), ['wrote();', $write]);
+        }
+        $this->assertStringContainsString('wrote();', $this->between($hub, 'const settled = useCallback(', '}, ['));
+        $this->assertMatchesRegularExpression('/saved: \(answer\) => \{\s*wrote\(\);/', $hub);
+        // The control: nothing the workspace writes with is missing above.
+        foreach (['updateRule', 'deleteCompetency', 'setAppearance', 'createCompetency', 'renameCompetency'] as $write) {
+            $this->assertSame(count(array_keys($writes, "{$write}(")), substr_count($hub, "{$write}("), $write);
+        }
+    }
+
+    /**
+     * The classic list refuses a move inside itself from the parent's path just read, before its question and again after it:
+     * the page may be behind, and core would accept the move and break the branch up.
+     *
+     * Changes that must make it fail: do not read the path; ask or go on before it is looked at; do not look again after a
+     * question that may have stood for long.
+     *
+     * @return void
+     */
+    public function test_the_classic_list_refuses_a_move_inside_itself(): void {
+        $rules = $this->source('rule_reset');
+        $this->assertStringContainsString('pathids: (answer.pathids || []).map(Number),', $this->body($rules, 'readParent'));
+        $this->assertMatchesRegularExpression(
+            '/if \(parentid !== id && !pathids\.includes\(id\)\) \{\s*return false;\s*\}\s*onInside\(\);.*return true;/s',
+            $this->body($rules, 'refuseInside')
+        );
+        $this->assert_in_order($this->body($rules, 'confirmMove'), [
+            'readParent(newparentid)]);',
+            'if (await refuseInside(id, newparentid, pathids, onInside)) {',
+            'return false;',
+            'if (oldname === null && newname === null) {',
+            'if (!await askSave(title, body, label)) {',
+            'const {pathids: latest} = await readParent(newparentid);',
+            'return !await refuseInside(id, newparentid, latest, onInside);',
+        ]);
+        $this->assert_in_order($this->body($this->source('structure'), 'reparentNode'), [
+            'RuleReset.confirmMove(',
+            'id,',
+            '() => reloadPane(pane).catch(notifyError)',
+            'if (!goon) {',
+        ]);
     }
 
     /**
@@ -934,8 +1288,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $hub
         );
         $this->assertMatchesRegularExpression(
-            '/event\.preventDefault\(\);\s*redraw\.run\(\(event as CustomEvent<\{task: \(\) => void\}>\)\.detail\.task\);/',
-            $this->between($hub, 'const onRedraw = (', '};')
+            '/event\.preventDefault\(\);\s*const \{task\} = \(event as CustomEvent<\{task: \(\) => void\}>\)\.detail;\s*'
+                . 'redraw\.run\(\(\) => \{\s*handOn\(\);\s*task\(\);\s*\}\);/',
+            $this->between($hub, 'const onRedraw = (', "\n        };")
         );
         $this->assert_in_order($hub, [
             'document.addEventListener(REDRAW_EVENT, onRedraw);',
@@ -968,13 +1323,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/saved: \(\) => \{\s*toast\.add\(.*?\);\s*if \(rootRef\.current\) \{\s*again\(\);\s*\}\s*\},/',
             $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
         );
-        $this->assertStringContainsString(
-            'layersRef.current = [editor, moveDialog, bulk, usageWindow].some((layer) => layer !== null);',
+        $this->assertMatchesRegularExpression(
+            '/const layers = \[editor, moveDialog, question, bulk, usageWindow\];\s*'
+                . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
         );
-        $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current)', $hub);
+        $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current || busy())', $hub);
         $this->assertStringContainsString(
-            'useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk, usageWindow]);',
+            'useEffect(() => redraw.settle(), '
+                . '[redraw, form, editor, moveDialog, question, bulk, usageWindow, dragged, moves.working]);',
             $hub
         );
     }
@@ -1048,10 +1405,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
 
         $this->assert_in_order($this->body($source, 'readParent'), [
             'if (!(id > 0)) {',
-            'return {gone: false, ruled: null};',
+            'return {gone: false, ruled: null, pathids: []};',
             "methodname: 'local_dimensions_get_structure_node'",
             'const node = answer.found && answer.node ? answer.node : null;',
-            'return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};',
+            'gone: node === null,',
+            'ruled: node !== null && node.ruletype ? node.shortname : null,',
         ]);
         $this->assert_in_order($this->body($source, 'confirmAdd'), [
             'await readParent(parentid);',
@@ -1068,7 +1426,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'escapeHtml(newparentname)',
             "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
             "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
-            'return askSave(',
+            'askSave(',
         ]);
     }
 

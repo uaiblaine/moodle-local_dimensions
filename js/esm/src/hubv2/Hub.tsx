@@ -41,8 +41,11 @@
  * menu (Menu.tsx, the toolbar's "More", a right click or Shift+F10), the command palette (Palette.tsx, Ctrl+K
  * while the focus is in the workspace), a double click or a key on an item (Alt+Enter edits, as the double click
  * does; Alt+Up and Alt+Down reorder; F2, Ctrl+Enter and Ctrl+Shift+Enter open the outline's inline
- * editor, Editor.tsx) asked for it. A competency moves under a new parent by picking it in a pane or
- * through "Move to" (MoveDialog.tsx); both end in moveUnder.
+ * editor, Editor.tsx) asked for it. A competency moves by picking its new parent in a pane, by dragging its row in the
+ * outline (usetreedrag.ts, DragLayer.tsx) or through "Move to" (MoveDialog.tsx), which reaches every place the drag does and
+ * is its way by keyboard; every way ends in moves.move() (usemoves.ts), which reads
+ * everything again, writes in one line with whatever else changes an order, draws the tree once from what it read afterwards
+ * and offers to undo it (MoveToast.tsx, Ctrl+Z, the palette). What opens something or writes waits for a move that is out.
  *
  * The framework is the tree's root: selected (nothing else is), the panel shows it. Its own actions are the
  * Structures tab's, run by that tab's AMD functions (amd/src/central/frameworks.js, through amd.ts) from the
@@ -76,7 +79,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {
     LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, isMac, menuActionsFor, shortcutAction,
-    shortcutCaps, specOf,
+    shortcutCaps, specOf, waitsForMoves,
 } from './commands';
 import type {ActionContext, ActionId, ActionState, ActionView, KeyCommand, Shortcut} from './commands';
 import {AppearanceDialog, DeleteDialog} from './BulkDialogs';
@@ -92,9 +95,12 @@ import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
 import {CheckButton, Checker, LensSection, LensSwitch} from './LensPanel';
-import {focusReturn} from './focusreturn';
+import {focusPlace, focusReturn, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane} from './focusreturn';
 import {suggestIdnumber} from './idnumber';
+import DragLayer, {dropWords} from './DragLayer';
+import {cueOf} from './droptarget';
+import type {Cue} from './droptarget';
 import {isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
 import type {Press} from './gestures';
 import {itemTools, toolbarHome} from './itemtools';
@@ -119,10 +125,10 @@ import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
 import {branchTarget, entryKey, isTypeAheadKey, keyAction, navOrder, nodeName, panTarget, typeAhead} from './keynav';
 import type {Rect} from './keynav';
 import type {NameInfo} from './keynav';
-import Outline, {OUTLINE_ID} from './Outline';
-import type {OutlineActions, OutlineDisplay, OutlineEditor, OutlineHint} from './Outline';
-import {editorSlot, outlineRows} from './outlinerows';
-import type {OutlineRow} from './outlinerows';
+import Outline, {OUTLINE_ID, bandOf} from './Outline';
+import type {OutlineActions, OutlineEditor, OutlineHint} from './Outline';
+import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows} from './outlinerows';
+import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {useRoving} from './roving';
 import type {Roving} from './roving';
 import {NONE, extend, keepOnly, pickGesture, pickLevel, prune, toggle as togglePicked} from './multiselect';
@@ -130,14 +136,19 @@ import type {Picked} from './multiselect';
 import {LAYOUT_EVENT, REDRAW_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
-import {isNarrow} from './outlinewidth';
+import {UNMEASURED, WHOLE_TOOLBAR, rowTools} from './outlinewidth';
+import type {RowRoom, RowTools} from './outlinewidth';
 import type {CanvasEdge, CanvasNode} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {blockedBody, confirmBody} from './deletion';
 import {escapeHtml} from './html';
 import {motionDuration} from './motion';
-import {moveBody} from './move';
-import type {MoveParent} from './move';
+import {createdWords, ruleNotes} from './move';
+import {isRefusal, moveAsk} from './moves';
+import type {Flight, MoveAsk, MoveOutcome, ReadAsk} from './moves';
+import {PAGE_MAX, atTheEnd} from './movesteps';
+import type {Place} from './movesteps';
+import MoveToast from './MoveToast';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, RuleEdge} from './Nodes';
 import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
@@ -148,8 +159,7 @@ import {track} from './pending';
 import {whenFree} from './whenfree';
 import {
     allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteChecks, deleteCompetency, getNode, getNodes,
-    insights as readInsights, moveOne, moveUpTimes, relatedTo, renameCompetency, setAppearance, setParent,
-    updateRule,
+    insights as readInsights, readForMove, relatedTo, renameCompetency, sendMoves, setAppearance, updateRule,
 } from './repository';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
@@ -158,16 +168,35 @@ import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
     ROOT, ancestors, branchHas, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    removeNode, replaceNode, setExpanded,
+    missingBranches, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
-import type {Tree} from './tree';
+import type {Placed, Tree} from './tree';
 import type {DeleteCheck, HubProps, PathItem, StructureNode, UsageKind} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useMoves} from './usemoves';
+import type {MovesHost, Out, Question} from './usemoves';
 import {usePanes} from './usepanes';
 import {useSections} from './usesections';
+import {useTreeDrag} from './usetreedrag';
+import type {DragHost, Dragged} from './usetreedrag';
 import {useUsage} from './useusage';
+
+/**
+ * What the outline shows of a place: the drag's while there is one, and then what its drop showed, while the move is out.
+ *
+ * @param {Array} rows The outline's rows.
+ * @param {object|null} dragged The drag.
+ * @param {object|null} out The move that is out.
+ * @returns {object|null} The line and the row that receives, or null.
+ */
+const cueFor = (rows: OutlineRow[], dragged: Dragged | null, out: Out | null): Cue | null => {
+    if (dragged) {
+        return dragged.target.kind === 'place' ? dragged.target : null;
+    }
+    return out && out.place ? cueOf(rows, out.place) : null;
+};
 
 /** The competency's form, which the classic list opens too, in core's dialogue. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
@@ -211,6 +240,9 @@ const OVERLAYS = '.react-flow__minimap, .react-flow__controls';
 
 /** How long a pause ends a type-ahead query, in milliseconds (the APG examples' 500). */
 const TYPE_AHEAD_PAUSE = 500;
+
+/** The keys that are the workspace root's or the page's, whatever item has the focus. */
+const PAGE_KEYS: KeyCommand[] = ['palette', 'nextfinding', 'prevfinding', 'undomove'];
 
 /** How many first pages "Expand all" asks for at once. */
 const EXPAND_ALL_PARALLEL = 4;
@@ -260,6 +292,15 @@ const menuIn = (menu: MenuState | null, pane: Pane): number | null => (menu && m
 const itemKey = (id: number): string => (id === ROOT ? FRAMEWORK_ID : competencyKey(id));
 
 /**
+ * The competency "Move to" is open for.
+ *
+ * @param {object|null} question The question of a move asked for elsewhere, which has the person's attention first.
+ * @param {number|null} chosen The competency whose menu opened it.
+ * @returns {number|null} The competency, null when it is closed.
+ */
+const movedIdOf = (question: Question | null, chosen: number | null): number | null => (question ? question.ask.id : chosen);
+
+/**
  * The words of a refusal from the server, as core/ajax rejects with it.
  *
  * @param {*} error The rejection value.
@@ -297,6 +338,10 @@ const WIDTH_PROPERTY = '--local-dimensions-hubv2-outline-width';
 
 /** The one through which the panel's does, beside the panes. */
 const PANEL_WIDTH_PROPERTY = '--local-dimensions-hubv2-panel-width';
+
+/** The property with how far off the window's foot the message about a move sticks; how far the dock stands off it, in pixels. */
+const MESSAGE_PROPERTY = '--local-dimensions-hubv2-messagefoot';
+const DOCK_STANDS = 12;
 
 
 /** How long after the workspace mounts the insights are read, so the checker's count can show, in milliseconds. */
@@ -338,7 +383,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [announcement, setAnnouncement] = useState('');
     const [measured, setMeasured] = useState<Record<string, {width: number, height: number}>>({});
     const centreOn = useRef<string | null>(null);
+    // Whether the focus stays where it is, and the map too unless the card is out of its view.
     const centreQuietly = useRef(false);
+    const centreStill = useRef(false);
+    // The row a move ended at, and the room the message about it takes over the tree's foot.
+    const [landed, setLanded] = useState<{key: string, serial: number} | null>(null);
+    const [messageroom, setMessageroom] = useState(0);
+    const [dockroom, setDockroom] = useState(0);
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
@@ -353,7 +404,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [notice, setNotice] = useState('');
     // The kind the usage window is open on.
     const [usageWindow, setUsageWindow] = useState<UsageKind | null>(null);
-    const [narrowRows, setNarrowRows] = useState(false);
+    const [rowroom, setRowroom] = useState<RowRoom>(UNMEASURED);
     const panesBox = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
@@ -375,7 +426,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const editorRef = useRef<EditorState | null>(null);
     editorRef.current = editor;
     const editorSerial = useRef(0);
-    const [display, setDisplay] = useState<OutlineDisplay>({idnumber: false, taxonomy: false});
+    const [display, setDisplay] = useState<OutlineDisplay>(() => displayFrom({}));
     const rootRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLHeadingElement>(null);
     const lensHeading = useRef<HTMLHeadingElement>(null);
@@ -448,10 +499,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     usageRef.current = usage.state;
     // The competency whose related competencies' dialogue is open: its closing is the relation's change.
     const relating = useRef<number | null>(null);
-    // The items a change being confirmed touches (impact.ts), and the competency "Move to" moves.
+    // The items a change being confirmed touches (impact.ts).
     const [impact, setImpactState] = useState<Set<number>>(NO_IMPACT);
-    const moveDialogRef = useRef<number | null>(null);
-    moveDialogRef.current = moveDialog;
     // The competencies picked for the bulk dock, for a manager only (the selection variant, Design System D129), and
     // the dock's dialogue.
     const multiselect = framework.canmanage;
@@ -459,12 +508,43 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const pickedRef = useRef<Picked>(picked);
     pickedRef.current = picked;
     const [bulk, setBulk] = useState<BulkLayer | null>(null);
-    // What draws the tab again waits for the form, the name or the dialogue that is open, or it would throw it away.
+    // Every move, and whatever else changes an order (usemoves.ts); what it needs of the workspace is lent further down.
+    const movesHost = useRef<MovesHost | null>(null);
+    const moves = useMoves(labels, framework.id, mac, movesHost);
+    const {question, wrote, busy} = moves;
+    const movedid = movedIdOf(question, moveDialog);
+    const movedRef = useRef<number | null>(null);
+    movedRef.current = movedid;
+    // The outline's rows, and the one a mouse drags (usetreedrag.ts), which is lent what it needs further down.
+    const rows = useMemo(() => outlineRows(tree, framework.shortname), [tree, framework.shortname]);
+    const rowsRef = useRef<OutlineRow[]>(rows);
+    rowsRef.current = rows;
+    const dragLayer = useRef<HTMLDivElement>(null);
+    const dragHost = useRef<DragHost | null>(null);
+    const {dragged, barred, ...drag} = useTreeDrag(listRef, dragLayer, dragHost, rows, moves.working);
+    // What draws the tab again waits for the form, the name or the dialogue that is open, or it would throw it away, for a row
+    // being dragged, and for a move that is being written, whose end nobody would be told.
     const layersRef = useRef(false);
-    layersRef.current = [editor, moveDialog, bulk, usageWindow].some((layer) => layer !== null);
-    const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
-    useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk, usageWindow]);
+    const layers = [editor, moveDialog, question, bulk, usageWindow];
+    layersRef.current = [...layers, dragged].some((layer) => layer !== null);
+    const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current || busy()), [busy]);
+    useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, question, bulk, usageWindow, dragged, moves.working]);
+    const {failure} = moves;
     useEffect(() => {
+        /**
+         * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
+         * is not held back for it: the person would find the framework select dead until they closed a message.
+         *
+         * @returns {void}
+         */
+        const handOn = (): void => {
+            const words = failure();
+            if (words !== null) {
+                // Core draws it as markup.
+                load('local_dimensions/central/toast')
+                    .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
+            }
+        };
         /**
          * Take what the tab is about to draw, whoever asked for it: this workspace, one shown before it, or the tab.
          *
@@ -473,11 +553,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         const onRedraw = (event: Event): void => {
             event.preventDefault();
-            redraw.run((event as CustomEvent<{task: () => void}>).detail.task);
+            const {task} = (event as CustomEvent<{task: () => void}>).detail;
+            redraw.run(() => {
+                handOn();
+                task();
+            });
         };
         document.addEventListener(REDRAW_EVENT, onRedraw);
         return () => document.removeEventListener(REDRAW_EVENT, onRedraw);
-    }, [redraw]);
+    }, [redraw, failure]);
 
     /**
      * Change the tree; the ref is what asynchronous work reads between renders.
@@ -516,14 +600,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         const items: StructureNode[] = [];
         let total = 0;
         do {
-            const page = await browse(framework.id, parent, items.length, pagesize);
+            const page = await browse(framework.id, parent, items.length, PAGE_MAX);
             items.push(...page.items);
             total = page.total;
             if (page.items.length === 0) {
                 break;
             }
         } while (items.length < Math.min(wanted, total));
-        commit((current) => insertChildren(current, parent, {items, total}));
+        commit((current) => insertChildren(current, parent, {items: items.slice(0, Math.max(wanted, pagesize)), total}));
     }, [commit, framework.id, pagesize]);
 
     /**
@@ -871,13 +955,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [loadInsights]);
 
     /**
-     * An action of the registry is done: read the insights again when the registry says it can change them
-     * (commands.ts `changes`) and they have been read at all, and the selection's companion sections.
+     * What an action of the registry can change of what is said of the framework is read again: the insights when the
+     * registry says it can change them (commands.ts `changes`) and they have been read at all, and the selection's
+     * companion sections.
      *
      * @param {string} id The action.
      * @returns {void}
      */
-    const settled = useCallback((id: ActionId): void => {
+    const rereadAfter = useCallback((id: ActionId): void => {
         if (specOf(id).changes && insightsStatus.current !== 'idle') {
             loadInsights().catch(notifyError);
         }
@@ -886,6 +971,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             loadSections(selectedRef.current, true);
         }
     }, [loadInsights, loadSections]);
+
+    /**
+     * An action other than a move is done: what it can change is read again, and the last move is no longer the last thing
+     * done, so it is not offered to be undone.
+     *
+     * @param {string} id The action.
+     * @returns {void}
+     */
+    const settled = useCallback((id: ActionId): void => {
+        wrote();
+        rereadAfter(id);
+    }, [rereadAfter, wrote]);
 
     /**
      * Ask for the names of competencies the panel's lists show and the tree has not loaded, a batch per request.
@@ -930,7 +1027,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const onMoveTarget = useCallback((target: number | null): void => {
-        const source = moveDialogRef.current !== null ? treeRef.current.nodes[moveDialogRef.current] : undefined;
+        const source = movedRef.current !== null ? treeRef.current.nodes[movedRef.current] : undefined;
         setImpact(source && target !== null ? moveImpact(source.parentid, target) : NO_IMPACT);
     }, [setImpact]);
 
@@ -976,9 +1073,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
-    const rows = useMemo(() => outlineRows(tree, framework.shortname), [tree, framework.shortname]);
-    const rowsRef = useRef<OutlineRow[]>(rows);
-    rowsRef.current = rows;
 
     const mapStop = useRoving({
         order,
@@ -1053,18 +1147,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * A parent as it is now: read again, since whether it has a rule is what a move's confirmation says.
+     * Read competencies and pages of children for "Move to".
      *
-     * @param {number} id The parent, ROOT for the top level.
-     * @returns {Promise} Resolves with the parent, or null for the top level or one gone.
+     * @param {object} ask What to read.
+     * @returns {Promise} Resolves with the answers.
      */
-    const freshParent = useCallback(async(id: number): Promise<MoveParent | null> => {
-        if (id === ROOT) {
-            return null;
-        }
-        const answer = await getNode(id);
-        return answer.found && answer.node ? answer.node : null;
-    }, []);
+    const readPlaces = useCallback((ask: ReadAsk) => readForMove(framework.id, ask), [framework.id]);
 
     /**
      * Run what asks the server before its dialogue, one at a time: a second press meanwhile, when the control is still
@@ -1089,65 +1177,51 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Ask before a move picked on the map, naming the rules core resets, read afresh.
+     * Move a competency to a place: the one door of every way of moving one, by the mouse or by the keyboard. Nothing may be
+     * open but what this answers. What is refused, asked about or told is moves.ts's to decide, from a fresh reading.
      *
-     * @param {object} source The competency.
-     * @param {number} target The new parent, ROOT for the top level.
-     * @returns {Promise} Resolves with whether to move it.
-     */
-    const askMove = async(source: StructureNode, target: number): Promise<boolean> => {
-        const parents = Promise.all([freshParent(source.parentid), freshParent(target)]);
-        const [oldparent, newparent] = await track('move', parents);
-        // A new parent gone meanwhile is named as the canvas knew it; core refuses the move then.
-        const known = target === ROOT ? null : {shortname: treeRef.current.nodes[target]?.shortname ?? '', ruletype: null};
-        const question = moveBody(labels, source.shortname, oldparent, newparent ?? known);
-        const dialogue = await load('local_dimensions/central/question');
-        setImpact(moveImpact(source.parentid, target));
-        return dialogue
-            .askSave(labels.hubv2_movetitle, question, labels.hubv2_move)
-            .finally(() => setImpact(NO_IMPACT));
-    };
-
-    /**
-     * Give a competency a new parent: the one move both ways of choosing the parent end in.
-     *
-     * Refused before any request when the target is the competency or one of its descendants, or its
-     * parent already. Picking on the map asks for the confirmation, which names the rules core resets,
-     * read afresh; "Move to" is its own confirmation and says the same sentences (move.ruleNotes) before
-     * its commit button.
-     *
-     * @param {object} source The competency.
-     * @param {number} target The new parent, ROOT for the top level.
-     * @param {boolean} confirm Whether to ask first.
+     * @param {number} id The competency.
+     * @param {object} place Where to.
+     * @param {Array} agreed The parents whose rule the person was told will be erased.
      * @returns {void}
      */
-    const moveUnder = (source: StructureNode, target: number, confirm: boolean): void => {
-        if (target !== ROOT && isWithin(treeRef.current, target, source.id)) {
-            announce(labels.hubv2_moveinvalid);
-            return;
-        }
-        if (target === source.parentid) {
-            return;
-        }
-        (async() => {
-            if (confirm && !await askOnce(() => askMove(source, target))) {
-                return;
-            }
-            endMove(false);
-            await track('move', (async() => {
-                await setParent(source.id, target);
-                const answer = await getNode(source.id);
-                if (answer.found) {
-                    await relocate(source.id, source.parentid, answer);
-                }
-                announce(fill(labels.hubv2_moved, source.shortname));
-                settled('moveto');
-            })());
-        })().catch(notifyError);
+    const moveTo = (id: number, place: Place, agreed: number[] = []): void => {
+        moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);
     };
 
     /**
-     * Give the competency being moved its new parent, once confirmed.
+     * Answer the question of a move, or take what "Move to" was given.
+     *
+     * The same place answered is the same move, an Undo's included; another one is a move of its own.
+     *
+     * @param {number} id The competency.
+     * @param {object} place The place.
+     * @param {Array} agreed The parents whose rule the dialogue named.
+     * @returns {void}
+     */
+    const commitMove = (id: number, place: Place, agreed: number[]): void => {
+        const asked = question?.ask;
+        closeMoveDialog();
+        if (asked && asked.place === place) {
+            moves.move({...asked, agreed}).catch(notifyError);
+        } else {
+            moveTo(id, place, agreed);
+        }
+    };
+
+    /**
+     * Close "Move to", opened from a menu or as a question.
+     *
+     * @returns {void}
+     */
+    const closeMoveDialog = (): void => {
+        setMoveDialog(null);
+        moves.closeQuestion();
+        setImpact(NO_IMPACT);
+    };
+
+    /**
+     * Give the competency being moved the parent picked, at the end of its children.
      *
      * @param {number} target The new parent, ROOT for the top level.
      * @returns {void}
@@ -1166,7 +1240,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             endMove(true);
             return;
         }
-        moveUnder(source, target, true);
+        endMove(false);
+        moveTo(source.id, atTheEnd(target));
     };
 
     /**
@@ -1221,6 +1296,40 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (unselected && movingRef.current === null) {
             choose(null);
         }
+    };
+
+    /**
+     * A competency's name as the tree has it, or as it was read for the panel's lists.
+     *
+     * @param {number} id The competency.
+     * @returns {string} The name, empty when it is not known.
+     */
+    const nameNow = (id: number): string => treeRef.current.nodes[id]?.shortname ?? names[id] ?? '';
+
+    /**
+     * Show a competency where a move left it: the tree changed once, its branch opened, the competency current and in view.
+     *
+     * The focus goes to it from the panes, the message or nothing; a person who went on to the search or the panel while the
+     * move was out keeps it. What is asked of a competency newly selected is not asked again of the one selected already.
+     *
+     * @param {object} placed What was read of it.
+     * @param {boolean} joined Whether it has another parent than before, which the map moves to.
+     * @returns {Promise} Resolves once it is in the tree.
+     */
+    const land = async(placed: Placed, joined: boolean): Promise<void> => {
+        const {id} = placed.node;
+        centreOn.current = competencyKey(id);
+        centreQuietly.current = !mayTakeFocus(document.activeElement, rootRef.current);
+        centreStill.current = !joined;
+        commit((current) => settleMove(current, placed));
+        if (missingBranches(treeRef.current, placed.pathids).length > 0 || !treeRef.current.nodes[id]
+            || placed.pathids.some((above) => !treeRef.current.nodes[above])) {
+            await ensureVisible(id, placed.pathids);
+        }
+        if (selectedRef.current !== id) {
+            choose(id);
+        }
+        setLanded((current) => ({key: competencyKey(id), serial: (current?.serial ?? 0) + 1}));
     };
 
     /**
@@ -1333,6 +1442,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                  * @returns {void}
                  */
                 saved: (answer) => {
+                    wrote();
                     // The panel may name what was saved beside another competency: among its related ones, for one.
                     if (selectedRef.current !== null && selectedRef.current !== node?.id) {
                         loadSelection(selectedRef.current);
@@ -1358,13 +1468,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @param {object} config The rule.
      * @returns {Promise} Resolves once stored and refreshed.
      */
-    const storeRule = (node: StructureNode, config: RuleConfig): Promise<void> =>
-        track('refresh', updateRule(node.id, config).then(() => refreshNode(node.id)))
+    const storeRule = (node: StructureNode, config: RuleConfig): Promise<void> => {
+        wrote();
+        return track('refresh', updateRule(node.id, config).then(() => refreshNode(node.id)))
             .then(() => {
                 announce(labels['core:changessaved']);
                 settled('rule');
                 return undefined;
             });
+    };
 
     /**
      * Open the hub's rule dialogue over the competency's children, then store what it returns.
@@ -1445,27 +1557,70 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     /**
      * Move a competency one place among its siblings, reload them and say where it now stands.
      *
-     * The branch is reloaded as far as the competency's new place: moved down past the loaded siblings,
-     * it would otherwise drop out of the tree, and the focus with it. Its row and node keep their keys,
-     * so a competency moved from the keyboard keeps the focus.
+     * In the lane, one step after another: a key held or pressed again counts from where the step before left the
+     * competency. The branch is reloaded as far as its new place: moved down past the loaded siblings, it would otherwise
+     * drop out of the tree, and the focus with it. Its row and node keep their keys, so a competency moved from the keyboard
+     * keeps the focus. Core steps it among the siblings it has now, which are others when somebody moved it meanwhile: the
+     * reading after the step says so. A step whose turn comes when a question or a dialogue has the person's attention is let
+     * go of.
      *
-     * @param {object} node The competency.
+     * @param {number} id The competency.
      * @param {boolean} up Up when true.
      * @returns {void}
      */
-    const stepMove = (node: StructureNode, up: boolean): void => {
-        track('refresh', (async() => {
-            await moveOne(node.id, up);
-            const index = treeRef.current.branches[node.parentid]?.ids.indexOf(node.id) ?? -1;
+    const stepMove = (id: number, up: boolean): void => {
+        moves.run(async({live, free}) => {
+            if (!free()) {
+                return;
+            }
+            const node = treeRef.current.nodes[id];
+            const state = actionState(up ? 'moveup' : 'movedown', contextFor(id));
+            if (!node || state !== 'enabled') {
+                if (node && state === 'disabled') {
+                    announce(fill(up ? labels.hubv2_reorder_first : labels.hubv2_reorder_last, node.shortname));
+                }
+                return;
+            }
+            wrote();
+            const index = treeRef.current.branches[node.parentid]?.ids.indexOf(id) ?? -1;
+            let failure: unknown = null;
+            await sendMoves(id, [{kind: up ? 'up' : 'down'}]).catch((error: unknown) => {
+                failure = error;
+            });
+            if (!live()) {
+                return;
+            }
             await reloadBranch(node.parentid, index + (up ? 1 : 2));
             const branch = treeRef.current.branches[node.parentid];
-            const values = {
-                name: node.shortname,
-                position: String((branch?.ids.indexOf(node.id) ?? -1) + 1),
-                total: String(branch?.total ?? 0),
-            };
-            announce(fillObject(up ? labels.hubv2_reordered_up : labels.hubv2_reordered_down, values));
-        })()).catch(notifyError);
+            const position = branch?.ids.indexOf(id) ?? -1;
+            if (position < 0) {
+                await showMovedAway(node);
+            } else if (failure === null) {
+                announce(fillObject(up ? labels.hubv2_reordered_up : labels.hubv2_reordered_down, {
+                    name: node.shortname, position: String(position + 1), total: String(branch.total),
+                }));
+            }
+            if (failure !== null) {
+                throw failure;
+            }
+        }).catch(notifyError);
+    };
+
+    /**
+     * Show a competency that left the branch the person sees it in, and say who moved it.
+     *
+     * @param {object} node The competency as the tree had it.
+     * @returns {Promise} Resolves once shown.
+     */
+    const showMovedAway = async(node: StructureNode): Promise<void> => {
+        const answer = await getNode(node.id);
+        if (!answer.found) {
+            dropGone(node.id);
+            announce(fill(labels.hubv2_move_goneafter, node.shortname));
+            return;
+        }
+        await relocate(node.id, node.parentid, answer);
+        announce(fill(labels.hubv2_reorder_elsewhere, node.shortname));
     };
 
     /**
@@ -1512,6 +1667,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 removing.current = null;
                 return;
             }
+            wrote();
             await track('refresh', (async() => {
                 const done = await deleteCompetency(node.id).catch((error: unknown) => {
                     removing.current = null;
@@ -1631,6 +1787,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const commitAppearance = async(fields: FieldEntry[]): Promise<string | null> => {
         const ids = pickedRef.current.ids;
+        wrote();
         try {
             const answer = await track('bulk', setAppearance(framework.id, ids, fields));
             const names = APPEARANCE_FIELDS as readonly string[];
@@ -1656,61 +1813,99 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Move every topmost pick under one parent, one core call each in the tree's order, saying the progress; the
-     * first refusal stops the run. The branches they left and the new parent's are read again; what did not move
-     * stays picked.
+     * Why one of the dock's moves stopped the run, in words. One nobody knows the end of has none (moveOutcome()).
+     *
+     * @param {number} id The competency.
+     * @param {object} outcome How it ended.
+     * @param {number} target The new parent.
+     * @returns {string|null} The words; null when it is under the new parent, and the run goes on.
+     */
+    const stopWords = (id: number, outcome: MoveOutcome, target: number): string | null => {
+        const elsewhere = fill(labels.hubv2_move_elsewhere, nameNow(id));
+        switch (outcome.kind) {
+            case 'moved':
+            case 'same':
+                return null;
+            case 'partly':
+                return outcome.at.parent === target ? null : outcome.reason || elsewhere;
+            case 'ask':
+                return ruleNotes(labels, outcome.rules).join(' ');
+            case 'inside':
+                return labels.hubv2_moveinvalid;
+            case 'gone':
+                return fill(labels.hubv2_move_gone, nameNow(outcome.what === 'parent' ? target : id));
+            case 'lost':
+                return fill(labels.hubv2_move_lost, nameNow(id));
+            case 'not':
+            case 'unknown':
+                return outcome.reason;
+            default:
+                return elsewhere;
+        }
+    };
+
+    /**
+     * Move every topmost pick to the end of one parent's children, in the tree's order, saying the progress. Each is a move
+     * of its own, read again just before it is written: a rule somebody set meanwhile, a parent that is now inside the
+     * competency, or a competency that is elsewhere stops the run, as core's refusal does. The tree follows each; what did
+     * not move stays picked. A run that stopped is told in the message, where a move nobody knows the end of can be read again.
      *
      * @param {number} target The new parent, ROOT for the top level.
+     * @param {Array} agreed The parents whose rule the dialogue named.
      * @returns {void}
      */
-    const bulkMove = (target: number): void => {
+    const bulkMove = (target: number, agreed: number[]): void => {
         closeBulk();
+        wrote();
         const plan = movePlan(treeRef.current, pickedRef.current.ids, target);
-        track('bulk', (async() => {
+        moves.run(async({fly, live, mark}) => {
             const result: MoveResult = {moved: 0, skipped: plan.skipped.length, refused: null, left: 0};
-            const moved: number[] = [];
-            const parents = new Set<number>();
-            let failed: number | null = null;
-            for (let index = 0; index < plan.move.length; index++) {
+            let stopped: number | null = null;
+            let lost: Flight | null = null;
+            for (let index = 0; index < plan.move.length && stopped === null; index++) {
                 const id = plan.move[index];
-                const node = treeRef.current.nodes[id];
+                const name = nameNow(id);
                 announce(fillObject(labels.hubv2_bulk_move_progress, {
                     position: String(index + 1),
                     total: String(plan.move.length),
                 }));
-                try {
-                    await setParent(id, target);
-                } catch (error) {
-                    failed = id;
-                    result.refused = {name: node?.shortname ?? '', reason: messageOf(error)};
-                    result.left = plan.move.length - index - 1;
-                    break;
+                mark(id, atTheEnd(target));
+                const outcome = await fly(moveAsk(treeRef.current, id, atTheEnd(target), agreed));
+                if (!live()) {
+                    return;
                 }
-                moved.push(id);
-                parents.add(node?.parentid ?? ROOT);
-            }
-            result.moved = moved.length;
-            // Their children's depth, and so their taxonomy, changed: they are read again when opened.
-            moved.forEach((id) => commit((current) => forgetBranch(current, id)));
-            for (const parent of parents) {
-                await rereadParent(parent);
-            }
-            if (moved.length > 0) {
-                await rereadParent(target, (treeRef.current.branches[target]?.ids.length ?? 0) + moved.length);
-                if (hasBranch(treeRef.current, target)) {
-                    commit((current) => setExpanded(current, target, true));
+                const reason = stopWords(id, outcome, target);
+                if ('placed' in outcome && outcome.placed) {
+                    const {placed} = outcome;
+                    commit((current) => settleMove(current, placed));
+                } else if (outcome.kind === 'gone' && outcome.remove.length > 0) {
+                    dropGone(outcome.remove[0]);
+                }
+                if (reason === null) {
+                    result.moved++;
+                } else {
+                    stopped = index;
+                    lost = outcome.kind === 'unknown' ? outcome.flight : null;
+                    result.refused = {name, reason: lost ? null : reason};
+                    result.left = plan.move.length - index - 1;
                 }
             }
             if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
                 choose(null);
             }
-            const stopped = failed;
-            updatePicked((current) => (stopped === null ? NONE : keepOnly(current, plan.move.slice(plan.move.indexOf(stopped)))));
-            announce(moveOutcome(labels, result));
-            if (moved.length > 0) {
+            const kept = stopped === null ? [] : plan.move.slice(stopped);
+            updatePicked((current) => (stopped === null ? NONE : keepOnly(current, kept)));
+            // Before the message, which a later write takes "Read again" from.
+            if (result.moved > 0) {
                 settled('bulkmove');
             }
-        })()).catch(notifyError);
+            const words = moveOutcome(labels, result);
+            if (result.refused) {
+                moves.tell({text: words, said: words, failed: true}, lost);
+            } else {
+                announce(words);
+            }
+        }).catch(notifyError);
     };
 
     /**
@@ -1722,6 +1917,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const bulkDelete = (summary: DeletionSummary): void => {
         closeBulk();
+        wrote();
         track('bulk', (async() => {
             const deleted: number[] = [];
             const failed: number[] = [];
@@ -2075,6 +2271,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             usagelevel: indexRef.current ? indexRef.current.answer.usagelevel : null,
             findings: indexRef.current ? indexRef.current.answer.checks.length : null,
             picked: pickedRef.current.ids.length,
+            undoable: moves.undoable(),
         };
     };
 
@@ -2184,9 +2381,46 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Where a competency just created goes: right after its sibling, or first. A sibling that left the tree meanwhile leaves
+     * it where core put it, at the end.
+     *
+     * @param {number} id The competency.
+     * @param {number} parent The parent, ROOT for the top level.
+     * @param {number|null} after The sibling it follows, or null for a first child.
+     * @param {string} name Its name.
+     * @returns {object} The move.
+     */
+    const placeCreated = (id: number, parent: number, after: number | null, name: string): MoveAsk => {
+        const branch = treeRef.current.branches[parent];
+        const anchor = after === null ? -1 : branch?.ids.indexOf(after) ?? -1;
+        const place = after !== null && anchor < 0 ? atTheEnd(parent)
+            : {parent, position: anchor + 1, after, before: branch?.ids[anchor + 1] ?? null};
+        return {id, from: parent, place, agreed: [], hint: branch?.total ?? 0, created: name,
+            drawn: {from: branch?.ids.length ?? 0, to: branch?.ids.length ?? 0}};
+    };
+
+    /**
+     * Read a branch again after nobody answered whether a competency was created in it.
+     *
+     * @param {number} parent The parent, ROOT for the top level.
+     * @param {string} name The competency's name.
+     * @returns {Promise} Resolves with what to tell beside the fields, which keep what was typed.
+     */
+    const createdOrNot = async(parent: number, name: string): Promise<string> => {
+        await moves.run(async() => {
+            await reloadBranch(parent, (treeRef.current.branches[parent]?.total ?? 0) + 1);
+            setCount(await countCompetencies(framework.id));
+        }).catch(notifyError);
+        return fill(labels.hubv2_editor_unknown, name);
+    };
+
+    /**
      * Create the competency the inline editor holds, place it right after its anchor, and open the
-     * editor again for the next sibling. Core appends a new competency after its siblings; the moves up
-     * that bring it under its anchor go in one request.
+     * editor again for the next sibling. Core appends a new competency after its siblings; what brings it under its anchor is
+     * a move like any other, in the same turn of the lane.
+     *
+     * A page brought back from memory ends the wait. When the creation had been answered, its move is read again and told
+     * (usemoves.ts); otherwise nobody knows whether it was created, as after a lost answer, and what was typed is kept.
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @param {number|null} after The sibling it follows, or null for a first child.
@@ -2195,28 +2429,51 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {Promise} Resolves with the server's refusal in words, or null once created.
      */
     const saveCreate = async(parent: number, after: number | null, name: string, idnumber: string): Promise<string | null> => {
+        const made: {id: number | null} = {id: null};
         try {
-            const created = await track('editor', (async() => {
+            const told = await track('editor', moves.run(async({fly, live}) => {
+                wrote();
                 const id = await createCompetency(framework.id, parent, name, idnumber);
-                const total = (await browse(framework.id, parent, 0, 1)).total;
-                const anchor = after === null ? -1 : treeRef.current.branches[parent]?.ids.indexOf(after) ?? -1;
-                const place = after === null ? 0 : anchor + 1;
-                if (after === null || anchor >= 0) {
-                    await moveUpTimes(id, total - 1 - place);
+                if (!live()) {
+                    return true;
                 }
-                await reloadBranch(parent, place + 1);
-                await refreshParent(parent);
+                made.id = id;
+                const outcome = await fly(placeCreated(id, parent, after, name));
+                if (!live()) {
+                    return true;
+                }
+                if ('placed' in outcome && outcome.placed) {
+                    const {placed} = outcome;
+                    commit((current) => settleMove(current, placed));
+                } else {
+                    await reloadBranch(parent, (treeRef.current.branches[parent]?.total ?? 0) + 1).catch(() => null);
+                }
                 commit((current) => setExpanded(current, parent, true));
-                setCount(await countCompetencies(framework.id));
-                announce(fill(labels.hubv2_editor_created, name));
+                await countCompetencies(framework.id).then(setCount).catch(notifyError);
+                // Before the message, which a later write takes "Read again" from.
                 settled('quicksibling');
-                return id;
-            })());
+                const words = createdWords(labels, name, outcome, nameNow);
+                if (words.failed) {
+                    moves.tell(words, outcome.kind === 'unknown' ? outcome.flight : null);
+                } else {
+                    announce(words.said);
+                }
+                return true;
+            }));
+            if (made.id === null) {
+                return await createdOrNot(parent, name);
+            }
+            if (told === null) {
+                await moves.whenQuiet();
+                await countCompetencies(framework.id).then(setCount).catch(notifyError);
+            }
             editorSerial.current++;
-            setEditor({mode: 'create', parent, after: created, serial: editorSerial.current});
+            // The next one follows it, or the same sibling when it is not in the tree.
+            const next = treeRef.current.nodes[made.id]?.parentid === parent ? made.id : after;
+            setEditor({mode: 'create', parent, after: next, serial: editorSerial.current});
             return null;
         } catch (error) {
-            return messageOf(error);
+            return made.id === null && !isRefusal(error) ? createdOrNot(parent, name) : messageOf(error);
         }
     };
 
@@ -2229,6 +2486,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const saveRename = async(id: number, name: string): Promise<string | null> => {
         try {
+            await moves.whenQuiet();
+            wrote();
             await track('editor', renameCompetency(id, name).then(() => refreshNode(id)));
             closeEditor();
             announce(labels['core:changessaved']);
@@ -2270,7 +2529,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 break;
             case 'moveup':
             case 'movedown':
-                stepMove(target, id === 'moveup');
+                stepMove(target.id, id === 'moveup');
                 break;
             case 'rule':
                 editRule(target);
@@ -2481,6 +2740,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             case 'summary':
                 showSummary();
                 break;
+            case 'undomove':
+                moves.undo();
+                break;
             default:
                 break;
         }
@@ -2491,13 +2753,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * toolbars, the menus, the palette, the gestures and the keys reach. The registry's decision is read again here, so
      * no place can run what the registry refuses.
      *
+     * One thing at a time: a competency whose move is being written takes no action, and one that opens something or writes
+     * waits for the lane to be empty, to be decided again then.
+     *
      * @param {string} id The action.
      * @param {number|null} targetid The competency, or null for the framework.
      * @returns {void}
      */
     const runAction = (id: ActionId, targetid: number | null): void => {
         const context = contextFor(targetid);
-        if (actionState(id, context) !== 'enabled') {
+        if (actionState(id, context) !== 'enabled' || (targetid !== null && moves.holds(targetid) && specOf(id).scope === 'node')) {
+            return;
+        }
+        if (waitsForMoves(id) && moves.busy()) {
+            moves.afterwards(() => runAction(id, targetid));
             return;
         }
         const scope = specOf(id).scope;
@@ -2520,7 +2789,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const menuActions = (id: number): ActionView[] => {
         const context = contextFor(id);
-        return id === ROOT || context.node ? menuActionsFor(context) : [];
+        return (id === ROOT || context.node) && !moves.holds(id) ? menuActionsFor(context) : [];
     };
 
     /**
@@ -2719,7 +2988,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const rootCommand = (command: KeyCommand, element: HTMLElement, from: 'outline' | 'map'): boolean => {
         const allowed = framework.canmanage && movingRef.current === null && layoutRef.current !== 'map';
         if (command === 'quickchild' && from === 'outline' && allowed) {
-            startCreate(ROOT, null);
+            moves.afterwards(() => startCreate(ROOT, null));
             return true;
         }
         if (command === 'edit' && actionState('fwedit', contextFor(null)) === 'enabled') {
@@ -2747,14 +3016,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @param {string} key The focused item's key.
      * @param {HTMLElement} element The focused item.
      * @param {string} from The pane.
+     * @param {boolean} held Whether the key repeats because it is held.
      * @returns {boolean} Whether the key was used.
      */
-    const keyCommand = (command: KeyCommand, key: string, element: HTMLElement, from: 'outline' | 'map'): boolean => {
+    const keyCommand = (command: KeyCommand, key: string, element: HTMLElement, from: Pane, held: boolean): boolean => {
         if (key === FRAMEWORK_ID) {
             return rootCommand(command, element, from);
         }
         const id = competencyOf(key);
-        if (id === null || command === 'palette') {
+        if (id === null || command === 'palette' || moves.holds(id)) {
             return false;
         }
         if (command === 'menu') {
@@ -2765,6 +3035,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 choose(id);
             }
             setMenu({id, anchor: element, pane: from});
+            return true;
+        }
+        // A step key that is held asks for the next step once the one before is done, or it would go on after it is let go.
+        if ((command === 'moveup' || command === 'movedown') && held && moves.busy()) {
             return true;
         }
         const context = contextFor(id);
@@ -2794,14 +3068,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         // Escape releases the picks when there are some and no layer, editor or move has the key.
-        if (event.key === 'Escape' && pickedRef.current.ids.length > 0 && menu === null && !palette && moveDialog === null
+        if (event.key === 'Escape' && pickedRef.current.ids.length > 0 && menu === null && !palette && movedid === null
             && bulk === null && usageWindow === null && editorRef.current === null && movingRef.current === null) {
             event.preventDefault();
             clearPicked();
             return;
         }
         const command = shortcutAction(event, 'map');
-        if (palette || moveDialog !== null || bulk !== null || usageWindow !== null) {
+        if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
             return;
         }
         if (command === 'nextfinding' || command === 'prevfinding') {
@@ -2830,17 +3104,159 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Whether a form or a dialogue is open or on its way, as of this moment: what a press is told before it is drawn.
+     *
+     * @returns {boolean} Whether one is.
+     */
+    const taken = (): boolean => formRef.current !== null || asking.current !== null;
+
+    /**
+     * Whether something is open over the panes or on its way there, core's own dialogues included, or a new parent is being
+     * picked.
+     *
+     * @returns {boolean} Whether something is.
+     */
+    const covered = (): boolean => taken() || layers.some((layer) => layer !== null) || palette
+        || movingRef.current !== null || document.querySelector('.modal.show, [aria-modal="true"]') !== null;
+
+    dragHost.current = {
+        rows, tree, rtl,
+        /**
+         * What keeps a row from being dragged: the viewer's rights (the rows of a reader never ask), an open layer or one on
+         * its way, a selection for the dock, or a move that is out.
+         *
+         * @returns {string|null} Which, or null.
+         */
+        bar: () => {
+            if (!framework.canmanage || covered()) {
+                return 'silent';
+            }
+            if (pickedRef.current.ids.length > 0) {
+                return 'picks';
+            }
+            return moves.busy() ? 'moves' : null;
+        },
+        /**
+         * Give the row the focus, which it keeps wherever it lands. What was said last goes, or the same words would not be
+         * read again.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        began: (id) => {
+            setMenu(null);
+            announce('');
+            outlineStop.focusKey(competencyKey(id), false);
+        },
+        /**
+         * Forget the press, so that the next one is no second of a double click.
+         *
+         * @returns {void}
+         */
+        ended: () => {
+            pressed.current = null;
+        },
+        /**
+         * Select the row pressed, when the press was a click after all.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        select: (id) => {
+            pressed.current = null;
+            if (selectedRef.current !== id) {
+                activate(id, 'outline');
+            }
+        },
+        /**
+         * Move the row where it was let go, unless something opened over the panes meanwhile.
+         *
+         * @param {number} id The competency.
+         * @param {object} place The place.
+         * @returns {void}
+         */
+        drop: (id, place) => {
+            if (!covered()) {
+                moveTo(id, place);
+            }
+        },
+        /**
+         * Say that the drag was given up.
+         *
+         * @returns {void}
+         */
+        cancelled: () => announce(labels.hubv2_movecancelled),
+        open: openBranch,
+        more: loadMore,
+    };
+
+    movesHost.current = {
+        /**
+         * The tree as it is now.
+         *
+         * @returns {object} The tree.
+         */
+        tree: () => treeRef.current,
+        nameOf: nameNow,
+        land,
+        /**
+         * Take out what the server no longer has, each with the branch it was in read again.
+         *
+         * @param {Array} ids The competencies.
+         * @returns {void}
+         */
+        drop: (ids) => ids.forEach(dropGone),
+        say: announce,
+        /**
+         * Give a competency's row the focus, or the nearest one drawn above it.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        focus: (id) => giveFocusBack({kind: 'layer'}, entryKey(treeRef.current, navOrder(treeRef.current), id)),
+        /**
+         * Where the focus is.
+         *
+         * @returns {string} The place.
+         */
+        focusPlace: () => focusPlace(document.activeElement, rootRef.current),
+        /**
+         * Whether anything is open over the workspace, or a row is being dragged.
+         *
+         * @returns {boolean} Whether something is.
+         */
+        layerOpen: () => covered() || menu !== null || drag.active(),
+        taken,
+        /**
+         * Close what may be opened while a move is read: the palette, a menu, the usage window.
+         *
+         * @returns {void}
+         */
+        clear: () => {
+            setPalette(false);
+            setMenu(null);
+            setUsageWindow(null);
+        },
+        /**
+         * Read again what a new parent changes: the rules, and what the panel says beside them.
+         *
+         * @returns {void}
+         */
+        changed: () => rereadAfter('moveto'),
+    };
+
+    /**
      * Turn one of the outline's display options on or off, kept where the classic list keeps it.
      *
      * @param {string} option The option.
      * @returns {void}
      */
-    const toggleDisplay = (option: 'idnumber' | 'taxonomy'): void => {
+    const toggleDisplay = (option: DisplayOption): void => {
         const next = {...display, [option]: !display[option]};
         setDisplay(next);
         load('local_dimensions/central/preferences')
             .then((preferences) => {
-                preferences.saveDisplay({structure: option === 'idnumber' ? {id: next.idnumber} : {tax: next.taxonomy}});
+                preferences.saveDisplay({structure: {[DISPLAY_MEMBERS[option]]: next[option]}});
                 return null;
             })
             .catch(notifyError);
@@ -2944,12 +3360,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         const command = shortcutAction(event, from);
-        // The palette's key and the checker's walk are the workspace root's (onRootKeyDown).
-        if (command === 'palette' || command === 'nextfinding' || command === 'prevfinding') {
+        // The palette's key and the checker's walk are the workspace root's (onRootKeyDown), and undoing is the page's.
+        if (command !== null && PAGE_KEYS.includes(command)) {
             return;
         }
         if (command !== null) {
-            if (keyCommand(command, stop.activeRef.current, element, from)) {
+            if (keyCommand(command, stop.activeRef.current, element, from, event.repeat)) {
                 event.preventDefault();
             }
             return;
@@ -3050,8 +3466,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     useEffect(() => {
         load('local_dimensions/central/preferences')
             .then((preferences) => {
-                const saved = preferences.getDisplay().structure;
-                setDisplay({idnumber: !!saved.id, taxonomy: !!saved.tax});
+                setDisplay(displayFrom(preferences.getDisplay().structure));
                 return null;
             })
             .catch(notifyError);
@@ -3085,6 +3500,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         const onShow = (event: PageTransitionEvent): void => {
             if (event.persisted) {
+                // The moves let go of theirs in their own listener (usemoves.ts).
                 asking.current = null;
                 removing.current = null;
             }
@@ -3345,15 +3761,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         centreOn.current = null;
         if (panesRef.current.map) {
-            const zoom = Math.max(flow.getZoom(), 0.8);
-            flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, {zoom, duration: motionDuration(300)})
-                .catch(() => null);
+            if (centreStill.current) {
+                panTo(key);
+            } else {
+                const zoom = Math.max(flow.getZoom(), 0.8);
+                flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, {zoom, duration: motionDuration(300)})
+                    .catch(() => null);
+            }
         }
         // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
         if (!centreQuietly.current) {
             focusItem(key, false);
         }
         centreQuietly.current = false;
+        centreStill.current = false;
     }, [graph, flow]);
 
     // The tab's view switch moves among the three layouts without reloading the pane (selection.LAYOUT_EVENT).
@@ -3380,8 +3801,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (!list) {
             return undefined;
         }
-        const observer = new ResizeObserver(() =>
-            setNarrowRows(isNarrow(list.getBoundingClientRect().width, window.matchMedia('(pointer: coarse)').matches)));
+        const observer = new ResizeObserver(() => setRowroom({
+            width: list.clientWidth,
+            narrow: list.offsetWidth < WHOLE_TOOLBAR,
+            coarse: window.matchMedia('(pointer: coarse)').matches,
+        }));
         observer.observe(list);
         return () => observer.disconnect();
     }, [layout]);
@@ -3422,23 +3846,23 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @param {number} id The competency, or ROOT.
      * @param {string} pane The pane.
      * @param {boolean} hovered Whether the pointer is on it.
+     * @param {string} room How much of it has room there; a card has room for all.
      * @returns {object|null} The toolbar, or null for none.
      */
-    const toolsFor = (id: number, pane: Pane, hovered: boolean): ItemTools | null => {
+    const toolsFor = (id: number, pane: Pane, hovered: boolean, room: RowTools = 'all'): ItemTools | null => {
         const context = contextFor(id);
-        if (id !== ROOT && !context.node) {
+        if ((id !== ROOT && !context.node) || moves.holds(id)) {
             return null;
         }
         const open = menuIn(menu, pane) === id;
-        const narrow = pane === 'outline' && narrowRows;
-        return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, narrow});
+        return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered: hovered || open, home, room});
     };
     const latestTools = useRef({toolsFor, onTool, hoverItem});
     latestTools.current = {toolsFor, onTool, hoverItem};
     // A new function whenever an answer can change, which is what draws the cards again; the others stay the same.
     const mapToolsFor = useCallback(
         (id: number, hovered: boolean): ItemTools | null => latestTools.current.toolsFor(id, 'map', hovered),
-        [tree, framework, selected, moving, picked, home, menu, layout, count]
+        [tree, framework, selected, moving, picked, home, menu, layout, count, moves.out]
     );
     /**
      * Take a press on a card's toolbar.
@@ -3530,6 +3954,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {void}
          */
         rightClick: (row, event) => onContext(row.id, 'outline', event.currentTarget, event),
+        grab: drag.press,
         /**
          * Take the pointer coming to a row or leaving it.
          *
@@ -3586,13 +4011,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * The keys the outline's foot names: the authoring keys for a manager, the palette for everyone, F8 once the
-     * checker has findings.
+     * What the outline's foot names: for a manager the drag, where the pointer is a mouse's, and the authoring keys; the
+     * palette for everyone; F8 once the checker has findings.
      *
      * @returns {Array} The hints.
      */
     const outlineHints = (): OutlineHint[] => {
         const hints: OutlineHint[] = [];
+        if (multiselect && !rowroom.coarse) {
+            hints.push({gesture: labels.hubv2_hint_drag, label: labels.hubv2_move});
+        }
         if (framework.canmanage) {
             const keys: [Shortcut, string][] = [
                 [{key: 'F10', shift: true}, labels.hubv2_hint_actions],
@@ -3624,7 +4052,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (renamed && row) {
                 return {key: row.key, replace: true, node: (
                     <Editor key={`rename-${renamedid}`} labels={labels} mode="rename"
-                        label={fill(labels.hubv2_editor_rename, renamed.shortname)} level={row.level}
+                        label={fill(labels.hubv2_editor_rename, renamed.shortname)} level={row.level} narrow={rowroom.narrow}
                         initialname={renamed.shortname} initialidnumber=""
                         onSave={(name) => saveRename(renamedid, name)} onCancel={closeEditor} />
                 )};
@@ -3639,7 +4067,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 const {parent, after} = editor;
                 return {key: slot, replace: false, node: (
                     <Editor key={`create-${editor.serial}`} labels={labels} mode="create"
-                        label={fill(labels.hubv2_editor_new, parentrow.name)} level={parentrow.level + 1}
+                        label={fill(labels.hubv2_editor_new, parentrow.name)} level={parentrow.level + 1} narrow={rowroom.narrow}
                         initialname="" initialidnumber={suggestIdnumber(siblings, taken)}
                         onSave={(name, idnumber) => saveCreate(parent, after, name, idnumber)} onCancel={closeEditor} />
                 )};
@@ -3732,7 +4160,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const overlays = (): ReactNode => {
         const menuname = menu ? nameOfItem(menu.id) : undefined;
-        const movingnode = moveto;
+        const movednode = moveto;
         const offered = palette ? actionsFor(['node', 'framework', 'move', 'workspace', 'structures'], selectedcontext) : [];
         /**
          * Whether an action belongs to the selected item (a competency or the framework).
@@ -3800,8 +4228,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         onLostFocus={() => giveFocusBack({kind: 'layer'}, form.item)}
                     />
                 ) : null}
-                {movingnode ? (
+                {movednode ? (
                     <MoveDialog
+                        // A question that comes again, with another rule in it, is another dialogue.
+                        key={question ? `ask-${question.rules.map((rule) => rule.id).join('-')}` : 'menu'}
                         labels={labels}
                         tree={tree}
                         subjects={movesubjects}
@@ -3811,22 +4241,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         pagesize={pagesize}
                         canpick={panes.map}
                         loadBranch={(parent, more) => track('children', loadPage(parent, more))}
-                        freshParent={freshParent}
+                        read={readPlaces}
+                        question={question ? {place: question.ask.place, rules: question.rules} : null}
                         onPick={() => {
-                            setMoveDialog(null);
-                            setImpact(NO_IMPACT);
-                            startMove(movingnode);
+                            closeMoveDialog();
+                            startMove(movednode);
                         }}
-                        onCommit={(target) => {
-                            setMoveDialog(null);
-                            setImpact(NO_IMPACT);
-                            moveUnder(movingnode, target, false);
-                        }}
-                        onClose={() => {
-                            setMoveDialog(null);
-                            setImpact(NO_IMPACT);
-                        }}
-                        onLostFocus={restoreFocus}
+                        onCommit={(place, agreed) => commitMove(movednode.id, place, agreed)}
+                        onClose={closeMoveDialog}
+                        onLostFocus={() => giveFocusBack(
+                            {kind: 'layer'},
+                            entryKey(treeRef.current, navOrder(treeRef.current), movednode.id)
+                        )}
                         onTarget={onMoveTarget}
                     />
                 ) : null}
@@ -3841,9 +4267,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         pagesize={pagesize}
                         canpick={false}
                         loadBranch={(parent, more) => track('children', loadPage(parent, more))}
-                        freshParent={freshParent}
+                        read={readPlaces}
                         onPick={closeBulk}
-                        onCommit={bulkMove}
+                        onCommit={(place, agreed) => bulkMove(place.parent, agreed)}
                         onClose={closeBulk}
                         onLostFocus={restoreFocus}
                         returnTo="opener"
@@ -3903,7 +4329,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     const movingnode = moving !== null ? tree.nodes[moving] ?? null : null;
     // The subjects of "Move to": the competency of a node's menu, or the topmost picks of the bulk dock.
-    const moveto = moveDialog !== null ? tree.nodes[moveDialog] : undefined;
+    const moveto = movedid !== null ? tree.nodes[movedid] : undefined;
     const movesubjects = useMemo(() => (moveto ? [moveto] : []), [moveto]);
     const bulkmoving = bulk !== null && bulk.kind === 'move';
     const bulksubjects = useMemo(
@@ -4027,9 +4453,77 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         </>
     );
 
+    /**
+     * The message about the last move, over the tree's foot or, with the map alone, over the map's. A move that takes long
+     * has no row to say so on the map alone, and says it there.
+     *
+     * @param {string} pane The pane that asks for it.
+     * @returns {object|null} The message, null when there is nothing to tell there.
+     */
+    const message = (pane: Pane): ReactNode => {
+        const {out, toast} = moves;
+        if (panes.outline !== (pane === 'outline')) {
+            return null;
+        }
+        if (!toast) {
+            return !panes.outline && out && out.words !== ''
+                ? <div className="local-dimensions-hubv2-movetoast" aria-hidden="true">{out.words}</div> : null;
+        }
+        return (
+            <MoveToast
+                key={toast.serial}
+                labels={labels}
+                toast={toast}
+                onUndo={moves.undo}
+                onAgain={() => {
+                    if (toast.flight) {
+                        moves.again(toast.flight);
+                        giveFocusBack({kind: 'layer'}, itemKey(toast.flight.ask.id));
+                    }
+                }}
+                onClose={(hadfocus) => {
+                    const place = focusPlace(document.activeElement, rootRef.current);
+                    moves.closeToast();
+                    if (hadfocus && (place === 'toast' || place === 'nothing')) {
+                        restoreFocus();
+                    }
+                }}
+                onRoom={(height) => {
+                    setMessageroom(height);
+                    if (height === 0) {
+                        setLanded(null);
+                    }
+                }}
+            />
+        );
+    };
+    /**
+     * What follows the pointer: the row dragged and where it would land, or why no row can be.
+     *
+     * @returns {object|null} The layer, null while nothing is dragged.
+     */
+    const dragging = (): ReactNode => {
+        const source = dragged ? tree.nodes[dragged.id] : undefined;
+        const why = barred === 'picks' ? labels.hubv2_drag_picked : moves.out?.words || labels.hubv2_moving;
+        if (dragged && source) {
+            const branch = tree.branches[source.id];
+            return (
+                <DragLayer labels={labels} layerRef={dragLayer} place={drag.place}
+                    copy={{
+                        name: source.shortname,
+                        band: bandOf(source, rows.find((row) => row.key === competencyKey(source.id))?.level ?? 1),
+                        children: branch || !source.haschildren ? branch?.total ?? 0 : null,
+                    }}
+                    words={dropWords(labels, dragged.target, nameNow)} refused={dragged.target.kind === 'refused'} />
+            );
+        }
+        return barred === 'picks' || (barred && moves.working)
+            ? <DragLayer labels={labels} layerRef={dragLayer} place={drag.place} copy={null} words={why} refused={false} /> : null;
+    };
     const relatedcount = related.status === 'ready' ? related.items.length : null;
     const widthstyle = {
         [WIDTH_PROPERTY]: `${side.outline.width}px`, [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
+        [MESSAGE_PROPERTY]: `calc(0.5rem + ${dockroom}px)`,
     } as CSSProperties;
     const rootclasses = ['local-dimensions-hubv2-layout', LAYOUT_CLASSES[layout]];
     if (moving !== null) {
@@ -4090,7 +4584,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             listRef={listRef}
                             actions={outlineActions}
                             display={display}
-                            toolsFor={(id, hovered) => toolsFor(id, 'outline', hovered)}
+                            narrow={rowroom.narrow}
+                            toolsFor={(row, hovered) => (dragged ? null
+                                : toolsFor(row.id, 'outline', hovered, rowTools(rowroom, row.level)))}
                             menuOpen={menuIn(menu, 'outline')}
                             editor={outlineEditor()}
                             hints={outlineHints()}
@@ -4101,6 +4597,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             impact={impact}
                             multiselect={multiselect}
                             picked={pickedset}
+                            out={moves.out}
+                            dragged={dragged}
+                            cue={cueFor(rows, dragged, moves.out)}
+                            message={message('outline')}
+                            room={messageroom}
+                            asked={question !== null}
+                            landed={landed}
                         />
                     ) : null}
                     {layout === 'both' && !side.stacked ? (
@@ -4205,6 +4708,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                     <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} />
                                 </ReactFlow>
                             </CanvasContext.Provider>
+                            {message('map')}
                         </div>
                     ) : null}
                 </div>
@@ -4215,10 +4719,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     actions={actionsFor(['bulk'], selectedcontext)}
                     onRun={(id) => runAction(id, null)}
                     onClear={clearPicked}
+                    onRoom={(height) => setDockroom(height === 0 ? 0 : height + DOCK_STANDS)}
                 />
             </div>
             {panelSide()}
             <div className="visually-hidden" aria-live="polite">{announcement}</div>
+            {dragging()}
             {overlays()}
         </div>
     );

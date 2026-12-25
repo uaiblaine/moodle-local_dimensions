@@ -1,13 +1,17 @@
-import{escapeHtml as s}from"./html";import{fill as l,fillObject as a}from"./strings";/**
- * The HTML of the move confirmation: where the competency goes, and which rules core resets on the way.
+import{fill as a,fillObject as v}from"./strings";import{ROOT as p}from"./tree";/**
+ * The words of a move: which rules core erases on the way, and how it ended.
  *
  * core_competency\api::set_parent_competency() resets the rule of the competency's current parent
- * and of its new parent, whatever the rule was. The confirmation names each one that has a rule
- * today, as the delete confirmation names the parent's; with neither, it says nothing about rules.
- * (Core also resets the moved competency's own rule when it moves under one of its descendants,
- * which the canvas refuses before asking.)
+ * and of its new parent, whatever the rule was. "Move to" names each one that has a rule today, before
+ * its button and as the question of a move that somebody else's door asked for, as the delete
+ * confirmation names the parent's; with neither, it says nothing about rules. The classic list and the
+ * competency form say the same sentences (amd/src/central/rule_reset.js): keep the two in step.
+ *
+ * How it ended is said twice in one voice: a short line in the message under the tree, which has the row
+ * beside it, and the whole sentence, with the name, in the live region. The place in them is the one the
+ * server gave. Every value is plain text, drawn by React and never as markup.
  *
  * @module     local_dimensions/hubv2/move
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const m=t=>!!t&&!!t.ruletype,p=(t,r,n,e=o=>o)=>[m(r)?l(t.hubv2_moverule_oldparent,e(r.shortname)):"",m(n)?l(t.hubv2_moverule_newparent,e(n.shortname)):""].filter(o=>o!==""),h=(t,r,n,e)=>{const o=s(r),i=e?a(t.hubv2_moveconfirm,{name:o,parent:s(e.shortname)}):l(t.hubv2_moveconfirmroot,o),u=p(t,n,e,s).map(v=>`<p>${v}</p>`).join("");return`<p>${i}</p>${u}`};export{h as moveBody,p as ruleNotes};
+ */const x=(t,r)=>[...t.map(o=>({answer:o,side:"old"})),{answer:r,side:"new"}].flatMap(({answer:o,side:i})=>o?.node?.ruletype?[{id:o.node.id,shortname:o.node.shortname,side:i}]:[]),w=(t,r)=>r.map(({shortname:e,side:o})=>a(o==="old"?t.hubv2_moverule_oldparent:t.hubv2_moverule_newparent,e)),c=t=>{const{node:r,branches:e}=t,o=e.find(({parent:n})=>n===r.parentid)?.page,i=o?.items.findIndex(n=>n.id===r.id)??-1;return o&&i>=0?{parent:r.parentid,index:i,total:o.total}:null},l=(t,r)=>v(t.split("{$a->parent}")[1]??"",r).replace(/^[\s,;:]+/,""),g=(t,r,e)=>e===""?a(t.hubv2_move_not,r):v(t.hubv2_bulk_move_refused,{name:`"${r}"`,reason:e}),h=(t,r,e,o,i)=>{const n={name:r,parent:o,position:String(e.index+1),total:String(e.total)},s=v(e.parent===p?t.hubv2_move_partlytop:t.hubv2_move_partly,n);return i===""?s:`${s} ${a(t.hubv2_move_reason,i)}`},_=(t,r,e,o,i)=>{const n={name:e,parent:i,position:String(o.index+1),total:String(o.total)},s=o.parent===p;let d,u;return r.back?(d=s?t.hubv2_movedshort_backtop:t.hubv2_movedshort_back,u=s?t.hubv2_moved_backtop:t.hubv2_moved_back):r.from===o.parent?(d=t.hubv2_movedshort_within,u=t.hubv2_moved_within):(d=s?t.hubv2_movedshort_totop:t.hubv2_movedshort_to,u=s?t.hubv2_moved_totop:t.hubv2_moved_to),{text:v(d,n),said:v(u,n),failed:!1,tail:l(d,n)}},m=(t,r,e,o)=>{const i=a(t.hubv2_editor_created,r);if(e.kind==="moved"||e.kind==="same")return{text:i,said:i,failed:!1};const n="placed"in e&&e.placed?c(e.placed):null,s=n?h(t,r,n,n.parent===p?"":o(n.parent),"reason"in e?e.reason:""):t.hubv2_editor_placeunknown;return{text:`${i} ${s}`,said:`${i} ${s}`,failed:!0}},M=(t,r,e,o,i)=>{if(r.created!==void 0)return m(t,r.created,e,i);const n=i(r.id),s=d=>({text:d,said:d,failed:!0});switch(e.kind){case"moved":return _(t,r,n,e.at,e.at.parent===p?"":i(e.at.parent));case"partly":return s(h(t,n,e.at,e.at.parent===p?"":i(e.at.parent),e.reason));case"not":return s(g(t,n,e.reason));case"unknown":return s(a(t.hubv2_move_unknown,n));case"gone":return s(a(o?t.hubv2_move_goneafter:t.hubv2_move_gone,e.what==="parent"?i(r.place.parent):n));case"elsewhere":return s(a(t.hubv2_move_elsewhere,n));case"lost":return s(a(t.hubv2_move_lost,n));case"inside":return s(t.hubv2_moveinvalid);case"same":{const d=r.back&&e.placed?c(e.placed):null;return d?_(t,r,n,d,d.parent===p?"":i(d.parent)):null}default:return null}};export{m as createdWords,M as outcomeWords,h as partlyWords,w as ruleNotes,x as rulesLost,c as standOf};

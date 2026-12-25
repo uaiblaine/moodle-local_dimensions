@@ -75,6 +75,13 @@ const forgetBranch = /* @__PURE__ */ __name((tree, id) => {
   next.expanded = next.expanded.filter((open) => open !== id);
   return next;
 }, "forgetBranch");
+const settleMove = /* @__PURE__ */ __name((tree, placed) => {
+  const { node, pathids, parents, branches } = placed;
+  const left = branches.filter((branch) => branch.parent !== node.parentid).map(({ parent, page }) => ({ parent, page: { ...page, items: page.items.filter((item) => item.id !== node.id) } }));
+  const fresh = [...parents, node].reduce((current, item) => replaceNode(current, item), tree);
+  const settled = [...left, ...branches.filter((branch) => branch.parent === node.parentid)].filter(({ parent, page }) => page.items.length > 0 || hasBranch(fresh, parent)).reduce((current, { parent, page }) => insertChildren(current, parent, page), fresh);
+  return expandPath(settled, pathids.filter((id) => hasBranch(settled, id)));
+}, "settleMove");
 const removeNode = /* @__PURE__ */ __name((tree, id) => {
   const node = tree.nodes[id];
   if (!node) {
@@ -139,6 +146,7 @@ export {
   removeNode,
   replaceNode,
   setExpanded,
+  settleMove,
   visibleItems
 };
 //# sourceMappingURL=tree.dev.js.map

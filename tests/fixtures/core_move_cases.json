@@ -1,0 +1,139 @@
+[
+    {
+        "name": "a new parent puts it after its children, empties both parents' rules, keeps its own and closes the gap",
+        "start": {
+            "A": {"number": 0, "rule": true}, "A1": {"parent": "A", "number": 0, "rule": true}, "A2": {"parent": "A", "number": 1},
+            "A3": {"parent": "A", "number": 2}, "A11": {"parent": "A1", "number": 0},
+            "B": {"number": 1, "rule": true}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1, "rule": true}
+        },
+        "calls": [["parent", "A1", "B", true]],
+        "end": {
+            "A": {"number": 0}, "A2": {"parent": "A", "number": 0}, "A3": {"parent": "A", "number": 1},
+            "B": {"number": 1}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1, "rule": true},
+            "A1": {"parent": "B", "number": 2, "rule": true}, "A11": {"parent": "A1", "number": 0}
+        }
+    },
+    {
+        "name": "the top level is a parent like the others",
+        "start": {
+            "A": {"number": 0, "rule": true}, "A1": {"parent": "A", "number": 0}, "A2": {"parent": "A", "number": 1},
+            "B": {"number": 1, "rule": true}
+        },
+        "calls": [["parent", "A1", null, true], ["up", "A1", null, true]],
+        "end": {"A": {"number": 0}, "A2": {"parent": "A", "number": 0}, "A1": {"number": 1}, "B": {"number": 2, "rule": true}}
+    },
+    {
+        "name": "the parent it has already, itself and a parent that is gone are refused, and no rule is lost",
+        "start": {"A": {"number": 0, "rule": true}, "A1": {"parent": "A", "number": 0, "rule": true}, "A2": {"parent": "A", "number": 1}},
+        "calls": [["parent", "A1", "A", "refused"], ["parent", "A1", "A1", "refused"], ["parent", "A1", "missing", "refused"]],
+        "end": {"A": {"number": 0, "rule": true}, "A1": {"parent": "A", "number": 0, "rule": true}, "A2": {"parent": "A", "number": 1}}
+    },
+    {
+        "name": "as many steps as places, and a reorder keeps the parent's rule",
+        "start": {
+            "A": {"number": 0, "rule": true}, "A1": {"parent": "A", "number": 0}, "A2": {"parent": "A", "number": 1},
+            "A3": {"parent": "A", "number": 2}, "A4": {"parent": "A", "number": 3}
+        },
+        "calls": [["up", "A4", null, true], ["up", "A4", null, true], ["up", "A4", null, true], ["down", "A1", null, true]],
+        "end": {
+            "A": {"number": 0, "rule": true}, "A4": {"parent": "A", "number": 0}, "A2": {"parent": "A", "number": 1},
+            "A1": {"parent": "A", "number": 2}, "A3": {"parent": "A", "number": 3}
+        }
+    },
+    {
+        "name": "a step past an end answers false and changes nothing",
+        "start": {"A": {"number": 0}, "B": {"number": 1}},
+        "calls": [["up", "A", null, false], ["down", "B", null, false]],
+        "end": {"A": {"number": 0}, "B": {"number": 1}}
+    },
+    {
+        "name": "a parent inside itself is accepted: its children go up one level, by id, and its own rule is emptied",
+        "start": {
+            "P": {"number": 0, "rule": true}, "X": {"parent": "P", "number": 0, "rule": true}, "Y": {"parent": "P", "number": 1},
+            "X1": {"parent": "X", "number": 1, "rule": true}, "X2": {"parent": "X", "number": 0}, "X11": {"parent": "X1", "number": 0}
+        },
+        "calls": [["parent", "X", "X1", true]],
+        "end": {
+            "P": {"number": 0}, "Y": {"parent": "P", "number": 0}, "X1": {"parent": "P", "number": 1}, "X2": {"parent": "P", "number": 2},
+            "X11": {"parent": "X1", "number": 0}, "X": {"parent": "X1", "number": 1}
+        }
+    },
+    {
+        "name": "a parent further inside itself breaks the branch up the same way",
+        "start": {
+            "X": {"number": 0, "rule": true}, "X1": {"parent": "X", "number": 0, "rule": true}, "X11": {"parent": "X1", "number": 0, "rule": true},
+            "X2": {"parent": "X", "number": 1}, "Y": {"number": 1}
+        },
+        "calls": [["parent", "X", "X11", true]],
+        "end": {
+            "Y": {"number": 0}, "X1": {"number": 1, "rule": true}, "X2": {"number": 2}, "X11": {"parent": "X1", "number": 0},
+            "X": {"parent": "X11", "number": 0}
+        }
+    },
+    {
+        "name": "the same number twice: the first step up of a newcomer passes nobody, the second passes both",
+        "start": {
+            "A": {"number": 0}, "B": {"number": 1}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1},
+            "B3": {"parent": "B", "number": 2}, "B4": {"parent": "B", "number": 2}
+        },
+        "calls": [["parent", "A", "B", true], ["up", "A", null, true], ["up", "A", null, true]],
+        "end": {
+            "B": {"number": 0}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1}, "A": {"parent": "B", "number": 2},
+            "B3": {"parent": "B", "number": 3}, "B4": {"parent": "B", "number": 3}
+        }
+    },
+    {
+        "name": "the same number twice: a step passes both, up and down",
+        "start": {"A": {"number": 0}, "B": {"number": 1}, "C": {"number": 1}, "D": {"number": 2}, "E": {"number": 4}},
+        "calls": [["up", "D", null, true], ["down", "A", null, true]],
+        "end": {"A": {"number": 1}, "D": {"number": 0}, "B": {"number": 2}, "C": {"number": 2}, "E": {"number": 4}}
+    },
+    {
+        "name": "the first number twice: no step up is taken, though one of the two is drawn second",
+        "start": {"A": {"number": 0}, "B": {"number": 0}, "C": {"number": 1}},
+        "calls": [["up", "A", null, false], ["up", "B", null, false]],
+        "end": {"A": {"number": 0}, "B": {"number": 0}, "C": {"number": 1}}
+    },
+    {
+        "name": "a number missing: a newcomer takes the count of the children, which is not the last place",
+        "start": {
+            "A": {"number": 0}, "B": {"number": 1}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1},
+            "B3": {"parent": "B", "number": 5}
+        },
+        "calls": [["parent", "A", "B", true], ["down", "A", null, false]],
+        "end": {
+            "B": {"number": 0}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 1}, "A": {"parent": "B", "number": 3},
+            "B3": {"parent": "B", "number": 5}
+        }
+    },
+    {
+        "name": "a number missing: a step into it passes nobody, and the last place is out of reach",
+        "start": {"A": {"number": 0}, "B": {"number": 1}, "C": {"number": 5}},
+        "calls": [["down", "B", null, true], ["down", "B", null, false], ["up", "C", null, true]],
+        "end": {"A": {"number": 0}, "B": {"number": 2}, "C": {"number": 4}}
+    },
+    {
+        "name": "a number missing: a newcomer can take the number of another, and one step up puts it before",
+        "start": {
+            "A": {"number": 0}, "B": {"number": 1}, "B1": {"parent": "B", "number": 0}, "B2": {"parent": "B", "number": 3},
+            "B3": {"parent": "B", "number": 4}
+        },
+        "calls": [["parent", "A", "B", true], ["up", "A", null, true]],
+        "end": {
+            "B": {"number": 0}, "B1": {"parent": "B", "number": 0}, "A": {"parent": "B", "number": 2}, "B2": {"parent": "B", "number": 3},
+            "B3": {"parent": "B", "number": 4}
+        }
+    },
+    {
+        "name": "leaving a branch moves up only the numbers after its own",
+        "start": {
+            "A": {"number": 0}, "A1": {"parent": "A", "number": 0}, "A2": {"parent": "A", "number": 1}, "A3": {"parent": "A", "number": 1},
+            "A4": {"parent": "A", "number": 3}, "B": {"number": 1}
+        },
+        "calls": [["parent", "A2", "B", true]],
+        "end": {
+            "A": {"number": 0}, "A1": {"parent": "A", "number": 0}, "A3": {"parent": "A", "number": 1}, "A4": {"parent": "A", "number": 2},
+            "B": {"number": 1}, "A2": {"parent": "B", "number": 0}
+        }
+    }
+]

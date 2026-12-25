@@ -18,7 +18,8 @@
  *
  * Hovering a card or a row offers its first two actions and "More", the item's menu; on the selected item they
  * stay, and where there is width (a card, or a row when the tree has the whole workspace) two more join them and
- * the first takes its word. Every action passes through the registry's decision (commands.actionState), so the
+ * the first takes its word. How much of that a row has room for beside its name is decided for each row
+ * (outlinewidth.rowTools). Every action passes through the registry's decision (commands.actionState), so the
  * toolbar offers nothing the menu refuses, a reader none of it, and none is drawn during a move or while the bulk
  * dock acts.
  *
@@ -33,6 +34,7 @@ import {actionState, specOf} from './commands';
 import type {ActionContext, ActionId, ActionView} from './commands';
 import {drawnPane} from './focusreturn';
 import type {Pane} from './focusreturn';
+import type {RowTools} from './outlinewidth';
 
 /** The actions of a competency's toolbar: always, and besides them on the selected one where there is width. */
 const NODE_TOOLS: ActionId[] = ['edit', 'addchild'];
@@ -49,8 +51,8 @@ export type ToolbarAsk = {
     hovered: boolean,
     // The pane the selected item's toolbar is pinned in (toolbarHome).
     home: Pane | null,
-    // Whether the pane is too narrow for a row to carry the toolbar beside its name (outlinewidth.isNarrow).
-    narrow?: boolean,
+    // How much of the toolbar the row has room for beside its name (outlinewidth.rowTools); a card has room for all.
+    room?: RowTools,
 };
 
 /** An item's toolbar; "More" always follows the actions. */
@@ -132,14 +134,15 @@ export const itemTools = (context: ActionContext, ask: ToolbarAsk): ItemTools | 
     }
     const pinned = ask.selected && ask.home === ask.pane;
     const shown = pinned || (ask.hovered && !ask.selected);
-    const wide = pinned && (ask.pane === 'map' || context.layout === 'outline');
+    const room = ask.room ?? 'all';
+    const wide = pinned && room === 'all' && (ask.pane === 'map' || context.layout === 'outline');
     const actions = wanted(context.node === null, shown, wide, ask.pane)
         .map((id) => ({spec: specOf(id), state: actionState(id, context)}))
         .filter((view) => view.state !== 'hidden');
     if (actions.length === 0) {
         return null;
     }
-    if (ask.narrow) {
+    if (room === 'more') {
         // "More" alone, whose menu holds them all; the root's row keeps the "+" it always offers.
         return {actions: actions.filter((view) => view.spec.id === 'addtop'), primary: null, replaces: shown};
     }

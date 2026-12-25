@@ -35,8 +35,8 @@ import type {Lens} from './insights';
 import {OUTLINE_WIDTH, outlineBounds, takeStoredWidth} from './outlinewidth';
 import {keepView, keptView, panelDrawn, showsSelection} from './panelstate';
 import type {KeptView} from './panelstate';
-import {isStacked, panelBounds} from './panelwidth';
-import {clampWidth, firstWidth} from './panewidth';
+import {isStacked, openingWidth, panelBounds} from './panelwidth';
+import {clampWidth} from './panewidth';
 import type {PaneBounds} from './panewidth';
 import type {Layout} from './selection';
 import type {HubProps} from './types';
@@ -233,14 +233,15 @@ export const usePanes = (options: PanesOptions): Panes => {
     };
 
     const outlinebounds = outlineBounds(room.panes);
-    const panelbounds = panelBounds(room.root, layout, outlinechosen || OUTLINE_WIDTH.initial);
-    const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : firstWidth(panelbounds);
+    const outlineasked = outlinechosen || OUTLINE_WIDTH.initial;
+    const panelbounds = panelBounds(room.root, layout, outlineasked);
+    const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(room.root, layout, outlineasked);
     return {
         stacked,
         drawn,
         describes: showsSelection(facts),
         outline: {
-            width: clampWidth(outlinebounds, outlinechosen || OUTLINE_WIDTH.initial),
+            width: clampWidth(outlinebounds, outlineasked),
             /**
              * The widths the outline may take.
              *

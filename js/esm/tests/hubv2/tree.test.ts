@@ -22,7 +22,7 @@
 
 import {
     ROOT, ancestors, branchHas, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    missingBranches, removeNode, replaceNode, setExpanded, visibleItems,
+    missingBranches, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -150,5 +150,87 @@ describe('the tree', () => {
         expect(branchHas(open, 1, 12)).toBe(true);
         expect(branchHas(open, 1, 13)).toBe(false);
         expect(branchHas(open, 99, 1)).toBe(false);
+    });
+});
+
+describe('a move put in the tree', () => {
+    /**
+     * Two open roots: 1 holds 11 and 12 (open, with 121), 2 holds 21.
+     *
+     * @returns {object} The tree.
+     */
+    const two = () => {
+        let tree = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
+        tree = insertChildren(tree, 1, {items: [node(11, 1), node(12, 1, true)], total: 2});
+        tree = insertChildren(tree, 2, {items: [node(21, 2)], total: 1});
+        return expandPath(insertChildren(tree, 12, {items: [node(121, 12)], total: 1}), [1, 2, 12]);
+    };
+    const placed = {
+        node: node(12, 2, true), pathids: [2], parents: [node(1, ROOT, true), node(2, ROOT, true)],
+        branches: [
+            {parent: 2, page: {items: [node(12, 2, true), node(21, 2)], total: 2}},
+            {parent: 1, page: {items: [node(11, 1)], total: 1}},
+        ],
+    };
+
+    it('leaves the old branch and joins the new one, whichever was read first, closed and with its children forgotten', () => {
+        for (const branches of [placed.branches, [...placed.branches].reverse()]) {
+            const tree = settleMove(two(), {...placed, branches});
+            expect(tree.branches[1]).toEqual({ids: [11], total: 1});
+            expect(tree.branches[2]).toEqual({ids: [12, 21], total: 2});
+            expect(tree.nodes[12].parentid).toBe(2);
+            expect(isExpanded(tree, 12)).toBe(false);
+            expect(hasBranch(tree, 12)).toBe(false);
+            expect(tree.nodes[121]).toBeUndefined();
+        }
+    });
+
+    it('believes only its own parent\'s page about where it is', () => {
+        const old = {parent: 1, page: {items: [node(11, 1), node(12, 1, true)], total: 2}};
+        const torn = {...placed, branches: [old, placed.branches[0]]};
+        const tree = settleMove(two(), torn);
+        expect(tree.branches[1].ids).toEqual([11]);
+        expect(tree.nodes[12].parentid).toBe(2);
+    });
+
+    it('keeps its own branch open in a reorder', () => {
+        const tree = settleMove(two(), {
+            node: node(12, 1, true), pathids: [1], parents: [node(1, ROOT, true)],
+            branches: [{parent: 1, page: {items: [node(12, 1, true), node(11, 1)], total: 2}}],
+        });
+        expect(tree.branches[1].ids).toEqual([12, 11]);
+        expect(isExpanded(tree, 12)).toBe(true);
+        expect(tree.branches[12].ids).toEqual([121]);
+    });
+
+    it('closes it in a reorder when it has no children left', () => {
+        const tree = settleMove(two(), {
+            node: node(12, 1), pathids: [1], parents: [node(1, ROOT, true)],
+            branches: [{parent: 1, page: {items: [node(12, 1), node(11, 1)], total: 2}}],
+        });
+        expect(isExpanded(tree, 12)).toBe(false);
+        expect(hasBranch(tree, 12)).toBe(false);
+    });
+
+    it('opens the new parent, and closes an old one that has no children left', () => {
+        const start = setExpanded(two(), 2, false);
+        const tree = settleMove(start, {
+            node: node(21, 1), pathids: [1], parents: [node(2), node(1, ROOT, true)],
+            branches: [{parent: 2, page: {items: [], total: 0}},
+                {parent: 1, page: {items: [node(11, 1), node(12, 1, true), node(21, 1)], total: 3}}],
+        });
+        expect(tree.branches[1].ids).toEqual([11, 12, 21]);
+        expect(isExpanded(tree, 2)).toBe(false);
+        expect(hasBranch(tree, 2)).toBe(false);
+        const into = settleMove(start, placed);
+        expect(isExpanded(into, 2)).toBe(true);
+        // Immutable: the tree it was given is as it was.
+        expect(start.branches[1].ids).toEqual([11, 12]);
+        expect(isExpanded(start, 2)).toBe(false);
+    });
+
+    it('takes the parents\' own fields, a rule core emptied among them', () => {
+        const ruled = replaceNode(two(), {...node(1, ROOT, true), ruletype: 'rule'});
+        expect(settleMove(ruled, placed).nodes[1].ruletype).toBeNull();
     });
 });
