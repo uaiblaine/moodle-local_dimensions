@@ -188,6 +188,41 @@ export const forgetBranch = (tree: Tree, id: number): Tree => {
     return next;
 };
 
+/** What was read of a competency and its parents after a move: all the tree needs to show where it is now. */
+export type Placed = {
+    node: StructureNode,
+    // Its ancestors, root first, as the server has them.
+    pathids: number[],
+    // The parents the move touched, read again: the old one, the new one, and the one it has if it is neither.
+    parents: StructureNode[],
+    // The children of each of them, from the first one on, each page with its parent's total.
+    branches: {parent: number, page: NodePage}[],
+};
+
+/**
+ * Show where a competency is after a move, in one new tree: the branches it left and joined, both parents' own fields (their
+ * rules, whether they still have children), and its new parent open.
+ *
+ * The branch it is in comes last, whatever the order given: a page forgets every child it does not name, with all that is
+ * known below it, even one placed elsewhere already. So the branch it left closes it and forgets its children, whose depth,
+ * and so their taxonomy, changed; a reorder closes nothing. The two pages may have been read at different moments: only
+ * its own parent's may name it.
+ *
+ * @param {object} tree The tree.
+ * @param {object} placed What was read.
+ * @returns {object} The new tree.
+ */
+export const settleMove = (tree: Tree, placed: Placed): Tree => {
+    const {node, pathids, parents, branches} = placed;
+    const left = branches.filter((branch) => branch.parent !== node.parentid).map(({parent, page}) =>
+        ({parent, page: {...page, items: page.items.filter((item) => item.id !== node.id)}}));
+    const fresh = [...parents, node].reduce((current, item) => replaceNode(current, item), tree);
+    const settled = [...left, ...branches.filter((branch) => branch.parent === node.parentid)]
+        .filter(({parent, page}) => page.items.length > 0 || hasBranch(fresh, parent))
+        .reduce((current, {parent, page}) => insertChildren(current, parent, page), fresh);
+    return expandPath(settled, pathids.filter((id) => hasBranch(settled, id)));
+};
+
 /**
  * Remove a competency and everything below it, as after its deletion.
  *

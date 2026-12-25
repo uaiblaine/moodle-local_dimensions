@@ -1,1 +1,1 @@
-s/confirmMove = oneAtATime\(async\((name, oldparentid, newparentid, newparentname)\) => \{(.*?)\n\}\);/confirmMove = async($1) => {$2\n};/s;
+s/confirmMove = oneAtATime\(async\((id, name, oldparentid, newparentid, newparentname, onInside)\) => \{(.*?)\n\}\);/confirmMove = async($1) => {$2\n};/s;

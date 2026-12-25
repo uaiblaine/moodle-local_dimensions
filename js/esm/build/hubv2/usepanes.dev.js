@@ -18,8 +18,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { load, notifyError } from "./amd";
 import { OUTLINE_WIDTH, outlineBounds, takeStoredWidth } from "./outlinewidth";
 import { keepView, keptView, panelDrawn, showsSelection } from "./panelstate";
-import { isStacked, panelBounds } from "./panelwidth";
-import { clampWidth, firstWidth } from "./panewidth";
+import { isStacked, openingWidth, panelBounds } from "./panelwidth";
+import { clampWidth } from "./panewidth";
 const FRAME = '[data-region="panel-divider"], [data-action="hide-panel"], [data-action="show-panel"]';
 const usePanes = /* @__PURE__ */ __name((options) => {
   const { saved, layout, checker, moving, root, panes, fallback, onHide } = options;
@@ -110,14 +110,15 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     }
   }, "show");
   const outlinebounds = outlineBounds(room.panes);
-  const panelbounds = panelBounds(room.root, layout, outlinechosen || OUTLINE_WIDTH.initial);
-  const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : firstWidth(panelbounds);
+  const outlineasked = outlinechosen || OUTLINE_WIDTH.initial;
+  const panelbounds = panelBounds(room.root, layout, outlineasked);
+  const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(room.root, layout, outlineasked);
   return {
     stacked,
     drawn,
     describes: showsSelection(facts),
     outline: {
-      width: clampWidth(outlinebounds, outlinechosen || OUTLINE_WIDTH.initial),
+      width: clampWidth(outlinebounds, outlineasked),
       /**
        * The widths the outline may take.
        *

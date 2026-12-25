@@ -69,15 +69,16 @@ Feature: Run the Competency hub's commands from the keyboard
     And I should see "Move Leaf A1" in the ".local-dimensions-hubv2-movedialog[role='dialog']" "css_element"
     And I should see "Top level of Behat framework" in the ".local-dimensions-hubv2-movedialog [role='tree']" "css_element"
     And I should see "Current parent" in the "//*[contains(@class, 'local-dimensions-hubv2-movedialog')]//li[@role='treeitem'][contains(., 'Domain A')]" "xpath_element"
-    And the "aria-disabled" attribute of "//*[contains(@class, 'local-dimensions-hubv2-movedialog')]//li[@role='treeitem'][contains(., 'Domain A')]" "xpath_element" should contain "true"
-    # The tree of possible parents is one Tab stop after the search field: Down twice reaches Domain B.
+    # It opens on the parent and the place the competency has.
+    And the "aria-selected" attribute of "//*[contains(@class, 'local-dimensions-hubv2-movedialog')]//li[@role='treeitem'][contains(., 'Domain A')]" "xpath_element" should contain "true"
+    And the field "Position" matches value "1: at the start"
+    # The tree of possible parents is one Tab stop after the search field, entered at that parent: Down reaches Domain B.
     And I press the tab key
-    And I press the down key
     And I press the down key
     And I press the enter key
     And the "aria-selected" attribute of "//*[contains(@class, 'local-dimensions-hubv2-movedialog')]//li[@role='treeitem'][contains(., 'Domain B')]" "xpath_element" should contain "true"
-    # Domain A has a rule, which core resets when it loses a child: the dialogue says so before its buttons.
-    And I should see "The rule of \"Domain A\", the current parent, will be reset." in the ".local-dimensions-hubv2-movedialog" "css_element"
+    # Domain A has a rule, which core erases when it loses a child: the dialogue says so before its buttons.
+    And I should see "The rule of \"Domain A\", the current parent, will be erased." in the ".local-dimensions-hubv2-movedialog" "css_element"
     And I press "Move under Domain B"
     And ".local-dimensions-hubv2-movedialog" "css_element" should not exist
     And I should see "Domain B" in the "aside.local-dimensions-hubv2-panel" "css_element"

@@ -26,6 +26,8 @@
 import {load} from './amd';
 import type {AjaxRequest, RuleConfig} from './amd';
 import type {FieldEntry} from './bulk';
+import type {ReadAsk, Reading} from './moves';
+import type {MoveCall} from './movesteps';
 import type {AppearanceAnswer, DeleteCheck, Insights, NodePage, PathItem, StructureNode, Usage, UsageRequest} from './types';
 
 /** A child competency as the rule dialogue lists it. */
@@ -34,14 +36,33 @@ type Child = {id: number, shortname: string};
 /** What get_structure_node answers. */
 export type NodeAnswer = {found: boolean, node?: StructureNode, pathids?: number[]};
 
+/** How long a request may stay without an answer, in milliseconds; a proxy gives up sooner. */
+export const PATIENCE = 90000;
+
+/**
+ * Wait for a request no longer than PATIENCE. Core never settles some: one that fails after a person was asked whether to leave
+ * the page and stayed (core/ajax takes the page as unloading from then on), and one that met an expired session. What
+ * waits for it would wait for ever: a move with every move after it (lane.ts), a question with every one after it.
+ *
+ * @param {Promise} work The request.
+ * @returns {Promise} Its outcome, or the rejection core/ajax has for a proxy that gave up, which every caller knows as lost.
+ */
+const inTime = <T>(work: Promise<T>): Promise<T> => {
+    let timer = 0;
+    const late = new Promise<never>((resolve, reject) => {
+        timer = window.setTimeout(() => reject(new Error('HTTP 504: Gateway Timeout')), PATIENCE);
+    });
+    return Promise.race([work, late]).finally(() => window.clearTimeout(timer));
+};
+
 /**
  * Call several web services in one request.
  *
  * @param {Array} requests The calls.
- * @returns {Promise} Resolves with the answers in order.
+ * @returns {Promise} Resolves with the answers in order; rejects when no answer comes in time.
  */
 const callMany = (requests: AjaxRequest[]): Promise<unknown[]> =>
-    load('core/ajax').then((ajax) => Promise.all(ajax.call(requests)));
+    inTime(load('core/ajax').then((ajax) => Promise.all(ajax.call(requests))));
 
 /**
  * Call one web service.
@@ -140,7 +161,7 @@ export const readUsage = async(requests: UsageRequest[]): Promise<(Usage | null)
     const calls = requests.map((args) => ({methodname: 'local_dimensions_competency_usage', args}));
     try {
         const ajax = await load('core/ajax');
-        const answers = await Promise.allSettled(ajax.call(calls));
+        const answers = await inTime(Promise.allSettled(ajax.call(calls)));
         return answers.map((answer) => (answer.status === 'fulfilled' ? answer.value as Usage : null));
     } catch {
         return requests.map(() => null);
@@ -211,26 +232,48 @@ export const deleteCompetency = (id: number): Promise<boolean> =>
     call<boolean>('core_competency_delete_competency', {id});
 
 /**
- * Move a competency one place among its siblings.
+ * What a move is decided from and what is drawn after it: competencies with their ancestors, and pages of children, in one
+ * request.
  *
- * @param {number} id The competency.
- * @param {boolean} up Up when true, down otherwise.
- * @returns {Promise} Resolves once moved.
+ * @param {number} frameworkid The framework.
+ * @param {object} ask The competencies and the pages.
+ * @returns {Promise} Resolves with the answers of each, in the same order.
  */
-export const moveOne = (id: number, up: boolean): Promise<unknown> =>
-    call(up ? 'core_competency_move_up_competency' : 'core_competency_move_down_competency', {id});
+export const readForMove = async(frameworkid: number, ask: ReadAsk): Promise<Reading> => {
+    const answers = await callMany([
+        ...ask.nodes.map((competencyid) => ({methodname: 'local_dimensions_get_structure_node', args: {competencyid}})),
+        ...ask.pages.map(({parent, from, count}) => ({
+            methodname: 'local_dimensions_browse_structure',
+            args: {frameworkid, parentid: parent, limitfrom: from, limitnum: count},
+        })),
+    ]);
+    return {
+        nodes: answers.slice(0, ask.nodes.length) as NodeAnswer[],
+        pages: answers.slice(ask.nodes.length) as NodePage[],
+    };
+};
 
 /**
- * Move a competency up several places among its siblings, in one request: core runs the calls in
- * order, each one place.
+ * One of a move's calls as core's service takes it.
  *
  * @param {number} id The competency.
- * @param {number} times How many places.
- * @returns {Promise} Resolves once moved.
+ * @param {object} call A new parent, or one place up or down.
+ * @returns {object} The request.
  */
-export const moveUpTimes = (id: number, times: number): Promise<unknown> => (times > 0
-    ? callMany(Array.from({length: times}, () => ({methodname: 'core_competency_move_up_competency', args: {id}})))
-    : Promise.resolve(null));
+const moveRequest = (id: number, call: MoveCall): AjaxRequest => (call.kind === 'parent'
+    ? {methodname: 'core_competency_set_parent_competency', args: {competencyid: id, parentid: call.parent}}
+    : {methodname: `core_competency_move_${call.kind}_competency`, args: {id}});
+
+/**
+ * Send core's calls on one competency in one request: core runs them in order and stops at the first it refuses, and what
+ * ran before stays done. The only place that changes an order or a parent: everything else asks the lane (usemoves.ts).
+ *
+ * @param {number} id The competency.
+ * @param {Array} calls The calls, at most movesteps.CALLS_PER_REQUEST.
+ * @returns {Promise} Resolves once all ran; rejects with core's own exception, or with an Error when no answer came.
+ */
+export const sendMoves = (id: number, calls: MoveCall[]): Promise<unknown> =>
+    callMany(calls.map((call) => moveRequest(id, call)));
 
 /**
  * Create a competency from a name and an ID number, as the outline's inline editor does. Core appends it
@@ -257,16 +300,6 @@ export const createCompetency = (frameworkid: number, parentid: number, shortnam
  */
 export const renameCompetency = (id: number, shortname: string): Promise<unknown> =>
     call('core_competency_update_competency', {competency: {id, shortname}});
-
-/**
- * Give a competency a new parent; core appends it after the new parent's children.
- *
- * @param {number} competencyid The competency.
- * @param {number} parentid The new parent, 0 for the top level.
- * @returns {Promise} Resolves once moved.
- */
-export const setParent = (competencyid: number, parentid: number): Promise<unknown> =>
-    call('core_competency_set_parent_competency', {competencyid, parentid});
 
 /**
  * Store a competency's rule. Only the id and the rule fields are sent: core leaves every omitted

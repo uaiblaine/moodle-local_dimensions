@@ -185,12 +185,12 @@ Feature: Edit a competency in the workspace's window
       | parentid  | Domain A    |
       | ID number | TC          |
       | Scale     | Behat scale |
-    And I should see "The rule of \"Domain A\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    And I should see "The rule of \"Domain A\", the new parent, will be erased." in the "[data-region='parent-rule-notice']" "css_element"
     When I click on "Save changes" "button" in the "Edit competency" "dialogue"
     Then I should see "This ID number is already in use" in the "Edit competency" "dialogue"
     And the focused element is "ID number" "field"
     And the field "parentid" in the "Edit competency" "dialogue" matches value "Domain A"
-    And I should see "The rule of \"Domain A\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    And I should see "The rule of \"Domain A\", the new parent, will be erased." in the "[data-region='parent-rule-notice']" "css_element"
     # The panel is there, once.
     And ".local-dimensions-contrast" "css_element" should exist in the "Edit competency" "dialogue"
     And "(//section[contains(concat(' ', @class, ' '), ' local-dimensions-contrast ')])[2]" "xpath_element" should not exist

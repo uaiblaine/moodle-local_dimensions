@@ -114,6 +114,26 @@ export const isNetworkError = (error) => {
     return isFetchFailure(error);
 };
 
+/** @type {Number} How long a request may stay without an answer, in milliseconds; a proxy gives up sooner. */
+const PATIENCE = 90000;
+
+/**
+ * Wait for a request no longer than PATIENCE. Core never settles some: one that fails after a person was asked whether to
+ * leave the page and stayed (core/ajax takes the page as unloading from then on), and one that met an expired session. What
+ * lets one question in at a time would be held for good by it. The workspace's own requests have the same limit
+ * (js/esm/src/hubv2/repository.ts).
+ *
+ * @param {Promise} work The request, never the wait for a person's answer.
+ * @return {Promise} Its outcome, or the rejection core/ajax has for a proxy that gave up ({@see isNetworkError}).
+ */
+export const inTime = (work) => {
+    let timer = 0;
+    const late = new Promise((resolve, reject) => {
+        timer = window.setTimeout(() => reject(new Error('HTTP 504: Gateway Timeout')), PATIENCE);
+    });
+    return Promise.race([work, late]).finally(() => window.clearTimeout(timer));
+};
+
 /**
  * Route a rejected promise or caught error. Connectivity failures show a
  * friendly dismissible toast; genuine application errors keep routing through

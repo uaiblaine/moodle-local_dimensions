@@ -104,6 +104,14 @@ const ACTIONS = [
   { id: "fwdelete", scope: "framework", group: 3, label: "hubv2_fw_delete", icon: "fa-trash", danger: true },
   { id: "moveroot", scope: "move", group: 1, label: "hubv2_moveroot", icon: "fa-turn-up", changes: true },
   { id: "movecancel", scope: "move", group: 1, label: "hubv2_movecancel", icon: "fa-xmark" },
+  {
+    id: "undomove",
+    scope: "workspace",
+    group: 0,
+    label: "hubv2_cmd_undomove",
+    icon: "fa-rotate-left",
+    shortcut: { key: "Z", mod: true }
+  },
   { id: "viewoutline", scope: "workspace", group: 1, label: "hubv2_cmd_viewoutline", icon: "fa-list" },
   { id: "viewmap", scope: "workspace", group: 1, label: "hubv2_cmd_viewmap", icon: "fa-sitemap" },
   { id: "viewboth", scope: "workspace", group: 1, label: "hubv2_cmd_viewboth", icon: "fa-table-columns" },
@@ -181,6 +189,8 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
     return lensState(lens, context);
   }
   switch (spec.id) {
+    case "undomove":
+      return context.undoable ? "enabled" : "hidden";
     case "expandall":
       if (context.empty) {
         return "hidden";
@@ -232,6 +242,10 @@ const actionState = /* @__PURE__ */ __name((id, context) => {
   }
   return workspaceState(spec, context);
 }, "actionState");
+const waitsForMoves = /* @__PURE__ */ __name((id) => {
+  const { scope } = specOf(id);
+  return id === "addtop" || !["workspace", "move"].includes(scope) && id !== "moveup" && id !== "movedown";
+}, "waitsForMoves");
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
 const menuActionsFor = /* @__PURE__ */ __name((context) => {
   if (context.node) {
@@ -258,8 +272,10 @@ const sharedCommand = /* @__PURE__ */ __name((key) => {
   if (key.key === "F10" && key.shiftKey && !key.altKey && !withMod(key) || key.key === "ContextMenu" && bare(key)) {
     return "menu";
   }
-  if (withMod(key) && !key.altKey && !key.shiftKey && key.key.toLowerCase() === "k") {
-    return "palette";
+  const letters = { k: "palette", z: "undomove" };
+  const letter = letters[key.key.toLowerCase()];
+  if (letter && withMod(key) && !key.altKey && !key.shiftKey) {
+    return letter;
   }
   const finding = findingCommand(key);
   if (finding) {
@@ -325,6 +341,7 @@ export {
   menuActionsFor,
   shortcutAction,
   shortcutCaps,
-  specOf
+  specOf,
+  waitsForMoves
 };
 //# sourceMappingURL=commands.dev.js.map

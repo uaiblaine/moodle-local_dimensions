@@ -17,7 +17,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useId, useRef, useState } from "react";
-const Editor = /* @__PURE__ */ __name(({ labels, mode, label, level, initialname, initialidnumber, onSave, onCancel }) => {
+import { rowIndent } from "./outlinerows";
+const Editor = /* @__PURE__ */ __name((props) => {
+  const { labels, mode, label, level, narrow, initialname, initialidnumber, onSave, onCancel } = props;
   const [name, setName] = useState(initialname);
   const [idnumber, setIdnumber] = useState(initialidnumber);
   const [error, setError] = useState("");
@@ -68,11 +70,11 @@ const Editor = /* @__PURE__ */ __name(({ labels, mode, label, level, initialname
     }
   }, "onKeyDown");
   const described = error ? errorid : void 0;
-  return /* @__PURE__ */ jsxDEV("li", { role: "none", className: "local-dimensions-hubv2-oeditor", style: { paddingInlineStart: `${0.25 + (level - 1) * 1.25}rem` }, children: [
+  return /* @__PURE__ */ jsxDEV("li", { role: "none", className: "local-dimensions-hubv2-oeditor", style: { paddingInlineStart: rowIndent(level, narrow) }, children: [
     /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-label": label, className: "local-dimensions-hubv2-oeditor-group", onKeyDown, children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-otoggle", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-        lineNumber: 128,
+        lineNumber: 132,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -93,7 +95,7 @@ const Editor = /* @__PURE__ */ __name(({ labels, mode, label, level, initialname
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-          lineNumber: 129,
+          lineNumber: 133,
           columnNumber: 17
         }
       ),
@@ -114,33 +116,33 @@ const Editor = /* @__PURE__ */ __name(({ labels, mode, label, level, initialname
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-          lineNumber: 142,
+          lineNumber: 146,
           columnNumber: 21
         }
       ) : null,
       /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy, onClick: save, children: labels["core:save"] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-        lineNumber: 154,
+        lineNumber: 158,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onCancel, children: labels["core:cancel"] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-        lineNumber: 157,
+        lineNumber: 161,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-      lineNumber: 127,
+      lineNumber: 131,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("p", { id: errorid, className: "local-dimensions-hubv2-oeditor-error", role: "alert", children: error }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-      lineNumber: 159,
+      lineNumber: 163,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-    lineNumber: 126,
+    lineNumber: 130,
     columnNumber: 9
   });
 }, "Editor");

@@ -1,0 +1,364 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for a row of the outline: the order of its parts, the toolbar in the place of the count, a lens's and the checker's
+ * marks out of the part that gives way, and the display options, on the screen and in what is said. And what a drag draws on
+ * the rows.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {fireEvent, render, screen} from '@testing-library/react';
+import {createRef} from 'react';
+import {MARK_CLASSES} from '../../src/hubv2/lenses';
+import type {ItemMark} from '../../src/hubv2/lenses';
+import Outline from '../../src/hubv2/Outline';
+import type {OutlineActions, OutlineProps} from '../../src/hubv2/Outline';
+import {outlineRows} from '../../src/hubv2/outlinerows';
+import {KEYS} from '../../src/hubv2/strings';
+import type {Labels} from '../../src/hubv2/strings';
+import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import type {Framework, StructureNode} from '../../src/hubv2/types';
+
+const labels = {
+    ...Object.fromEntries(KEYS.map((key) => [key, key])),
+    'hubv2_a11y_rule': 'rule: {$a}', 'hubv2_children': '{$a} children', 'hubv2_children_one': '1 child',
+    'hubv2_outline_related': '{$a} related', 'core:idnumber': 'ID number',
+    'managecompetencies_showids': 'Show identifiers', 'managecompetencies_showtaxonomy': 'Show taxonomy',
+    'managecompetencies_showrule': 'Show competency rule',
+} as unknown as Labels;
+
+/**
+ * A competency.
+ *
+ * @param {number} id The id.
+ * @param {number} parentid Its parent.
+ * @param {object} extra Fields to override.
+ * @returns {object} The node.
+ */
+const node = (id: number, parentid: number, extra: Partial<StructureNode> = {}): StructureNode => ({
+    id, parentid, shortname: `C${id}`, idnumber: `ID${id}`, haschildren: false, canmanage: true, ruletype: null, rulelabel: '',
+    bgcolor: '', ...extra,
+} as StructureNode);
+
+const framework = {id: 9, shortname: 'Framework', canmanage: true, taxonomies: ['Domain', 'Skill'], taxonomyfallback: 'Other'} as
+    unknown as Framework;
+
+const RULED = {haschildren: true, ruletype: 'all', rulelabel: 'All children'};
+
+/**
+ * Draw the outline of a competency with a rule and two children.
+ *
+ * @param {object} props Props to override.
+ * @returns {object} The actions, what draws it again with other props, and its container.
+ */
+const draw = (props: Partial<OutlineProps> = {}) => {
+    const roots = createTree({items: [node(1, ROOT, RULED)], total: 1});
+    let tree = insertChildren(roots, 1, {items: [node(11, 1), node(12, 1)], total: 2});
+    tree = setExpanded(tree, 1, true);
+    const actions = new Proxy({} as Record<string, jest.Mock>, {
+        /**
+         * An action, made when it is first asked for.
+         *
+         * @param {object} known The actions so far.
+         * @param {string} name Its name.
+         * @returns {Function} The action.
+         */
+        get: (known, name: string) => {
+            known[name] = known[name] ?? jest.fn();
+            return known[name];
+        },
+    }) as unknown as OutlineActions;
+    const given: OutlineProps = {
+        labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, moving: null, relatedcount: 2,
+        active: 'c1', loading: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
+        display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
+        hints: [], mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
+        impact: new Set(), multiselect: true, picked: new Set(), out: null, dragged: null, cue: null,
+        message: null, room: 0, asked: false, landed: null,
+    };
+    const {container, rerender} = render(<Outline {...given} {...props} />);
+    return {actions, container, again: (next: Partial<OutlineProps>) => rerender(<Outline {...given} {...next} />)};
+};
+
+/**
+ * A row's element.
+ *
+ * @param {string} key The row.
+ * @returns {HTMLElement} The row.
+ */
+const row = (key: string): HTMLElement => document.querySelector(`[data-key="${key}"]`) as HTMLElement;
+
+/**
+ * An element's children, by the last word of their first plugin class.
+ *
+ * @param {Element} element The element.
+ * @returns {Array} The words.
+ */
+const parts = (element: Element): string[] =>
+    [...element.children].map((child) => (/^local-dimensions-hubv2-(\S+)(?: local-dimensions-hubv2-(\S+))?/).exec(child.className))
+        .map((found) => found?.[2] && found[1] === 'ometa' ? found[2] : found?.[1] ?? 'said');
+
+/**
+ * What a row's description says.
+ *
+ * @param {string} key The row.
+ * @returns {string} The words.
+ */
+const said = (key: string): string => document.getElementById(row(key).getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+
+const lensmark = (className: string): ItemMark => ({className, line: '', said: 'lens words', icon: '', elsewhere: 0,
+    meta: {text: '7', icon: '', dashed: false}});
+
+describe('a row', () => {
+    it('is its box, chevron, band and name, then its end, whose first part is the last to go', () => {
+        draw();
+        expect(parts(row('c1'))).toEqual(['pickwrap', 'otoggle', 'mark', 'oname', 'oend', 'said']);
+        const end = row('c1').querySelector('.local-dimensions-hubv2-oend') as HTMLElement;
+        expect(end.getAttribute('aria-hidden')).toBe('true');
+        expect(parts(end)).toEqual(['ometa-count', 'ometa-rule', 'ometa-related', 'oextra']);
+        expect([...(end.lastElementChild as Element).children].map((part) => part.textContent)).toEqual(['ID1', 'Domain']);
+        expect(said('c1')).toBe('ID number ID1, Domain, 2 children, rule: All children, 2 related');
+    });
+
+    it('has the framework\'s icon in the chevron\'s place and no band', () => {
+        draw();
+        expect(parts(row('f')).slice(0, 4)).toEqual(['pickwrap', 'otoggle', 'oname', 'oend']);
+        expect(row('f').querySelector('.local-dimensions-hubv2-otoggle .fa-layer-group')).not.toBeNull();
+    });
+
+    it('starts at the framework\'s edge on the first level, and is indented less in a narrow outline', () => {
+        draw();
+        expect(['f', 'c1', 'c11'].map((key) => row(key).style.paddingInlineStart)).toEqual(['0.25rem', '0.25rem', '1.25rem']);
+        document.body.replaceChildren();
+        draw({narrow: true});
+        expect(row('c11').style.paddingInlineStart).toBe('0.875rem');
+    });
+
+    it('gives the place of its count and marks to its toolbar, and keeps the ID number', () => {
+        draw({toolsFor: (asked) => (asked.id === 1 ? {actions: [], primary: null, replaces: true} : null),
+            marks: new Map([[1, lensmark(MARK_CLASSES.counted)]]), findings: new Map([[1, 4]])});
+        expect(parts(row('c1'))).toEqual(['pickwrap', 'otoggle', 'mark', 'oname', 'oend', 'tools', 'said']);
+        expect(parts(row('c1').querySelector('.local-dimensions-hubv2-oend') as Element)).toEqual(['oextra']);
+        expect(said('c1')).toContain('2 children');
+    });
+
+    it('keeps a lens\'s and the checker\'s marks out of what gives way', () => {
+        draw({marks: new Map([[1, lensmark(MARK_CLASSES.counted)]]), findings: new Map([[1, 4]])});
+        expect(parts(row('c1')).slice(3)).toEqual(['oname', 'oend', 'olens', 'findmark', 'said']);
+    });
+
+    it('lets the words of a rule go before its icon does', () => {
+        const mark: ItemMark = {...lensmark(MARK_CLASSES.ruled),
+            meta: {text: '5 of 7 points', icon: 'fa-diagram-project', dashed: false}};
+        draw({marks: new Map([[1, mark]])});
+        const end = row('c1').querySelector('.local-dimensions-hubv2-oend') as HTMLElement;
+        expect(end.firstElementChild?.textContent).toBe('5 of 7 points');
+        const kept = row('c1').querySelector('.local-dimensions-hubv2-olens') as HTMLElement;
+        expect([kept.textContent, kept.querySelectorAll('.fa-diagram-project').length]).toEqual(['', 1]);
+        // The icon is drawn once, by the lens.
+        expect(row('c1').querySelectorAll('.fa-diagram-project')).toHaveLength(1);
+    });
+});
+
+describe('the rule\'s display option', () => {
+    const off = {idnumber: false, taxonomy: false, rule: false};
+
+    it('leaves the rule out of the row and of what is said, and nothing else', () => {
+        draw({display: off});
+        expect(parts(row('c1').querySelector('.local-dimensions-hubv2-oend') as Element)).toEqual(['ometa-count', 'ometa-related']);
+        expect(said('c1')).toBe('2 children, 2 related');
+    });
+
+    it('does not silence the rule while a lens marks it', () => {
+        draw({display: off, marks: new Map([[1, lensmark(MARK_CLASSES.ruled)]])});
+        expect(row('c1').querySelector('.local-dimensions-hubv2-ometa-rule')).toBeNull();
+        expect(said('c1')).toBe('2 children, rule: All children, 2 related, lens words');
+    });
+
+    it('is the third check box of the menu, which stays open after a press', () => {
+        const {actions} = draw();
+        fireEvent.click(screen.getByRole('button', {name: 'managecompetencies_displayoptions'}));
+        const items = screen.getAllByRole('menuitemcheckbox');
+        expect(items.map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+            ['Show identifiers', 'true'], ['Show taxonomy', 'true'], ['Show competency rule', 'true'],
+        ]);
+        fireEvent.click(items[2]);
+        expect(actions.toggleDisplay).toHaveBeenCalledWith('rule');
+        expect(screen.getAllByRole('menuitemcheckbox')).toHaveLength(3);
+    });
+});
+
+describe('a row whose move is being written', () => {
+    it('says so to assistive technology, waits in the place of its count, and tells what it is asked to', () => {
+        draw({out: {id: 11, place: null, words: ''}});
+        expect(row('c11').getAttribute('aria-busy')).toBe('true');
+        expect(row('c11').classList).toContain('local-dimensions-hubv2-orow-out');
+        expect(row('c11').querySelector('.spinner-border')).not.toBeNull();
+        expect(row('c11').querySelector('.local-dimensions-hubv2-oend')).toBeNull();
+        // The control: the others are as they were.
+        expect(row('c12').hasAttribute('aria-busy')).toBe(false);
+        expect(row('c12').querySelector('.local-dimensions-hubv2-oend')).not.toBeNull();
+    });
+
+    it('draws the words once there are some', () => {
+        draw({out: {id: 11, place: null, words: 'Moving 51 of 301'}});
+        expect(row('c11').querySelector('.local-dimensions-hubv2-owait')?.textContent).toBe('Moving 51 of 301');
+    });
+});
+
+describe('a drag', () => {
+    const classes = (name: string): (string | null)[] =>
+        [...document.querySelectorAll(`.local-dimensions-hubv2-${name}`)].map((found) => found.getAttribute('data-key'));
+
+    it('dims the row that goes and those under it, tints the one that receives, and draws the line of the place', () => {
+        const target = {kind: 'refused' as const};
+        const {container} = draw({dragged: {id: 1, target}, cue: {inside: 0, line: {row: 3, level: 2}}, multiselect: true});
+        expect(classes('orow-dragged')).toEqual(['c1', 'c11', 'c12']);
+        expect(classes('orow-into')).toEqual(['f']);
+        const line = container.querySelector('.local-dimensions-hubv2-dropline') as HTMLElement;
+        expect(line.previousElementSibling).toBe(row('c12'));
+        expect(line.style.paddingInlineStart).toBe('0.25rem');
+        // It is no item of the tree.
+        expect([line.getAttribute('role'), line.getAttribute('aria-hidden')]).toEqual(['none', 'true']);
+        expect(screen.getAllByRole('treeitem')).toHaveLength(4);
+        expect(screen.getByRole('tree').classList).toContain('local-dimensions-hubv2-dragging');
+    });
+
+    it('draws nothing of it without one', () => {
+        draw();
+        expect(classes('orow-dragged')).toEqual([]);
+        expect(classes('orow-into')).toEqual([]);
+        expect(document.querySelector('.local-dimensions-hubv2-dropline')).toBeNull();
+        expect(screen.getByRole('tree').classList).not.toContain('local-dimensions-hubv2-dragging');
+    });
+
+    it('keeps the place in sight while the move is out, though nothing is dragged', () => {
+        draw({out: {id: 11, place: null, words: ''}, cue: {inside: 1, line: {row: 3, level: 3}}});
+        expect(classes('orow-into')).toEqual(['c1']);
+        expect(document.querySelector('.local-dimensions-hubv2-dropline')).not.toBeNull();
+        expect(classes('orow-dragged')).toEqual([]);
+    });
+
+    it('may start on a competency\'s row and on no other', () => {
+        const {actions} = draw();
+        fireEvent.pointerDown(row('f'));
+        expect(actions.grab).not.toHaveBeenCalled();
+        fireEvent.pointerDown(row('c11'));
+        expect((actions.grab as jest.Mock).mock.calls[0][0]).toBe(11);
+    });
+
+    it('takes back the buttons of a row the pointer was on when it began', () => {
+        const toolsFor = jest.fn(() => null);
+        const {again} = draw({toolsFor});
+        fireEvent.mouseEnter(row('c11'));
+        expect(toolsFor).toHaveBeenLastCalledWith(expect.objectContaining({key: 'c11'}), true);
+        again({toolsFor, dragged: {id: 11, target: {kind: 'same'}}});
+        toolsFor.mockClear();
+        again({toolsFor});
+        expect(toolsFor).toHaveBeenCalledWith(expect.objectContaining({key: 'c11'}), false);
+        expect(toolsFor).not.toHaveBeenCalledWith(expect.anything(), true);
+    });
+
+    it('is named among the keys at the foot, in a word', () => {
+        draw({hints: [{gesture: 'Drag', label: 'Move'}, {shortcut: {key: 'F2'}, label: 'Rename'}]});
+        expect([...document.querySelectorAll('kbd')].map((cap) => cap.textContent)).toEqual(['Drag', 'F2']);
+    });
+});
+
+describe('the message about a move', () => {
+    it('comes right after the tree, so it is the next Tab stop, and the tree is given its room', () => {
+        draw({message: <button type="button">Undo</button>, room: 44, hints: [{shortcut: {key: 'F2'}, label: 'Rename'}]});
+        const tree = screen.getByRole('tree');
+        const slot = tree.nextElementSibling as HTMLElement;
+        expect(slot.contains(screen.getByRole('button', {name: 'Undo'}))).toBe(true);
+        expect(slot.nextElementSibling?.textContent).toContain('Rename');
+        const foot = (tree.parentElement as HTMLElement).style.getPropertyValue('--local-dimensions-hubv2-treefoot');
+        // With what it stands off the foot.
+        expect(foot).toBe('calc(0.5rem + 56px)');
+    });
+
+    /**
+     * Give every element the same sizes.
+     *
+     * @param {object} sizes The sizes.
+     * @returns {Function} Takes them away.
+     */
+    const sized = (sizes: Record<string, number>): (() => void) => {
+        const spies = Object.entries(sizes).map(([name, size]) =>
+            jest.spyOn(HTMLElement.prototype, name as 'offsetTop', 'get').mockReturnValue(size));
+        return () => spies.forEach((spy) => spy.mockRestore());
+    };
+
+    it.each([
+        ['the row the move ended at', {active: 'none', landed: {key: 'c11', serial: 1}}],
+        ['the row the keys walk to', {active: 'c11', landed: null}],
+    ])('leaves %s in sight above it', (which, given) => {
+        const listRef = createRef<HTMLUListElement>();
+        const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 80, offsetHeight: 20});
+        // At 80 of 100 it is in sight, but for the 44 the message lies over and the 12 it stands off the foot.
+        draw({listRef, room: 44, ...given});
+        expect(listRef.current?.scrollTop).toBe(56);
+        restore();
+    });
+
+    it('does not bring a row further into sight under the pointer that presses it', () => {
+        const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 90, offsetHeight: 20});
+        const listRef = createRef<HTMLUListElement>();
+        const {again} = draw({listRef, active: 'none'});
+        fireEvent.pointerDown(row('c11'));
+        again({listRef, active: 'c11'});
+        expect(listRef.current?.scrollTop).toBe(0);
+        // The control: the keys come to the next one, and back to it.
+        again({listRef, active: 'c12'});
+        expect(listRef.current?.scrollTop).toBe(10);
+        restore();
+    });
+
+    it('scrolls the page for the row that has the focus where the list does not scroll, and for no other', () => {
+        const shown = jest.fn();
+        HTMLElement.prototype.scrollIntoView = shown;
+        const {again} = draw({active: 'none'});
+        // Selected on the map or by a search.
+        again({active: 'c11'});
+        expect(shown).not.toHaveBeenCalled();
+        row('c12').focus();
+        again({active: 'c12'});
+        expect(shown).toHaveBeenCalledWith({block: 'nearest'});
+        expect(shown.mock.instances[0]).toBe(row('c12'));
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    });
+
+    it('leaves the inline editor in sight above it', () => {
+        const listRef = createRef<HTMLUListElement>();
+        const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 80, offsetHeight: 20});
+        const editor = {key: 'c11', replace: false, node: <li key="editor" className="local-dimensions-hubv2-oeditor" />};
+        const {again} = draw({listRef, active: 'none', editor});
+        expect(listRef.current?.scrollTop).toBe(0);
+        again({listRef, active: 'none', editor, room: 44});
+        expect(listRef.current?.scrollTop).toBe(56);
+        restore();
+    });
+
+    it('closes the display options\' menu when a move asks its question', () => {
+        const {again} = draw();
+        fireEvent.click(screen.getByRole('button', {name: 'managecompetencies_displayoptions'}));
+        expect(screen.queryByRole('menu')).not.toBeNull();
+        again({asked: true});
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+});

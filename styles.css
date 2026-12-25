@@ -220,6 +220,18 @@ body {
 }
 
 /* ============================================
+   HOVERED GROUND (--local-dimensions-hover)
+   ============================================
+
+   The family's ground of a hovered row, never the surface: surface-alt is, on a site where core gives both the same
+   colour. Outside the 34-token contract, as the state tokens are. Without the family's theme it is the brand's edge
+   at an alpha, which follows the page's mode as that colour does, so it needs no rule of its own there.
+   ============================================ */
+body {
+    --local-dimensions-hover: var(--dimensions-hover, color-mix(in srgb, var(--local-dimensions-brand-edge) 30%, transparent));
+}
+
+/* ============================================
       PAGE-SPECIFIC OVERRIDES
       Hide the default page header on view-plan / view-competency pages: the hero replaces it.
       ============================================ */
@@ -9097,7 +9109,13 @@ a.local-dimensions-central-links-badge-warn:focus {
     min-height: 560px;
     --local-dimensions-hubv2-height: calc(100vh - 14rem);
     /* The outline's default width in Both; the splitter writes the chosen one inline on this root (Hub.tsx). */
-    --local-dimensions-hubv2-outline-width: 264px;
+    --local-dimensions-hubv2-outline-width: 360px;
+    /* The room under the tree's last row, to which Outline.tsx adds what the message about a move takes. */
+    --local-dimensions-hubv2-treefoot: 0.5rem;
+    /* How near the tree's foot a row comes when it is scrolled into sight: above that message, which Outline.tsx adds. */
+    --local-dimensions-hubv2-treecover: 0.5rem;
+    /* How far off the window's foot that message sticks: above the bulk dock, whose height Hub.tsx adds. */
+    --local-dimensions-hubv2-messagefoot: 0.5rem;
     /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
     --local-dimensions-hubv2-panel-width: 360px;
     border: 1px solid var(--local-dimensions-line);
@@ -9253,27 +9271,30 @@ a.local-dimensions-central-links-badge-warn:focus {
     font-size: 0.875rem;
 }
 
-/* The tree: a flat list of treeitems (outlinerows.ts), 32 px rows (40 on a coarse pointer). */
+/* The tree: a flat list of treeitems (outlinerows.ts), 36 px rows (48 on a coarse pointer). */
 .local-dimensions-hubv2-tree {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
     margin: 0;
     padding: 0.5rem;
+    /* With the message about a move, as much more as it takes, so no row stays behind it. */
+    padding-block-end: var(--local-dimensions-hubv2-treefoot);
+    scroll-padding-block-end: var(--local-dimensions-hubv2-treecover);
     overflow-x: hidden;
     overflow-y: auto;
     list-style: none;
 }
 
-/* A row never overflows its pane: past its indent, the meta gives way first and the name truncates last. */
+/* A row never overflows its pane: past its indent, what stands at its end goes first, each part whole, and the name is cut
+   last. The parts before the name carry their own margin; outlinewidth.ts ROW_FRAME is their sum. */
 .local-dimensions-hubv2-orow {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
     min-width: 0;
-    min-height: 2rem;
+    min-height: 2.25rem;
     overflow: hidden;
-    padding-inline-end: 0.375rem;
+    padding-inline-end: 0.5rem;
     border-radius: var(--local-dimensions-radius-sm);
     color: var(--local-dimensions-ink);
     font-size: 0.875rem;
@@ -9281,19 +9302,27 @@ a.local-dimensions-central-links-badge-warn:focus {
     user-select: none;
 }
 
+/* The whole row can be pressed, and a manager's dragged. */
 .local-dimensions-hubv2-orow:hover {
-    background-color: var(--local-dimensions-surface-alt);
+    background-color: var(--local-dimensions-hover);
 }
 
-.local-dimensions-hubv2-orow:focus-visible {
+/* Core rings an item however it took the focus, a press included, and rings the first child of an open one instead, which in
+   its trees holds the whole branch and here is the pick box. The tree has one ring, inside the row, for the keyboard. */
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus,
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow[aria-expanded="true"]:focus > :first-child {
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: -2px;
 }
 
-.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected {
+.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected,
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected:focus {
     background-color: var(--local-dimensions-brand-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
-    font-weight: 600;
 }
 
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
@@ -9303,6 +9332,152 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 .local-dimensions-hubv2-picking .local-dimensions-hubv2-orow {
     cursor: crosshair;
+}
+
+/* A row whose move is being written: it waits where it was, dimmed, and what is said of the wait is not. */
+.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-out {
+    cursor: progress;
+}
+
+.local-dimensions-hubv2-orow-out > :not(.local-dimensions-hubv2-owait) {
+    opacity: 0.45;
+}
+
+.local-dimensions-hubv2-owait {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-inline-start: auto;
+    padding-inline-start: 0.375rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-owait .spinner-border {
+    flex: none;
+    color: var(--local-dimensions-brand-fill);
+}
+
+/* While a row is dragged: the list holds the pointer, no row answers it, and the message over the tree's foot makes way. */
+.local-dimensions-hubv2-tree.local-dimensions-hubv2-dragging,
+.local-dimensions-hubv2-dragging .local-dimensions-hubv2-orow {
+    cursor: grabbing;
+}
+
+.local-dimensions-hubv2-dragging .local-dimensions-hubv2-orow:not(.local-dimensions-hubv2-orow-selected):hover {
+    background-color: transparent;
+}
+
+.local-dimensions-hubv2-dragging ~ .local-dimensions-hubv2-messageslot {
+    visibility: hidden;
+}
+
+.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-dragged {
+    opacity: 0.45;
+}
+
+/* The row that would receive the one dragged, and that waits for the one on its way. */
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
+.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into:hover {
+    background-color: var(--local-dimensions-info-tint);
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-info-edge);
+}
+
+/* The place between two rows (DragLayer.tsx). It is an item of the list without a height, so no row moves; its line is a
+   border, which forced colours keep. Its ring stands where the chevron of the row would. */
+.local-dimensions-hubv2-dropline {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 0;
+    padding-inline-end: 0.5rem;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-dropline--boxed::before {
+    flex: none;
+    width: 1.125rem;
+    content: "";
+}
+
+.local-dimensions-hubv2-dropline-ring {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 2px solid var(--local-dimensions-focus-ring);
+    border-radius: 50%;
+    background-color: var(--local-dimensions-surface);
+    box-sizing: content-box;
+}
+
+.local-dimensions-hubv2-dropline-rule {
+    flex: 1 1 auto;
+    border-top: 2px solid var(--local-dimensions-focus-ring);
+}
+
+/* What follows the pointer (usetreedrag.ts gives its place): the copy of the row, and under it the words for where it would
+   land. It asks for its own width, or it would be squeezed near the window's edge before it is turned to the other side. */
+.local-dimensions-hubv2-drag {
+    position: fixed;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    width: max-content;
+    max-width: 18.75rem;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-dragcopy {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--local-dimensions-ink-muted);
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: 0 12px 32px var(--local-dimensions-shadow);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-dragcopy-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-dragcopy-with {
+    flex: none;
+    margin-inline-start: 1rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-dragwords {
+    max-width: 100%;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: var(--local-dimensions-ink);
+    color: var(--local-dimensions-surface);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-dragwords--refused {
+    background-color: var(--local-dimensions-danger-ink);
 }
 
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-sk {
@@ -9330,15 +9505,18 @@ a.local-dimensions-central-links-badge-warn:focus {
     color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-hubv2-mark {
-    flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: var(--local-dimensions-radius-xs);
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-otoggle,
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-pickwrap {
+    margin-inline-end: 0.125rem;
 }
 
-.local-dimensions-hubv2-mark-framework {
-    background-color: var(--local-dimensions-brand-fill);
+/* The band a competency's row starts its name with, in its own colour or its depth's. */
+.local-dimensions-hubv2-mark {
+    flex: none;
+    width: 0.25rem;
+    height: 1.25rem;
+    margin-inline-end: 0.375rem;
+    border-radius: var(--local-dimensions-radius-xs);
 }
 
 .local-dimensions-hubv2-mark-depth1 {
@@ -9358,36 +9536,56 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-oname {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+/* The framework, the first competencies and the current row. */
+.local-dimensions-hubv2-orow[aria-level="1"] .local-dimensions-hubv2-oname,
+.local-dimensions-hubv2-orow[aria-level="2"] .local-dimensions-hubv2-oname,
+.local-dimensions-hubv2-orow-selected .local-dimensions-hubv2-oname {
+    font-weight: 600;
+}
+
 /*
- * Gives way before the name does. A flex row shares what is missing in proportion to shrink times size, so the name
- * still loses its part of it: with a factor of 100 that was 1 or 2 px, enough for an ellipsis on a name that fits.
- * This one leaves it under the 1/64 px a browser lays out in, whatever the two widths.
+ * What stands at a row's end, each part whole or not at all. The end asks for no width, so it gets what the name leaves and
+ * the name loses nothing to it. It wraps, one line is seen, and what does not fit is on the next. The first child stands
+ * last and goes last. The empty item in front is what lets the first child wrap: the first item of a line never does.
  */
+.local-dimensions-hubv2-oend {
+    display: flex;
+    flex: 1 1 0;
+    flex-flow: row-reverse wrap;
+    min-width: 0;
+    height: 1.25rem;
+    overflow: hidden;
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-oend::before,
+.local-dimensions-hubv2-oextra::before {
+    flex: none;
+    width: 0;
+    height: 1.25rem;
+    content: "";
+}
+
+/* One part. A lens's and the checker's stand after the end and not in it: they stay, and the name gives way to them. */
 .local-dimensions-hubv2-ometa {
     display: inline-flex;
-    flex: 0 1000000 auto;
+    flex: none;
     align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    overflow: hidden;
+    gap: 0.25rem;
+    height: 1.25rem;
+    margin-inline-start: 0.375rem;
     color: var(--local-dimensions-ink-muted);
     font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-
-.local-dimensions-hubv2-ometa-related {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
 }
 
 /* Its ground is named so that the accent's contrast is measured against it (colour_tokens_test). */
@@ -9397,7 +9595,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 .local-dimensions-hubv2-orow-more .local-dimensions-hubv2-omore {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     padding: 0;
@@ -9412,8 +9610,9 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 .local-dimensions-hubv2-sk-mark {
     flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
+    width: 0.25rem;
+    height: 1.25rem;
+    margin-inline-end: 0.375rem;
     border-radius: var(--local-dimensions-radius-xs);
 }
 
@@ -9425,7 +9624,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 @media (pointer: coarse) {
     .local-dimensions-hubv2-orow {
-        min-height: 2.5rem;
+        min-height: 3rem;
     }
 
     .local-dimensions-hubv2-iconbtn {
@@ -10608,6 +10807,11 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     background-color: var(--local-dimensions-line);
 }
 
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-tools,
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-findmark {
+    margin-inline-start: 0.375rem;
+}
+
 /* A row lets its toolbar's tooltips out; anchored at the button's end, they stay inside the pane that scrolls. */
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-tooled {
     overflow: visible;
@@ -10661,14 +10865,156 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     transition-delay: 0s;
 }
 
+/* The ID number and the level's name, right after the name: the level's name goes first, then the number. */
 .local-dimensions-hubv2-oextra {
-    flex: 0 50 auto;
+    display: flex;
+    flex: 1 1 0;
+    flex-flow: row wrap;
     min-width: 0;
+    height: 1.25rem;
     overflow: hidden;
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-oextra .local-dimensions-hubv2-ometa {
+    font-weight: 400;
+}
+
+.local-dimensions-hubv2-oextra .local-dimensions-hubv2-ometa + .local-dimensions-hubv2-ometa::before {
+    margin-inline-end: 0.125rem;
+    content: "·";
+}
+
+/* Where the message about a move stands: over the foot of the tree, taking no room in the column. It sticks to the window's
+   foot, above the bulk dock, where the page scrolls and the list does not. The map alone has it over its own foot. */
+.local-dimensions-hubv2-messageslot {
+    position: sticky;
+    bottom: var(--local-dimensions-hubv2-messagefoot);
+    z-index: 2;
+    flex: none;
+    height: 0;
+}
+
+.local-dimensions-hubv2-messageslot > .local-dimensions-hubv2-movetoast {
+    position: absolute;
+    inset-inline: 0.5rem;
+    bottom: 0.5rem;
+}
+
+/* Where the page scrolls for a row, it stops short of the message and the dock at the window's foot, and of the site's bar at
+   its head. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-orow {
+    scroll-margin-block: 4.5rem calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot));
+}
+
+/* In the stacked tree view the slot itself keeps the distance from the window's foot. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-messageslot > .local-dimensions-hubv2-movetoast {
+    bottom: 0;
+}
+
+.local-dimensions-hubv2-canvas > .local-dimensions-hubv2-movetoast {
+    position: absolute;
+    inset-inline: 1rem;
+    bottom: 1rem;
+    z-index: 6;
+    width: fit-content;
+    max-width: 24rem;
+    margin-inline: auto;
+}
+
+/* The message about the last move (MoveToast.tsx). Its words take the width they need, and its buttons go under them in a
+   narrow tree. */
+.local-dimensions-hubv2-movetoast {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-ink);
+    box-shadow: 0 4px 12px var(--local-dimensions-shadow);
+    color: var(--local-dimensions-surface);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-movetoast-text {
+    display: -webkit-box;
+    flex: 1 1 10rem;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* The position is drawn whole: the name before it is cut, and the position goes under it when the two do not fit one line. */
+.local-dimensions-hubv2-movetoast .local-dimensions-hubv2-movetoast-split {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25rem;
+}
+
+.local-dimensions-hubv2-movetoast-where {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.local-dimensions-hubv2-movetoast-tail {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+/* What went wrong is read whole. */
+.local-dimensions-hubv2-movetoast--failed .local-dimensions-hubv2-movetoast-text {
+    display: block;
+}
+
+.local-dimensions-hubv2-movetoast-button,
+.local-dimensions-hubv2-movetoast-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 1px solid currentcolor;
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: transparent;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-movetoast-close {
+    padding: 0;
+    border-color: transparent;
+}
+
+.local-dimensions-hubv2-movetoast-button:hover,
+.local-dimensions-hubv2-movetoast-close:hover {
+    border-color: currentcolor;
+    text-decoration: underline;
+}
+
+.local-dimensions-hubv2-movetoast-button:focus-visible,
+.local-dimensions-hubv2-movetoast-close:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-movetoast-button,
+    .local-dimensions-hubv2-movetoast-close {
+        min-width: 2.5rem;
+        height: 2.5rem;
+    }
 }
 
 .local-dimensions-hubv2-ohints {
@@ -10778,6 +11124,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     font-size: 1.25rem;
 }
 
+.local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-title:focus-visible,
 .local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
     outline: 2px solid var(--local-dimensions-focus-ring);
@@ -11355,6 +11702,25 @@ body.local-dimensions-hubv2-held {
     white-space: nowrap;
 }
 
+/* The position under the chosen parent: a list of places, or a number with how many there are and what it follows. */
+.local-dimensions-hubv2-placerow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-placerow .local-dimensions-hubv2-placenumber {
+    flex: none;
+    width: 6rem;
+}
+
+.local-dimensions-hubv2-placeof,
+.local-dimensions-hubv2-placeline {
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
 .local-dimensions-hubv2-pick-note {
     flex: 0 1 auto;
     min-width: 0;
@@ -11690,11 +12056,7 @@ body.local-dimensions-hubv2-held {
     font-size: 0.75rem;
 }
 
-/* The outline's lens meta: a count, an icon, or the dashed box of an unused competency. */
-.local-dimensions-hubv2-ometa.local-dimensions-hubv2-olens {
-    gap: 0.25rem;
-}
-
+/* In the outline's lens mark: the dashed box of an unused competency. */
 .local-dimensions-hubv2-ometa-unused {
     display: inline-block;
     width: 0.75rem;

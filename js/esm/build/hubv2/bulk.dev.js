@@ -17,6 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { normalise } from "./contrast";
 import { blockedReasons } from "./deletion";
+import { isRefusal } from "./moves";
 import { fill, fillCount, fillObject } from "./strings";
 import { ROOT, ancestors, isWithin } from "./tree";
 const BULK_MAX = 200;
@@ -89,16 +90,51 @@ const moveOutcome = /* @__PURE__ */ __name((labels, result) => {
     parts.push(fillCount(labels, "hubv2_bulk_move_skipped", result.skipped));
   }
   if (result.refused) {
-    parts.push(fillObject(labels.hubv2_bulk_move_refused, { name: result.refused.name, reason: result.refused.reason }));
+    const { name, reason } = result.refused;
+    if (reason) {
+      parts.push(fillObject(labels.hubv2_bulk_move_refused, { name, reason }));
+    } else {
+      parts.push(fill(reason === null ? labels.hubv2_move_unknown : labels.hubv2_move_not, name));
+    }
     if (result.left > 0) {
       parts.push(fillCount(labels, "hubv2_bulk_move_left", result.left));
     }
   }
   return parts.join(" ");
 }, "moveOutcome");
-const deleteOutcome = /* @__PURE__ */ __name((labels, deleted, kept) => {
-  const done = fillCount(labels, "hubv2_bulk_delete_done", deleted);
-  return kept.length > 0 ? `${done} ${fill(labels.hubv2_bulk_delete_kept, kept.join(", "))}` : done;
+const deleteEach = /* @__PURE__ */ __name(async (ids, remove, ondeleted) => {
+  const run = { deleted: [], refused: [], lost: null, left: [] };
+  for (const [index, id] of ids.entries()) {
+    try {
+      if (await remove(id) === false) {
+        run.refused.push(id);
+        continue;
+      }
+    } catch (error) {
+      if (isRefusal(error)) {
+        run.refused.push(id);
+        continue;
+      }
+      return { ...run, lost: id, left: ids.slice(index + 1) };
+    }
+    run.deleted.push(id);
+    ondeleted(id);
+  }
+  return run;
+}, "deleteEach");
+const deleteOutcome = /* @__PURE__ */ __name((labels, result) => {
+  const { deleted, kept, lost, left } = result;
+  const parts = [fillCount(labels, "hubv2_bulk_delete_done", deleted)];
+  if (kept.length > 0) {
+    parts.push(fill(labels.hubv2_bulk_delete_kept, kept.join(", ")));
+  }
+  if (lost !== null) {
+    parts.push(fill(labels.hubv2_delete_unknown, lost));
+  }
+  if (left > 0) {
+    parts.push(fillCount(labels, "hubv2_bulk_move_left", left));
+  }
+  return parts.join(" ");
 }, "deleteOutcome");
 export {
   APPEARANCE_FIELDS,
@@ -107,6 +143,7 @@ export {
   PREVIEW_NAMES,
   appearanceOutcome,
   appearancePayload,
+  deleteEach,
   deleteOutcome,
   deletionSummary,
   dockCount,

@@ -55,6 +55,8 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([di
 export type DialogProps = {
     // The id of the element whose text names the dialogue.
     labelledby: string,
+    // The id of what is read after the name as the dialogue opens, when it has something to say before anything else.
+    describedby?: string,
     // The class of the dialogue's box, written whole by the caller.
     className: string,
     // The element that takes the focus when the dialogue opens.
@@ -116,7 +118,8 @@ const holdPage = (page: HTMLElement | null): (() => void) => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, held, children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, held,
+        children} = props;
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
@@ -196,6 +199,7 @@ const Dialog = (props: DialogProps): ReactNode => {
     const layer = createPortal(
         <div className={`local-dimensions-hubv2-scrim${holds === 'form' ? ' moodle-has-zindex' : ''}`} onMouseDown={onVeil}>
             <div ref={box} className={className} role="dialog" aria-modal="true" aria-labelledby={labelledby}
+                aria-describedby={describedby}
                 // The name core's own dialogues go by, for what looks for one by its title.
                 data-region={holds === 'form' ? 'modal' : undefined}
                 // A press beside the fields gives it the focus, which would fall on the page's body and leave Escape unheard.

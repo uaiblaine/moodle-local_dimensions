@@ -14,14 +14,18 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the outline's width beside the map, the width under which its rows shrink their toolbar, and the one an
+ * Tests for the outline's width beside the map, how much of a row's toolbar has room, and the width an
  * earlier version kept in the browser. The divider's keys and its drag are panewidth.test.ts's.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {MAP_RESERVE, OUTLINE_WIDTH, STORAGE_KEY, isNarrow, outlineBounds, takeStoredWidth} from '../../src/hubv2/outlinewidth';
+import {
+    MAP_RESERVE, NAME_LEAST, OUTLINE_WIDTH, ROW_FRAME, STORAGE_KEY, UNMEASURED, WHOLE_TOOLBAR, indentOf, nameRoom, outlineBounds,
+    rowTools, takeStoredWidth, toolsWidth,
+} from '../../src/hubv2/outlinewidth';
+import type {RowRoom, RowTools} from '../../src/hubv2/outlinewidth';
 import {clampWidth, upperBound} from '../../src/hubv2/panewidth';
 
 describe('the outline\'s width', () => {
@@ -38,35 +42,75 @@ describe('the outline\'s width', () => {
     });
 });
 
-describe('a narrow outline', () => {
-    // What three buttons take of the outline's end: themselves, their gaps, the toolbar's, the row's and the list's padding.
-    const TOOLBAR = {fine: 28 * 3 + 21, coarse: 40 * 3 + 21};
+/**
+ * The room of the rows in an outline without a scroll bar.
+ *
+ * @param {number} width The outline's width.
+ * @param {boolean} coarse Whether the pointer is a finger.
+ * @returns {object} The room.
+ */
+const room = (width: number, coarse = false): RowRoom => ({width, narrow: width < WHOLE_TOOLBAR, coarse});
 
-    /**
-     * The narrowest outline whose rows carry their whole toolbar.
-     *
-     * @param {boolean} coarse Whether the pointer is a finger.
-     * @returns {number} The width.
-     */
-    const least = (coarse: boolean): number =>
-        [...Array(OUTLINE_WIDTH.maximum).keys()].find((width) => width > 0 && !isNarrow(width, coarse)) ?? 0;
+const LEVELS = [2, 3, 4, 5, 6, 7];
 
-    it('is the one a Moodle page 1366 px wide leaves, and neither the default nor the 262 px of a 1440 px page', () => {
-        expect(isNarrow(OUTLINE_WIDTH.minimum, false)).toBe(true);
-        expect(isNarrow(262, false)).toBe(false);
-        expect(isNarrow(OUTLINE_WIDTH.initial, false)).toBe(false);
+describe('a row\'s toolbar', () => {
+    it('is decided for each row, by what it leaves of the name', () => {
+        // The outline's width, then for each level how much of the toolbar the row carries and what that leaves of its name.
+        const table: [number, RowTools[], number[]][] = [
+            [200, ['more', 'more', 'more', 'more', 'more', 'more'], [84, 74, 64, 54, 44, 34]],
+            [240, ['three', 'more', 'more', 'more', 'more', 'more'], [64, 108, 92, 76, 60, 44]],
+            [264, ['three', 'three', 'more', 'more', 'more', 'more'], [88, 72, 116, 100, 84, 68]],
+            [360, ['three', 'three', 'three', 'three', 'three', 'three'], [184, 168, 152, 136, 120, 104]],
+        ];
+        table.forEach(([width, tools, names]) => {
+            expect(LEVELS.map((level) => rowTools(room(width), level))).toEqual(tools);
+            expect(LEVELS.map((level, index) => nameRoom(room(width), level, tools[index]))).toEqual(names);
+        });
     });
 
-    it('leaves the middle of the row clear of the buttons, a finger\'s larger ones too', () => {
-        expect(least(false) - TOOLBAR.fine).toBeGreaterThan(least(false) / 2);
-        expect(least(true) - TOOLBAR.coarse).toBeGreaterThan(least(true) / 2);
-        // Control: the middle is under them in the narrowest outline.
-        expect(OUTLINE_WIDTH.minimum - TOOLBAR.fine).toBeLessThan(OUTLINE_WIDTH.minimum / 2);
+    it('never leaves the name under 64 px where it holds more than "More", nor covers the row\'s middle', () => {
+        const widths = [...Array(1001).keys()].slice(OUTLINE_WIDTH.minimum);
+        [false, true].forEach((coarse) => {
+            const carried = widths.flatMap((width) => [1, ...LEVELS].map((level) => ({width, level})))
+                .map((place) => ({...place, tools: rowTools(room(place.width, coarse), place.level)}))
+                .filter(({tools}) => tools !== 'more');
+            expect(carried.length).toBeGreaterThan(0);
+            const names = carried.map(({width, level, tools}) => nameRoom(room(width, coarse), level, tools));
+            expect(Math.min(...names)).toBeGreaterThanOrEqual(NAME_LEAST);
+            const clear = carried.map(({width, tools}) => width - 16 - toolsWidth(tools, coarse) - width / 2);
+            expect(Math.min(...clear)).toBeGreaterThanOrEqual(0);
+        });
+        // Control: three buttons cover the middle of the narrowest outline.
+        expect(OUTLINE_WIDTH.minimum - 16 - toolsWidth('three', false)).toBeLessThan(OUTLINE_WIDTH.minimum / 2);
     });
 
-    it('is none before it is measured', () => {
-        expect(isNarrow(0, false)).toBe(false);
-        expect(isNarrow(0, true)).toBe(false);
+    it('begins on the first competencies at the width the panel leaves the outline, a number that is its own', () => {
+        expect([rowTools(room(WHOLE_TOOLBAR - 1), 2), rowTools(room(WHOLE_TOOLBAR), 2)]).toEqual(['more', 'three']);
+        expect(WHOLE_TOOLBAR).toBe(240);
+        expect(OUTLINE_WIDTH.initial).toBe(360);
+    });
+
+    it('asks for more room under a finger, whose buttons are larger', () => {
+        expect([rowTools(room(264, true), 2), rowTools(room(264), 2)]).toEqual(['more', 'three']);
+        expect(rowTools(room(OUTLINE_WIDTH.initial, true), 2)).toBe('three');
+    });
+
+    it('is whole where the outline has the workspace, and before it is measured', () => {
+        expect([rowTools(room(440), 2), rowTools(room(600), 7)]).toEqual(['three', 'all']);
+        expect(rowTools(UNMEASURED, 7)).toBe('all');
+    });
+
+    it('counts a scroll bar out of the room, and not in what makes the outline a narrow one', () => {
+        const barred: RowRoom = {width: 225, narrow: false, coarse: false};
+        expect(rowTools(barred, 2)).toBe('more');
+        expect(nameRoom(barred, 3, 'more')).toBe(225 - ROW_FRAME - 16 - 34);
+    });
+});
+
+describe('a level\'s indent', () => {
+    it('starts past the first competencies, and is less in a narrow outline', () => {
+        expect([1, 2, 3, 7].map((level) => indentOf(level, false))).toEqual([0, 0, 1, 5]);
+        expect([1, 2, 3, 7].map((level) => indentOf(level, true))).toEqual([0, 0, 0.625, 3.125]);
     });
 });
 

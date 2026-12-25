@@ -26,8 +26,8 @@ import {indexInsights, MEASURES} from '../../src/hubv2/insights';
 import type {Measure} from '../../src/hubv2/insights';
 import {nodeName} from '../../src/hubv2/keynav';
 import {
-    childLine, countsChild, drawnSet, itemMark, lensMarks, markWords, pairsOnMap, relationsLegend, ruleFacts, ruleLine,
-    rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
+    childLine, countsChild, drawnSet, itemMark, lensMarks, marksRule, markWords, pairsOnMap, relationsLegend, rowMark,
+    ruleFacts, ruleLine, rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
 } from '../../src/hubv2/lenses';
 import type {MarkContext} from '../../src/hubv2/lenses';
 import type {Labels} from '../../src/hubv2/strings';
@@ -337,6 +337,22 @@ describe('the words of a lens in a name', () => {
         expect(named('c13')).toBe('C13, level 3, 3 of 3, 3 courses');
         expect(named('c12')).toBe('C12, level 3, 2 of 3, 2 courses, 1 finding');
         expect(named('c1')).toBe('C1, level 2, 1 of 2, expanded, 3 children, rule: Points, not used');
+    });
+
+    it('keep on a row an icon, a number or the shortest words, and let the rest go', () => {
+        const meta = (text: string, icon = ''): {kept: string, words: string} => rowMark({text, icon, dashed: false});
+        expect(meta('12')).toEqual({kept: '12', words: ''});
+        expect(meta('3', 'fa-share-nodes')).toEqual({kept: '3', words: ''});
+        expect(meta('5 of 7 points', 'fa-diagram-project')).toEqual({kept: '', words: '5 of 7 points'});
+        expect(meta('3 points · required')).toEqual({kept: '3 points', words: 'required'});
+        expect(rowMark(null)).toEqual({kept: '', words: ''});
+    });
+
+    it('tell a competency\'s own rule from what it gives in another\'s', () => {
+        expect(marksRule(itemMark('rules', 1, context()))).toBe(true);
+        expect(marksRule(itemMark('rules', 21, context()))).toBe(false);
+        expect(marksRule(itemMark('usage', 1, context()))).toBe(false);
+        expect(marksRule(null)).toBe(false);
     });
 
     it('end a row\'s description: the lens\'s words, then the findings', () => {

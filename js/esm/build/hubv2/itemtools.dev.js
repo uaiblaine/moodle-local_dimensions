@@ -5,7 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * Hovering a card or a row offers its first two actions and "More", the item's menu; on the selected item they
  * stay, and where there is width (a card, or a row when the tree has the whole workspace) two more join them and
- * the first takes its word. Every action passes through the registry's decision (commands.actionState), so the
+ * the first takes its word. How much of that a row has room for beside its name is decided for each row
+ * (outlinewidth.rowTools). Every action passes through the registry's decision (commands.actionState), so the
  * toolbar offers nothing the menu refuses, a reader none of it, and none is drawn during a move or while the bulk
  * dock acts.
  *
@@ -43,12 +44,13 @@ const itemTools = /* @__PURE__ */ __name((context, ask) => {
   }
   const pinned = ask.selected && ask.home === ask.pane;
   const shown = pinned || ask.hovered && !ask.selected;
-  const wide = pinned && (ask.pane === "map" || context.layout === "outline");
+  const room = ask.room ?? "all";
+  const wide = pinned && room === "all" && (ask.pane === "map" || context.layout === "outline");
   const actions = wanted(context.node === null, shown, wide, ask.pane).map((id) => ({ spec: specOf(id), state: actionState(id, context) })).filter((view) => view.state !== "hidden");
   if (actions.length === 0) {
     return null;
   }
-  if (ask.narrow) {
+  if (room === "more") {
     return { actions: actions.filter((view) => view.spec.id === "addtop"), primary: null, replaces: shown };
   }
   return { actions, primary: wide ? primaryOf(actions, context, ask.pane) : null, replaces: shown };
