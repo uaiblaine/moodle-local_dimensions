@@ -134,7 +134,7 @@ final class plan_actions_js_source_test extends \basic_testcase {
         $this->assertStringContainsString('window.location.reload()', substr($press, $then, $catch - $then));
         $failure = substr($press, $catch);
         $this->assertStringContainsString('busy = false;', $failure);
-        $this->assertStringContainsString('Notification.exception(', $failure);
+        $this->assertStringContainsString('notifyError(error);', $failure);
         $this->assertStringContainsString('pending.resolve()', $failure);
     }
 

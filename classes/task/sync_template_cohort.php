@@ -86,20 +86,22 @@ class sync_template_cohort extends \core\task\adhoc_task {
         $cohortid = (int) $data->cohortid;
         $recreateunlinked = !empty($data->recreateunlinked);
 
-        if (!template::record_exists($templateid)) {
-            return;
-        }
-        if (!template_cohort::get_relation($templateid, $cohortid)->get('id')) {
-            return;
-        }
-        $refusal = self::refusal(new template($templateid), $cohortid);
-        if ($refusal !== '') {
-            mtrace('local_dimensions: no plans created from template ' . $templateid . ' for cohort '
-                . $cohortid . ': ' . $refusal . '.');
-            return;
-        }
         $lock = self::lock_plans($templateid, 60);
         try {
+            // Asked under the lock: the wait may be long, and a cohort taken off the template meanwhile gets no plan
+            // (core creates them without asking for the relation).
+            if (
+                !template::record_exists($templateid)
+                || !template_cohort::get_relation($templateid, $cohortid)->get('id')
+            ) {
+                return;
+            }
+            $refusal = self::refusal(new template($templateid), $cohortid);
+            if ($refusal !== '') {
+                mtrace('local_dimensions: no plans created from template ' . $templateid . ' for cohort '
+                    . $cohortid . ': ' . $refusal . '.');
+                return;
+            }
             api::create_plans_from_template_cohort($templateid, $cohortid, $recreateunlinked);
         } finally {
             $lock->release();

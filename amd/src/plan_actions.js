@@ -19,8 +19,8 @@
  * Both are core's own web services, as on tool_lp's plan page (admin/tool/lp/amd/src/planactions.js),
  * which asks no confirmation for either; the server drew only the action core allows this viewer
  * (local_dimensions\local\plan_access::review_actions()), and core checks it again. On success the
- * page reloads, since the status it shows is drawn by the server; on failure core's exception shows
- * and the button can be pressed again.
+ * page reloads, since the status it shows is drawn by the server; on failure the error shows
+ * (a lost connection in a message of its own) and the button can be pressed again.
  *
  * @module     local_dimensions/plan_actions
  * @copyright  2026 Anderson Blaine
@@ -28,8 +28,8 @@
  */
 
 import Ajax from 'core/ajax';
-import Notification from 'core/notification';
 import Pending from 'core/pending';
+import {notifyError} from 'local_dimensions/central/errors';
 
 /** The row's actions, each the core service it calls. */
 const ACTIONS = {
@@ -71,7 +71,7 @@ const press = (button, methodname, planid) => {
         busy = false;
         spinner.remove();
         button.removeAttribute('aria-disabled');
-        Notification.exception(error);
+        notifyError(error);
         pending.resolve();
     });
 };
