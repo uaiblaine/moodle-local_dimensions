@@ -207,20 +207,28 @@ class template_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Apply the lp handler's after-data field tweaks and attach the modal's JavaScript.
+     * Apply the lp handler's after-data field tweaks.
      *
-     * Runs on both render and submit, so the tweaks apply when the modal first opens; see
-     * competency_dynamic_form::definition_after_data() for why the JavaScript is queued here.
+     * Runs on both render and submit, so the tweaks apply when the modal first opens. The form's JavaScript is queued
+     * in render().
      */
     public function definition_after_data() {
-        global $PAGE;
-
         parent::definition_after_data();
         lp_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         lp_handler::create()->instance_form_definition_after_data($this->_form, $this->get_templateid());
 
         // SCSS is plain text: pin its editor to FORMAT_PLAIN so it never opens as a rich editor.
         helper::force_customscss_plain($this->_form);
+    }
+
+    /**
+     * Draw the form with its JavaScript (colour swatch, contrast panel): {@see competency_dynamic_form::render()} for why
+     * it is queued here.
+     *
+     * @return string HTML
+     */
+    public function render() {
+        global $PAGE;
 
         // Live swatch next to the bg/text colour custom fields.
         $PAGE->requires->js_call_amd('local_dimensions/central/colour_swatch', 'init', [
@@ -233,6 +241,8 @@ class template_dynamic_form extends \core_form\dynamic_form {
             constants::CFIELD_CUSTOMBGCOLOR,
             constants::CFIELD_CUSTOMTEXTCOLOR,
         ]);
+
+        return parent::render();
     }
 
     /**

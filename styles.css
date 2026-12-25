@@ -5572,8 +5572,9 @@ html:not([data-a11y-links="highlight"]) .local-dimensions-return-fab {
     --a11y-link: var(--local-dimensions-on-brand-fill);
 }
 
-/* Its outline of links reads the same name but stands outside the fill, on the page: it keeps the page's link colour.
-   The weight is above that outline's (0,1,2) and below the focus ring's (0,2,0). */
+/* Its outline of links reads the same name but stands outside the fill, on the page: it keeps the page's link colour,
+   or the focus ring's ink where the theme names none. The weight is above that outline's (0,1,2) and below the focus
+   ring's (0,2,0). */
 html:where([data-a11y-links="outline"]) body a.local-dimensions-enrol-btn,
 html:where([data-a11y-links="outline"]) body a.local-dimensions-learnmore-btn,
 html:where([data-a11y-links="outline"]) body a.local-dimensions-evidence-submit-btn,
