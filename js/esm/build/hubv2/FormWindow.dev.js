@@ -38,6 +38,9 @@ const statusOf = /* @__PURE__ */ __name((labels, phase, before) => {
 const report = /* @__PURE__ */ __name((reason) => {
   notifyError(reason).catch(() => null);
 }, "report");
+const sayRefused = /* @__PURE__ */ __name((words) => {
+  load("local_dimensions/central/toast").then((toast) => toast.add(words, { type: "danger" })).catch(notifyError);
+}, "sayRefused");
 const FormWindow = /* @__PURE__ */ __name((props) => {
   const { labels, title, links, onLostFocus } = props;
   const latest = useRef(props);
@@ -55,9 +58,10 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
   useEffect(() => {
     let gone = false;
     const opening = document.activeElement;
-    track("form", Promise.all([load("core_form/dynamicform"), load("core_form/changechecker")]).then(([DynamicForm, checker]) => {
+    const draw = /* @__PURE__ */ __name(async () => {
+      const [DynamicForm, checker] = await Promise.all([load("core_form/dynamicform"), load("core_form/changechecker")]);
       if (gone || !place.current) {
-        return void 0;
+        return;
       }
       const { formclass, args, section } = latest.current;
       hosted.current = hostForm(place.current, { DynamicForm, checker }, { formclass, args }, {
@@ -75,17 +79,14 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
          *
          * @returns {void}
          */
-        refusedlate: /* @__PURE__ */ __name(() => {
-          load("local_dimensions/central/toast").then((toast) => toast.add(labels.hubv2_form_refusedlate, { type: "danger" })).catch(notifyError);
-        }, "refusedlate")
+        refusedlate: /* @__PURE__ */ __name(() => sayRefused(labels.hubv2_form_refusedlate), "refusedlate")
       });
-      return hosted.current.drawn.then(() => {
-        if (section && !gone && document.activeElement === opening) {
-          hosted.current?.openAt(section);
-        }
-        return null;
-      });
-    })).catch((error) => {
+      await hosted.current.drawn;
+      if (section && !gone && document.activeElement === opening) {
+        hosted.current?.openAt(section);
+      }
+    }, "draw");
+    track("form", draw()).catch((error) => {
       if (!gone) {
         latest.current.onClose();
         report(error);
@@ -149,13 +150,13 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 229,
+            lineNumber: 239,
             columnNumber: 21
           }
         ),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", "aria-disabled": saving, onClick: dismiss, children: labels["core:cancel"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 231,
+          lineNumber: 241,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -168,7 +169,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
             children: [
               sent ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-                lineNumber: 236,
+                lineNumber: 246,
                 columnNumber: 33
               }) : null,
               labels["core:savechanges"]
@@ -178,43 +179,43 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 234,
+            lineNumber: 244,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-        lineNumber: 227,
+        lineNumber: 237,
         columnNumber: 17
       }),
       children: [
         phase === "loading" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: SKELETON.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-sklabel", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 246,
+            lineNumber: 256,
             columnNumber: 33
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 245,
+            lineNumber: 255,
             columnNumber: 29
           }),
           /* @__PURE__ */ jsxDEV("span", { className: `local-dimensions-sk-block local-dimensions-hubv2-window-skfield${row === "editor" ? " local-dimensions-hubv2-window-skfield--tall" : ""}` }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 248,
+            lineNumber: 258,
             columnNumber: 29
           })
         ] }, row, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 244,
+          lineNumber: 254,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 242,
+          lineNumber: 252,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { ref: place, className: "modal-form-dialogue" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 256,
+          lineNumber: 266,
           columnNumber: 13
         })
       ]
@@ -223,7 +224,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-      lineNumber: 225,
+      lineNumber: 235,
       columnNumber: 9
     }
   );

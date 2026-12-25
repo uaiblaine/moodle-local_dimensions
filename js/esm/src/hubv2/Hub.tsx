@@ -421,7 +421,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [bulk, setBulk] = useState<BulkLayer | null>(null);
     // What draws the tab again waits for the form, the name or the dialogue that is open, or it would throw it away.
     const layersRef = useRef(false);
-    layersRef.current = editor !== null || moveDialog !== null || bulk !== null;
+    layersRef.current = [editor, moveDialog, bulk].some((layer) => layer !== null);
     const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
     useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);
     useEffect(() => {

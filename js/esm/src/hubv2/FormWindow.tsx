@@ -98,6 +98,16 @@ const report = (reason: unknown): void => {
 };
 
 /**
+ * Say, in the page, that a save the person stopped waiting for was refused: its window is gone.
+ *
+ * @param {string} words What to say.
+ * @returns {void}
+ */
+const sayRefused = (words: string): void => {
+    load('local_dimensions/central/toast').then((toast) => toast.add(words, {type: 'danger'})).catch(notifyError);
+};
+
+/**
  * The window.
  *
  * @param {object} props The props.
@@ -123,41 +133,41 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     useEffect(() => {
         let gone = false;
         const opening = document.activeElement;
-        track('form', Promise.all([load('core_form/dynamicform'), load('core_form/changechecker')])
-            .then(([DynamicForm, checker]) => {
-                if (gone || !place.current) {
-                    return undefined;
-                }
-                const {formclass, args, section} = latest.current;
-                hosted.current = hostForm(place.current, {DynamicForm, checker}, {formclass, args}, {
-                    phase: setPhase,
-                    /**
-                     * Hand the server's answer on.
-                     *
-                     * @param {*} answer The answer.
-                     * @returns {void}
-                     */
-                    saved: (answer) => latest.current.onSaved(answer),
-                    failed: report,
-                    /**
-                     * Say that what the person stopped waiting for was not saved.
-                     *
-                     * @returns {void}
-                     */
-                    refusedlate: () => {
-                        load('local_dimensions/central/toast')
-                            .then((toast) => toast.add(labels.hubv2_form_refusedlate, {type: 'danger'}))
-                            .catch(notifyError);
-                    },
-                });
-                return hosted.current.drawn.then(() => {
-                    // Not from whoever has moved on in the window meanwhile.
-                    if (section && !gone && document.activeElement === opening) {
-                        hosted.current?.openAt(section);
-                    }
-                    return null;
-                });
-            }))
+        /**
+         * Draw the form with core's modules, and open it at its section.
+         *
+         * @returns {Promise} Resolves once it is drawn.
+         */
+        const draw = async(): Promise<void> => {
+            const [DynamicForm, checker] = await Promise.all([load('core_form/dynamicform'), load('core_form/changechecker')]);
+            if (gone || !place.current) {
+                return;
+            }
+            const {formclass, args, section} = latest.current;
+            hosted.current = hostForm(place.current, {DynamicForm, checker}, {formclass, args}, {
+                phase: setPhase,
+                /**
+                 * Hand the server's answer on.
+                 *
+                 * @param {*} answer The answer.
+                 * @returns {void}
+                 */
+                saved: (answer) => latest.current.onSaved(answer),
+                failed: report,
+                /**
+                 * Say that what the person stopped waiting for was not saved.
+                 *
+                 * @returns {void}
+                 */
+                refusedlate: () => sayRefused(labels.hubv2_form_refusedlate),
+            });
+            await hosted.current.drawn;
+            // Not from whoever has moved on in the window meanwhile.
+            if (section && !gone && document.activeElement === opening) {
+                hosted.current?.openAt(section);
+            }
+        };
+        track('form', draw())
             .catch((error: unknown) => {
                 if (!gone) {
                     latest.current.onClose();
