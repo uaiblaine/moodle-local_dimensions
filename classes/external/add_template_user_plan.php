@@ -61,7 +61,7 @@ class add_template_user_plan extends external_api {
      * @param int $templateid Template id.
      * @param int $userid User id.
      * @return array Keys: success (bool), created (bool).
-     * @throws \moodle_exception 'locktimeout' while a cohort sync of the template is still creating plans.
+     * @throws \moodle_exception 'central_plans_busy' while a cohort sync of the template is still creating plans.
      */
     public static function execute(int $templateid, int $userid): array {
         $params = self::validate_parameters(self::execute_parameters(), [

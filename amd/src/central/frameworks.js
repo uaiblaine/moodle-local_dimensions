@@ -492,7 +492,7 @@ const selectFramework = (region, row) => {
             ActionFooter.show(html, dispatchFrameworksAction);
         }
         return null;
-    }).catch(Notification.exception);
+    }).catch(notifyError);
 };
 
 /**

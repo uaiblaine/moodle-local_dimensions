@@ -284,6 +284,7 @@ $string['central_participants_title'] = 'Gerenciar participantes';
 $string['central_participants_unlink'] = 'Desvincular';
 $string['central_plans'] = 'planos neste contexto';
 $string['central_plans_addfilter'] = 'Adicionar ao filtro';
+$string['central_plans_busy'] = 'Os planos de aprendizagem deste modelo estão sendo criados para um coorte. Tente novamente em instantes.';
 $string['central_plans_cohorts'] = '{$a} coortes';
 $string['central_plans_colstructure'] = 'Estrutura';
 $string['central_plans_competencylist'] = 'Competências do plano';

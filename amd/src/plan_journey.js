@@ -263,7 +263,8 @@ const applyFilter = () => {
         group.heading.hidden = empty;
         group.list.hidden = empty;
     });
-    frame.filtered.hidden = !(loaded.entries > 0 && shown === 0);
+    // One line at a time: with no competency left in the list, the page's own block says it.
+    frame.filtered.hidden = !(loaded.entries > 0 && shown === 0) || frame.saysNothingFound();
 };
 
 /**
@@ -415,7 +416,7 @@ const load = async(pressed) => {
  *
  * @param {HTMLElement} root The overview's container (.local-dimensions-plan-summary).
  * @param {Object} options openCompetency(id) opens a competency's detail; isShown(id) says whether the line's
- *     filters leave it in the list.
+ *     filters leave it in the list; saysNothingFound() says whether the page already tells that they leave nothing.
  * @return {Boolean} Whether the view can be offered: false without a frame (a viewer without the detail).
  */
 export const arm = (root, options) => {
@@ -435,6 +436,7 @@ export const arm = (root, options) => {
         more: region.querySelector(SELECTORS.more),
         openCompetency: options.openCompetency,
         isShown: typeof options.isShown === 'function' ? options.isShown : () => true,
+        saysNothingFound: typeof options.saysNothingFound === 'function' ? options.saysNothingFound : () => false,
     };
     if (Object.values(frame).some((part) => part === null)) {
         frame = null;

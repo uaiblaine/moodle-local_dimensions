@@ -97,7 +97,10 @@ No database changes.
 - A background request whose attempts are used up (an enrolment action, the plans of a cohort, the cohort roles) can be
   asked for again: the new request takes the place of the old one, which Moodle keeps for weeks and never runs.
 - What a deletion takes is asked when *Delete* is pressed, never read from a page drawn before; a second press on *Delete*,
-  *Add* or a drop opens no second question; a question that could not be loaded is reported.
+  *Add* or a drop opens no second question, and neither does one on any *Remove* of the hub's dialogues; a question that
+  could not be loaded is reported.
+- A lost connection while an enrolment action runs no longer leaves its row on "Processing": the hub asks again. One that
+  is lost when a row is selected is told; before, the action bar simply did not come.
 - A drag whose move fails puts the competency back; the parent list of the competency form is in tree order; attaching a
   cohort that was attached already is not logged again; the category entry asks for the login before it looks the category
   up; the chosen structure is said to a screen reader.
@@ -118,6 +121,7 @@ No database changes.
 - With a text in the search on a narrow line, the first press on a competency or a course did nothing. Enter in the
   search with no suggestion highlighted raised an error in Moodle's own script.
 - The children of an "all children" rule come in the structure's order.
+- *Retry* on a course card works after its texts could not be fetched; it failed until the page was loaded again.
 - A locked course card no longer has its progress worked out.
 
 ### Fixed: names and sentences

@@ -197,6 +197,57 @@ final class plan_journey_js_source_test extends \basic_testcase {
     }
 
     /**
+     * In the Journey the list is not drawn, so what the search offers opens in the dialogue, as a record's button does.
+     *
+     * Change that must make it fail: take the reader to the list's row whatever the view.
+     *
+     * @return void
+     */
+    public function test_a_suggestion_opens_the_dialogue_in_the_journey(): void {
+        $source = $this->code($this->js_source('accordion'));
+        $this->assertMatchesRegularExpression('/openItem: function\(item\) \{\s*openSuggested\(item, planId\);\s*\}/', $source);
+        $this->assertMatchesRegularExpression(
+            '/contains\(.local-dimensions-journey-on.\)\) \{\s*openDetailModal\(item, planId\)\.catch\(Notification\.exception\);'
+                . '\s*return;\s*\}\s*openItem\(item\);/',
+            $this->body($source, 'openSuggested', '        ')
+        );
+    }
+
+    /**
+     * A change of view folds the line again, since the Journey takes "Organise" off it, once the view's class is set.
+     *
+     * Change that must make it fail: leave the line as the view before had measured it.
+     *
+     * @return void
+     */
+    public function test_a_change_of_view_folds_the_line_again(): void {
+        $apply = $this->body($this->code($this->js_source('accordion')), 'applyViewMode', '        ');
+        $class = strpos($apply, "classList.toggle('local-dimensions-journey-on', journeyOn);");
+        $this->assertNotFalse($class);
+        $this->assertNotFalse(strpos($apply, 'Line.repaint();', $class));
+    }
+
+    /**
+     * With no competency left by the filters, only the page's own block says so, never the Journey's line beside it.
+     *
+     * Change that must make it fail: show the Journey's line whatever the page says.
+     *
+     * @return void
+     */
+    public function test_one_line_says_that_nothing_was_found(): void {
+        $this->assertStringContainsString(
+            'frame.filtered.hidden = !(loaded.entries > 0 && shown === 0) || frame.saysNothingFound();',
+            $this->body($this->code($this->js_source('plan_journey')), 'applyFilter')
+        );
+        $arm = $this->body($this->code($this->js_source('accordion')), 'armJourney', '        ');
+        $this->assertStringContainsString("getElementById('local-dimensions-viewplan-noresults')", $arm);
+        $this->assertStringContainsString('return Boolean(noresults) && !noresults.hidden;', $arm);
+        // The block is set before the Journey asks.
+        $filter = $this->body($this->code($this->js_source('accordion')), 'applyFilter', '        ');
+        $this->assertLessThan(strpos($filter, 'Journey.refilter();'), strpos($filter, 'noresults.hidden = '));
+    }
+
+    /**
      * The committed build is this source.
      *
      * @return void

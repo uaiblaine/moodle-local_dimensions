@@ -35,7 +35,7 @@ import ModalEvents from 'core/modal_events';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
-import {askDelete} from 'local_dimensions/central/question';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
@@ -616,12 +616,13 @@ const restoreFocus = (state, preferred) => {
 
 /**
  * Remove a course link after a confirm.
+ * One press at a time.
  *
  * @param {Object} state Modal state.
  * @param {HTMLElement} courseEl The course card.
  * @return {Promise<void>}
  */
-const removeCourse = async(state, courseEl) => {
+const removeCourse = oneAtATime(async(state, courseEl) => {
     const courseid = Number(courseEl.dataset.courseid);
     // The name is plain and the confirm body is HTML, so it is escaped here, once.
     const name = escapeHtml(courseEl.dataset.fullname || '');
@@ -651,7 +652,7 @@ const removeCourse = async(state, courseEl) => {
        trash is capability-gated per course. */
     restoreFocus(state, state.rowsEl.querySelector('[data-action="toggle-course"]'));
     addToast(state.courseremovedlabel);
-};
+});
 
 /**
  * Link the activity picked in the search, then reload the course's activities.
@@ -678,12 +679,13 @@ const addModule = async(state, courseEl, cmid) => {
 
 /**
  * Remove an activity link after a confirm, then reload the course's activities.
+ * One press at a time.
  *
  * @param {Object} state Modal state.
  * @param {HTMLElement} moduleEl The activity row.
  * @return {Promise<void>}
  */
-const removeModule = async(state, moduleEl) => {
+const removeModule = oneAtATime(async(state, moduleEl) => {
     const cmid = Number(moduleEl.dataset.cmid);
     // Plain name into an HTML confirm body: escaped here, once.
     const name = escapeHtml(moduleEl.dataset.name || '');
@@ -708,7 +710,7 @@ const removeModule = async(state, moduleEl) => {
     restoreFocus(state, container.querySelector('[data-action="remove-module"]')
         || courseEl.querySelector('[data-action="toggle-course"]'));
     addToast(state.activityremovedlabel);
-};
+});
 
 /**
  * Save a changed outcome select (course or activity level).
