@@ -60,12 +60,19 @@
  * refusal reasons first, then core's delete for the competencies it allows). Each then reads the touched branches and
  * the insights again, says the outcome in the polite region, and keeps picked only what failed.
  *
+ * The panel at the side reads (Panel.tsx). A divider of its own sizes it (panelwidth.ts) and Enter on it, or the panel's
+ * button, hides it behind a rail; both the widths and that are the viewer's, kept with the hub's other display choices
+ * (amd/src/central/preferences.js). The widths drawn are always derived from the ones chosen and the room there is, so a
+ * small window never changes a choice. Where the workspace itself is too narrow the panes stand one under the other, and
+ * there is neither divider nor rail. Where a competency is used opens from the panel's numbers in a window of its own
+ * (UsageWindow.tsx) when there are more than a few.
+ *
  * @module     local_dimensions/hubv2/Hub
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {
     LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, isMac, menuActionsFor, shortcutAction,
@@ -97,7 +104,6 @@ import type {MenuItem} from './Menu';
 import MoveDialog from './MoveDialog';
 import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
-import {summaryFacts, summaryLines} from './summary';
 import {carryOf, focusIsFree, hold, useCarried} from './carry';
 import ColumnHeads from './ColumnHeads';
 import type {Viewport} from './ColumnHeads';
@@ -124,7 +130,7 @@ import type {Picked} from './multiselect';
 import {LAYOUT_EVENT, REDRAW_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
-import {OUTLINE_WIDTH, clampWidth, isNarrow, storeWidth, storedWidth} from './outlinewidth';
+import {isNarrow} from './outlinewidth';
 import type {CanvasEdge, CanvasNode} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {blockedBody, confirmBody} from './deletion';
@@ -134,17 +140,19 @@ import {moveBody} from './move';
 import type {MoveParent} from './move';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, RuleEdge} from './Nodes';
 import type {CanvasActions} from './Nodes';
-import Panel from './Panel';
-import type {PanelActions} from './Panel';
+import Panel, {PANEL_ID} from './Panel';
+import type {PanelActions, RelatedState} from './Panel';
+import {toggleFold} from './panelstate';
+import {boxesAsRows, listAsTable} from './panelwidth';
 import {track} from './pending';
 import {whenFree} from './whenfree';
 import {
     allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteChecks, deleteCompetency, getNode, getNodes,
-    insights as readInsights, moveOne, moveUpTimes, panelSections, renameCompetency, selectionData, setAppearance, setParent,
+    insights as readInsights, moveOne, moveUpTimes, relatedTo, renameCompetency, setAppearance, setParent,
     updateRule,
 } from './repository';
 import type {NodeAnswer} from './repository';
-import {NO_SECTIONS, readSections, sectionsFor, sectionsReducer} from './sections';
+import {sectionsFor} from './sections';
 import Search from './Search';
 import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
@@ -153,7 +161,13 @@ import {
     removeNode, replaceNode, setExpanded,
 } from './tree';
 import type {Tree} from './tree';
-import type {DeleteCheck, HubProps, PathItem, StructureNode, Usage} from './types';
+import type {DeleteCheck, HubProps, PathItem, StructureNode, UsageKind} from './types';
+import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
+import UsageWindow from './UsageWindow';
+import type {TabCount} from './UsageWindow';
+import {usePanes} from './usepanes';
+import {useSections} from './usesections';
+import {useUsage} from './useusage';
 
 /** The competency's form, which the classic list opens too, in core's dialogue. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
@@ -281,6 +295,10 @@ const LAYOUT_CLASSES: Record<Layout, string> = {
 /** The custom property through which the outline's width reaches the stylesheet in the Both layout. */
 const WIDTH_PROPERTY = '--local-dimensions-hubv2-outline-width';
 
+/** The one through which the panel's does, beside the panes. */
+const PANEL_WIDTH_PROPERTY = '--local-dimensions-hubv2-panel-width';
+
+
 /** How long after the workspace mounts the insights are read, so the checker's count can show, in milliseconds. */
 const INSIGHTS_DELAY = 800;
 
@@ -312,12 +330,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const treeRef = useRef<Tree>(tree);
     const [selected, setSelected] = useState<number | null>(null);
     const selectedRef = useRef<number | null>(null);
-    const [usage, setUsage] = useState<Usage | null>(null);
-    const [related, setRelated] = useState<PathItem[]>([]);
-    // The selection's companion sections (sections.ts), asked for only when the page says a plugin adds some.
-    const [sectionsState, sendSections] = useReducer(sectionsReducer, NO_SECTIONS);
-    const sectionsAsk = useRef(0);
-    const listens = props.sections === true;
+    const [related, setRelated] = useState<RelatedState>({status: 'loading', items: []});
+    const relatedAsk = useRef(0);
     const [moving, setMoving] = useState<number | null>(null);
     const movingRef = useRef<number | null>(null);
     const [count, setCount] = useState(framework.competencycount);
@@ -325,7 +339,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [measured, setMeasured] = useState<Record<string, {width: number, height: number}>>({});
     const centreOn = useRef<string | null>(null);
     const centreQuietly = useRef(false);
-    const selectionAsk = useRef(0);
     // The competency a confirmed deletion is removing: its panel lists are not asked for again.
     const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
@@ -338,7 +351,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [expanding, setExpanding] = useState(false);
     const expandRun = useRef(0);
     const [notice, setNotice] = useState('');
-    const [outlineWidth, setOutlineWidth] = useState(() => clampWidth(storedWidth(), 0));
+    // The kind the usage window is open on.
+    const [usageWindow, setUsageWindow] = useState<UsageKind | null>(null);
     const [narrowRows, setNarrowRows] = useState(false);
     const panesBox = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
@@ -364,6 +378,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [display, setDisplay] = useState<OutlineDisplay>({idnumber: false, taxonomy: false});
     const rootRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLHeadingElement>(null);
+    const lensHeading = useRef<HTMLHeadingElement>(null);
     const mac = useMemo(isMac, []);
     // The pane that last had the focus: where a layer opened from another layer gives it back.
     const lastPane = useRef<Pane | null>(null);
@@ -406,6 +421,31 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const holdChecker = useRef(false);
     const checkButton = useRef<HTMLButtonElement>(null);
     const checkerHeading = useRef<HTMLHeadingElement>(null);
+    // The panes' widths, the panel's rail and what of the panel stays from one competency to the next.
+    const side = usePanes({
+        saved: props.panes,
+        lens: lensOf(props.lens),
+        layout,
+        checker,
+        moving: moving !== null,
+        root: rootRef,
+        panes: panesBox,
+        fallback: checkerHeading,
+        /**
+         * Hiding the panel closes the checker, which is in it.
+         *
+         * @returns {void}
+         */
+        onHide: () => setChecker(false),
+    });
+    // Asked for only while the panel, which alone shows it, does.
+    const usage = useUsage(props.usageaccess, side.describes);
+    const {read: readUses, clear: clearUses} = usage;
+    // The sections other plugins add, asked for only when the page says that one does.
+    const {state: sectionsState, read: loadSections, clear: clearSections} =
+        useSections(props.sections === true, side.describes);
+    const usageRef = useRef(usage.state);
+    usageRef.current = usage.state;
     // The competency whose related competencies' dialogue is open: its closing is the relation's change.
     const relating = useRef<number | null>(null);
     // The items a change being confirmed touches (impact.ts), and the competency "Move to" moves.
@@ -421,9 +461,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [bulk, setBulk] = useState<BulkLayer | null>(null);
     // What draws the tab again waits for the form, the name or the dialogue that is open, or it would throw it away.
     const layersRef = useRef(false);
-    layersRef.current = [editor, moveDialog, bulk].some((layer) => layer !== null);
+    layersRef.current = [editor, moveDialog, bulk, usageWindow].some((layer) => layer !== null);
     const redraw = useMemo(() => whenFree(() => formRef.current !== null || layersRef.current), []);
-    useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk]);
+    useEffect(() => redraw.settle(), [redraw, form, editor, moveDialog, bulk, usageWindow]);
     useEffect(() => {
         /**
          * Take what the tab is about to draw, whoever asked for it: this workspace, one shown before it, or the tab.
@@ -531,48 +571,33 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [commit, loadPage]);
 
     /**
-     * Ask for the companion sections of a competency, or clear them with null; only the newest request's answer
-     * or failure is kept (sections.ts). A failure is said in the panel's own quiet line, never as an error.
+     * Read the competencies related to one; a later selection discards an earlier answer. A failure is said in the panel.
      *
-     * @param {number|null} id The competency, null for none.
-     * @param {boolean} keep Whether what is shown stays until the answer (a reload of the same selection).
+     * @param {number} id The competency.
      * @returns {void}
      */
-    const loadSections = useCallback((id: number | null, keep: boolean): void => {
-        const ask = ++sectionsAsk.current;
-        if (id === null || !listens) {
-            sendSections({type: 'clear', ask});
-            return;
-        }
-        sendSections({type: 'ask', ask, competencyid: id, keep});
-        track('sections', panelSections(id))
-            .then((answer) => {
-                sendSections({type: 'answer', ask, sections: readSections(answer, window.location.origin)});
-                return null;
-            })
-            .catch(() => {
-                sendSections({type: 'fail', ask});
-            });
-    }, [listens]);
+    const loadRelated = useCallback((id: number): void => {
+        const ask = ++relatedAsk.current;
+        track('related', relatedTo(id)).then((items): RelatedState => ({status: 'ready', items}), (): RelatedState =>
+            ({status: 'failed', items: []})).then((answer) => {
+            if (ask === relatedAsk.current) {
+                setRelated(answer);
+            }
+            return null;
+        }).catch(notifyError);
+    }, []);
 
     /**
-     * Load what the panel shows beyond the node; a later selection discards an earlier answer.
+     * Load what the panel shows beyond the node: where it is used, which waits until it is shown, and what it is related
+     * to, which the map draws too; each by itself.
      *
      * @param {number} id The competency.
      * @returns {void}
      */
     const loadSelection = useCallback((id: number): void => {
-        const ask = ++selectionAsk.current;
-        track('selection', selectionData(id))
-            .then(([answer, relations]) => {
-                if (ask === selectionAsk.current) {
-                    setUsage(answer);
-                    setRelated(relations);
-                }
-                return null;
-            })
-            .catch(notifyError);
-    }, []);
+        readUses(id);
+        loadRelated(id);
+    }, [readUses, loadRelated]);
 
     /**
      * Select a competency, or the framework with null, and keep it in the address. A selection closes the
@@ -582,6 +607,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const choose = useCallback((id: number | null): void => {
+        if (id !== selectedRef.current) {
+            // It is of the competency selected until now, which may be gone.
+            setUsageWindow(null);
+        }
         selectedRef.current = id;
         setSelected(id);
         // Selecting something closes the checker, unless the checker is what revealed it.
@@ -589,16 +618,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             setChecker(false);
         }
         rememberSelection(id);
-        setUsage(null);
-        setRelated([]);
+        setRelated({status: 'loading', items: []});
         if (id === null) {
-            selectionAsk.current++;
-            loadSections(null, false);
+            relatedAsk.current++;
+            clearUses();
+            clearSections();
             return;
         }
         loadSelection(id);
         loadSections(id, false);
-    }, [loadSelection, loadSections]);
+    }, [clearUses, clearSections, loadSelection, loadSections]);
 
     /**
      * Reveal a competency, select it and centre the canvas on it.
@@ -663,6 +692,23 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             loadSelection(id);
         }
     }, [choose, commit, loadSelection, relocate]);
+
+    /**
+     * Read one competency's own numbers again: the panel was told another number of courses than the tree has, and the
+     * card on the map says the tree's. What the panel shows is not read again for it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const refreshNumbers = useCallback((id: number): void => {
+        track('refresh', getNode(id)).then((answer) => {
+            const fresh = answer.found ? answer.node : undefined;
+            if (fresh && treeRef.current.nodes[id]?.parentid === fresh.parentid) {
+                commit((current) => replaceNode(current, fresh));
+            }
+            return null;
+        }).catch(notifyError);
+    }, [commit]);
 
     /**
      * Open a competency's children, loading them the first time. Opening one already open, or one
@@ -1872,8 +1918,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             })
             .catch(notifyError);
         if (next !== 'none') {
+            // Its legend, its measure and its failure are in the panel: a hidden one shows itself for the visit.
+            side.keep({lensvisit: true});
             ensureInsights().catch(notifyError);
         }
+    };
+
+    /**
+     * Turn on the lens a number of the framework's summary leads to, its heading focused.
+     *
+     * @param {string} next The lens.
+     * @returns {void}
+     */
+    const leadToLens = (next: Lens): void => {
+        changeLens(next);
+        window.requestAnimationFrame(() => lensHeading.current?.focus());
     };
 
     /**
@@ -2037,12 +2096,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Show the framework's summary: the panel's content with nothing selected, its heading focused.
+     * Show the framework's summary: the panel's content with nothing selected, its heading focused. A hidden panel is shown
+     * for it, as its rail's button would.
      *
      * @returns {void}
      */
     const showSummary = (): void => {
         choose(null);
+        side.show(false);
         window.requestAnimationFrame(() => summaryRef.current?.focus());
     };
 
@@ -2398,9 +2459,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             case 'moveroot':
                 pickParent(ROOT);
                 break;
-            case 'movecancel':
+            case 'movecancel': {
+                // Its button leaves with the move: the focus goes to the item that was being moved.
+                const item = movingRef.current;
+                const from = document.activeElement;
                 endMove(true);
+                if (item !== null && (from === document.body || from?.closest(`#${PANEL_ID}`))) {
+                    giveFocusBack({kind: 'layer'}, competencyKey(item));
+                }
                 break;
+            }
             case 'expandall':
                 expandAll();
                 break;
@@ -2727,13 +2795,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         // Escape releases the picks when there are some and no layer, editor or move has the key.
         if (event.key === 'Escape' && pickedRef.current.ids.length > 0 && menu === null && !palette && moveDialog === null
-            && bulk === null && editorRef.current === null && movingRef.current === null) {
+            && bulk === null && usageWindow === null && editorRef.current === null && movingRef.current === null) {
             event.preventDefault();
             clearPicked();
             return;
         }
         const command = shortcutAction(event, 'map');
-        if (palette || moveDialog !== null || bulk !== null) {
+        if (palette || moveDialog !== null || bulk !== null || usageWindow !== null) {
             return;
         }
         if (command === 'nextfinding' || command === 'prevfinding') {
@@ -2924,6 +2992,58 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         run: (id) => runAction(id, selectedRef.current),
         reveal: revealItem,
+        /**
+         * Show the selected competency in both panes.
+         *
+         * @returns {void}
+         */
+        locate: () => {
+            if (selectedRef.current !== null) {
+                revealListed(selectedRef.current);
+            }
+        },
+        /**
+         * Hide the panel, from its own button.
+         *
+         * @returns {void}
+         */
+        hide: () => side.hide('button'),
+        /**
+         * Fold a section or unfold it.
+         *
+         * @param {string} key The section.
+         * @returns {void}
+         */
+        fold: (key) => side.keep({folds: toggleFold(side.view.folds, key)}),
+        /**
+         * Open a kind's list under the numbers, or close it.
+         *
+         * @param {string|null} kind The kind, null to close.
+         * @returns {void}
+         */
+        list: (kind) => side.keep({list: kind}),
+        window: setUsageWindow,
+        check: openChecker,
+        lens: leadToLens,
+        retryUsage: usage.retry,
+        /**
+         * Read the relations again.
+         *
+         * @returns {void}
+         */
+        retryRelated: () => {
+            if (selectedRef.current !== null) {
+                loadRelated(selectedRef.current);
+            }
+        },
+        /**
+         * Read the insights again.
+         *
+         * @returns {void}
+         */
+        retryInsights: () => {
+            loadInsights().catch(notifyError);
+        },
     };
 
     // The outline's display options are the classic list's, read where it keeps them.
@@ -2936,6 +3056,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             })
             .catch(notifyError);
     }, []);
+
+    // The courses' number was painted from the tree. When the service gives another, a link changed since, and the tree's
+    // number, which the map draws, is read again.
+    const usedid = usage.state.competencyid;
+    const coursestold = toldTotal(usage.state, 'courses');
+    useEffect(() => {
+        const known = usedid === null ? undefined : treeRef.current.nodes[usedid];
+        if (known && coursestold !== null && known.coursecount !== coursestold) {
+            refreshNumbers(known.id);
+        }
+    }, [usedid, coursestold, refreshNumbers]);
 
     // The inline editor lives in the outline: a view without it closes the editor.
     useEffect(() => {
@@ -3118,7 +3249,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         pairs: mappairs ? mappairs.edges : undefined,
     }), [marks, findingsmarked, findingwords, impact, lens, index, mappairs]);
 
-    const relatedids = useMemo(() => related.map((item) => item.id), [related]);
+    const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
     const pickedset = useMemo(() => new Set(picked.ids), [picked]);
     const graph = useMemo(() => buildGraph({
         tree,
@@ -3243,21 +3374,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         return () => document.removeEventListener(LAYOUT_EVENT, onLayout);
     }, []);
 
-    /**
-     * The width of the outline, the splitter and the map together.
-     *
-     * @returns {number} The width in pixels, 0 before the panes are drawn.
-     */
-    const available = (): number => panesBox.current?.getBoundingClientRect().width ?? 0;
-
-    // In the Both layout the kept width is held to the room the panes have now.
-    useEffect(() => {
-        if (layout === 'both') {
-            setOutlineWidth((width) => clampWidth(width, available()));
-        }
-    }, [layout]);
-
-    // Measured, not read from outlineWidth: where the panes stack, the outline is as wide as the page.
+    // Measured, not read from the width chosen: where the panes stack, the outline is as wide as the page.
     useEffect(() => {
         const list = listRef.current;
         if (!list) {
@@ -3268,30 +3385,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         observer.observe(list);
         return () => observer.disconnect();
     }, [layout]);
-
-    /**
-     * Take a width from the splitter, and keep it when the key or the drop that made it ends.
-     *
-     * @param {number} width The width.
-     * @param {boolean} final Whether to keep it.
-     * @returns {void}
-     */
-    const onOutlineWidth = (width: number, final: boolean): void => {
-        setOutlineWidth(width);
-        if (final) {
-            storeWidth(width);
-        }
-    };
-
-    /**
-     * Go back to the default width and forget the kept one.
-     *
-     * @returns {void}
-     */
-    const resetOutlineWidth = (): void => {
-        setOutlineWidth(clampWidth(OUTLINE_WIDTH.initial, available()));
-        storeWidth(null);
-    };
 
     // Once a branch opened on the map is drawn, move the viewport just enough to show the parent and the
     // start of its children (keynav.branchTarget); instant under reduced motion, no move when they fit.
@@ -3616,8 +3709,24 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         (id === ROOT ? framework.shortname : tree.nodes[id]?.shortname);
 
     /**
+     * Compare a number the usage window read with the panel's: when a link changed in between, the panel reads its own again.
+     *
+     * @param {string} kind The kind.
+     * @param {object} count The window's number.
+     * @returns {void}
+     */
+    const confirmCount = (kind: UsageKind, count: TabCount): void => {
+        const {competencyid, cells} = usageRef.current;
+        const cell = cells[kind];
+        if (competencyid !== null && cell?.status === 'ready' && cell.list
+            && (cell.list.total !== count.total || cell.list.partial !== count.partial)) {
+            loadSelection(competencyid);
+        }
+    };
+
+    /**
      * The layers over the workspace: a node's menu, the command palette, the form's window, the "Move to" dialogue,
-     * the bulk dock's dialogues.
+     * the usage window, the bulk dock's dialogues.
      *
      * @returns {object} The layers that are open.
      */
@@ -3740,6 +3849,30 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         returnTo="opener"
                     />
                 ) : null}
+                {usageWindow !== null && node ? (
+                    <UsageWindow
+                        key={node.id}
+                        labels={labels}
+                        rtl={rtl}
+                        competency={node}
+                        kind={usageWindow}
+                        kinds={offeredKinds(usage.state.access)}
+                        counts={{
+                            courses: usage.state.cells.courses?.list,
+                            activities: usage.state.cells.activities?.list,
+                            templates: usage.state.cells.templates?.list,
+                        }}
+                        withheld={withheldLines(usage.state.access)}
+                        scoped={isScoped(usage.state.access)}
+                        onCount={confirmCount}
+                        onAccess={usage.tell}
+                        onClose={() => setUsageWindow(null)}
+                        onLostFocus={() => {
+                            const number = document.querySelector<HTMLElement>(`#${PANEL_ID} button[data-kind="${usageWindow}"]`);
+                            (number ?? side.refs.name.current)?.focus();
+                        }}
+                    />
+                ) : null}
                 {bulk !== null && bulk.kind === 'appearance' ? (
                     <AppearanceDialog
                         labels={labels}
@@ -3819,14 +3952,94 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         />
     ) : null);
 
-    const relatedcount = node && usage !== null ? related.length : null;
-    const widthstyle = {[WIDTH_PROPERTY]: `${outlineWidth}px`} as CSSProperties;
+    /**
+     * The panel with the divider that sizes it, or the rail that shows it again.
+     *
+     * @returns {object} The page's end side.
+     */
+    const panelSide = (): ReactNode => (
+        <>
+            {side.drawn && !side.stacked ? (
+                <Splitter
+                    label={labels.hubv2_resizepanel}
+                    controls={PANEL_ID}
+                    side="end"
+                    region="panel-divider"
+                    width={side.panel.width}
+                    bounds={side.panel.bounds}
+                    rtl={rtl}
+                    onWidth={side.panel.resize}
+                    onReset={() => side.panel.resize(0, true)}
+                    onToggle={() => side.hide('divider')}
+                    dividerRef={side.refs.divider}
+                />
+            ) : null}
+            {side.drawn ? (
+                <Panel
+                    labels={labels}
+                    framework={framework}
+                    node={node}
+                    path={node ? ancestors(tree, node.id).map((id) => tree.nodes[id].shortname) : []}
+                    usage={usage.state}
+                    list={side.view.list}
+                    folds={side.view.folds}
+                    related={related}
+                    insights={insightsState}
+                    moving={movingnode}
+                    moveactions={actionsFor(['move'], selectedcontext)}
+                    actions={actions}
+                    canhide={!side.stacked && moving === null}
+                    asrows={boxesAsRows(side.panel.shown)}
+                    astable={listAsTable(side.panel.shown)}
+                    nameRef={side.refs.name}
+                    hideRef={side.refs.button}
+                    summaryRef={summaryRef}
+                    lens={(
+                        <LensSection
+                            labels={labels}
+                            lens={lens}
+                            state={insightsState}
+                            measure={measure}
+                            loaded={loadedids}
+                            nameOf={nameById}
+                            need={need}
+                            reveal={revealListed}
+                            ruleState={(id) => (tree.nodes[id] ? actionState('rule', contextFor(id)) : fallbackState())}
+                            runOn={runOn}
+                            onMeasure={setMeasure}
+                            onRetry={actions.retryInsights}
+                            headingRef={lensHeading}
+                        />
+                    )}
+                    checker={checkerPanel()}
+                    sections={sectionsFor(sectionsState, selected)}
+                />
+            ) : (
+                <div className="local-dimensions-hubv2-rail">
+                    <button ref={side.refs.rail} type="button" data-action="show-panel"
+                        className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                        aria-label={labels.hubv2_panel_show} data-dim-tip={labels.hubv2_panel_show}
+                        onClick={() => side.show(true)}>
+                        <i className="fa fa-angles-left local-dimensions-hubv2-chevron" aria-hidden="true" />
+                    </button>
+                </div>
+            )}
+        </>
+    );
+
+    const relatedcount = related.status === 'ready' ? related.items.length : null;
+    const widthstyle = {
+        [WIDTH_PROPERTY]: `${side.outline.width}px`, [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
+    } as CSSProperties;
     const rootclasses = ['local-dimensions-hubv2-layout', LAYOUT_CLASSES[layout]];
     if (moving !== null) {
         rootclasses.push('local-dimensions-hubv2-picking');
     }
     if (picked.ids.length > 0) {
         rootclasses.push('local-dimensions-hubv2-haspicks');
+    }
+    if (side.stacked) {
+        rootclasses.push('local-dimensions-hubv2-stacked');
     }
 
     return (
@@ -3890,15 +4103,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                             picked={pickedset}
                         />
                     ) : null}
-                    {layout === 'both' ? (
+                    {layout === 'both' && !side.stacked ? (
                         <Splitter
                             label={labels.hubv2_resizeoutline}
                             controls={OUTLINE_ID}
-                            width={outlineWidth}
-                            available={available}
+                            side="start"
+                            width={side.outline.width}
+                            bounds={side.outline.bounds}
                             rtl={rtl}
-                            onWidth={onOutlineWidth}
-                            onReset={resetOutlineWidth}
+                            onWidth={side.outline.resize}
+                            onReset={() => side.outline.resize(0, true)}
                         />
                     ) : null}
                     {panes.map ? (
@@ -4003,40 +4217,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     onClear={clearPicked}
                 />
             </div>
-            <Panel
-                labels={labels}
-                framework={framework}
-                count={count}
-                node={node}
-                path={node ? ancestors(tree, node.id).map((id) => tree.nodes[id].shortname) : []}
-                usage={usage}
-                related={related}
-                moving={movingnode}
-                moveactions={actionsFor(['move'], selectedcontext)}
-                summary={summaryLines(labels, summaryFacts(tree, count), facts.summary)}
-                summaryRef={summaryRef}
-                actions={actions}
-                lens={(
-                    <LensSection
-                        labels={labels}
-                        lens={lens}
-                        state={insightsState}
-                        measure={measure}
-                        loaded={loadedids}
-                        nameOf={nameById}
-                        need={need}
-                        reveal={revealListed}
-                        ruleState={(id) => (tree.nodes[id] ? actionState('rule', contextFor(id)) : fallbackState())}
-                        runOn={runOn}
-                        onMeasure={setMeasure}
-                        onRetry={() => {
-                            loadInsights().catch(notifyError);
-                        }}
-                    />
-                )}
-                checker={checkerPanel()}
-                sections={sectionsFor(sectionsState, selected)}
-            />
+            {panelSide()}
             <div className="visually-hidden" aria-live="polite">{announcement}</div>
             {overlays()}
         </div>

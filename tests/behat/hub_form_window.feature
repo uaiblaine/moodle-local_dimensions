@@ -178,6 +178,29 @@ Feature: Edit a competency in the workspace's window
     And "Close without saving?" "dialogue" should not exist
     And I should see "Twin B renamed" in the ".local-dimensions-hubv2-tree" "css_element"
 
+  Scenario: A form drawn again after a refusal configures its scale and says which rule its save resets
+    Given a competency scale "Behat scale" with values "Bad,Good" exists
+    And I press the alt enter key
+    And I set the following fields in the "Edit competency" "dialogue" to these values:
+      | parentid  | Domain A    |
+      | ID number | TC          |
+      | Scale     | Behat scale |
+    And I should see "The rule of \"Domain A\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    When I click on "Save changes" "button" in the "Edit competency" "dialogue"
+    Then I should see "This ID number is already in use" in the "Edit competency" "dialogue"
+    And the focused element is "ID number" "field"
+    And the field "parentid" in the "Edit competency" "dialogue" matches value "Domain A"
+    And I should see "The rule of \"Domain A\", the new parent, will be reset." in the "[data-region='parent-rule-notice']" "css_element"
+    # The panel is there, once.
+    And ".local-dimensions-contrast" "css_element" should exist in the "Edit competency" "dialogue"
+    And "(//section[contains(concat(' ', @class, ' '), ' local-dimensions-contrast ')])[2]" "xpath_element" should not exist
+    # One press opens one dialogue: closed, no second one is behind it.
+    And I click on "Configure scale" "button" in the "Edit competency" "dialogue"
+    And I should see "Scale value" in the "Behat scale" "dialogue"
+    And I click on "Cancel" "button" in the "Behat scale" "dialogue"
+    And "Behat scale" "dialogue" should not exist
+    And the focused element is "Configure scale" "button" in the "Edit competency" "dialogue"
+
   Scenario: A field of a type the plugin does not know is drawn in the window and saved
     Given I press the alt enter key
     And I expand all fieldsets

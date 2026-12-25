@@ -13,7 +13,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 |---|---|---|---|
 | **S0** Repairs, done in `2026100563` | U1's cut names (one CSS rule); U15, the count over "Check"; U19 and U25, one term each | any change of layout | Tier 1: phpcs, phpdoc, grunt, the touched tests, a look in the browser |
 | **S1** The node acts, done in `2026100564` | Toolbar on hover, pinned on click; double click and Alt+Enter edit; right click opens the menu; the menu's 11 items; "+" on the framework's row; the panel loses its "Actions" (points 2, 6, 7; U3, U8, U9, U11) | the panel's new order; drag | Tier 2 with Behat |
-| **S2** The panel reads | New order; the numbers open their lists, below for up to five and in a window for more, with the classic columns and a search; folded sections; no empty rows; width by drag and keys; hide and show; the framework's description; the honest answer for a reader (points 1, 3, 4; U12, U13, U16) | adding or removing links from the lists: that stays in its dialogue | Tier 3 with Behat: the usage service returns more, by capability |
+| **S2** The panel reads, done in `2026100567` | New order; the numbers open their lists, below for up to five and in a window for more, with the classic columns and a search; folded sections; no empty rows; width by drag and keys; hide and show; the framework's description; the honest answer for a reader (points 1, 3, 4; U12, U13, U16) | adding or removing links from the lists: that stays in its dialogue | Tier 3 with Behat: the usage service returns more, by capability |
 | **S3** The tree moves | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
 | **S4** The map | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
@@ -44,8 +44,16 @@ in the pull request. No table, no tag, no release and no MDL Shield command.
 **What R1 left.** The *Structures* menu (new structure, import) keeps Moodle's dialogue until S5 and R2; the classic list
 and the Learning plans tab until O24 and a project of their own. The panel takes several pairs and suggests what serves
 them all, but the list of names, "The lowest of 3" and what it says when no colour serves are S6's. A form opens at a
-section or at a field (`section` of `FormWindow`): S2 and S6 name the first field of the appearance, since a custom
+section or at a field (`section` of `FormWindow`): S6 names the first field of the appearance, since a custom
 field category has no name to go by. The window's test page is not in the repository.
+
+**What S2 left.** The window's columns are the classic ones: "Enrolled" and "Competencies" of the boards need a right and a
+count for each row. Template names lead nowhere, as in classic. The panel does not name the first field of the appearance:
+that would be an action in it, which O1 refuses, so it is S6's alone. The lens's section, the checker and the move's
+controls are still in the panel: until S4 moves the legend to the map, a lens shows a hidden panel for the visit. Under
+816 px the panes stand one under the other; the bottom sheet is S7's, on the same class. The usage lens keeps its
+own three levels, so a framework manager can read "used" there and "no access" in the panel. The classic list's number of
+activities is read from the usage service, and goes with it.
 
 **A cost to know in S3.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, sent as a single request (`repository.ts:219` does this already).

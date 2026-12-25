@@ -34,13 +34,14 @@ describe('the ratio in figures', () => {
 
 describe('the verdict', () => {
     it('changes at 3, 4.5 and 7', () => {
-        expect([7, 6.99, 4.5, 4.49, 3, 2.99].map(verdictOf)).toEqual(['excellent', 'pass', 'pass', 'attention', 'attention', 'fail']);
+        expect([7, 6.99, 4.5, 4.49, 3, 2.99].map(verdictOf))
+            .toEqual(['excellent', 'pass', 'pass', 'attention', 'attention', 'fail']);
     });
 });
 
 describe('the lowest ratio', () => {
     it('is the least readable pair\'s', () => {
-        const pairs = [{background: '#000', text: '#fff'}, {background: '#777777', text: '#fff'}, {background: '#333', text: '#fff'}];
+        const pairs = ['#000', '#777777', '#333'].map((background) => ({background, text: '#fff'}));
         expect(lowestRatio(pairs)).toBeCloseTo(4.48, 2);
     });
 

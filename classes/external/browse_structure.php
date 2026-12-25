@@ -127,9 +127,18 @@ class browse_structure extends external_api {
             'idnumber' => new external_value(PARAM_RAW, 'Competency ID number'),
             'taxonomy' => new external_value(PARAM_TEXT, 'Localised taxonomy label for the node level'),
             'scale' => new external_value(PARAM_TEXT, 'Effective scale name (framework default when inherited)'),
+            'scalevalues' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'The value, counted from 1'),
+                'name' => new external_value(PARAM_TEXT, 'Its name'),
+                'isdefault' => new external_value(PARAM_BOOL, 'Whether it is the default'),
+                'proficient' => new external_value(PARAM_BOOL, 'Whether it counts as proficient'),
+            ]), 'The values of a scale of its own; empty when it uses the framework\'s'),
             'description' => new external_value(PARAM_RAW, 'Formatted HTML competency description for the detail pane'),
             'coursecount' => new external_value(PARAM_INT, 'Number of linked courses'),
-            'activitycount' => new external_value(PARAM_INT, 'Number of linked course-module activities'),
+            'activitycount' => new external_value(
+                PARAM_INT,
+                'Number of linked activities; null for a caller some may be hidden from, whom competency_usage tells theirs'
+            ),
             'templatecount' => new external_value(PARAM_INT, 'Number of learning plan templates bundling the competency'),
             'depth' => new external_value(PARAM_INT, 'Tree depth (0 = root)'),
             'indent' => new external_value(PARAM_INT, 'Indent in pixels (depth * 22)'),

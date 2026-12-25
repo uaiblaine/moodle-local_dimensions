@@ -39,6 +39,7 @@ import {
     BUCKET_CLASSES, BUCKET_LABELS, LENS_LABELS, MEASURE_LABELS, pairWords, relationsLegend, ruleFacts, rulesLegend,
     unusedIds, usageLegend, usageNotice,
 } from './lenses';
+import {useHeldFocus} from './heldfocus';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import type {InsightCheck} from './types';
@@ -161,18 +162,33 @@ export const CheckButton = ({labels, findings, open, buttonRef, onToggle}: Check
     </button>
 );
 
+/** What the insights' loading and failure states need. */
+export type InsightsStatusProps = {
+    labels: Labels,
+    state: InsightsState,
+    onRetry: () => void,
+    // The heading over it, which takes the focus of the button that tries again as it goes.
+    headingRef?: RefObject<HTMLElement | null>,
+    // Nobody asked for this reading by a press: its failure is a status that interrupts nothing, one line like the panel's
+    // other ones.
+    quiet?: boolean,
+};
+
 /**
- * The insights' loading and failure states, shared by the lens's section and the checker.
+ * The insights' loading and failure states, shared by the lens's section, the checker and the framework's summary.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The skeleton, the failure with its retry, or nothing once read.
  */
-const InsightsStatus = ({labels, state, onRetry}: {labels: Labels, state: InsightsState, onRetry: () => void}): ReactNode => {
+export const InsightsStatus = ({labels, state, onRetry, headingRef, quiet = false}: InsightsStatusProps): ReactNode => {
+    const held = useHeldFocus(() => headingRef?.current);
     if (state.status === 'failed') {
         return (
-            <div className="local-dimensions-hubv2-insights-failed" role="alert">
-                <p className="mb-2">{labels.hubv2_insights_failed}</p>
-                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>
+            <div className={quiet ? 'local-dimensions-hubv2-failed' : 'local-dimensions-hubv2-insights-failed'}
+                role={quiet ? 'status' : 'alert'} {...held}>
+                <p className={quiet ? 'mb-0' : 'mb-2'}>{labels.hubv2_insights_failed}</p>
+                <button type="button" onClick={onRetry}
+                    className={quiet ? 'btn btn-link btn-sm p-0 text-start' : 'btn btn-sm btn-outline-secondary'}>
                     {labels.hubv2_insights_retry}
                 </button>
             </div>
@@ -233,6 +249,8 @@ export type LensSectionProps = {
     runOn: (action: ActionId, id: number) => void,
     onMeasure: (measure: Measure) => void,
     onRetry: () => void,
+    // The section's heading, which takes the focus when the framework's summary led here.
+    headingRef?: RefObject<HTMLHeadingElement | null>,
 };
 
 /**
@@ -434,7 +452,7 @@ const RelationsBody = (props: LensSectionProps): ReactNode => {
  * @returns {ReactNode} The section, or nothing without a lens.
  */
 export const LensSection = (props: LensSectionProps): ReactNode => {
-    const {labels, lens, state, onRetry} = props;
+    const {labels, lens, state, headingRef: heading, onRetry} = props;
     if (lens === 'none') {
         return null;
     }
@@ -449,8 +467,8 @@ export const LensSection = (props: LensSectionProps): ReactNode => {
     return (
         <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-lenssec" data-region="lens">
             <p className="local-dimensions-hubv2-kicker">{labels.hubv2_lens}</p>
-            <h4 className="local-dimensions-hubv2-sectitle">{labels[LENS_LABELS[lens]]}</h4>
-            <InsightsStatus labels={labels} state={state} onRetry={onRetry} />
+            <h4 ref={heading} tabIndex={-1} className="local-dimensions-hubv2-mainfact">{labels[LENS_LABELS[lens]]}</h4>
+            <InsightsStatus labels={labels} state={state} onRetry={onRetry} headingRef={heading} />
             {body}
         </section>
     );
@@ -505,7 +523,7 @@ export const Checker = (props: CheckerProps): ReactNode => {
             <h4 ref={headingRef} tabIndex={-1} className="h5 mb-1">
                 {index ? fillCount(labels, 'hubv2_findings', index.answer.checks.length) : labels.hubv2_checker_title}
             </h4>
-            <InsightsStatus labels={labels} state={state} onRetry={onAgain} />
+            <InsightsStatus labels={labels} state={state} onRetry={onAgain} headingRef={headingRef} />
             {index ? (
                 <>
                     <p className="text-muted small mb-2">{labels.hubv2_checker_intro}</p>

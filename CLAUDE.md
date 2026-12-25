@@ -126,8 +126,9 @@ classes/
 db/                    access, caches, events, hooks, services, install, upgrade, uninstall; NO install.xml
 templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
-                     the React Flow map on it, one key map (keynav.ts), the window around a form of
-                     core's (FormWindow.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
+                     the React Flow map on it, one key map (keynav.ts), the panel that reads (Panel.tsx,
+                     PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
+                     (FormWindow.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
                      (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -180,6 +181,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   on a third file that names the plugin.
 - **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
   `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
+- **Where a competency is used has one rule, `competency_usage`'s, for the number and for its list**: a number drawn beside
+  a list comes from that service, never from a count of links, which tells how many the list leaves out (only modinfo knows
+  what a course shows); `get_competency_links` counts each course's activities as its own list does. What a viewer may not
+  see is said by `local\usage_access`, from the viewer alone, never from a competency's rows. Spec `mutations/hub_panel_reads.conf`.
 - **A list reads per page, not per row**: a renderable or service that loops rows takes its lookups from a batch
   (`chip_filters::get_competencies_values()`, `plan_trail_cache::get_many()`, `competency_metadata_cache::get_many()`,
   `picture_manager::get_image_urls()`, `helper::preload_contexts()`); `competency::get_context()` and `get_scale()`
@@ -284,8 +289,20 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **In the hub's workspace the item acts and the panel only describes**: an action goes in `commands.ts`, and an item's
   toolbar (`itemtools.ts`) or gesture runs only what the item's menu holds (`itemtools.test.ts`), so the keyboard reaches
   it. The toolbar's buttons never take the focus: the item does, since the button may be gone when a layer closes. No
-  button stands on a row's middle, where a click selects: with Moodle's drawer open, a 1366 px page leaves the tree 200 px
-  (`outlinewidth.isNarrow`).
+  button stands on a row's middle, where a click selects: a tree can be 200 px wide (`outlinewidth.isNarrow`), and the
+  panel opens no wider than leaves it the 240 px its rows' toolbar needs (`panelwidth.panelBounds`).
+- **The workspace's panes** (`usepanes.ts`): what the viewer chose is kept apart from what is drawn, which is always worked
+  out from the choice and the room (`panewidth.ts`); the bounds are `hub_map::PANE_WIDTHS` too. The panes stack by the class
+  the workspace's own width gives it, never by a media query: the theme's drawers take their part of the window. After the
+  first paint the page's store has the word over the props, and a write of `preferences.js` carries a member of
+  `CHOSEN_ONLY` only when it was chosen since the last one. What lives only in the panel shows it when it is hidden
+  (`panelstate.ts`). A hidden panel asks for nothing that it alone shows, nor does one the checker fills
+  (`showsSelection()`): `useusage.ts` and `usesections.ts` keep what the selection wants until it is shown.
+- **A control that goes with its own press gives the focus on** (`heldfocus.ts`): the browser gives it to the page's body,
+  where a dialogue's Escape is unheard. The usage window's rule is one, asked after every draw; a new "Try again" or "Load
+  more" there carries `data-control`, and one in the panel stands inside a part that spreads the hook's handlers.
+  A dialogue takes `useHeldDialogue()`: WebKit gives a pressed button no focus, and a search that was let go of must not
+  have it back, which would open a phone's keyboard.
 - **The competency's and the framework's forms open in the workspace's own window** (`FormWindow.tsx`), and so will the next
   form moved there:
   `Window.tsx` is the frame, `formhost.ts` drives `core_form/dynamicform` in an element React draws once and never looks
@@ -309,6 +326,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   A select's value core no longer offers arrives as no value at all: refuse it, on a create too, never read it as 0, unless
   it is the parent the form was drawn with, which nobody chose. A form that is asked for under a parent that is gone is not
   drawn (`competency_add_parent_gone`), and `confirmAdd()` says so before.
+- **A hub form queues its JavaScript in `render()`**, never in `definition_after_data()`: core has run that one before it
+  collects the scripts when the form was sent, so a form drawn again after a refusal comes without them. What it draws from
+  the stored record is set again there too (`redraw_parent()`).
 - **The colour fields and their contrast panel are one React root** (`ColourFields.tsx`), placed by
   `local\colour_fields::lay_out()` and mounted by core's `react_autoinit` in any window: the per-file build serves it, not
   the bundle. It never sets `aria-invalid` on core's field, which would stop dynamicform from saving, and takes only its

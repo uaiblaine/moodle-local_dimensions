@@ -33,6 +33,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
+use local_dimensions\local\usage_access;
 use moodle_url;
 
 /**
@@ -145,30 +146,23 @@ class get_competency_links extends external_api {
 
         // The id breaks fullname ties so the page order is stable across loads; correctness against
         // skips and duplicates comes from the exclusion above, not from the ordering.
-        $recordsql = "SELECT cc.id AS linkid, cc.ruleoutcome, c.id AS courseid, c.fullname, c.shortname, c.visible,
-                             c.enablecompletion
+        // Whole courses with their contexts: neither the names nor modinfo reads one of them again.
+        $contextfields = \core\context_helper::get_preload_record_columns_sql('ctx');
+        $recordsql = "SELECT cc.id AS linkid, cc.ruleoutcome, c.*, $contextfields
                         FROM {competency_coursecomp} cc
                         JOIN {course} c ON c.id = cc.courseid
+                        JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :ctxlevel
                        WHERE $recordwhere
                     ORDER BY c.fullname ASC, c.id ASC";
-        $records = $DB->get_records_sql($recordsql, $recordparams, $limitfrom, $limitnum);
+        $records = $DB->get_records_sql($recordsql, $recordparams + ['ctxlevel' => CONTEXT_COURSE], $limitfrom, $limitnum);
+        array_walk($records, \core\context_helper::preload_from_record(...));
 
-        // Grouped queries across the page's courses: linked-activity counts and whether
+        // Read for the page's courses together: linked-activity counts and whether
         // course completion criteria exist (drives the completion-rule badge).
-        $modulecounts = [];
+        $modulecounts = self::count_modules($competencyid, $records);
         $criteriacounts = [];
         if (!empty($records)) {
-            $courseids = array_map(static fn($r): int => (int) $r->courseid, $records);
-            [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cm');
-            $inparams['competencyid'] = $competencyid;
-            $modulecounts = $DB->get_records_sql_menu(
-                "SELECT cm.course, COUNT(1)
-                   FROM {competency_modulecomp} mc
-                   JOIN {course_modules} cm ON cm.id = mc.cmid
-                  WHERE cm.course $insql AND mc.competencyid = :competencyid AND cm.deletioninprogress = 0
-               GROUP BY cm.course",
-                $inparams
-            );
+            $courseids = array_map(static fn($r): int => (int) $r->id, $records);
             [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cr');
             $criteriacounts = $DB->get_records_sql_menu(
                 "SELECT ccrit.course, COUNT(1)
@@ -181,7 +175,7 @@ class get_competency_links extends external_api {
 
         $items = [];
         foreach ($records as $record) {
-            $courseid = (int) $record->courseid;
+            $courseid = (int) $record->id;
             $coursecontext = context_course::instance($courseid);
             $hascompletion = !empty($record->enablecompletion) && !empty($criteriacounts[$courseid]);
             // Plain spelling: the links modal writes the names through textContent.
@@ -206,6 +200,49 @@ class get_competency_links extends external_api {
     }
 
     /**
+     * How many activities the list behind each course's number holds: the linked ones that the course shows the viewer
+     * ({@see get_competency_module_links}). A count of the links would tell how many are hidden there.
+     *
+     * Only modinfo knows what a course shows, and it opens one course at a time: it is asked about a course that has a
+     * linked activity, and not for a viewer from whom nothing is hidden.
+     *
+     * @param int $competencyid The competency.
+     * @param array $courses The page's courses, whole records.
+     * @return array Course id => number; a course without a linked activity is absent.
+     */
+    private static function count_modules(int $competencyid, array $courses): array {
+        global $DB;
+
+        if (!$courses) {
+            return [];
+        }
+        $courses = array_column($courses, null, 'id');
+        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($courses), SQL_PARAMS_NAMED, 'cm');
+        $links = $DB->get_records_sql_menu(
+            "SELECT cm.id, cm.course
+               FROM {competency_modulecomp} mc
+               JOIN {course_modules} cm ON cm.id = mc.cmid
+               JOIN {modules} m ON m.id = cm.module
+              WHERE cm.course $insql AND mc.competencyid = :competencyid AND cm.deletioninprogress = 0
+                AND m.visible = 1",
+            ['competencyid' => $competencyid] + $inparams
+        );
+        if (usage_access::of('activities') === usage_access::ALL) {
+            return array_count_values($links);
+        }
+        // One course is finished before the next: core keeps few modinfo objects.
+        $counts = [];
+        foreach (array_unique($links) as $courseid) {
+            $modinfo = get_fast_modinfo($courses[$courseid]);
+            $counts[$courseid] = count(array_filter(
+                array_keys($links, $courseid),
+                static fn(int $cmid): bool => (bool) ($modinfo->cms[$cmid] ?? null)?->uservisible
+            ));
+        }
+        return $counts;
+    }
+
+    /**
      * Define the return structure.
      *
      * @return external_single_structure
@@ -218,7 +255,7 @@ class get_competency_links extends external_api {
                 'shortname' => new external_value(PARAM_RAW, 'Course short name'),
                 'visible' => new external_value(PARAM_INT, 'Course visibility'),
                 'ruleoutcome' => new external_value(PARAM_INT, 'Course competency rule outcome'),
-                'modulecount' => new external_value(PARAM_INT, 'Number of linked activities in the course'),
+                'modulecount' => new external_value(PARAM_INT, 'Number of linked activities that the course shows the user'),
                 'hascompletion' => new external_value(PARAM_INT, 'Whether the course has completion criteria configured'),
                 'canmanage' => new external_value(PARAM_INT, 'Whether the user can manage links in this course'),
                 'courseurl' => new external_value(PARAM_URL, 'URL of the course page'),

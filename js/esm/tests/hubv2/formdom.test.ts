@@ -124,7 +124,8 @@ describe('placeNamed', () => {
     const all = (): boolean => true;
     const html = '<input id="name" name="shortname">'
         + '<fieldset id="id_scale_x_Ab12"><input id="other"></fieldset>'
-        + '<fieldset id="id_scale_Ab12"><div class="ftoggler"><a class="fheader" aria-expanded="false" href="#" id="open"></a></div>'
+        + '<fieldset id="id_scale_Ab12"><div class="ftoggler">'
+        + '<a class="fheader" aria-expanded="false" href="#" id="open"></a></div>'
         + '<div class="fcontainer"><div class="fitem" id="row"><div class="form-label-addon"><a href="#" id="help"></a></div>'
         + '<select name="scaleid" id="scale" disabled></select></div>'
         + '<div class="fitem"><button type="button" id="configure"></button></div></div></fieldset>'

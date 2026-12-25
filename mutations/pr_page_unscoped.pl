@@ -1,0 +1,1 @@
+s#              WHERE cc\.competencyid = :competencyid \$scope\[0\] \$search\n           ORDER BY c\.fullname \$direction#              WHERE cc.competencyid = :competencyid \$search\n           ORDER BY c.fullname \$direction#;

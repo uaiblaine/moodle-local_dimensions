@@ -14,30 +14,27 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the splitter between the outline and the map: the width's bounds, its keys, a drag, the
- * right-to-left mirror and the kept width.
+ * Tests for the outline's width beside the map, the width under which its rows shrink their toolbar, and the one an
+ * earlier version kept in the browser. The divider's keys and its drag are panewidth.test.ts's.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {
-    MAP_RESERVE, OUTLINE_WIDTH, STORAGE_KEY, clampWidth, dragWidth, isNarrow, keyWidth, storeWidth, storedWidth, upperBound,
-} from '../../src/hubv2/outlinewidth';
+import {MAP_RESERVE, OUTLINE_WIDTH, STORAGE_KEY, isNarrow, outlineBounds, takeStoredWidth} from '../../src/hubv2/outlinewidth';
+import {clampWidth, upperBound} from '../../src/hubv2/panewidth';
 
 describe('the outline\'s width', () => {
     it('is held between its minimum and its maximum', () => {
-        expect(clampWidth(100, 0)).toBe(OUTLINE_WIDTH.minimum);
-        expect(clampWidth(900, 0)).toBe(OUTLINE_WIDTH.maximum);
-        expect(clampWidth(300.4, 0)).toBe(300);
-        expect(clampWidth(Number.NaN, 0)).toBe(OUTLINE_WIDTH.initial);
+        expect(clampWidth(outlineBounds(0), 100)).toBe(OUTLINE_WIDTH.minimum);
+        expect(clampWidth(outlineBounds(0), 900)).toBe(OUTLINE_WIDTH.maximum);
     });
 
     it('leaves the map its reserve when the panes are narrow, never going under the minimum', () => {
-        expect(upperBound(800)).toBe(800 - MAP_RESERVE);
-        expect(clampWidth(560, 800)).toBe(480);
-        expect(upperBound(400)).toBe(OUTLINE_WIDTH.minimum);
-        expect(upperBound(2000)).toBe(OUTLINE_WIDTH.maximum);
+        expect(upperBound(outlineBounds(800))).toBe(800 - MAP_RESERVE);
+        expect(clampWidth(outlineBounds(800), 560)).toBe(480);
+        expect(upperBound(outlineBounds(400))).toBe(OUTLINE_WIDTH.minimum);
+        expect(upperBound(outlineBounds(2000))).toBe(OUTLINE_WIDTH.maximum);
     });
 });
 
@@ -73,52 +70,22 @@ describe('a narrow outline', () => {
     });
 });
 
-describe('the splitter\'s keys', () => {
-    it('widen with Right and narrow with Left, a step at a time, inside the bounds', () => {
-        expect(keyWidth('ArrowRight', 264, 1200, false)).toBe(288);
-        expect(keyWidth('ArrowLeft', 264, 1200, false)).toBe(240);
-        expect(keyWidth('ArrowLeft', 210, 1200, false)).toBe(OUTLINE_WIDTH.minimum);
-        expect(keyWidth('ArrowRight', 550, 1200, false)).toBe(OUTLINE_WIDTH.maximum);
-    });
-
-    it('go to the limits with Home and End', () => {
-        expect(keyWidth('Home', 300, 1200, false)).toBe(OUTLINE_WIDTH.minimum);
-        expect(keyWidth('End', 300, 1200, false)).toBe(OUTLINE_WIDTH.maximum);
-        expect(keyWidth('End', 300, 700, false)).toBe(700 - MAP_RESERVE);
-    });
-
-    it('mirror in a right-to-left page, where the outline is at the right', () => {
-        expect(keyWidth('ArrowLeft', 264, 1200, true)).toBe(288);
-        expect(keyWidth('ArrowRight', 264, 1200, true)).toBe(240);
-    });
-
-    it('leave every other key alone', () => {
-        expect(keyWidth('ArrowUp', 264, 1200, false)).toBeNull();
-        expect(keyWidth('Enter', 264, 1200, false)).toBeNull();
-    });
-});
-
-describe('a drag of the splitter', () => {
-    it('adds the pointer\'s travel towards the map, from the grab point, held to the bounds', () => {
-        expect(dragWidth(264, 500, 540, 1200, false)).toBe(304);
-        expect(dragWidth(264, 500, 300, 1200, false)).toBe(OUTLINE_WIDTH.minimum);
-        expect(dragWidth(264, 500, 540, 1200, true)).toBe(224);
-    });
-});
-
-describe('the kept width', () => {
+describe('the width this browser kept', () => {
     beforeEach(() => window.localStorage.clear());
 
-    it('is the default until one is kept, then the one kept, until it is forgotten', () => {
-        expect(storedWidth()).toBe(OUTLINE_WIDTH.initial);
-        storeWidth(333.6);
-        expect(window.localStorage.getItem(STORAGE_KEY)).toBe('334');
-        expect(storedWidth()).toBe(334);
-        storeWidth(null);
-        expect(storedWidth()).toBe(OUTLINE_WIDTH.initial);
+    it('is taken once, and is gone after', () => {
+        expect(takeStoredWidth()).toBe(0);
+        window.localStorage.setItem(STORAGE_KEY, '334');
+        expect(takeStoredWidth()).toBe(334);
+        expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+        expect(takeStoredWidth()).toBe(0);
     });
 
-    it('is named as the hub\'s other pane widths are', () => {
-        expect(STORAGE_KEY).toMatch(/^local_dimensions_[a-z0-9_]+_width$/);
+    it('is none when the server would not take it', () => {
+        ['199', '561', '300.5', 'wide', '-1'].forEach((value) => {
+            window.localStorage.setItem(STORAGE_KEY, value);
+            expect(takeStoredWidth()).toBe(0);
+            expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+        });
     });
 });

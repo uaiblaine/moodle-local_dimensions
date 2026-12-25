@@ -22,15 +22,20 @@
     activities (each labelled with its course) or the learning plan templates bundling
     the competency — the modal title carries the section name. Rendered client-side by
     local_dimensions/central/structure from the local_dimensions_competency_usage web
-    service response.
+    service response. A viewer with no access to the kind reads so, in place of an empty
+    list that would claim nothing uses the competency.
 
     Context variables required:
+    * noaccess (bool) - the viewer has no access to this kind of use
+    * cut (array) - lines saying what the list left out, empty when it is whole
     * showcourses (bool) · hascourses (bool) · courses (array) {id, name, shortname, url}
     * showactivities (bool) · hasactivities (bool) · activities (array) {cmid, name, coursename, courseshortname, url}
     * showtemplates (bool) · hastemplates (bool) · templates (array) {id, name, visible}
 
     Example context (json):
     {
+        "noaccess": false,
+        "cut": ["Showing 1000 of 1240", "Read 200 of 300 courses."],
         "showcourses": true,
         "hascourses": true,
         "courses": [
@@ -77,7 +82,10 @@
     </table>
     {{/hascourses}}
     {{^hascourses}}
-    <p class="text-muted small mb-0">{{#str}}central_links_nocourses, local_dimensions{{/str}}</p>
+    <p class="text-muted small mb-0">
+        {{#noaccess}}{{#str}}hubv2_usage_noaccess_courses, local_dimensions{{/str}}{{/noaccess}}
+        {{^noaccess}}{{#str}}central_links_nocourses, local_dimensions{{/str}}{{/noaccess}}
+    </p>
     {{/hascourses}}
     {{/showcourses}}
 
@@ -110,7 +118,10 @@
     </table>
     {{/hasactivities}}
     {{^hasactivities}}
-    <p class="text-muted small mb-0">{{#str}}central_usage_noactivities, local_dimensions{{/str}}</p>
+    <p class="text-muted small mb-0">
+        {{#noaccess}}{{#str}}hubv2_usage_noaccess_courses, local_dimensions{{/str}}{{/noaccess}}
+        {{^noaccess}}{{#str}}central_usage_noactivities, local_dimensions{{/str}}{{/noaccess}}
+    </p>
     {{/hasactivities}}
     {{/showactivities}}
 
@@ -138,7 +149,13 @@
     </table>
     {{/hastemplates}}
     {{^hastemplates}}
-    <p class="text-muted small mb-0">{{#str}}central_usage_noplans, local_dimensions{{/str}}</p>
+    <p class="text-muted small mb-0">
+        {{#noaccess}}{{#str}}hubv2_usage_noaccess_templates, local_dimensions{{/str}}{{/noaccess}}
+        {{^noaccess}}{{#str}}central_usage_noplans, local_dimensions{{/str}}{{/noaccess}}
+    </p>
     {{/hastemplates}}
     {{/showtemplates}}
+    {{#cut}}
+    <p class="text-muted small mt-2 mb-0">{{.}}</p>
+    {{/cut}}
 </div>

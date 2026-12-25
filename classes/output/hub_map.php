@@ -29,6 +29,7 @@ use core_competency\competency;
 use core_competency\competency_framework;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
+use local_dimensions\local\usage_access;
 
 /**
  * What the Competencies tab hands the React workspace (js/esm/src/hubv2/Hub.tsx) in its Outline, Map and
@@ -54,6 +55,13 @@ final class hub_map {
     public const string DEFAULT_LENS = 'none';
 
     /**
+     * @var array The narrowest and the widest each pane may be saved at, in pixels, by its member of the display
+     * preference. Kept in step with OUTLINE_WIDTH in js/esm/src/hubv2/outlinewidth.ts and PANEL_WIDTH in panelwidth.ts
+     * (hub_workspace_contract_test).
+     */
+    public const array PANE_WIDTHS = ['outlinewidth' => [200, 560], 'panelwidth' => [280, 640]];
+
+    /**
      * Every local_dimensions string the canvas reads, handed to the page with strings_for_js().
      *
      * Kept in step with KEYS in js/esm/src/hubv2/strings.ts, which reads them in one call at mount;
@@ -70,9 +78,19 @@ final class hub_map {
         'central_frameworks_saved',
         'central_frameworks_scaledefault',
         'central_frameworks_scaleproficient',
-        'central_related_button',
-        'central_related_empty',
+        'central_links_nocourses',
         'central_rule_nochildren',
+        'central_usage_col_activity',
+        'central_usage_col_course',
+        'central_usage_col_shortname',
+        'central_usage_col_status',
+        'central_usage_noactivities',
+        'central_usage_noplans',
+        'contrast_attention',
+        'contrast_excellent',
+        'contrast_fail',
+        'contrast_pass',
+        'contrast_ratio',
         'custombgcolor',
         'customtextcolor',
         'hubv2_a11y_collapsed',
@@ -86,7 +104,7 @@ final class hub_map {
         'hubv2_a11y_rule',
         'hubv2_actionsof',
         'hubv2_appearance',
-        'hubv2_assessment',
+        'hubv2_appearance_contrast',
         'hubv2_bulk_appearance',
         'hubv2_bulk_appearance_commit',
         'hubv2_bulk_appearance_commit_one',
@@ -193,7 +211,6 @@ final class hub_map {
         'hubv2_cmd_viewmap',
         'hubv2_cmd_viewoutline',
         'hubv2_collapse',
-        'hubv2_colour',
         'hubv2_column_edit',
         'hubv2_columns',
         'hubv2_commands',
@@ -226,6 +243,19 @@ final class hub_map {
         'hubv2_delete_confirm_tree_one',
         'hubv2_delete_parentrule',
         'hubv2_description',
+        'hubv2_done',
+        'hubv2_done_all',
+        'hubv2_done_available',
+        'hubv2_done_available_one',
+        'hubv2_done_complete',
+        'hubv2_done_evidence',
+        'hubv2_done_norule',
+        'hubv2_done_nothing',
+        'hubv2_done_points',
+        'hubv2_done_points_one',
+        'hubv2_done_recommend',
+        'hubv2_done_required',
+        'hubv2_done_required_one',
         'hubv2_edit',
         'hubv2_editor_created',
         'hubv2_editor_name',
@@ -256,6 +286,12 @@ final class hub_map {
         'hubv2_fw_level',
         'hubv2_fw_show',
         'hubv2_fw_visibility',
+        'hubv2_goto_findings',
+        'hubv2_goto_findings_one',
+        'hubv2_goto_none',
+        'hubv2_goto_relations',
+        'hubv2_goto_relations_one',
+        'hubv2_goto_rules',
         'hubv2_hint_actions',
         'hubv2_hint_reorder',
         'hubv2_insights_failed',
@@ -346,7 +382,6 @@ final class hub_map {
         'hubv2_moveup',
         'hubv2_nocolour',
         'hubv2_noderole',
-        'hubv2_noselection',
         'hubv2_outline',
         'hubv2_outline_related',
         'hubv2_outline_related_one',
@@ -360,40 +395,66 @@ final class hub_map {
         'hubv2_palette_keys_run',
         'hubv2_palette_none',
         'hubv2_palette_on',
+        'hubv2_panel_hide',
+        'hubv2_panel_locate',
+        'hubv2_panel_show',
         'hubv2_path',
+        'hubv2_related_failed',
+        'hubv2_related_in',
         'hubv2_reorder_first',
         'hubv2_reorder_last',
         'hubv2_reordered_down',
         'hubv2_reordered_up',
         'hubv2_resizeoutline',
+        'hubv2_resizepanel',
         'hubv2_rootlevel',
-        'hubv2_rule',
         'hubv2_scale',
+        'hubv2_scale_values',
+        'hubv2_scale_values_one',
         'hubv2_search',
         'hubv2_searchnone',
         'hubv2_searchresults',
         'hubv2_searchresults_one',
         'hubv2_sections_failed',
-        'hubv2_seeusage',
         'hubv2_showmore',
-        'hubv2_summary_findings',
         'hubv2_summary_levels',
-        'hubv2_summary_levels_loaded',
-        'hubv2_summary_loaded',
-        'hubv2_summary_opened',
-        'hubv2_summary_relations',
-        'hubv2_summary_rules',
-        'hubv2_summary_rules_loaded',
         'hubv2_summary_title',
-        'hubv2_summary_total',
         'hubv2_tag1',
         'hubv2_tag2',
         'hubv2_type',
         'hubv2_usage',
         'hubv2_usage_activities',
+        'hubv2_usage_activities_one',
+        'hubv2_usage_clear',
+        'hubv2_usage_col_template',
         'hubv2_usage_courses',
-        'hubv2_usage_none',
+        'hubv2_usage_courses_one',
+        'hubv2_usage_failed',
+        'hubv2_usage_find_activities',
+        'hubv2_usage_find_courses',
+        'hubv2_usage_find_templates',
+        'hubv2_usage_foundsofar',
+        'hubv2_usage_loading',
+        'hubv2_usage_newtab',
+        'hubv2_usage_noaccess',
+        'hubv2_usage_noaccess_courses',
+        'hubv2_usage_noaccess_templates',
+        'hubv2_usage_nomatch',
+        'hubv2_usage_nothingyet',
+        'hubv2_usage_opens',
+        'hubv2_usage_ormore',
+        'hubv2_usage_read',
+        'hubv2_usage_readnext',
+        'hubv2_usage_readnext_one',
+        'hubv2_usage_scoped',
+        'hubv2_usage_search_activities',
+        'hubv2_usage_search_courses',
+        'hubv2_usage_search_templates',
+        'hubv2_usage_seewindow',
+        'hubv2_usage_shown',
         'hubv2_usage_templates',
+        'hubv2_usage_templates_one',
+        'hubv2_usage_title',
         'hubv2_zoomhint',
         'hubv2_zoomin',
         'hubv2_zoomout',
@@ -419,7 +480,10 @@ final class hub_map {
      * Kept in step with OTHER in js/esm/src/hubv2/strings.ts (hub_map_test).
      */
     public const array OTHER_STRINGS = [
-        'core' => ['cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'required', 'save', 'savechanges'],
+        'core' => [
+            'cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'opensinnewwindow', 'required', 'save', 'savechanges',
+        ],
+        'core_langconfig' => ['decsep'],
         'tool_lp' => [
             'addcompetency',
             'competencycannotbedeleted',
@@ -431,7 +495,6 @@ final class hub_map {
             'editcompetency',
             'hidden',
             'outcome',
-            'taxonomies',
             'visible',
         ],
     ];
@@ -503,16 +566,38 @@ final class hub_map {
     }
 
     /**
+     * What a structure section of the display preference says of the workspace's panes, each member only when it is valid.
+     *
+     * A width is a whole number within PANE_WIDTHS, or 0 for the pane's first one.
+     *
+     * @param array $structure The section, stored or sent.
+     * @return array Any of outlinewidth (int), panelwidth (int) and panelhidden (bool).
+     */
+    public static function clean_panes(array $structure): array {
+        $panes = [];
+        foreach (self::PANE_WIDTHS as $member => [$minimum, $maximum]) {
+            $width = $structure[$member] ?? null;
+            if (is_int($width) && ($width === 0 || ($width >= $minimum && $width <= $maximum))) {
+                $panes[$member] = $width;
+            }
+        }
+        if (is_bool($structure['panelhidden'] ?? null)) {
+            $panes['panelhidden'] = $structure['panelhidden'];
+        }
+        return $panes;
+    }
+
+    /**
      * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the hub's
-     * mode is the stored one ({@see \local_dimensions\local\hub_mode::clean_display()}), and so is the lens unless
-     * the write carries a lens of LENSES.
+     * mode is the stored one ({@see \local_dimensions\local\hub_mode::clean_display()}), and so are the lens and what
+     * the workspace's panes are drawn at, each unless the write carries a valid one.
      *
      * The hub's script writes through core_user_set_user_preferences, which stores what this returns. Core's REST
      * route for preferences refuses a write this changes, which is every write once a mode or a lens is stored, so
      * amd/src/central/preferences.js never uses it.
      *
-     * The client sends the lens only in the write that follows its choice (amd/src/central/preferences.js), so a
-     * page left open since an earlier visit, saving another display choice, never writes back the lens it loaded
+     * The client sends each of them only in the write that follows its choice (amd/src/central/preferences.js), so a
+     * page left open since an earlier visit, saving another display choice, never writes back what it loaded
      * with over one chosen since. The preference is writable by its owner only, so the stored value read here is the
      * writer's own.
      *
@@ -528,13 +613,14 @@ final class hub_map {
         $decoded = json_decode($cleaned, true);
         $display = is_array($decoded) ? $decoded : [];
         $structure = is_array($display['structure'] ?? null) ? $display['structure'] : [];
-        if (!in_array($structure['lens'] ?? null, self::LENSES, true)) {
-            unset($structure['lens']);
-            $stored = (string) helper::get_central_prefs()['display']['structure']['lens'];
-            if ($stored !== '') {
-                $structure['lens'] = $stored;
-            }
+        $kept = self::clean_panes($structure);
+        if (in_array($structure['lens'] ?? null, self::LENSES, true)) {
+            $kept['lens'] = $structure['lens'];
         }
+        $members = ['lens' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
+        // What was never chosen is not written down as if it had been.
+        $kept += array_filter(array_intersect_key(helper::get_central_prefs()['display']['structure'], $members));
+        $structure = array_diff_key($structure, $members) + $kept;
         if ($structure !== [] || array_key_exists('structure', $display)) {
             $display['structure'] = $structure;
         }
@@ -553,8 +639,10 @@ final class hub_map {
      * @param string $layout The view shown, one of structure::WORKSPACE_VIEWS; anything else is the map.
      * @param array $structures The commands not about one framework (structure::structures_commands()).
      * @param string $lens The lens to open with ({@see resolve_lens()}); anything else is none.
+     * @param array $display The viewer's saved structure section (helper::get_central_prefs()); empty for none saved.
      * @return array Keys: framework, roots, pagesize, rulesmodules, courseoutcomes, moduleoutcomes, rtl, reveal,
-     *     layout, structures, lens, appearance (null for a reader), sections (whether a plugin adds panel sections).
+     *     layout, structures, lens, appearance (null for a reader), sections (whether a plugin adds panel sections),
+     *     usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden).
      */
     public static function props(
         competency_framework $framework,
@@ -565,8 +653,10 @@ final class hub_map {
         ?array $reveal,
         string $layout,
         array $structures,
-        string $lens = self::DEFAULT_LENS
+        string $lens = self::DEFAULT_LENS,
+        array $display = []
     ): array {
+        $panes = self::clean_panes($display);
         return [
             'framework' => self::framework_facts($framework, $competencycount, $canmanage),
             'roots' => [
@@ -595,6 +685,14 @@ final class hub_map {
             'appearance' => $canmanage ? self::appearance_options() : null,
             // Whether any plugin listens for the panel's companion sections: without one the panel never asks.
             'sections' => self::has_panel_sections(),
+            // How much of any competency's usage this viewer may be told: a reader's panel says so without asking.
+            'usageaccess' => usage_access::all(),
+            // For the first paint alone: once it runs, the workspace reads the page's own store (amd/src/central/preferences.js).
+            'panes' => [
+                'outline' => $panes['outlinewidth'] ?? 0,
+                'panel' => $panes['panelwidth'] ?? 0,
+                'panelhidden' => $panes['panelhidden'] ?? false,
+            ],
         ];
     }
 
@@ -651,8 +749,9 @@ final class hub_map {
      * @param competency_framework $framework The framework.
      * @param int $competencycount How many competencies it holds.
      * @param bool $canmanage Whether the viewer manages competencies in the framework's context.
-     * @return array Keys: id, shortname, idnumber, competencycount, canmanage, visible, contextname, scale (name,
-     *     values: id, name, isdefault, proficient), taxonomies (string[], level 1 first), taxonomyfallback.
+     * @return array Keys: id, shortname, idnumber, description (formatted, trusted HTML; '' when it says nothing),
+     *     competencycount, canmanage, visible, contextname, scale (name, values: id, name, isdefault, proficient),
+     *     taxonomies (string[], level 1 first), taxonomyfallback.
      */
     public static function framework_facts(competency_framework $framework, int $competencycount, bool $canmanage): array {
         $context = $framework->get_context();
@@ -667,10 +766,17 @@ final class hub_map {
             $taxonomies[] = (string) $terms[$framework->get_taxonomy($level)];
         }
 
+        $description = format_text(
+            (string) $framework->get('description'),
+            (int) $framework->get('descriptionformat'),
+            ['context' => $context]
+        );
+
         return [
             'id' => (int) $framework->get('id'),
             'shortname' => plaintext::format($framework->get('shortname'), $context),
             'idnumber' => (string) $framework->get('idnumber'),
+            'description' => trim(strip_tags($description)) === '' ? '' : $description,
             'competencycount' => $competencycount,
             'canmanage' => $canmanage,
             'visible' => (bool) $framework->get('visible'),
@@ -684,12 +790,9 @@ final class hub_map {
     /**
      * The framework's scale: its name and values, each with the framework's default and proficiency marks.
      *
-     * The value ids are 1-based positions, as core's get_scale_values service and the scaleconfiguration JSON
-     * number them.
-     *
      * @param competency_framework $framework The framework.
-     * @return array Keys: name (string), values (array of id, name, isdefault, proficient); an empty name and no
-     *     values when the scale is gone.
+     * @return array Keys: name (string), values ({@see helper::scale_values()}); an empty name and no values when
+     *     the scale is gone.
      */
     private static function scale_facts(competency_framework $framework): array {
         global $DB;
@@ -698,29 +801,9 @@ final class hub_map {
             return ['name' => '', 'values' => []];
         }
         $system = \context_system::instance();
-        $marks = [];
-        $config = json_decode((string) $framework->get('scaleconfiguration'));
-        if (is_array($config)) {
-            foreach (array_slice($config, 1) as $value) {
-                if (is_object($value) && isset($value->id)) {
-                    $marks[(int) $value->id] = $value;
-                }
-            }
-        }
-        $values = [];
-        // Split as grade_scale::load_items() does, so the positions are core's.
-        foreach (explode(',', (string) $scale->scale) as $index => $name) {
-            $id = $index + 1;
-            $values[] = [
-                'id' => $id,
-                'name' => plaintext::format(trim((string) $name), $system),
-                'isdefault' => !empty($marks[$id]->scaledefault),
-                'proficient' => !empty($marks[$id]->proficient),
-            ];
-        }
         return [
             'name' => plaintext::format((string) $scale->name, $system),
-            'values' => $values,
+            'values' => helper::scale_values((string) $scale->scale, (string) $framework->get('scaleconfiguration'), $system),
         ];
     }
 

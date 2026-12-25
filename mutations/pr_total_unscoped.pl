@@ -1,0 +1,1 @@
+s#              WHERE cc\.competencyid = :competencyid \$scope\[0\]",\n            \['competencyid' => \$competencyid\] \+ \$scope\[1\]#              WHERE cc.competencyid = :competencyid",\n            ['competencyid' => \$competencyid] + \$scope[1]#;

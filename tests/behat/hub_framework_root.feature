@@ -52,6 +52,9 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Given I log in as "admin"
     When I visit "/local/dimensions/central.php"
     Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    # The outline opens wide enough for a row's three buttons: Home on its divider makes it as narrow as it goes.
+    And I set the focus on the ".local-dimensions-hubv2-splitter:not([data-region='panel-divider'])" "css_element"
+    And I press the home key
     # The step clicks the middle of the row, which three buttons would cover.
     And I click on "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And "Edit structure" "dialogue" should not exist
