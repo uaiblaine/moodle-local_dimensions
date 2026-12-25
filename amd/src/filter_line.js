@@ -1057,6 +1057,8 @@ const choose = (index) => {
         return;
     }
     if (item.kind === 'item') {
+        // A press made to choose is no wish to search again once what opens gives the focus back.
+        state.intent = false;
         closeSearch(false);
         hooks.openItem(item.element);
         return;

@@ -382,7 +382,8 @@ final class filter_line_source_test extends \basic_testcase {
             $choose
         );
         $this->assertMatchesRegularExpression(
-            "~if \(item\.kind === 'item'\) \{\s*closeSearch\(false\);\s*hooks\.openItem\(item\.element\);~",
+            "~if \(item\.kind === 'item'\) \{[^}]*?state\.intent = false;\s*"
+                . "closeSearch\(false\);\s*hooks\.openItem\(item\.element\);~",
             $choose,
             'An item is the page module\'s to open.'
         );
