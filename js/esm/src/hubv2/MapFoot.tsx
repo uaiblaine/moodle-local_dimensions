@@ -1,0 +1,138 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * What stands at the map's foot: the toolbar at the start; at the end the overview map, while it is asked for, over the legend
+ * of the lens.
+ *
+ * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit
+ * one line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the
+ * legend is folded, and it and the overview map are not both open: opening one closes the other.
+ *
+ * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
+ *
+ * @module     local_dimensions/hubv2/MapFoot
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useLayoutEffect, useRef, useState} from 'react';
+import type {ReactNode, RefObject} from 'react';
+import {MiniMap} from '../../vendor/xyflow/xyflow.js';
+import Legend from './Legend';
+import type {LegendProps} from './Legend';
+import MapTools from './MapTools';
+import type {MapToolsProps} from './MapTools';
+import type {ToolId} from './toolgroups';
+import {useRoom} from './useroom';
+
+/** The overview map's size, in pixels. */
+const MINIMAP = {width: 140, height: 96};
+
+/** Under this width of map, in pixels, the legend is folded; a common window with a drawer of Moodle's open leaves about 470. */
+export const NARROW = 400;
+
+/** The foot's props. */
+export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
+    facts: Omit<MapToolsProps['facts'], 'minimap'>,
+    minimap: boolean,
+    onMinimap: (shown: boolean) => void,
+    // The legend, null without a lens.
+    legend: LegendProps | null,
+    // Told how tall it is, in pixels, and 0 once it is gone.
+    onRoom: (height: number) => void,
+};
+
+/**
+ * Whether the map is a narrow one, measured before it is painted and as it changes.
+ *
+ * @param {object} foot The foot, in a box as wide as the map.
+ * @returns {boolean} Whether it is.
+ */
+const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
+    const [narrow, setNarrow] = useState(false);
+    useLayoutEffect(() => {
+        const box = foot.current?.parentElement;
+        if (!box) {
+            return undefined;
+        }
+        /**
+         * Measure it.
+         *
+         * @returns {void}
+         */
+        const measure = (): void => setNarrow(box.clientWidth < NARROW);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(box);
+        return () => observer.disconnect();
+    }, [foot]);
+    return narrow;
+};
+
+/**
+ * The foot.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The foot.
+ */
+const MapFoot = (props: MapFootProps): ReactNode => {
+    const {labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom} = props;
+    const box = useRef<HTMLDivElement>(null);
+    const narrow = useNarrow(box);
+    const [opened, setOpened] = useState(false);
+    useRoom(box, onRoom);
+    const folded = !opened;
+
+    /**
+     * Open the legend of a narrow map, which closes the overview map, or fold it.
+     *
+     * @returns {void}
+     */
+    const toggle = (): void => {
+        setOpened(folded);
+        if (folded) {
+            onMinimap(false);
+        }
+    };
+
+    /**
+     * Run a tool; the overview map is the foot's own.
+     *
+     * @param {string} id The tool.
+     * @returns {void}
+     */
+    const run = (id: ToolId): void => {
+        if (id !== 'minimap') {
+            onRun(id);
+            return;
+        }
+        setOpened(false);
+        onMinimap(!minimap);
+    };
+
+    return (
+        <div ref={box} className="local-dimensions-hubv2-mapfoot">
+            <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap}} read={read} subscribe={subscribe} onRun={run} />
+            {minimap || legend ? (
+                <div className="local-dimensions-hubv2-mapend">
+                    {minimap ? <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} /> : null}
+                    {legend ? <Legend {...legend} place="map" fold={narrow ? {folded, toggle} : null} /> : null}
+                </div>
+            ) : null}
+        </div>
+    );
+};
+
+export default MapFoot;

@@ -277,6 +277,10 @@ export type NameInfo = {
     children: number | null,
     rule: string,
     relatedto: string | null,
+    // Its ID number, which its card may cut or give up to a lens's words; absent for none.
+    idnumber?: string,
+    // How many competencies it is related to, in words ("2 related"), once that was read; '' or absent for none.
+    related?: string,
     // What the lens shown says of it, in words (lenses.ItemMark said); '' or absent for none.
     lens?: string,
     // Its findings while the checker is open, in words ("2 findings"); '' or absent for none.
@@ -289,7 +293,7 @@ export type NameInfo = {
  * A competency node's accessible name on the map: what the Tree View pattern's states would say, in
  * words, because a node of React Flow's application is a group, which carries none of them.
  *
- * "Domain 1, level 2, 1 of 8, collapsed, rule: All", "Leaf, level 3, 3 of 3, related to Domain 2"; then
+ * "Domain 1, level 2, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 3, 3 of 3, related to Domain 2"; then
  * "selected" when it is picked for the bulk dock (the panel's competency is aria-current, never this word), what
  * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings").
  *
@@ -303,6 +307,9 @@ export const nodeName = (labels: Labels, info: NameInfo): string => {
         fill(labels.hubv2_a11y_level, String(info.level)),
         fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
     ];
+    if (info.idnumber) {
+        parts.push(`${labels['core:idnumber']} ${info.idnumber}`);
+    }
     if (info.expandable) {
         parts.push(labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed']);
         if (info.children !== null) {
@@ -312,6 +319,7 @@ export const nodeName = (labels: Labels, info: NameInfo): string => {
     if (info.rule) {
         parts.push(fill(labels.hubv2_a11y_rule, info.rule));
     }
+    parts.push(info.related ?? '');
     if (info.relatedto) {
         parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
     }
@@ -336,8 +344,22 @@ const overlaps = (a: Rect, b: Rect): boolean =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
+ * Where the room for a card begins on the map, down from its top: at the margin, or a little under a strip that reaches across
+ * the whole width there (the column headings), as far as a card's ring goes.
+ *
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @param {object} view The canvas's size, in pixels.
+ * @param {number} margin How far from the canvas's edges a card must stay, in pixels.
+ * @returns {number} The place, in pixels.
+ */
+const roomTop = (obstacles: Rect[], view: {width: number, height: number}, margin: number): number =>
+    Math.max(margin, ...obstacles
+        .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
+        .map((strip) => strip.y + strip.height + margin / 2));
+
+/**
  * Where to centre the view so that a focused node is wholly visible and under none of the map's
- * own overlays (the overview map, the controls: WCAG 2.4.11), or null when it already is.
+ * own overlays (useframing.ts OVERLAYS: WCAG 2.4.11), or null when it already is.
  *
  * The node is placed at the view's centre when that spot is clear. On a short or narrow canvas the
  * centre can fall under an overlay (they sit in the bottom corners), so the node is then tried at
@@ -362,6 +384,7 @@ export const panTarget = (
     const {zoom} = viewport;
     const width = node.width * zoom;
     const height = node.height * zoom;
+    const roof = roomTop(obstacles, view, margin);
     /**
      * Whether the node, drawn with its top left corner at a point of the canvas, is whole and clear.
      *
@@ -371,7 +394,7 @@ export const panTarget = (
      */
     const clear = (left: number, top: number): boolean => {
         const box = {x: left, y: top, width, height};
-        return left >= margin && top >= margin && left + width <= view.width - margin && top + height <= view.height - margin
+        return left >= margin && top >= roof && left + width <= view.width - margin && top + height <= view.height - margin
             && !obstacles.some((obstacle) => overlaps(box, obstacle));
     };
     if (clear(node.x * zoom + viewport.x, node.y * zoom + viewport.y)) {
@@ -379,8 +402,8 @@ export const panTarget = (
     }
     const middlex = (view.width - width) / 2;
     const middley = (view.height - height) / 2;
-    const spots = [[middlex, middley], [middlex, margin], [margin, middley], [margin, margin]];
-    const [left, top] = spots.find(([x, y]) => clear(x, y)) ?? [margin, margin];
+    const spots = [[middlex, middley], [middlex, roof], [margin, middley], [margin, roof]];
+    const [left, top] = spots.find(([x, y]) => clear(x, y)) ?? [margin, roof];
     // The flow point that sits at the view's centre when the node's corner is at (left, top).
     return {x: node.x + (view.width / 2 - left) / zoom, y: node.y + (view.height / 2 - top) / zoom};
 };
@@ -459,6 +482,7 @@ export const branchTarget = (
     margin: number = 16,
 ): {x: number, y: number} | null => {
     const {zoom} = viewport;
+    const roof = roomTop(obstacles, view, margin);
     /**
      * A flow box on the canvas, in pixels.
      *
@@ -480,7 +504,7 @@ export const branchTarget = (
     let box = top;
     nearest.forEach((child) => {
         const grown = union(box, child);
-        if (grown.height <= view.height - 2 * margin) {
+        if (grown.height <= view.height - margin - roof) {
             box = grown;
         }
     });
@@ -494,20 +518,20 @@ export const branchTarget = (
      * @param {object} rect The box, in pixels.
      * @returns {boolean} Whether it is.
      */
-    const clear = (rect: Rect): boolean => rect.x >= margin && rect.y >= margin && rect.x + rect.width <= view.width - margin
+    const clear = (rect: Rect): boolean => rect.x >= margin && rect.y >= roof && rect.x + rect.width <= view.width - margin
         && rect.y + rect.height <= view.height - margin && !obstacles.some((obstacle) => overlaps(rect, obstacle));
     if (clear(box)) {
         return null;
     }
     let dx = fitAxis(box.x, box.width, margin, view.width - margin, rtl);
-    let dy = fitAxis(box.y, box.height, margin, view.height - margin, false);
+    let dy = fitAxis(box.y, box.height, roof, view.height - margin, false);
     obstacles.forEach((obstacle) => {
         const moved = shifted(box, dx, dy);
         if (!overlaps(moved, obstacle)) {
             return;
         }
         const up = obstacle.y - (moved.y + moved.height);
-        if (moved.y + up >= margin) {
+        if (moved.y + up >= roof) {
             dy += up;
             return;
         }

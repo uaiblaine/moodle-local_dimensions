@@ -103,15 +103,24 @@ wide, whatever the window's width: the theme's drawers take their part of it.
 The map draws the selected framework's tree as a canvas of nodes: the framework at the left (at the right in a language written right to
 left), a column per level, headed by the level's taxonomy term as the framework names it (core's own
 words; a manager's pencil on a heading opens the framework's form, where the terms are edited), each
-card with its colour, name, taxonomy or rule and a count,
-parent-child edges in the rule's colour under a competency with a rule, and dotted edges to the
-selected competency's related ones. The tree loads lazily (25 children at a time), pans and zooms,
-and has an overview map. The item's actions are the hub's
+card with its name in two lines, its ID number and a small mark when it has a rule or related competencies. A
+competency whose colour somebody chose has it as a band at the card's start, in the outline too. The button at a card's
+end opens its children and says how many there are, once they have been read. Every line from a parent to a
+child is alike, and dotted lines lead to the selected competency's related ones; what a lens adds is told under
+"Lenses" below. The tree loads lazily (25 children at a time). The item's actions are the hub's
 own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
 on the map, by click or Enter; it asks first only when core would erase the current or the new parent's
 rule), move up or down, and delete. The map is one Tab stop
 too, walked by the same keys as the outline, each node named with its level, its position among its
-siblings, whether it is open, its children, its rule and its relation to the selected competency. Delete first asks the read-only `local_dimensions_competency_delete_check` service: when
+siblings, its ID number, whether it is open, its children, its rule, how many competencies it is related to and its
+relation to the selected one.
+
+One line of tools stands at the map's foot: zoom out, the zoom in force (pressed, it goes back to 100 %), zoom in, **Fit
+everything** and **Overview map**, which is hidden until it is asked for; with the map alone, **Expand all** and **Collapse
+all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
+End go to the ends. A card the keyboard reaches is never left under them.
+
+Delete first asks the read-only `local_dimensions_competency_delete_check` service: when
 core would refuse (the competency or one of its descendants is in a learning plan template, a
 learning plan or a course, has a user's record or rating, or is a badge criterion) a dialogue lists
 the reasons, with counts that are exact only for a site-level manager (a course category's manager
@@ -145,7 +154,7 @@ there are more, the number carries a "+", and the window reads the next courses 
 640 px (less where the tree and the map need the room), a double click gives back the first width. Enter there, or the
 panel's » button, hides it; the button left in its place shows it. Both widths and whether the panel is hidden are kept in
 `local_dimensions_central_display`, with the hub's other display choices. A hidden panel shows itself for the structure
-check, for a move being picked and, for the visit, for a lens.
+check, for a move being picked, and for a lens's list with what was reached from it, and is hidden again after.
 
 #### The competency's form
 
@@ -189,25 +198,31 @@ scales page, for whoever may open it); the palette offers the first two as well.
 
 #### Lenses and the structure check
 
-A **Lens** switch in the workspace's bar answers one question at a time over the same tree: **None**,
+The **Lens** button in the workspace's bar opens a menu that puts one question at a time to the same tree: **None**,
 **Usage**, **Rules** or **Relations**. Each lens says its answer in words as well as in the drawing: a
-line under each card's name, a quiet mark at each outline row's end, the same words in what a screen
-reader reads of the card and the row, and, first in the panel, a sentence, a legend with how many
-competencies carry each mark and the list of them, each a button that reveals it. No answer is given
+line under each card's name, a quiet mark at each outline row's end, and the same words in what a screen
+reader reads of the card and the row. No answer is given
 by colour alone: an unused competency has a dashed edge, a rule that can never fire a dashed warning
-edge and a triangle, a related one the relation edges' colour and an icon.
+edge and a triangle, and a rule or a relation an icon. A lens paints in blue-green steps, never in the colour of what is
+selected, and changes neither the view nor the panel.
 
 - **Usage**: each competency's own use (a parent's does not add its children's), counted by courses,
-  activities, plan templates or learning plans (a switch in the panel), in four steps of the brand's
-  colour (none; 1 to 2; 3 to 5; 6 or more), and the competencies no course (or activity, template,
-  plan) uses.
-- **Rules**: each rule on its parent ("6 of 8 points" for a points rule), what each child gives and
-  whether it is required, the edges of the children the rule counts in the rule's style, and a rule
-  that can never fire; in the panel one block per rule with what it asks, what is available, the
-  required children by name, its outcome and, for a manager, **Set the rule…**.
+  activities, plan templates or learning plans, in four steps (none; 1 to 2; 3 to 5; 6 or more). What is counted is chosen in the
+  same menu, which turns the lens on with it, and stays chosen for the visit.
+- **Rules**: each rule on its parent ("6 of 8 points" for a points rule, "All children"), what each child gives and
+  whether it is required, the line to each child the rule counts, and a rule that can never fire.
 - **Relations**: every relation between two competencies of the framework, drawn as a dotted line when
-  both are on the map; a competency whose related one is not on the map says "+2 elsewhere". The
-  panel lists the related pairs.
+  both are on the map; a competency with related ones that are not says so ("1 of 2 off the map").
+
+**Its legend** stands at the map's foot, or at the outline's when no map is drawn: what each look means and how many competencies
+of the whole framework have it. On a map narrower than 400 px it is folded to its name, a button that opens it.
+
+**Its list**, behind **List** in the legend, opens in the panel: the unused competencies, the rules (those that can never fire
+first) or the related pairs, fifty at a time. It finds what the map does not draw while its branch is closed. A name in it
+selects the competency and takes both panes to it, and the panel describes it with **Back to the list** over its name, which
+returns to that name, as **List** in the legend does. A competency that was deleted meanwhile is said to be gone, and the list
+stays. What is selected anywhere else, another lens and **Close the list** end it. The rules and the related pairs of the
+framework's summary lead to these lists too.
 
 **Check** in the bar (with the number of findings) opens the structure check in the panel: rules that
 can never fire, rules over a single child or over no child, competencies no course, activity,

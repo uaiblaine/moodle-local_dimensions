@@ -2,10 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * A menu of the workspace: a node's actions, or the outline's display options.
+ * A menu of the workspace: a node's actions, the outline's display options, or the lens.
  *
  * The fleet Design System's menu (menu.md): an icon before every action, a check box before every
- * on/off choice, separators between groups, the destructive item last, shortcuts at the line's end.
+ * on/off choice, a tick after the one in force of a few, separators between groups, the destructive item last, shortcuts at
+ * the line's end.
  * The ARIA Menu pattern: role menu, one item holding the tab stop, the keys of menukeys.ts, Escape, Tab or
  * a press outside closes it and gives the focus back to what opened it (the caller's onClose).
  *
@@ -28,8 +29,36 @@ const boxOf = /* @__PURE__ */ __name((element) => {
   return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 }, "boxOf");
 const itemClass = /* @__PURE__ */ __name((item) => item.danger ? "local-dimensions-hubv2-menu-item local-dimensions-hubv2-menu-item--danger" : "local-dimensions-hubv2-menu-item", "itemClass");
-const Menu = /* @__PURE__ */ __name(({ label, items, anchor, at, pane, rtl, mac, onRun, onClose }) => {
-  const [active, setActive] = useState(() => firstActive(items.map((item) => ({ label: item.label, disabled: !!item.disabled }))));
+const roleOf = /* @__PURE__ */ __name((item) => {
+  if (item.radio) {
+    return "menuitemradio";
+  }
+  return item.checkbox ? "menuitemcheckbox" : "menuitem";
+}, "roleOf");
+const blocksOf = /* @__PURE__ */ __name((items) => items.reduce((blocks, item, index) => {
+  const last = blocks[blocks.length - 1];
+  return item.radio !== void 0 && last?.radio === item.radio ? [...blocks.slice(0, -1), { ...last, items: [...last.items, item] }] : [...blocks, { radio: item.radio, first: index, items: [item] }];
+}, []), "blocksOf");
+const Glyph = /* @__PURE__ */ __name(({ item }) => {
+  if (item.checkbox) {
+    return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check" }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+      lineNumber: 142,
+      columnNumber: 85
+    }) }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+      lineNumber: 142,
+      columnNumber: 16
+    });
+  }
+  return item.radio && !item.icon ? null : /* @__PURE__ */ jsxDEV("i", { className: `fa ${item.icon ?? "fa-circle"} local-dimensions-hubv2-menu-icon`, "aria-hidden": "true" }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+    lineNumber: 145,
+    columnNumber: 11
+  });
+}, "Glyph");
+const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onClose }) => {
+  const [active, setActive] = useState(() => firstActive(items.map((item) => ({ label: item.label, disabled: !!item.disabled, checked: !!item.radio && !!item.checked }))));
   const [place, setPlace] = useState({ left: 0, top: 0 });
   const box = useRef(null);
   const buttons = useRef([]);
@@ -103,6 +132,60 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, at, pane, rtl, mac,
     }
     setActive(step.active);
   }, "onKeyDown");
+  const button = /* @__PURE__ */ __name((item, index) => /* @__PURE__ */ jsxDEV(
+    "button",
+    {
+      ref: (element) => {
+        buttons.current[index] = element;
+      },
+      type: "button",
+      className: itemClass(item),
+      role: roleOf(item),
+      tabIndex: index === active ? 0 : -1,
+      "aria-checked": item.checkbox || item.radio ? !!item.checked : void 0,
+      "aria-disabled": item.disabled ? true : void 0,
+      "aria-keyshortcuts": item.shortcut ? ariaShortcut(item.shortcut, mac) : void 0,
+      onClick: () => {
+        setActive(index);
+        if (!item.disabled) {
+          onRun(item.id);
+        }
+      },
+      children: [
+        /* @__PURE__ */ jsxDEV(Glyph, { item }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+          lineNumber: 288,
+          columnNumber: 13
+        }),
+        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-label", children: item.label }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+          lineNumber: 289,
+          columnNumber: 13
+        }),
+        item.radio && item.checked ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check local-dimensions-hubv2-menu-tick", "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+          lineNumber: 291,
+          columnNumber: 17
+        }) : null,
+        item.shortcut ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", "aria-hidden": "true", children: shortcutCaps(item.shortcut, mac).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+          lineNumber: 295,
+          columnNumber: 68
+        })) }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+          lineNumber: 294,
+          columnNumber: 17
+        }) : null
+      ]
+    },
+    item.id,
+    true,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+      lineNumber: 269,
+      columnNumber: 9
+    }
+  ), "button");
   return createPortal(
     /* @__PURE__ */ jsxDEV(
       "div",
@@ -113,80 +196,37 @@ const Menu = /* @__PURE__ */ __name(({ label, items, anchor, at, pane, rtl, mac,
         "aria-label": label,
         style: place,
         onKeyDown,
-        children: items.map((item, index) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
-          item.separator ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-sep", role: "separator" }, void 0, false, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-            lineNumber: 223,
-            columnNumber: 39
-          }) : null,
-          /* @__PURE__ */ jsxDEV(
-            "button",
-            {
-              ref: (element) => {
-                buttons.current[index] = element;
-              },
-              type: "button",
-              className: itemClass(item),
-              role: item.checkbox ? "menuitemcheckbox" : "menuitem",
-              tabIndex: index === active ? 0 : -1,
-              "aria-checked": item.checkbox ? !!item.checked : void 0,
-              "aria-disabled": item.disabled ? true : void 0,
-              "aria-keyshortcuts": item.shortcut ? ariaShortcut(item.shortcut, mac) : void 0,
-              onClick: () => {
-                setActive(index);
-                if (!item.disabled) {
-                  onRun(item.id);
-                }
-              },
-              children: [
-                item.checkbox ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check" }, void 0, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 244,
-                  columnNumber: 33
-                }) }, void 0, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 243,
-                  columnNumber: 29
-                }) : /* @__PURE__ */ jsxDEV("i", { className: `fa ${item.icon ?? "fa-circle"} local-dimensions-hubv2-menu-icon`, "aria-hidden": "true" }, void 0, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 246,
-                  columnNumber: 29
-                }),
-                /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-label", children: item.label }, void 0, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 247,
-                  columnNumber: 25
-                }),
-                item.shortcut ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", "aria-hidden": "true", children: shortcutCaps(item.shortcut, mac).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 250,
-                  columnNumber: 80
-                })) }, void 0, false, {
-                  fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-                  lineNumber: 249,
-                  columnNumber: 29
-                }) : null
-              ]
-            },
-            void 0,
-            true,
-            {
+        children: blocksOf(items).map(({ radio, first, items: block }) => {
+          const group = radio === void 0 ? void 0 : groups[radio];
+          const drawn = block.map((item, index) => button(item, first + index));
+          return /* @__PURE__ */ jsxDEV(Fragment, { children: [
+            block[0].separator ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-sep", role: "separator" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 224,
-              columnNumber: 21
-            }
-          )
-        ] }, item.id, true, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 222,
-          columnNumber: 17
-        }))
+              lineNumber: 315,
+              columnNumber: 47
+            }) : null,
+            group?.heading ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-head", "aria-hidden": "true", children: group.label }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+              lineNumber: 317,
+              columnNumber: 29
+            }) : null,
+            group ? /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-label": group.label, children: drawn }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+              lineNumber: 319,
+              columnNumber: 34
+            }) : drawn
+          ] }, block[0].id, true, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
+            lineNumber: 314,
+            columnNumber: 21
+          });
+        })
       },
       void 0,
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-        lineNumber: 213,
+        lineNumber: 302,
         columnNumber: 9
       }
     ),

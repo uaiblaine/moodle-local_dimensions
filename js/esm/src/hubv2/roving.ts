@@ -56,6 +56,8 @@ export type RovingOptions = {
     find: (key: string) => HTMLElement | null,
     // Called just before an item takes the focus, with the caller's flag (the map pans with it).
     beforeFocus?: (key: string, flag: boolean) => void,
+    // Called when the keyboard brings the focus to an item from outside the pane; not for a press, nor for focusKey().
+    onEnter?: (key: string) => void,
 };
 
 /** The hook's state and handlers. */
@@ -79,6 +81,8 @@ export const useRoving = (options: RovingOptions): Roving => {
     const [active, setActive] = useState<string>(FRAMEWORK_ID);
     const activeRef = useRef<string>(FRAMEWORK_ID);
     const inside = useRef(false);
+    // Whether the focus that comes now is this hook's own.
+    const own = useRef(false);
     const previous = useRef<NavItem[]>(order);
     const latest = useRef(options);
     latest.current = options;
@@ -108,7 +112,9 @@ export const useRoving = (options: RovingOptions): Roving => {
                 return false;
             }
             latest.current.beforeFocus?.(key, flag);
+            own.current = true;
             element.focus({preventScroll: true});
+            own.current = false;
             return true;
         };
         if (attempt()) {
@@ -158,10 +164,14 @@ export const useRoving = (options: RovingOptions): Roving => {
         if (!element || !event.currentTarget.contains(element)) {
             return;
         }
+        const came = !inside.current && !own.current && event.target === element;
         inside.current = true;
         const key = latest.current.keyOf(element);
         if (key !== undefined) {
             makeActive(key);
+            if (came && element.matches(':focus-visible')) {
+                latest.current.onEnter?.(key);
+            }
         }
     }, [makeActive]);
 

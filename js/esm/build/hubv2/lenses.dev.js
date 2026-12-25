@@ -6,14 +6,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * On the map a card takes a mark that differs in shape or pattern, never in hue alone (a dashed edge, an icon,
  * a line of words under the name); in the outline a row takes a quiet counter or a small mark at its end; and
- * the panel lists the legend with its counts and the competencies in words. Every mark's words are in the
+ * the legend has the counts and the panel lists the competencies. Every mark's words are in the
  * card's and the row's accessible name too (I26: a lens never speaks by colour alone).
  *
  * Usage: a competency's own use by the measure chosen, never its children's sum, in four buckets (0; 1 to 2;
  * 3 to 5; 6 or more) under exact counts, or used and unused under presence counts. Rules: each rule on its
  * parent, the points it asks against those its children give, the children it counts with their points and
  * "required", and whether it can ever fire. Relations: every related pair of the framework; a pair whose two
- * ends are drawn is a dotted edge, one with a single end drawn a count on that end.
+ * ends are drawn is a dotted edge, one with a single end drawn is counted on that end's card.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -123,7 +123,7 @@ const childLine = /* @__PURE__ */ __name((labels, entry) => {
   }
   return parts.join(" \xB7 ");
 }, "childLine");
-const requiredChildren = /* @__PURE__ */ __name((rule) => rule.children.filter((child) => child.required).map((child) => child.id), "requiredChildren");
+const rulesInOrder = /* @__PURE__ */ __name((rules) => [...rules.filter((rule) => !rule.canfire), ...rules.filter((rule) => rule.canfire)], "rulesInOrder");
 const countsChild = /* @__PURE__ */ __name((index, parent, child) => {
   const rule = index.rules.get(parent);
   if (!rule) {
@@ -171,7 +171,7 @@ const rowMark = /* @__PURE__ */ __name((meta) => {
   const [first, ...rest] = text.split(" \xB7 ");
   return meta?.icon ? { kept: "", words: text } : { kept: first, words: rest.join(" \xB7 ") };
 }, "rowMark");
-const QUIET = { className: MARK_CLASSES.quiet, line: "", said: "", meta: null, icon: "", elsewhere: 0 };
+const QUIET = { className: MARK_CLASSES.quiet, line: "", full: "", said: "", meta: null, icon: "" };
 const usageMark = /* @__PURE__ */ __name((id, context) => {
   const { labels, index, measure } = context;
   const level = index.answer.usagelevel;
@@ -184,69 +184,92 @@ const usageMark = /* @__PURE__ */ __name((id, context) => {
     return {
       className: BUCKET_CLASSES.unused,
       line: labels.hubv2_lens_bucket_unused,
+      full: labels.hubv2_lens_bucket_unused,
       said: labels.hubv2_lens_unused_said,
       meta: { text: "", icon: "", dashed: true },
-      icon: "",
-      elsewhere: 0
+      icon: ""
     };
   }
   if (bucket === "used") {
     return {
       className: BUCKET_CLASSES.used,
       line: labels.hubv2_lens_bucket_used,
+      full: labels.hubv2_lens_bucket_used,
       said: labels.hubv2_lens_used_said,
       meta: null,
-      icon: "",
-      elsewhere: 0
+      icon: ""
     };
   }
   const words = fillCount(labels, COUNT_KEYS[measure], count);
   return {
     className: BUCKET_CLASSES[bucket],
     line: words,
+    full: words,
     said: words,
     meta: { text: String(count), icon: "", dashed: false },
-    icon: "",
-    elsewhere: 0
+    icon: ""
   };
 }, "usageMark");
+const ownWords = /* @__PURE__ */ __name((labels, rule) => {
+  const whole = ruleLine(labels, rule);
+  const never = rule.canfire ? [] : [labels.hubv2_lens_rule_cannotfire];
+  return { line: [...never, rule.type === "all" ? labels.hubv2_lens_rule_all : whole], full: [...never, whole] };
+}, "ownWords");
+const givenWords = /* @__PURE__ */ __name((labels, entry, short) => {
+  if (!entry) {
+    return { line: short ? [] : [labels.hubv2_lens_rule_counted], full: [labels.hubv2_lens_rule_counted] };
+  }
+  const whole = childLine(labels, entry);
+  if (!short) {
+    return { line: [whole], full: [whole] };
+  }
+  return {
+    line: [entry.points > 0 ? fill(labels.hubv2_lens_rule_gives, String(entry.points)) : labels.hubv2_lens_rule_required],
+    full: [whole]
+  };
+}, "givenWords");
+const ownMark = /* @__PURE__ */ __name((labels, rule) => {
+  const icon = rule.canfire ? "fa-diagram-project" : "fa-triangle-exclamation";
+  return {
+    className: rule.canfire ? MARK_CLASSES.ruled : MARK_CLASSES.cannotfire,
+    icon,
+    meta: { text: rule.type === "points" ? ruleLine(labels, rule) : "", icon, dashed: false }
+  };
+}, "ownMark");
+const ownSaid = /* @__PURE__ */ __name((labels, rule) => [
+  ...rule.type === "points" ? [ruleLine(labels, rule)] : [],
+  ...rule.canfire ? [] : [labels.hubv2_lens_rule_cannotfire]
+], "ownSaid");
 const rulesMark = /* @__PURE__ */ __name((id, context) => {
-  const { labels, index, nameOf } = context;
+  const { labels, index, nameOf, parentOf } = context;
   const rule = index.rules.get(id);
   const entry = index.ruled.get(id);
-  if (!rule && !entry) {
+  const parent = parentOf(id);
+  const counts = parent !== null && countsChild(index, parent, id);
+  if (!rule && !entry && !counts) {
     return QUIET;
   }
-  const lines = [];
-  const said = [];
-  let className = MARK_CLASSES.counted;
-  let icon = "";
-  let meta = null;
-  if (rule) {
-    const line = ruleLine(labels, rule);
-    lines.push(line);
-    if (rule.type === "points") {
-      said.push(line);
-    }
-    className = MARK_CLASSES.ruled;
-    icon = "fa-diagram-project";
-    if (!rule.canfire) {
-      lines.push(labels.hubv2_lens_rule_cannotfire);
-      said.push(labels.hubv2_lens_rule_cannotfire);
-      className = MARK_CLASSES.cannotfire;
-      icon = "fa-triangle-exclamation";
-    }
-    meta = { text: rule.type === "points" ? line : "", icon, dashed: false };
+  const words = rule ? [ownWords(labels, rule)] : [];
+  const said = rule ? ownSaid(labels, rule) : [];
+  if (counts || entry && !rule) {
+    words.push(givenWords(labels, entry, !!rule));
   }
   if (entry) {
-    const line = childLine(labels, entry);
-    lines.push(line);
-    said.push(fillObject(labels.hubv2_lens_rule_childsaid, { points: line, name: nameOf(entry.parent) }));
-    if (!meta) {
-      meta = { text: line, icon: "", dashed: false };
-    }
+    said.push(fillObject(labels.hubv2_lens_rule_childsaid, { points: childLine(labels, entry), name: nameOf(entry.parent) }));
+  } else if (counts) {
+    said.push(fill(labels.hubv2_lens_rule_countedsaid, nameOf(parent)));
   }
-  return { className, line: lines.join(" \xB7 "), said: said.join(", "), meta, icon, elsewhere: 0 };
+  const look = rule ? ownMark(labels, rule) : {
+    className: counts ? MARK_CLASSES.counted : MARK_CLASSES.quiet,
+    icon: "",
+    meta: entry ? { text: childLine(labels, entry), icon: "", dashed: false } : null
+  };
+  return {
+    ...look,
+    line: words.flatMap((part) => part.line).join(" \xB7 "),
+    full: words.flatMap((part) => part.full).join(" \xB7 "),
+    said: said.join(", ")
+  };
 }, "rulesMark");
 const relationsMark = /* @__PURE__ */ __name((id, context) => {
   const { labels, index, elsewhere } = context;
@@ -260,13 +283,14 @@ const relationsMark = /* @__PURE__ */ __name((id, context) => {
   if (away > 0) {
     said.push(fillCount(labels, "hubv2_lens_elsewhere_said", away));
   }
+  const line = away > 0 ? fillObject(labels.hubv2_lens_offmap, { away: String(away), total: String(count) }) : words;
   return {
     className: MARK_CLASSES.related,
-    line: words,
+    line,
+    full: said.join(", "),
     said: said.join(", "),
     meta: { text: String(count), icon: "fa-share-nodes", dashed: false },
-    icon: "fa-share-nodes",
-    elsewhere: away
+    icon: "fa-share-nodes"
   };
 }, "relationsMark");
 const itemMark = /* @__PURE__ */ __name((lens, id, context) => {
@@ -294,30 +318,6 @@ const lensMarks = /* @__PURE__ */ __name((lens, ids, context) => {
   });
   return marks;
 }, "lensMarks");
-const outcomeLabel = /* @__PURE__ */ __name((labels, outcome) => {
-  switch (outcome) {
-    case "evidence":
-      return labels["tool_lp:competencyoutcome_evidence"];
-    case "complete":
-      return labels["tool_lp:competencyoutcome_complete"];
-    case "recommend":
-      return labels["tool_lp:competencyoutcome_recommend"];
-    default:
-      return labels["tool_lp:competencyoutcome_none"];
-  }
-}, "outcomeLabel");
-const ruleFacts = /* @__PURE__ */ __name((labels, rule) => {
-  const points = rule.type === "points";
-  return {
-    id: rule.competencyid,
-    type: rule.label,
-    asks: points ? fillCount(labels, "hubv2_lens_rule_childpoints", rule.required) : labels.hubv2_lens_rule_asks_all,
-    available: points ? fillCount(labels, "hubv2_lens_rule_childpoints", rule.available) : "",
-    required: requiredChildren(rule),
-    outcome: outcomeLabel(labels, rule.outcome),
-    canfire: rule.canfire
-  };
-}, "ruleFacts");
 const usageNotice = /* @__PURE__ */ __name((labels, level) => {
   if (level === "none") {
     return labels.hubv2_lens_usage_none;
@@ -325,7 +325,6 @@ const usageNotice = /* @__PURE__ */ __name((labels, level) => {
   return level === "presence" ? labels.hubv2_lens_usage_presence : "";
 }, "usageNotice");
 const pairWords = /* @__PURE__ */ __name((labels, a, b) => fillObject(labels.hubv2_lens_pair, { a, b }), "pairWords");
-const elsewhereText = /* @__PURE__ */ __name((labels, count) => fill(labels.hubv2_lens_elsewhere, String(count)), "elsewhereText");
 const markWords = /* @__PURE__ */ __name((mark, findings, findingwords) => [mark ? mark.said : "", findings > 0 ? findingwords(findings) : ""].filter((part) => part !== ""), "markWords");
 export {
   BUCKET_CLASSES,
@@ -339,19 +338,16 @@ export {
   childLine,
   countsChild,
   drawnSet,
-  elsewhereText,
   itemMark,
   lensMarks,
   markWords,
   marksRule,
-  outcomeLabel,
   pairWords,
   pairsOnMap,
   relationsLegend,
-  requiredChildren,
   rowMark,
-  ruleFacts,
   ruleLine,
+  rulesInOrder,
   rulesLegend,
   unusedIds,
   usageBucket,

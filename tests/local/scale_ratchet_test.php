@@ -155,14 +155,14 @@ final class scale_ratchet_test extends basic_testcase {
         '1.125rem' => 2,
         '1.5rem' => 8,
         '1.875rem' => 1,
-        '10px' => 33,
+        '10px' => 30,
         '11px' => 5,
         '13px' => 8,
         '14px' => 18,
         '15px' => 7,
         '17px' => 1,
         '18px' => 6,
-        '1px' => 6,
+        '1px' => 5,
         '2.3rem' => 1,
         '2.6rem' => 1,
         '2.75rem' => 1,
@@ -180,7 +180,7 @@ final class scale_ratchet_test extends basic_testcase {
         '5px' => 12,
         '5rem' => 3,
         '60px' => 1,
-        '7px' => 11,
+        '7px' => 10,
         '9px' => 9,
     ];
 
@@ -227,6 +227,62 @@ final class scale_ratchet_test extends basic_testcase {
         '200ms' => 3,
         '220ms' => 6,
         '750ms' => 1,
+    ];
+
+    /** @var string The colour every shadow of the plugin takes. */
+    private const SHADOW = 'var(--local-dimensions-shadow)';
+
+    /** @var string A length kept as wide on the screen at any zoom of the hub's map, %s being the length. */
+    private const BY_ZOOM = 'calc(%s / var(--local-dimensions-hubv2-zoom))';
+
+    /** @var array The tokens that are a whole shadow besides the three elevations: the course card's and the tabs'. */
+    private const SHADOW_TOKENS = [
+        'var(--local-dimensions-card-shadow)',
+        'var(--local-dimensions-card-shadow-hover)',
+        'var(--local-dimensions-tabs-indicator-shadow)',
+    ];
+
+    /**
+     * @var array Shadows written by hand today, value => uses, S standing for the shadow's colour.
+     *
+     * Lower a count when a use takes an elevation step; never raise it.
+     */
+    private const OFF_SCALE_SHADOW = [
+        '0 0 0 1px var(--local-dimensions-accent)' => 1,
+        '0 0 0 4px var(--local-dimensions-surface)' => 1,
+        '0 0.125rem 0.25rem S' => 1,
+        '0 0.5rem 1rem S' => 3,
+        '0 1px 2px S' => 4,
+        '0 1px 3px S' => 4,
+        '0 1px 3px S, 0 10px 26px S' => 1,
+        '0 1px 3px S, 0 1px 2px S' => 1,
+        '0 2px 6px S' => 2,
+        '0 2px 8px S' => 3,
+        '0 3px 10px S' => 5,
+        '0 3px 8px S, 0 22px 46px S' => 1,
+        '0 4px 12px S' => 1,
+        '0 4px 20px S' => 1,
+        '0 8px 24px S' => 2,
+        '0 8px 30px S' => 1,
+        'inset 0 -2px 0 transparent' => 1,
+        'inset 0 -2px 0 var(--local-dimensions-accent)' => 1,
+    ];
+
+    /** @var array The widths a focus ring takes: the family's, the course card's own token for it. */
+    private const RING_WIDTHS = [
+        'var(--local-dimensions-focus-width)',
+        'var(--local-dimensions-card-focus-width)',
+    ];
+
+    /**
+     * @var array Focus rings of a fixed width today, value => uses.
+     *
+     * Lower a count when a ring takes the family's width; never raise it.
+     */
+    private const FIXED_RING = [
+        '2px dashed var(--local-dimensions-focus-ring)' => 3,
+        '2px solid currentcolor' => 4,
+        '2px solid var(--local-dimensions-focus-ring)' => 56,
     ];
 
     /**
@@ -492,6 +548,68 @@ final class scale_ratchet_test extends basic_testcase {
             }
         }
         $this->assert_ratchet($off, self::OFF_SCALE_MOTION, 'OFF_SCALE_MOTION');
+    }
+
+    /**
+     * Shadows are the Design System's three elevations, and the ones written by hand are only ever fewer.
+     *
+     * An edge drawn as an inner shadow of 1 px is no elevation and passes, as wide as that at any zoom of the hub's map or not.
+     * A list of shadows is on the scale when each of them is.
+     *
+     * Changes that must make it fail: a box-shadow of 0 6px 18px in the hub; one more use of a value already listed.
+     *
+     * @return void
+     */
+    public function test_shadows_are_elevation_steps(): void {
+        $declarations = $this->declarations('box-shadow');
+        $this->assertGreaterThanOrEqual(55, count($declarations), 'fewer than 55 box-shadow declarations read');
+        $edges = array_map(static fn(string $width): string => "inset 0 0 0 {$width} ", ['1px', sprintf(self::BY_ZOOM, '1px')]);
+        $off = [];
+        foreach ($declarations as [$selector, $property, $value]) {
+            $layers = array_map(trim(...), preg_split('/,(?![^()]*\))/', $value));
+            $on = array_filter($layers, static fn(string $layer): bool => $layer === 'none'
+                || in_array($layer, self::SHADOW_TOKENS, true)
+                || preg_match('/^var\(--local-dimensions-elevation-(?:sm|md|lg)\)$/', $layer)
+                || array_filter($edges, static fn(string $edge): bool => str_starts_with($layer, $edge)));
+            if (count($on) < count($layers)) {
+                $off[] = [str_replace(self::SHADOW, 'S', $value), "{$selector} { {$property}: {$value} }"];
+            }
+        }
+        $this->assert_ratchet($off, self::OFF_SCALE_SHADOW, 'OFF_SCALE_SHADOW');
+    }
+
+    /**
+     * A focus ring takes the family's width, and the ones of a fixed width are only ever fewer; none is the hub's.
+     *
+     * On the hub's map, which is drawn smaller the further it is, a ring may divide that width by the zoom, in whole
+     * pixels upwards, and in that one form.
+     *
+     * Changes that must make it fail: a ring of 2px in the hub; a ring divided by anything but the zoom.
+     *
+     * @return void
+     */
+    public function test_focus_rings_take_the_ring_width(): void {
+        $widths = [...self::RING_WIDTHS, 'round(up, ' . sprintf(self::BY_ZOOM, self::RING_WIDTHS[0]) . ', 1px)'];
+        $off = [];
+        $hub = [];
+        $rings = 0;
+        foreach ($this->declarations('outline(?:-width)?') as [$selector, $property, $value]) {
+            $ring = str_contains($selector, ':focus') || str_contains($value, 'var(--local-dimensions-focus-ring)');
+            if (!$ring || in_array($value, ['none', '0'], true)) {
+                continue;
+            }
+            $rings++;
+            if (in_array($this->tokens($value)[0], $widths, true)) {
+                continue;
+            }
+            $off[] = [$value, "{$selector} { {$property}: {$value} }"];
+            if (str_contains($selector, '.local-dimensions-hubv2-')) {
+                $hub[] = $selector;
+            }
+        }
+        $this->assertGreaterThanOrEqual(80, $rings, 'fewer than 80 focus rings read');
+        $this->assertSame([], $hub, 'Every ring of the hub takes var(--local-dimensions-focus-width).');
+        $this->assert_ratchet($off, self::FIXED_RING, 'FIXED_RING');
     }
 
     /**

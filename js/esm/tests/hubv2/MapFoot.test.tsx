@@ -1,0 +1,137 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for what stands at the map's foot: its order, the overview map outside the canvas, the legend's fold on a narrow map,
+ * and the room it tells, whenever the map comes and goes.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {createRef, useState} from 'react';
+import type {ReactNode} from 'react';
+import type {LegendView} from '../../src/hubv2/legendview';
+import MapFoot, {NARROW} from '../../src/hubv2/MapFoot';
+import type {Labels} from '../../src/hubv2/strings';
+
+jest.mock('../../vendor/xyflow/xyflow.js', () => ({MiniMap: () => <div data-testid="minimap" />}));
+
+const labels = new Proxy({}, {get: (words, key) => String(key)}) as unknown as Labels;
+const VIEW: LegendView = {title: 'Rules', about: '', entries: [], notice: 'A notice', status: 'ready', list: null};
+const onRoom = jest.fn();
+const onRun = jest.fn();
+let width = 1000;
+let resized: (() => void)[] = [];
+
+/**
+ * A map with its foot, which keeps whether the overview map is drawn.
+ *
+ * @param {object} props Whether the map is drawn, and whether a lens is on.
+ * @returns {ReactNode} The foot.
+ */
+const Canvas = ({drawn = true, lens = true}: {drawn?: boolean, lens?: boolean}): ReactNode => {
+    const [minimap, setMinimap] = useState(false);
+    const lensRef = createRef<HTMLButtonElement>();
+    return drawn ? (
+        <div>
+            <MapFoot labels={labels} rtl={false} facts={{alone: false, expand: 'enabled', collapse: 'enabled'}}
+                read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
+                onMinimap={setMinimap} onRoom={onRoom}
+                legend={lens ? {labels, view: VIEW, onList: jest.fn(), onRetry: jest.fn(), lensRef} : null} />
+        </div>
+    ) : null;
+};
+
+const overview = (): HTMLElement => screen.getByRole('button', {name: 'hubv2_minimap'});
+const title = (): HTMLElement => screen.getByRole('button', {name: 'Rules'});
+const isOpen = (): boolean => screen.queryByText('A notice') !== null;
+
+beforeEach(() => {
+    width = 1000;
+    resized = [];
+    onRoom.mockClear();
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+    window.ResizeObserver = class {
+        constructor(callback: () => void) {
+            resized.push(callback);
+        }
+        observe = jest.fn();
+        unobserve = jest.fn();
+        disconnect = jest.fn();
+    };
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe('the map\'s foot', () => {
+    it('has the toolbar first, and at its end the overview map over the legend', () => {
+        const {container} = render(<Canvas />);
+        expect(screen.queryByTestId('minimap')).toBeNull();
+        fireEvent.click(overview());
+        expect(overview()).toHaveAttribute('aria-pressed', 'true');
+        const foot = container.querySelector('.local-dimensions-hubv2-mapfoot') as HTMLElement;
+        expect([...foot.children].map((part) => part.className))
+            .toEqual(['local-dimensions-hubv2-maptools', 'local-dimensions-hubv2-mapend']);
+        expect([...foot.children[1].children]).toEqual([screen.getByTestId('minimap'), screen.getByRole('group')]);
+        // The overview map is the foot's own tool.
+        expect(onRun).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', {name: 'hubv2_fitview'}));
+        expect(onRun).toHaveBeenCalledWith('fit');
+    });
+
+    it('has nothing at its end without a lens and an overview map: an empty box would take a line', () => {
+        const {container} = render(<Canvas lens={false} />);
+        expect(container.querySelector('.local-dimensions-hubv2-mapend')).toBeNull();
+    });
+
+    it('tells its height each time the map comes, though the page opened without one, and 0 as it goes', () => {
+        const {rerender} = render(<Canvas drawn={false} />);
+        expect(onRoom).not.toHaveBeenCalled();
+        rerender(<Canvas />);
+        expect(onRoom).toHaveBeenLastCalledWith(40);
+        rerender(<Canvas drawn={false} />);
+        expect(onRoom).toHaveBeenLastCalledWith(0);
+        rerender(<Canvas />);
+        expect(onRoom).toHaveBeenLastCalledWith(40);
+    });
+});
+
+describe('the legend of a narrow map', () => {
+    it('is folded under the width, and not at it', () => {
+        width = NARROW;
+        render(<Canvas />);
+        expect(screen.queryByRole('button', {name: 'Rules'})).toBeNull();
+        expect(isOpen()).toBe(true);
+        width = NARROW - 1;
+        act(() => resized.forEach((tell) => tell()));
+        expect(title()).toHaveAttribute('aria-expanded', 'false');
+        expect(isOpen()).toBe(false);
+    });
+
+    it('and the overview map are not both open: opening one closes the other', () => {
+        width = 312;
+        render(<Canvas />);
+        fireEvent.click(title());
+        expect(isOpen()).toBe(true);
+        fireEvent.click(overview());
+        expect([isOpen(), screen.queryByTestId('minimap') !== null]).toEqual([false, true]);
+        fireEvent.click(title());
+        expect([isOpen(), screen.queryByTestId('minimap') !== null]).toEqual([true, false]);
+        fireEvent.click(title());
+        expect([isOpen(), screen.queryByTestId('minimap') !== null]).toEqual([false, false]);
+    });
+});

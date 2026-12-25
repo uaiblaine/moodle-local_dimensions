@@ -1,0 +1,1 @@
+s/        onEnter: panTo,\n//;

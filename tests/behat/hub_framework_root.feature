@@ -40,7 +40,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And "Actions of Behat framework" "button" should exist in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And "Add competency" "button" should exist in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     # The selected root is drawn twice and its toolbar once, on the side acted in.
-    And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-canvas" "css_element"
+    And ".local-dimensions-hubv2-tools" "css_element" should not exist in the ".local-dimensions-hubv2-canvas" "css_element"
     When I click on "Edit structure" "button" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed framework"
     And I click on "Save changes" "button" in the "Edit structure" "dialogue"

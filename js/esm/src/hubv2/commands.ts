@@ -34,6 +34,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {lensOffered} from './insights';
 import type {Lens} from './insights';
 import type {KeyPress} from './keynav';
 import type {Layout} from './selection';
@@ -188,6 +189,15 @@ export const LENS_ACTIONS: Partial<Record<ActionId, Lens>> = {
 };
 
 /**
+ * The action that turns a lens on.
+ *
+ * @param {string} lens The lens.
+ * @returns {string} The action.
+ */
+export const lensAction = (lens: Lens): ActionId =>
+    (Object.keys(LENS_ACTIONS) as ActionId[]).find((id) => LENS_ACTIONS[id] === lens) as ActionId;
+
+/**
  * An action's specification.
  *
  * @param {string} id The action.
@@ -228,17 +238,16 @@ const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
 };
 
 /**
- * Whether switching to a lens is offered: not to the one shown, nor to usage when the viewer is told none.
+ * Whether switching to a lens is offered: not to the one shown, nor to one the lens's menu does not offer.
  *
  * @param {string} lens The lens.
  * @param {object} context What the decision reads.
  * @returns {string} The state.
  */
 const lensState = (lens: Lens, context: ActionContext): ActionState => {
-    if (lens === (context.lens ?? 'none') || (lens === 'usage' && context.usagelevel === 'none')) {
-        return 'hidden';
-    }
-    return 'enabled';
+    const current = context.lens ?? 'none';
+    const offered = lensOffered(lens, {current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage});
+    return lens !== current && offered ? 'enabled' : 'hidden';
 };
 
 /**

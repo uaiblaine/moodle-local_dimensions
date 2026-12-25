@@ -17,6 +17,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 const LENSES = ["none", "usage", "rules", "relations"];
 const isLens = /* @__PURE__ */ __name((value) => LENSES.includes(value), "isLens");
+const lensOffered = /* @__PURE__ */ __name((lens, { current, usagelevel, canmanage }) => {
+  if (lens !== "usage" || lens === current) {
+    return true;
+  }
+  return usagelevel === null ? canmanage : usagelevel !== "none";
+}, "lensOffered");
+const offeredLenses = /* @__PURE__ */ __name((facts) => LENSES.filter((lens) => lensOffered(lens, facts)), "offeredLenses");
 const MEASURES = ["courses", "modules", "templates", "plans"];
 const indexInsights = /* @__PURE__ */ __name((answer) => {
   const usage = /* @__PURE__ */ new Map();
@@ -68,7 +75,12 @@ const latest = /* @__PURE__ */ __name(() => {
 }, "latest");
 const IDLE = { status: "idle", index: null };
 const lensOf = /* @__PURE__ */ __name((value) => isLens(value) ? value : "none", "lensOf");
-const insightFacts = /* @__PURE__ */ __name((index) => index ? { findings: index.answer.checks.length, summary: index.answer.summary, checks: index.answer.checks } : { findings: null, summary: null, checks: [] }, "insightFacts");
+const insightFacts = /* @__PURE__ */ __name((index) => index ? {
+  usagelevel: index.answer.usagelevel,
+  findings: index.answer.checks.length,
+  summary: index.answer.summary,
+  checks: index.answer.checks
+} : { usagelevel: null, findings: null, summary: null, checks: [] }, "insightFacts");
 export {
   IDLE,
   LENSES,
@@ -78,6 +90,8 @@ export {
   isLens,
   latest,
   lensOf,
+  lensOffered,
+  offeredLenses,
   usageOf
 };
 //# sourceMappingURL=insights.dev.js.map
