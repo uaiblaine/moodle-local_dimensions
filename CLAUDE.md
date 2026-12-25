@@ -265,6 +265,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not
   load, nor the first on Escape, the cross or a click outside, and the flag would stay up for good. A number the question
   names is asked on the press, never read from the page. Gates: `mutations/browser_pass_2026_12.conf`.
+- **A task that must not be queued twice goes through `local\task_queue::queue_once()`** (4.5, 5.1 and 5.2 only: 5.3's
+  core revives an exhausted request itself). Spec `mutations/backport_2026_12.conf`.
 - Creating plans from a template goes under `sync_template_cohort::lock_plans()`; applying a template import under the
   site's `template_import` lock, projection included (core has no unique index on a template's name or ID number).
 - **An import row that waits for a decision shows what each update would change**: the differences are in the
