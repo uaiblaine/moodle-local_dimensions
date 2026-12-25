@@ -389,6 +389,8 @@ final class filter_line_source_test extends \basic_testcase {
         $code = $this->code();
         $this->assertStringNotContainsString('core/ajax', $code, 'The line makes no request.');
         $this->assertStringNotContainsString('methodname', $code);
+        // The plan's list repaints the line once it is filtered, before the Journey follows; a change of view does too.
+        $this->assertMatchesRegularExpression('~Line\.repaint\(\);\s*Journey\.refilter\(\);~', $this->code('accordion'));
         $drops = ['accordion' => 'dropTerm: applyFilter,', 'competency_view' => 'dropTerm: applyCardFilters,'];
         foreach ($drops as $module => $drop) {
             $source = $this->code($module);
