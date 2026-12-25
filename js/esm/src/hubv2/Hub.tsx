@@ -115,6 +115,7 @@ import {cueOf} from './droptarget';
 import type {Cue} from './droptarget';
 import {isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
 import type {Press} from './gestures';
+import {goTo} from './goto';
 import {itemTools, toolbarHome} from './itemtools';
 import type {ItemTools} from './itemtools';
 import Menu from './Menu';
@@ -462,6 +463,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const insightsStatus = useRef<InsightsState['status']>('idle');
     const indexRef = useRef<InsightsIndex | null>(null);
     const insightsAsk = useMemo(latest, []);
+    // What reads them, for what is written above it (loadInsights).
+    const readInsightsAgain = useRef<() => Promise<void>>(() => Promise.resolve());
     const [names, setNames] = useState<Record<number, string>>({});
     const naming = useRef(new Set<number>());
     const namedPaths = useRef<Record<number, number[]>>({});
@@ -716,19 +719,47 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [clearUses, clearSections, endFilling, loadSelection, loadSections]);
 
     /**
-     * Reveal a competency, select it and centre the canvas on it.
+     * Reveal a competency, select it and centre the canvas on it. One that is gone is said to be, the panel left as it is, and
+     * the insights, whose lists may still name it, are read again.
      *
      * @param {number} id The competency.
-     * @param {Array} pathids Its ancestors, root first.
+     * @param {Array|null} pathids Its ancestors, root first, null when the server does not know it.
      * @param {boolean} led Whether what fills the panel led there.
-     * @returns {Promise} Resolves once revealed.
+     * @returns {Promise} Resolves with whether it was there.
      */
-    const reveal = useCallback((id: number, pathids: number[], led: boolean = false): Promise<void> =>
-        ensureVisible(id, pathids).then(() => {
-            centreOn.current = competencyKey(id);
-            choose(id, led);
-            return undefined;
-        }), [choose, ensureVisible]);
+    const reveal = useCallback((id: number, pathids: number[] | null, led: boolean = false): Promise<boolean> =>
+        goTo(id, pathids, {
+            open: ensureVisible,
+            /**
+             * Whether the tree has it now.
+             *
+             * @param {number} asked The competency.
+             * @returns {boolean} Whether it does.
+             */
+            has: (asked) => !!treeRef.current.nodes[asked],
+            /**
+             * Select it and centre the map on it.
+             *
+             * @param {number} found The competency.
+             * @returns {void}
+             */
+            select: (found) => {
+                centreOn.current = competencyKey(found);
+                choose(found, led);
+            },
+            /**
+             * Say that it is gone, where everybody sees and hears it, and read again what named it.
+             *
+             * @returns {void}
+             */
+            gone: () => {
+                load('local_dimensions/central/toast')
+                    .then((toast) => toast.add(labels.hubv2_reveal_gone, {type: 'warning'})).catch(notifyError);
+                if (insightsStatus.current !== 'idle') {
+                    readInsightsAgain.current().catch(notifyError);
+                }
+            },
+        }), [choose, ensureVisible, labels]);
 
     /**
      * Place a competency again after it changed parent: reload both branches, refresh both parents
@@ -946,6 +977,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return undefined;
         });
     }, [framework.id, insightsAsk]);
+    readInsightsAgain.current = loadInsights;
 
     /**
      * Read the insights unless they are read or on their way: a lens or the checker asked for them.
@@ -2048,13 +2080,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * What asks for one does not end what fills the panel: it is that, or it shows the one selected already.
      *
      * @param {number} id The competency, ROOT for the framework.
-     * @returns {Promise} Resolves once revealed (or found gone).
+     * @returns {Promise} Resolves with whether it was there.
      */
-    const revealId = (id: number): Promise<void> => {
+    const revealId = (id: number): Promise<boolean> => {
         if (id === ROOT) {
             choose(null, true);
             focusItem(FRAMEWORK_ID);
-            return Promise.resolve();
+            return Promise.resolve(true);
         }
         let path: Promise<number[] | null>;
         if (treeRef.current.nodes[id]) {
@@ -2064,7 +2096,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         } else {
             path = getNode(id).then((answer) => (answer.found ? answer.pathids ?? [] : null));
         }
-        return track('reveal', path.then((pathids) => (pathids === null ? undefined : reveal(id, pathids, true))));
+        return track('reveal', path.then((pathids) => reveal(id, pathids, true)));
     };
 
     /**
@@ -2092,7 +2124,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         findingAtRef.current = position;
         setFindingAt(position);
-        await revealId(check.competencyid);
+        if (!(await revealId(check.competencyid))) {
+            return;
+        }
         const name = check.competencyid === ROOT
             ? framework.shortname
             : treeRef.current.nodes[check.competencyid]?.shortname ?? '';
@@ -2195,19 +2229,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Open the lens's list in the panel from the legend, or close it, the focus staying on the button.
-     *
-     * @returns {void}
-     */
-    const toggleList = (): void => {
-        if (filling.content.filling === 'list') {
-            filling.clear();
-        } else {
-            filling.open('list');
-        }
-    };
-
-    /**
      * Turn on the lens a number of the framework's summary leads to, and open its list.
      *
      * @param {string} next The lens.
@@ -2239,7 +2260,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             run();
             return;
         }
-        revealId(id).then(run).catch(notifyError);
+        revealId(id).then((found) => (found ? run() : undefined)).catch(notifyError);
     };
 
     /**
@@ -4491,7 +4512,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const facts = insightFacts(index);
     const offeredlenses = offeredLenses({current: lens, usagelevel: facts.usagelevel, canmanage: framework.canmanage});
     const legendprops: LegendProps | null = legend && {
-        labels, view: legend, listed: filling.content.filling === 'list', listRef: listButton, onList: toggleList,
+        labels, view: legend, listed: filling.content.filling === 'list', listRef: listButton, onList: filling.toggleList,
         onRetry: actions.retryInsights, lensRef: lensButton,
     };
     /**

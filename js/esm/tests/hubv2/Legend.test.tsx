@@ -115,6 +115,19 @@ describe('the legend', () => {
     });
 });
 
+describe('what a legend says', () => {
+    it('is one box between its title and its list\'s button, which wraps by itself', () => {
+        const {rerender} = render(legend({notice: 'A notice'}));
+        const group = screen.getByRole('group');
+        const classes = (): string[] => [...group.children].map((part) => part.className.replaceAll('local-dimensions-hubv2-', ''));
+        expect(classes()).toEqual(['legend-title', 'legend-body', 'iconbtn legend-list']);
+        expect(group.children[1]).toContainElement(screen.getByRole('list'));
+        expect(group.children[1]).toContainElement(screen.getByText('A notice'));
+        rerender(legend({status: 'reading', entries: [], list: null}));
+        expect(classes()).toEqual(['legend-title', '']);
+    });
+});
+
 describe('a folded legend', () => {
     const toggle = jest.fn();
     const at = (folded: boolean): LegendPlace => ({place: 'map', fold: {folded, toggle}});

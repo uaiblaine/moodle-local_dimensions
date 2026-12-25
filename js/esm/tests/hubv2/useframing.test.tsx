@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, render} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
@@ -207,6 +207,74 @@ describe('a foot that grows', () => {
     });
 });
 
+describe('a foot that grows while somebody has the map in their hand', () => {
+    beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
+    afterEach(() => jest.useRealTimers());
+
+    /**
+     * Frame the map over a low foot, take it, and make the foot grow.
+     *
+     * @param {Function} hold What takes the map.
+     * @returns {Promise} Resolves once done.
+     */
+    const growUnder = async(hold: (map: HTMLElement) => void): Promise<void> => {
+        render(<Canvas room={0} />).unmount();
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        hold(screen.getByTestId('canvas').firstElementChild as HTMLElement);
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+    };
+    const rest = (ms: number = 200): void => act(() => {
+        jest.advanceTimersByTime(ms);
+    });
+
+    it('waits for the button to come up, wherever it does, and then uncovers the card', async() => {
+        await growUnder((map) => fireEvent.pointerDown(map));
+        rest(5000);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        fireEvent.pointerUp(window);
+        rest();
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        expect(flow.setCenter).toHaveBeenCalledWith(300 - FRAMED.x, 250 - FRAMED.y + 36, expect.objectContaining({zoom: 1}));
+    });
+
+    it('waits for the wheel to rest, each turn of it anew', async() => {
+        await growUnder((map) => fireEvent.wheel(map));
+        rest(150);
+        fireEvent.wheel(screen.getByTestId('canvas'));
+        rest(150);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        rest(50);
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        // Once, and not at the end of every later gesture.
+        fireEvent.wheel(screen.getByTestId('canvas'));
+        rest();
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('measures again then: a card taken out of sight is left there', async() => {
+        await growUnder((map) => fireEvent.pointerDown(map));
+        view = {...FRAMED, y: 900};
+        fireEvent.pointerUp(window);
+        rest();
+        expect(flow.setCenter).not.toHaveBeenCalled();
+    });
+
+    it('forgets the hand with the map', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        fireEvent.pointerDown(screen.getByTestId('canvas'));
+        rerender(<Canvas room={0} />);
+        rerender(<Canvas room={40} />);
+        await settle();
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('the way back to the whole tree', () => {
     it('is framed over the foot as it stands now', async() => {
         render(<Canvas room={40} />);
@@ -233,6 +301,7 @@ describe('what covers the map\'s foot', () => {
 
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
-            ['.local-dimensions-hubv2-maptools', '.local-dimensions-hubv2-legend', '.react-flow__minimap']);
+            ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-maptools',
+                '.local-dimensions-hubv2-legend', '.react-flow__minimap']);
     });
 });

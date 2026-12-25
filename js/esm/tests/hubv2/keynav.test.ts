@@ -380,6 +380,19 @@ describe('when the view pans to a focused node', () => {
         expect(target).toEqual({x: 150 - 16, y: 60 - 16});
     });
 
+    it('keeps a node off a strip across the top, the column headings, at its spot as at the last resort', () => {
+        const strip = {x: 0, y: 0, width: 800, height: 32};
+        const small = {...card, height: 14};
+        const viewport = {x: 0, y: 0, zoom: 1};
+        expect(panTarget({...small, y: 16}, viewport, view, [strip])).toEqual({x: 220, y: 23});
+        expect(panTarget({...small, y: 16}, viewport, view, [])).toBeNull();
+        expect(panTarget({...small, y: 40}, viewport, view, [strip])).toBeNull();
+        // The centre is under the overview map, and the top is under the strip: just below the strip.
+        const target = panTarget({...card, x: 1000, y: 1000}, viewport, {width: 800, height: 240},
+            [strip, {x: 200, y: 129, width: 400, height: 96}]);
+        expect(target).toEqual({x: 1120, y: 1000 + 120 - 40});
+    });
+
     it('reads the node through the zoom and the pan', () => {
         // At zoom 2 the card is 480 pixels wide: from x 200 it ends at 680, inside 800 less the margin.
         expect(panTarget(card, {x: 0, y: 0, zoom: 2}, view, [])).toBeNull();
@@ -438,6 +451,14 @@ describe('when the map moves after a branch opens on it', () => {
         expect(target).toEqual({x: 476, y: 407});
         const child = landed({x: 620, y: 520}, target as {x: number, y: number});
         expect(child.y + size.height).toBeLessThanOrEqual(minimap.y);
+    });
+
+    it('puts nothing under the column headings, a strip across the top', () => {
+        const strip = {x: 0, y: 0, width: 800, height: 32};
+        const viewport = {x: 0, y: 0, zoom: 1};
+        expect(branchTarget(at(100, 20), [], viewport, view, [])).toBeNull();
+        expect(branchTarget(at(100, 20), [], viewport, view, [strip])).toEqual({x: 400, y: 280});
+        expect(branchTarget(at(100, 40), [], viewport, view, [strip])).toBeNull();
     });
 
     it('shows the children nearest a parent of a long branch, the column reached even when the height is short', () => {

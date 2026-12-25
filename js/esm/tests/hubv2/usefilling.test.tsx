@@ -116,6 +116,28 @@ describe('the way back to the list', () => {
         expect(screen.getByRole('heading', {name: 'list'})).toHaveFocus();
     });
 
+    it('is taken by the legend\'s button too, which opens a list from its start only when none was left', () => {
+        render(<Holder />);
+        act(() => filling.toggleList());
+        expect(filling.content).toEqual({filling: 'list', trail: null});
+        expect(screen.getByRole('heading', {name: 'list'})).toHaveFocus();
+        act(() => filling.leave(TRAIL));
+        act(() => filling.selected(true));
+        screen.getByRole('button', {name: 'List'}).focus();
+        act(() => filling.toggleList());
+        expect(filling.content).toEqual({filling: 'list', trail: TRAIL});
+        expect(screen.getByRole('button', {name: '8'})).toHaveFocus();
+        // Pressed on an open list it closes it, and keeps the focus.
+        screen.getByRole('button', {name: 'List'}).focus();
+        act(() => filling.toggleList());
+        expect(filling.content).toEqual({filling: null, trail: null});
+        expect(screen.getByRole('button', {name: 'List'})).toHaveFocus();
+        // The checker is no list, and has no way back.
+        act(() => filling.open('checker'));
+        act(() => filling.toggleList());
+        expect(filling.content).toEqual({filling: 'list', trail: null});
+    });
+
     it('is gone with another selection, another lens, and a hidden panel', () => {
         render(<Holder />);
         [() => filling.selected(false), () => filling.dropList(), () => filling.clear()].forEach((end) => {

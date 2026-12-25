@@ -21,7 +21,7 @@ import Legend from "./Legend";
 import MapTools from "./MapTools";
 import { useRoom } from "./useroom";
 const MINIMAP = { width: 140, height: 96 };
-const NARROW = 480;
+const NARROW = 400;
 const useNarrow = /* @__PURE__ */ __name((foot) => {
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {

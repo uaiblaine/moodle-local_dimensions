@@ -215,13 +215,14 @@ selected, and changes neither the view nor the panel.
   both are on the map; a competency with related ones that are not says so ("1 of 2 off the map").
 
 **Its legend** stands at the map's foot, or at the outline's when no map is drawn: what each look means and how many competencies
-of the whole framework have it. On a map narrower than 480 px it is folded to its name, a button that opens it.
+of the whole framework have it. On a map narrower than 400 px it is folded to its name, a button that opens it.
 
 **Its list**, behind **List** in the legend, opens in the panel: the unused competencies, the rules (those that can never fire
 first) or the related pairs, fifty at a time. It finds what the map does not draw while its branch is closed. A name in it
 selects the competency and takes both panes to it, and the panel describes it with **Back to the list** over its name, which
-returns to that name. What is selected anywhere else, another lens and **Close the list** end it. The rules and the related pairs
-of the framework's summary lead to these lists too.
+returns to that name, as **List** in the legend does. A competency that was deleted meanwhile is said to be gone, and the list
+stays. What is selected anywhere else, another lens and **Close the list** end it. The rules and the related pairs of the
+framework's summary lead to these lists too.
 
 **Check** in the bar (with the number of findings) opens the structure check in the panel: rules that
 can never fire, rules over a single child or over no child, competencies no course, activity,

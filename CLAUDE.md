@@ -339,16 +339,21 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   (`showsSelection()`): `useusage.ts` and `usesections.ts` keep what the selection wants until it is shown.
 - **One thing fills the panel at a time** (`panelstate.ts`, `usefilling.ts`): the checker or a lens's list, one state and never
   two booleans. Every selection goes through `choose(id, led)`, which ends it unless what fills the panel led there; a panel that
-  went on showing a list said nothing of the row just clicked. A lens never opens the panel: `filling.open('list')` is the
-  legend's button's and the summary's. The focus is asked for with the change (`usefilling.ts`) and given once it is drawn. What
+  went on showing a list said nothing of the row just clicked. A competency known by its name alone is gone to through `goTo()`
+  (`goto.ts`), which selects nothing when it is no longer there. A lens never opens the panel: the legend's
+  button does (`toggleList()`, which goes back to a list a name was gone to from), and a number of the summary. The focus is asked for with the change (`usefilling.ts`) and given once it is drawn. What
   comes to fill the panel next (S6's picks) joins `Filling`, takes the shared heading ref, and has its rows in both tests.
 - **The card is 232 by 72 px, one number in three places**: `CARD` (`graph.ts`), the stylesheet and `GRID` (`layout.ts`), which leaves
   68 and 28 px between cards (`test_a_card_is_the_size_the_layout_counts_on`). A state sets the card's three edge properties
   (width, style, colour), never `border`: the edge is a `::before`, so the text does not move, and the legend's swatch reads
-  the same three. Ring and edge are divided by the map's zoom (`usezoom.ts`), the one form the ratchet takes for them.
+  the same three, but draws a dashed edge at 1 px. Ring and edge are divided by the map's zoom (`usezoom.ts`), the one form the
+  ratchet takes for them, told in the few steps of `ZOOM_STEPS`: every card inherits it, and one write a per cent restyled them all
+  at each frame of a zoom.
 - **What stands on the map goes in its foot** (`MapFoot.tsx`, outside React Flow, whose canvas is always left to right) **and in
   `OVERLAYS`** (`useframing.ts`), or a card the keyboard reaches can lie under it. The view is framed once the foot is measured,
-  and a press never pans it. Who follows the map's view subscribes to `viewfeed`; React Flow takes one `onMove`.
+  and a press never pans it, nor does anything while somebody has it in their hand (`usehand.ts`). The column headings have no
+  ground: the pane is clipped under them, since a ground would cover a card's toolbar. Who follows the map's view subscribes to
+  `viewfeed`; React Flow takes one `onMove`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its

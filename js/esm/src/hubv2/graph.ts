@@ -384,6 +384,7 @@ export const buildGraph = (input: GraphInput): Graph => {
     edges.push(...counted);
 
     // The relations lens draws every pair whose two ends are drawn, as the selection's own relations are drawn.
+    // They come after the tree's lines and pass under the cards, as those do: at a layer of its own a line crossed out the names.
     const paired = new Set<string>();
     (decor.pairs ?? []).forEach(([a, b]) => {
         paired.add(`${a}-${b}`);
@@ -393,7 +394,6 @@ export const buildGraph = (input: GraphInput): Graph => {
             target: competencyKey(b),
             type: 'default',
             className: 'local-dimensions-hubv2-edge-related',
-            zIndex: 1,
             ...EDGE_A11Y,
         });
     });
@@ -413,7 +413,6 @@ export const buildGraph = (input: GraphInput): Graph => {
                 target: competencyKey(id),
                 type: 'default',
                 className: 'local-dimensions-hubv2-edge-related',
-                zIndex: 1,
                 ...EDGE_A11Y,
             });
         });

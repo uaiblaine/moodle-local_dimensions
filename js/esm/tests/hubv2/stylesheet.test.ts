@@ -91,11 +91,37 @@ describe('the map\'s foot', () => {
     });
 
     it('has a legend that wraps and is never cut, its swatches with the edge of the cards', () => {
-        expect(rule(`${P}legend`)).toMatchObject({'flex-wrap': 'wrap', 'max-width': '100%'});
+        expect(rule(`${P}legend`)).toMatchObject({'min-width': '0', 'max-width': '100%'});
         expect(rule(`${P}legend`).overflow).toBeUndefined();
+        // Between its title and its list's button, which wrapped with it would take a line each; under them where it folds.
+        expect(rule(`${P}legend`)['flex-wrap']).toBeUndefined();
+        expect(rule(`${P}legend-body`)).toMatchObject({'flex': '0 1 auto', 'flex-wrap': 'wrap', 'min-width': '0'});
+        expect(rule(`${P}legend${P}legend-folds`)).toEqual({'flex-wrap': 'wrap'});
+        expect(rule(`${P}legend-folds ${P}legend-body`)).toMatchObject({'flex-basis': '100%', 'order': '1'});
         expect(rule(`${P}legend-entries`)).toMatchObject({'flex-wrap': 'wrap'});
         expect(rule(`${P}swatchbox`)).toMatchObject({'border-width': 'var(--local-dimensions-hubv2-card-edge, 1px)',
             'border-style': 'var(--local-dimensions-hubv2-card-edge-style, solid)'});
+        // At twelve pixels a dashed one is told by its shape only when its line is thin.
+        expect(css).toContain(`\n${P}swatchbox${P}lens-unused,\n${P}swatchbox${P}lens-cannotfire {\n    border-width: 1px;\n}`);
+    });
+
+    it('has a toolbar whose buttons give way before it leaves the narrowest map, the coarse pointer\'s too', () => {
+        const button = `${P}maptools ${P}iconbtn`;
+        const px = (value: string): number => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
+        expect(rule(`${P}maptools`)).toMatchObject({'flex': '0 1 auto', 'max-width': '100%'});
+        expect(rule(button)).toEqual({'flex': '0 1 auto', 'width': '2rem', 'min-width': '1.75rem'});
+        expect(css).toContain(`@media (pointer: coarse) {\n    ${button} {\n        width: 2.25rem;\n    }\n}`);
+        // The map alone: six icons and the per cent, two separators, eight gaps, on the 292 pixels of a 320 px phone.
+        const separator = px(rule(`${P}tool-sep`).width) + 2 * 2;
+        const least = 6 * px(rule(button)['min-width']) + px(rule(`${P}maptools ${P}percent`)['min-width']) + 2 * separator
+            + 8 * px(rule(`${P}maptools`).gap) + 2 * px(rule(`${P}maptools`).padding) + 2;
+        expect(least).toBeLessThanOrEqual(292 - 2 * px(rule(`${P}mapfoot`)['inset-inline']));
+    });
+
+    it('has no card under the column headings: the map is cut where their strip ends, and a card\'s toolbar is not', () => {
+        const strip = rule(`${P}colheads`);
+        expect(rule(`${P}colheads ~ .react-flow .react-flow__pane`)).toEqual({'clip-path': `inset(${strip.height} 0 0)`});
+        expect(strip['background-color']).toBeUndefined();
     });
 });
 
@@ -131,7 +157,9 @@ describe('an outline\'s row', () => {
     });
 
     it('draws each part of its end whole or not at all, the first to go being the last one written', () => {
-        expect(rule(`${P}oname`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0', 'text-overflow': 'ellipsis'});
+        expect(rule(`${P}oname`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0', 'text-overflow': 'ellipsis',
+            // Cut at its own end on a page written the other way, as a card's words are.
+            'unicode-bidi': 'plaintext'});
         expect(rule(`${P}oend`)).toMatchObject({'flex': '1 1 0', 'flex-flow': 'row-reverse wrap', 'min-width': '0',
             'height': '1.25rem', 'overflow': 'hidden'});
         expect(rule(`${P}oextra`)).toMatchObject({'flex': '1 1 0', 'flex-flow': 'row wrap', 'height': '1.25rem',

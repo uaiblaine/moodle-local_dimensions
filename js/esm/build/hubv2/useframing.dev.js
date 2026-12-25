@@ -3,7 +3,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * How the map stands over its foot: the first view, framed once the foot has been measured, and again when the legend of the
  * lens the page opened with has its answer; the way back to it; and the least move that uncovers the current card when the
- * foot grows over it.
+ * foot grows over it, which waits for whoever has the map in their hand (usehand.ts).
  *
  * Nothing here is a constant of the foot's: it is as tall as the lens, the overview map and the map's width make it, and it
  * stands higher while the bulk dock or the window's own foot is over the map's (styles.css).
@@ -16,7 +16,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { branchTarget } from "./keynav";
 import { fitOptions } from "./toolgroups";
 import { motionDuration } from "./motion";
-const OVERLAYS = ".local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap";
+import { useHand } from "./usehand";
+const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
 const measureMap = /* @__PURE__ */ __name((canvas) => {
@@ -73,12 +74,18 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       framing.current = false;
     });
   }, [fit, reframe]);
-  useEffect(() => {
+  const owed = useRef(false);
+  const held = useRef(() => false);
+  const take = useCallback(() => {
     const { flow, canvas, current, settled } = latest.current;
-    const measure = measureMap(canvas.current);
+    const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
     const before = stood.current;
-    stood.current = foot > 0 && measure ? measure.obstacles : null;
-    if (foot === 0 || !measure || before !== null && framing.current) {
+    owed.current = measure !== null && before !== null && held.current();
+    if (owed.current) {
+      return;
+    }
+    stood.current = measure ? measure.obstacles : null;
+    if (!measure || before !== null && framing.current) {
       return;
     }
     const viewport = flow.getViewport();
@@ -95,7 +102,13 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     if (target) {
       flow.setCenter(target.x, target.y, { zoom: viewport.zoom, duration: motionDuration(200) }).catch(() => null);
     }
-  }, [foot, dock, shows, frame]);
+  }, [frame]);
+  held.current = useHand(options.canvas, foot > 0, () => {
+    if (owed.current) {
+      take();
+    }
+  });
+  useEffect(take, [foot, dock, shows, take]);
   return useCallback(() => {
     fit(motionDuration(300)).catch(() => null);
   }, [fit]);

@@ -122,8 +122,8 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
     const tree = props.place === 'tree';
     const fold = props.place === 'map' ? props.fold : null;
     const folded = fold !== null && fold.folded;
-    // What went wrong is never folded away.
-    const open = !folded || view.status === 'failed';
+    // What went wrong is never folded away, and there is nothing to say before the answer.
+    const open = view.status === 'failed' || (!folded && view.status === 'ready');
     return (
         <div
             className={classOf(tree, fold !== null)}
@@ -145,16 +145,20 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
                     <span className="visually-hidden">{labels.hubv2_insights_loading}</span>
                 </span>
             ) : null}
-            {view.status === 'failed' ? (
-                <span className="local-dimensions-hubv2-legend-failed" role="alert">
-                    {labels.hubv2_insights_failed}
-                    <button type="button" className="btn btn-link btn-sm p-0" onClick={onRetry}>
-                        {labels.hubv2_insights_retry}
-                    </button>
-                </span>
+            {open ? (
+                <div className="local-dimensions-hubv2-legend-body">
+                    {view.status === 'failed' ? (
+                        <span className="local-dimensions-hubv2-legend-failed" role="alert">
+                            {labels.hubv2_insights_failed}
+                            <button type="button" className="btn btn-link btn-sm p-0" onClick={onRetry}>
+                                {labels.hubv2_insights_retry}
+                            </button>
+                        </span>
+                    ) : null}
+                    <Entries entries={view.entries} tree={tree} />
+                    {view.notice ? <span className="local-dimensions-hubv2-legend-notice">{view.notice}</span> : null}
+                </div>
             ) : null}
-            {open ? <Entries entries={view.entries} tree={tree} /> : null}
-            {open && view.notice ? <span className="local-dimensions-hubv2-legend-notice">{view.notice}</span> : null}
             {view.list ? (
                 <button
                     ref={listRef}

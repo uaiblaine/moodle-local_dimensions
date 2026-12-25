@@ -1071,6 +1071,7 @@ $string['hubv2_reordered_down'] = '"{$a->name}" desceu, agora {$a->position} de 
 $string['hubv2_reordered_up'] = '"{$a->name}" subiu, agora {$a->position} de {$a->total}.';
 $string['hubv2_resizeoutline'] = 'Redimensionar a árvore';
 $string['hubv2_resizepanel'] = 'Redimensionar o painel';
+$string['hubv2_reveal_gone'] = 'Esta competência não foi encontrada: ela foi excluída, ou você não tem mais acesso a ela.';
 $string['hubv2_rootlevel'] = 'Primeiro nível';
 $string['hubv2_scale'] = 'Escala';
 $string['hubv2_scale_values'] = '{$a->name}, {$a->count} valores';

@@ -90,7 +90,7 @@ const Legend = /* @__PURE__ */ __name((props) => {
   const tree = props.place === "tree";
   const fold = props.place === "map" ? props.fold : null;
   const folded = fold !== null && fold.folded;
-  const open = !folded || view.status === "failed";
+  const open = view.status === "failed" || !folded && view.status === "ready";
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -137,27 +137,33 @@ const Legend = /* @__PURE__ */ __name((props) => {
           lineNumber: 143,
           columnNumber: 17
         }) : null,
-        view.status === "failed" ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-failed", role: "alert", children: [
-          labels.hubv2_insights_failed,
-          /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
+        open ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-legend-body", children: [
+          view.status === "failed" ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-failed", role: "alert", children: [
+            labels.hubv2_insights_failed,
+            /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
+              lineNumber: 153,
+              columnNumber: 29
+            })
+          ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
             lineNumber: 151,
+            columnNumber: 25
+          }) : null,
+          /* @__PURE__ */ jsxDEV(Entries, { entries: view.entries, tree }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
+            lineNumber: 158,
             columnNumber: 21
-          })
+          }),
+          view.notice ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-notice", children: view.notice }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
+            lineNumber: 159,
+            columnNumber: 36
+          }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
           lineNumber: 149,
           columnNumber: 17
-        }) : null,
-        open ? /* @__PURE__ */ jsxDEV(Entries, { entries: view.entries, tree }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 156,
-          columnNumber: 21
-        }) : null,
-        open && view.notice ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-notice", children: view.notice }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 157,
-          columnNumber: 36
         }) : null,
         view.list ? /* @__PURE__ */ jsxDEV(
           "button",
@@ -172,12 +178,12 @@ const Legend = /* @__PURE__ */ __name((props) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-list", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-                lineNumber: 169,
+                lineNumber: 173,
                 columnNumber: 21
               }),
               folded ? null : /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_lens_list }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-                lineNumber: 170,
+                lineNumber: 174,
                 columnNumber: 38
               })
             ]
@@ -186,7 +192,7 @@ const Legend = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 159,
+            lineNumber: 163,
             columnNumber: 17
           }
         ) : null

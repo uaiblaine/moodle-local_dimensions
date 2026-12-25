@@ -687,9 +687,15 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
     public function test_the_hubs_single_line_controls_give_way(): void {
         $css = $this->base_declarations();
         $this->assertSame('wrap', $css['.local-dimensions-central-viewswitch']['flex-wrap'] ?? null);
-        // The map's foot: the legend goes over the toolbar where both do not fit a line, and its entries wrap in it.
+        // The map's foot: the legend goes over the toolbar where both do not fit a line, and what it says wraps between its
+        // title and its list's button, neither of which takes a line of the map for itself.
         $this->assertSame('wrap-reverse', $css['.local-dimensions-hubv2-mapfoot']['flex-wrap'] ?? null);
-        $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend']['flex-wrap'] ?? null);
+        $this->assertArrayNotHasKey('flex-wrap', $css['.local-dimensions-hubv2-legend'] ?? ['flex-wrap' => 'not found']);
+        $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend-body']['flex-wrap'] ?? null);
+        // The toolbar's buttons give way before its end leaves a phone's map.
+        $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-maptools']['flex'] ?? null);
+        $button = $css['.local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn'] ?? [];
+        $this->assertSame(['0 1 auto', '1.75rem'], [$button['flex'] ?? null, $button['min-width'] ?? null]);
         $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-legend']['flex'] ?? null);
         $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend-entries']['flex-wrap'] ?? null);
 
