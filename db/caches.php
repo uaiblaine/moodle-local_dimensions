@@ -25,18 +25,6 @@
 defined('MOODLE_INTERNAL') || die();
 
 $definitions = [
-    // Cache for storing valid course IDs per template.
-    // Key: templateid
-    // Value: int[] IDs of the courses linked to any competency of the template.
-    'template_courses' => [
-        'mode' => cache_store::MODE_APPLICATION,
-        'simplekeys' => true,
-        'simpledata' => true,
-        'staticacceleration' => true,
-        'staticaccelerationsize' => 50,
-        'ttl' => 3600, // 1 hour TTL.
-    ],
-
     // Cache for template metadata consumed by block cards.
     // Key: templateid
     // Value: the payload documented on \local_dimensions\template_metadata_cache.

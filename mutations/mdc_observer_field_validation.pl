@@ -1,1 +1,1 @@
-s/\$errors \+= \$field->instance_form_validation\(\$data, \[\]\);//;
+s/helper::validate_present_customfields\(\$handler, \$data, \[\]\) \+ //;

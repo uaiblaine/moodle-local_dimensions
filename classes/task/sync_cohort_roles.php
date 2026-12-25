@@ -42,7 +42,7 @@ class sync_cohort_roles extends \core\task\adhoc_task {
         $task = new self();
         $task->set_userid($userid);
         // Dedupe: core's sync is global, so at most one pending sync per user is needed.
-        \core\task\manager::queue_adhoc_task($task, true);
+        \local_dimensions\local\task_queue::queue_once($task);
     }
 
     /**

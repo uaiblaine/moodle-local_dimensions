@@ -18,6 +18,8 @@ namespace local_dimensions\task;
 
 use core_competency\api;
 use core_competency\template;
+use local_dimensions\external\add_template_user_plan;
+use local_dimensions\held_lock_factory;
 
 /**
  * Tests for the template cohort sync task when core would refuse to create the plans.
@@ -26,6 +28,8 @@ use core_competency\template;
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_dimensions\task\sync_template_cohort
+ * @covers \local_dimensions\task\sync_template_cohort
+ * @covers \local_dimensions\external\add_template_user_plan
  */
 final class sync_template_cohort_test extends \advanced_testcase {
     /** @var int Template id. */
@@ -192,10 +196,112 @@ final class sync_template_cohort_test extends \advanced_testcase {
             $this->run_task();
             $this->fail('The task ran without the lock.');
         } catch (\moodle_exception $e) {
-            $this->assertSame('locktimeout', $e->errorcode);
+            $this->assertSame('central_plans_busy', $e->errorcode);
         } finally {
             unset($CFG->lock_factory);
         }
         $this->assertSame(0, $this->plans());
+    }
+
+    /**
+     * A cohort taken off the template while the task waits for another run gets no plan.
+     *
+     * Change that must make it fail: ask for the relation before the lock.
+     *
+     * @return void
+     */
+    public function test_a_cohort_removed_during_the_wait_gets_no_plan(): void {
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $asked = false;
+        \local_dimensions\held_lock_factory::$meanwhile = function () use (&$asked): void {
+            $asked = true;
+            api::delete_template_cohort($this->templateid, (int) $this->cohort->id);
+        };
+        $this->with_held([], fn() => $this->run_task());
+
+        $this->assertTrue($asked, 'Control: the task waited for the lock.');
+        $this->assertSame(0, $this->plans());
+    }
+
+    /**
+     * Two cohorts that share a member are serialised too: the lock is the template's, not the pair's.
+     *
+     * While another run holds the template's lock, neither the second cohort's task nor a single plan
+     * added from the hub creates anything; once it is free the shared member gets one plan.
+     *
+     * @return void
+     */
+    public function test_plans_of_one_template_are_created_one_run_at_a_time(): void {
+        global $DB;
+        $shared = $this->getDataGenerator()->create_user();
+        $second = $this->getDataGenerator()->create_cohort();
+        cohort_add_member($this->cohort->id, $shared->id);
+        cohort_add_member($second->id, $shared->id);
+        api::create_template_cohort($this->templateid, (int) $second->id);
+        $task = new sync_template_cohort();
+        $task->set_custom_data(['templateid' => $this->templateid, 'cohortid' => (int) $second->id]);
+
+        // The locks a run for the first cohort holds, for another process to be holding below.
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $held = $this->locks_taken(fn() => $this->run_task());
+        $this->assertSame(3, $this->plans(), 'Control: the first cohort ran and gave its three members a plan.');
+        $DB->delete_records('competency_plan', ['templateid' => $this->templateid]);
+        $attempts = [
+            'the second cohort' => fn() => $task->execute(),
+            'a single plan' => fn() => add_template_user_plan::execute($this->templateid, (int) $shared->id),
+        ];
+        foreach ($attempts as $label => $attempt) {
+            try {
+                $this->with_held($held, $attempt);
+                $this->fail("Plans were created for $label during another run of the template.");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_plans_busy', $e->errorcode, $label);
+            }
+            $this->assertSame(0, $this->plans(), $label);
+        }
+
+        // Another template's plans do not wait.
+        $other = (int) $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_template(['visible' => 1])->get('id');
+        $this->with_held($held, fn() => add_template_user_plan::execute($other, (int) $shared->id));
+        $this->assertSame(1, $DB->count_records('competency_plan', ['templateid' => $other]));
+
+        $this->run_task();
+        $task->execute();
+        $this->assertSame(1, $DB->count_records('competency_plan', [
+            'templateid' => $this->templateid,
+            'userid' => $shared->id,
+        ]));
+    }
+
+    /**
+     * The lock keys an action takes.
+     *
+     * @param callable $action The action.
+     * @return array
+     */
+    private function locks_taken(callable $action): array {
+        held_lock_factory::$taken = [];
+        $this->with_held([], $action);
+        return held_lock_factory::$taken;
+    }
+
+    /**
+     * Run an action while another process holds some locks.
+     *
+     * @param array $held The lock keys held elsewhere.
+     * @param callable $action The action.
+     * @return void
+     */
+    private function with_held(array $held, callable $action): void {
+        global $CFG;
+        held_lock_factory::$held = $held;
+        $CFG->lock_factory = '\\local_dimensions\\held_lock_factory';
+        try {
+            $action();
+        } finally {
+            unset($CFG->lock_factory);
+            held_lock_factory::$held = [];
+        }
     }
 }

@@ -52,9 +52,13 @@ use local_dimensions\local\template_csv_serializer;
  * @covers     \local_dimensions\external\get_fontawesome_icons
  * @covers     \local_dimensions\external\get_competency_courses
  * @covers     \local_dimensions\external\get_user_competency_summary_in_plan
+ * @covers     \local_dimensions\external\get_plan_journey
  * @covers     \local_dimensions\external\get_competency_rule_data
  * @covers     \local_dimensions\external\search_competencies
  * @covers     \local_dimensions\external\competency_usage
+ * @covers     \local_dimensions\external\competency_delete_check
+ * @covers     \local_dimensions\external\framework_delete_check
+ * @covers     \local_dimensions\external\template_delete_check
  * @covers     \local_dimensions\external\search_structure
  * @covers     \local_dimensions\external\browse_competencies
  * @covers     \local_dimensions\external\browse_structure
@@ -78,7 +82,6 @@ use local_dimensions\local\template_csv_serializer;
 final class readonly_session_test extends \advanced_testcase {
     /** @var string[] The plugin's application-mode cache definitions (db/caches.php), purged before every call. */
     private const CACHES = [
-        'template_courses',
         'template_metadata',
         'competency_metadata',
         'template_scss',
@@ -94,6 +97,7 @@ final class readonly_session_test extends \advanced_testcase {
         'local_dimensions_get_courses_completion_status',
         'local_dimensions_get_competency_courses',
         'local_dimensions_get_user_competency_summary_in_plan',
+        'local_dimensions_get_plan_journey',
         'local_dimensions_get_competency_rule_data',
     ];
 
@@ -101,6 +105,7 @@ final class readonly_session_test extends \advanced_testcase {
     private const FIXTURE_KEYS = [
         'frameworkid', 'parentid', 'childid', 'relatedid', 'templateid', 'planid', 'course1', 'course2',
         'cm1', 'cm2', 'cohortid', 'roleid', 'categoryid', 'learnerid', 'freeuserid', 'draftitemid',
+        'evidenceid',
     ];
 
     /**
@@ -134,8 +139,12 @@ final class readonly_session_test extends \advanced_testcase {
                 'planid' => $f['planid'],
             ],
             'local_dimensions_get_competency_rule_data' => ['competencyid' => $f['parentid'], 'planid' => $f['planid']],
+            'local_dimensions_get_plan_journey' => ['planid' => $f['planid']],
             'local_dimensions_search_competencies' => ['query' => 'Probe child'],
             'local_dimensions_competency_usage' => ['competencyid' => $f['childid']],
+            'local_dimensions_competency_delete_check' => ['competencyid' => $f['parentid']],
+            'local_dimensions_framework_delete_check' => ['frameworkid' => $f['frameworkid']],
+            'local_dimensions_template_delete_check' => ['templateid' => $f['templateid']],
             'local_dimensions_search_structure' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_competencies' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_structure' => ['frameworkid' => $f['frameworkid'], 'parentid' => $f['parentid']],
@@ -234,7 +243,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(27, $declared);
+        $this->assertCount(31, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -335,6 +344,9 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame($f['planid'], (int) $summary['plan']['id'], $name);
                 $this->assertSame($f['childid'], (int) $summary['usercompetencysummary']['competency']['competency']['id'], $name);
                 break;
+            case 'get_plan_journey':
+                $this->assertSame([$f['evidenceid']], self::ids($data['entries'], 'id'), $name);
+                break;
             case 'get_competency_rule_data':
                 $rule = json_decode($data, true);
                 $this->assertTrue($rule['hasrule'], $name);
@@ -353,6 +365,19 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame([$f['course1']], self::ids($data['courses'], 'id'), $name);
                 $this->assertSame([$f['cm1']], self::ids($data['activities'], 'cmid'), $name);
                 $this->assertSame([$f['templateid']], self::ids($data['templates'], 'id'), $name);
+                break;
+            case 'competency_delete_check':
+                $this->assertGreaterThanOrEqual(1, (int) $data['descendants'], $name);
+                $this->assertGreaterThanOrEqual(1, (int) $data['courses'], $name);
+                $this->assertFalse((bool) $data['candelete'], $name);
+                break;
+            case 'framework_delete_check':
+                $this->assertFalse((bool) $data['candelete'], $name);
+                $this->assertGreaterThanOrEqual(1, (int) $data['competencycount'], $name);
+                break;
+            case 'template_delete_check':
+                $this->assertSame(1, (int) $data['plancount'], $name);
+                $this->assertSame(0, (int) $data['completedcount'], $name);
                 break;
             case 'get_structure_node':
                 $this->assertSame($f['childid'], (int) $data['node']['id'], $name);
@@ -398,7 +423,7 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame([$f['course1']], self::ids($data['items'], 'courseid'), $name);
                 break;
             case 'get_enrol_queue_status':
-                $this->assertSame([['courseid' => $f['course1'], 'configured' => true]], $data['items'], $name);
+                $this->assertSame([$f['course1'] => true], array_column($data['items'], 'configured', 'courseid'), $name);
                 break;
             case 'search_categories':
                 $this->assertSame([$f['categoryid']], self::ids($data['items'], 'id'), $name);
@@ -427,7 +452,8 @@ final class readonly_session_test extends \advanced_testcase {
      * owns an active plan from it and is enrolled in the first course. The child is linked to that
      * course and to one of its two activities; the second course is not linked. The cohort carries
      * a role rule with a custom role and a cohort-sync instance in the first course. A user named
-     * Gamma has no plan, and the admin's draft area holds a template CSV that links the child.
+     * Gamma has no plan, and the admin's draft area holds a template CSV that links the child. The learner has
+     * one evidence on the child, the plan's Journey.
      *
      * @return array Ids, keyed as self::FIXTURE_KEYS.
      */
@@ -489,6 +515,10 @@ final class readonly_session_test extends \advanced_testcase {
             'templateid' => $templateid,
             'status' => plan::STATUS_ACTIVE,
         ])->get('id');
+        $evidenceid = (int) $ccg->create_evidence([
+            'usercompetencyid' => $ccg->create_user_competency(['userid' => $learner->id, 'competencyid' => $childid])->get('id'),
+            'descidentifier' => 'evidence_competencyrule',
+        ])->get('id');
         $freeuserid = (int) $generator->create_user(['firstname' => 'Gamma', 'lastname' => 'Free'])->id;
 
         // No archetype: the role is assignable at every level, the user and course ones included.
@@ -527,6 +557,7 @@ final class readonly_session_test extends \advanced_testcase {
             'learnerid' => (int) $learner->id,
             'freeuserid' => $freeuserid,
             'draftitemid' => $this->upload_template_csv(),
+            'evidenceid' => $evidenceid,
         ];
     }
 

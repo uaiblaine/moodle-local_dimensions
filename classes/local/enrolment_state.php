@@ -255,9 +255,6 @@ class enrolment_state {
         if (!$course) {
             return null;
         }
-        return format_string($course->fullname, true, [
-            'context' => \core\context\course::instance($courseid),
-            'escape' => false,
-        ]);
+        return plaintext::format($course->fullname, \core\context\course::instance($courseid));
     }
 }

@@ -48,7 +48,6 @@ $string['cachedef_course_customfields'] = 'Valores dos campos personalizados do 
 $string['cachedef_fontawesome_iconmap'] = 'Mapa de ícones Font Awesome do seletor de ícones';
 $string['cachedef_plan_trail'] = 'Dados da trilha de competências do plano';
 $string['cachedef_returncontext'] = 'Contexto de sessão do botão de retorno do curso (volta ao plano ou à competência)';
-$string['cachedef_template_courses'] = 'IDs de cursos válidos por modelo de plano de aprendizagem';
 $string['cachedef_template_metadata'] = 'Metadados de modelos de plano em cache para renderização de cartões';
 $string['cachedef_template_scss'] = 'CSS compilado dos campos SCSS personalizados de modelo';
 $string['cardicon'] = 'Ícone do cartão bloqueado';
@@ -59,9 +58,38 @@ $string['cardicon_sourcecore'] = 'Core';
 $string['cardicon_sourcefablank'] = 'FA';
 $string['cardicon_sourcefabrand'] = 'FA Brand';
 $string['cardicon_sourcefasolid'] = 'FA Solid';
-$string['cascade_help'] = 'Os campos “{$a->enrol}”, “{$a->redirect}”, “{$a->lockedcard}” e “{$a->showdate}” abaixo sobrepõem o padrão global para este plano — cada competência pode sobrepô-los de novo, e vence o valor mais específico (competência, depois plano, depois global). O campo “{$a->redirect}” só se aplica — e só é exibido — quando o “{$a->displaymode}” é “{$a->tracker}”; no outro modo, “{$a->lockedcard}” e “{$a->showdate}” usam o valor deste plano para todas as competências.';
-$string['cascade_help_competency'] = 'Os campos de aparência abaixo sobrepõem o plano e o padrão global para esta competência. Deixe um campo em “herdar” para usar o valor do plano, ou o global quando o plano também herdar.';
-$string['central'] = 'Central de Competências';
+$string['cascade'] = 'De onde vêm estes valores';
+$string['cascade_competency'] = 'De onde vêm estes valores';
+$string['cascade_competency_help'] = 'As configurações desta seção que oferecem "{$a->inherit}" têm um valor para o site, que o modelo do plano pode substituir e esta competência pode substituir de novo.
+
+* **{$a->inherit}**: esta competência usa o valor do modelo do plano, ou o do site quando o modelo não tem um valor próprio.
+* **Qualquer outra opção**: esta competência a usa, não importa o que digam o modelo do plano e o site.
+
+**Quando usar cada uma**
+
+* A competência deve se comportar como as outras do plano: deixe "{$a->inherit}".
+* Uma competência é exceção, como a de um curso único que o aluno deve abrir direto: escolha aqui.
+
+**Exemplo**: o modelo mostra apenas os cursos com inscrição. Com "{$a->enrol}" definido aqui como "{$a->all}", esta competência mostra todos os cursos vinculados a ela, e as outras competências do plano não mudam.
+
+Quando o "{$a->displaymode}" de um plano é "{$a->plan}", "{$a->lockedcard}" e "{$a->showdate}" usam o valor do modelo e "{$a->redirect}" não é usado, então o que você escolher aqui para os três não tem efeito.';
+$string['cascade_competency_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o plano e depois o site, a não ser que você escolha outra opção aqui.';
+$string['cascade_help'] = 'As configurações desta seção que oferecem "{$a->inherit}" têm um valor para o site, que este modelo pode substituir e cada competência pode substituir de novo.
+
+* **{$a->inherit}**: os planos deste modelo usam o valor do site.
+* **Qualquer outra opção**: os planos deste modelo a usam, exceto em uma competência que tenha um valor próprio.
+
+**Quando usar cada uma**
+
+* Os planos devem se comportar como todos os outros do site: deixe "{$a->inherit}".
+* Este programa é diferente, como um em que os cursos abrem mais tarde e os cartões devem dizer quando: escolha aqui.
+* Só uma competência é diferente: não mude aqui e escolha na competência.
+
+**Exemplo**: o site mostra todos os cursos vinculados. Com "{$a->enrol}" definido aqui como "{$a->enrolled}", os alunos com um plano deste modelo veem apenas os cursos em que estão inscritos.
+
+"{$a->redirect}" só é exibido e usado quando o "{$a->displaymode}" é "{$a->tracker}". No outro modo, "{$a->lockedcard}" e "{$a->showdate}" usam o valor escolhido aqui para todas as competências.';
+$string['cascade_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o site, a não ser que você escolha outra opção aqui.';
+$string['central'] = 'Central de competências';
 $string['central_addcompetency'] = 'Adicionar competência';
 $string['central_bar_showhiddencategories'] = 'Mostrar categorias ocultas';
 $string['central_browseframeworks'] = 'Procurar em estruturas';
@@ -93,15 +121,17 @@ $string['central_enrol_cannotchangestatus'] = 'Este método de inscrição não 
 $string['central_enrol_category'] = 'Categoria de curso';
 $string['central_enrol_categoryall'] = 'Todas as categorias';
 $string['central_enrol_cohort'] = 'Coorte do plano';
-$string['central_enrol_confirm_remove'] = 'Remover {$a->method} de {$a->count} curso(s)? Os usuários inscritos por ele são desmatriculados conforme a configuração do método.';
+$string['central_enrol_confirm_remove'] = 'Remover {$a->method} de {$a->count} curso(s)? Os usuários inscritos por ele terão a inscrição cancelada conforme a configuração do método.';
 $string['central_enrol_confirm_remove_title'] = 'Remover método de inscrição';
 $string['central_enrol_courses'] = '{$a} cursos';
 $string['central_enrol_coursesone'] = '1 curso';
 $string['central_enrol_detail_competency'] = 'Competência';
 $string['central_enrol_detail_opencourse'] = 'Abrir curso';
 $string['central_enrol_empty'] = 'Nenhum coorte vinculado a este plano. Adicione um na aba Coortes primeiro.';
+$string['central_enrol_haskey'] = 'Chave de inscrição obrigatória';
 $string['central_enrol_hint_cohort'] = 'Mantém os membros do coorte inscritos nos cursos selecionados com o papel escolhido.';
 $string['central_enrol_hint_self'] = 'Permite que membros do coorte se inscrevam sozinhos. A inscrição é sempre restrita ao coorte selecionado.';
+$string['central_enrol_hint_selfkey'] = 'Este site exige uma chave de inscrição, por isso cada novo método recebe uma chave gerada. Consulte-a no método de autoinscrição do curso e repasse-a aos membros do coorte.';
 $string['central_enrol_info'] = 'Detalhes';
 $string['central_enrol_instance_disabled'] = 'Inscrição desabilitada';
 $string['central_enrol_instance_enabled'] = 'Inscrição habilitada';
@@ -135,6 +165,8 @@ $string['central_frameworks_competencieslabel_one'] = 'competência';
 $string['central_frameworks_configurescale'] = 'Configurar escala';
 $string['central_frameworks_delete_blocked'] = 'Esta estrutura não pode ser excluída: uma ou mais competências dela estão em uso (vinculadas a um curso, plano ou modelo, ou já adquiridas por um usuário).';
 $string['central_frameworks_delete_confirm'] = 'Excluir a estrutura "{$a->name}" e todas as suas {$a->count} competências? Esta ação não pode ser desfeita.';
+$string['central_frameworks_delete_confirm_none'] = 'Excluir a estrutura "{$a}"? Ela não tem competências. Esta ação não pode ser desfeita.';
+$string['central_frameworks_delete_confirm_one'] = 'Excluir a estrutura "{$a}" e a única competência dela? Esta ação não pode ser desfeita.';
 $string['central_frameworks_duplicate'] = 'Duplicar';
 $string['central_frameworks_edit'] = 'Editar estrutura';
 $string['central_frameworks_export'] = 'Exportar';
@@ -149,13 +181,32 @@ $string['central_frameworks_import_done'] = 'Importação concluída: {$a->count
 $string['central_frameworks_import_emptyscale'] = 'O CSV não traz os valores de escala da estrutura, então nenhuma escala pode ser escolhida.';
 $string['central_frameworks_import_encoding'] = 'Codificação';
 $string['central_frameworks_import_file'] = 'Arquivo CSV';
+$string['central_frameworks_import_idnumbertaken'] = 'O número de identificação "{$a}" já é usado por outra estrutura do site. Altere-o na linha da estrutura do CSV para importar uma cópia.';
+$string['central_frameworks_import_idnumbertakenin'] = 'O número de identificação "{$a->idnumber}" já é usado por uma estrutura em "{$a->place}". Altere-o na linha da estrutura do CSV para importar uma cópia.';
 $string['central_frameworks_import_invalidfile'] = 'Não foi possível ler o arquivo como CSV. Verifique o separador e a codificação e tente novamente.';
 $string['central_frameworks_import_noframeworkrow'] = 'O CSV não tem a linha da estrutura (uma com a coluna isframework preenchida).';
+$string['central_frameworks_import_rows'] = 'Nada foi importado. Corrija primeiro estas linhas do arquivo. {$a}';
+$string['central_frameworks_import_rows_format'] = 'Linhas cujo formato da descrição não é um dos que o Moodle aceita (0, 1, 2 ou 4): {$a}.';
+$string['central_frameworks_import_rows_line'] = 'linha {$a}, contada a partir do cabeçalho';
+$string['central_frameworks_import_rows_noidnumber'] = 'Linhas sem número de identificação, contadas a partir do cabeçalho: {$a}.';
+$string['central_frameworks_import_rows_noname'] = 'Competências sem nome curto: {$a}.';
+$string['central_frameworks_import_rows_orphans'] = 'Competências sem ligação com a estrutura, porque o número de identificação do pai não corresponde a nenhuma outra linha ou as linhas se indicam como pai umas das outras: {$a}.';
+$string['central_frameworks_import_rows_repeated'] = 'Números de identificação usados por mais de uma linha: {$a}.';
 $string['central_frameworks_import_scalename'] = 'Escala de competência: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'Esta importação precisa de uma escala do site que você não pode criar. Peça a quem gerencia as escalas do site que crie antes uma escala com estes itens: {$a}';
 $string['central_frameworks_import_title'] = 'Importar estrutura de CSV';
 $string['central_frameworks_import_updateexisting'] = 'Atualizar a estrutura existente com o mesmo número de identificação';
-$string['central_frameworks_import_updateexisting_help'] = 'Quando já existe uma estrutura com o mesmo número de identificação neste contexto, atualiza-a no lugar em vez de criar uma nova. As competências são casadas pelo número de identificação: as existentes são atualizadas, as novas são adicionadas e nenhuma é removida. Quando desativado, uma nova estrutura é sempre criada.';
+$string['central_frameworks_import_updateexisting_help'] = 'O que acontece quando já existe uma estrutura com o número de identificação do arquivo.
+
+* **Marcada**: a estrutura com esse número de identificação neste contexto é atualizada no lugar. As competências são casadas pelo número de identificação: as existentes recebem os valores do arquivo, inclusive descrições e regras vazias, as novas são adicionadas e nenhuma é removida. Uma estrutura oculta continua oculta.
+* **Desmarcada**: uma nova estrutura é sempre criada, então o número de identificação dela não pode estar em uso em nenhum lugar do site.
+
+**Quando usar cada uma**
+
+* Você exportou esta estrutura, editou o arquivo e quer trazer as mudanças de volta: marque.
+* Você quer uma segunda estrutura baseada na primeira: deixe desmarcada e altere o número de identificação na linha da estrutura do arquivo.
+
+**Exemplo**: com a opção marcada, um arquivo cuja linha da estrutura traz "NURS-2026" atualiza a estrutura "NURS-2026" desta categoria.';
 $string['central_frameworks_importing'] = 'Importando…';
 $string['central_frameworks_items'] = 'Estruturas';
 $string['central_frameworks_listed'] = 'Estruturas listadas';
@@ -177,7 +228,7 @@ $string['central_links_activityremoved'] = 'Atividade removida';
 $string['central_links_addactivity'] = 'Adicionar atividade';
 $string['central_links_addactivity_placeholder'] = 'Adicionar atividade — buscar por nome…';
 $string['central_links_addcourse'] = 'Adicionar curso';
-$string['central_links_addcourse_placeholder'] = 'Vincular curso — busque por nome, nome breve ou número de ID…';
+$string['central_links_addcourse_placeholder'] = 'Busque por nome ou número de ID…';
 $string['central_links_button'] = 'Cursos e atividades';
 $string['central_links_completionrule_missing'] = 'Criar regra de conclusão';
 $string['central_links_completionrule_ok'] = 'Possui regra de conclusão';
@@ -192,7 +243,7 @@ $string['central_links_nocourses'] = 'Nenhum curso vinculado.';
 $string['central_links_nomatches'] = 'Nenhuma atividade encontrada.';
 $string['central_links_opencompetencies'] = 'Abrir atividade › Competências';
 $string['central_links_outcome'] = 'Resultado da regra de conclusão';
-$string['central_links_outcomeprefix'] = 'Outcome:';
+$string['central_links_outcomeprefix'] = 'Resultado:';
 $string['central_links_removeactivity'] = 'Remover atividade';
 $string['central_links_removeactivity_confirm'] = 'Remover a atividade "{$a}" desta competência?';
 $string['central_links_removecourse'] = 'Remover curso';
@@ -233,6 +284,7 @@ $string['central_participants_title'] = 'Gerenciar participantes';
 $string['central_participants_unlink'] = 'Desvincular';
 $string['central_plans'] = 'planos neste contexto';
 $string['central_plans_addfilter'] = 'Adicionar ao filtro';
+$string['central_plans_busy'] = 'Os planos de aprendizagem deste modelo estão sendo criados para um coorte. Tente novamente em instantes.';
 $string['central_plans_cohorts'] = '{$a} coortes';
 $string['central_plans_colstructure'] = 'Estrutura';
 $string['central_plans_competencylist'] = 'Competências do plano';
@@ -256,6 +308,7 @@ $string['central_plans_filterbycompetencies'] = 'Filtrar por competências';
 $string['central_plans_import'] = 'Importar modelos';
 $string['central_plans_import_applied'] = '{$a->written} gravadas, {$a->skipped} não aplicadas, {$a->failed} com falha.';
 $string['central_plans_import_apply'] = 'Aplicar as linhas selecionadas';
+$string['central_plans_import_busy'] = 'Outra importação de modelos está em andamento. Nada foi gravado: aguarde um instante e aplique as linhas de novo.';
 $string['central_plans_import_confidence_competencyshortname'] = 'Correspondência pelo nome da competência';
 $string['central_plans_import_confidence_exact'] = 'Correspondência pelo número de identificação';
 $string['central_plans_import_confidence_frameworkshortname'] = 'Correspondência pelo nome da estrutura';
@@ -264,6 +317,7 @@ $string['central_plans_import_confidence_templateshortname'] = 'Correspondência
 $string['central_plans_import_delimiter'] = 'Separador do CSV';
 $string['central_plans_import_detail_othercontext'] = 'Ele existe em: {$a}';
 $string['central_plans_import_detail_otherframework'] = 'Este número de identificação agora existe em: {$a}';
+$string['central_plans_import_detail_row'] = 'Veja a linha {$a}.';
 $string['central_plans_import_encoding'] = 'Codificação';
 $string['central_plans_import_file'] = 'Arquivo CSV';
 $string['central_plans_import_filegone'] = 'O arquivo enviado não está mais disponível. Envie-o novamente.';
@@ -312,6 +366,7 @@ $string['central_plans_import_reason_cfvaluetoolong'] = 'Um valor de campo perso
 $string['central_plans_import_reason_contextmismatch'] = 'Já existe um modelo com este número de identificação, mas em outro contexto.';
 $string['central_plans_import_reason_duedatepast'] = 'A data de entrega está no passado, o que o Moodle recusa em um modelo novo ou alterado.';
 $string['central_plans_import_reason_duedateunparseable'] = 'Não foi possível ler a data de entrega. Use AAAA-MM-DD, em UTC.';
+$string['central_plans_import_reason_duplicaterow'] = 'Uma linha anterior deste arquivo indica o mesmo modelo, então esta não é aplicada.';
 $string['central_plans_import_reason_fieldnotprovisioned'] = 'Os campos personalizados que este arquivo carrega ainda não existem neste site.';
 $string['central_plans_import_reason_fieldnotwritable'] = 'Você não pode gravar alguns dos campos personalizados que este arquivo carrega.';
 $string['central_plans_import_reason_invalidformat'] = 'O formato da descrição não é aceito pelo Moodle.';
@@ -328,11 +383,11 @@ $string['central_plans_import_remedy_adopt'] = 'Atualizar o modelo que já usa e
 $string['central_plans_import_remedy_clearduedate'] = 'Limpar a data de entrega';
 $string['central_plans_import_remedy_createhere'] = 'Criar um modelo separado neste contexto';
 $string['central_plans_import_remedy_keepduedate'] = 'Manter a data de entrega armazenada';
-$string['central_plans_import_remedy_none'] = 'Aplicar como está';
 $string['central_plans_import_remedy_partial'] = 'Importar somente as competências que existem aqui';
 $string['central_plans_import_remedy_shiftduedate'] = 'Adiar a data de entrega em anos inteiros até que ela seja futura';
 $string['central_plans_import_remedy_truncate'] = 'Encurtar o nome para 100 caracteres';
 $string['central_plans_import_row_blast'] = 'Afeta {$a->openplans} planos abertos e {$a->frozenplans} planos concluídos · {$a->cohorts} coortes · {$a->linksadded} competências adicionadas, {$a->linkskept} mantidas';
+$string['central_plans_import_row_ifupdated'] = 'Se você atualizar o modelo que já existe:';
 $string['central_plans_import_row_links'] = 'Competências';
 $string['central_plans_import_row_number'] = 'Linha {$a}';
 $string['central_plans_import_row_remap'] = '{$a->column}: "{$a->value}" não tem opção correspondente neste site';
@@ -342,8 +397,21 @@ $string['central_plans_import_summary_total'] = 'Linhas';
 $string['central_plans_import_title'] = 'Importar modelos de plano de aprendizagem de CSV';
 $string['central_plans_import_truncated'] = '{$a->shown} de {$a->total} linhas exibidas.';
 $string['central_plans_import_unknownformat'] = 'Este arquivo não é de modelos de plano de aprendizagem. Ele precisa de uma coluna "rowtype" ou das cinco colunas de uma exportação do Learning Plan Template Manager.';
+$string['central_plans_import_unreadable'] = 'Não foi possível ler o arquivo. {$a}';
 $string['central_plans_import_updateexisting'] = 'Atualizar modelos que já existem aqui';
-$string['central_plans_import_updateexisting_help'] = 'Quando um modelo deste site corresponde a uma linha — pelo número de identificação ou, na falta dele, pelo nome neste contexto —, atualize-o no lugar em vez de deixá-lo como está. Com a opção desligada, as linhas correspondentes continuam listadas com suas diferenças e podem ser aplicadas uma a uma. Nada é removido: as competências que já estão em um modelo e não aparecem no arquivo são mantidas.';
+$string['central_plans_import_updateexisting_help'] = 'O que acontece quando um modelo deste contexto corresponde a uma linha do arquivo: pelo número de identificação, ou pelo nome quando a linha não traz esse número.
+
+* **Marcada**: a linha vem selecionada na prévia, e aplicá-la atualiza o modelo no lugar. As competências que o arquivo não menciona continuam no modelo.
+* **Desmarcada**: a linha é listada com suas diferenças e não vem selecionada. Você ainda pode marcá-la na prévia.
+
+**Quando usar cada uma**
+
+* Você exportou os modelos, editou o arquivo e quer trazer as mudanças de volta: marque.
+* Você está trazendo modelos novos e não quer mexer nos que já existem: deixe desmarcada.
+
+**Exemplo**: com a opção marcada, uma linha "TPL-IND" com um novo nome renomeia o modelo "TPL-IND" e os planos abertos dele.
+
+Nada é gravado antes de você aplicar a prévia.';
 $string['central_plans_import_verdict_blocked'] = 'Bloqueado';
 $string['central_plans_import_verdict_conflict'] = 'Conflito';
 $string['central_plans_import_verdict_create'] = 'Criar';
@@ -358,6 +426,7 @@ $string['central_plans_import_verdicthelp_insync'] = 'O modelo existente já cor
 $string['central_plans_import_verdicthelp_orphanlink'] = 'Esta linha de competência aponta para um modelo que nenhuma linha deste arquivo cria ou atualiza.';
 $string['central_plans_import_verdicthelp_skip'] = 'Um modelo existente corresponde a esta linha, mas a opção de atualizar modelos existentes está desligada. Marque a linha para aplicar as alterações mesmo assim.';
 $string['central_plans_import_verdicthelp_update'] = 'Um modelo existente corresponde a esta linha e as diferenças estão listadas abaixo.';
+$string['central_plans_import_writtenbefore'] = 'Modelos gravados a partir deste arquivo até agora: {$a}. As linhas abaixo mostram o que aconteceria ao aplicá-las agora.';
 $string['central_plans_labelchip'] = 'Rótulo das competências: {$a}';
 $string['central_plans_learnerplans'] = '{$a} planos de alunos';
 $string['central_plans_listed'] = 'Modelos listados';
@@ -367,18 +436,18 @@ $string['central_plans_removefilter'] = 'Remover {$a} do filtro';
 $string['central_plans_showdisabled'] = 'Mostrar modelos ocultos';
 $string['central_plans_showduedate'] = 'Mostrar data de entrega';
 $string['central_plans_templatestitle'] = 'Modelos';
-$string['central_related_add'] = 'Adicionar competência referenciada';
-$string['central_related_added'] = 'Competência referenciada adicionada';
-$string['central_related_alreadyrelated'] = 'Já referenciada';
-$string['central_related_button'] = 'Competências referenciadas';
-$string['central_related_empty'] = 'Nenhuma competência referenciada ainda.';
-$string['central_related_referenced'] = 'Competências referenciadas';
-$string['central_related_remove'] = 'Remover competência referenciada';
+$string['central_related_add'] = 'Adicionar competência relacionada';
+$string['central_related_added'] = 'Competência relacionada adicionada';
+$string['central_related_alreadyrelated'] = 'Já relacionada';
+$string['central_related_button'] = 'Competências relacionadas';
+$string['central_related_empty'] = 'Nenhuma competência relacionada ainda.';
+$string['central_related_referenced'] = 'Competências relacionadas';
+$string['central_related_remove'] = 'Remover competência relacionada';
 $string['central_related_remove_confirm'] = 'Remover a referência com "{$a}"?';
-$string['central_related_removed'] = 'Competência referenciada removida';
-$string['central_related_sameframework'] = 'Somente competências da mesma estrutura podem ser referenciadas.';
+$string['central_related_removed'] = 'Competência relacionada removida';
+$string['central_related_sameframework'] = 'Somente competências da mesma estrutura podem ser relacionadas.';
 $string['central_related_self'] = 'Esta competência';
-$string['central_related_title'] = 'Competências referenciadas — {$a}';
+$string['central_related_title'] = 'Competências relacionadas — {$a}';
 $string['central_related_view'] = 'Ver detalhes';
 $string['central_removecompetency'] = 'Remover competência';
 $string['central_removecompetency_confirm'] = 'Remover "{$a}" deste modelo?';
@@ -454,8 +523,12 @@ $string['column_shortname'] = 'Nome curto';
 $string['column_shortnamewithlink'] = 'Nome curto com link';
 $string['column_sortorder'] = 'Ordem';
 $string['column_templatecontext'] = 'Contexto';
+$string['competency_add_parent_gone'] = 'Esta competência não existe mais, então nada pode ser adicionado abaixo dela.';
 $string['competency_id_missing'] = 'Competência não encontrada';
 $string['competency_id_missing_note'] = 'Esta competência não está disponível. Ela pode ter sido removida, ou o link está desatualizado.';
+$string['competency_parent_gone'] = 'O pai que você escolheu não existe mais. Escolha de novo e salve.';
+$string['competency_parent_moved'] = 'Enquanto este formulário estava aberto, a competência foi movida para "{$a}". Confira o pai e salve de novo.';
+$string['competency_parent_ruled'] = 'Enquanto este formulário estava aberto, "{$a}" ganhou uma regra de conclusão, que será removida ao salvar com este pai. Salve de novo para continuar.';
 $string['competency_path'] = 'Caminho';
 $string['competencyviewheading'] = 'Modo visualização por competência';
 $string['competencyviewheading_desc'] = 'Configurações da visualização dos cursos vinculados à competência.';
@@ -479,15 +552,27 @@ $string['contrast_suggest_text'] = 'Trocar cor do texto';
 $string['contrast_wcag_aa'] = 'WCAG AA';
 $string['contrast_wcag_aaa'] = 'WCAG AAA';
 $string['contrast_wcagversion'] = 'WCAG 2.2';
+$string['course_card_progress'] = '{$a}% concluído';
 $string['course_completed'] = 'Concluído';
 $string['course_load_error'] = 'Não foi possível carregar o progresso.';
 $string['course_load_retry'] = 'Tentar novamente';
 $string['course_loading'] = 'Carregando…';
 $string['custombgcolor'] = 'Cor de fundo';
 $string['custombgimage'] = 'Imagem de Fundo';
-$string['custombgimage_help'] = 'Envie uma imagem para ser exibida como fundo do cabeçalho hero. Formatos recomendados: JPG ou PNG. A imagem será redimensionada para caber na área do cabeçalho.';
+$string['custombgimage_help'] = 'A imagem atrás do título no topo da página: o panorama do plano, para um modelo, ou a trilha da competência, para uma competência.
+
+* Uma imagem de até 10 MB: JPG, PNG ou outro formato da web.
+* Ela preenche o cabeçalho, então as bordas são cortadas em algumas telas.
+* Sem imagem, o cabeçalho usa a cor de fundo.
+
+**Exemplo**: uma foto horizontal de 1600 pixels de largura, sem nada importante perto das bordas.';
 $string['customcard'] = 'Imagem do Cartão';
-$string['customcard_help'] = 'Envie uma imagem para ser exibida no cartão. Formatos recomendados: JPG ou PNG.';
+$string['customcard_help'] = 'A imagem do cartão do plano ou da competência, onde os cartões são listados, como no bloco Dimensões.
+
+* Uma imagem de até 10 MB: JPG, PNG ou outro formato da web.
+* Ela preenche a área dela no cartão, então as bordas podem ser cortadas.
+
+**Exemplo**: uma foto horizontal de 800 pixels de largura, com o assunto no meio.';
 $string['customfields'] = 'Campos personalizados de competência';
 $string['customscss'] = 'SCSS Personalizado';
 $string['customscss_invalid'] = 'Sintaxe SCSS inválida: {$a}';
@@ -544,7 +629,8 @@ $string['entityname_user_evidence'] = 'Evidência de aprendizagem prévia';
 $string['entityname_usercohort'] = 'Coorte do dono do plano';
 $string['entityname_usercohort_rated'] = 'Coorte do usuário avaliado';
 $string['entityname_usercompetency_course'] = 'Avaliação da competência no curso';
-$string['error_loading_summary'] = 'Erro ao carregar sumário da competência.';
+$string['error_loading_rules'] = 'Não foi possível carregar a regra.';
+$string['error_loading_summary'] = 'Não foi possível carregar a competência.';
 $string['errornetwork'] = 'Conexão perdida. Verifique sua internet e tente novamente.';
 $string['eventcohortroleadded'] = 'Regra de papel por coorte adicionada';
 $string['eventcohortroleremoved'] = 'Regra de papel por coorte removida';
@@ -593,23 +679,51 @@ $string['evidenceaction_complete'] = 'Concluir a competência';
 $string['evidenceaction_log'] = 'Registro';
 $string['evidenceaction_override'] = 'Substituir a avaliação';
 $string['fav_ghost'] = 'Mais {$a} para explorar';
-$string['fav_ghost_note'] = 'Ainda não favoritadas - ative para ver o resto do plano';
-$string['fav_star'] = 'Favoritar';
-$string['fieldcategory_feel'] = 'Aparência';
-$string['fieldcategory_look'] = 'Visual';
+$string['fav_ghost_note'] = 'Ainda não favoritadas - ative para mostrá-las';
+$string['fav_star'] = 'Favorito: {$a}';
+$string['fieldcategory_feel'] = 'Comportamento';
+$string['fieldcategory_look'] = 'Aparência';
 $string['filter_all'] = 'Todas';
 $string['filter_chip_clear'] = 'Limpar filtros';
 $string['filter_competencies'] = 'Filtrar competências';
 $string['filter_courses'] = 'Filtrar cursos';
 $string['filter_noresults'] = 'Nenhuma competência corresponde aos seus filtros';
 $string['filter_noresults_note'] = 'Tente outro termo de busca, ou limpe os filtros para ver o plano inteiro.';
-$string['filter_not_completed'] = 'Não concluídas';
 $string['filter_ratingvalue'] = 'Avaliação (posição na escala)';
 $string['generalsettingsheading'] = 'Configurações gerais';
 $string['generalsettingsheading_desc'] = 'Configurações gerais de exibição e navegação.';
 $string['go_to_activity'] = 'Ir para a atividade';
 $string['hero_collapse'] = 'Recolher';
 $string['hero_expand'] = 'Expandir';
+$string['hubv2_delete_blocked_badges'] = 'É critério de uma insígnia.';
+$string['hubv2_delete_blocked_closing_links'] = 'Remova antes a competência desses modelos de plano de aprendizagem, planos de aprendizagem, cursos e insígnias.';
+$string['hubv2_delete_blocked_closing_users'] = 'Uma competência para a qual usuários já têm registro ou avaliação não pode ser excluída. Em vez disso, oculte a estrutura.';
+$string['hubv2_delete_blocked_courses'] = 'Vinculada a {$a} cursos.';
+$string['hubv2_delete_blocked_courses_one'] = 'Vinculada a 1 curso.';
+$string['hubv2_delete_blocked_courses_some'] = 'Vinculada a cursos.';
+$string['hubv2_delete_blocked_intro'] = 'Não é possível excluir \'{$a}\'.';
+$string['hubv2_delete_blocked_intro_tree'] = 'Não é possível excluir \'{$a->name}\'. Os motivos abaixo consideram a competência e suas {$a->count} competências filhas.';
+$string['hubv2_delete_blocked_intro_tree_one'] = 'Não é possível excluir \'{$a->name}\'. Os motivos abaixo consideram a competência e sua competência filha.';
+$string['hubv2_delete_blocked_plans'] = 'Em uso em {$a} planos de aprendizagem.';
+$string['hubv2_delete_blocked_plans_one'] = 'Em uso em 1 plano de aprendizagem.';
+$string['hubv2_delete_blocked_plans_some'] = 'Em uso em planos de aprendizagem.';
+$string['hubv2_delete_blocked_templates'] = 'Em uso em {$a} modelos de plano de aprendizagem.';
+$string['hubv2_delete_blocked_templates_one'] = 'Em uso em 1 modelo de plano de aprendizagem.';
+$string['hubv2_delete_blocked_templates_some'] = 'Em uso em modelos de plano de aprendizagem.';
+$string['hubv2_delete_blocked_title'] = 'Esta competência não pode ser excluída';
+$string['hubv2_delete_blocked_users'] = '{$a} usuários têm registro ou avaliação, inclusive em planos de aprendizagem concluídos.';
+$string['hubv2_delete_blocked_users_one'] = '1 usuário tem registro ou avaliação, inclusive em planos de aprendizagem concluídos.';
+$string['hubv2_delete_blocked_users_some'] = 'Há usuários com registro ou avaliação, inclusive em planos de aprendizagem concluídos.';
+$string['hubv2_delete_confirm_leaf'] = 'Excluir permanentemente a competência \'{$a}\'? As relações dela com outras competências e os vínculos com evidências de aprendizagem prévia também serão removidos. Esta ação não pode ser desfeita.';
+$string['hubv2_delete_confirm_tree'] = '\'{$a->name}\' tem <strong>{$a->count}</strong> competências filhas. Excluí-la remove permanentemente todas as <strong>{$a->total}</strong> competências, as relações delas com outras competências e os vínculos com evidências de aprendizagem prévia. Esta ação não pode ser desfeita.';
+$string['hubv2_delete_confirm_tree_one'] = '\'{$a->name}\' tem <strong>1</strong> competência filha. Excluí-la remove permanentemente as duas competências, as relações delas com outras competências e os vínculos com evidências de aprendizagem prévia. Esta ação não pode ser desfeita.';
+$string['hubv2_delete_parentrule'] = 'A regra da competência pai será redefinida.';
+$string['hubv2_move'] = 'Mover';
+$string['hubv2_moveconfirm'] = 'Mover "{$a->name}" para dentro de "{$a->parent}"?';
+$string['hubv2_moveconfirmroot'] = 'Mover "{$a}" para o nível superior?';
+$string['hubv2_moverule_newparent'] = 'A regra de "{$a}", a nova competência pai, será redefinida.';
+$string['hubv2_moverule_oldparent'] = 'A regra de "{$a}", a competência pai atual, será redefinida.';
+$string['hubv2_movetitle'] = 'Mover competência';
 $string['iconpicker_clear'] = 'Limpar';
 $string['iconpicker_error_loading'] = 'Erro ao carregar ícones.';
 $string['iconpicker_no_results'] = 'Nenhum ícone encontrado.';
@@ -620,6 +734,19 @@ $string['imagehandler_desc'] = 'Escolha como as imagens de fundo são gerenciada
 $string['imagehandler_external'] = 'Plugin externo (customfield_picture)';
 $string['invalidplan'] = 'Plano de aprendizagem inválido.';
 $string['invalidtemplate'] = 'Modelo de plano de aprendizagem inválido.';
+$string['item_not_completed'] = 'Não concluído';
+$string['journey_by'] = 'Por {$a}';
+$string['journey_empty'] = 'Nada aconteceu neste plano ainda';
+$string['journey_empty_note'] = 'Avaliações, atividades concluídas e evidências aparecerão aqui por data.';
+$string['journey_error'] = 'Não foi possível carregar a jornada.';
+$string['journey_filtered'] = 'Nenhum registro carregado até agora pertence às competências que os filtros mostram.';
+$string['journey_fold'] = 'Registros de outros plugins: {$a}';
+$string['journey_link'] = 'Abrir a evidência';
+$string['journey_loading'] = 'Carregando a jornada';
+$string['journey_more'] = 'Carregar mais';
+$string['journey_older'] = 'Meses anteriores';
+$string['journey_planstarted'] = 'O plano começou.';
+$string['journey_retry'] = 'Tentar de novo';
 $string['learn_more'] = 'Saiba mais';
 $string['learningplans'] = 'Planos de aprendizagem';
 $string['learnmorebuttoncolor'] = 'Cor do botão "Saiba mais"';
@@ -627,6 +754,10 @@ $string['learnmorebuttoncolor_desc'] = 'Escolha a cor do botão "Saiba mais" nos
 $string['line_clear_all'] = 'Limpar tudo';
 $string['line_clear_text'] = 'Limpar texto';
 $string['line_close_search'] = 'Fechar busca';
+$string['line_count_competencies'] = '{$a} competências exibidas';
+$string['line_count_competencies_one'] = '1 competência exibida';
+$string['line_count_courses'] = '{$a} cursos exibidos';
+$string['line_count_courses_one'] = '1 curso exibido';
 $string['line_favourites'] = 'Favoritos';
 $string['line_filters'] = 'Filtros';
 $string['line_noresults_courses'] = 'Nenhum curso corresponde aos seus filtros';
@@ -637,6 +768,7 @@ $string['line_search_competencies'] = 'Buscar competências…';
 $string['line_search_competencies_label'] = 'Buscar competências';
 $string['line_search_courses'] = 'Buscar cursos…';
 $string['line_search_courses_label'] = 'Buscar cursos';
+$string['line_search_short'] = 'Buscar…';
 $string['line_show'] = 'Mostrar';
 $string['line_show_as'] = 'Exibir como';
 $string['line_suggest_competencies'] = 'Competências';
@@ -645,6 +777,7 @@ $string['line_suggest_filters'] = 'Filtros';
 $string['line_suggest_start'] = 'Comece por um filtro';
 $string['line_view'] = 'Exibição';
 $string['line_view_cards'] = 'Cartões';
+$string['line_view_journey'] = 'Jornada';
 $string['line_view_list'] = 'Lista';
 $string['loading_competency_summary'] = 'Carregando...';
 $string['loading_progress'] = 'Carregando progresso...';
@@ -659,7 +792,7 @@ $string['managecompetencies_addcompetency'] = 'Adicionar competência';
 $string['managecompetencies_addhint_child'] = 'Nova filha de "{$a}"';
 $string['managecompetencies_addhint_root'] = 'Nova competência raiz';
 $string['managecompetencies_category'] = 'Categoria de curso';
-$string['managecompetencies_category_placeholder'] = 'Selecione uma categoria de curso';
+$string['managecompetencies_category_placeholder'] = 'Selecione uma categoria';
 $string['managecompetencies_collapseall'] = 'Recolher tudo';
 $string['managecompetencies_context'] = 'Contexto';
 $string['managecompetencies_context_coursecat'] = 'Categoria de curso';
@@ -686,13 +819,19 @@ $string['managecompetencies_structure'] = 'Competências';
 $string['managecompetencies_taxonomy'] = 'Taxonomia';
 $string['managetemplates_addtemplate'] = 'Novo modelo';
 $string['managetemplates_delete'] = 'Excluir modelo';
+$string['managetemplates_delete_choose'] = 'Nada foi excluído. Escolha "Excluir os planos" para continuar, ou cancele.';
+$string['managetemplates_delete_completed'] = 'Indisponível: {$a} planos estão concluídos, e o Moodle não desvincula um plano concluído.';
+$string['managetemplates_delete_completed_one'] = 'Indisponível: 1 plano está concluído, e o Moodle não desvincula um plano concluído.';
 $string['managetemplates_delete_deleteplans'] = 'Excluir os planos';
 $string['managetemplates_delete_deleteplans_note'] = 'Remove os {$a} planos dos alunos — irreversível.';
+$string['managetemplates_delete_deleteplans_note_one'] = 'Remove o plano do aluno — irreversível.';
 $string['managetemplates_delete_inplans'] = 'Este modelo está em <strong>{$a} planos</strong> de alunos.';
+$string['managetemplates_delete_inplans_one'] = 'Este modelo está em <strong>1 plano</strong> de aluno.';
 $string['managetemplates_delete_options'] = 'O que fazer com os planos de aprendizagem?';
 $string['managetemplates_delete_template'] = 'Modelo:';
 $string['managetemplates_delete_unlink'] = 'Desvincular';
 $string['managetemplates_delete_unlink_note'] = 'Os {$a} planos continuam existindo, sem modelo.';
+$string['managetemplates_delete_unlink_note_one'] = 'O plano continua existindo, sem modelo.';
 $string['managetemplates_duedate'] = 'Prazo';
 $string['managetemplates_duedate_none'] = 'Sem prazo definido';
 $string['managetemplates_duplicate'] = 'Duplicar modelo';
@@ -718,12 +857,14 @@ $string['percentagemode_fixed'] = 'Exibir a porcentagem numérica fixa';
 $string['percentagemode_hidden'] = 'Não exibir a porcentagem numérica';
 $string['percentagemode_hover'] = 'Exibir a porcentagem numérica com hover';
 $string['plan_competencies'] = 'Trilha da Competência';
+$string['plan_link_core'] = 'Página do plano no Moodle';
+$string['plan_link_manage'] = 'Gerenciar plano';
 $string['plansummaryheading'] = 'Modo Panorama do Plano';
 $string['plansummaryheading_desc'] = 'Configurações da exibição do Panorama do Plano. Cada competência é apresentada como um acordeão que, ao ser expandido, exibe as informações habilitadas abaixo.';
 $string['pluginname'] = 'Dimensões de Competência';
 $string['pluginsettings'] = 'Configurações das Dimensões de Competência';
-$string['privacy:metadata:preference:central_display'] = 'Suas escolhas de exibição na Central de Competências (se taxonomia, identificadores, regra de competência, prazos e itens ocultos são mostrados), guardadas para que a Central fique igual quando você voltar.';
-$string['privacy:metadata:preference:central_nav'] = 'A tela da Central de Competências que você visitou por último (aba ativa, contexto Sistema ou Categoria de curso e o framework ou modelo de plano selecionado), guardada para você voltar de onde parou.';
+$string['privacy:metadata:preference:central_display'] = 'Suas escolhas de exibição na Central de competências (se taxonomia, identificadores, regra de competência, prazos e itens ocultos são mostrados), guardadas para que a Central fique igual quando você voltar.';
+$string['privacy:metadata:preference:central_nav'] = 'A tela da Central de competências que você visitou por último (aba ativa, contexto Sistema ou Categoria de curso e a estrutura ou o modelo de plano selecionado), guardada para você voltar de onde parou.';
 $string['privacy:metadata:preference:learner_fav'] = 'As competências que você marcou com estrela como favoritas nos seus planos de aprendizagem, guardadas para que sua lista continue lá quando você voltar. O valor contém os ids das competências marcadas, agrupados sob o id do plano ao qual cada uma pertence.';
 $string['privacy:metadata:preference:learner_hero'] = 'Em quais páginas de plano de aprendizagem e de competência você recolheu o cabeçalho, guardado para que cada página fique com o cabeçalho que você deixou. O valor contém uma lista de chaves: um "p" seguido do id de um plano, ou um "c" seguido do id de uma competência.';
 $string['privacy:metadata:preference:learner_view'] = 'Como você escolheu visualizar seu plano de aprendizagem e o acompanhamento de suas competências: a ordenação, o filtro de conclusão de cada um, se você restringiu a lista aos seus favoritos, o layout em lista ou grade e se você ampliou a janela de detalhe da competência. Guardado para que a tela fique igual quando você voltar.';

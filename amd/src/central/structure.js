@@ -37,7 +37,9 @@ import Templates from 'core/templates';
 import {show as showRuleConfigModal} from 'local_dimensions/central/rule_config';
 import {open as openLinksModal} from 'local_dimensions/central/competency_links';
 import {open as openRelatedModal} from 'local_dimensions/central/related_competencies';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
+import * as DeleteCheck from 'local_dimensions/central/delete_check';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
 import {renderDetailInto, openCompetencyDetailModal} from 'local_dimensions/central/competency_detail';
@@ -45,6 +47,7 @@ import {initMasterResizer} from 'local_dimensions/central/pane_resizer';
 import {reloadPane} from 'local_dimensions/central/tabs';
 import * as ActionFooter from 'local_dimensions/central/action_footer';
 import * as Preferences from 'local_dimensions/central/preferences';
+import * as RuleReset from 'local_dimensions/central/rule_reset';
 
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 const PAGE_SIZE = 25;
@@ -565,7 +568,7 @@ const selectRow = (region, row) => {
                 ActionFooter.show(html, dispatchStructureAction);
             }
             return null;
-        }).catch(Notification.exception);
+        }).catch(notifyError);
     }
 };
 
@@ -796,19 +799,24 @@ const refreshNode = async(pane, id) => {
 /**
  * Open the competency modal form. On success, editing an existing competency refreshes just
  * that node in place (keeping the tree expansion + selection); creating one reloads the tab so
- * the new node appears.
+ * the new node appears. Adding under a parent with a completion rule asks first: core resets it; under one that is gone
+ * nothing opens, and the tab is reloaded without it.
+ * One press at a time, until the form is on the page.
  *
  * @param {HTMLElement} pane
  * @param {Object} args
  * @param {String} titlekey
  */
-const openForm = async(pane, args, titlekey) => {
+const openForm = oneAtATime(async(pane, args, titlekey) => {
+    const editingid = Number(args.id) || 0;
+    if (editingid === 0 && !await RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))) {
+        return;
+    }
     const form = new ModalForm({
         formClass: FORM_CLASS,
         args,
         modalConfig: {title: await getString(titlekey, 'tool_lp')},
     });
-    const editingid = Number(args.id) || 0;
     form.addEventListener(form.events.FORM_SUBMITTED, () => {
         if (editingid > 0) {
             refreshNode(pane, editingid).catch(notifyError);
@@ -816,37 +824,63 @@ const openForm = async(pane, args, titlekey) => {
             reloadPane(pane).catch(notifyError);
         }
     });
-    form.show();
+    await form.show();
+});
+
+/**
+ * Tell why a competency cannot be deleted.
+ *
+ * @param {string} name The competency's name, already escaped for HTML.
+ * @param {Object} answer The delete check's answer.
+ * @return {Promise<void>}
+ */
+const showDeleteBlocked = async(name, answer) => {
+    const [title, body] = await Promise.all([
+        getString('hubv2_delete_blocked_title', 'local_dimensions'),
+        DeleteCheck.blockedBody(name, answer),
+    ]);
+    await Notification.alert(title, body);
 };
 
 /**
- * Confirm and delete the active competency.
+ * Confirm and delete the active competency, one press at a time.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} row
  */
-const confirmDelete = async(pane, row) => {
-    // The row carries the plain name, and both dialogue bodies below are HTML.
+const confirmDelete = oneAtATime(async(pane, row) => {
+    // The row carries the plain name, and every dialogue body below is HTML.
     const name = escapeHtml(row.dataset.name || '');
-    const [title, question] = await Promise.all([
-        getString('delete'),
-        getString('deletecompetency', 'tool_lp', name),
-    ]);
+    const id = Number(row.dataset.id);
     try {
-        await Notification.deleteCancelPromise(title, question);
-    } catch (e) {
-        return;
-    }
-    Ajax.call([{methodname: 'core_competency_delete_competency', args: {id: Number(row.dataset.id)}}])[0]
-        .then(async(success) => {
-            if (success === false) {
-                Notification.alert(null, await getString('competencycannotbedeleted', 'tool_lp', name));
-                return null;
+        // Asked first, so a competency core will refuse gets its reasons and no delete is attempted.
+        const answer = await DeleteCheck.check(id);
+        if (!answer.candelete) {
+            await showDeleteBlocked(name, answer);
+            return;
+        }
+        const [title, question] = await Promise.all([getString('delete'), DeleteCheck.confirmBody(name, answer)]);
+        if (!await askDelete(title, question)) {
+            return;
+        }
+        const [success] = await Promise.all(
+            Ajax.call([{methodname: 'core_competency_delete_competency', args: {id}}])
+        );
+        if (success === false) {
+            // Something started using it between the check and the delete: say what.
+            const again = await DeleteCheck.check(id);
+            if (again.candelete) {
+                await Notification.alert('', await getString('competencycannotbedeleted', 'tool_lp', name));
+            } else {
+                await showDeleteBlocked(name, again);
             }
-            return reloadPane(pane);
-        })
-        .catch(notifyError);
-};
+            return;
+        }
+        await reloadPane(pane);
+    } catch (error) {
+        notifyError(error);
+    }
+});
 
 /**
  * Persist a rule config via core_competency_update_competency, then update the node in place.
@@ -1018,12 +1052,13 @@ const openNodeMoveModal = async(pane, node) => {
  * The level change cascades indentation and taxonomy through the whole subtree, so
  * a server re-render is the only honest refresh: the pane reloads and the moved
  * node is revealed (branch expanded, selected, flashed) at its new location.
- * Core appends the node at the end of the new parent's children.
+ * Core appends the node at the end of the new parent's children, and resets the rule of the parent it leaves
+ * and of the one it joins: when either has one, the move asks first.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} node The dragged [data-node] wrapper.
  * @param {HTMLElement|null} parentnode The new parent node, or null for the root level.
- * @return {Promise<void>}
+ * @return {Promise<Boolean>} Whether it moved: false when the reader kept the rules. Rejects only when it did not move.
  */
 const reparentNode = async(pane, node, parentnode) => {
     const row = node.querySelector(SELECTORS.row);
@@ -1035,14 +1070,51 @@ const reparentNode = async(pane, node, parentnode) => {
         pathids.unshift(Number(ancestor.dataset.node));
         ancestor = ancestor.parentElement.closest(SELECTORS.node);
     }
+    const parentid = parentnode ? Number(parentnode.dataset.node) : 0;
+    const parentrow = parentnode ? parentnode.querySelector(SELECTORS.row) : null;
+    const goon = await RuleReset.confirmMove(
+        row.dataset.name || '',
+        Number(row.dataset.parentid),
+        parentid,
+        (parentrow && parentrow.dataset.name) || ''
+    );
+    if (!goon) {
+        return false;
+    }
     await Ajax.call([{
         methodname: 'core_competency_set_parent_competency',
-        args: {competencyid: id, parentid: parentnode ? Number(parentnode.dataset.node) : 0},
+        args: {competencyid: id, parentid: parentid},
     }])[0];
-    await reloadPane(pane);
-    const fresh = document.querySelector(SELECTORS.region);
-    if (fresh) {
-        await revealNode(fresh, id, pathids);
+    try {
+        await reloadPane(pane);
+        const fresh = document.querySelector(SELECTORS.region);
+        if (fresh) {
+            await revealNode(fresh, id, pathids);
+        }
+    } catch (error) {
+        // The move is saved and only its drawing failed: ask for the tree again, never for the old place.
+        notifyError(error);
+        await reloadPane(pane).catch(() => null);
+    }
+    return true;
+};
+
+/**
+ * Put a dragged node back where its drag started: the drag's preview may have moved it among its siblings.
+ *
+ * @param {HTMLElement} node The node.
+ * @param {Number} index Its index among its siblings when the drag started.
+ * @return {void}
+ */
+const putNodeBack = (node, index) => {
+    const others = nodeSiblings(node).filter((sibling) => sibling !== node);
+    if (index < 0 || others.length === 0) {
+        return;
+    }
+    if (others[index]) {
+        others[index].before(node);
+    } else {
+        others[others.length - 1].after(node);
     }
 };
 
@@ -1184,7 +1256,17 @@ const initTreeDrag = (region, pane) => {
         const target = dropinto;
         clearDropHints();
         if (target) {
-            reparentNode(pane, node, target === 'root' ? null : target).catch(notifyError);
+            const home = startindex;
+            reparentNode(pane, node, target === 'root' ? null : target).then((moved) => {
+                if (!moved) {
+                    putNodeBack(node, home);
+                }
+                return null;
+            }).catch((error) => {
+                // Refused or never answered: the row must not stay where nothing saved it.
+                putNodeBack(node, home);
+                notifyError(error);
+            });
             return;
         }
         const endindex = nodeSiblings(node).indexOf(node);
@@ -1263,9 +1345,10 @@ const handleDetailAction = (region, pane, event, frameworkid) => {
             competencyframeworkid: frameworkid,
             id: activeRow.dataset.id,
             parentid: activeRow.dataset.parentid,
-        }, 'editcompetency');
+        }, 'editcompetency').catch(notifyError);
     } else if (event.target.closest(SELECTORS.addChild)) {
-        openForm(pane, {competencyframeworkid: frameworkid, parentid: activeRow.dataset.id, id: 0}, 'addcompetency');
+        openForm(pane, {competencyframeworkid: frameworkid, parentid: activeRow.dataset.id, id: 0}, 'addcompetency')
+            .catch(notifyError);
     } else if (event.target.closest(SELECTORS.rules)) {
         // The footer disables the button for a competency without children; the guard keeps that true here.
         if (activeRow.dataset.haschildren === '1') {
@@ -1349,10 +1432,15 @@ export const init = () => {
     activeFrameworkid = Number(frameworkid || 0);
     activeRegion = region;
     activePane = pane;
+    // The row selected before is off the page: deleted, or of another structure. One that is on it was selected since, by
+    // what drew the tab again: this runs a moment after the tree is there.
+    if (activeRow && !region.contains(activeRow)) {
+        activeRow = null;
+    }
     // Reset the shared sticky footer on entry, but only when this tab is the active one:
     // dynamic tabs re-run init from an async load, so a late/out-of-order load for a tab
     // the user already left must not wipe the current tab's footer. selectRow re-shows it.
-    if (region.closest('.tab-pane.active')) {
+    if (!activeRow && region.closest('.tab-pane.active')) {
         ActionFooter.hide();
     }
 
@@ -1435,7 +1523,7 @@ export const init = () => {
         }
         if (event.target.closest(SELECTORS.addBtn)) {
             const parentid = activeRow ? activeRow.dataset.id : 0;
-            openForm(pane, {competencyframeworkid: frameworkid, parentid, id: 0}, 'addcompetency');
+            openForm(pane, {competencyframeworkid: frameworkid, parentid, id: 0}, 'addcompetency').catch(notifyError);
             return;
         }
         if (!activeRow) {

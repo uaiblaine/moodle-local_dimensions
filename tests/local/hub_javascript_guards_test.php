@@ -176,17 +176,43 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * Only a transport failure is routed to the connection-lost toast.
      *
-     * core/ajax rejects a dropped connection with jQuery's bare errorThrown, a string. Everything
-     * else is an object that must reach the exception dialogue, including a script's own TypeError
-     * and core/ajax's Error('missing response'), neither of which carries an errorcode.
+     * core/ajax rejects a dropped connection with jQuery's bare errorThrown, an empty string, and an HTTP
+     * error with its status text; core's REST helper rejects with fetch's TypeError or a status text. A
+     * status text that is a refusal, and every other object, must reach the exception dialogue, a script's
+     * own TypeError and core/ajax's Error('missing response') included.
      *
      * @return void
      */
     public function test_only_a_transport_failure_counts_as_a_network_error(): void {
-        $check = $this->body($this->source('errors'), 'isNetworkError');
-        $this->assertMatchesRegularExpression('/return typeof error === \'string\' \|\| !error;\s*$/', $check);
-        $this->assertStringNotContainsString('errorcode', $check);
-        $this->assertStringNotContainsString("typeof error === 'object'", $check);
+        $source = $this->source('errors');
+        $check = $this->body($source, 'isNetworkError');
+        // A refusal's status text reaches the dialogue. A timeout, an aborted request and a 5xx stay connectivity failures.
+        $this->assertStringContainsString(
+            'return TRANSPORT_STATUS_TEXTS.includes(error);',
+            $check,
+            'A bare string that is no timeout or 5xx status text is counted as a lost connection.'
+        );
+        $texts = $this->between($source, 'const TRANSPORT_STATUS_TEXTS = [', '];');
+        $lost = ['timeout', 'Request Timeout', 'Bad Gateway', 'Service Unavailable', 'Gateway Timeout', 'Gateway Time-out'];
+        foreach ($lost as $text) {
+            $this->assertStringContainsString("'{$text}'", $texts, "The status text '{$text}' is not a connectivity failure.");
+        }
+        foreach (['Bad Request', 'Forbidden', 'Not Found'] as $text) {
+            $this->assertStringNotContainsString("'{$text}'", $texts, "The refusal '{$text}' is a connectivity failure.");
+        }
+        $this->assertStringContainsString(
+            "Notification.exception(typeof error === 'string' ? new Error(error) : error);",
+            $this->body($source, 'notifyError'),
+            'A refusal that arrives as a bare string is not shown.'
+        );
+        $this->assertStringContainsString('isFetchFailure(error)', $check, 'The dropped-connection shape is not checked.');
+        $this->assertStringContainsString("typeof error === 'string'", $check, 'A string rejection is not classified.');
+
+        $fetch = $this->body($source, 'isFetchFailure');
+        $this->assertStringContainsString('instanceof TypeError', $fetch, 'A fetch failure is not required to be a TypeError.');
+        foreach (['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed'] as $message) {
+            $this->assertStringContainsString("'{$message}'", $fetch, "The engine message '{$message}' is not matched.");
+        }
     }
 
     /**
@@ -290,6 +316,688 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The import sends the choice made for every decision of a row, not the first one alone.
+     *
+     * Change that must make it fail: read one checked radio of the row.
+     *
+     * @return void
+     */
+    public function test_the_import_sends_every_choice_of_a_row(): void {
+        $collect = $this->body($this->source('plans_transfer'), 'collectSelections');
+
+        $this->assertMatchesRegularExpression(
+            '/const remedies = \[\.\.\.row\.querySelectorAll\(.\$\{SELECTORS\.remedy\}:checked.\)\]'
+                . '\.map\(\(radio\) => radio\.value\);/',
+            $collect
+        );
+        $this->assertStringContainsString('remedies: remedies,', $collect);
+    }
+
+    /**
+     * After an import is applied, the dialogue itself says what was written, where the reader looks.
+     *
+     * Changes that must make it fail: the line above the rows left as it was drawn; a written row's group left closed;
+     * the preview read again saying that nothing was written.
+     *
+     * @return void
+     */
+    public function test_the_import_says_what_it_wrote(): void {
+        $source = $this->source('plans_transfer');
+
+        $paint = $this->body($source, 'paintResults');
+        $this->assert_in_order($paint, [
+            'await Templates.replaceNode(row, result.html, \'\');',
+            'openGroupOf(painted);',
+            'flashRow(painted);',
+            "getString('central_plans_import_applied', 'local_dimensions', {",
+            'await sayStatus(body, message, tone)',
+        ]);
+        $this->assertStringContainsString('setGroupOpen(', $this->body($source, 'openGroupOf'));
+
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            'state.written.add(result.itemkey)',
+            'await paintResults(',
+        ]);
+        $this->assert_in_order($this->body($source, 'refreshPreview'), [
+            'modal.setBody(result.html);',
+            'if (state.written.size > 0) {',
+            "getString('central_plans_import_writtenbefore', 'local_dimensions', state.written.size)",
+        ]);
+
+        $preview = (string) file_get_contents(__DIR__ . '/../../templates/central/plans_import_preview.mustache');
+        $this->assertMatchesRegularExpression(
+            '/data-region="import-status" role="status">.*?data-region="import-statustext">'
+                . '\{\{#str\}\}central_plans_import_nothingwritten,/s',
+            $preview
+        );
+    }
+
+    /**
+     * What a run did is told even when the dialogue was closed, or read the file again, before the answer.
+     *
+     * Changes that must make it fail: no word when the line above the rows has gone; a line of a closed dialogue taken
+     * for one the reader sees; the results painted under a preview still on its way.
+     *
+     * @return void
+     */
+    public function test_a_late_answer_of_the_import_is_told(): void {
+        $source = $this->source('plans_transfer');
+
+        $this->assert_in_order($this->body($source, 'sayStatus'), [
+            'const text = await message;',
+            'if (!line || !line.isConnected) {',
+            'return false;',
+            '.textContent = text;',
+            'return true;',
+        ]);
+        $this->assert_in_order($this->body($source, 'paintResults'), [
+            'if (!await sayStatus(body, message, tone)) {',
+            'await addToast(message, {type: tone});',
+        ]);
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            "methodname: 'local_dimensions_apply_import_templates',",
+            'await Promise.allSettled([state.reading]);',
+            'await paintResults(body, response);',
+        ]);
+        $open = $this->body($source, 'openPreviewModal');
+        $this->assertStringContainsString('state.reading = refreshPreview(modal, state);', $open);
+        $this->assertSame(1, substr_count($open, 'refreshPreview('), 'Every read of the file is one a run can wait for.');
+    }
+
+    /**
+     * The import's Apply button is offered only while a row can still be ticked and no run is on its way.
+     *
+     * Changes that must make it fail: the button enabled again after every run; a run that does not hold it.
+     *
+     * @return void
+     */
+    public function test_the_import_offers_apply_only_while_a_row_waits(): void {
+        $source = $this->source('plans_transfer');
+
+        $sync = $this->body($source, 'syncApply');
+        $this->assertStringContainsString('modal.getBody()[0].querySelector(SELECTORS.itemCheck) !== null', $sync);
+        $this->assertStringContainsString("modal.setButtonDisabled('save', state.applying || !waiting);", $sync);
+        $this->assertSame(1, substr_count($source, "setButtonDisabled('save'"), 'One place decides about the button.');
+
+        $this->assert_in_order($this->body($source, 'applySelections'), [
+            'state.applying = true;',
+            'syncApply(modal, state);',
+            "methodname: 'local_dimensions_apply_import_templates',",
+            '} finally {',
+            'state.applying = false;',
+            'syncApply(modal, state);',
+        ]);
+        $this->assert_in_order($this->body($source, 'refreshPreview'), [
+            'modal.setBody(loading.outerHTML);',
+            'syncApply(modal, state);',
+            'modal.setBody(result.html);',
+            'syncApply(modal, state);',
+        ]);
+    }
+
+    /**
+     * Whether a structure may be deleted is asked on the press, before the confirmation, and never read from the page.
+     *
+     * @return void
+     */
+    public function test_a_structures_deletion_is_asked_on_the_press(): void {
+        $source = $this->source('frameworks');
+        $confirm = $this->between($source, 'const confirmDelete = oneAtATime(async(', "\n});");
+
+        $this->assert_in_order($confirm, [
+            "methodname: 'local_dimensions_framework_delete_check'",
+            'if (!answer.candelete) {',
+            "getString('central_frameworks_delete_blocked', 'local_dimensions')",
+            'return false;',
+            'deleteQuestion(escapeHtml(name), answer.competencycount)',
+            'if (!await askDelete(title, body)) {',
+            'return false;',
+            "methodname: 'core_competency_delete_competency_framework'",
+        ]);
+        $this->assertStringNotContainsString('deletable', $source);
+        // A sentence of its own for a structure with none and with one.
+        $this->assert_in_order($this->body($source, 'deleteQuestion'), [
+            'if (count === 0) {',
+            "getString('central_frameworks_delete_confirm_none', 'local_dimensions', name)",
+            'if (count === 1) {',
+            "getString('central_frameworks_delete_confirm_one', 'local_dimensions', name)",
+            "getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count})",
+        ]);
+        // The page that lists the structure does not hand over the number it was drawn with.
+        $root = dirname(__DIR__, 2);
+        $this->assertStringNotContainsString('dataset.count', $source);
+        $this->assertStringNotContainsString(
+            'data-count',
+            (string) file_get_contents($root . '/templates/central/frameworks_row.mustache')
+        );
+    }
+
+    /**
+     * A second press on Delete while the first is asked or carried out opens no second question, and the next one does.
+     *
+     * Each deletion here asks the server before its dialogue, so the button is still within reach when the call is out.
+     *
+     * Changes that must make it fail: a deletion that does not go through the wrapper; the flag not tested, or kept
+     * after a failure or on a page the browser brings back from memory, whose requests core never settles; a dialogue
+     * closed with Escape, its cross or a click outside, or one that failed to load, that settles nothing.
+     *
+     * @return void
+     */
+    public function test_a_second_press_opens_no_second_question(): void {
+        $source = $this->source('question');
+        $this->assertMatchesRegularExpression(
+            '/if \(running\) \{\s*return false;\s*\}\s*const run = \{\};\s*running = run;\s*'
+                . 'try \{\s*return await task\(\.\.\.args\);\s*\} finally \{\s*if \(running === run\) \{\s*running = null;/',
+            $this->body($source, 'oneAtATime')
+        );
+        $this->assertMatchesRegularExpression(
+            "/addEventListener\('pageshow', \(event\) => \{\s*if \(event\.persisted\) \{\s*running = null;/",
+            $this->body($source, 'oneAtATime')
+        );
+        $this->assert_in_order($this->between($source, 'const ask = ', "\n});"), [
+            'open(() => resolve(true), () => resolve(false))',
+            'on(ModalEvents.hidden, () => resolve(false))',
+            '.catch(reject);',
+        ]);
+        // No label for the deletion: core writes any other value, null included, over the button's own text.
+        $this->assertStringContainsString('Notification.deleteCancel(title, question, undefined, yes, no)', $source);
+        $this->assertStringContainsString('Notification.saveCancel(title, question, label, yes, no)', $source);
+
+        $deletions = [
+            'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
+            'structure' => ['confirmDelete', 'DeleteCheck.check(id)'],
+            'plans' => ['deleteTemplate', 'local_dimensions_template_delete_check'],
+        ];
+        foreach ($deletions as $module => [$function, $asked]) {
+            $source = $this->source($module);
+            $this->assert_in_order(
+                $this->between($source, "const {$function} = oneAtATime(async(", "\n});"),
+                [$asked, 'await askDelete(']
+            );
+        }
+        // With plans, the template's own dialogue: the press is over when it is closed, whichever way, and carried out.
+        $this->assert_in_order($this->between($this->source('plans'), 'const deleteTemplate = ', "\n});"), [
+            'if (plancount > 0) {',
+            'templatePlanWords(plancount)',
+            'await new Promise((resolve) => {',
+            'on(ModalEvents.delete, (event) => {',
+            'on(ModalEvents.hidden, () => resolve(null));',
+            'await remove(',
+        ]);
+    }
+
+    /**
+     * The plugin asks through its own module alone: a question core asks through a promise of its own is never
+     * answered when its dialogue does not load, nor, for a deletion, when it is closed without a button.
+     *
+     * @return void
+     */
+    public function test_no_question_goes_through_cores_promises(): void {
+        $root = dirname(__DIR__, 2);
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/amd/src')) as $file) {
+            if ($file->getExtension() === 'js') {
+                $files[] = $file->getPathname();
+            }
+        }
+        $cores = [];
+        $own = [];
+        foreach ($files as $path) {
+            $source = $this->code((string) file_get_contents($path));
+            if (preg_match('/\b(?:save|delete)Cancel(?:Promise)?\b/', $source)) {
+                $cores[] = basename($path);
+            }
+            if (preg_match('/\bask(?:Save|Delete)\(/', $source)) {
+                $own[] = basename($path);
+            }
+        }
+        $this->assertSame(['question.js'], $cores);
+        // Control: the scan reads every module that asks.
+        sort($own);
+        $this->assertSame([
+            'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'frameworks.js',
+            'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js', 'rule_reset.js',
+            'structure.js',
+        ], $own);
+    }
+
+    /**
+     * Every removal of the hub's dialogues is asked one press at a time: its strings are fetched before its question.
+     *
+     * Change that must make it fail: a removal that does not go through the wrapper.
+     *
+     * @return void
+     */
+    public function test_every_removal_is_asked_once(): void {
+        $removals = [
+            'cohort_manager' => ['removeCohort'],
+            'participants_users' => ['deletePlan'],
+            'plans' => ['removeCompetency', 'deleteTemplate'],
+            'competency_links' => ['removeCourse', 'removeModule'],
+            'related_competencies' => ['removeRelated'],
+            'roles_manager' => ['onRemove'],
+            'enrol_methods' => ['queueAction'],
+            'frameworks' => ['confirmDelete'],
+            'structure' => ['confirmDelete'],
+        ];
+        foreach ($removals as $module => $functions) {
+            foreach ($functions as $function) {
+                $this->assertStringContainsString("const {$function} = oneAtATime(async(", $this->source($module), $module);
+            }
+        }
+        // Control: nothing else of the hub asks, but the rules' own question, whose callers are wrapped
+        // (test_a_second_press_adds_and_moves_once).
+        $asking = [];
+        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
+            if (preg_match('/(?<!function )\bask(?:Save|Delete)\(/', $this->code((string) file_get_contents($path)))) {
+                $asking[] = basename($path, '.js');
+            }
+        }
+        $this->assertEqualsCanonicalizing(array_merge(array_keys($removals), ['rule_reset']), $asking);
+    }
+
+    /**
+     * A lost answer of the enrolment queue does not end the poll, which alone takes a row off "Processing"; it is told once.
+     *
+     * Changes that must make it fail: stop polling whatever the error; ask again while a question waits for its answer.
+     *
+     * @return void
+     */
+    public function test_a_lost_poll_asks_again(): void {
+        $polling = $this->body($this->source('enrol_methods'), 'ensurePolling');
+        $this->assert_in_order($polling, [
+            'poll(state).then((asked) => {',
+            'if (asked !== false) {',
+            'state.polllost = false;',
+            '}).catch((error) => {',
+            'if (!isNetworkError(error)) {',
+            'stopPolling(state);',
+            '} else if (state.polllost) {',
+            'return;',
+            'state.polllost = true;',
+            'notifyError(error);',
+        ]);
+        // One question at a time, and a page the browser brings back from memory asks again (oneAtATime()).
+        $this->assertStringContainsString('const poll = oneAtATime(async(state) => {', $this->source('enrol_methods'));
+        $this->assertSame(1, substr_count($polling, 'stopPolling('));
+    }
+
+    /**
+     * No module of the hub hands a rejection to core's exception dialogue itself, nor do the plan's actions: core/ajax
+     * rejects a dropped connection with a bare string here, of which core's exception() draws a dialogue with no words.
+     *
+     * Change that must make it fail: catch(Notification.exception) in any module of the hub.
+     *
+     * @return void
+     */
+    public function test_the_hub_tells_every_error_through_its_own_module(): void {
+        $modules = [];
+        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
+            if (str_contains($this->code((string) file_get_contents($path)), 'Notification.exception')) {
+                $modules[] = basename($path);
+            }
+        }
+        $this->assertSame(['errors.js'], $modules);
+        $actions = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/plan_actions.js'));
+        $this->assertStringNotContainsString('Notification.exception', $actions);
+        $this->assertStringContainsString('notifyError(error);', $actions);
+        // With the connection gone, neither the words nor core's message template can be fetched.
+        $errors = $this->source('errors');
+        $this->assertStringContainsString("Prefetch.prefetchStrings('local_dimensions', ['errornetwork']);", $errors);
+        $this->assertStringContainsString("Prefetch.prefetchTemplates(['core/local/toast/message']);", $errors);
+        // Core's alert() throws on a null title.
+        $this->assertStringNotContainsString('Notification.alert(null', $this->source('structure'));
+    }
+
+    /**
+     * A click outside a dialogue takes it off the page, on every page that opens one: Moodle 4.5's core hides it only,
+     * and the next dialogue of its kind would find the hidden one's fields.
+     *
+     * Changes that must make it fail: a page that does not listen; a dialogue hidden and not destroyed.
+     *
+     * @return void
+     */
+    public function test_a_click_outside_removes_the_dialogue(): void {
+        $root = dirname(__DIR__, 2);
+        foreach (['central.php', 'view-plan.php'] as $page) {
+            $this->assertStringContainsString(
+                "\$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');",
+                (string) file_get_contents("{$root}/{$page}"),
+                $page
+            );
+        }
+        $this->assert_in_order($this->code((string) file_get_contents($root . '/amd/src/modal_backdrop.js')), [
+            '$(document).on(ModalEvents.outsideClick, ',
+            "'.local-dimensions-modal, .local-dimensions-related-modal', (event, modal) => {",
+            '!modal.removeOnClose',
+            ".find('form').length > 0",
+            'return;',
+            'event.preventDefault();',
+            'modal.destroy();',
+        ]);
+        // Every dialogue removed on closing wears one of the two classes, and no button of its own only hides it.
+        foreach (glob($root . '/amd/src/{,central/}*.js', GLOB_BRACE) as $path) {
+            $source = $this->code((string) file_get_contents($path));
+            $removed = preg_match_all('/removeOnClose: true|setRemoveOnClose\(true\)/', $source);
+            $this->assertGreaterThanOrEqual(
+                $removed,
+                preg_match_all('/local-dimensions-(?:related-)?modal\b(?!-)/', $source),
+                basename($path)
+            );
+            if ($removed > 0) {
+                $this->assertStringNotContainsString('modal.hide()', $source, basename($path));
+            }
+        }
+    }
+
+    /**
+     * A question that did not load is told to whoever pressed, not taken for a refusal.
+     *
+     * @return void
+     */
+    public function test_a_question_that_did_not_load_is_told(): void {
+        $participants = $this->source('participants_users');
+        $this->assertStringContainsString('deletePlan(state, row).catch(notifyError);', $participants);
+        $this->assert_in_order($this->body($participants, 'deletePlan'), [
+            'await askSave(',
+            'if (goon) {',
+            "'local_dimensions_delete_template_user_plan'",
+        ]);
+        $callers = [
+            'cohort_manager' => ['removeCohort(state, row).catch(notifyError);', 'if (!await askSave('],
+            'roles_manager' => ['onRemove(state, row).catch(notifyError);', 'if (!await askSave('],
+            'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
+            'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
+                'if (!await askSave('],
+            'related_competencies' => ["removeRelated(state, event.target.closest('[data-relatedid]')).catch(notifyError);",
+                'if (!await askDelete('],
+            'competency_links' => ["removeCourse(state, event.target.closest('[data-courseid]')).catch(notifyError);",
+                'if (!await askDelete('],
+        ];
+        foreach ($callers as $module => $fragments) {
+            foreach ($fragments as $fragment) {
+                $this->assertStringContainsString($fragment, $this->source($module), $module);
+            }
+        }
+    }
+
+    /**
+     * The words about a template's plans are those of the server's number, with a sentence of their own for one.
+     *
+     * @return void
+     */
+    public function test_a_templates_plans_are_counted_on_the_press(): void {
+        $plans = $this->source('plans');
+        $this->assertStringNotContainsString('dataset.plancount', $plans);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/plans.mustache');
+        $this->assertStringNotContainsString('data-plancount', $template);
+        $this->assert_in_order($this->body($plans, 'templatePlanWords'), [
+            'if (count === 1) {',
+            "{key: 'managetemplates_delete_inplans_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_unlink_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_deleteplans_note_one', component: 'local_dimensions'},",
+            "{key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},",
+        ]);
+    }
+
+    /**
+     * With a completed plan the template's dialogue says why unlinking is not there, and Delete without a choice deletes
+     * nothing and says so.
+     *
+     * @return void
+     */
+    public function test_a_templates_deletion_needs_a_choice(): void {
+        $plans = $this->source('plans');
+        $this->assert_in_order($this->body($plans, 'completedPlanWords'), [
+            'if (count === 0) {',
+            "return Promise.resolve('');",
+            'if (count === 1) {',
+            "getString('managetemplates_delete_completed_one', 'local_dimensions')",
+            "getString('managetemplates_delete_completed', 'local_dimensions', count)",
+        ]);
+        $delete = $this->between($plans, 'const deleteTemplate = ', "\n});");
+        $this->assert_in_order($delete, [
+            'const {plancount, completedcount} = await',
+            'completedPlanWords(completedcount)',
+            'completednote: completednote,',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/on\(ModalEvents\.delete, \(event\) => \{.*?if \(!checked\) \{\s*event\.preventDefault\(\);\s*'
+                . 'missing\.textContent = chooselabel;\s*return;\s*\}\s*resolve\(checked\.value === \'delete\'\);/s',
+            $delete
+        );
+    }
+
+    /**
+     * A second press on what adds a competency, or a second drop, opens no second question and no second form.
+     *
+     * Both ask the server for the parents' rules first. An addition is over once its form is on the page. A move is let
+     * go once it is answered: the next one, while the first is being saved, is another move and is not dropped.
+     *
+     * Changes that must make it fail: an addition or a move that does not go through the wrapper; the form not waited
+     * for.
+     *
+     * @return void
+     */
+    public function test_a_second_press_adds_and_moves_once(): void {
+        $structure = $this->source('structure');
+        $this->assert_in_order($this->between($structure, 'const openForm = oneAtATime(async(', "\n});"), [
+            'await RuleReset.confirmAdd(',
+            'await form.show();',
+        ]);
+        $rules = $this->source('rule_reset');
+        $this->assertStringContainsString('export const confirmMove = oneAtATime(async(', $rules);
+    }
+
+    /**
+     * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
+     *
+     * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.
+     *
+     * @return void
+     */
+    public function test_the_chosen_structure_is_said(): void {
+        $source = $this->source('frameworks');
+
+        $this->assertStringContainsString("select: '[data-action=\"select-framework\"]',", $source);
+        $this->assert_in_order($this->body($source, 'selectFramework'), [
+            "node.querySelector(SELECTORS.select).removeAttribute('aria-current');",
+            "row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');",
+        ]);
+        // Every card has the button both lines read.
+        $card = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/frameworks_row.mustache');
+        $this->assertSame(1, substr_count($card, '<button type="button" class="local-dimensions-central-fwcard-select" '
+            . 'data-action="select-framework">'));
+    }
+
+    /**
+     * The add and move questions read the parents again, stay silent without a rule, and escape every name.
+     *
+     * core_competency\api::create_competency() and set_parent_competency() reset the rules without a word.
+     *
+     * @return void
+     */
+    public function test_the_rule_questions_read_the_parents_again(): void {
+        $source = $this->source('rule_reset');
+
+        $this->assert_in_order($this->body($source, 'readParent'), [
+            'if (!(id > 0)) {',
+            'return {gone: false, ruled: null};',
+            "methodname: 'local_dimensions_get_structure_node'",
+            'const node = answer.found && answer.node ? answer.node : null;',
+            'return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};',
+        ]);
+        $this->assert_in_order($this->body($source, 'confirmAdd'), [
+            'await readParent(parentid);',
+            'if (name === null) {',
+            'return true;',
+            "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
+            'return askSave(',
+        ]);
+        $this->assert_in_order($this->body($source, 'confirmMove'), [
+            'Promise.all([readParent(oldparentid), readParent(newparentid)]);',
+            'if (oldname === null && newname === null) {',
+            'return true;',
+            'escapeHtml(name)',
+            'escapeHtml(newparentname)',
+            "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
+            "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
+            'return askSave(',
+        ]);
+    }
+
+    /**
+     * Adding under a parent that is gone says so, opens nothing, and reads the tab again: the form would offer the top
+     * level in its place.
+     *
+     * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was.
+     *
+     * @return void
+     */
+    public function test_nothing_is_added_under_a_parent_that_is_gone(): void {
+        $this->assertMatchesRegularExpression(
+            "/if \(gone\) \{\s*onGone\(\);\s*await addToast\(getString\('competency_add_parent_gone', 'local_dimensions'\)"
+                . ", \{type: 'danger'\}\);\s*return false;\s*\}\s*if \(name === null\) \{/",
+            $this->body($this->source('rule_reset'), 'confirmAdd')
+        );
+        $this->assertStringContainsString(
+            'RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))',
+            $this->source('structure')
+        );
+    }
+
+    /**
+     * The tab drawn again forgets the row it had, which is off the page: "Add competency" would ask for a parent that is
+     * deleted or of another structure. It keeps one that is on the page, selected by a move before init() runs.
+     *
+     * Changes that must make it fail: keep the row over a reload of the tab; forget it whatever row it is.
+     *
+     * @return void
+     */
+    public function test_the_tab_drawn_again_forgets_a_row_that_is_gone(): void {
+        $source = $this->source('structure');
+        $init = $this->body($source, 'init');
+        $this->assert_in_order($init, [
+            'const region = document.querySelector(SELECTORS.region);',
+            'activeRegion = region;',
+            'if (activeRow && !region.contains(activeRow)) {',
+            'activeRow = null;',
+            'if (!activeRow && region.closest(',
+            'ActionFooter.hide();',
+            "region.addEventListener('click'",
+            'const parentid = activeRow ? activeRow.dataset.id : 0;',
+        ]);
+    }
+
+    /**
+     * The structure's scale handlers, which listen on the whole page, touch the form the event came from and only a
+     * structure's: the competency's form has a scale and a configuration of the same names.
+     *
+     * Change that must make it fail: look the fields up in the document, as before.
+     *
+     * @return void
+     */
+    public function test_a_change_of_scale_empties_its_own_form_alone(): void {
+        $source = $this->source('frameworks');
+        $this->assert_in_order($this->body($source, 'scaleFields'), [
+            "element.closest('form');",
+            "form && form.querySelector('[data-region=\"scaleconfig-summary\"]');",
+            'return summary ? {',
+            "form.querySelector('[name=\"scaleconfiguration\"]')",
+            '} : null;',
+        ]);
+        $this->assert_in_order($this->body($source, 'setupScaleConfigDelegation'), [
+            'openScaleConfigForForm(scaleFields(button));',
+            'const fields = scaleFields(event.target);',
+            'if (fields) {',
+            "fields.hidden.value = '';",
+        ]);
+        $this->assertDoesNotMatchRegularExpression('/document\.querySelector\([^)]*scale/', $source);
+        $this->assertStringContainsString(
+            'data-region="scaleconfig-summary"',
+            (string) file_get_contents(dirname(__DIR__, 2) . '/classes/form/framework_dynamic_form.php')
+        );
+    }
+
+    /**
+     * The classic list asks before the create form opens and before a dragged node changes its parent, and puts
+     * a node kept where it was back in its place.
+     *
+     * @return void
+     */
+    public function test_the_classic_list_asks_before_a_rule_is_reset(): void {
+        $source = $this->source('structure');
+
+        $this->assertMatchesRegularExpression(
+            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0, [^\n]*\)\) \{\s*return;\s*\}'
+                . '\s*const form = new ModalForm\(/',
+            $this->body($source, 'openForm')
+        );
+        $this->assert_in_order($this->body($source, 'reparentNode'), [
+            'const goon = await RuleReset.confirmMove(',
+            'Number(row.dataset.parentid),',
+            'if (!goon) {',
+            'return false;',
+            "methodname: 'core_competency_set_parent_competency'",
+        ]);
+        $this->assertSame(1, substr_count($source, "'core_competency_set_parent_competency'"));
+        $this->assertMatchesRegularExpression('/if \(!moved\) \{\s*putNodeBack\(node, home\);/', $source);
+        // A move that failed puts the row back; one that was saved asks for the tree again.
+        $this->assertMatchesRegularExpression(
+            '/\.catch\(\(error\) => \{\s*putNodeBack\(node, home\);\s*notifyError\(error\);/',
+            $source
+        );
+        $this->assert_in_order($this->body($source, 'reparentNode'), [
+            "methodname: 'core_competency_set_parent_competency'",
+            'try {',
+            'await reloadPane(pane);',
+            '} catch (error) {',
+            'notifyError(error);',
+            'await reloadPane(pane).catch(() => null);',
+            'return true;',
+        ]);
+    }
+
+    /**
+     * The form's notice names the stored parent only while editing and moving, and writes text, never HTML.
+     *
+     * @return void
+     */
+    public function test_the_forms_rule_notice_follows_the_chosen_parent(): void {
+        $source = $this->source('rule_reset');
+
+        $this->assert_in_order($this->body($source, 'noticeLines'), [
+            "const adding = data.competencyid === '0';",
+            'if (!adding && chosen === data.parentid) {',
+            'adding || rules[data.parentid] === undefined',
+            'rules[chosen] === undefined',
+        ]);
+        $paint = $this->body($source, 'paintNotice');
+        $this->assert_in_order($paint, ['await noticeLines(', 'if (select.value !== chosen) {', 'paragraph.textContent = line;']);
+        $this->assertStringNotContainsString('innerHTML', $source);
+        $this->assertStringContainsString("select.addEventListener('change', ", $source);
+    }
+
+    /**
+     * A finished enrolment method paints the state, role, date and key the server reports, before the row is drawn.
+     *
+     * @return void
+     */
+    public function test_a_finished_method_paints_what_the_server_says(): void {
+        $source = $this->source('enrol_methods');
+
+        $this->assert_in_order($this->body($source, 'poll'), [
+            'setRowStatus(row, method, status);',
+            'setRowDetails(row, method, item);',
+            'paintRow(state, row);',
+        ]);
+        $details = $this->body($source, 'setRowDetails');
+        $this->assertStringContainsString("const active = item?.active ? '1' : '0';", $details);
+        $this->assertStringContainsString("selfKey: item?.haskey ? '1' : '0'", $details);
+        $this->assertStringContainsString("(state.selfneedskey ? ' ' + state.labels.hintselfkey : '')", $source);
+    }
+
+    /**
      * The code of a module under amd/src/central, without its comments.
      *
      * @param string $module The module name, without the extension.
@@ -305,7 +1013,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * The body of a const-declared arrow function, from the line after its opening brace to its closing one.
      *
      * The modules close a function with a brace at the declaration's own indent followed by a
-     * semicolon, so the first such line after the declaration ends it.
+     * semicolon, with a parenthesis between the two when the function is an argument (oneAtATime()), so the first
+     * such line after the declaration ends it.
      *
      * @param string $source The module source.
      * @param string $name The function name.
@@ -314,7 +1023,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     private function body(string $source, string $name, string $indent = ''): string {
         $pattern = '/\n' . $indent . '(?:export )?const ' . preg_quote($name, '/')
-            . ' = (?:async)?\(?[^\n]*?\)? => \{\n(.*?)\n' . $indent . '\};/s';
+            . ' = (?:async)?\(?[^\n]*?\)? => \{\n(.*?)\n' . $indent . '\}\)?;/s';
         $this->assertSame(1, preg_match($pattern, $source, $match), "Function {$name} was not found.");
         return $match[1];
     }

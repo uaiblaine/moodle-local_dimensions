@@ -24,6 +24,7 @@
 
 namespace local_dimensions\output\central;
 
+use local_dimensions\local\template_import_analyser;
 use local_dimensions\local\template_import_plan;
 use local_dimensions\local\template_import_verdict;
 use renderable;
@@ -136,7 +137,12 @@ class template_import_preview implements renderable, templatable {
             'notices' => $this->plan->get_notices(),
             'hasnotices' => !empty($this->plan->get_notices()),
             'hasmissingstructures' => !empty($missing),
-            'missingstructures' => implode(', ', $missing),
+            // Built from the file's raw text, never s()'d: the template's double stash escapes it once.
+            'missingstructureslabel' => empty($missing) ? '' : get_string(
+                'central_plans_import_missingstructures',
+                'local_dimensions',
+                implode(', ', $missing)
+            ),
             'truncated' => $shown < $counts['total'],
             'truncatedlabel' => get_string('central_plans_import_truncated', 'local_dimensions', (object) [
                 'shown' => $shown,
@@ -177,11 +183,24 @@ class template_import_preview implements renderable, templatable {
      * it built itself: the row is the repaint unit, so its context must be buildable without a
      * whole preview around it.
      *
+     * A written row has nothing left to decide: it says what happened, with no verdict, no reason and
+     * nothing to tick or choose, so the dialogue offers to apply only what still waits.
+     *
      * @param array $item The projected item.
      * @param string $outcome An apply outcome to badge onto the row, or '' for the preview.
+     * @param string $message Why the row failed, plain text, or ''.
+     * @param array $ticked The item keys of the competency links the operator ticked, for a written row.
      * @return array
      */
-    public static function export_row(array $item, string $outcome = ''): array {
+    public static function export_row(array $item, string $outcome = '', string $message = '', array $ticked = []): array {
+        $written = in_array($outcome, [
+            template_import_verdict::OUTCOME_CREATED,
+            template_import_verdict::OUTCOME_UPDATED,
+        ], true);
+        if ($written) {
+            $item = self::as_written($item, $outcome, $ticked);
+        }
+
         $links = [];
         foreach ($item['links'] as $link) {
             $links[] = [
@@ -193,7 +212,7 @@ class template_import_preview implements renderable, templatable {
                 'confidencelabel' => $link['confidencelabel'],
                 'detail' => $link['detail'],
                 'hasdetail' => $link['detail'] !== '',
-                'selectable' => (bool) $link['selectable'],
+                'selectable' => !$written && $link['selectable'],
                 'preselected' => (bool) $link['preselected'],
                 'checkboxid' => 'ld-tplimp-' . $link['itemkey'],
             ];
@@ -204,6 +223,7 @@ class template_import_preview implements renderable, templatable {
             'itemkey' => $item['itemkey'],
             'fingerprint' => $item['fingerprint'] ?? '',
             'verdict' => $item['verdict'],
+            'written' => $written,
             'verdictlabel' => $item['verdictlabel'],
             'verdictbadge' => $item['verdictbadge'],
             'rownumber' => $item['rownumber'],
@@ -214,6 +234,8 @@ class template_import_preview implements renderable, templatable {
             'hasreason' => $item['reasonlabel'] !== '',
             'detail' => $item['detail'],
             'hasdetail' => $item['detail'] !== '',
+            'alsoreasons' => $item['alsoreasons'],
+            'message' => $message,
             'selectable' => (bool) $item['selectable'],
             'preselected' => (bool) $item['preselected'],
             'checkboxid' => 'ld-tplimp-' . $item['itemkey'],
@@ -224,7 +246,11 @@ class template_import_preview implements renderable, templatable {
             'outcomebadge' => $outcome === '' ? '' : template_import_verdict::outcome_badge($outcome),
             'diff' => $item['diff'],
             'hasdiff' => !empty($item['diff']),
-            'remedies' => self::export_remedies($item),
+            // The differences and the reach of a row that may create a template instead are those of one choice.
+            'ifupdated' => $item['matchedid'] > 0
+                && in_array(template_import_verdict::REMEDY_CREATEHERE, array_column($item['remedies'], 'remedy'), true)
+                ? get_string('central_plans_import_row_ifupdated', 'local_dimensions') : '',
+            'remedygroups' => self::export_remedies($item),
             'hasremedies' => !empty($item['remedies']),
             'remaps' => self::export_remaps($item),
             'hasremaps' => !empty($item['remaps']),
@@ -243,23 +269,79 @@ class template_import_preview implements renderable, templatable {
     }
 
     /**
-     * The remedy radios of one item, each carrying the input name the browser posts back.
+     * A written item without what the projection said and the run did not do.
+     *
+     * The projection is made before any choice: its differences carry the file's due date and option labels, its
+     * links every competency that could be added. What a choice replaced is left out, never shown as written.
+     *
+     * @param array $item The projected item.
+     * @param string $outcome OUTCOME_CREATED or OUTCOME_UPDATED.
+     * @param array $ticked The item keys of the competency links the operator ticked.
+     * @return array
+     */
+    protected static function as_written(array $item, string $outcome, array $ticked): array {
+        $replaced = array_column($item['remaps'], 'token');
+        if (in_array('duedate', array_column($item['remedies'], 'group'), true)) {
+            $replaced[] = 'duedate';
+        }
+        $item['diff'] = array_values(array_filter(
+            $item['diff'],
+            static fn(array $change): bool => !in_array($change['field'], $replaced, true)
+        ));
+
+        $offered = array_filter($item['links'], static fn(array $link): bool => (bool) $link['selectable']);
+        $left = array_diff_key($offered, array_flip($ticked));
+        $item['links'] = array_diff_key($item['links'], $left);
+        $item['blast']['linksadded'] = count($offered) - count($left);
+
+        if ($outcome === template_import_verdict::OUTCOME_CREATED && $item['matchedid'] > 0) {
+            // The differences, the reach and the competencies it had are the matched template's, left alone here.
+            $item['diff'] = [];
+            $item['blast'] = array_fill_keys(array_keys($item['blast']), 0);
+            foreach ($item['links'] as $linkkey => $link) {
+                if ($link['status'] === template_import_verdict::LINK_ALREADYLINKED) {
+                    $status = $link['confidence'] === template_import_verdict::CONFIDENCE_EXACT
+                        ? template_import_verdict::LINK_MATCHED
+                        : template_import_verdict::LINK_MATCHEDFALLBACK;
+                    $item['links'][$linkkey] = array_merge($link, [
+                        'status' => $status,
+                        'statuslabel' => template_import_verdict::link_status_label($status),
+                        'statusbadge' => template_import_verdict::link_status_badge($status),
+                    ]);
+                }
+            }
+        }
+
+        return array_merge($item, [
+            // A longer name is only ever written shortened.
+            'shortname' => \core_text::substr($item['shortname'], 0, template_import_analyser::SHORTNAME_MAXLENGTH),
+            'selectable' => false,
+            'reasonlabel' => '',
+            'detail' => '',
+            'alsoreasons' => [],
+            'remedies' => [],
+            'remaps' => [],
+        ]);
+    }
+
+    /**
+     * The remedy radios of one item, a group per decision: a choice in one leaves the others alone.
      *
      * @param array $item The projected item.
      * @return array
      */
     protected static function export_remedies(array $item): array {
-        $remedies = [];
+        $groups = [];
         foreach ($item['remedies'] as $index => $remedy) {
-            $remedies[] = [
+            $groups[$remedy['group']]['remedies'][] = [
                 'remedy' => $remedy['remedy'],
                 'label' => $remedy['label'],
                 'selected' => (bool) $remedy['selected'],
-                'name' => 'ld-tplimp-remedy-' . $item['itemkey'],
+                'name' => 'ld-tplimp-remedy-' . $item['itemkey'] . '-' . $remedy['group'],
                 'id' => 'ld-tplimp-remedy-' . $item['itemkey'] . '-' . $index,
             ];
         }
-        return $remedies;
+        return array_values($groups);
     }
 
     /**

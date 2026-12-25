@@ -25,9 +25,9 @@
  */
 
 import Ajax from 'core/ajax';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
 import {enhance} from 'core/form-autocomplete';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -162,6 +162,26 @@ const mutate = async(state, row, methodname) => {
 };
 
 /**
+ * Delete the plan of a row after a confirm.
+ * One press at a time.
+ *
+ * @param {Object} state Grid state.
+ * @param {HTMLElement} row The row.
+ * @return {Promise<void>}
+ */
+const deletePlan = oneAtATime(async(state, row) => {
+    const goon = await askSave(
+        state.deletelabel,
+        // The cell holds the user's name as plain text and the confirm body is HTML.
+        await getString('central_participants_delete_confirm', 'local_dimensions', escapeHtml(row.querySelector('td').textContent)),
+        state.deletelabel
+    );
+    if (goon) {
+        await mutate(state, row, 'local_dimensions_delete_template_user_plan');
+    }
+});
+
+/**
  * Handle clicks in the grid (unlink / delete per row).
  *
  * @param {Object} state Grid state.
@@ -178,11 +198,7 @@ const onRowsClick = (state, event) => {
         return;
     }
     if (event.target.closest('[data-action="delete-plan"]')) {
-        // The cell holds the user's name as plain text and the confirm body is HTML.
-        getString('central_participants_delete_confirm', 'local_dimensions', escapeHtml(row.querySelector('td').textContent))
-            .then((body) => Notification.saveCancelPromise(state.deletelabel, body, state.deletelabel))
-            .then(() => mutate(state, row, 'local_dimensions_delete_template_user_plan'))
-            .catch(() => null);
+        deletePlan(state, row).catch(notifyError);
     }
 };
 

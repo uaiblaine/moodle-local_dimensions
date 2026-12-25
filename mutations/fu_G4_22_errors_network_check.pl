@@ -1,1 +1,1 @@
-s/    return typeof error === 'string' \|\| !error;/    return !(error \&\& typeof error === 'object' \&\& error.errorcode);/;
+s/return TRANSPORT_STATUS_TEXTS\.includes\(error\);/return true;/;

@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace local_dimensions\reportbuilder\datasource;
 
+use core_competency\user_competency_course;
+use core_reportbuilder\local\filters\boolean_select;
 use core_reportbuilder\tests\core_reportbuilder_testcase;
 use local_dimensions\reportbuilder\local\helpers\rating;
 
@@ -109,6 +111,35 @@ final class course_competency_ratings_test extends core_reportbuilder_testcase {
             ['Course A', 'Lea Learner', 'Teamwork', 'C', 'Yes', 'Group'],
             ['Course B', 'Tom Trainee', 'Teamwork', 'A', 'No', ''],
         ], array_map('array_values', $this->get_custom_report_content($reportid)));
+    }
+
+    /**
+     * "Proficient" reads the row core creates before anybody rates as not proficient.
+     *
+     * @return void
+     */
+    public function test_proficient_reads_the_unrated_as_not_proficient(): void {
+        $this->resetAfterTest();
+        $reportid = $this->create_fixture();
+        /** @var \core_competency_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $unrated = $generator->create_user_competency_course([
+            'userid' => $this->getDataGenerator()->create_user()->id,
+            'competencyid' => user_competency_course::get_record(['grade' => 3], MUST_EXIST)->get('competencyid'),
+            'courseid' => $this->getDataGenerator()->create_course(['fullname' => 'Course C'])->id,
+        ]);
+        $this->assertNull($unrated->get('proficiency'), 'The precondition: nobody rated the row.');
+
+        $filter = 'usercompetency_course:proficient';
+        $this->getDataGenerator()->get_plugin_generator('core_reportbuilder')
+            ->create_filter(['reportid' => $reportid, 'uniqueidentifier' => $filter]);
+        $listed = function (int $operator) use ($reportid, $filter): array {
+            $rows = array_map('array_values', $this->get_custom_report_content($reportid, 0, ["{$filter}_operator" => $operator]));
+            return array_column($rows, 4, 0);
+        };
+
+        $this->assertSame(['Course B' => 'No', 'Course C' => 'No'], $listed(boolean_select::NOT_CHECKED));
+        $this->assertSame(['Course A' => 'Yes'], $listed(boolean_select::CHECKED));
     }
 
     /**

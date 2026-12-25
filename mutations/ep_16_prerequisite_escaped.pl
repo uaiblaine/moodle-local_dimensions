@@ -1,1 +1,1 @@
-s/'context' => \\core\\context\\course::instance\(\$courseid\),\n            'escape' => false,/'context' => \\core\\context\\course::instance(\$courseid),\n            'escape' => true,/;
+s/plaintext::format\(\$course->fullname, \\core\\context\\course::instance\(\$courseid\)\)/format_string(\$course->fullname, true, ['context' => \\core\\context\\course::instance(\$courseid)])/;

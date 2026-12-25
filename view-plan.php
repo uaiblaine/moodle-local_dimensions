@@ -29,15 +29,19 @@ require_once('../../config.php');
 
 use local_dimensions\output\view_plan_summary_page;
 
-// Parameters received via URL.
+// Parameters received via URL. The competency to open is only a request: the renderable hands it to
+// the page module when it is one of the plan's listed competencies and the viewer gets detail, and
+// ignores it otherwise.
 $planid = required_param('id', PARAM_INT);
+$competencyid = optional_param('competencyid', 0, PARAM_INT);
 
 // Security and Login Checks.
 require_login();
 $context = context_system::instance();
 require_capability('local/dimensions:view', $context);
 
-// Moodle Page Configuration.
+// Moodle Page Configuration. The address is the plan's alone: the competency is a view of it, and the
+// return context stored below must lead back to the plan, not reopen one competency.
 $PAGE->set_url(new moodle_url('/local/dimensions/view-plan.php', ['id' => $planid]));
 $PAGE->set_context($context);
 $PAGE->add_body_class('local-dimensions-viewplan');
@@ -53,8 +57,7 @@ $pagetitle = format_string($plan->get('name'));
 $PAGE->set_title($pagetitle);
 $PAGE->set_heading('');
 
-// Store this page as the return URL for the plan's courses (one cache entry per template;
-// a plan without a template is queried directly).
+// Store this page as the return URL for the courses linked to the plan's competencies now.
 // Own-plan only: a manager/teacher reviewing someone else's plan must not get
 // their session's return buttons repointed at that plan on every template course.
 if (
@@ -90,13 +93,22 @@ $accordionsettings = [
 echo $OUTPUT->header();
 
 // Render full plan overview using Mustache template.
-$page = new view_plan_summary_page($plan);
+$page = new view_plan_summary_page($plan, $competencyid);
 $templatedata = $page->export_for_template($OUTPUT);
 echo $OUTPUT->render_from_template('local_dimensions/view_plan_summary', $templatedata);
+
+// The checked competency to open on load, 0 for none (view_plan_summary_page::open_competency_id()).
+$accordionsettings['opencompetencyid'] = (int) $templatedata['opencompetencyid'];
+
+// Core's review actions, shown only once this arms them.
+if (!empty($templatedata['actions']['hasreviewaction'])) {
+    $PAGE->requires->js_call_amd('local_dimensions/plan_actions', 'init');
+}
 
 // Initialise the collapsible description for the hero (accordion description
 // tabs are wired up by accordion.js after AJAX load).
 $PAGE->requires->js_call_amd('local_dimensions/collapsible_description', 'init');
+$PAGE->requires->js_call_amd('local_dimensions/modal_backdrop', 'init');
 
 // Wire the hero's open/slim handle. The stored state is already rendered.
 $PAGE->requires->js_call_amd('local_dimensions/hero_collapse', 'init');
@@ -151,6 +163,24 @@ $PAGE->requires->string_for_js('rules_filter_label', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_filter_all', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_filter_required', 'local_dimensions');
 $PAGE->requires->string_for_js('rules_sr_alert', 'local_dimensions');
+
+/* The rest of what a competency's detail asks for (accordion.js, renderCompetencySummary()). All of it comes with the
+   page: core keeps a string it failed to fetch as failed for the life of the page, and Retry could never succeed. */
+$PAGE->requires->strings_for_js([
+    'access_content', 'activities_count', 'activities_count_one', 'aria_completion_percentage', 'available_at',
+    'course_card_progress', 'course_completed', 'course_load_retry', 'error_loading_rules', 'evidence_author',
+    'evidence_date', 'evidence_details', 'evidence_grade', 'evidence_journey', 'evidence_link', 'evidence_note',
+    'evidence_open_link', 'evidence_position', 'evidence_rule_completed', 'evidence_rule_reviewsent',
+    'evidence_rule_sendreview', 'evidence_rule_stale', 'evidence_rule_viewrule', 'evidence_type_rule',
+    'evidence_view_details', 'go_to_activity', 'item_not_completed', 'journey_fold', 'learn_more', 'locked', 'outcome_complete',
+    'outcome_recommend', 'proficiency', 'proficient', 'progress_tab', 'related_content', 'rules_sr_inprogress',
+    'rules_sr_proficient', 'rules_sr_progress', 'rules_sr_progress_items', 'rules_sr_todo', 'scale_about',
+    'show_less', 'show_more', 'status_notyetproficient', 'status_notyetrated', 'taxonomy_def_behaviour',
+    'taxonomy_def_competency', 'taxonomy_def_concept', 'taxonomy_def_domain', 'taxonomy_def_indicator',
+    'taxonomy_def_level', 'taxonomy_def_outcome', 'taxonomy_def_practice', 'taxonomy_def_proficiency',
+    'taxonomy_def_skill', 'taxonomy_def_value', 'view_detailed_progress',
+], 'local_dimensions');
+$PAGE->requires->string_for_js('strftimedatefullshort', 'core_langconfig');
 
 $PAGE->requires->js_call_amd('local_dimensions/accordion', 'init', [$accordionsettings]);
 

@@ -137,8 +137,7 @@ final class template_cohorts_test extends \advanced_testcase {
     }
 
     /**
-     * Detaching a cohort goes through core, so it is refused while competencies are disabled on
-     * the site, and nothing is removed.
+     * Detaching a cohort is refused while competencies are disabled on the site, and nothing is removed.
      *
      * @return void
      */
@@ -201,6 +200,74 @@ final class template_cohorts_test extends \advanced_testcase {
 
         // The control: the linked cohort queues its task.
         $this->assertTrue(sync_template_cohort::execute($templateid, $cohortid)['success']);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_task::class));
+    }
+
+    /**
+     * The lists of a template's cohorts cost the same for one cohort and for five, each with its own figures;
+     * a cohort nobody is in is listed with zeros.
+     *
+     * @return void
+     */
+    public function test_the_reads_do_not_grow_with_the_cohorts(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$templateid, $cohortid, $userids] = $this->setup_fixture();
+        \core_competency\api::create_template_cohort($templateid, $cohortid);
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $ccg->create_plan(['userid' => $userids[0], 'templateid' => $templateid]);
+        $measure = static function (string $service) use ($DB, $templateid): array {
+            $service::execute($templateid);
+            $before = $DB->perf_get_reads();
+            $result = $service::execute($templateid);
+            return [$DB->perf_get_reads() - $before, $result];
+        };
+        $services = [list_template_cohorts::class, list_template_participants::class];
+        $one = array_map($measure, $services);
+
+        $expected = [$cohortid => [2, 1]];
+        for ($i = 0; $i < 4; $i++) {
+            $cohort = (int) $this->getDataGenerator()->create_cohort()->id;
+            for ($member = 0; $member < $i; $member++) {
+                cohort_add_member($cohort, $userids[$member] ?? $this->getDataGenerator()->create_user()->id);
+            }
+            \core_competency\api::create_template_cohort($templateid, $cohort);
+            $expected[$cohort] = [$i, $i > 0 ? 1 : 0];
+        }
+        $five = array_map($measure, $services);
+        $this->assertSame(array_column($one, 0), array_column($five, 0));
+        $listed = [];
+        foreach ($five[0][1]['cohorts'] as $row) {
+            $listed[$row['cohortid']] = [$row['members'], $row['plans']];
+        }
+        ksort($listed);
+        $this->assertSame($expected, $listed);
+        $this->assertSame(1, $five[1][1]['total']);
+    }
+
+    /**
+     * The audit event is written when a cohort is attached, and not when it already was; its sync is asked for
+     * both times.
+     *
+     * @return void
+     */
+    public function test_an_attached_cohort_is_logged_once(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$templateid, $cohortid] = $this->setup_fixture();
+        $sink = $this->redirectEvents();
+        $logged = static fn(): int => count(array_filter(
+            $sink->get_events(),
+            static fn($event): bool => $event instanceof \local_dimensions\event\template_cohort_added
+        ));
+
+        $this->assertTrue(add_template_cohort::execute($templateid, $cohortid)['success']);
+        $this->assertSame(1, $logged());
+        $DB->delete_records('task_adhoc');
+        $this->assertTrue(add_template_cohort::execute($templateid, $cohortid)['success']);
+        $this->assertSame(1, $logged());
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_task::class));
     }
 }

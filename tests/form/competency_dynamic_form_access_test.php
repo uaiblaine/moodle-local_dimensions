@@ -115,4 +115,97 @@ final class competency_dynamic_form_access_test extends \advanced_testcase {
         $form->set_data_for_dynamic_submission();
         $this->assertStringContainsString('value="Competency A"', $form->render());
     }
+
+    /**
+     * An ID number the structure already uses is refused with a sentence, not with the key of a string core lacks.
+     *
+     * @return void
+     */
+    public function test_a_taken_id_number_is_named_in_words(): void {
+        global $DB;
+        $f = $this->build_fixture();
+        $DB->set_field('competency', 'idnumber', 'TAKEN', ['id' => $f['compa']]);
+
+        $form = $this->open_form(['id' => 0, 'competencyframeworkid' => $f['fwa'], 'parentid' => 0]);
+        $data = ['id' => 0, 'competencyframeworkid' => $f['fwa'], 'shortname' => 'Another', 'idnumber' => 'TAKEN'];
+        $errors = $form->validation($data, []);
+
+        $this->assertSame(get_string('idnumbertaken'), $errors['idnumber']);
+        $this->assertStringNotContainsString('[[', $errors['idnumber']);
+        $this->assertDebuggingNotCalled();
+        $this->assertArrayNotHasKey('idnumber', $form->validation(array_merge($data, ['idnumber' => 'FREE']), []), 'Control');
+    }
+
+    /**
+     * The form carries, for the parents it offers, which have a completion rule core would reset.
+     *
+     * Change that must make it fail: leave the stored parent, or the names, out of the notice's data.
+     *
+     * @return void
+     */
+    public function test_the_form_names_the_parents_whose_rule_a_new_parent_resets(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $lpg->create_framework();
+        $create = fn(string $name, int $parentid = 0): int => (int) $lpg->create_competency([
+            'competencyframeworkid' => $framework->get('id'),
+            'shortname' => $name,
+            'parentid' => $parentid,
+        ])->get('id');
+        $ruled = $create('Rules & "more"');
+        $plain = $create('No rule');
+        $child = $create('Child', $ruled);
+        // Set last: core resets a parent's rule when a child is created under it.
+        \core_competency\api::update_competency((object) [
+            'id' => $ruled,
+            'ruletype' => \core_competency\competency_rule_all::class,
+            'ruleoutcome' => \core_competency\competency::OUTCOME_COMPLETE,
+        ]);
+
+        foreach (['edit' => $child, 'add' => 0] as $case => $id) {
+            $form = $this->open_form(['id' => $id, 'competencyframeworkid' => (int) $framework->get('id'), 'parentid' => $ruled]);
+            $form->set_data_for_dynamic_submission();
+            $html = $form->render();
+            $this->assertSame(1, preg_match('/<div[^>]*data-region="parent-rule-notice"[^>]*>/', $html, $tag), $case);
+            $this->assertStringContainsString('data-competencyid="' . $id . '"', $tag[0], $case);
+            $this->assertStringContainsString('data-parentid="' . ($id ? $ruled : 0) . '"', $tag[0], $case);
+            $this->assertSame(1, preg_match('/data-rules="([^"]*)"/', $tag[0], $data), $case);
+            $rules = json_decode(html_entity_decode($data[1], ENT_QUOTES), true);
+            $this->assertSame([$ruled => 'Rules & "more"'], $rules, $case);
+            $this->assertArrayNotHasKey($plain, $rules, $case);
+        }
+    }
+
+    /**
+     * The parent list draws the tree: each competency under its own parent, siblings in their order, and the
+     * competency being edited left out with everything under it.
+     *
+     * @return void
+     */
+    public function test_the_parents_are_listed_as_a_tree(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $fwid = (int) $lpg->create_framework()->get('id');
+        $ids = [];
+        foreach (['A' => 0, 'B' => 0, 'B1' => 'B', 'A1' => 'A', 'A1x' => 'A1', 'A2' => 'A'] as $name => $parent) {
+            $ids[$name] = (int) $lpg->create_competency([
+                'competencyframeworkid' => $fwid,
+                'shortname' => $name,
+                'parentid' => $parent ? $ids[$parent] : 0,
+            ])->get('id');
+        }
+        $listed = function (array $data): array {
+            $form = $this->open_form($data);
+            $select = (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form)->getElement('parentid');
+            return array_slice(array_map(static fn(array $option): string => $option['text'], $select->_options), 1);
+        };
+
+        $this->assertSame(
+            ['A', '— A1', '— — A1x', '— A2', 'B', '— B1'],
+            $listed(['id' => 0, 'competencyframeworkid' => $fwid])
+        );
+        $this->assertSame(['A', '— A2', 'B', '— B1'], $listed(['id' => $ids['A1'], 'competencyframeworkid' => $fwid]));
+    }
 }

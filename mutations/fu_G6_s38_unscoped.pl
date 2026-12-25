@@ -1,1 +1,1 @@
-s/WHERE ucp\.planid = :planid AND ucp\.userid = :userid/WHERE (ucp.planid = :planid OR 1 = 1) AND ucp.userid = :userid/;
+s/WHERE ucp\.userid = :userid AND ucp\.planid %s/WHERE ucp.userid = :userid AND (ucp.planid %s OR 1 = 1)/;

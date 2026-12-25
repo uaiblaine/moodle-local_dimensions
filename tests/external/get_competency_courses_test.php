@@ -339,6 +339,51 @@ final class get_competency_courses_test extends \advanced_testcase {
     }
 
     /**
+     * No activity of a section restricted for the learner is named, as on the course page.
+     *
+     * The section shows its restriction, so core prints its name and the condition and nothing inside it. The
+     * same activities in an open section are the control: the plain one is listed, the one with a restriction
+     * of its own is listed as locked, the one hidden entirely is not.
+     *
+     * @return void
+     */
+    public function test_execute_names_no_activity_of_a_restricted_section(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $CFG->enableavailability = 1;
+        $competencyid = $this->set_up_competency();
+        $course = $this->getDataGenerator()->create_course(['numsections' => 2]);
+        \core_competency\api::add_competency_to_course((int) $course->id, $competencyid);
+        $date = '{"type":"date","d":">=","t":' . (time() + WEEKSECS) . '}';
+        $shown = '{"op":"&","c":[' . $date . '],"showc":[true]}';
+        $hidden = '{"op":"&","c":[' . $date . '],"showc":[false]}';
+        $DB->set_field('course_sections', 'availability', $shown, ['course' => $course->id, 'section' => 2]);
+
+        foreach ([1 => 'Open', 2 => 'Restricted'] as $section => $label) {
+            foreach (['plain' => null, 'locked' => $shown, 'hidden' => $hidden] as $kind => $availability) {
+                $module = $this->getDataGenerator()->create_module('page', [
+                    'course' => $course->id,
+                    'section' => $section,
+                    'name' => "$label $kind",
+                    'availability' => $availability,
+                ]);
+                \core_competency\api::add_competency_to_course_module((int) $module->cmid, $competencyid);
+            }
+        }
+        rebuild_course_cache((int) $course->id, true);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user((int) $user->id, (int) $course->id, 'student');
+
+        // The precondition: the section is shown to the learner with its condition, not hidden entirely.
+        $info = get_fast_modinfo((int) $course->id, (int) $user->id)->get_section_info(2);
+        $this->assertFalse($info->uservisible);
+        $this->assertNotEmpty($info->availableinfo);
+
+        $activities = $this->cleaned_result_for($competencyid, $user)[(int) $course->id]['activities'];
+        $this->assertSame(['Open plain' => false, 'Open locked' => true], array_column($activities, 'locked', 'name'));
+    }
+
+    /**
      * An actively enrolled viewer gets an open card.
      *
      * @return void

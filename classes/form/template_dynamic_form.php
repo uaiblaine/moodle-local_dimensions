@@ -148,19 +148,13 @@ class template_dynamic_form extends \core_form\dynamic_form {
         lp_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         lp_handler::create()->instance_form_definition($mform, $this->get_templateid(), '');
 
-        // Cascade explainer, naming the two cascading selects and placed right above them.
+        // Cascade explainer, a line with its help right above the cascading selects.
+        $inherit = get_string('enrollmentfilter_inherit', 'local_dimensions');
         $cascadehelp = $mform->createElement(
             'static',
             'local_dimensions_cascadehelp',
-            '',
-            get_string('cascade_help', 'local_dimensions', (object) [
-                'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
-                'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
-                'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
-                'showdate' => get_string('showlockeddate', 'local_dimensions'),
-                'displaymode' => get_string('displaymode', 'local_dimensions'),
-                'tracker' => get_string('displaymode_competencies', 'local_dimensions'),
-            ])
+            get_string('cascade', 'local_dimensions'),
+            get_string('cascade_note', 'local_dimensions', $inherit)
         );
         $cascadetarget = 'customfield_' . constants::CFIELD_ENROLLMENTFILTER;
         if ($mform->elementExists($cascadetarget)) {
@@ -168,6 +162,16 @@ class template_dynamic_form extends \core_form\dynamic_form {
         } else {
             $mform->addElement($cascadehelp);
         }
+        $mform->addHelpButton('local_dimensions_cascadehelp', 'cascade', 'local_dimensions', '', false, (object) [
+            'inherit' => $inherit,
+            'enrol' => get_string('enrollmentfilter', 'local_dimensions'),
+            'enrolled' => get_string('enrollmentfilter_enrolled', 'local_dimensions'),
+            'redirect' => get_string('singlecourseredirect', 'local_dimensions'),
+            'lockedcard' => get_string('lockedcardmode', 'local_dimensions'),
+            'showdate' => get_string('showlockeddate', 'local_dimensions'),
+            'displaymode' => get_string('displaymode', 'local_dimensions'),
+            'tracker' => get_string('displaymode_competencies', 'local_dimensions'),
+        ]);
 
         // Show each cascade setting only for the display mode it affects. The displaymode select
         // submits the 1-based option index, which equals the DISPLAYMODE_* constant by construction.
@@ -203,20 +207,28 @@ class template_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Apply the lp handler's after-data field tweaks and attach the modal's JavaScript.
+     * Apply the lp handler's after-data field tweaks.
      *
-     * Runs on both render and submit, so the tweaks apply when the modal first opens; see
-     * competency_dynamic_form::definition_after_data() for why the JavaScript is queued here.
+     * Runs on both render and submit, so the tweaks apply when the modal first opens. The form's JavaScript is queued
+     * in render().
      */
     public function definition_after_data() {
-        global $PAGE;
-
         parent::definition_after_data();
         lp_handler::create()->set_edit_context_hint($this->get_context_for_dynamic_submission());
         lp_handler::create()->instance_form_definition_after_data($this->_form, $this->get_templateid());
 
         // SCSS is plain text: pin its editor to FORMAT_PLAIN so it never opens as a rich editor.
         helper::force_customscss_plain($this->_form);
+    }
+
+    /**
+     * Draw the form with its JavaScript (colour swatch, contrast panel): {@see competency_dynamic_form::render()} for why
+     * it is queued here.
+     *
+     * @return string HTML
+     */
+    public function render() {
+        global $PAGE;
 
         // Live swatch next to the bg/text colour custom fields.
         $PAGE->requires->js_call_amd('local_dimensions/central/colour_swatch', 'init', [
@@ -229,6 +241,8 @@ class template_dynamic_form extends \core_form\dynamic_form {
             constants::CFIELD_CUSTOMBGCOLOR,
             constants::CFIELD_CUSTOMTEXTCOLOR,
         ]);
+
+        return parent::render();
     }
 
     /**
@@ -299,9 +313,7 @@ class template_dynamic_form extends \core_form\dynamic_form {
         lp_handler::create()->instance_form_save_with_image($data, $id <= 0, $templateid);
 
         \local_dimensions\template_metadata_cache::invalidate_template($templateid);
-        if (get_config('local_dimensions', 'enablecustomscss')) {
-            \local_dimensions\scss_manager::invalidate_cache($templateid, 'lp');
-        }
+        \local_dimensions\scss_manager::invalidate_cache($templateid, 'lp');
 
         return ['templateid' => $templateid];
     }

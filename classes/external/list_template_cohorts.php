@@ -31,6 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\local\plaintext;
 
 /**
  * Web service: cohorts attached to a template + counts.
@@ -70,27 +71,40 @@ class list_template_cohorts extends external_api {
         \core_competency\api::require_enabled();
         require_capability('moodle/competency:templateview', $context);
 
+        $cohortids = array_map(
+            static fn(template_cohort $relation): int => (int) $relation->get('cohortid'),
+            template_cohort::get_relations_by_templateid($template->get('id'))
+        );
+        if (!$cohortids) {
+            return ['cohorts' => []];
+        }
+        // Core puts one membership row per person and cohort, so the plans' join counts each plan once.
+        [$insql, $inparams] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'cid');
+        $names = $DB->get_records_select_menu('cohort', "id $insql", $inparams, '', 'id, name');
+        $members = $DB->get_records_sql_menu(
+            "SELECT cohortid, COUNT(1) FROM {cohort_members} WHERE cohortid $insql GROUP BY cohortid",
+            $inparams
+        );
+        $plans = $DB->get_records_sql_menu(
+            "SELECT cm.cohortid, COUNT(p.id)
+               FROM {cohort_members} cm
+               JOIN {competency_plan} p ON p.userid = cm.userid AND p.templateid = :tid
+              WHERE cm.cohortid $insql
+           GROUP BY cm.cohortid",
+            $inparams + ['tid' => $template->get('id')]
+        );
+
         $cohorts = [];
-        foreach (template_cohort::get_relations_by_templateid($template->get('id')) as $relation) {
-            $cohortid = (int) $relation->get('cohortid');
-            $cohort = $DB->get_record('cohort', ['id' => $cohortid], 'id, name');
-            if (!$cohort) {
+        foreach ($cohortids as $cohortid) {
+            if (!isset($names[$cohortid])) {
                 continue;
             }
-            $members = $DB->count_records('cohort_members', ['cohortid' => $cohortid]);
-            $plans = $DB->count_records_sql(
-                "SELECT COUNT(p.id)
-                   FROM {competency_plan} p
-                  WHERE p.templateid = :tid
-                    AND p.userid IN (SELECT cm.userid FROM {cohort_members} cm WHERE cm.cohortid = :cid)",
-                ['tid' => $template->get('id'), 'cid' => $cohortid]
-            );
             // Plain spelling: the participants modal and the enrolment tab write it through textContent.
             $cohorts[] = [
                 'cohortid' => $cohortid,
-                'name' => format_string($cohort->name, true, ['context' => $context, 'escape' => false]),
-                'members' => (int) $members,
-                'plans' => (int) $plans,
+                'name' => plaintext::format($names[$cohortid], $context),
+                'members' => (int) ($members[$cohortid] ?? 0),
+                'plans' => (int) ($plans[$cohortid] ?? 0),
             ];
         }
         return ['cohorts' => $cohorts];

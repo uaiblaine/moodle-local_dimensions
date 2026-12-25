@@ -57,7 +57,7 @@ class sync_template_cohort extends \core\task\adhoc_task {
            click both queue for the same pair): a doubled run would race
            get_missing_plans and create every plan twice — competency_plan has
            no unique index on (templateid, userid). */
-        \core\task\manager::queue_adhoc_task($task, true);
+        \local_dimensions\local\task_queue::queue_once($task);
     }
 
     /**
@@ -86,31 +86,49 @@ class sync_template_cohort extends \core\task\adhoc_task {
         $cohortid = (int) $data->cohortid;
         $recreateunlinked = !empty($data->recreateunlinked);
 
-        if (!template::record_exists($templateid)) {
-            return;
-        }
-        if (!template_cohort::get_relation($templateid, $cohortid)->get('id')) {
-            return;
-        }
-        $refusal = self::refusal(new template($templateid), $cohortid);
-        if ($refusal !== '') {
-            mtrace('local_dimensions: no plans created from template ' . $templateid . ' for cohort '
-                . $cohortid . ': ' . $refusal . '.');
-            return;
-        }
-        /* Core's method checks for an existing plan, then inserts, and competency_plan has no
-           unique index on (templateid, userid): two runs for the same pair, queued by two
-           managers (the dedupe key includes the user), would give a member two plans. */
-        $lockfactory = \core\lock\lock_config::get_lock_factory('local_dimensions');
-        $lock = $lockfactory->get_lock('sync_template_cohort_' . $templateid . '_' . $cohortid, 60);
-        if (!$lock) {
-            throw new \moodle_exception('locktimeout');
-        }
+        $lock = self::lock_plans($templateid, 60);
         try {
+            // Asked under the lock: the wait may be long, and a cohort taken off the template meanwhile gets no plan
+            // (core creates them without asking for the relation).
+            if (
+                !template::record_exists($templateid)
+                || !template_cohort::get_relation($templateid, $cohortid)->get('id')
+            ) {
+                return;
+            }
+            $refusal = self::refusal(new template($templateid), $cohortid);
+            if ($refusal !== '') {
+                mtrace('local_dimensions: no plans created from template ' . $templateid . ' for cohort '
+                    . $cohortid . ': ' . $refusal . '.');
+                return;
+            }
             api::create_plans_from_template_cohort($templateid, $cohortid, $recreateunlinked);
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Take the lock under which this plugin creates plans from a template.
+     *
+     * Core checks for an existing plan, then inserts, and competency_plan has no unique index on
+     * (templateid, userid). Two runs of one template that reach the same person (the same cohort queued
+     * by two managers, two cohorts sharing members, a single plan added meanwhile) would give them two
+     * plans, so the lock is the template's, never the pair's. Not covered: core's own cohort page
+     * (tool_lp/template_cohorts.php), its scheduled sync and its web services, which take no lock.
+     *
+     * @param int $templateid The template.
+     * @param int $timeout Seconds to wait for another run.
+     * @return \core\lock\lock The lock, for the caller to release.
+     * @throws \moodle_exception 'central_plans_busy' when another run still holds it.
+     */
+    public static function lock_plans(int $templateid, int $timeout): \core\lock\lock {
+        $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')
+            ->get_lock('template_plans_' . $templateid, $timeout);
+        if (!$lock) {
+            throw new \moodle_exception('central_plans_busy', 'local_dimensions');
+        }
+        return $lock;
     }
 
     /**

@@ -33,6 +33,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\plan_status;
 
 /**
@@ -101,26 +102,27 @@ class list_template_participants extends external_api {
         require_capability('moodle/competency:templateview', $context);
         $tid = (int) $template->get('id');
 
-        // Attached cohorts (id => name); validate the cohort filter against them.
-        $attached = [];
-        foreach (template_cohort::get_relations_by_templateid($tid) as $relation) {
-            $cid = (int) $relation->get('cohortid');
-            $cohort = $DB->get_record('cohort', ['id' => $cid], 'id, name');
-            if ($cohort) {
-                $attached[$cid] = format_string($cohort->name, true, ['context' => $context]);
-            }
-        }
+        // Attached cohorts that still exist; validate the cohort filter against them.
+        $attached = array_map(intval(...), $DB->get_fieldset_sql(
+            "SELECT c.id
+               FROM {cohort} c
+               JOIN {" . template_cohort::TABLE . "} tc ON tc.cohortid = c.id
+              WHERE tc.templateid = :tid",
+            ['tid' => $tid]
+        ));
         $cohortfilter = (int) $params['cohortid'];
-        if ($cohortfilter > 0 && !isset($attached[$cohortfilter])) {
+        if ($cohortfilter > 0 && !in_array($cohortfilter, $attached, true)) {
             $cohortfilter = 0;
         }
 
         // Plans tied to this template (linked, plus unlinked individual ones when requested).
         $where = '(p.templateid = :tid';
         $sqlparams = ['tid' => $tid];
-        if ($params['includeindividual']) {
-            $where .= ' OR (p.templateid IS NULL AND p.origtemplateid = :otid)';
-            $sqlparams['otid'] = $tid;
+        $readable = $params['includeindividual'] ? self::readable_detached_plans($tid) : [];
+        if ($readable) {
+            [$insql, $inparams] = $DB->get_in_or_equal($readable, SQL_PARAMS_NAMED, 'detached');
+            $where .= " OR (p.templateid IS NULL AND p.id $insql)";
+            $sqlparams += $inparams;
         }
         $where .= ')';
 
@@ -156,12 +158,12 @@ class list_template_participants extends external_api {
         $items = [];
         if (!empty($records)) {
             $membership = self::cohort_membership(
-                array_keys($attached),
+                $attached,
                 array_map(static fn($r) => (int) $r->userid, $records),
                 $context
             );
             // Plain spelling, like the cohort names: the grid writes its cells through textContent.
-            $modelname = format_string($template->get('shortname'), true, ['context' => $context, 'escape' => false]);
+            $modelname = plaintext::format($template->get('shortname'), $context);
             foreach ($records as $record) {
                 $isindividual = $record->templateid === null;
                 $cohorts = $membership[(int) $record->userid] ?? [];
@@ -183,6 +185,43 @@ class list_template_participants extends external_api {
         }
 
         return ['items' => $items, 'total' => (int) $total];
+    }
+
+    /**
+     * The plans once created from the template and unlinked since, of those the current user may read.
+     *
+     * Reading the template covers the plans linked to it. An unlinked one is its owner's plan again, so it
+     * takes core's own rule for a person's plans, asked for every plan the count and the pages cover.
+     *
+     * @param int $templateid The template.
+     * @return int[] Plan ids.
+     */
+    private static function readable_detached_plans(int $templateid): array {
+        global $DB;
+
+        $ctxfields = \context_helper::get_preload_record_columns_sql('ctx');
+        $plans = $DB->get_recordset_sql(
+            "SELECT p.id, p.userid, p.status, $ctxfields
+               FROM {competency_plan} p
+               JOIN {user} u ON u.id = p.userid AND u.deleted = 0
+               JOIN {context} ctx ON ctx.instanceid = u.id AND ctx.contextlevel = :userlevel
+              WHERE p.templateid IS NULL AND p.origtemplateid = :templateid",
+            ['userlevel' => CONTEXT_USER, 'templateid' => $templateid]
+        );
+        $draftstatuses = plan::get_draft_statuses();
+        $readable = [];
+        foreach ($plans as $row) {
+            \context_helper::preload_from_record($row);
+            $userid = (int) $row->userid;
+            $canread = in_array((int) $row->status, $draftstatuses, true)
+                ? plan::can_read_user_draft($userid)
+                : plan::can_read_user($userid);
+            if ($canread) {
+                $readable[] = (int) $row->id;
+            }
+        }
+        $plans->close();
+        return $readable;
     }
 
     /**
@@ -209,7 +248,7 @@ class list_template_participants extends external_api {
         );
         $map = [];
         foreach ($rows as $row) {
-            $map[(int) $row->userid][] = format_string($row->name, true, ['context' => $context, 'escape' => false]);
+            $map[(int) $row->userid][] = plaintext::format($row->name, $context);
         }
         return $map;
     }

@@ -24,6 +24,7 @@ use core_reportbuilder\local\entities\base;
 use core_reportbuilder\local\filters\{boolean_select, date, number, select, text};
 use core_reportbuilder\local\helpers\{database, format};
 use core_reportbuilder\local\report\{column, filter};
+use local_dimensions\local\plaintext;
 use local_dimensions\reportbuilder\local\helpers\link;
 use moodle_url;
 use stdClass;
@@ -166,7 +167,7 @@ class plan extends base {
                 }
                 return link::to_page(
                     new moodle_url('/admin/tool/lp/plan.php', ['id' => $row->id]),
-                    format_string($name, true, ['escape' => false])
+                    plaintext::format($name)
                 );
             });
 
@@ -273,7 +274,8 @@ class plan extends base {
             'duedate',
             new lang_string('column_duedate', 'local_dimensions'),
             $this->get_entity_name(),
-            "{$tablealias}.duedate"
+            // No due date is stored as 0, which reads as a date before any other: NULL matches no date operator.
+            "NULLIF({$tablealias}.duedate, 0)"
         ))->add_joins($this->get_joins());
 
         $filters[] = (new filter(

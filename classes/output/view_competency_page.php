@@ -30,6 +30,7 @@ use renderer_base;
 use moodle_url;
 use local_dimensions\calculator;
 use local_dimensions\constants;
+use local_dimensions\local\plaintext;
 use local_dimensions\scss_manager;
 
 /**
@@ -127,6 +128,16 @@ class view_competency_page implements renderable, templatable {
                 'herokey' => $herostate['key'],
                 'herostatejson' => $herostate['statejson'],
             ];
+
+            // Other plugins may add status pills beside the title; the owner is the learner, not the viewer.
+            $statushook = new \local_dimensions\hook\competency_status_badges(
+                (int) $this->userid,
+                [(int) $this->competency->id]
+            );
+            \core\di::get(\core\hook\manager::class)->dispatch($statushook);
+            $badges = $statushook->get_badges((int) $this->competency->id);
+            $data['hero']['statusbadges'] = $badges;
+            $data['hero']['hasstatusbadges'] = !empty($badges);
         }
 
         // Prepare course cards data.
@@ -156,7 +167,7 @@ class view_competency_page implements renderable, templatable {
             /* fullname lands in a triple stash, so it keeps the escaped spelling; the label lands in
                a double-stashed aria-label, so it is built from the plain one. */
             $coursecontext = \core\context\course::instance($cid);
-            $plainname = format_string($course->fullname, true, ['context' => $coursecontext, 'escape' => false]);
+            $plainname = plaintext::format($course->fullname, $coursecontext);
             $data['courses'][] = [
                 'courseid' => $course->id,
                 'fullname' => format_string($course->fullname, true, ['context' => $coursecontext]),
