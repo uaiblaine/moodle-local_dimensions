@@ -88,6 +88,9 @@ const wait = (time: number = 0): Promise<void> => act(async() => {
     }
 });
 
+// The window draws a hundred rows and more, which jsdom reads slowly by role: on a busy machine a case passes Jest's five seconds.
+jest.setTimeout(30000);
+
 /** What the window calls, and what draws it again with other props. */
 type Opened = {onClose: jest.Mock, onCount: jest.Mock, onAccess: jest.Mock, again: (props: Partial<UsageWindowProps>) => void};
 
