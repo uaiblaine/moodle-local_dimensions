@@ -22,8 +22,8 @@
  */
 
 import {
-    APPEARANCE_FIELDS, appearanceOutcome, appearancePayload, deleteOutcome, dockCount, deletionSummary, moveOutcome, movePlan,
-    preview, targetAllowed, topmost, treeOrder,
+    APPEARANCE_FIELDS, appearanceOutcome, appearancePayload, deleteEach, deleteOutcome, dockCount, deletionSummary, moveOutcome,
+    movePlan, preview, targetAllowed, topmost, treeOrder,
 } from '../../src/hubv2/bulk';
 import type {AppearanceName, Choice} from '../../src/hubv2/bulk';
 import {actionState, actionsFor} from '../../src/hubv2/commands';
@@ -82,6 +82,7 @@ const labels: Labels = {
     'hubv2_bulk_delete_done': 'deleted {$a}',
     'hubv2_bulk_delete_done_one': 'deleted one',
     'hubv2_bulk_delete_kept': 'kept {$a}',
+    'hubv2_delete_unknown': 'nobody knows of {$a}',
     'hubv2_delete_blocked_courses': '{$a} courses',
     'hubv2_delete_blocked_courses_one': '1 course',
     'hubv2_delete_blocked_courses_some': 'some courses',
@@ -343,7 +344,49 @@ describe('the delete confirmation and the outcomes', () => {
     });
 
     it('says what a delete did and which were kept', () => {
-        expect(deleteOutcome(labels, 2, [])).toBe('deleted 2');
-        expect(deleteOutcome(labels, 1, ['B', 'D'])).toBe('deleted one kept B, D');
+        expect(deleteOutcome(labels, {deleted: 2, kept: [], lost: null, left: 0})).toBe('deleted 2');
+        expect(deleteOutcome(labels, {deleted: 1, kept: ['B', 'D'], lost: null, left: 0})).toBe('deleted one kept B, D');
+    });
+
+    it('says of the one nobody answered for that it is not known, and never that it was kept', () => {
+        expect(deleteOutcome(labels, {deleted: 0, kept: [], lost: 'A', left: 0})).toBe('deleted 0 nobody knows of A');
+        expect(deleteOutcome(labels, {deleted: 1, kept: ['B'], lost: 'A', left: 2}))
+            .toBe('deleted one kept B nobody knows of A left 2');
+    });
+});
+
+describe('a bulk delete', () => {
+    /**
+     * Delete 1 to 4, core's answers as given, true for the others.
+     *
+     * @param {object} answers The answer for each, or what it rejects with.
+     * @returns {Promise} Resolves with the run, what was asked and what was told as deleted.
+     */
+    const run = async(answers: Record<number, unknown>) => {
+        const asked: number[] = [];
+        const told: number[] = [];
+        const result = await deleteEach([1, 2, 3, 4], async(id) => {
+            asked.push(id);
+            const answer = answers[id] ?? true;
+            if (typeof answer !== 'boolean') {
+                throw answer;
+            }
+            return answer;
+        }, (id) => told.push(id));
+        return {result, asked, told};
+    };
+
+    it('passes over what core refuses, by an answer or by an exception', async() => {
+        expect(await run({'1': false, '3': {errorcode: 'nopermissions', message: 'No.'}})).toEqual({
+            result: {deleted: [2, 4], refused: [1, 3], lost: null, left: []}, asked: [1, 2, 3, 4], told: [2, 4],
+        });
+    });
+
+    it('ends at one nobody answered for, which is neither deleted nor refused', async() => {
+        expect(await run({'1': false, '3': new Error('HTTP 504: Gateway Timeout')})).toEqual({
+            result: {deleted: [2], refused: [1], lost: 3, left: [4]}, asked: [1, 2, 3], told: [2],
+        });
+        const {result} = await run({'1': new TypeError('Failed to fetch')});
+        expect(result).toEqual({deleted: [], refused: [], lost: 1, left: [2, 3, 4]});
     });
 });

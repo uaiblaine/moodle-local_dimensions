@@ -140,9 +140,9 @@ const edgeStep = /* @__PURE__ */ __name((y, top, bottom) => {
   }
   return above > below ? -EDGE_STEP : EDGE_STEP;
 }, "edgeStep");
-const meansEdge = /* @__PURE__ */ __name((from, y, top, bottom) => {
+const meansEdge = /* @__PURE__ */ __name((been, y, top, bottom) => {
   const step = edgeStep(y, top, bottom);
-  return step !== 0 && (edgeStep(from, top, bottom) === 0 || (y - from) * Math.sign(step) >= EDGE_PULL);
+  return step !== 0 && (step > 0 ? y - been.high : been.low - y) >= EDGE_PULL;
 }, "meansEdge");
 export {
   CLIMB,

@@ -10,10 +10,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A press is a click until the pointer has gone further than a hand that means to stay still and QUICK has passed: let go
  * before that it selects the row pressed, wherever it ends, so a trembling or hurried click moves nothing. The list takes hold
  * of the pointer only then, or a plain click would never reach its row. The click the browser sends after a drag is swallowed.
- * A row taken hold of while a move is out waits with words, and becomes a drag where the pointer is once that move has ended.
+ * A row taken hold of while a move is out waits with words, and becomes a drag where the pointer is once that move has ended. The
+ * rows may have moved under it at that moment, so it is dropped nowhere until the person has gone on with it. Escape gives it up,
+ * waiting or not.
  *
- * Near an edge the list scrolls, but not for a press that began there: the last row in sight is in the edge's zone, and would
- * run away under a hand that has not moved.
+ * Near an edge the list scrolls, but only for a pointer that went towards it: the last row in sight is at the edge, and would run
+ * away under a hand that has not moved.
  *
  * The rows are measured where they are drawn, each time: the list scrolls under a pointer that stands still. React hears of a
  * drag only when its target changes; the copy that follows the pointer is moved by its style.
@@ -84,10 +86,19 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
     let waiting = 0;
     let edge = 0;
     let step = 0;
-    let away = false;
+    let been = { high: 0, low: 0 };
+    let why = null;
+    let woke = null;
     let resting = { on: "", timer: 0 };
     const heard = [];
     const at = /* @__PURE__ */ __name(() => host.current, "at");
+    const note = /* @__PURE__ */ __name((event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+      been = { high: Math.min(been.high, pointer.y), low: Math.max(been.low, pointer.y) };
+      if (woke && !withinReach(woke, pointer)) {
+        woke.left = true;
+      }
+    }, "note");
     const place2 = /* @__PURE__ */ __name(() => {
       const element = ghost.current;
       if (element) {
@@ -157,8 +168,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       const { left, right } = element.getBoundingClientRect();
       const { top, bottom } = scroller === pageScroller() ? { top: 0, bottom: window.innerHeight } : shownOf(scroller);
       const near = edgeStep(pointer.y, top, bottom);
-      away = away || near === 0;
-      step = pointer.x < left || pointer.x > right || !(away || meansEdge(press2.y, pointer.y, top, bottom)) ? 0 : near;
+      step = pointer.x < left || pointer.x > right || !meansEdge(been, pointer.y, top, bottom) ? 0 : near;
       const roll = /* @__PURE__ */ __name(() => {
         scroller.scrollBy({ top: step, behavior: "instant" });
         aim();
@@ -185,6 +195,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       }
       if (bar !== null) {
         phase = "barred";
+        why = bar;
         setBarred(bar);
         return;
       }
@@ -208,7 +219,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
         }
         return;
       }
-      pointer = { x: event.clientX, y: event.clientY };
+      note(event);
       if (phase === "dragging") {
         follow();
       } else if (phase === "barred") {
@@ -231,15 +242,19 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       const was = phase;
       const quick = event.timeStamp - press2.at < QUICK;
       if (was === "dragging") {
-        pointer = { x: event.clientX, y: event.clientY };
+        note(event);
         aim();
       }
+      const unmeant = woke !== null && (!woke.left || event.timeStamp - woke.at < QUICK);
       const last = target;
       stop();
       if (was === "barred" || was === "pressed" && !far) {
         return;
       }
       swallowClick();
+      if (unmeant) {
+        return;
+      }
       if (was === "pressed" || was === "dragging" && (quick || last.kind === "same")) {
         at().select(id);
       } else if (was === "dragging" && last.kind === "place") {
@@ -253,6 +268,14 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       }
     }, "onLost");
     const onKey = /* @__PURE__ */ __name((event) => {
+      if (phase === "barred" && event.key === "Escape") {
+        spend();
+        if (why === "moves") {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+        return;
+      }
       if (phase !== "dragging") {
         return;
       }
@@ -308,8 +331,9 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
         stop();
         phase = "pressed";
         far = false;
-        away = false;
+        woke = null;
         pointer = { x: event.clientX, y: event.clientY };
+        been = { high: pointer.y, low: pointer.y };
         press2 = { id, pointerid: event.pointerId, ...pointer, at: event.timeStamp };
         heard.forEach(([type, listener]) => document.addEventListener(type, listener, true));
       }, "press"),
@@ -321,6 +345,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       freed: /* @__PURE__ */ __name(() => {
         if (phase === "barred") {
           setBarred(null);
+          woke = { ...pointer, at: performance.now(), left: false };
           start();
         }
       }, "freed"),

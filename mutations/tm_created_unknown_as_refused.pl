@@ -1,1 +1,1 @@
-s/made\.id === null && !isRefusal\(error\) \? createdOrNot\(parent, name\) : messageOf\(error\)/messageOf(error)/;
+s/made\.id === null && !isRefusal\(error\) \? await createdOrNot\(parent, name\) : messageOf\(error\)/messageOf(error)/;

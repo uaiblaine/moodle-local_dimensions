@@ -570,6 +570,16 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Presses Shift+F10, the keyboard's way to a context menu; core's step for a named key has no F keys.
+     *
+     * @When I press Shift+F10
+     * @return void
+     */
+    public function i_press_shift_f10(): void {
+        behat_base::type_keys($this->getSession(), [behat_keys::SHIFT, behat_keys::F10]);
+    }
+
+    /**
      * Checks that two competencies hold the same data: their own fields, their custom fields and their files.
      *
      * What two competencies cannot share is left out: ids, the ID number, their place among their siblings and the

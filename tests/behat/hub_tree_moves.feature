@@ -116,7 +116,7 @@ Feature: Move a competency in the tree of the Competency hub, and undo it
     And I click on "Expand all" "button"
     And I should see "Leaf C3" in the ".local-dimensions-hubv2-tree" "css_element"
     And I click on "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf C1']]" "xpath_element"
-    And I press the shift f10 key
+    And I press Shift+F10
     And I press the m key
     And I press the enter key
     And the "aria-selected" attribute of "//*[contains(@class, 'local-dimensions-hubv2-movedialog')]//li[@role='treeitem'][contains(., 'Domain C')]" "xpath_element" should contain "true"

@@ -52,7 +52,7 @@ export const EDGE_EVERY = 30;
 /** How long the pointer stays near an edge before the first step, in milliseconds. */
 export const EDGE_WAIT = 250;
 
-/** How far a pointer pressed near an edge goes towards it before that means to scroll, in pixels: half a row. */
+/** How far a pointer goes towards an edge before that means to scroll, in pixels: half a row. */
 export const EDGE_PULL = 18;
 
 /** The level of the framework's own children (outlinerows.ts). */
@@ -301,16 +301,16 @@ export const edgeStep = (y: number, top: number, bottom: number): number => {
 };
 
 /**
- * Whether a pointer near an edge means it to scroll. The first and the last row in sight stand in the edge's zone, so a press
- * there does not, nor a hand that trembles: it goes some way towards the edge first.
+ * Whether a pointer near an edge means it to scroll. The first and the last row in sight reach into the edge's zone and out of
+ * it, so a press on either does not, wherever on the row, nor a hand that trembles: it goes some way towards the edge first.
  *
- * @param {number} from Where the button went down, on the same scale as the edges.
+ * @param {object} been The highest and the lowest the pointer was since the press, on the same scale as the edges.
  * @param {number} y The pointer.
  * @param {number} top The top edge.
  * @param {number} bottom The bottom edge.
  * @returns {boolean} Whether it does.
  */
-export const meansEdge = (from: number, y: number, top: number, bottom: number): boolean => {
+export const meansEdge = (been: {high: number, low: number}, y: number, top: number, bottom: number): boolean => {
     const step = edgeStep(y, top, bottom);
-    return step !== 0 && (edgeStep(from, top, bottom) === 0 || (y - from) * Math.sign(step) >= EDGE_PULL);
+    return step !== 0 && (step > 0 ? y - been.high : been.low - y) >= EDGE_PULL;
 };

@@ -88,6 +88,36 @@ describe('the room under the tree', () => {
         expect(foot.current).toBe(0);
     });
 
+    it('goes where the page scrolls only once the list ends below the window, or what follows it would move', () => {
+        const again = draw(56);
+        // The list is as tall as its rows, and the page has more after it.
+        list.style.overflowY = 'visible';
+        const page = {scrollHeight: 2000, clientHeight: window.innerHeight, scrollTop: 0};
+        Object.defineProperty(document, 'scrollingElement', {value: page, configurable: true});
+        let top = window.innerHeight - 100 - 56;
+        list.getBoundingClientRect = () => ({bottom: top + foot.current}) as DOMRect;
+        again(0);
+        expect(foot.current).toBe(56);
+        /**
+         * Scroll the page until the list ends at a height.
+         *
+         * @param {number} to The height.
+         * @returns {void}
+         */
+        const scrollTo = (to: number): void => act(() => {
+            top = to - foot.current;
+            document.dispatchEvent(new Event('scroll'));
+        });
+        // Above the window, what is taken would pull up what is in it.
+        scrollTo(-200);
+        expect(foot.current).toBe(56);
+        scrollTo(window.innerHeight + 20);
+        expect(foot.current).toBe(36);
+        scrollTo(window.innerHeight + 300);
+        expect(foot.current).toBe(0);
+        Reflect.deleteProperty(document, 'scrollingElement');
+    });
+
     it('grows with a taller message, and shrinks no further than one that is shorter', () => {
         const again = draw(56);
         again(90);
