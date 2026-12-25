@@ -3225,7 +3225,9 @@ define(
                     return countWith(control, false);
                 },
                 items: drawnItems,
-                openItem: openItem,
+                openItem: function(item) {
+                    openSuggested(item, planId);
+                },
                 dropTerm: applyFilter,
             });
 
@@ -3518,6 +3520,21 @@ define(
                 const title = item.querySelector('.local-dimensions-accordion-title');
                 return {label: title ? title.textContent.trim() : '', element: item};
             });
+        }
+
+        /**
+         * Open what a suggestion named: its detail dialogue in the Journey, where the list is not drawn, else its row.
+         *
+         * @param {HTMLElement} item The accordion item.
+         * @param {number} planId The plan id
+         */
+        function openSuggested(item, planId) {
+            const summary = document.querySelector('.local-dimensions-plan-summary');
+            if (summary && summary.classList.contains('local-dimensions-journey-on')) {
+                openDetailModal(item, planId).catch(Notification.exception);
+                return;
+            }
+            openItem(item);
         }
 
         /**
@@ -3962,6 +3979,8 @@ define(
             if (summary) {
                 summary.classList.toggle('local-dimensions-journey-on', journeyOn);
             }
+            // The Journey has no "Organise", so the line is folded again for the controls the view leaves on it.
+            Line.repaint();
         }
 
         /**
@@ -4003,6 +4022,10 @@ define(
                 isShown: function(competencyId) {
                     const item = row(competencyId);
                     return Boolean(item) && !item.classList.contains('local-dimensions-hidden');
+                },
+                saysNothingFound: function() {
+                    const noresults = document.getElementById('local-dimensions-viewplan-noresults');
+                    return Boolean(noresults) && !noresults.hidden;
                 },
             });
         }

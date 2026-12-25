@@ -196,7 +196,7 @@ final class sync_template_cohort_test extends \advanced_testcase {
             $this->run_task();
             $this->fail('The task ran without the lock.');
         } catch (\moodle_exception $e) {
-            $this->assertSame('locktimeout', $e->errorcode);
+            $this->assertSame('central_plans_busy', $e->errorcode);
         } finally {
             unset($CFG->lock_factory);
         }
@@ -235,7 +235,7 @@ final class sync_template_cohort_test extends \advanced_testcase {
                 $this->with_held($held, $attempt);
                 $this->fail("Plans were created for $label during another run of the template.");
             } catch (\moodle_exception $e) {
-                $this->assertSame('locktimeout', $e->errorcode, $label);
+                $this->assertSame('central_plans_busy', $e->errorcode, $label);
             }
             $this->assertSame(0, $this->plans(), $label);
         }

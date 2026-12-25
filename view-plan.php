@@ -171,7 +171,7 @@ $PAGE->requires->strings_for_js([
     'evidence_date', 'evidence_details', 'evidence_grade', 'evidence_journey', 'evidence_link', 'evidence_note',
     'evidence_open_link', 'evidence_position', 'evidence_rule_completed', 'evidence_rule_reviewsent',
     'evidence_rule_sendreview', 'evidence_rule_stale', 'evidence_rule_viewrule', 'evidence_type_rule',
-    'evidence_view_details', 'go_to_activity', 'item_not_completed', 'learn_more', 'locked', 'outcome_complete',
+    'evidence_view_details', 'go_to_activity', 'item_not_completed', 'journey_fold', 'learn_more', 'locked', 'outcome_complete',
     'outcome_recommend', 'proficiency', 'proficient', 'progress_tab', 'related_content', 'rules_sr_inprogress',
     'rules_sr_proficient', 'rules_sr_progress', 'rules_sr_progress_items', 'rules_sr_todo', 'scale_about',
     'show_less', 'show_more', 'status_notyetproficient', 'status_notyetrated', 'taxonomy_def_behaviour',

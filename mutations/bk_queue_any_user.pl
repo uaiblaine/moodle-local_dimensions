@@ -1,2 +1,2 @@
-s/
-                && \(int\) \$queued->get_userid\(\) === \(int\) \$task->get_userid\(\)//;
+s/\(int\) \$queued->userid === \(int\) \$task->get_userid\(\)
+                && //;

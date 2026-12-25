@@ -48,13 +48,14 @@ final class task_queue {
     public static function queue_once(adhoc_task $task): void {
         global $DB;
 
-        foreach (manager::get_adhoc_tasks(get_class($task)) as $queued) {
+        // Only the exhausted rows are read: a caller queues one task a course, and the queue may be long.
+        $exhausted = ['classname' => manager::get_canonical_class_name($task), 'attemptsavailable' => 0];
+        foreach ($DB->get_records('task_adhoc', $exhausted, '', 'id, userid, customdata') as $queued) {
             if (
-                $queued->get_attempts_available() <= 0
-                && (int) $queued->get_userid() === (int) $task->get_userid()
-                && (string) $queued->get_custom_data_as_string() === (string) $task->get_custom_data_as_string()
+                (int) $queued->userid === (int) $task->get_userid()
+                && (string) $queued->customdata === (string) $task->get_custom_data_as_string()
             ) {
-                $DB->delete_records('task_adhoc', ['id' => $queued->get_id()]);
+                $DB->delete_records('task_adhoc', ['id' => $queued->id]);
             }
         }
         manager::queue_adhoc_task($task, true);

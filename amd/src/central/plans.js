@@ -328,13 +328,14 @@ const deleteTemplate = oneAtATime(async(pane, id, name) => {
 
 /**
  * Remove a competency from the template after a lightweight confirm, then refresh the tab.
+ * One press at a time.
  *
  * @param {HTMLElement} pane
  * @param {String|Number} id
  * @param {String} name
  * @return {Promise<void>}
  */
-const removeCompetency = async(pane, id, name) => {
+const removeCompetency = oneAtATime(async(pane, id, name) => {
     const competencyid = Number(id);
     const [title, body, removelabel] = await Promise.all([
         getString('central_removecompetency', 'local_dimensions'),
@@ -349,7 +350,7 @@ const removeCompetency = async(pane, id, name) => {
         args: {templateid: Number(pane.dataset.templateid), competencyid: competencyid},
     }])[0];
     reloadKeepingScroll(pane).catch(notifyError);
-};
+});
 
 /**
  * Read the persisted display-toggle choice from the shared preferences store.

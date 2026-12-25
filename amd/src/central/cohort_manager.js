@@ -29,7 +29,7 @@ import Ajax from 'core/ajax';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
-import {askSave} from 'local_dimensions/central/question';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -104,12 +104,13 @@ const refresh = async(state) => {
 
 /**
  * Detach a cohort after a lightweight confirm, then refresh the table.
+ * One press at a time.
  *
  * @param {Object} state Modal state.
  * @param {HTMLElement} row The cohort row.
  * @return {Promise<void>}
  */
-const removeCohort = async(state, row) => {
+const removeCohort = oneAtATime(async(state, row) => {
     const cohortid = Number(row.dataset.cohortid);
     // The cell holds the plain name and the confirm body is HTML: escaped here, once.
     const name = escapeHtml(row.querySelector('th').textContent);
@@ -131,7 +132,7 @@ const removeCohort = async(state, row) => {
     if (nextaction) {
         nextaction.focus();
     }
-};
+});
 
 /**
  * Handle clicks in the cohort table (sync / remove per row).

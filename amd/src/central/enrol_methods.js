@@ -29,9 +29,9 @@
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
 import Modal from 'core/modal';
-import {notifyError} from 'local_dimensions/central/errors';
+import {isNetworkError, notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
-import {askSave} from 'local_dimensions/central/question';
+import {askSave, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
@@ -705,12 +705,13 @@ const onToggleStatus = async(state, row) => {
 
 /**
  * Queue the apply/remove action for the selected courses (remove asks for confirmation).
+ * One press at a time.
  *
  * @param {Object} state Tab state.
  * @param {String} action 'apply' or 'remove'.
  * @return {Promise<void>}
  */
-const queueAction = async(state, action) => {
+const queueAction = oneAtATime(async(state, action) => {
     const courseids = [...state.selected];
     if (!courseids.length) {
         return;
@@ -750,7 +751,7 @@ const queueAction = async(state, action) => {
         ensurePolling(state);
     }
     addToast(await getString('central_enrol_apply_queued', 'local_dimensions', data.queued));
-};
+});
 
 /**
  * Poll the task queue once and flip finished rows to their fresh status.
@@ -808,8 +809,19 @@ const ensurePolling = (state) => {
         return;
     }
     state.polltimer = setInterval(() => {
-        poll(state).catch((error) => {
-            stopPolling(state);
+        poll(state).then(() => {
+            state.polllost = false;
+            return null;
+        }).catch((error) => {
+            // A lost answer says nothing of the rows, which would stay on "Processing": the next tick asks again,
+            // and the loss is told once.
+            if (!isNetworkError(error)) {
+                stopPolling(state);
+            } else if (state.polllost) {
+                return;
+            } else {
+                state.polllost = true;
+            }
             notifyError(error);
         });
     }, POLL_MS);
@@ -1207,6 +1219,7 @@ export const mount = async(container, opts) => {
         categoryid: 0,
         showhidden: false,
         selfneedskey: false,
+        polllost: false,
         query: '',
         searchtimer: null,
         selected: new Set(),
