@@ -32,6 +32,7 @@ import {getString} from 'core/str';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {notifyError} from 'local_dimensions/central/errors';
 import {askSave, oneAtATime} from 'local_dimensions/central/question';
+import {add as addToast} from 'local_dimensions/central/toast';
 
 /** @type {Object} The form's notice (templates/central/parent_rule_notice.mustache) and the select it follows. */
 const SELECTORS = {
@@ -40,30 +41,39 @@ const SELECTORS = {
 };
 
 /**
- * The name of a competency that has a rule now.
+ * A parent as it is now.
  *
  * @param {Number} id The competency; 0 for the top level.
- * @return {Promise<String|null>} Its plain name, null when it has no rule, is gone or is the top level.
+ * @return {Promise<{gone: Boolean, ruled: String|null}>} Whether the server no longer has it, and its plain name when it
+ *     has a rule.
  */
-const ruledName = async(id) => {
+const readParent = async(id) => {
     if (!(id > 0)) {
-        return null;
+        return {gone: false, ruled: null};
     }
     const answer = await Ajax.call([{
         methodname: 'local_dimensions_get_structure_node',
         args: {competencyid: id},
     }])[0];
-    return answer.found && answer.node && answer.node.ruletype ? answer.node.shortname : null;
+    const node = answer.found && answer.node ? answer.node : null;
+    return {gone: node === null, ruled: node !== null && node.ruletype ? node.shortname : null};
 };
 
 /**
- * Ask before a competency is added under a parent whose rule that resets.
+ * Ask before a competency is added under a parent whose rule that resets, and say so when the parent is gone: another
+ * manager deleted it, and the page still shows it.
  *
  * @param {Number} parentid The parent; 0 for the top level.
+ * @param {Function} onGone Reads again what the page shows, called when the parent is gone.
  * @return {Promise<Boolean>} Whether to go on: true at once when the parent has no rule.
  */
-export const confirmAdd = async(parentid) => {
-    const name = await ruledName(parentid);
+export const confirmAdd = async(parentid, onGone) => {
+    const {gone, ruled: name} = await readParent(parentid);
+    if (gone) {
+        onGone();
+        await addToast(getString('competency_add_parent_gone', 'local_dimensions'), {type: 'danger'});
+        return false;
+    }
     if (name === null) {
         return true;
     }
@@ -86,7 +96,8 @@ export const confirmAdd = async(parentid) => {
  * @return {Promise<Boolean>} Whether to go on: true at once when neither has a rule.
  */
 export const confirmMove = oneAtATime(async(name, oldparentid, newparentid, newparentname) => {
-    const [oldname, newname] = await Promise.all([ruledName(oldparentid), ruledName(newparentid)]);
+    // A new parent that is gone is not said here: core refuses the move.
+    const [{ruled: oldname}, {ruled: newname}] = await Promise.all([readParent(oldparentid), readParent(newparentid)]);
     if (oldname === null && newname === null) {
         return true;
     }

@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The workspace's modal dialogue: the command palette's and "Move to"'s frame.
+ * The workspace's modal dialogue: the frame of the command palette, of "Move to" and of the windows (Window.tsx).
  *
  * Labelled by its title, modal, the focus kept inside (Tab and Shift+Tab wrap), Escape or a press on
  * the veil around it closes it, and the focus goes back to the element that had it when the dialogue
@@ -25,6 +25,13 @@
  * Drawn on the page's body, over everything, as core's dialogues are; React still delivers its events
  * through the workspace.
  *
+ * One that holds a form of core's (holds 'form') has more over it than itself: the text editor's windows, the file
+ * picker, the calendar and the help are drawn on the page's body too, and take the focus. So the focus is not pulled
+ * back from outside the dialogue: the page behind it is made inert instead, which leaves it nowhere wrong to go, and
+ * is kept from scrolling. The veil carries the class by which core's dialogues find what they must stand above, and a
+ * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
+ * "Configure scale" does, gives it back through layerfocus.ts.
+ *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -33,9 +40,15 @@
 import {useEffect, useRef} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
+import {watchFocus} from './layerfocus';
+
+/** The class of the page's body while a window holds it still, and the property with the room its scroll bar took. */
+const HELD = 'local-dimensions-hubv2-held';
+const SCROLLBAR = '--local-dimensions-hubv2-scrollbar';
 
 /** What can take the focus inside the dialogue, in the page's order. */
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"], a[href]';
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), '
+    + '[tabindex="0"], a[href]';
 
 /** The dialogue's props. */
 export type DialogProps = {
@@ -47,9 +60,50 @@ export type DialogProps = {
     initialFocus: RefObject<HTMLElement | null>,
     // Where the focus goes on close: the element that had it at the opening, or straight to onLostFocus.
     returnTo: 'opener' | 'item',
+    // A form of core's, or controls of the workspace's own when left out.
+    holds?: 'controls' | 'form',
     onClose: () => void,
     onLostFocus: () => void,
     children: ReactNode,
+};
+
+/**
+ * The child of the page's body an element is in: the whole page around the workspace, without the layers core and the
+ * workspace draw beside it.
+ *
+ * @param {HTMLElement|null} element The element.
+ * @returns {HTMLElement|null} The child, null for none.
+ */
+const pageOf = (element: HTMLElement | null): HTMLElement | null => {
+    let page = element;
+    while (page && page.parentElement !== document.body) {
+        page = page.parentElement;
+    }
+    return page;
+};
+
+/**
+ * Keep the page behind a window from the focus, the pointer and the scrolling. A class and not a style of the body's:
+ * core's modals write that one, and clear it as they close.
+ *
+ * @param {HTMLElement|null} page The page, null for none.
+ * @returns {Function} Lets go of it.
+ */
+const holdPage = (page: HTMLElement | null): (() => void) => {
+    const {body, documentElement} = document;
+    const inert = page !== null && !page.hasAttribute('inert');
+    if (inert) {
+        page.setAttribute('inert', '');
+    }
+    body.style.setProperty(SCROLLBAR, `${Math.max(0, window.innerWidth - documentElement.clientWidth)}px`);
+    body.classList.add(HELD);
+    return () => {
+        if (inert) {
+            page.removeAttribute('inert');
+        }
+        body.classList.remove(HELD);
+        body.style.removeProperty(SCROLLBAR);
+    };
 };
 
 /**
@@ -58,8 +112,10 @@ export type DialogProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The dialogue, in a portal.
  */
-const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostFocus, children}: DialogProps): ReactNode => {
+const Dialog = (props: DialogProps): ReactNode => {
+    const {labelledby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, children} = props;
     const box = useRef<HTMLDivElement>(null);
+    const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
     latest.current = {onLostFocus, returnTo};
 
@@ -67,23 +123,29 @@ const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostF
     useEffect(() => {
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         initialFocus.current?.focus();
+        const letgo = holds === 'form' ? [holdPage(pageOf(place.current)), watchFocus(() => initialFocus.current)] : [];
         return () => {
+            // Before the focus goes back: nothing in an inert page takes it.
+            letgo.forEach((release) => release());
             if (latest.current.returnTo === 'opener' && opener && opener !== document.body && opener.isConnected) {
                 opener.focus({preventScroll: true});
             } else {
                 latest.current.onLostFocus();
             }
         };
-    }, [initialFocus]);
+    }, [initialFocus, holds]);
 
     /**
-     * Escape closes; Tab and Shift+Tab wrap inside the dialogue.
+     * Escape closes, unless a control inside has used it; Tab and Shift+Tab wrap inside the dialogue.
      *
      * @param {object} event The key event.
      * @returns {void}
      */
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         if (event.key === 'Escape') {
+            if (event.defaultPrevented) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             onClose();
@@ -99,36 +161,49 @@ const Dialog = ({labelledby, className, initialFocus, returnTo, onClose, onLostF
         }
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        const active = document.activeElement;
+        // The title, which has the focus at the opening, and the box itself come before the first control.
+        const inside: (Element | null)[] = [box.current, ...box.current.querySelectorAll('*')];
+        if (event.shiftKey && inside.indexOf(active) <= inside.indexOf(first)) {
             event.preventDefault();
             last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+        } else if (!event.shiftKey && active === last) {
             event.preventDefault();
             first.focus();
         }
     };
 
     /**
-     * A press on the veil itself, not on the dialogue, closes it.
+     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form: the focus then stays where it is.
      *
      * @param {object} event The press.
      * @returns {void}
      */
     const onVeil = (event: MouseEvent<HTMLDivElement>): void => {
-        if (event.target === event.currentTarget) {
+        if (event.target !== event.currentTarget) {
+            return;
+        }
+        if (holds === 'form') {
+            event.preventDefault();
+        } else {
             onClose();
         }
     };
 
-    return createPortal(
-        <div className="local-dimensions-hubv2-scrim" onMouseDown={onVeil}>
+    const layer = createPortal(
+        <div className={`local-dimensions-hubv2-scrim${holds === 'form' ? ' moodle-has-zindex' : ''}`} onMouseDown={onVeil}>
             <div ref={box} className={className} role="dialog" aria-modal="true" aria-labelledby={labelledby}
+                // The name core's own dialogues go by, for what looks for one by its title.
+                data-region={holds === 'form' ? 'modal' : undefined}
+                // A press beside the fields gives it the focus, which would fall on the page's body and leave Escape unheard.
+                tabIndex={holds === 'form' ? -1 : undefined}
                 onKeyDown={onKeyDown}>
                 {children}
             </div>
         </div>,
         document.body
     );
+    return holds === 'form' ? <><span ref={place} hidden />{layer}</> : layer;
 };
 
 export default Dialog;

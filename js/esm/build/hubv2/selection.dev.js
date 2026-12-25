@@ -19,6 +19,7 @@ import { entryKey, survivorKey } from "./keynav";
 import { ROOT } from "./tree";
 const LAYOUTS = ["outline", "map", "both"];
 const LAYOUT_EVENT = "local_dimensions:hubv2-layout";
+const REDRAW_EVENT = "local_dimensions:hubv2-redraw";
 const isLayout = /* @__PURE__ */ __name((value) => LAYOUTS.includes(value), "isLayout");
 const panesOf = /* @__PURE__ */ __name((layout) => ({ outline: layout !== "map", map: layout !== "outline" }), "panesOf");
 const activation = /* @__PURE__ */ __name((moving, id) => {
@@ -39,6 +40,7 @@ const nextStop = /* @__PURE__ */ __name((previous, order, tree, selected, active
 export {
   LAYOUTS,
   LAYOUT_EVENT,
+  REDRAW_EVENT,
   activation,
   isLayout,
   nextStop,

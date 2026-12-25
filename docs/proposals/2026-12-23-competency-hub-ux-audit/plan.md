@@ -22,7 +22,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
-| **R1** Windows | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
+| **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
 | **R2** The rest | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
@@ -40,6 +40,12 @@ in the pull request. No table, no tag, no release and no MDL Shield command.
 | R1 | Escape asks before losing what was typed; the editor's and the file picker's windows give the focus back |
 | S8 | two competencies can be related, and a relation undone, from the map with the arrows, Enter and Escape; the mode says it is on |
 | S6 | picking never moves the panel's competency; clearing gives the focus back to the tree |
+
+**What R1 left.** The *Structures* menu (new structure, import) keeps Moodle's dialogue until S5 and R2; the classic list
+and the Learning plans tab until O24 and a project of their own. The panel takes several pairs and suggests what serves
+them all, but the list of names, "The lowest of 3" and what it says when no colour serves are S6's. A form opens at a
+section or at a field (`section` of `FormWindow`): S2 and S6 name the first field of the appearance, since a custom
+field category has no name to go by. The window's test page is not in the repository.
 
 **A cost to know in S3.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, sent as a single request (`repository.ts:219` does this already).

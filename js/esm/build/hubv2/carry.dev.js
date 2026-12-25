@@ -7,18 +7,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * the Competencies tab's pane, so the framework select, the root node and every competency's taxonomy are the
  * server's again; the workspace is mounted afresh. Before the reload the workspace holds what the viewer had
  * opened, and the new mount takes it back when it shows the same framework, opening the same branches (as
- * many children loaded as before) and selecting the same item. Another framework takes nothing.
+ * many children loaded as before), selecting the same item and giving the focus back to the item acted on, which
+ * the reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
- * what is held without a DOM.
+ * what is held without a DOM, and that only a mount takes it with a component that is drawn again.
  *
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useState } from "react";
 import { ROOT, ancestors } from "./tree";
 let held = null;
-const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected) => {
+const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null) => {
   const expanded = tree.expanded.filter((id) => tree.nodes[id] !== void 0).map((id) => ({ id, pathids: ancestors(tree, id) })).sort((one, other) => one.pathids.length - other.pathids.length);
   const loaded = {};
   Object.entries(tree.branches).forEach(([parent, branch]) => {
@@ -28,9 +30,11 @@ const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected) => {
     frameworkid,
     expanded,
     loaded,
-    selected: selected !== null && selected !== ROOT && tree.nodes[selected] ? { id: selected, pathids: ancestors(tree, selected) } : null
+    selected: selected !== null && selected !== ROOT && tree.nodes[selected] ? { id: selected, pathids: ancestors(tree, selected) } : null,
+    pane
   };
 }, "carryOf");
+const focusIsFree = /* @__PURE__ */ __name((active, workspace) => active === null || active === document.body || active !== workspace && workspace !== null && active.contains(workspace), "focusIsFree");
 const hold = /* @__PURE__ */ __name((carry) => {
   held = carry;
 }, "hold");
@@ -39,9 +43,15 @@ const take = /* @__PURE__ */ __name((frameworkid) => {
   held = null;
   return carry && carry.frameworkid === frameworkid ? carry : null;
 }, "take");
+const useCarried = /* @__PURE__ */ __name((frameworkid) => {
+  const [box] = useState(() => ({ current: take(frameworkid) }));
+  return box;
+}, "useCarried");
 export {
   carryOf,
+  focusIsFree,
   hold,
-  take
+  take,
+  useCarried
 };
 //# sourceMappingURL=carry.dev.js.map

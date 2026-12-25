@@ -20,16 +20,19 @@
  * the Competencies tab's pane, so the framework select, the root node and every competency's taxonomy are the
  * server's again; the workspace is mounted afresh. Before the reload the workspace holds what the viewer had
  * opened, and the new mount takes it back when it shows the same framework, opening the same branches (as
- * many children loaded as before) and selecting the same item. Another framework takes nothing.
+ * many children loaded as before), selecting the same item and giving the focus back to the item acted on, which
+ * the reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
- * what is held without a DOM.
+ * what is held without a DOM, and that only a mount takes it with a component that is drawn again.
  *
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useState} from 'react';
+import type {Pane} from './focusreturn';
 import {ROOT, ancestors} from './tree';
 import type {Tree} from './tree';
 
@@ -45,6 +48,8 @@ export type Carry = {
     loaded: Record<number, number>,
     // The selected competency, or null for the framework.
     selected: Placed | null,
+    // The pane whose root was acted on, or null when neither had the focus.
+    pane: Pane | null,
 };
 
 /** The one held, until the next mount takes it. */
@@ -56,9 +61,10 @@ let held: Carry | null = null;
  * @param {number} frameworkid The framework shown.
  * @param {object} tree The tree.
  * @param {number|null} selected The selected competency, or null for the framework.
+ * @param {string|null} pane The pane last acted in, or null.
  * @returns {object} The carry.
  */
-export const carryOf = (frameworkid: number, tree: Tree, selected: number | null): Carry => {
+export const carryOf = (frameworkid: number, tree: Tree, selected: number | null, pane: Pane | null = null): Carry => {
     const expanded = tree.expanded
         .filter((id) => tree.nodes[id] !== undefined)
         .map((id) => ({id, pathids: ancestors(tree, id)}))
@@ -74,8 +80,20 @@ export const carryOf = (frameworkid: number, tree: Tree, selected: number | null
         selected: selected !== null && selected !== ROOT && tree.nodes[selected]
             ? {id: selected, pathids: ancestors(tree, selected)}
             : null,
+        pane,
     };
 };
+
+/**
+ * Whether a reload left the focus on nothing: on the page's body, or on an element around the workspace, where the tab
+ * puts it. A person who has moved on meanwhile keeps the focus.
+ *
+ * @param {Element|null} active What has the focus.
+ * @param {Element|null} workspace The workspace.
+ * @returns {boolean} Whether the focus is free to be placed.
+ */
+export const focusIsFree = (active: Element | null, workspace: Element | null): boolean =>
+    active === null || active === document.body || (active !== workspace && workspace !== null && active.contains(workspace));
 
 /**
  * Hold what the next mount takes back.
@@ -97,4 +115,17 @@ export const take = (frameworkid: number): Carry | null => {
     const carry = held;
     held = null;
     return carry && carry.frameworkid === frameworkid ? carry : null;
+};
+
+/**
+ * What was held, taken as the component mounts and at no other time. The workspace that is about to go is drawn once more
+ * between hold() and the next mount, as its window closes: taking in an argument of useRef() or useState(), which is
+ * worked out at every drawing, it would take what is not its own.
+ *
+ * @param {number} frameworkid The framework the mount shows.
+ * @returns {object} A box with the carry, or with null; whoever has used the carry empties it.
+ */
+export const useCarried = (frameworkid: number): {current: Carry | null} => {
+    const [box] = useState(() => ({current: take(frameworkid)}));
+    return box;
 };

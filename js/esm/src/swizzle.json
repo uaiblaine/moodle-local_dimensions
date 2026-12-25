@@ -1,5 +1,13 @@
 {
+  "hubv2/ColourFields": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/ColumnHeads": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ContrastPanel": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -12,6 +20,10 @@
     "wrap": "risky"
   },
   "hubv2/Editor": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/FormWindow": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -48,6 +60,10 @@
     "wrap": "risky"
   },
   "hubv2/Toolbar": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Window": {
     "eject": "risky",
     "wrap": "risky"
   }

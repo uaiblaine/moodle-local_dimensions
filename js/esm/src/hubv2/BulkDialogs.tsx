@@ -24,9 +24,8 @@
  *
  * Set appearance: each field is left as it is until a value or "Clear" is chosen, and only those are sent
  * (bulk.appearancePayload). A colour is typed as a hex value beside a swatch, refused in place when it is not one
- * (contrast.normalise, the server's rule); the competency form's colour swatch and contrast panel are AMD modules
- * bound to that form's own fields, so they are not reused here. A chip previews both colours, and with both set the
- * dialogue says their contrast ratio, warning under 4.5:1.
+ * (contrast.normalise, the server's rule). A chip previews both colours, and with both set the dialogue says their
+ * contrast ratio, warning under 4.5:1; the forms' panel (ContrastPanel.tsx) comes here with stage S6.
  *
  * Delete: the workspace asks core's refusal reasons first (local_dimensions_competency_delete_check, one per topmost
  * competency); the dialogue then says how many core will delete, what goes with them, which it will refuse and why.

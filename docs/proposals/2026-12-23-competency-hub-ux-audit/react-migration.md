@@ -53,14 +53,32 @@ lines of AMD dialogues. They leave the plugin only when their last caller does.
 **What R1 must prove before anything is built on it:**
 
 - the text editor's own windows and the file picker open over the React window, take the focus and give it back;
-- closing with something typed asks first, as core's form window does;
+- closing with something typed asks first. This is new: core's form window closes without a word
+  (`core_form/modalform`), so the classic view still does;
 - an error from the server shows on its field, and the focus goes there;
 - a custom field of a type the plugin does not know, added by the site, is drawn and saved;
 - the form's data and files are the same as today's window saves, by a test that runs both.
 
-## 4. Not verified
+## 4. What R1 found
 
-- None of this was built. That core's form lives well inside React is read from its code; core does it nowhere itself.
-- Whether an AMD page can open a React window. If it can, the classic view could use the new windows, and none would
-  exist twice. To be tried at the start of R1.
-- The Learning plans tab beyond the modules it shares.
+- **Core's form lives well inside React.** `core_form/dynamicform` draws in one element React never looks into. What
+  `modalform` does and it does not is done by the window: CRLF line ends, the form's buttons after a lost request, the
+  help icons.
+- **An AMD page can hold a React component, with no code of its own.** Every page of 5.3 loads
+  `@moodle/lms/core/react_autoinit`, whose `MutationObserver` mounts `data-react-component` in content that arrives later
+  and unmounts it when the content goes. So a form drawn by PHP places the contrast panel itself, and one component serves
+  the workspace's window, the classic list's dialogue and the Learning plans tab's. The AMD modules and the template are
+  gone.
+- Such a component is a root of its own: the plugin's per-file build serves it (three modules), not the bundle, and its
+  words travel in its props. It reads and writes core's fields as a person would, or core does not see the change.
+- **A React window from an AMD page** should work the same way, with a component that mounts itself open. It was not
+  tried: the classic view goes at the end of S6 (O24), so nothing needs it.
+- What reloads the whole tab must wait for what is open in it: a save may be answered after its window was left.
+- Core is silent in three places the window had to cover: `core/ajax` settles nothing once the session has expired or the
+  page has once tried to leave; core's calendar sets its selects without a change event; and `tool_lp/dialogue` takes the
+  focus with it as it closes.
+- `[aria-invalid="true"]` on any element of the form stops `dynamicform` from saving.
+
+Still to see on a site: the panel inside core's dialogues, the calendar and the editor over the window, and a screen
+reader. The scenarios are in `tests/behat/hub_form_window.feature`, `hub_framework_window.feature` and
+`hub_contrast_panel.feature`; the screen reader is for a person.

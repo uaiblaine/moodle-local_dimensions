@@ -170,6 +170,8 @@ class framework_dynamic_form extends \core_form\dynamic_form {
         );
         $mform->setType('description', PARAM_CLEANHTML);
 
+        // The select and its button: one line in the workspace's window.
+        $mform->addElement('html', '<div class="local-dimensions-scale-row">');
         $scaleel = $mform->addElement(
             'select',
             'scaleid',
@@ -194,11 +196,13 @@ class framework_dynamic_form extends \core_form\dynamic_form {
 
         $configured = $framework && helper::scaleconfig_is_complete((string) $framework->get('scaleconfiguration'));
         $summary = $configured ? get_string('central_frameworks_scaleconfigured', 'local_dimensions') : '';
-        $configbutton = '<button type="button" class="btn btn-secondary btn-sm" '
+        $configbutton = '<button type="button" class="btn btn-outline-secondary" '
             . 'data-action="configure-scale">'
-            . get_string('central_frameworks_configurescale', 'local_dimensions') . '</button>'
-            . ' <span class="text-muted small ms-2" data-region="scaleconfig-summary">' . $summary . '</span>';
+            . helper::scale_button_label() . '</button>'
+            . ' <span class="text-muted small local-dimensions-scale-summary" data-region="scaleconfig-summary">'
+            . $summary . '</span>';
         $mform->addElement('static', 'scaleconfig', '', $configbutton);
+        $mform->addElement('html', '</div>');
 
         $mform->addElement('selectyesno', 'visible', get_string('visible', 'tool_lp'));
         $mform->setDefault('visible', 1);

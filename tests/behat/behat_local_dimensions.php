@@ -486,6 +486,118 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Checks that the keyboard focus is inside an element, on whatever of it holds the focus.
+     *
+     * Core's own step names the one element that has the focus, which for a dialogue is a detail of its author's.
+     *
+     * @Then the keyboard focus should be inside the :element :selectortype
+     * @param string $element The locator of the element.
+     * @param string $selectortype Its selector type.
+     * @return void
+     */
+    public function the_keyboard_focus_should_be_inside(string $element, string $selectortype): void {
+        $this->spin(
+            function () use ($element, $selectortype): bool {
+                $xpath = json_encode($this->find($selectortype, $element)->getXpath(), JSON_THROW_ON_ERROR);
+                $inside = $this->evaluate_script(<<<JS
+                    return (function() {
+                        const node = document.evaluate({$xpath}, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null)
+                            .singleNodeValue;
+                        return node !== null && node.contains(document.activeElement);
+                    })();
+                    JS);
+                if (!$inside) {
+                    throw new ExpectationException(
+                        'The keyboard focus is not inside the "' . $element . '" "' . $selectortype . '".',
+                        $this->getSession()
+                    );
+                }
+                return true;
+            },
+            [],
+            behat_base::get_reduced_timeout()
+        );
+    }
+
+    /**
+     * Checks that two competencies hold the same data: their own fields, their custom fields and their files.
+     *
+     * What two competencies cannot share is left out: ids, the ID number, their place among their siblings and the
+     * times. A step that compared two empty competencies would prove nothing, so each must have custom field data, a
+     * description and an image.
+     *
+     * @Then competencies :first and :second should hold the same data, custom fields and files
+     * @param string $first The idnumber of one competency.
+     * @param string $second The idnumber of the other.
+     * @return void
+     */
+    public function competencies_should_hold_the_same(string $first, string $second): void {
+        $one = $this->get_competency_content($this->get_competency_id_by_idnumber($first));
+        $other = $this->get_competency_content($this->get_competency_id_by_idnumber($second));
+        if ($one['fields']['description'] === '' || !$one['customfields'] || !$one['files']) {
+            throw new ExpectationException('Competency "' . $first . '" holds too little to compare.', $this->getSession());
+        }
+        foreach ($one as $part => $content) {
+            if ($content !== $other[$part]) {
+                throw new ExpectationException(
+                    'The ' . $part . ' of "' . $first . '" and "' . $second . '" differ: '
+                        . json_encode($content) . ' and ' . json_encode($other[$part]),
+                    $this->getSession()
+                );
+            }
+        }
+    }
+
+    /**
+     * What a competency holds, without what is its alone.
+     *
+     * @param int $competencyid The competency.
+     * @return array Its fields, its custom fields' data by shortname, and its files by area and name.
+     */
+    protected function get_competency_content(int $competencyid): array {
+        global $DB;
+
+        $fields = (array) $DB->get_record('competency', ['id' => $competencyid], '*', MUST_EXIST);
+        foreach (['id', 'idnumber', 'sortorder', 'timecreated', 'timemodified'] as $own) {
+            unset($fields[$own]);
+        }
+
+        $customfields = $DB->get_records_sql(
+            "SELECT f.shortname, d.intvalue, d.decvalue, d.shortcharvalue, d.charvalue, d.value, d.valueformat,
+                    d.valuetrust, d.contextid
+               FROM {customfield_data} d
+               JOIN {customfield_field} f ON f.id = d.fieldid
+               JOIN {customfield_category} c ON c.id = f.categoryid
+              WHERE d.instanceid = :instanceid AND c.component = :component AND c.area = :area
+           ORDER BY f.shortname",
+            ['instanceid' => $competencyid, 'component' => 'local_dimensions', 'area' => 'competency']
+        );
+
+        $files = [];
+        $storage = get_file_storage();
+        foreach (['bgimage', 'cardimage'] as $type) {
+            $area = \local_dimensions\picture_manager::get_filearea('competency', $type);
+            $stored = $storage->get_area_files(
+                \core\context\system::instance()->id,
+                'local_dimensions',
+                $area,
+                $competencyid,
+                'filename',
+                false
+            );
+            foreach ($stored as $file) {
+                $files[$area . $file->get_filepath() . $file->get_filename()] = $file->get_contenthash();
+            }
+        }
+
+        return [
+            'fields' => $fields,
+            'customfields' => array_map(static fn(\stdClass $row): array => (array) $row, $customfields),
+            'files' => $files,
+        ];
+    }
+
+    /**
      * The core_competency data generator.
      *
      * @return \core_competency_generator

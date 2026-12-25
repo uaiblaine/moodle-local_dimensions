@@ -66,6 +66,8 @@ final class hub_map {
         'central_frameworks_edit',
         'central_frameworks_import_title',
         'central_frameworks_new',
+        'central_frameworks_openscales',
+        'central_frameworks_saved',
         'central_frameworks_scaledefault',
         'central_frameworks_scaleproficient',
         'central_related_button',
@@ -234,6 +236,18 @@ final class hub_map {
         'hubv2_findings',
         'hubv2_findings_one',
         'hubv2_fitview',
+        'hubv2_form_discard',
+        'hubv2_form_keepwaiting',
+        'hubv2_form_leave',
+        'hubv2_form_leave_button',
+        'hubv2_form_leave_title',
+        'hubv2_form_loading',
+        'hubv2_form_ready',
+        'hubv2_form_refusedlate',
+        'hubv2_form_saving',
+        'hubv2_form_unanswered',
+        'hubv2_form_unsaved',
+        'hubv2_form_unsaved_title',
         'hubv2_fw_context',
         'hubv2_fw_delete',
         'hubv2_fw_duplicated',
@@ -405,7 +419,7 @@ final class hub_map {
      * Kept in step with OTHER in js/esm/src/hubv2/strings.ts (hub_map_test).
      */
     public const array OTHER_STRINGS = [
-        'core' => ['cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'required', 'save'],
+        'core' => ['cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'required', 'save', 'savechanges'],
         'tool_lp' => [
             'addcompetency',
             'competencycannotbedeleted',
@@ -573,6 +587,7 @@ final class hub_map {
                 'contextid' => (int) ($structures['contextid'] ?? 0),
                 'cancreate' => !empty($structures['cancreate']),
                 'canscalespage' => !empty($structures['canscalespage']),
+                'scalesurl' => (string) ($structures['scalesurl'] ?? ''),
             ],
             // The workspace's first lens; it then keeps the address, the pane and the preference in step itself.
             'lens' => in_array($lens, self::LENSES, true) ? $lens : self::DEFAULT_LENS,
