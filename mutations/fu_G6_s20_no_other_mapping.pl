@@ -1,1 +1,1 @@
-s/    public static function get_other_mapping\(\) \{\n.*?\n    \}\n//s;
+s/(?:    #\[\\Override\]\n)?    public static function get_other_mapping\(\) \{\n.*?\n    \}\n//s;
