@@ -253,8 +253,8 @@ final class competency_usage_rights_test extends \advanced_testcase {
     }
 
     /**
-     * An empty list says that it speaks of the courses the reader manages: "No courses linked" would be untrue for who is
-     * told of none.
+     * An empty list says that it speaks of the courses the reader manages, in the usage window and in "Courses &
+     * activities": "No courses linked" would be untrue for who is told of none.
      *
      * @return void
      */
@@ -265,8 +265,11 @@ final class competency_usage_rights_test extends \advanced_testcase {
             'showcourses' => true,
             'showactivities' => true,
         ]);
-        $this->assertStringContainsString('No linked courses among those you manage.', $html);
+        $courses = 'No linked courses among those you manage.';
+        $this->assertStringContainsString($courses, $html);
         $this->assertStringContainsString('No linked activities in the courses you manage.', $html);
-        $this->assertStringNotContainsString(get_string('central_links_nocourses', 'local_dimensions'), $html);
+        $links = file_get_contents(dirname(__DIR__, 2) . '/templates/central/competency_links.mustache');
+        $this->assertStringContainsString('{{#str}}central_links_nocourses, local_dimensions{{/str}}', $links);
+        $this->assertSame($courses, get_string('central_links_nocourses', 'local_dimensions'));
     }
 }

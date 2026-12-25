@@ -76,7 +76,7 @@ repeating the counter's label (`:58`).
 | `MOD.USAGE-COURSES` | `[no label]` | table | `mustache:57-78` | `table table-striped table-hover generaltable mb-0` | renders under `{{#showcourses}}{{#hascourses}}` (`:55-56`) |
 | `MOD.USAGE-COURSE-ROW` | {fullname} | row | `mustache:67-75` | `<tr>` · name `<td>` at `:68-73` | **it is a link** — `<a href="{{url}}" target="_blank" rel="noopener noreferrer">` with `fa-external-link` and a `visually-hidden` carrying the core str `opensinnewwindow` (`:70`). Under `{{^url}}` it degrades to raw text (`:72`), which only happens if the WS sends an empty `url`. `name` = `format_string($course->fullname)` in the course context (`php:94`), `url` = `/course/view.php?id=` (`php:100`) |
 | `MOD.USAGE-COURSE-SHORT` | `[no label]` | shortname | `mustache:74` | `<td>` with `.font-monospace.small.text-muted` | it became **its own column** (no longer a suffix in the same cell). `format_string($course->shortname)` (`php:95`) |
-| `MOD.USAGE-EMPTY-COURSES` | No courses linked. | empty state | `mustache:81` | str **`central_links_nocourses`** (`lang/en:183`) | `p.text-muted.small.mb-0`. **String asymmetry:** this empty state **reuses `MOD.LINKS`'s string**; the other two have their own (`central_usage_*`). It is not a bug — it is reuse — but whoever edits the `MOD.LINKS` string changes **this** text too |
+| `MOD.USAGE-EMPTY-COURSES` | No linked courses among those you manage. | empty state | `mustache:81` | str **`central_links_nocourses`** (`lang/en:183`) | `p.text-muted.small.mb-0`. **String asymmetry:** this empty state **reuses `MOD.LINKS`'s string**; the other two have their own (`central_usage_*`). It is not a bug — it is reuse — but whoever edits the `MOD.LINKS` string changes **this** text too |
 
 ## "Activities" section (`showactivities`)
 
@@ -89,7 +89,7 @@ headers at `mustache:91-92`; `<caption>` at `:88`.
 | `MOD.USAGE-ACT-ROW` | {module name} | row | `mustache:97-108` | `<tr>` · name `<td>` at `:98-103` | **it is a link**, the same shape as the courses (`:100`). The `url` comes from `$cm->url` (`php:110`, `:116`) and is an **empty string when the module has no view page** (`execute_returns` documents that at `php:152`) — in which case the `{{^url}}` at `:102` degrades to raw text. It is the only row in the modal that may not be clickable |
 | `MOD.USAGE-ACT-COURSE` | {fullname} | the activity's course | `mustache:105` | `<td>` (the 2nd column) | it became **its own column**: the literal em dash that used to separate name and course in the same cell **no longer exists** — what labels it is the *Course* `<th>` at `:92` |
 | `MOD.USAGE-ACT-SHORT` | `[no label]` | the course's shortname | `mustache:106` | `.font-monospace.small.text-muted.ms-1` | inside the course cell, next to the `coursename` |
-| `MOD.USAGE-EMPTY-ACTIVITIES` | No linked activities. | empty state | `mustache:114` | str `central_usage_noactivities` (`lang/en:297`) | `p.text-muted.small.mb-0` |
+| `MOD.USAGE-EMPTY-ACTIVITIES` | No linked activities in the courses you manage. | empty state | `mustache:114` | str `central_usage_noactivities` (`lang/en:297`) | `p.text-muted.small.mb-0` |
 
 ## "Plans" section (`showtemplates`)
 
