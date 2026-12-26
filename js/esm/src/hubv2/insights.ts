@@ -141,6 +141,10 @@ export type Latest = {
     current: (ticket: number) => boolean,
     // Drop every request made so far (a framework left behind).
     drop: () => void,
+    // Keep hold of the newest request, for whoever has to wait for it.
+    keep: (request: Promise<unknown>) => void,
+    // Resolves once no request is on its way, one that took another's place meanwhile included. Never rejects.
+    idle: () => Promise<void>,
 };
 
 /**
@@ -151,6 +155,7 @@ export type Latest = {
  */
 export const latest = (): Latest => {
     let last = 0;
+    let out: Promise<unknown> = Promise.resolve();
     return {
         /**
          * Start a request.
@@ -172,6 +177,27 @@ export const latest = (): Latest => {
          */
         drop: () => {
             last++;
+        },
+        /**
+         * Keep hold of the newest request.
+         *
+         * @param {Promise} request The request.
+         * @returns {void}
+         */
+        keep: (request) => {
+            out = request.catch(() => undefined);
+        },
+        /**
+         * Wait until no request is on its way.
+         *
+         * @returns {Promise} Resolves then.
+         */
+        idle: async() => {
+            let seen = null;
+            while (seen !== out) {
+                seen = out;
+                await seen;
+            }
         },
     };
 };

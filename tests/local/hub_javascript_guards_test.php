@@ -1379,6 +1379,27 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The walk to a finding, asked for while the check is still being read, waits for that reading and then goes.
+     *
+     * It gave up without a word: on a slow server F8 right after the page came opened the check and led nowhere. What the wait
+     * is, is Jest's (insights.test.ts); that the workspace asks for it is read here, since drawing it whole is beyond Jest.
+     *
+     * Changes that must make it fail: take a reading that is on its way for one that is done; keep the wait from the newest
+     * reading.
+     *
+     * @return void
+     */
+    public function test_the_walk_waits_for_a_reading_on_its_way(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $reads = $this->between($hub, 'const loadInsights = useCallback(', '}, [framework.id, insightsAsk, labels, turnCheck]);');
+        $this->assertMatchesRegularExpression('/insightsAsk\.keep\(read\);\s+return read;/', $reads);
+        $ensures = $this->between($hub, 'const ensureInsights = useCallback(', '}, [insightsAsk, loadInsights]);');
+        $this->assertSame(1, preg_match_all('/return [^;]+;/', $ensures, $returns));
+        $this->assertSame(['return insightsAsk.idle();'], $returns[0]);
+        $this->assertStringContainsString('await ensureInsights();', $this->between($hub, 'const stepToFinding = ', "\n    };"));
+    }
+
+    /**
      * What draws the tab again waits while a form, a name, a dialogue or a list of the bar is open.
      *
      * A save of the framework's form may be answered after its window was left, with another form open: the reload would
