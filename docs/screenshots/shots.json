@@ -19,12 +19,16 @@
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
       },
       {
+        "click": "button[aria-label=\"Expand the workspace\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-expanded"
+      },
+      {
         "wait": 800
       }
     ],
-    "viewport": "1440x1000",
-    "clip": "[data-region=\"structure\"]",
-    "pad": 16
+    "viewport": "1440x900"
   },
   {
     "name": "hub-several",
@@ -35,6 +39,12 @@
     "actions": [
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": "button[aria-label=\"Expand the workspace\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-expanded"
       },
       {
         "hover": ".local-dimensions-hubv2-tree [data-key=\"c86\"]"
@@ -55,9 +65,7 @@
         "wait": 800
       }
     ],
-    "viewport": "1440x1000",
-    "clip": "[data-region=\"structure\"]",
-    "pad": 16
+    "viewport": "1440x900"
   },
   {
     "name": "hub-check",
@@ -68,6 +76,12 @@
     "actions": [
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": "button[aria-label=\"Expand the workspace\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-expanded"
       },
       {
         "click": ".local-dimensions-hubv2-checkbtn"
@@ -82,9 +96,7 @@
         "wait": 1200
       }
     ],
-    "viewport": "1440x1000",
-    "clip": "[data-region=\"structure\"]",
-    "pad": 16
+    "viewport": "1440x900"
   },
   {
     "name": "hub-context-switch",
@@ -112,19 +124,13 @@
     "user": "admin",
     "theme": "boost",
     "url": "/course/index.php?categoryid=8",
-    "caption": "The hub opened from a course category's More menu, locked to that category",
+    "caption": "A course category's More menu, which opens the hub locked to that category",
     "actions": [
       {
-        "click": ".secondary-navigation [data-region=\"morebutton\"] > a"
+        "wait": 1200
       },
       {
-        "click": ".secondary-navigation [data-region=\"moredropdown\"] a[href*=\"/local/dimensions/central.php\"]"
-      },
-      {
-        "wait-for": ".local-dimensions-hubv2-tree [data-key]"
-      },
-      {
-        "click": ".secondary-navigation [data-region=\"morebutton\"] > a"
+        "click": ".secondarynav-tabbar ul.more-nav > li:last-child > [aria-haspopup=\"true\"]"
       },
       {
         "wait": 800
