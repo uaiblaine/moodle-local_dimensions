@@ -81,6 +81,7 @@ Feature: Manage a learning plan template's competencies in the Competency hub
     And ".modal.show" "css_element" should not exist
     # The next one is not asked about: the word is the viewer's.
     And I click on "Beta competency" "button"
-    And I should see "Beta competency" in the "[data-region='detail-title']" "css_element"
-    And I should see "-" in the "[data-region='detail-activities']" "css_element"
-    And I should see "-" in the "[data-region='detail-courses']" "css_element"
+    # The first card is still in the page, hidden.
+    And I should see "Beta competency" in the ".modal.show [data-region='detail-title']" "css_element"
+    And I should see "-" in the ".modal.show [data-region='detail-activities']" "css_element"
+    And I should see "-" in the ".modal.show [data-region='detail-courses']" "css_element"

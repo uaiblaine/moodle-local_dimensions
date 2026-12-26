@@ -435,7 +435,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **One message at a time**: `moves.notify()` tells what became of anything else than a move, in the move's own message. It carries
   its own Undo, which no other words may borrow. The structures' list lies over its place, so the list draws it while it is open.
 - **The page's context line is covered, never removed**, while the pane's view is the workspace's (`context.js` `follow()`): core
-  empties the tab that is left, so the region says nothing of it.
+  empties the tab that is left, so the region says nothing of it. It is waited for from the tab, not from the workspace's script
+  (`watchWorkspace()`), since a tab that could not be read runs none.
+- **One tab is open before core starts** (`central/tab_hash.mustache`, right after the strip): core opens the fragment's tab, or the
+  first, and closes none, so the strip, the panes and the fragment have to agree first. No event tells the page which tab it opened
+  on: `context.js` `init()` reads it.
 - **The way out of a workspace that does not start is core's own page** (`hub_map::way_out()`), built from the context the tab
   resolved, never from the request: in the page's frame (`structure.mustache`) and in every frame React draws in the workspace's
   place (`Frame`), with its words, since the workspace's own may be what is missing.

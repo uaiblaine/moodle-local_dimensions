@@ -849,6 +849,7 @@ $string['hubv2_checker_title'] = 'Structure check';
 $string['hubv2_children'] = '{$a} children';
 $string['hubv2_children_one'] = '1 child';
 $string['hubv2_classicgone'] = 'The classic view is gone. The structures are in the list under their name; right click a competency, or press Shift+F10, for its actions.';
+$string['hubv2_classicgone_reader'] = 'The classic view is gone. The structures are in the list under their name.';
 $string['hubv2_cmd_backfindings'] = 'Back to the findings';
 $string['hubv2_cmd_check'] = 'Check structure';
 $string['hubv2_cmd_lensnone'] = 'No lens';

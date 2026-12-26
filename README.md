@@ -69,7 +69,8 @@ the structure's name in the workspace's bar opens.
 
 The workspace needs JavaScript. Until it starts, and where it does not, its place has a link to core's own page of the
 context's competency frameworks, *Competency frameworks*, which asks for the same right; the plugin's own fields, usage and
-relations drawn are not there.
+relations drawn are not there. When the tab cannot be read or the workspace does not start in 20 seconds, the page's context line comes
+back with *Refresh*.
 
 An old address of the classic hub, which the workspace replaced, opens the workspace: `tab=frameworks` with the structures' list
 open, `view=list` in the view last chosen. `classic=1` is ignored.

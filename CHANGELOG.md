@@ -27,9 +27,11 @@ Version `2026100572`.
 
 - **Not in the workspace**: each structure's description in the list (the panel has that of the one shown), and exporting a structure
   without opening it.
-- Whoever had the classic view on is told so once, in a line over the workspace, until they close it.
+- Whoever had the classic view on is told so once, in a line over the workspace, until they close it. A reader of the structure shown
+  is not sent to a competency's menu, which they do not have.
 - **Old addresses open the workspace**: `tab=frameworks` with the list of the structures open, `view=list` in the view last chosen;
-  `classic=1` is ignored. Opening the hub no longer writes anything.
+  `classic=1` is ignored. One that ends in `#frameworks`, as the classic hub wrote it, opens the tab last used. The server writes
+  nothing as the hub is opened.
 - **The upgrade takes the retired choices out of the saved preference** (`local_dimensions_central_display`) of whoever has them, and
   no write brings them back. The privacy text names the mark left for the line above.
 - Under *Learning plans* nothing changes: its context line, its footer, its dialogues and a competency's card are as they were.
@@ -41,8 +43,21 @@ Version `2026100572`.
 
 - Until the workspace starts, when it breaks, and in a page without JavaScript, its place has a link to core's own *Competency
   frameworks* page of the same context. It led to the classic list.
+- A Competencies tab that could not be read, as it is come back to with the connection lost, brings the page's context line back after
+  20 seconds, with its *Refresh*, which draws it. It stayed blank until the page was loaded again or the other tab was opened. The
+  footer with the plan's actions no longer stays over it, and *Refresh* gives the focus to what it drew.
 - The messages of the template import and of the enrolment methods named the *Structures* tab: they name the Competencies tab, and the
   import in its list.
+
+### Fixed: two tabs of the hub open at once
+
+Version `2026100572`.
+
+- An address whose fragment was not the tab the page was drawn for could open both tabs, one under the other, and neither could be
+  pressed: `#frameworks` or any anchor of the page with *Learning plans* used last, a tab the viewer may not open, and, when the page's
+  scripts came in another order, `#structure` or `#plans`. One tab is open: the fragment's when it names one the viewer may open, else
+  the one the page was drawn for.
+- *Learning plans* opened directly counted the structures of the context in place of its templates.
 
 ### Fixed: the edit of a learning plan template that somebody deleted
 

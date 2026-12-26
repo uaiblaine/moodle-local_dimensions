@@ -849,6 +849,7 @@ $string['hubv2_checker_title'] = 'Verificação da estrutura';
 $string['hubv2_children'] = '{$a} filhas';
 $string['hubv2_children_one'] = '1 filha';
 $string['hubv2_classicgone'] = 'A visão clássica não existe mais. As estruturas ficam na lista que se abre pelo nome delas; clique com o botão direito em uma competência, ou pressione Shift+F10, para ver as ações.';
+$string['hubv2_classicgone_reader'] = 'A visão clássica não existe mais. As estruturas ficam na lista que se abre pelo nome delas.';
 $string['hubv2_cmd_backfindings'] = 'Voltar aos achados';
 $string['hubv2_cmd_check'] = 'Verificar a estrutura';
 $string['hubv2_cmd_lensnone'] = 'Sem lente';

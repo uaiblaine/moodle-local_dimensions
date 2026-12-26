@@ -2,7 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * One line for whoever had the classic view on when it went: that it is gone, and where its things are.
+ * One line for whoever had the classic view on when it went: that it is gone, and where its things are. The actions of a
+ * competency are named only to whoever manages the structure shown: for a reader the menu it speaks of does not open.
  *
  * The upgrade leaves a mark in the person's own preference (local\legacy_repair::forget_classic_hub()), and closing the line
  * takes it away, through the page's store. The page may be drawn again before that write is answered, with the mark still in
@@ -18,7 +19,7 @@ let closed = false;
 const forgetClosed = /* @__PURE__ */ __name(() => {
   closed = false;
 }, "forgetClosed");
-const ClassicGone = /* @__PURE__ */ __name(({ labels, told, onClosed }) => {
+const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, onClosed }) => {
   const [shown, setShown] = useState(() => told && !closed);
   if (!shown) {
     return null;
@@ -32,12 +33,12 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, onClosed }) => {
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-gone", "data-region": "classic-gone", children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-      lineNumber: 80,
+      lineNumber: 83,
       columnNumber: 13
     }),
-    /* @__PURE__ */ jsxDEV("p", { role: "status", children: labels.hubv2_classicgone }, void 0, false, {
+    /* @__PURE__ */ jsxDEV("p", { role: "status", children: canmanage ? labels.hubv2_classicgone : labels.hubv2_classicgone_reader }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-      lineNumber: 81,
+      lineNumber: 84,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -50,7 +51,7 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, onClosed }) => {
         onClick: close,
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-          lineNumber: 84,
+          lineNumber: 87,
           columnNumber: 17
         })
       },
@@ -58,13 +59,13 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, onClosed }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-        lineNumber: 82,
+        lineNumber: 85,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-    lineNumber: 79,
+    lineNumber: 82,
     columnNumber: 9
   });
 }, "ClassicGone");

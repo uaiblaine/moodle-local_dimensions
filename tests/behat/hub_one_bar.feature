@@ -382,6 +382,18 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I should not see "Classic view"
     And I should not see "The classic view is gone"
 
+  Scenario: An address that ends in the Structures tab of before opens one tab, the one used last
+    Given the following "user preferences" exist:
+      | user  | preference                   | value           |
+      | admin | local_dimensions_central_nav | {"tab":"plans"} |
+    And I log in as "admin"
+    When I visit "/local/dimensions/central.php#frameworks"
+    Then "//*[@id='dynamictabs-tabs']//a[@id='plans-tab' and contains(@class, 'active')]" "xpath_element" should exist
+    And "//*[@id='dynamictabs-tabs']//a[@id='structure-tab' and contains(@class, 'active')]" "xpath_element" should not exist
+    And I should not see "Domain A"
+    When I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+
   Scenario: Whoever had the classic view is told once where its things are now
     Given the following "user preferences" exist:
       | user  | preference                       | value                |

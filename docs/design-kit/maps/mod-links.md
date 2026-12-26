@@ -1,5 +1,8 @@
 # Field map — `MOD.LINKS` · Course↔activity links modal (as-is)
 
+> Since `2026100572` it opens from the competency's own menu in the workspace, *Link courses and activities…*: the Competencies tab's
+> sticky footer, `structure_footer_actions.mustache` and what is said below of `structure.js` went with the classic hub.
+
 Modal opened by the **🔗 Courses & activities** button in the Competencies tab's **sticky footer**. It
 manages a competency's links at **two levels** — course and activity — each with its own **outcome**,
 saved **immediately** (there is no save button). Each linked course is a **card** carrying a count and

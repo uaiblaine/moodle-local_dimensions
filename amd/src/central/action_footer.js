@@ -20,9 +20,9 @@
  * footer per page: the Learning plans tab fills it, and the Competencies tab, which
  * has none, hides it. The active tab calls show() with its rendered button
  * markup and a dispatch callback; a single delegated click listener routes footer
- * clicks to whichever dispatch is current. Switching tabs clears the footer (the
- * entering tab's own init re-asserts it, since dynamic tabs re-run init on every
- * entry).
+ * clicks to whichever dispatch is current. Switching tabs clears the footer, read or
+ * not the tab gone to (the entering tab's own init re-asserts it, since dynamic tabs
+ * re-run init on every entry).
  *
  * Several hub modals open only from this footer, so a tab that drops its footer
  * loses those actions. See docs/design-kit/sticky-footer.html.
@@ -111,17 +111,7 @@ export const init = () => {
             currentDispatch(target, event);
         }
     });
-    // Switching to a different tab clears the footer; the entering tab's own init
-    // re-asserts it. A native click is used rather than show.bs.tab because Moodle 4.5
-    // runs Bootstrap 4, which dispatches tab events through jQuery, so native
-    // 'show.bs.tab' listeners never fire there. This direct listener runs before
-    // Bootstrap's delegated one, so the active-tab guard reads the pre-click state and
-    // re-clicking the current tab keeps its footer.
-    document.querySelectorAll(TAB_TOGGLE).forEach((toggle) => {
-        toggle.addEventListener('click', () => {
-            if (!toggle.classList.contains('active')) {
-                hide();
-            }
-        });
-    });
+    // Bootstrap's own event, sent once another tab is shown and never for a press of the current one. A click tells nothing:
+    // Bootstrap takes it as it goes down to the tab, which is active already when a listener on the tab hears it.
+    document.querySelectorAll(TAB_TOGGLE).forEach((toggle) => toggle.addEventListener('shown.bs.tab', hide));
 };

@@ -292,6 +292,7 @@ final class hub_map {
         'hubv2_children',
         'hubv2_children_one',
         'hubv2_classicgone',
+        'hubv2_classicgone_reader',
         'hubv2_cmd_backfindings',
         'hubv2_cmd_check',
         'hubv2_cmd_lensnone',

@@ -5323,7 +5323,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 <ViewSwitch labels={labels} layout={layout} onView={switchView} />
                 {tools()}
             </Bar>
-            <ClassicGone labels={labels} told={props.classicgone} onClosed={() => namebutton.current?.focus()} />
+            <ClassicGone labels={labels} told={props.classicgone} canmanage={framework.canmanage}
+                onClosed={() => namebutton.current?.focus()} />
             <div className="local-dimensions-hubv2-body">
                 <div className="local-dimensions-hubv2-main">
                     <div

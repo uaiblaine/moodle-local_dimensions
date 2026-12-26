@@ -7477,7 +7477,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     outline-color: var(--local-dimensions-on-brand-fill);
 }
 
-/* Standalone "show hidden rows" pill toggle, shared by all three hub tabs (partial
+/* Standalone "show hidden rows" toggle, of the Learning plans tab and the context line (partial
    local_dimensions/central/showhidden_toggle). Unlike the space-between display-option
    switches above, the toggle sits first with the label to its right; it reuses the
    local-dimensions-plans-switch-* track/knob mechanics. */

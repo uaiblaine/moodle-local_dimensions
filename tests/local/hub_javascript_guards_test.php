@@ -1449,35 +1449,17 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The page's context line is covered by the workspace's bar, told by the pane: core empties the tab that is left, so its
-     * region says nothing as it is come back to. It comes back when the workspace drew no bar in time, or broke. It stands
-     * under the tabs, which so never move.
+     * The page's context line is drawn covered for the workspace, which has a bar of its own, and stands under the tabs, which so
+     * never move. When it comes back is in js/esm/tests/hubv2/pagetabs.test.ts.
      *
-     * Changes that must make it fail: ask the region alone; ask nothing of the mark; follow no change of tab, or no drawing of
-     * the tab; wait for no bar; leave the line over the strip.
+     * Changes that must make it fail: leave the line over the strip; draw it over the workspace.
      *
      * @return void
      */
     public function test_the_page_line_is_covered_while_the_workspace_has_a_bar(): void {
-        $context = $this->source('context');
-        $follow = $this->body($context, 'follow');
-        $this->assertStringContainsString("pane.dataset.tabContent === 'structure'", $follow);
-        $this->assertStringContainsString('!(region && region.dataset.stalled)', $follow);
-        $this->assertStringContainsString("bar.classList.toggle('d-none', covered);", $follow);
-        $init = $this->body($context, 'init');
-        $this->assertStringContainsString('strip.after(bar);', $init);
-        $this->assertMatchesRegularExpression("/addEventListener\('shown\.bs\.tab', \(\) => \{\s*follow\(\);/", $init);
-
-        $structure = $this->source('structure');
-        $this->assert_in_order($this->body($structure, 'init'), [
-            'follow();',
-            'watchWorkspace(region);',
-        ]);
-        $this->assert_in_order($this->body($structure, 'watchWorkspace'), [
-            '!region.querySelector(\'[data-region="hub-bar"]\')',
-            "region.dataset.stalled = '1';",
-            'follow();',
-        ]);
+        $this->assertStringContainsString('strip.after(bar);', $this->body($this->source('context'), 'init'));
+        // The part of the workspace that its page waits for.
+        $this->assertStringContainsString("'[data-region=\"hub-bar\"]'", $this->source('context'));
         $this->assertStringContainsString('data-region="hub-bar"', $this->workspace_source('Bar.tsx'));
 
         $page = (string) file_get_contents(dirname(__DIR__, 2) . '/central.php');

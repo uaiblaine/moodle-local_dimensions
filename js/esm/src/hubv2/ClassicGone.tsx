@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * One line for whoever had the classic view on when it went: that it is gone, and where its things are.
+ * One line for whoever had the classic view on when it went: that it is gone, and where its things are. The actions of a
+ * competency are named only to whoever manages the structure shown: for a reader the menu it speaks of does not open.
  *
  * The upgrade leaves a mark in the person's own preference (local\legacy_repair::forget_classic_hub()), and closing the line
  * takes it away, through the page's store. The page may be drawn again before that write is answered, with the mark still in
@@ -47,6 +48,8 @@ export type ClassicGoneProps = {
     labels: Labels,
     // Whether the person is still to be told, as the page has it.
     told: boolean,
+    // Whether they manage the structure shown.
+    canmanage: boolean,
     // It was closed, with the button that had the focus.
     onClosed: () => void,
 };
@@ -57,7 +60,7 @@ export type ClassicGoneProps = {
  * @param {object} props The props.
  * @returns {ReactNode} It, or nothing.
  */
-const ClassicGone = ({labels, told, onClosed}: ClassicGoneProps): ReactNode => {
+const ClassicGone = ({labels, told, canmanage, onClosed}: ClassicGoneProps): ReactNode => {
     const [shown, setShown] = useState(() => told && !closed);
     if (!shown) {
         return null;
@@ -78,7 +81,7 @@ const ClassicGone = ({labels, told, onClosed}: ClassicGoneProps): ReactNode => {
     return (
         <div className="local-dimensions-hubv2-gone" data-region="classic-gone">
             <i className="fa fa-circle-info" aria-hidden="true" />
-            <p role="status">{labels.hubv2_classicgone}</p>
+            <p role="status">{canmanage ? labels.hubv2_classicgone : labels.hubv2_classicgone_reader}</p>
             <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
                 title={labels['core:closebuttontitle']} onClick={close}>
                 <i className="fa fa-xmark" aria-hidden="true" />

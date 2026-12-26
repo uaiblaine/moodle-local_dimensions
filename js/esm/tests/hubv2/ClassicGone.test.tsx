@@ -32,7 +32,10 @@ jest.mock('../../src/hubv2/amd', () => ({
     load: () => loads(),
 }));
 
-const labels = {'hubv2_classicgone': 'The classic view is gone.', 'core:closebuttontitle': 'Close'} as unknown as Labels;
+const labels = {
+    'hubv2_classicgone': 'The classic view is gone.', 'hubv2_classicgone_reader': 'Gone, for a reader.',
+    'core:closebuttontitle': 'Close',
+} as unknown as Labels;
 const onClosed = jest.fn();
 const line = (): HTMLElement | null => screen.queryByText('The classic view is gone.');
 
@@ -40,9 +43,12 @@ const line = (): HTMLElement | null => screen.queryByText('The classic view is g
  * Draw it.
  *
  * @param {boolean} told Whether the person is still to be told.
+ * @param {boolean} canmanage Whether they manage the structure shown.
  * @returns {object} What takes it away.
  */
-const draw = (told: boolean) => render(<ClassicGone labels={labels} told={told} onClosed={onClosed} />);
+const draw = (told: boolean, canmanage = true) => render(
+    <ClassicGone labels={labels} told={told} canmanage={canmanage} onClosed={onClosed} />
+);
 
 /**
  * Close it, and let the page's store come.
@@ -69,6 +75,14 @@ describe('the line about the classic view', () => {
         draw(true);
         expect(line()).toBeInTheDocument();
         expect(saveDisplay).not.toHaveBeenCalled();
+    });
+
+    it('names the way to a competency\'s actions to whoever manages the structure alone', () => {
+        const {unmount} = draw(true);
+        expect(screen.getByRole('status')).toHaveTextContent('The classic view is gone.');
+        unmount();
+        draw(true, false);
+        expect(screen.getByRole('status')).toHaveTextContent('Gone, for a reader.');
     });
 
     it('is closed for good: the mark is taken away, the focus given on, and a drawing before the answer does not bring it back',

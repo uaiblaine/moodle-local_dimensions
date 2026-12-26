@@ -110,8 +110,8 @@ $categoryid = (int) $resolved['categoryid'];
 
 /*
  * Build the strip's tabs, in its order. core/dynamic_tabs ignores the server's active flag and opens the first
- * enabled tab, unless the URL fragment names one; the tab_hash template below supplies that
- * fragment synchronously before core initialises, so core opens the tab the server marked active.
+ * enabled tab, unless the URL fragment names one; the tab_hash template below has the fragment and the
+ * strip name one tab before core initialises: the one marked active here, unless the fragment names another.
  * Only that tab is pre-rendered: it paints immediately while core's unconditional getContent
  * re-fetches it.
  */
@@ -233,9 +233,9 @@ if ($locked) {
     echo $OUTPUT->heading(get_string('central', 'local_dimensions'), 2);
 }
 echo $OUTPUT->render_from_template('local_dimensions/central/contextbar', $contextbar->export_for_template($OUTPUT));
-// Must precede the tabs: it names the tab core opens, and core reads the fragment as it initialises.
-echo $OUTPUT->render_from_template('local_dimensions/central/tab_hash', ['activetab' => $activetab]);
 echo $OUTPUT->render_from_template('core/dynamic_tabs', $tabsdata);
+// Right after the tabs, whose strip it reads: core reads the fragment as it initialises, at the end of the page.
+echo $OUTPUT->render_from_template('local_dimensions/central/tab_hash', ['activetab' => $activetab]);
 
 // One page-level sticky footer shared by every tab; rendered disabled so it
 // stays hidden until a tab enables it on selection.

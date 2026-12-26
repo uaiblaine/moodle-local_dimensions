@@ -14,29 +14,22 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the page's script round the workspace (amd/src/central/structure.js, with preferences.js, deeplink.js and
- * context.js follow() as they are): the footer, the view, the place, and the context line of a workspace that never comes.
- *
- * Jest reads TypeScript alone here, so the modules are turned from their source by the compiler and given what they import.
+ * Tests for the page's script round the workspace (amd/src/central/structure.js, with preferences.js and deeplink.js as they
+ * are): the footer, the view and the place. The page's tabs and its context line are in pagetabs.test.ts.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {readFileSync} from 'fs';
-import {join} from 'path';
-import {ModuleKind, ScriptTarget, transpileModule} from 'typescript';
 import {LAYOUT_EVENT} from '../../src/hubv2/selection';
-
-type Module = Record<string, unknown>;
+import {amdPage} from './amdpage';
 
 const call = jest.fn();
 const reloadPane = jest.fn();
 const hide = jest.fn();
-const follow = jest.fn();
+const watchWorkspace = jest.fn();
 
-/** What the modules import, by its RequireJS name. */
-const core: Record<string, Module> = {
+const amd = amdPage({
     'core/ajax': {'__esModule': true, 'default': {call: (requests: {args: unknown}[]) => requests.map((one) => call(one))}},
     'core/pending': {'__esModule': true, 'default': class {
         resolve = jest.fn();
@@ -47,28 +40,8 @@ const core: Record<string, Module> = {
         paneArgs: (pane: HTMLElement) => ({...pane.dataset}),
     },
     'local_dimensions/central/action_footer': {hide},
-    'local_dimensions/central/context': {follow},
-};
-
-/**
- * One of the hub's AMD modules, run from its source.
- *
- * @param {string} name Its RequireJS name.
- * @returns {object} What it exports.
- */
-const amd = (name: string): Module => {
-    if (!core[name]) {
-        const file = join(__dirname, '../../../../amd/src', `${name.replace('local_dimensions/', '')}.js`);
-        const {outputText} = transpileModule(readFileSync(file, 'utf8'), {
-            compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2022, esModuleInterop: true},
-        });
-        const exported: Module = {};
-        core[name] = exported;
-        // eslint-disable-next-line no-new-func
-        new Function('require', 'exports', outputText)(amd, exported);
-    }
-    return core[name];
-};
+    'local_dimensions/central/context': {watchWorkspace},
+});
 
 const {init, showView, showFramework} = amd('local_dimensions/central/structure') as {
     init: () => void,
@@ -111,7 +84,7 @@ const written = (): unknown[] => {
 
 beforeEach(() => {
     jest.useFakeTimers();
-    [call, reloadPane, hide, follow].forEach((mock) => mock.mockReset());
+    [call, reloadPane, hide, watchWorkspace].forEach((mock) => mock.mockReset());
     call.mockResolvedValue(null);
     window.history.replaceState(null, '', PAGE);
     seed({display: {structure: {view: 'both', lens: 'rules', showhidden: true}, panels: {planslist: false}}});
@@ -139,22 +112,11 @@ describe('the tab as it is drawn', () => {
         expect(address()).toEqual({frameworkid: '7'});
     });
 
-    it('has the page\'s own line back when no workspace came, and not when one did', () => {
+    it('has the workspace waited for from each drawing of the tab', () => {
         tab();
         init();
-        const region = document.querySelector<HTMLElement>('[data-region="structure"]') as HTMLElement;
-        expect(follow).toHaveBeenCalledTimes(1);
-        jest.advanceTimersByTime(19999);
-        expect(region.dataset.stalled).toBeUndefined();
-        jest.advanceTimersByTime(1);
-        expect([region.dataset.stalled, follow.mock.calls.length]).toEqual(['1', 2]);
-
-        tab();
         init();
-        const drawn = document.querySelector<HTMLElement>('[data-region="structure"]') as HTMLElement;
-        drawn.innerHTML = '<div data-region="hub-bar"></div>';
-        jest.advanceTimersByTime(60000);
-        expect(drawn.dataset.stalled).toBeUndefined();
+        expect(watchWorkspace).toHaveBeenCalledTimes(2);
     });
 });
 

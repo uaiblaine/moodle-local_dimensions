@@ -126,12 +126,32 @@ final class hub_workspace_contract_test extends \basic_testcase {
     /**
      * The line about the classic view is drawn for whoever the page says is still to be told.
      *
-     * Change that must make it fail: leave the line out of the workspace, or draw it for everybody.
+     * Change that must make it fail: leave the line out of the workspace, draw it for everybody, or have it say to a reader what
+     * it says to whoever manages the structure.
      *
      * @return void
      */
     public function test_the_workspace_draws_the_line_about_the_classic_view(): void {
-        $this->assertStringContainsString('told={props.classicgone}', $this->source('js/esm/src/hubv2/Hub.tsx'));
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('<ClassicGone ', $hub);
+        $line = substr($hub, (int) strpos($hub, '<ClassicGone '), 250);
+        $this->assertStringContainsString('told={props.classicgone}', $line);
+        $this->assertStringContainsString('canmanage={framework.canmanage}', $line);
+    }
+
+    /**
+     * The page settles which tab is open once the tabs are there: the script reads their strip, and core starts at the end of
+     * the page. What it settles is in js/esm/tests/hubv2/pagetabs.test.ts.
+     *
+     * Change that must make it fail: print the script before the tabs, or nowhere.
+     *
+     * @return void
+     */
+    public function test_the_tab_is_settled_after_the_strip_is_drawn(): void {
+        $central = $this->source('central.php');
+        $strip = strpos($central, "render_from_template('core/dynamic_tabs'");
+        $this->assertNotFalse($strip);
+        $this->assertGreaterThan($strip, (int) strpos($central, "render_from_template('local_dimensions/central/tab_hash'"));
     }
 
     /**

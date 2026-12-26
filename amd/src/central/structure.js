@@ -15,8 +15,8 @@
 
 /**
  * The Competencies tab around the workspace (js/esm/src/hubv2/Hub.tsx), which owns everything drawn in it: which framework and
- * which view the tab shows, in the pane, the address and the saved preference, and the page's own context line when the
- * workspace does not come. The workspace reaches it through js/esm/src/hubv2/amd.ts.
+ * which view the tab shows, in the pane, the address and the saved preference. The page's own context line, which comes back when
+ * the workspace does not come, is context.js's. The workspace reaches it through js/esm/src/hubv2/amd.ts.
  *
  * @module     local_dimensions/central/structure
  * @copyright  2026 Anderson Blaine
@@ -27,7 +27,7 @@ import {paneArgs, reloadPane} from 'local_dimensions/central/tabs';
 import * as ActionFooter from 'local_dimensions/central/action_footer';
 import * as Preferences from 'local_dimensions/central/preferences';
 import {setUrlParams} from 'local_dimensions/central/deeplink';
-import {follow} from 'local_dimensions/central/context';
+import {watchWorkspace} from 'local_dimensions/central/context';
 
 /** @type {String} The tab's region. */
 const REGION = '[data-region="structure"]';
@@ -46,9 +46,6 @@ const LAYOUT_EVENT = 'local_dimensions:hubv2-layout';
  * js/esm/src/hubv2/selection.ts).
  */
 const REDRAW_EVENT = 'local_dimensions:hubv2-redraw';
-
-/** @type {Number} How long the workspace is waited for before the page's own context line comes back, in milliseconds. */
-const WORKSPACE_WAIT = 20000;
 
 /** @type {String} The view shown (one of WORKSPACE_VIEWS), as the tab was drawn or as it was switched to since. */
 let shownView = '';
@@ -138,21 +135,6 @@ const writePlace = (region, pane) => {
 };
 
 /**
- * Bring the page's own context line back when the workspace has not drawn its bar in time: without it there is no way to draw
- * again a tab that never starts. The bar takes the mark away when it comes after all (js/esm/src/hubv2/Bar.tsx).
- *
- * @param {HTMLElement} region The tab's region.
- */
-const watchWorkspace = (region) => {
-    window.setTimeout(() => {
-        if (region.isConnected && !region.querySelector('[data-region="hub-bar"]')) {
-            region.dataset.stalled = '1';
-            follow();
-        }
-    }, WORKSPACE_WAIT);
-};
-
-/**
  * Initialise the Competencies tab. Re-runs after each tab refresh.
  */
 export const init = () => {
@@ -178,6 +160,5 @@ export const init = () => {
         pane.dataset.view = shownView;
         writePlace(region, pane);
     }
-    follow();
-    watchWorkspace(region);
+    watchWorkspace();
 };
