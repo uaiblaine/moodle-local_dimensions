@@ -24,6 +24,7 @@
 
 import {act, renderHook} from '@testing-library/react';
 import {notifyError} from '../../src/hubv2/amd';
+import {track} from '../../src/hubv2/pending';
 import {setFrameworkVisibility} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
 import {FRAMEWORK_FORM_CLASS, useStructures} from '../../src/hubv2/usestructures';
@@ -38,7 +39,7 @@ jest.mock('../../src/hubv2/amd', () => ({
     notifyError: jest.fn(() => Promise.resolve()),
     load: (name: string) => Promise.resolve(name.endsWith('toast') ? {add} : frameworks),
 }));
-jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
+jest.mock('../../src/hubv2/pending', () => ({track: jest.fn()}));
 jest.mock('../../src/hubv2/repository', () => ({setFrameworkVisibility: jest.fn()}));
 
 const write = setFrameworkVisibility as unknown as jest.Mock;
@@ -105,6 +106,7 @@ beforeEach(() => {
         .forEach((mock) => typeof mock === 'function' && mock.mockReset());
     [add, write, over.reread, notifyError as jest.Mock].forEach((mock) => mock.mockResolvedValue(undefined));
     frameworks.duplicate.mockResolvedValue({});
+    (track as jest.Mock).mockReset().mockImplementation((name: string, promise: Promise<unknown>) => promise);
 });
 
 describe('hiding a structure', () => {
@@ -280,5 +282,14 @@ describe('a deletion and a copy', () => {
         expect(add).toHaveBeenLastCalledWith('hubv2_fw_deleted', {type: 'success'});
         await run('fwduplicate', OTHER, null);
         expect([frameworks.duplicate.mock.calls, over.relist.mock.calls.length, show.mock.calls.length]).toEqual([[[9]], 2, 1]);
+    });
+
+    it('leave the page idle while the question waits for its answer, and busy while a copy is made', async() => {
+        const run = draw();
+        frameworks.confirmDelete.mockReturnValue(new Promise(() => undefined));
+        await run('fwdelete', OTHER, null);
+        expect([frameworks.confirmDelete.mock.calls.length, (track as jest.Mock).mock.calls]).toEqual([1, []]);
+        await run('fwduplicate', OTHER, null);
+        expect((track as jest.Mock).mock.calls.map(([name]) => name)).toEqual(['framework']);
     });
 });
