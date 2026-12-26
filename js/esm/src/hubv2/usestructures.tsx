@@ -327,7 +327,9 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                 return;
             }
             const forms = id === 'fwnew' || ((id === 'fwedit' || id in SECTIONS) && target !== null);
-            track('framework', forms ? openForm(id === 'fwnew' ? null : target, SECTIONS[id], from) : others(id, target))
+            const work = forms ? openForm(id === 'fwnew' ? null : target, SECTIONS[id], from) : others(id, target);
+            // A deletion asks, and the page is not busy while a person makes up their mind; its requests say so themselves.
+            (id === 'fwdelete' ? work : track('framework', work))
                 .catch((error: unknown) => (target && isGone(error) ? tellGone(target.id) : notifyError(error)))
                 .catch(notifyError);
         };

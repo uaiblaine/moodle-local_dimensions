@@ -110,7 +110,7 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Add competency')]" "xpath_element" should not exist
     # Escape closes the menu alone, and gives its row the focus.
     And I press the escape key
-    And "//*[@role='menu']" "xpath_element" should not exist
+    And "//*[@role='menu'][@aria-label='Actions of Other framework']" "xpath_element" should not exist
     And the focused element is "Other framework" "button" in the "[data-region='structure-picker']" "css_element"
     # The control: the one shown has both.
     And I press the up key

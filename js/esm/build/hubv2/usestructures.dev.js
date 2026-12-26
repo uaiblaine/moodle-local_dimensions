@@ -187,7 +187,8 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         return;
       }
       const forms = id === "fwnew" || (id === "fwedit" || id in SECTIONS) && target !== null;
-      track("framework", forms ? openForm(id === "fwnew" ? null : target, SECTIONS[id], from) : others(id, target)).catch((error) => target && isGone(error) ? tellGone(target.id) : notifyError(error)).catch(notifyError);
+      const work = forms ? openForm(id === "fwnew" ? null : target, SECTIONS[id], from) : others(id, target);
+      (id === "fwdelete" ? work : track("framework", work)).catch((error) => target && isGone(error) ? tellGone(target.id) : notifyError(error)).catch(notifyError);
     };
   });
   return run;
