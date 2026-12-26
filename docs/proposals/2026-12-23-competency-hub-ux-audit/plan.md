@@ -178,8 +178,10 @@ the pull request.
 
 - The number the children give stands in the window's foot alone (W12), and not a second time beside "Points needed" as the design drew it:
   with both, a sum that is short said the same numbers three times.
-- When a colleague changed the rule meanwhile the window says so, and not what the rule is now: the panel behind has it. The next press
-  writes over it, and *Undo* goes back to it.
+- When a colleague changed the rule meanwhile the window keeps what the person changed and takes the rest from what is saved now. It names
+  what its fields took and what the next press would replace, five of each at most, and *Undo* goes back to it.
+- The two choices stand side by side from 768 px, and not from 576 px as the design has it: core's names were cut in half the width.
+- *Undo* compares the children as well as the rule, where the design named the rule alone: a rule taken away stays none when a child comes.
 - Between the last reading and the write a moment is left. Core has no lock and no revision for a competency.
 - Another plugin's rule keeps its name and its configuration, and only what it does when it is met can be changed.
 - A child a colleague added is in the window as *New*, and not yet in the opened branch of the tree, which shows it once it is read again.
