@@ -60,7 +60,7 @@ final class preferences_test extends advanced_testcase {
     }
 
     /**
-     * With nothing stored, defaults are returned (frameworks / system, rule on).
+     * With nothing stored, defaults are returned (Competencies / system, rule on).
      *
      * @return void
      */
@@ -68,17 +68,15 @@ final class preferences_test extends advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $prefs = helper::get_central_prefs();
-        $this->assertSame('frameworks', $prefs['nav']['tab']);
+        $this->assertSame('structure', $prefs['nav']['tab']);
         $this->assertSame('system', $prefs['nav']['contexttype']);
         $this->assertSame(0, $prefs['nav']['categoryid']);
         $this->assertTrue($prefs['display']['structure']['rule']);
         $this->assertFalse($prefs['display']['structure']['tax']);
-        $this->assertFalse($prefs['display']['frameworksshowhidden']);
         $this->assertFalse($prefs['display']['modalexpanded']);
-        $this->assertFalse($prefs['display']['classic']);
+        $this->assertFalse($prefs['display']['classicgone']);
         $this->assertSame('', $prefs['display']['structure']['view']);
         $this->assertSame('', $prefs['display']['structure']['lens']);
-        $this->assertTrue($prefs['display']['panels']['structure']);
         $this->assertTrue($prefs['display']['panels']['planslist']);
         $this->assertTrue($prefs['display']['panels']['plansdetail']);
     }
@@ -98,10 +96,9 @@ final class preferences_test extends advanced_testcase {
         ]), $USER->id);
         set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode([
             'structure' => ['tax' => true, 'rule' => false],
-            'panels' => ['structure' => false, 'plansdetail' => 0],
+            'panels' => ['plansdetail' => 0],
             'plansshowdisabled' => true,
             'modalexpanded' => true,
-            'classic' => 1,
         ]), $USER->id);
         $prefs = helper::get_central_prefs();
         $this->assertSame('plans', $prefs['nav']['tab']);
@@ -112,12 +109,10 @@ final class preferences_test extends advanced_testcase {
         $this->assertTrue($prefs['display']['structure']['tax']);
         $this->assertFalse($prefs['display']['structure']['rule']);
         $this->assertFalse($prefs['display']['structure']['id']);
-        $this->assertFalse($prefs['display']['panels']['structure']);
         $this->assertFalse($prefs['display']['panels']['plansdetail']);
         $this->assertTrue($prefs['display']['panels']['planslist']);
         $this->assertTrue($prefs['display']['plansshowdisabled']);
         $this->assertTrue($prefs['display']['modalexpanded']);
-        $this->assertTrue($prefs['display']['classic']);
     }
 
     /**
@@ -134,12 +129,12 @@ final class preferences_test extends advanced_testcase {
             'structure' => 'wrong-shape',
         ]), $USER->id);
         $prefs = helper::get_central_prefs();
-        $this->assertSame('frameworks', $prefs['nav']['tab']);
+        $this->assertSame('structure', $prefs['nav']['tab']);
         $this->assertTrue($prefs['display']['structure']['rule']);
     }
 
     /**
-     * An unknown tab value is rejected in favour of the default.
+     * An unknown tab value is rejected in favour of the default, and the Structures tab of before opens Competencies.
      *
      * @return void
      */
@@ -147,13 +142,15 @@ final class preferences_test extends advanced_testcase {
         global $USER;
         $this->resetAfterTest();
         $this->setAdminUser();
-        set_user_preference(constants::PREF_CENTRAL_NAV, json_encode(['tab' => 'bogus']), $USER->id);
-        $this->assertSame('frameworks', helper::get_central_prefs()['nav']['tab']);
+        foreach (['bogus', 'frameworks'] as $tab) {
+            set_user_preference(constants::PREF_CENTRAL_NAV, json_encode(['tab' => $tab]), $USER->id);
+            $this->assertSame('structure', helper::get_central_prefs()['nav']['tab']);
+        }
     }
 
     /**
-     * The Competencies tab's saved view is none ('') by default, any of the four views when stored, and
-     * none for anything else stored, whatever its type: the tab's default for the hub's mode then applies.
+     * The Competencies tab's saved view is none ('') by default, any of the three views when stored, and
+     * none for anything else stored, whatever its type, the classic list included: the tab's default then applies.
      *
      * @return void
      */
@@ -167,10 +164,10 @@ final class preferences_test extends advanced_testcase {
             set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['structure' => ['view' => $view]]), $USER->id);
             return helper::get_central_prefs()['display']['structure']['view'];
         };
-        foreach (['list', 'outline', 'map', 'both'] as $view) {
+        foreach (['outline', 'map', 'both'] as $view) {
             $this->assertSame($view, $stored($view));
         }
-        foreach (['MAP', 'canvas', '', '<b>map</b>', 'Both', 'classic', 1, true, null, ['map'], ['both']] as $value) {
+        foreach (['list', 'MAP', 'canvas', '', '<b>map</b>', 'Both', 'classic', 1, true, null, ['map'], ['both']] as $value) {
             $this->assertSame('', $stored($value), 'Stored ' . json_encode($value));
         }
         // The other structure toggles are read beside it, untouched.
@@ -252,25 +249,51 @@ final class preferences_test extends advanced_testcase {
     }
 
     /**
-     * The hub's mode is off unless stored true; any stored value is read as a boolean, a missing one as off.
+     * What the classic hub alone read is told to nobody, and the mark that it is gone only when the upgrade made it: a mark is
+     * true and nothing else.
      *
      * @return void
      */
-    public function test_get_central_prefs_sanitises_the_classic_mode(): void {
+    public function test_get_central_prefs_tells_nothing_of_the_classic_hub_but_that_it_is_gone(): void {
         global $USER;
         $this->resetAfterTest();
         $this->setAdminUser();
-        $stored = static function ($value) use ($USER): bool {
-            set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['classic' => $value]), $USER->id);
-            return helper::get_central_prefs()['display']['classic'];
+        $read = static function (array $stored) use ($USER): array {
+            set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode($stored), $USER->id);
+            return helper::get_central_prefs()['display'];
         };
-        $this->assertTrue($stored(true));
-        $this->assertTrue($stored(1));
-        $this->assertFalse($stored(false));
-        $this->assertFalse($stored(0));
-        $this->assertFalse($stored(null));
-        set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['structure' => ['tax' => true]]), $USER->id);
-        $this->assertFalse(helper::get_central_prefs()['display']['classic']);
+        $display = $read([
+            'classic' => true,
+            'frameworksshowhidden' => true,
+            'structure' => ['showhidden' => true, 'view' => 'list', 'tax' => true],
+            'panels' => ['structure' => true, 'planslist' => false],
+        ]);
+        $this->assertSame('', $display['structure']['view']);
+        $this->assertTrue($display['structure']['tax'], 'Control: what is still read');
+        $this->assertTrue($display['structure']['showhidden'], 'Control: the workspace\'s list of structures reads it');
+        $this->assertSame(['planslist' => false, 'plansdetail' => true], $display['panels']);
+        $this->assertFalse($display['classicgone']);
+        foreach (['classic', 'frameworksshowhidden'] as $name) {
+            $this->assertArrayNotHasKey($name, $display);
+        }
+
+        $this->assertTrue($read(['classicgone' => true])['classicgone']);
+        foreach ([false, 1, 'true', null, [true]] as $value) {
+            $this->assertFalse($read(['classicgone' => $value])['classicgone'], json_encode($value));
+        }
+    }
+
+    /**
+     * An address or a saved visit names one of the hub's two tabs: the Structures tab of before is Competencies, as is a
+     * name of none.
+     *
+     * @return void
+     */
+    public function test_a_request_for_the_structures_tab_is_competencies(): void {
+        $this->assertSame('plans', helper::central_tab('plans'));
+        foreach (['structure', 'frameworks', '', 'bogus', 'Plans'] as $named) {
+            $this->assertSame('structure', helper::central_tab($named), $named);
+        }
     }
 
     /**

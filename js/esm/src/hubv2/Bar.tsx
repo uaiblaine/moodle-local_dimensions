@@ -130,7 +130,7 @@ const Bar = (props: BarProps): ReactNode => {
         }
     }, [layer, small, onLayer]);
 
-    // The page brought its own line back while there was no bar (structure.js); there is one now.
+    // The page brought its own line back while there was no bar (context.js); there is one now.
     useEffect(() => {
         const region = bar.current?.closest<HTMLElement>('[data-region="structure"]');
         if (region?.dataset.stalled) {

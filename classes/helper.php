@@ -2673,12 +2673,8 @@ class helper {
             $displayraw = [];
         }
 
-        $tab = (string) ($navraw['tab'] ?? 'frameworks');
-        if (!in_array($tab, ['frameworks', 'structure', 'plans'], true)) {
-            $tab = 'frameworks';
-        }
         $nav = [
-            'tab' => $tab,
+            'tab' => self::central_tab((string) ($navraw['tab'] ?? '')),
             'contexttype' => ($navraw['contexttype'] ?? 'system') === 'coursecat' ? 'coursecat' : 'system',
             'categoryid' => (int) ($navraw['categoryid'] ?? 0),
             'frameworkid' => (int) ($navraw['frameworkid'] ?? 0),
@@ -2698,12 +2694,15 @@ class helper {
                 'tax' => $dispbool($structsrc, 'tax', false),
                 'id' => $dispbool($structsrc, 'id', false),
                 'rule' => $dispbool($structsrc, 'rule', true),
+                // Whether the structures' list has the hidden ones.
                 'showhidden' => $dispbool($structsrc, 'showhidden', false),
                 // The Competencies tab's view; anything but a known one is none saved (''), and the tab's
-                // default for the hub's mode applies (structure::resolve_view()).
-                'view' => in_array($structsrc['view'] ?? null, \local_dimensions\output\dynamictabs\structure::VIEWS, true)
-                    ? (string) $structsrc['view']
-                    : '',
+                // default applies (structure::resolve_view()).
+                'view' => in_array(
+                    $structsrc['view'] ?? null,
+                    \local_dimensions\output\dynamictabs\structure::WORKSPACE_VIEWS,
+                    true
+                ) ? (string) $structsrc['view'] : '',
                 // The workspace's lens; anything but a known one is none saved (''), and the workspace opens
                 // without a lens unless the address names one (hub_map::resolve_lens()).
                 'lens' => in_array($structsrc['lens'] ?? null, \local_dimensions\output\hub_map::LENSES, true)
@@ -2722,19 +2721,30 @@ class helper {
                 'id' => $dispbool($detailsrc, 'id', false),
             ],
             'panels' => [
-                'structure' => $dispbool($panelsrc, 'structure', true),
                 'planslist' => $dispbool($panelsrc, 'planslist', true),
                 'plansdetail' => $dispbool($panelsrc, 'plansdetail', true),
             ],
             'plansshowdisabled' => $dispbool($displayraw, 'plansshowdisabled', false),
-            'frameworksshowhidden' => $dispbool($displayraw, 'frameworksshowhidden', false),
             'modalexpanded' => $dispbool($displayraw, 'modalexpanded', false),
-            // The classic hub (the Structures tab and the classic list) instead of the workspace; off by
-            // default ({@see \local_dimensions\local\hub_mode}).
-            'classic' => $dispbool($displayraw, 'classic', false),
+            // Whether the viewer is still to be told that the classic view is gone: the upgrade's mark for whoever had it on
+            // (legacy_repair::forget_classic_hub()), until they close the line.
+            'classicgone' => ($displayraw['classicgone'] ?? null) === true,
         ];
 
         return ['nav' => $nav, 'display' => $display];
+    }
+
+    /**
+     * The hub's tab that a request or a saved visit names: Learning plans by its own name, Competencies for anything else, the
+     * Structures tab of before (`frameworks`) included.
+     *
+     * Whether the viewer may open it is decided after this ({@see pick_available_tab()}).
+     *
+     * @param string $named The tab as it is named.
+     * @return string 'structure' or 'plans'.
+     */
+    public static function central_tab(string $named): string {
+        return $named === 'plans' ? 'plans' : 'structure';
     }
 
     /**
@@ -3042,17 +3052,16 @@ class helper {
     /**
      * Shape a set of sibling competency records into Structure-tree nodes.
      *
-     * Used by the server-rendered first page of roots and by the browse_structure and
-     * get_structure_node web services, so a server-rendered node and a lazily-fetched one are
+     * Used by the first page of roots in the workspace's props and by the browse_structure and
+     * get_structure_node web services, so a node that came with the page and a lazily-fetched one are
      * identical. The node keys are declared in
      * {@see \local_dimensions\external\browse_structure::node_structure()}: a key added here
      * must be added there, or clean_returnvalue() strips it from the web-service results.
      * Batch queries cover the whole page (children, linked courses, activities and templates,
      * scale names, custom fields); depth and taxonomy are derived from each record's path.
      *
-     * Names and labels are the plain spelling. Every sink escapes them once itself: the
-     * structure_node template (double stashes, including the data-* attributes the detail pane
-     * reads back through textContent) and the web-service consumers.
+     * Names and labels are the plain spelling. Every sink escapes them once itself: the workspace (React) and the
+     * other consumers of the web services.
      *
      * @param array $records Sibling competency persistent objects (core_competency\competency).
      * @param competency_framework $framework The owning framework (for taxonomy + context).
@@ -3646,54 +3655,6 @@ class helper {
             }
         }
         return $names;
-    }
-
-    /**
-     * Build the framework management rows for a context (Frameworks tab).
-     *
-     * Names are the plain spelling, because frameworks_row renders them through double stashes
-     * and the tab's JS reads data-name back through textContent.
-     *
-     * @param \context $context The resolved page context (system or course category).
-     * @param bool $includehidden Whether to include hidden frameworks (default visible-only).
-     * @param string $includes Core's scope word: 'self' for the context alone, 'children' for its descendants too.
-     * @return array List of ['id' => int, 'shortname' => string, 'idnumber' => string,
-     *               'description' => string, 'competencycount' => int, 'visible' => bool,
-     *               'canmanage' => bool].
-     */
-    public static function framework_rows(\context $context, bool $includehidden = false, string $includes = 'self'): array {
-        $rows = [];
-        $frameworks = unlisted_categories::filter_by_context(
-            api::list_frameworks('shortname', 'ASC', 0, 0, $context, $includes, !$includehidden)
-        );
-        $counts = self::count_rows_by(
-            competency::TABLE,
-            'competencyframeworkid',
-            array_map(static fn($framework): int => (int) $framework->get('id'), $frameworks)
-        );
-        foreach ($frameworks as $framework) {
-            if (!competency_framework::can_read_context($framework->get_context())) {
-                continue;
-            }
-            $id = (int) $framework->get('id');
-            // Plain single-line text: the card clips it with an ellipsis and repeats it in a title
-            // tooltip.
-            $description = content_to_text(
-                (string) $framework->get('description'),
-                (int) $framework->get('descriptionformat')
-            );
-            $description = trim(preg_replace('/\s+/', ' ', $description));
-            $rows[] = [
-                'id' => $id,
-                'shortname' => plaintext::format($framework->get('shortname'), $framework->get_context()),
-                'idnumber' => (string) $framework->get('idnumber'),
-                'description' => shorten_text($description, 300),
-                'competencycount' => $counts[$id] ?? 0,
-                'visible' => (bool) $framework->get('visible'),
-                'canmanage' => competency_framework::can_manage_context($framework->get_context()),
-            ];
-        }
-        return $rows;
     }
 
     /**

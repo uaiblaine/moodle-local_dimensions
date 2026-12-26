@@ -100,7 +100,7 @@ describe('the layouts', () => {
         expect(panesOf('both')).toEqual({outline: true, map: true});
     });
 
-    it('accept only those three values, the classic list included in none', () => {
+    it('accept only those three values, and not the classic list\'s of before', () => {
         expect(LAYOUTS.every((layout) => isLayout(layout))).toBe(true);
         ['list', 'MAP', '', null, undefined, 1, ['map']].forEach((value) => expect(isLayout(value)).toBe(false));
     });

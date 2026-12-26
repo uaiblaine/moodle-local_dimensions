@@ -60,15 +60,6 @@ class contextbar implements renderable, templatable {
     /** @var bool Whether the page is locked to the category it was entered from (no switching). */
     private readonly bool $locked;
 
-    /** @var \moodle_url|null The link to the other mode of the hub, null for none. */
-    private ?\moodle_url $modeurl = null;
-
-    /** @var string The link's words. */
-    private string $modelabel = '';
-
-    /** @var bool Whether the page is in classic mode (the link then leads to the workspace). */
-    private bool $classic = false;
-
     /** @var bool Whether the bar is covered: the workspace on the page has one of its own. */
     private bool $covered = false;
 
@@ -90,23 +81,8 @@ class contextbar implements renderable, templatable {
     }
 
     /**
-     * Add the quiet link to the hub's other mode ({@see \local_dimensions\local\hub_mode::switch_url()}).
-     *
-     * @param \moodle_url $url Where it leads.
-     * @param string $label Its words.
-     * @param bool $classic Whether the page is in classic mode.
-     * @return void
-     */
-    public function set_mode_link(\moodle_url $url, string $label, bool $classic): void {
-        $this->modeurl = $url;
-        $this->modelabel = $label;
-        $this->classic = $classic;
-    }
-
-    /**
-     * Cover the bar, or not: the workspace names the context in a bar of its own. It stays in the page for the tabs and the
-     * view that have none, and for the link to the other mode, which carries the session key
-     * (amd/src/central/context.js follow() keeps it in step from then on).
+     * Cover the bar, or not: the workspace names the context in a bar of its own. It stays in the page for the tab that has
+     * none, and for a workspace that does not start (amd/src/central/context.js follow() keeps it in step from then on).
      *
      * @param bool $covered Whether it is covered as the page is drawn.
      * @return void
@@ -225,11 +201,6 @@ class contextbar implements renderable, templatable {
             'systemtemplatecount' => (int) $systemtemplatecount,
             'selectedframeworkcount' => (int) $selectedframeworkcount,
             'selectedtemplatecount' => (int) $selectedtemplatecount,
-            'modelink' => $this->modeurl ? [
-                'url' => $this->modeurl->out(false),
-                'label' => $this->modelabel,
-                'icon' => $this->classic ? 'fa-diagram-project' : 'fa-table-list',
-            ] : null,
         ];
     }
 }

@@ -55,7 +55,7 @@ const DEBOUNCE_MS = 300;
 /** How long the page is held as busy after it, for the request to be made, in milliseconds. */
 const SETTLE_MS = 50;
 
-/** What each kind says when nothing uses the competency, as the classic list does. */
+/** What each kind says when nothing uses the competency. */
 const EMPTY: Record<UsageKind, string> = {
     courses: 'central_links_nocourses',
     activities: 'central_usage_noactivities',

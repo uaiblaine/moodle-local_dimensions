@@ -118,7 +118,7 @@ const toggleSelectAll = (body, checked) => {
  *
  * A template's competency links cannot be imported where their frameworks are missing (the import
  * preview reports them), so the export offers those frameworks too. Each download goes through the
- * Frameworks tab's local_dimensions_export_framework web service.
+ * local_dimensions_export_framework web service, as a structure's own export does.
  *
  * @param {HTMLElement} body The modal body.
  * @param {Array} frameworks The structures the export web service reported.
@@ -147,7 +147,7 @@ const offerFrameworks = (body, frameworks) => {
 };
 
 /**
- * Download one referenced framework through the Frameworks tab's export service.
+ * Download one referenced framework through the service of a structure's own export.
  *
  * @param {HTMLElement} button The structure's download button.
  * @return {Promise<void>}

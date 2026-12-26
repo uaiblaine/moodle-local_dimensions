@@ -17,16 +17,11 @@ Feature: See a competency's related competencies in the Competency hub
     And the following "core_competency > related_competencies" exist:
       | competency | relatedcompetency |
       | AC1        | BC1               |
-    # The classic hub (the Structures tab and the classic list), kept one release behind the context bar's link.
-    And the following "user preferences" exist:
-      | user       | preference                       | value            |
-      | admin      | local_dimensions_central_display | {"classic":true} |
     And I log in as "admin"
 
-  Scenario: Open the Related competencies modal and see a related competency
+  Scenario: A competency's menu opens the Related competencies dialogue, which has the one it is related to
     When I visit "/local/dimensions/central.php"
-    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
-    Then I should see "Alpha competency"
-    When I click on "Alpha competency" "button"
-    And I click on "Related competencies" "button"
-    Then I should see "Bravo competency"
+    And I click on "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Alpha competency']]" "xpath_element"
+    And I press Shift+F10
+    And I click on "//*[@role='menu'][@aria-label='Actions of Alpha competency']//button[@role='menuitem'][starts-with(normalize-space(.), 'Relate to other competencies')]" "xpath_element"
+    Then I should see "Bravo competency" in the ".modal.show .local-dimensions-central-related" "css_element"

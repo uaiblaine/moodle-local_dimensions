@@ -36,24 +36,13 @@ const labels = new Proxy({
 
 describe('the views', () => {
     const onView = jest.fn();
-    const draw = (classic: boolean): HTMLElement[] => {
-        render(<ViewSwitch labels={labels} layout="map" classic={classic} onView={onView} />);
-        return screen.getAllByRole('button');
-    };
-
-    it('are three, and in classic mode the classic list before them', () => {
-        expect(draw(false).map((cell) => cell.dataset.view)).toEqual(['outline', 'map', 'both']);
-        document.body.innerHTML = '';
-        expect(draw(true).map((cell) => cell.dataset.view)).toEqual(['list', 'outline', 'map', 'both']);
-    });
-
-    it('press the one shown, which does nothing, and ask for another once', () => {
-        const cells = draw(false);
+    it('are three; the one shown is pressed and does nothing, and another is asked for', () => {
+        render(<ViewSwitch labels={labels} layout="map" onView={onView} />);
+        const cells = screen.getAllByRole('button');
+        expect(cells.map((cell) => cell.dataset.view)).toEqual(['outline', 'map', 'both']);
         expect(cells.map((cell) => cell.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
         cells.forEach((cell) => fireEvent.click(cell));
         expect(onView.mock.calls).toEqual([['outline'], ['both']]);
-        // The page's script binds every button with this action, and the press would act twice.
-        cells.forEach((cell) => expect(cell).not.toHaveAttribute('data-action'));
     });
 });
 

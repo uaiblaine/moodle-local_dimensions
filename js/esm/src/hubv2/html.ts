@@ -23,7 +23,7 @@
  */
 
 /**
- * Escape plain text for HTML, as local_dimensions/central/escape does for the list view.
+ * Escape plain text for HTML, as local_dimensions/central/escape does for the page's scripts.
  *
  * @param {string} text Plain text.
  * @returns {string} The escaped text.

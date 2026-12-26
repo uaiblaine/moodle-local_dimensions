@@ -17,9 +17,12 @@
  * What the workspace is drawn in before it is there, and when it cannot be.
  *
  * Frame has the workspace's edge, its bar's room and its height, so nothing moves as the bar arrives; the page draws the same
- * one until the script runs (templates/central/structure.mustache). Boundary takes an error of the drawing, at any time: React
- * would leave an empty box, with the page's own context line covered and no way out. It marks the tab, and the page's script
- * then brings that line back, with "Refresh" and the way to the hub's other view.
+ * one until the script runs (templates/central/structure.mustache). Each has the same link in its bar, to core's own page of the
+ * structures, and says the same while it waits: the way out is there from the first paint until the workspace is. The address
+ * and the words are the page's, since the workspace's own words may be what never comes.
+ *
+ * Boundary takes an error of the drawing, at any time: React would leave an empty box, with the page's own context line covered.
+ * It marks the tab, and the page's script then brings that line back, with "Refresh".
  *
  * @module     local_dimensions/hubv2/Boundary
  * @copyright  2026 Anderson Blaine
@@ -27,8 +30,19 @@
  */
 
 import {Component, createRef} from 'react';
-import type {ReactNode} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import {load, notifyError} from './amd';
+import type {WayOut} from './types';
+
+/** The frame's props. */
+type FrameProps = {
+    wayout: WayOut,
+    // Whether the workspace is still to come.
+    busy?: boolean,
+    // Its element, for whoever asks whether it is in the page.
+    place?: RefObject<HTMLDivElement | null>,
+    children?: ReactNode,
+};
 
 /**
  * The empty frame.
@@ -36,9 +50,12 @@ import {load, notifyError} from './amd';
  * @param {object} props The props.
  * @returns {ReactNode} The frame.
  */
-export const Frame = ({busy = false, children}: {busy?: boolean, children?: ReactNode}): ReactNode => (
-    <div className="local-dimensions-hubv2-layout local-dimensions-hubv2-frame" aria-busy={busy ? true : undefined}>
-        <div className="local-dimensions-hubv2-framebar" />
+export const Frame = ({wayout, busy = false, place, children}: FrameProps): ReactNode => (
+    <div ref={place} className="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
+        <div className="local-dimensions-hubv2-framebar">
+            <a className="local-dimensions-hubv2-frameway" href={wayout.url}>{wayout.label}</a>
+        </div>
+        {busy ? <p className="local-dimensions-hubv2-frameline">{wayout.waiting}</p> : null}
         {children}
     </div>
 );
@@ -47,6 +64,7 @@ export const Frame = ({busy = false, children}: {busy?: boolean, children?: Reac
 export type BoundaryProps = {
     // What is said in place of the workspace.
     words: string,
+    wayout: WayOut,
     children: ReactNode,
 };
 
@@ -88,7 +106,11 @@ export class Boundary extends Component<BoundaryProps, {broken: boolean}> {
         return (
             <div ref={this.place} className="local-dimensions-hubv2-root">
                 {this.state.broken
-                    ? <Frame><p className="local-dimensions-hubv2-broken" role="alert">{this.props.words}</p></Frame>
+                    ? (
+                        <Frame wayout={this.props.wayout}>
+                            <p className="local-dimensions-hubv2-broken" role="alert">{this.props.words}</p>
+                        </Frame>
+                    )
                     : this.props.children}
             </div>
         );

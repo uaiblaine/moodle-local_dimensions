@@ -32,14 +32,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * The three hub tabs must answer is_available() for the context the pane names.
+ * Both hub tabs must answer is_available() for the context the pane names.
  *
  * The fixture is a manager who holds the competency capabilities in one course category and has
  * the authenticated-user default for competencyview withdrawn at the system context. Without that
- * withdrawal a system-context check passes for everyone, so the frameworks and structure cases
+ * withdrawal a system-context check passes for everyone, so the Competencies cases
  * could not tell a category check from a system check.
  */
-#[CoversClass(\local_dimensions\output\dynamictabs\frameworks::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\structure::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\plans::class)]
 final class availability_test extends advanced_testcase {
@@ -79,13 +78,12 @@ final class availability_test extends advanced_testcase {
     }
 
     /**
-     * The three tab classes, for the provider-driven tests.
+     * The tab classes, for the provider-driven tests.
      *
      * @return array
      */
     public static function tab_classes(): array {
         return [
-            'frameworks' => [frameworks::class],
             'structure' => [structure::class],
             'plans' => [plans::class],
         ];
@@ -191,6 +189,41 @@ final class availability_test extends advanced_testcase {
             'jsondata' => json_encode(['contexttype' => 'system', 'categoryid' => 0]),
         ]);
         $this->assertTrue($atsystem['error'], 'The Plans pane must be refused at the system context');
+        $this->assertSame('nopermissiontoaccesspage', $atsystem['exception']->errorcode);
+    }
+
+    /**
+     * The same door serves the Competencies pane to that manager in their category and refuses it at the site: a tab that the
+     * page's strip offers or not is admitted by its own is_available() alone.
+     *
+     * @return void
+     */
+    public function test_the_competencies_pane_is_refused_at_the_site_over_the_web_service(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $fixture = $this->create_category_manager();
+        $this->setUser($fixture['user']);
+        $_POST['sesskey'] = sesskey();
+
+        $incategory = external_api::call_external_function('core_dynamic_tabs_get_content', [
+            'tab' => structure::class,
+            'jsondata' => json_encode([
+                'contexttype' => 'coursecat',
+                'categoryid' => (int) $fixture['category']->id,
+                'locked' => 1,
+            ]),
+        ]);
+        $this->assertFalse($incategory['error'], 'Control: the Competencies pane is served in the manager\'s own category');
+        $content = json_decode($incategory['data']['content'], true);
+        $told = json_decode($content['mapprops'], true)['structures'];
+        $this->assertSame(context_coursecat::instance((int) $fixture['category']->id)->id, (int) $told['contextid']);
+
+        $atsystem = external_api::call_external_function('core_dynamic_tabs_get_content', [
+            'tab' => structure::class,
+            'jsondata' => json_encode(['contexttype' => 'system', 'categoryid' => 0]),
+        ]);
+        $this->assertTrue($atsystem['error'], 'The Competencies pane must be refused at the system context');
         $this->assertSame('nopermissiontoaccesspage', $atsystem['exception']->errorcode);
     }
 }

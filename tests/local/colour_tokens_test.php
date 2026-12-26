@@ -430,7 +430,7 @@ final class colour_tokens_test extends \basic_testcase {
      * The filter line's hovered "Clear all" is one (design system D176, brand ink under the pointer): a link
      * button paints no ground, and neither does the row it sits on.
      */
-    private const UNRESOLVED_BUDGET = 19;
+    private const UNRESOLVED_BUDGET = 16;
 
     /**
      * @var array Rules painted with an admin-chosen colour, inside which no mode token may appear.
@@ -478,7 +478,6 @@ final class colour_tokens_test extends \basic_testcase {
     private const INLINE_DECLARED = [
         '--local-dimensions-fab-color',
         '--local-dimensions-plans-master-width',
-        '--local-dimensions-structure-master-width',
     ];
 
     /**

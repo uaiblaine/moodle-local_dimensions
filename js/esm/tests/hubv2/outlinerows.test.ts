@@ -138,7 +138,7 @@ describe('what a row shows at its end', () => {
 });
 
 describe('the display options', () => {
-    it('are read from the members the classic list keeps, the rule shown until it is turned off', () => {
+    it('are read from the members of the preference, the rule shown until it is turned off', () => {
         expect(displayFrom({})).toEqual({idnumber: false, taxonomy: false, rule: true});
         expect(displayFrom({id: true, tax: true, rule: false})).toEqual({idnumber: true, taxonomy: true, rule: false});
         expect(Object.values(DISPLAY_MEMBERS)).toEqual(['id', 'tax', 'rule']);

@@ -14,6 +14,13 @@ claim. What was designed and **not built** is recorded separately, in a **Pendin
 own evidence of absence — never drawn as if it had shipped. The full list is under
 [Pending](#pending).
 
+**Since `2026100572` the classic hub is history**: the Structures tab, the Competencies tab's tree, detail panel and sticky footer, and
+the dialogue of where a competency is used went, and the tab is the workspace (`js/esm/src/hubv2`), which this kit does not draw. Each
+map says so at its head. Of the cards and screens, `screens/est-competencies.html` and `screens/fwk-structures.html` are history whole,
+and these still draw or name a part that went: `sticky-footer.html` (two of its three bars), `master-detail.html` (the tree and its
+panel), `screens/mod-links.html`, `screens/mod-related.html`, `screens/mod-detail.html` and `screens/mod-structrelated.html` (what opens
+them), and `screens/pln-plans.html` (the tabs beside it).
+
 ## Components (component level)
 | File | Group | What it is |
 |---|---|---|

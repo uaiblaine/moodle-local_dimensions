@@ -5,8 +5,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * The hub where there is no structure to show: the bar with the context alone, and under it why, with the ways on.
  *
  * Either a category is still to be chosen, or the context has no structure the viewer is shown. A person who manages there makes
- * or imports the first one here. Both offer "Refresh", for whoever waits for a colleague's, and the way to the hub's other view,
- * which is the page's own link: that one carries the session key, and stays the page's.
+ * or imports the first one here. Both offer "Refresh", for whoever waits for a colleague's.
  *
  * The tab asks this one too before it draws itself again (useredraw.ts): an open list would go with the drawing.
  *
@@ -18,12 +17,12 @@ import { useRef, useState } from "react";
 import Bar from "./Bar";
 import { useBarFocus } from "./barfocus";
 import FormWindow from "./FormWindow";
-import { followModeLink } from "./modelink";
+import { useNoList } from "./openlist";
 import { usePlaces } from "./useplace";
 import { useExpandedVisit } from "./useexpanded";
 import { useRedraw } from "./useredraw";
 import { useStructures } from "./usestructures";
-const EmptyHub = /* @__PURE__ */ __name(({ labels, context, classic, structures, rtl }) => {
+const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) => {
   const root = useRef(null);
   const title = useRef(null);
   const contextbutton = useRef(null);
@@ -44,6 +43,7 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, classic, structures,
   }, [layer, form]);
   useBarFocus(root, () => contextbutton.current ?? title.current);
   useExpandedVisit(root);
+  useNoList(root);
   const showForm = /* @__PURE__ */ __name((next) => {
     formRef.current = next;
     setForm(next);
@@ -148,32 +148,18 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, classic, structures,
         lineNumber: 127,
         columnNumber: 21
       }) : null,
-      /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptyways", children: [
-        /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: () => show(0, { from: "context" }), children: [
-          /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate", "aria-hidden": "true" }, void 0, false, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-            lineNumber: 131,
-            columnNumber: 25
-          }),
-          labels["core:refresh"]
-        ] }, void 0, true, {
+      /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptyways", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: () => show(0, { from: "context" }), children: [
+        /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 130,
-          columnNumber: 21
+          lineNumber: 131,
+          columnNumber: 25
         }),
-        /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: followModeLink, children: [
-          /* @__PURE__ */ jsxDEV("i", { className: `fa ${classic ? "fa-diagram-project" : "fa-table-list"}`, "aria-hidden": "true" }, void 0, false, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-            lineNumber: 134,
-            columnNumber: 25
-          }),
-          classic ? labels.central_view_workspace : labels.central_view_classic
-        ] }, void 0, true, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 133,
-          columnNumber: 21
-        })
+        labels["core:refresh"]
       ] }, void 0, true, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
+        lineNumber: 130,
+        columnNumber: 21
+      }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
         lineNumber: 129,
         columnNumber: 17
@@ -204,7 +190,7 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, classic, structures,
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 140,
+        lineNumber: 136,
         columnNumber: 17
       }
     ) : null

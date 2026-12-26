@@ -155,16 +155,14 @@ describe('the way elsewhere', () => {
         expect(places.leaving()).toBe(true);
     });
 
-    it('is not on for where an answer leads, and is for the classic list until that is drawn or cannot be', async() => {
+    it('is not on for where an answer leads', async() => {
         showFramework.mockReturnValue(new Promise(() => undefined));
         places.show(0, {led: true});
         await settle();
         expect([showFramework.mock.calls.length, places.leaving()]).toEqual([1, false]);
-        const lost = new Error('Failed to fetch');
-        const listed = places.toList(() => Promise.reject(lost));
+        // Control: the person's own choice is.
+        places.show(9);
         expect(places.leaving()).toBe(true);
-        await expect(listed).rejects.toBe(lost);
-        expect(places.leaving()).toBe(false);
     });
 
     it('is over with the workspace gone', () => {

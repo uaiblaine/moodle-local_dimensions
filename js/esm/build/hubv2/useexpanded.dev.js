@@ -18,7 +18,7 @@ import { coverPage } from "./coverpage";
 import { escapeUse } from "./escape";
 import { keepView, keptView } from "./panelstate";
 const HIDDEN_PANE = ".tab-pane:not(.active)";
-const WORKSPACE_REGION = '[data-region="structure"]:not([data-view="list"])';
+const WORKSPACE_REGION = '[data-region="structure"]';
 const useExpanded = /* @__PURE__ */ __name((root, expanded, host) => {
   const latest = useRef(host);
   latest.current = host;

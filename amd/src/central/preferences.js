@@ -34,10 +34,10 @@ const PREF_NAV = 'local_dimensions_central_nav';
 /** @type {String} User preference name for the hub display-toggle state. */
 const PREF_DISPLAY = 'local_dimensions_central_display';
 /**
- * @type {String[]} The Competencies tab's views (structure::VIEWS). The default depends on the hub's mode and is
- * the server's to apply (structure::resolve_view()): an unknown saved view is kept as none ('').
+ * @type {String[]} The Competencies tab's views (structure::WORKSPACE_VIEWS). The default is the server's to apply
+ * (structure::resolve_view()): an unknown saved view is kept as none ('').
  */
-const STRUCTURE_VIEWS = ['list', 'outline', 'map', 'both'];
+const STRUCTURE_VIEWS = ['outline', 'map', 'both'];
 /**
  * @type {String[]} The workspace's lenses (hub_map::LENSES). As with the view, the server resolves the lens: an
  * unknown saved lens is kept as none saved ('').
@@ -53,7 +53,7 @@ const SAVE_DELAY = 400;
 
 /** @type {Object} Default navigation state. */
 const NAV_DEFAULTS = {
-    tab: 'frameworks', contexttype: 'system', categoryid: 0, frameworkid: 0, templateid: 0, showhiddencats: false,
+    tab: 'structure', contexttype: 'system', categoryid: 0, frameworkid: 0, templateid: 0, showhiddencats: false,
 };
 /** @type {Object} Default display state. */
 const DISPLAY_DEFAULTS = {
@@ -63,9 +63,8 @@ const DISPLAY_DEFAULTS = {
     },
     planslist: {id: false, duedate: false},
     plansdetail: {tax: false, path: false, id: false},
-    panels: {structure: true, planslist: true, plansdetail: true},
+    panels: {planslist: true, plansdetail: true},
     plansshowdisabled: false,
-    frameworksshowhidden: false,
     modalexpanded: false,
 };
 
@@ -102,8 +101,8 @@ const pendings = {};
  *
  * Through core's preference web service, never core_user/repository's setUserPreference(): that helper posts to
  * core's REST route, which refuses (HTTP 400) a value the preference's cleaning callback changes, and the display
- * preference's callback changes every write once a mode or a lens is stored, by putting the stored one back
- * (hub_mode::clean_display(), hub_map::clean_display()). The web service stores the cleaned value.
+ * preference's callback changes every write once a lens is stored, by putting the stored one back
+ * (hub_map::clean_display()). The web service stores the cleaned value.
  *
  * @param {String} name Preference name.
  * @param {Object} payload Value to JSON-encode and store.
@@ -189,7 +188,6 @@ export const init = (state) => {
         plansdetail: {...DISPLAY_DEFAULTS.plansdetail, ...(incoming.plansdetail || {})},
         panels: {...DISPLAY_DEFAULTS.panels, ...(incoming.panels || {})},
         plansshowdisabled: Boolean(incoming.plansshowdisabled),
-        frameworksshowhidden: Boolean(incoming.frameworksshowhidden),
         modalexpanded: Boolean(incoming.modalexpanded),
     };
 };
@@ -228,9 +226,9 @@ export const saveNav = (partial) => {
 /**
  * Merge a partial display change (one level deep for the nested sections) and persist it.
  *
- * The store never holds the hub's mode (`classic`), so it never writes it: the server keeps the stored one on
- * every client write (hub_mode::clean_display()), and only the context bar's link changes it. The lens and the panes
- * are written only by the write that follows their choice (displayPayload()); every other write leaves the stored ones.
+ * The lens and the panes are written only by the write that follows their choice (displayPayload()); every other write leaves
+ * the stored ones. The store is not told of the upgrade's mark that the classic view is gone (`classicgone`): the workspace,
+ * which draws the line about it, names it false once that is closed, and the server then drops it (hub_map::clean_display()).
  *
  * @param {Object} partial e.g. {structure: {tax: true}} or {plansshowdisabled: true}.
  */

@@ -93,16 +93,6 @@ const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
     show,
     goTo,
     /**
-     * Leave for the classic list.
-     *
-     * @param {Function} draw Draws it.
-     * @returns {Promise} Resolves once it is drawn.
-     */
-    toList: /* @__PURE__ */ __name((draw) => {
-      const over = ask();
-      return draw().finally(over);
-    }, "toList"),
-    /**
      * Whether the person has gone elsewhere: the workspace is gone, or another place was asked for.
      *
      * @returns {boolean} Whether they have.
