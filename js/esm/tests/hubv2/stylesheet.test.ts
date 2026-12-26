@@ -310,7 +310,7 @@ describe('what the theme\'s sheet, which comes after this one, sets with a class
     });
 
     it('draws one ring round the search of a list, the box\'s', () => {
-        expect(rule('.local-dimensions-hubv2-popsearch input:focus-visible').outline).toBe('none');
+        expect(rule(':root .local-dimensions-hubv2-popsearch input').outline).toBe('none');
         expect(rule('.local-dimensions-hubv2-popsearch:focus-within').outline).toContain('focus-ring');
     });
 

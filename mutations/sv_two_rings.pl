@@ -1,1 +1,1 @@
-s/\.local-dimensions-hubv2-popsearch input:focus-visible \{/.local-dimensions-hubv2-popsearch input {/;
+s/\n:root \.local-dimensions-hubv2-popsearch input \{/\n.local-dimensions-hubv2-popsearch input {/;
