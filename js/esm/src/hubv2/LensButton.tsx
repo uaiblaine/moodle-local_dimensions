@@ -44,7 +44,7 @@ export type LensButtonProps = {
     measure: Measure,
     // The lenses offered now.
     offered: Lens[],
-    // Whether a move asks its question, over everything: the menu closes.
+    // Whether a move asks its question or the commands are open, over everything: the menu closes.
     asked: boolean,
     rtl: boolean,
     mac: boolean,

@@ -151,7 +151,7 @@ describe('placePopover', () => {
     const size = {width: 460, least: 400};
 
     it('goes under its anchor, start on start, as tall as the window leaves', () => {
-        expect(placePopover(anchor, size, view, false)).toEqual({left: 100, width: 460, maxheight: 546, top: 246, bottom: null});
+        expect(placePopover(anchor, size, view, false)).toEqual({left: 100, top: 246, width: 460, maxheight: 546});
         const right = placePopover({...anchor, left: 700, right: 900}, size, view, true);
         expect([right.left, right.left + right.width]).toEqual([440, 900]);
     });
@@ -162,14 +162,21 @@ describe('placePopover', () => {
         expect(placePopover(anchor, size, {width: 390, height: 800}, false)).toMatchObject({left: 8, width: 374});
     });
 
-    it('rises over its anchor where the room under it is short, its foot on it', () => {
+    it('rises over its anchor where the room under it is short, held by its top there too', () => {
         const low = {...anchor, top: 500, bottom: 540};
-        expect(placePopover(low, size, view, false)).toMatchObject({top: null, bottom: 306, maxheight: 486});
+        expect(placePopover(low, size, view, false)).toMatchObject({top: 94, maxheight: 400});
         // Control: it asks for less, and stays under.
         expect(placePopover(low, {...size, least: 240}, view, false).top).toBe(546);
     });
 
-    it('takes the window where neither side has room', () => {
-        expect(placePopover(anchor, size, {width: 1000, height: 480}, false)).toMatchObject({top: null, bottom: 8, maxheight: 464});
+    it('rises by what is missing where neither side has room, and covers no more of its anchor than that', () => {
+        // Ten pixels short: it stands four over the anchor's end.
+        const window = {width: 1000, height: 644};
+        expect(placePopover(anchor, size, window, false)).toMatchObject({top: 236, maxheight: 400});
+        expect(placePopover(anchor, {...size, least: 390}, window, false).top).toBe(246);
+    });
+
+    it('takes the window where that is shorter than the least of it', () => {
+        expect(placePopover(anchor, size, {width: 1000, height: 380}, false)).toMatchObject({top: 8, maxheight: 364});
     });
 });

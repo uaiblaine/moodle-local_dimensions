@@ -1523,19 +1523,20 @@ export const whenNothingIsOpen = (task) => {
  * holds, which the workspace keeps on the competency selected last.
  *
  * @param {String} next The view.
+ * @return {Promise<void>} Rejects when the tab could not be read.
  */
 const showOtherView = (next) => {
     const pane = activePane;
     window.clearTimeout(searchDebounce);
     const competencyid = WORKSPACE_VIEWS.includes(next) ? urlCompetencyId() : 0;
     const place = {view: next, competencyid: competencyid};
-    reloadPane(pane, {...paneArgs(pane), ...place}, {
+    return reloadPane(pane, {...paneArgs(pane), ...place}, {
         commit: () => {
             Object.assign(pane.dataset, place);
             Preferences.saveDisplay({structure: {view: next}});
             setUrlParams({view: next, competencyid: competencyid || null});
         },
-    }).catch(notifyError);
+    });
 };
 
 /**
@@ -1547,15 +1548,17 @@ const showOtherView = (next) => {
  * being written in the workspace has ended, or while something is open in it.
  *
  * @param {String} next The view, one of VIEWS.
+ * @return {Promise<void>} Resolves once it is shown; rejects when the tab could not be read.
  */
 export const showView = (next) => {
     if (!activePane || !VIEWS.includes(next) || next === shownView) {
-        return;
+        return Promise.resolve();
     }
     const inworkspace = WORKSPACE_VIEWS.includes(next) && WORKSPACE_VIEWS.includes(shownView);
     if (!inworkspace) {
-        whenNothingIsOpen(() => showOtherView(next));
-        return;
+        return new Promise((resolve, reject) => {
+            whenNothingIsOpen(() => showOtherView(next).then(resolve).catch(reject));
+        });
     }
     shownView = next;
     activePane.dataset.view = next;
@@ -1563,6 +1566,7 @@ export const showView = (next) => {
     Preferences.saveDisplay({structure: {view: next}});
     setUrlParams({view: next});
     document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
+    return Promise.resolve();
 };
 
 /**
@@ -1643,7 +1647,7 @@ const initListControls = (region, pane) => {
     }
 
     region.querySelectorAll(SELECTORS.switchView).forEach((button) => {
-        button.addEventListener('click', () => showView(button.dataset.view));
+        button.addEventListener('click', () => showView(button.dataset.view).catch(notifyError));
     });
 };
 

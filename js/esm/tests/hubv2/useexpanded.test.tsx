@@ -24,7 +24,8 @@ import {fireEvent, render} from '@testing-library/react';
 import {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {EscapeFacts} from '../../src/hubv2/escape';
-import {useExpanded} from '../../src/hubv2/useexpanded';
+import {keepView, keptView} from '../../src/hubv2/panelstate';
+import {useExpanded, useExpandedVisit} from '../../src/hubv2/useexpanded';
 
 /** What an Escape could be for, as the workspace says it at that moment. */
 let uses: Omit<EscapeFacts, 'expanded'>;
@@ -62,6 +63,58 @@ const page = (expanded: boolean = true) => {
 beforeEach(() => {
     uses = {layer: false, field: false, move: false, picks: false};
     act = null;
+});
+
+describe('a workspace drawn in a tab', () => {
+    const tabs = (active: string): ReactNode => (
+        <>
+            <nav>Tabs</nav>
+            <div className={`tab-pane ${active}`} data-tab-content="structure"><p>Beside</p><Workspace expanded /></div>
+        </>
+    );
+
+    it('covers the page where the tab is the one shown, and nothing where the person has left it', () => {
+        const view = render(tabs('active'));
+        expect(view.getByText('Tabs')).toHaveAttribute('inert');
+        view.unmount();
+        const left = render(tabs(''));
+        expect(left.getByText('Tabs')).not.toHaveAttribute('inert');
+        expect(left.getByText('Beside')).not.toHaveAttribute('inert');
+        expect(document.body.className).toBe('');
+        // Nor once the person comes back to it: it is not expanded any more.
+        expect(left.getByTestId('workspace').dataset.on).toBe('false');
+    });
+});
+
+describe('the visit', () => {
+    /**
+     * What there was of the hub in a tab, a workspace or the hub with no structure.
+     *
+     * @returns {ReactNode} It.
+     */
+    const Hub = (): ReactNode => {
+        const root = useRef<HTMLDivElement>(null);
+        useExpandedVisit(root);
+        return <div ref={root} />;
+    };
+
+    it('keeps the page covered from a structure to the next one or to none, and not past the classic list or another tab', () => {
+        const kept = ['<div data-region="structure" data-view="both"></div>', '<div data-region="structure" data-view="map"></div>',
+            '<div data-region="structure" data-view="list"></div>', ''].map((next) => {
+            keepView({...keptView(), minimap: true, expanded: true});
+            const tab = document.body.appendChild(document.createElement('div'));
+            tab.dataset.tabContent = 'structure';
+            const {unmount} = render(<Hub />, {container: tab.appendChild(document.createElement('div'))});
+            // Core puts the next one in the tab, or empties it, and what was mounted goes after.
+            tab.innerHTML = next;
+            expect(keptView().expanded).toBe(true);
+            unmount();
+            tab.remove();
+            return [keptView().expanded, keptView().minimap];
+        });
+        expect(kept).toEqual([[true, true], [true, true], [false, true], [false, true]]);
+        keepView(null);
+    });
 });
 
 describe('the workspace over the page', () => {

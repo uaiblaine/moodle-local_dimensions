@@ -23,7 +23,11 @@
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
- * that was asked for, so that a second press while the first is out ends where the person left it.
+ * that was asked for, so that a second press while the first is out ends where the person left it. The tab is not drawn again
+ * while one is out (useWrites()): it would show the structure as it was before.
+ *
+ * What is told of one goes with the workspace it was asked in. When the person is on the way elsewhere as the answer comes, it
+ * is told in the page instead, and leads nowhere (useplace.ts leaving()).
  *
  * The lists are as old as their reading, so any of these may meet a structure that somebody else deleted. That is said as it
  * is, and whatever still names it is read again.
@@ -34,10 +38,11 @@
  */
 
 import {useRef, useState} from 'react';
-import type {ReactNode, RefObject} from 'react';
+import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
 import type {BarPlace} from './barfocus';
 import type {ActionId} from './commands';
+import {escapeHtml} from './html';
 import type {MoveWords} from './move';
 import {isRefusal} from './moves';
 import {track} from './pending';
@@ -66,6 +71,14 @@ export type StructureForm = {
     unread?: (error: unknown) => boolean,
 };
 
+/** The writes that hide and show structures: one after another, and whether any is out. */
+export type Writes = {
+    queue: (write: () => Promise<void>) => void,
+    // As last drawn; busy() is the answer of this moment.
+    working: boolean,
+    busy: () => boolean,
+};
+
 /** What a workspace over a structure has, and the hub with none has not. */
 export type StructuresOver = {
     // The structure shown.
@@ -74,6 +87,7 @@ export type StructuresOver = {
     again: (from: BarPlace | null) => void,
     // A write of the workspace is about to go out.
     wrote: () => void,
+    writes: Writes,
     // A structure was hidden or shown.
     changed: (id: number, visible: boolean) => void,
     // Nobody knows what a structure is now: read again what the page says of it. Rejects when that cannot be read.
@@ -90,7 +104,6 @@ export type StructuresOver = {
 export type StructuresHost = {
     labels: Labels,
     structures: Structures,
-    root: RefObject<HTMLElement | null>,
     places: Places,
     // Open the form's window, and whether one is open as of this moment.
     openForm: (form: StructureForm) => void,
@@ -117,6 +130,42 @@ export const isGone = (error: unknown): boolean =>
     isRefusal(error) && GONE.includes(String((error as {errorcode?: string}).errorcode));
 
 /**
+ * The writes of a workspace.
+ *
+ * @returns {object} The writes.
+ */
+export const useWrites = (): Writes => {
+    const [working, setWorking] = useState(false);
+    const last = useRef<Promise<void> | null>(null);
+    return {
+        working,
+        /**
+         * Whether any is out.
+         *
+         * @returns {boolean} Whether one is.
+         */
+        busy: () => last.current !== null,
+        /**
+         * Write once those before it are over.
+         *
+         * @param {Function} write Writes and tells it.
+         * @returns {void}
+         */
+        queue: (write) => {
+            const turn = track('framework', (last.current ?? Promise.resolve()).then(write)).catch(notifyError).then(() => {
+                if (last.current === turn) {
+                    last.current = null;
+                    setWorking(false);
+                }
+                return undefined;
+            });
+            last.current = turn;
+            setWorking(true);
+        },
+    };
+};
+
+/**
  * The actions.
  *
  * @param {object} host Where they are run; read again at every step, since answers come late.
@@ -127,32 +176,50 @@ export const useStructures = (host: StructuresHost): RunStructure => {
     latest.current = host;
     // An initialiser, which runs at the mount alone.
     const [run] = useState((): RunStructure => {
-        let writing: Promise<void> | null = null;
-
         /**
          * Say something in the page.
          *
-         * @param {string} words The words, a language string.
-         * @param {string} type The message's type.
+         * @param {string} words The words, which core draws as markup.
+         * @param {object} how The message's type, and whether it stays until it is closed.
          * @returns {void}
          */
-        const say = (words: string, type: 'success' | 'warning' = 'success'): void => {
-            load('local_dimensions/central/toast').then((toast) => toast.add(words, {type})).catch(notifyError);
+        const say = (words: string, how: {type: string, autohide?: boolean} = {type: 'success'}): void => {
+            load('local_dimensions/central/toast').then((toast) => toast.add(words, how)).catch(notifyError);
         };
 
         /**
-         * Say that a structure is not there any more, and have what names it read again.
+         * Say that a structure is not there any more, and have what names it read again. To somebody on the way to another it is
+         * named, or the words would be read of that one.
          *
-         * @param {number} id The structure.
+         * @param {object} target The structure.
          * @returns {void}
          */
-        const tellGone = (id: number): void => {
-            const {labels, over} = latest.current;
-            if (over && over.shownid === id) {
+        const tellGone = ({id, shortname}: StructureTarget): void => {
+            const {labels, places, over} = latest.current;
+            const leaving = places.leaving();
+            if (over && over.shownid === id && !leaving) {
                 over.gone();
             } else {
-                say(labels.framework_gone, 'warning');
+                say(leaving ? `${escapeHtml(shortname)}: ${labels.framework_gone}` : labels.framework_gone, {type: 'warning'});
                 over?.relist();
+            }
+        };
+
+        /**
+         * Tell what became of a write: in the workspace's message, or in the page's to somebody on the way elsewhere.
+         *
+         * @param {object} target The structure.
+         * @param {string} words The words.
+         * @param {boolean} failed Whether it failed.
+         * @param {Function|null} undo What undoes it.
+         * @returns {void}
+         */
+        const tell = ({id}: StructureTarget, words: string, failed: boolean, undo: (() => void) | null): void => {
+            const {places, over} = latest.current;
+            if (places.leaving()) {
+                say(escapeHtml(words), failed ? {type: 'danger', autohide: false} : {type: 'success'});
+            } else {
+                over?.notify(id, {text: words, said: words, failed}, undo);
             }
         };
 
@@ -170,10 +237,10 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                 await setFrameworkVisibility(target.id, visible);
             } catch (error) {
                 if (isGone(error)) {
-                    tellGone(target.id);
+                    tellGone(target);
                 } else if (isRefusal(error)) {
                     await notifyError(error);
-                    await latest.current.over?.reread();
+                    await reread();
                 } else {
                     await tellUnknown(target);
                 }
@@ -181,10 +248,16 @@ export const useStructures = (host: StructuresHost): RunStructure => {
             }
             const {labels, over} = latest.current;
             over?.changed(target.id, visible);
-            const words = fill(visible ? labels.hubv2_fw_nowvisible : labels.hubv2_fw_nowhidden, target.shortname);
-            over?.notify(target.id, {text: words, said: words, failed: false},
+            tell(target, fill(visible ? labels.hubv2_fw_nowvisible : labels.hubv2_fw_nowhidden, target.shortname), false,
                 undoing ? null : () => setVisibility(target, !visible, true));
         };
+
+        /**
+         * Read again what the page says of the structure, unless the person is leaving it.
+         *
+         * @returns {Promise} Resolves once it is told; rejects when it cannot be read.
+         */
+        const reread = async(): Promise<void> => (latest.current.places.leaving() ? undefined : latest.current.over?.reread());
 
         /**
          * Say that nobody answered, once what the server has now was read, or that it could not be.
@@ -193,10 +266,9 @@ export const useStructures = (host: StructuresHost): RunStructure => {
          * @returns {Promise} Resolves once told.
          */
         const tellUnknown = async(target: StructureTarget): Promise<void> => {
-            const {labels, over} = latest.current;
+            const {labels} = latest.current;
             const lost = fill(labels.hubv2_fw_visibilityunknown, target.shortname);
-            const words = await Promise.resolve(over?.reread()).then(() => lost, () => `${lost} ${labels.hubv2_unread}`);
-            over?.notify(target.id, {text: words, said: words, failed: true}, null);
+            tell(target, await reread().then(() => lost, () => `${lost} ${labels.hubv2_unread}`), true, null);
         };
 
         /**
@@ -208,8 +280,7 @@ export const useStructures = (host: StructuresHost): RunStructure => {
          * @returns {void}
          */
         const setVisibility = (target: StructureTarget, visible: boolean, undoing: boolean = false): void => {
-            writing = track('framework', (writing ?? Promise.resolve()).then(() => write(target, visible, undoing)))
-                .catch(notifyError);
+            latest.current.over?.writes.queue(() => write(target, visible, undoing));
         };
 
         /**
@@ -251,7 +322,7 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                 unread: (error) => {
                     const gone = target !== null && isGone(error);
                     if (gone) {
-                        tellGone(target.id);
+                        tellGone(target);
                     }
                     return gone;
                 },
@@ -264,13 +335,13 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                  */
                 saved: (answer) => {
                     toast.add(labels.central_frameworks_saved).catch(notifyError);
-                    const {root, places, over} = latest.current;
-                    // The tab may have gone on to another structure meanwhile.
-                    if (!root.current) {
+                    const {places, over} = latest.current;
+                    if (places.leaving()) {
                         return;
                     }
                     if (!target) {
-                        places.show(Number((answer as {frameworkid?: number} | null)?.frameworkid ?? 0), {from: 'structure'});
+                        places.show(Number((answer as {frameworkid?: number} | null)?.frameworkid ?? 0),
+                            {from: 'structure', led: true});
                     } else if (over && over.shownid === target.id) {
                         over.again(from);
                     }
@@ -279,7 +350,8 @@ export const useStructures = (host: StructuresHost): RunStructure => {
         };
 
         /**
-         * Delete a structure once the person agreed. The one shown gives its place to the first the server lists.
+         * Delete a structure once the person agreed. The one shown gives its place to the first the server lists, unless the
+         * person has chosen another while it was being deleted.
          *
          * @param {object} target The structure.
          * @returns {Promise} Resolves once it is over.
@@ -291,8 +363,8 @@ export const useStructures = (host: StructuresHost): RunStructure => {
             }
             const {labels, places, over} = latest.current;
             say(labels.hubv2_fw_deleted);
-            if (over && over.shownid === target.id) {
-                places.show(0, {from: 'structure'});
+            if (over && over.shownid === target.id && !places.leaving()) {
+                places.show(0, {from: 'structure', led: true});
             } else {
                 over?.relist();
             }
@@ -309,7 +381,8 @@ export const useStructures = (host: StructuresHost): RunStructure => {
             const frameworks = await load('local_dimensions/central/frameworks');
             const {labels, structures: {contextid}, places, over} = latest.current;
             if (id === 'fwimport') {
-                await frameworks.importFramework(contextid, (made: number) => places.show(made, {from: 'structure'}));
+                await frameworks.importFramework(contextid,
+                    (made: number) => places.leaving() || places.show(made, {from: 'structure', led: true}));
             } else if (id === 'fwexport' && target) {
                 await frameworks.exportFramework(target.id);
             } else if (id === 'fwduplicate' && target) {
@@ -330,7 +403,7 @@ export const useStructures = (host: StructuresHost): RunStructure => {
             const work = forms ? openForm(id === 'fwnew' ? null : target, SECTIONS[id], from) : others(id, target);
             // A deletion asks, and the page is not busy while a person makes up their mind; its requests say so themselves.
             (id === 'fwdelete' ? work : track('framework', work))
-                .catch((error: unknown) => (target && isGone(error) ? tellGone(target.id) : notifyError(error)))
+                .catch((error: unknown) => (target && isGone(error) ? tellGone(target) : notifyError(error)))
                 .catch(notifyError);
         };
     });

@@ -1,1 +1,1 @@
-s/Promise\.resolve\(over\?\.reread\(\)\)/Promise.resolve()/;
+s/await reread\(\)\.then\(\(\) => lost/await Promise.resolve().then(() => lost/;

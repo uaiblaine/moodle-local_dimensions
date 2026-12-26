@@ -43,7 +43,8 @@ const asked = listStructures as unknown as jest.Mock;
 const labels = new Proxy({
     'hubv2_fw_search': 'Search structures', 'hubv2_fw_hidden': 'Hidden', 'hubv2_fw_none': 'None in {$a}.', 'core:show': 'Show',
     'hubv2_competencies': '{$a} competencies', 'hubv2_fw_hiddenmatch_one': '1 hidden matches.', 'hubv2_fw_hiddenmatch': '{$a}',
-    'hubv2_showmore': 'Show {$a} more', 'central_frameworks_edit': 'Edit', 'hubv2_fw_hide': 'Hide', 'hubv2_fw_show': 'Unhide',
+    'hubv2_fw_count': '{$a} structures', 'hubv2_fw_count_one': '1 structure', 'hubv2_showmore': 'Show {$a} more',
+    'central_frameworks_edit': 'Edit', 'hubv2_fw_hide': 'Hide', 'hubv2_fw_show': 'Unhide',
     'hubv2_moreactions': 'More', 'hubv2_fw_loading': 'Loading', 'hubv2_fw_failed': 'Not read', 'hubv2_insights_retry': 'Again',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 
@@ -112,7 +113,11 @@ const open = async(shown: StructureItem = server[0]) => {
 };
 const field = (): HTMLInputElement => screen.getByRole('searchbox', {name: 'Search structures'});
 const names = (): string[] =>
-    screen.queryAllByRole('row').map((row) => row.querySelector('button')?.title || row.textContent || '');
+    screen.queryAllByRole('row').map((row) => row.querySelector<HTMLElement>('[title]')?.title || row.textContent || '');
+// The row whose name has the focus.
+const onRow = (): string | undefined => document.activeElement?.querySelector<HTMLElement>('[title]')?.title;
+// What a search is said to have found.
+const said = (): string | null | undefined => document.querySelector('[aria-live="polite"]')?.textContent;
 const named = (name: string): HTMLElement => screen.getByRole('button', {name});
 const press = (key: string, extra: object = {}): boolean => fireEvent.keyDown(document.activeElement as Element, {key, ...extra});
 const type = (value: string): boolean => fireEvent.change(field(), {target: {value}});
@@ -193,16 +198,55 @@ describe('the list', () => {
         type('old');
         await settle();
         expect(screen.getByText('None in System.')).toBeInTheDocument();
-        expect(screen.getByText(/1 hidden matches/)).toHaveTextContent('1 hidden matches.Show');
+        expect(screen.getByText('1 hidden matches.', {selector: 'p'})).toHaveTextContent('1 hidden matches.Show');
+        // Somebody who does not see the list is told both.
+        expect(said()).toBe('0 structures. 1 hidden matches.');
         fireEvent.click(screen.getByText('Show'));
         await settle();
         expect(names()).toEqual(['Old letters']);
+        expect(said()).toBe('1 structure');
         expect(saveDisplay).toHaveBeenCalledWith({structure: {showhidden: true}});
         expect(field()).toHaveFocus();
     });
 });
 
+describe('the foot', () => {
+    it('keeps the room of its line about hidden ones until it is known whether there are any', async() => {
+        const room = (): Element | null => document.querySelector('.local-dimensions-hubv2-poproom');
+        const box = (): HTMLElement | null => screen.queryByRole('checkbox');
+        let give: (page: StructurePage) => void = () => undefined;
+        asked.mockReturnValueOnce(new Promise((resolve) => {
+            give = resolve;
+        }));
+        await open();
+        expect([room() !== null, box()]).toEqual([true, null]);
+        await act(async() => give(answer({contextid: 1, currentid: 5})));
+        expect([room(), box() !== null]).toEqual([null, true]);
+    });
+});
+
 describe('what is done to a row', () => {
+    it('is read once: no button has a description beside its name, and each keeps its tooltip', async() => {
+        showhidden = true;
+        await open();
+        const row = screen.getAllByRole('row')[3];
+        const buttons = within(row).getAllByRole('button');
+        expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(
+            [null, 'Edit: Old letters', 'Unhide: Old letters', 'More: Old letters']);
+        buttons.forEach((button) => expect(button).not.toHaveAccessibleDescription());
+        ['Old letters', 'Edit', 'Unhide', 'More'].forEach((tip, index) =>
+            expect(buttons[index]).toContainElement(within(row).getByTitle(tip)));
+    });
+
+    it('says the same number after a row found by a search is hidden, since it is still there', async() => {
+        const {handle} = await open();
+        type('t');
+        await settle();
+        expect([names(), said()]).toEqual([['Maths', 'Arts', 'Letters'], '3 structures. 1 hidden matches.']);
+        act(() => handle.current?.changed(2, false));
+        expect([names().length, said()]).toEqual([3, '3 structures. 1 hidden matches.']);
+    });
+
     it('is offered to whoever manages that structure, by its own buttons and keys', async() => {
         server[2] = item(3, 'Letters', {canmanage: false});
         await open();
@@ -214,7 +258,7 @@ describe('what is done to a row', () => {
         press('Enter', {altKey: true});
         expect(calls.onAct).toHaveBeenCalledTimes(2);
         press('ArrowDown');
-        expect(document.activeElement).toHaveAttribute('title', 'Letters');
+        expect(onRow()).toBe('Letters');
         // The key is no press of the name either: that would show the structure.
         expect(press('Enter', {altKey: true})).toBe(false);
         press('F10', {shiftKey: true});
@@ -226,7 +270,7 @@ describe('what is done to a row', () => {
             .toEqual(['fwedit', 'fwlevels', 'fwscale', 'fwhide', 'fwduplicate', 'fwdelete']);
         press('Escape');
         expect(screen.queryByRole('menu')).toBeNull();
-        expect(document.activeElement).toHaveAttribute('title', 'Arts');
+        expect(onRow()).toBe('Arts');
         expect(calls.onClose).not.toHaveBeenCalled();
     });
 
@@ -270,7 +314,7 @@ describe('what is done to a row', () => {
         act(() => handle.current?.readAgain());
         await settle();
         expect(names()).toEqual(['Maths', 'Letters']);
-        expect(document.activeElement).toHaveAttribute('title', 'Letters');
+        expect(onRow()).toBe('Letters');
     });
 });
 
@@ -287,12 +331,12 @@ describe('more of them', () => {
         fireEvent.click(more);
         await settle();
         expect(names()).toHaveLength(101);
-        expect(document.activeElement).toHaveAttribute('title', 'S51');
+        expect(onRow()).toBe('S51');
         fireEvent.click(named('Show 20 more'));
         await settle();
         expect(names()).toHaveLength(120);
         // Nobody was on the button this time.
-        expect(document.activeElement).toHaveAttribute('title', 'S51');
+        expect(onRow()).toBe('S51');
     });
 
     it('are read from the first again when somebody else changed the list, with those asked for', async() => {
@@ -313,15 +357,15 @@ describe('opened again', () => {
         press('ArrowDown');
         press('ArrowDown');
         press('ArrowDown');
-        expect(document.activeElement).toHaveAttribute('title', 'Letters');
+        expect(onRow()).toBe('Letters');
         unmount();
         await open();
         expect([field().value, field().selectionStart, field().selectionEnd]).toEqual(['t', 0, 1]);
         press('ArrowDown');
-        expect(document.activeElement).toHaveAttribute('title', 'Letters');
+        expect(onRow()).toBe('Letters');
         act(() => field().focus());
         press('ArrowDown');
-        expect(document.activeElement).toHaveAttribute('title', 'Maths');
+        expect(onRow()).toBe('Maths');
     });
 
     it('starts from the first row once something else is typed', async() => {
@@ -333,6 +377,6 @@ describe('opened again', () => {
         type('t');
         await settle();
         press('ArrowDown');
-        expect(document.activeElement).toHaveAttribute('title', 'Maths');
+        expect(onRow()).toBe('Maths');
     });
 });

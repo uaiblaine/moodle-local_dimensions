@@ -23,7 +23,8 @@
  *
  * Escape closes it and gives the focus back to its button, and so does Tab past either end: what follows it on the page is not
  * what follows its button. A press outside closes it and leaves the focus where the press puts it. A press in a menu that hangs
- * from one of its rows, or in the message about the last action, is not outside.
+ * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
+ * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
  * It keeps every key it hears. React hands a portal's keys to the workspace, whose Escape would release the picks and whose
  * other keys are the tree's. A control inside that uses Escape itself stops it before it gets here.
@@ -34,7 +35,7 @@
  */
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, ReactNode, RefObject} from 'react';
+import type {CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {stands} from './layerfocus';
 import {placePopover} from './menukeys';
@@ -84,6 +85,10 @@ const Popover = (props: PopoverProps): ReactNode => {
     // Placed before the first paint (the layout effect below).
     const [place, setPlace] = useState<PopoverPlace | null>(null);
     const [short, setShort] = useState(false);
+    // Whether the pointer is where it was as the popover opened.
+    const still = useRef(true);
+    // The most it has needed: what an answer takes from the foot does not bring the head down.
+    const needed = useRef(0);
     const latest = useRef({onClose, anchor, width, listroom, rtl});
     latest.current = {onClose, anchor, width, listroom, rtl};
 
@@ -103,7 +108,9 @@ const Popover = (props: PopoverProps): ReactNode => {
             return;
         }
         const frame = element.offsetHeight - element.clientHeight;
-        const least = frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0);
+        const least = Math.max(needed.current,
+            frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0));
+        needed.current = least;
         const view = {width: window.innerWidth, height: window.innerHeight};
         const next = placePopover(from.getBoundingClientRect(), {width: wide, least}, view, backwards);
         setPlace(next);
@@ -115,11 +122,20 @@ const Popover = (props: PopoverProps): ReactNode => {
         // The foot comes, goes and wraps with what is answered.
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
         [headbox.current, footbox.current].forEach((part) => part && observer?.observe(part));
-        window.addEventListener('resize', position);
+        /**
+         * Place it anew in a window of another size, where its parts may wrap otherwise.
+         *
+         * @returns {void}
+         */
+        const onResize = (): void => {
+            needed.current = 0;
+            position();
+        };
+        window.addEventListener('resize', onResize);
         window.addEventListener('scroll', position, true);
         return () => {
             observer?.disconnect();
-            window.removeEventListener('resize', position);
+            window.removeEventListener('resize', onResize);
             window.removeEventListener('scroll', position, true);
         };
     }, [position, anchor]);
@@ -144,9 +160,42 @@ const Popover = (props: PopoverProps): ReactNode => {
             }
             latest.current.onClose();
         };
+        /**
+         * Take note that the pointer moved. A browser may say that it did for what moved under it.
+         *
+         * @param {object} event The pointer event.
+         * @returns {void}
+         */
+        const onMove = (event: PointerEvent): void => {
+            if (event.movementX || event.movementY) {
+                still.current = false;
+            }
+        };
         document.addEventListener('pointerdown', onPointer, true);
-        return () => document.removeEventListener('pointerdown', onPointer, true);
+        document.addEventListener('pointermove', onMove, true);
+        return () => {
+            document.removeEventListener('pointerdown', onPointer, true);
+            document.removeEventListener('pointermove', onMove, true);
+        };
     }, []);
+
+    /**
+     * Close on a second press on the button under the popover, before the row that lies there hears it. A finger does not move
+     * between two places either, so this is the mouse's alone.
+     *
+     * @param {object} event The click.
+     * @returns {void}
+     */
+    const onClickCapture = (event: MouseEvent<HTMLDivElement>): void => {
+        const {left, right, top, bottom} = anchor.getBoundingClientRect();
+        const over = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
+        if (still.current && over && (event.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') {
+            event.preventDefault();
+            event.stopPropagation();
+            anchor.focus();
+            onClose();
+        }
+    };
 
     /**
      * Whether Tab leaves the popover: from its last control, or backwards from its first or from the popover itself.
@@ -179,8 +228,7 @@ const Popover = (props: PopoverProps): ReactNode => {
     };
 
     const style: CSSProperties = place
-        ? {left: place.left, width: place.width, maxHeight: place.maxheight, top: place.top ?? 'auto',
-            bottom: place.bottom ?? 'auto'}
+        ? {left: place.left, top: place.top, width: place.width, maxHeight: place.maxheight}
         : {left: 0, top: 0, width};
     return createPortal(
         <div
@@ -194,6 +242,7 @@ const Popover = (props: PopoverProps): ReactNode => {
             tabIndex={-1}
             style={style}
             onKeyDown={onKeyDown}
+            onClickCapture={onClickCapture}
         >
             <div ref={headbox} className="local-dimensions-hubv2-popover-head">{head}</div>
             <div className="local-dimensions-hubv2-popover-body">

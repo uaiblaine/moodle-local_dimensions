@@ -11,7 +11,11 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
- * that was asked for, so that a second press while the first is out ends where the person left it.
+ * that was asked for, so that a second press while the first is out ends where the person left it. The tab is not drawn again
+ * while one is out (useWrites()): it would show the structure as it was before.
+ *
+ * What is told of one goes with the workspace it was asked in. When the person is on the way elsewhere as the answer comes, it
+ * is told in the page instead, and leads nowhere (useplace.ts leaving()).
  *
  * The lists are as old as their reading, so any of these may meet a structure that somebody else deleted. That is said as it
  * is, and whatever still names it is read again.
@@ -22,6 +26,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useRef, useState } from "react";
 import { load, notifyError } from "./amd";
+import { escapeHtml } from "./html";
 import { isRefusal } from "./moves";
 import { track } from "./pending";
 import { setFrameworkVisibility } from "./repository";
@@ -30,33 +35,71 @@ const FRAMEWORK_FORM_CLASS = "local_dimensions\\form\\framework_dynamic_form";
 const GONE = ["framework_gone", "invalidrecord"];
 const SECTIONS = { fwlevels: "taxonomies[1]", fwscale: "scaleid" };
 const isGone = /* @__PURE__ */ __name((error) => isRefusal(error) && GONE.includes(String(error.errorcode)), "isGone");
+const useWrites = /* @__PURE__ */ __name(() => {
+  const [working, setWorking] = useState(false);
+  const last = useRef(null);
+  return {
+    working,
+    /**
+     * Whether any is out.
+     *
+     * @returns {boolean} Whether one is.
+     */
+    busy: /* @__PURE__ */ __name(() => last.current !== null, "busy"),
+    /**
+     * Write once those before it are over.
+     *
+     * @param {Function} write Writes and tells it.
+     * @returns {void}
+     */
+    queue: /* @__PURE__ */ __name((write) => {
+      const turn = track("framework", (last.current ?? Promise.resolve()).then(write)).catch(notifyError).then(() => {
+        if (last.current === turn) {
+          last.current = null;
+          setWorking(false);
+        }
+        return void 0;
+      });
+      last.current = turn;
+      setWorking(true);
+    }, "queue")
+  };
+}, "useWrites");
 const useStructures = /* @__PURE__ */ __name((host) => {
   const latest = useRef(host);
   latest.current = host;
   const [run] = useState(() => {
-    let writing = null;
-    const say = /* @__PURE__ */ __name((words, type = "success") => {
-      load("local_dimensions/central/toast").then((toast) => toast.add(words, { type })).catch(notifyError);
+    const say = /* @__PURE__ */ __name((words, how = { type: "success" }) => {
+      load("local_dimensions/central/toast").then((toast) => toast.add(words, how)).catch(notifyError);
     }, "say");
-    const tellGone = /* @__PURE__ */ __name((id) => {
-      const { labels, over } = latest.current;
-      if (over && over.shownid === id) {
+    const tellGone = /* @__PURE__ */ __name(({ id, shortname }) => {
+      const { labels, places, over } = latest.current;
+      const leaving = places.leaving();
+      if (over && over.shownid === id && !leaving) {
         over.gone();
       } else {
-        say(labels.framework_gone, "warning");
+        say(leaving ? `${escapeHtml(shortname)}: ${labels.framework_gone}` : labels.framework_gone, { type: "warning" });
         over?.relist();
       }
     }, "tellGone");
+    const tell = /* @__PURE__ */ __name(({ id }, words, failed, undo) => {
+      const { places, over } = latest.current;
+      if (places.leaving()) {
+        say(escapeHtml(words), failed ? { type: "danger", autohide: false } : { type: "success" });
+      } else {
+        over?.notify(id, { text: words, said: words, failed }, undo);
+      }
+    }, "tell");
     const write = /* @__PURE__ */ __name(async (target, visible, undoing) => {
       latest.current.over?.wrote();
       try {
         await setFrameworkVisibility(target.id, visible);
       } catch (error) {
         if (isGone(error)) {
-          tellGone(target.id);
+          tellGone(target);
         } else if (isRefusal(error)) {
           await notifyError(error);
-          await latest.current.over?.reread();
+          await reread();
         } else {
           await tellUnknown(target);
         }
@@ -64,21 +107,21 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       }
       const { labels, over } = latest.current;
       over?.changed(target.id, visible);
-      const words = fill(visible ? labels.hubv2_fw_nowvisible : labels.hubv2_fw_nowhidden, target.shortname);
-      over?.notify(
-        target.id,
-        { text: words, said: words, failed: false },
+      tell(
+        target,
+        fill(visible ? labels.hubv2_fw_nowvisible : labels.hubv2_fw_nowhidden, target.shortname),
+        false,
         undoing ? null : () => setVisibility(target, !visible, true)
       );
     }, "write");
+    const reread = /* @__PURE__ */ __name(async () => latest.current.places.leaving() ? void 0 : latest.current.over?.reread(), "reread");
     const tellUnknown = /* @__PURE__ */ __name(async (target) => {
-      const { labels, over } = latest.current;
+      const { labels } = latest.current;
       const lost = fill(labels.hubv2_fw_visibilityunknown, target.shortname);
-      const words = await Promise.resolve(over?.reread()).then(() => lost, () => `${lost} ${labels.hubv2_unread}`);
-      over?.notify(target.id, { text: words, said: words, failed: true }, null);
+      tell(target, await reread().then(() => lost, () => `${lost} ${labels.hubv2_unread}`), true, null);
     }, "tellUnknown");
     const setVisibility = /* @__PURE__ */ __name((target, visible, undoing = false) => {
-      writing = track("framework", (writing ?? Promise.resolve()).then(() => write(target, visible, undoing))).catch(notifyError);
+      latest.current.over?.writes.queue(() => write(target, visible, undoing));
     }, "setVisibility");
     const openForm = /* @__PURE__ */ __name(async (target, section, from) => {
       const [frameworks, toast] = await Promise.all([
@@ -105,7 +148,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-external-link me-1", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-                lineNumber: 242,
+                lineNumber: 313,
                 columnNumber: 25
               }),
               labels.central_frameworks_openscales
@@ -115,7 +158,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-            lineNumber: 240,
+            lineNumber: 311,
             columnNumber: 21
           }
         ) : void 0,
@@ -128,7 +171,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         unread: /* @__PURE__ */ __name((error) => {
           const gone = target !== null && isGone(error);
           if (gone) {
-            tellGone(target.id);
+            tellGone(target);
           }
           return gone;
         }, "unread"),
@@ -141,12 +184,15 @@ const useStructures = /* @__PURE__ */ __name((host) => {
          */
         saved: /* @__PURE__ */ __name((answer) => {
           toast.add(labels.central_frameworks_saved).catch(notifyError);
-          const { root, places, over } = latest.current;
-          if (!root.current) {
+          const { places, over } = latest.current;
+          if (places.leaving()) {
             return;
           }
           if (!target) {
-            places.show(Number(answer?.frameworkid ?? 0), { from: "structure" });
+            places.show(
+              Number(answer?.frameworkid ?? 0),
+              { from: "structure", led: true }
+            );
           } else if (over && over.shownid === target.id) {
             over.again(from);
           }
@@ -160,8 +206,8 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       }
       const { labels, places, over } = latest.current;
       say(labels.hubv2_fw_deleted);
-      if (over && over.shownid === target.id) {
-        places.show(0, { from: "structure" });
+      if (over && over.shownid === target.id && !places.leaving()) {
+        places.show(0, { from: "structure", led: true });
       } else {
         over?.relist();
       }
@@ -170,7 +216,10 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       const frameworks = await load("local_dimensions/central/frameworks");
       const { labels, structures: { contextid }, places, over } = latest.current;
       if (id === "fwimport") {
-        await frameworks.importFramework(contextid, (made) => places.show(made, { from: "structure" }));
+        await frameworks.importFramework(
+          contextid,
+          (made) => places.leaving() || places.show(made, { from: "structure", led: true })
+        );
       } else if (id === "fwexport" && target) {
         await frameworks.exportFramework(target.id);
       } else if (id === "fwduplicate" && target) {
@@ -188,7 +237,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       }
       const forms = id === "fwnew" || (id === "fwedit" || id in SECTIONS) && target !== null;
       const work = forms ? openForm(id === "fwnew" ? null : target, SECTIONS[id], from) : others(id, target);
-      (id === "fwdelete" ? work : track("framework", work)).catch((error) => target && isGone(error) ? tellGone(target.id) : notifyError(error)).catch(notifyError);
+      (id === "fwdelete" ? work : track("framework", work)).catch((error) => target && isGone(error) ? tellGone(target) : notifyError(error)).catch(notifyError);
     };
   });
   return run;
@@ -196,6 +245,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
 export {
   FRAMEWORK_FORM_CLASS,
   isGone,
-  useStructures
+  useStructures,
+  useWrites
 };
 //# sourceMappingURL=usestructures.dev.js.map

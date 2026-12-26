@@ -120,6 +120,59 @@ describe('another structure', () => {
     });
 });
 
+describe('the way elsewhere', () => {
+    it('is on from the press until the place is drawn or cannot be', async() => {
+        waiting = [];
+        expect(places.leaving()).toBe(false);
+        places.show(9);
+        expect(places.leaving()).toBe(true);
+        await settle();
+        // Held back by something open, it is on its way all the same.
+        expect([places.leaving(), showFramework.mock.calls]).toEqual([true, []]);
+        showFramework.mockRejectedValueOnce(new Error('Failed to fetch'));
+        waiting.forEach((task) => task());
+        await settle();
+        expect(places.leaving()).toBe(false);
+
+        showContext.mockReturnValue(new Promise(() => undefined));
+        waiting = null;
+        places.goTo({type: 'system'});
+        await settle();
+        expect(places.leaving()).toBe(true);
+    });
+
+    it('is the last one\'s: an older one that fails ends nothing', async() => {
+        let fail: (error: Error) => void = () => undefined;
+        showFramework.mockReturnValueOnce(new Promise((resolve, reject) => {
+            fail = reject;
+        })).mockReturnValueOnce(new Promise(() => undefined));
+        places.show(9);
+        await settle();
+        places.show(8);
+        await settle();
+        fail(new Error('Failed to fetch'));
+        await settle();
+        expect(places.leaving()).toBe(true);
+    });
+
+    it('is not on for where an answer leads, and is for the classic list until that is drawn or cannot be', async() => {
+        showFramework.mockReturnValue(new Promise(() => undefined));
+        places.show(0, {led: true});
+        await settle();
+        expect([showFramework.mock.calls.length, places.leaving()]).toEqual([1, false]);
+        const lost = new Error('Failed to fetch');
+        const listed = places.toList(() => Promise.reject(lost));
+        expect(places.leaving()).toBe(true);
+        await expect(listed).rejects.toBe(lost);
+        expect(places.leaving()).toBe(false);
+    });
+
+    it('is over with the workspace gone', () => {
+        document.getElementById('workspace')?.remove();
+        expect(places.leaving()).toBe(true);
+    });
+});
+
 describe('another context', () => {
     it('is asked of the page\'s line, the site without a category', async() => {
         showContext.mockResolvedValue(undefined);

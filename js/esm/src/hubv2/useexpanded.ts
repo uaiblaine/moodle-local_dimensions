@@ -19,6 +19,9 @@
  * Whose the key is (escape.ts) is noted as it goes down, before anybody acts on it, and the page comes back only if the key was
  * nobody else's and nobody took it. A key held down goes on being pressed after what it closed: it does not count.
  *
+ * Only a workspace on the screen covers anything. The tab may be drawn after the person has gone to another one, and what it
+ * would put out of reach is then what they are looking at.
+ *
  * @module     local_dimensions/hubv2/useexpanded
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -29,6 +32,13 @@ import type {RefObject} from 'react';
 import {coverPage} from './coverpage';
 import {escapeUse} from './escape';
 import type {EscapeFacts, EscapeUse} from './escape';
+import {keepView, keptView} from './panelstate';
+
+/** A tab's pane that is not the one shown. */
+const HIDDEN_PANE = '.tab-pane:not(.active)';
+
+/** The tab drawn as the workspace, with a structure or with none (templates/central/structure.mustache). */
+const WORKSPACE_REGION = '[data-region="structure"]:not([data-view="list"])';
 
 /** What the workspace says of itself. */
 export type ExpandedHost = {
@@ -51,7 +61,16 @@ export const useExpanded = (root: RefObject<HTMLElement | null>, expanded: boole
     latest.current = host;
 
     // Before the paint, and before what the focus is given to at the mount.
-    useLayoutEffect(() => (expanded && root.current ? coverPage(root.current) : undefined), [root, expanded]);
+    useLayoutEffect(() => {
+        if (!expanded || !root.current) {
+            return undefined;
+        }
+        if (root.current.closest(HIDDEN_PANE)) {
+            latest.current.leave();
+            return undefined;
+        }
+        return coverPage(root.current);
+    }, [root, expanded]);
 
     useEffect(() => {
         if (!expanded) {
@@ -86,4 +105,23 @@ export const useExpanded = (root: RefObject<HTMLElement | null>, expanded: boole
             document.removeEventListener('keydown', take);
         };
     }, [expanded]);
+};
+
+/**
+ * Forget that the workspace covers the page once what comes after it is none: the classic list, or another tab. It is kept from
+ * one structure to the next, by way of a context that has none.
+ *
+ * @param {object} root The workspace, or the hub with no structure.
+ * @returns {void}
+ */
+export const useExpandedVisit = (root: RefObject<HTMLElement | null>): void => {
+    useEffect(() => {
+        // The tab outlives what is drawn in it, and holds what comes next as this goes.
+        const tab = root.current?.closest('[data-tab-content]') ?? null;
+        return () => {
+            if (tab && !tab.querySelector(WORKSPACE_REGION)) {
+                keepView({...keptView(), expanded: false});
+            }
+        };
+    }, [root]);
 };

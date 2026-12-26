@@ -1,1 +1,1 @@
-s/\(writing \?\? Promise\.resolve\(\)\)\.then/Promise.resolve().then/;
+s/\(last\.current \?\? Promise\.resolve\(\)\)\.then/Promise.resolve().then/;

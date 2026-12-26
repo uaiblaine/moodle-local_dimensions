@@ -381,11 +381,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   list of the bar, joins `layersRef`. The classic list's select and the switch to and from it wait too, for a move.
 - **Another structure or context goes through `usePlaces()`** (`useplace.ts`), which notes the focus for the workspace that comes
   (`barfocus.ts`) and lets the note go on a failure. The pane, the address and the saved place are written in `reloadPane()`'s
-  `commit`, with the answer and never before: a failed reload leaves the old content, which they must go on naming.
+  `commit`, with the answer and never before: a failed reload leaves the old content, which they must go on naming. What an answer
+  leads to asks `leaving()` first and passes `led`: the person may have chosen another place since, and would be taken out of it.
 - **What is done to a structure goes through `useStructures()`** (`usestructures.tsx`), whichever one it is: a row of the list decides
   by its own right and visibility (`commands.contextOf()`), never by those of the one shown. Hiding one draws nothing again: what is
   learnt of the one shown is `learnt` in `Hub.tsx`, which the bar, the tree, the card and the panel read through `framework`. "Gone"
-  has two codes (`isGone()`), the plugin's and core's.
+  has two codes (`isGone()`), the plugin's and core's. A write of visibility goes through `writes.queue()`, which holds the drawing of
+  the tab back; what became of it is told by `tell()`, in the page when the workspace is being left.
+- **A form that makes something in a context asks `helper::require_form_context()`** for it: a category that is gone is refused, never
+  answered with the site, where whoever manages both would make it or write over what is there.
 - **The structures' list is as old as its reading** (`usestructurelist.ts`): only the last thing asked counts, a write made while an
   answer is on its way has it asked again, and the next page starts from what the server would list (`structurelist.nextFrom()`),
   not from the rows, since one hidden here stays among them.
@@ -400,11 +404,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A view's cell drawn by React carries no `data-action`**: `structure.js` binds every `switch-view` it finds, and it would act twice.
 - **A list of the bar is a `Popover`**: it keeps every key it hears, since React hands a portal's keys to the workspace, whose Escape
   releases the picks; and what opens a window from it closes it and focuses its button first (`leaveBar()`), which is where the window
-  gives the focus back.
+  gives the focus back. It is held by its top and placed by the least it ever needed, so nothing of it moves with what it holds. A
+  tooltip in it is a `title` on something inside the button: on the button itself it is read as a description after the name.
 - **Expanded, the workspace covers the page from its own place in it** (`useexpanded.ts`), never moved to the body, or React would draw
   it anew. So nothing round it may have a `transform`, a `filter`, `contain` or a z-index: long form, "The workspace over the page". What
   is drawn on the body and must be reached over it goes in `OVER` (`coverpage.ts`), and what ends on Escape in `uses` (`Hub.tsx`), or
-  its Escape takes the page as well.
+  its Escape takes the page as well. It covers only from the tab shown, since a tab may be drawn after it was left, and it is
+  forgotten once the classic list or another tab comes (`useExpandedVisit()`).
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the

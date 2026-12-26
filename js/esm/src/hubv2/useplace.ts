@@ -22,6 +22,9 @@
  * (amd/src/central/structure.js and context.js write a new place down only with the answer): what was noted for a workspace
  * that never came is let go of, the reason is said, and the button has the focus, unless the person has gone on.
  *
+ * An answer to something asked before may lead elsewhere too: a structure that is gone, or was deleted, gives its place to
+ * another. It leads nowhere once the person has asked for a place of their own (leaving()), which it would take them out of.
+ *
  * @module     local_dimensions/hubv2/useplace
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -47,6 +50,8 @@ export type ShowOptions = {
     from?: BarPlace,
     // What the same structure keeps of the tree, read right before the tab is drawn.
     keep?: () => Carry,
+    // An answer leads there, and nobody asked for it.
+    led?: boolean,
 };
 
 /** The ways out of what is shown. */
@@ -54,6 +59,10 @@ export type Places = {
     // Show a structure; 0 lets the server choose the first one.
     show: (frameworkid: number, options?: ShowOptions) => void,
     goTo: (choice: ContextChoice) => void,
+    // Leave for the classic list, as `draw` does. Rejects when it could not be drawn.
+    toList: (draw: () => Promise<void>) => Promise<void>,
+    // Whether the person has gone elsewhere, or is on the way there, as of this moment.
+    leaving: () => boolean,
 };
 
 /**
@@ -70,6 +79,23 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
     useEffect(() => {
         pane.current = root.current?.closest<HTMLElement>('[data-tab-content]') ?? null;
     }, [root]);
+    // The last place the person asked for, until it is drawn or cannot be: those before it are never drawn.
+    const wish = useRef<symbol | null>(null);
+
+    /**
+     * Take note of a place the person asks for.
+     *
+     * @returns {Function} Ends the note, unless another place was asked for since.
+     */
+    const ask = (): (() => void) => {
+        const asked = Symbol('place');
+        wish.current = asked;
+        return () => {
+            if (wish.current === asked) {
+                wish.current = null;
+            }
+        };
+    };
 
     /**
      * Put everything back after a drawing that failed.
@@ -91,23 +117,29 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
      * @param {Function} prepare Run right before; answers the button of the bar that has the focus afterwards.
      * @param {Function} draw Draws the tab.
      * @param {Function} refused Says why it was not drawn.
+     * @param {Function|null} over Run once it is drawn or cannot be.
      * @returns {Promise} Resolves once it was asked for.
      */
     const redraw = async(
         prepare: () => BarPlace | null,
         draw: () => Promise<void>,
         refused: (error: unknown) => Promise<void>,
+        over: (() => void) | null,
     ): Promise<void> => {
-        const page = await load('local_dimensions/central/structure');
+        const page = await load('local_dimensions/central/structure').catch((error: unknown) => {
+            over?.();
+            throw error;
+        });
         page.whenNothingIsOpen(() => {
             const from = prepare();
             if (from !== null) {
                 noteFocus(from);
             }
-            track('place', draw()).catch((error: unknown) => {
+            track('place', draw()).then(() => over?.(), (error: unknown) => {
+                over?.();
                 stay(from);
                 return refused(error);
-            });
+            }).catch(notifyError);
         });
     };
 
@@ -123,12 +155,13 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
         if (!tab) {
             return;
         }
+        const over = options.led ? null : ask();
         track('place', redraw(() => {
             if (options.keep) {
                 hold(options.keep());
             }
             return options.from ?? placeInBar(buttons);
-        }, async() => (await load('local_dimensions/central/structure')).showFramework(tab, frameworkid), notifyError))
+        }, async() => (await load('local_dimensions/central/structure')).showFramework(tab, frameworkid), notifyError, over))
             .catch(notifyError);
     };
 
@@ -141,15 +174,36 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
      */
     const goTo = (choice: ContextChoice): void => {
         const category = choice.type === 'coursecat' ? choice.category : null;
+        const over = ask();
         track('place', redraw(
             () => 'context',
             async() => (await load('local_dimensions/central/context')).showContext(choice.type, category),
             async(error) => (category !== null && isRefusal(error)
                 ? (await load('local_dimensions/central/toast')).add(
                     escapeHtml(fill(labels.hubv2_context_refused, category.ownname)), {type: 'warning'})
-                : notifyError(error))
+                : notifyError(error)),
+            over
         )).catch(notifyError);
     };
 
-    return {show, goTo};
+    return {
+        show,
+        goTo,
+        /**
+         * Leave for the classic list.
+         *
+         * @param {Function} draw Draws it.
+         * @returns {Promise} Resolves once it is drawn.
+         */
+        toList: (draw) => {
+            const over = ask();
+            return draw().finally(over);
+        },
+        /**
+         * Whether the person has gone elsewhere: the workspace is gone, or another place was asked for.
+         *
+         * @returns {boolean} Whether they have.
+         */
+        leaving: () => wish.current !== null || !root.current?.isConnected,
+    };
 };

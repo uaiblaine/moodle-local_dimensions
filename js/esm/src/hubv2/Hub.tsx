@@ -198,7 +198,7 @@ import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureIt
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
-import {useExpanded} from './useexpanded';
+import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {measureMap, useFraming} from './useframing';
 import {useLensSaid} from './uselenssaid';
@@ -208,7 +208,7 @@ import {usePanes} from './usepanes';
 import {usePlaces} from './useplace';
 import {useRedraw} from './useredraw';
 import {useSections} from './usesections';
-import {useStructures} from './usestructures';
+import {useStructures, useWrites} from './usestructures';
 import type {StructureForm} from './usestructures';
 import {useTreeDrag} from './usetreedrag';
 import type {DragHost, Dragged} from './usetreedrag';
@@ -560,18 +560,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const dragHost = useRef<DragHost | null>(null);
     const {dragged, barred, ...drag} = useTreeDrag(listRef, dragLayer, dragHost, rows, moves.working);
     // What draws the tab again waits for the form, the name, the dialogue or the list that is open, or it would throw it away,
-    // for a row being dragged, and for a move that is being written, whose end nobody would be told.
+    // for a row being dragged, and for a move or a structure's visibility being written, whose end nobody would be told.
+    const writes = useWrites();
     const layersRef = useRef(false);
     const layers = [editor, moveDialog, question, bulk, usageWindow, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
     useRedraw({
         /**
-         * Whether something is open, or a move out.
+         * Whether something is open, or a write out.
          *
          * @returns {boolean} Whether it is.
          */
-        busy: () => formRef.current !== null || layersRef.current || busy(),
+        busy: () => formRef.current !== null || layersRef.current || busy() || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -586,7 +587,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working]);
+    }, [form, ...layers, dragged, moves.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -2410,7 +2411,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const switchView = (next: TabView): void => {
-        track('view', load('local_dimensions/central/structure')).then((tab) => tab.showView(next)).catch((error: unknown) => {
+        track('view', load('local_dimensions/central/structure')).then((tab) => (isLayout(next) ? tab.showView(next)
+            : places.toList(() => tab.showView(next)))).catch((error: unknown) => {
             if (isLayout(next)) {
                 setLayout(next);
                 return null;
@@ -2424,10 +2426,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @param {string|null} from The button of the bar that asked, which has the focus again; null for none. A window that was
      *     opened from it may not have given the focus back yet.
+     * @param {boolean} led Whether an answer asks for it, and not the person.
      * @returns {void}
      */
-    const showAgain = (from: BarPlace | null = null): void => places.show(framework.id, {
+    const showAgain = (from: BarPlace | null = null, led: boolean = false): void => places.show(framework.id, {
         from: from ?? undefined,
+        led,
         /**
          * What is kept, read as the tab is about to be drawn. The focus is a pane's or, noted apart, the bar's.
          *
@@ -2718,17 +2722,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Say that the structure shown is not there any more, and show the first one the server lists.
+     * Say that the structure shown is not there any more, and show the first one the server lists. Nothing is said to somebody
+     * who is on the way elsewhere already: it would be read of the place they go to.
      *
      * @returns {void}
      */
     const leaveGone = (): void => {
+        if (places.leaving()) {
+            return;
+        }
         load('local_dimensions/central/toast')
             .then((toast) => toast.add(labels.framework_gone, {type: 'warning'})).catch(notifyError);
         if (picker.current) {
             leaveBar('structure');
         }
-        places.show(0, {from: 'structure'});
+        places.show(0, {from: 'structure', led: true});
     };
 
     /**
@@ -2755,7 +2763,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const runStructure = useStructures({
         labels,
         structures: props.structures,
-        root: rootRef,
         places,
         /**
          * Open the form's window.
@@ -2772,8 +2779,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         formOpen: () => formRef.current !== null,
         over: {
             shownid: framework.id,
-            again: showAgain,
+            /**
+             * Show it again, now that it was saved.
+             *
+             * @param {string|null} from The button that asked.
+             * @returns {void}
+             */
+            again: (from) => showAgain(from, true),
             wrote,
+            writes,
             /**
              * Take a structure's new visibility: the list keeps its row, and the one shown changes where it stands.
              *
@@ -3228,9 +3242,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * The button of the bar whose menu is open, the structure's or the lens's.
+     *
+     * @returns {HTMLElement|null} The button, null when neither is.
+     */
+    const barMenuButton = (): HTMLElement | null => [menubutton.current, lensButton.current]
+        .find((button) => button?.getAttribute('aria-expanded') === 'true') ?? null;
+
+    /**
      * Ctrl+K (Cmd+K on a Mac) opens the palette while the focus is anywhere inside the workspace; outside
      * it the browser keeps its own shortcut. F8 and Shift+F8 go to the next and the previous finding, from
      * anywhere inside it too, unless a layer (a menu, the palette, a dialogue) has the keys.
+     *
+     * A menu of the bar hands these keys on, as an item's does. The palette closes it and gives the focus back to its button.
      *
      * @param {object} event The key event.
      * @returns {void}
@@ -3251,8 +3275,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
             return;
         }
+        const barmenu = barMenuButton();
         if (command === 'nextfinding' || command === 'prevfinding') {
-            if (menu === null) {
+            if (menu === null && barmenu === null) {
                 event.preventDefault();
                 stepToFinding(command === 'nextfinding');
             }
@@ -3263,6 +3288,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         event.preventDefault();
         setMenu(null);
+        setBarlayer(null);
+        barmenu?.focus();
         setPalette(true);
     };
 
@@ -3305,6 +3332,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const covered = (): boolean => taken() || layered();
 
+    useExpandedVisit(rootRef);
     useExpanded(rootRef, expanded, {
         /**
          * What an Escape could be for now. What has the focus outside the workspace has the key too.
@@ -4478,7 +4506,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const tools = (): ReactNode => (
         <div className="local-dimensions-hubv2-bartools">
-            <LensButton labels={labels} lens={lens} measure={measure} offered={offeredlenses} asked={question !== null}
+            <LensButton labels={labels} lens={lens} measure={measure} offered={offeredlenses} asked={question !== null || palette}
                 rtl={rtl} mac={mac} buttonRef={lensButton} onLens={changeLens} onMeasure={changeMeasure} />
             <CheckButton labels={labels} findings={facts.findings} open={checker}
                 buttonRef={checkButton} onToggle={() => (checker ? closeChecker() : openChecker())} />

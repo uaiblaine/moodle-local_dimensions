@@ -9439,7 +9439,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 }
 
 /* A tooltip starts where its control does, and those of the tools end where theirs do: centred, the outermost ones would leave
-   the workspace, which clips them. One that only says the word beside it waits until that word has given way. */
+   the workspace, which clips them. One that only says the word beside it waits until that word has given way. The focus alone shows
+   none unless a key brought it: another structure gives the focus back to the bar, whose tooltip would then stay over the panes. */
 .local-dimensions-hubv2-bar .local-dimensions-tip::after {
     right: auto;
     left: auto;
@@ -9451,6 +9452,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     inset-inline: auto 0;
 }
 
+.local-dimensions-hubv2-bar .local-dimensions-tip:focus-within:not(:hover, :focus-visible)::after,
+.local-dimensions-hubv2-bar .local-dimensions-tip:focus-within:not(:hover, :focus-visible)::before,
 .local-dimensions-hubv2-bar .local-dimensions-tip[aria-expanded="true"]::after,
 .local-dimensions-hubv2-bar .local-dimensions-tip[aria-expanded="true"]::before,
 .local-dimensions-hubv2-bar[data-step="0"] .local-dimensions-hubv2-lensbtn::after,
@@ -9648,8 +9651,18 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 }
 
 .local-dimensions-hubv2-poptoolcell .local-dimensions-hubv2-poptool {
+    position: relative;
     border-radius: var(--local-dimensions-radius-sm);
     opacity: 0;
+}
+
+/* What has the button's tooltip, over all of it. */
+.local-dimensions-hubv2-popface {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .local-dimensions-hubv2-poprow:hover .local-dimensions-hubv2-poptool,
@@ -9695,14 +9708,15 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     overflow: hidden;
 }
 
-/* Two lines of a name, and the row grows; what is cut even so is in the name's tooltip. */
+/* A structure's name has 100 characters at most, four lines of a phone, and is whole: two of them may differ in their year
+   alone, at the end. A category's may be longer; what is cut of it is in its tooltip. */
 .local-dimensions-hubv2-poptitle {
     display: -webkit-box;
     overflow: hidden;
     font-weight: 600;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 4;
 }
 
 .local-dimensions-hubv2-poptitle-hidden {
@@ -9780,6 +9794,11 @@ p.local-dimensions-hubv2-popline {
     padding: 0.25rem 0.5rem;
     border-radius: var(--local-dimensions-radius-xs);
     cursor: pointer;
+}
+
+/* The room of such a line that is not known to come yet. */
+.local-dimensions-hubv2-poproom {
+    min-height: 2rem;
 }
 
 .local-dimensions-hubv2-popitem:hover {

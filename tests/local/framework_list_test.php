@@ -250,4 +250,64 @@ final class framework_list_test extends \advanced_testcase {
         $asked = (new framework_list($this->places['parent'], false))->resolve((int) $this->frameworks['parent']->get('id'));
         $this->assertSame('parent', $asked->get('shortname'));
     }
+
+    /**
+     * With competencies switched off neither the page nor the structure to open is answered, whoever asks for them.
+     *
+     * @return void
+     */
+    public function test_nothing_is_answered_with_competencies_off(): void {
+        $list = fn(): framework_list => new framework_list($this->places['parent'], true);
+        $asked = [
+            'a page' => fn() => $list()->page('', false, 0, 0, 50)['total'],
+            'the first one' => fn() => $list()->resolve(0)?->get('id'),
+            'one by its number' => fn() => $list()->resolve((int) $this->frameworks['parent']->get('id'))?->get('id'),
+        ];
+        foreach ($asked as $what => $ask) {
+            $this->assertGreaterThan(0, (int) $ask(), "Control: {$what} while they are on");
+        }
+
+        set_config('enabled', 0, 'core_competency');
+        foreach ($asked as $what => $ask) {
+            $ending = 'answered';
+            try {
+                $ask();
+            } catch (\moodle_exception $e) {
+                $ending = $e->errorcode;
+            }
+            $this->assertSame('competenciesarenotenabled', $ending, $what);
+        }
+    }
+
+    /**
+     * Listing a category with what is below it reads the database as often for many subcategories as for one.
+     *
+     * @return void
+     */
+    public function test_the_categories_below_are_read_at_once(): void {
+        global $DB;
+        $page = function () use ($DB): array {
+            // As a request begins: no context is known.
+            \context_helper::reset_caches();
+            $list = new framework_list(\context::instance_by_id($this->places['parent']->id), true);
+            $before = $DB->perf_get_reads();
+            $total = $list->page('', false, 0, 0, 50)['total'];
+            return [$total, $DB->perf_get_reads() - $before];
+        };
+        $page();
+        [$total, $few] = $page();
+        $this->assertSame(2, $total);
+
+        $generator = $this->getDataGenerator();
+        for ($i = 0; $i < 20; $i++) {
+            $category = $generator->create_category(['parent' => $this->places['parent']->instanceid]);
+            $generator->get_plugin_generator('core_competency')->create_framework([
+                'shortname' => "below {$i}",
+                'idnumber' => "below {$i}",
+                'contextid' => \context_coursecat::instance((int) $category->id)->id,
+            ]);
+        }
+        $page();
+        $this->assertSame([22, $few], $page());
+    }
 }

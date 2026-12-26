@@ -133,7 +133,7 @@ export type FrameworksModule = {
  */
 export type StructureTabModule = {
     showFramework: (pane: HTMLElement, frameworkid: number) => Promise<void>,
-    showView: (view: 'list' | 'outline' | 'map' | 'both') => void,
+    showView: (view: 'list' | 'outline' | 'map' | 'both') => Promise<void>,
     whenNothingIsOpen: (task: () => void) => void,
 };
 

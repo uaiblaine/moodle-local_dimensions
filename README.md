@@ -189,7 +189,8 @@ dialogue.
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
 **Configure scale** opens it at the scale, **Level names** at the first level's. **New structure** opens it empty; the import
 uses Moodle's dialogue. A framework that somebody else deleted meanwhile is said to be gone, drawn or saved, and nothing is
-made in its place.
+made in its place. So is a course category: what was being made or imported for it, a framework or a learning plan template, is not
+made at the site.
 
 Beside the background and text colours, in every view and in a template's form, a panel measures their contrast as you type:
 the ratio, rounded down, a verdict, what it means for who reads, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1, optional).
