@@ -33,6 +33,9 @@ import type {FakeCore} from './fakecore';
 
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
+jest.mock('../../src/hubv2/repository', () => ({
+    search: async() => ({items: [{id: 30, shortname: 'Found', path: '', pathids: []}], total: 1}),
+}));
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
@@ -361,6 +364,40 @@ describe('several, from the dock', () => {
         const body = document.querySelector('.local-dimensions-hubv2-dialog-body');
         ['C12 · hubv2_bulk_outofsight', '2 TO MOVE. 3 ALONG. NO UNDO.']
             .forEach((words) => expect(body?.textContent).toContain(words));
+    });
+
+    it('have the list in sight as it opens, and then the parent chosen with its position, whatever is over them', async() => {
+        const seen: Element[] = [];
+        Element.prototype.scrollIntoView = function(this: Element) {
+            seen.push(this);
+        };
+        try {
+            await draw({moving: [11, 12], rules: [2]});
+            expect(document.querySelector('.local-dimensions-hubv2-scrim--rises')).not.toBeNull();
+            // The field last: it has the focus.
+            const field = screen.getByRole('searchbox');
+            expect([seen, document.activeElement]).toEqual([[screen.getByRole('tree'), field], field]);
+            seen.length = 0;
+            await choose('C2');
+            // Again once the note about the rule is there, which takes some of the room.
+            expect(screen.getByText('NEW C2 LOSES.')).not.toBeNull();
+            const row = screen.getByRole('treeitem', {selected: true});
+            expect(seen.length).toBeGreaterThanOrEqual(4);
+            const [place, last] = seen.slice(-2);
+            expect([place.contains(list()), last]).toEqual([true, row]);
+            // Another place moves nothing: the person is at the field.
+            seen.length = 0;
+            fireEvent.change(list(), {target: {value: '1'}});
+            await settle();
+            expect(seen).toEqual([]);
+            // What a search found, once it has.
+            fireEvent.change(field, {target: {value: 'found'}});
+            expect(seen).toEqual([]);
+            await settle(400);
+            expect(seen).toEqual([within(screen.getByRole('listbox')).getByRole('option'), field]);
+        } finally {
+            delete (Element.prototype as Partial<Element>).scrollIntoView;
+        }
     });
 
     it('may be one that takes the others with it', async() => {

@@ -1210,11 +1210,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'return fill(isread ? labels.hubv2_editor_unknown : labels.hubv2_editor_unread, name);',
             $this->between($hub, 'const createdOrNot = async(', "\n    };")
         );
-        // Another write takes "Read again" away only when it gave the same competency a place.
-        $this->assertStringContainsString(
-            '} else if (shown?.flight && placed.includes(shown.flight.ask.id)) {',
-            $this->workspace_source('usemoves.ts')
-        );
+        // Another write takes "Read again" away only when it gave the same competency a place (usemoves.test.tsx).
         $this->assertStringContainsString('wrote([id]);', $this->between($hub, 'const stepMove = (', "\n    };"));
         $this->assertStringContainsString('wrote(node ? [node.id] : []);', $hub);
         $moves = $this->workspace_source('moves.ts');
@@ -1449,18 +1445,21 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The commands open over no menu of the bar: it would hold back the drawing of the tab that a command asks for, and stand
-     * there again once they close. Its button has the focus first, which is where they give it back. The keys that go from one
-     * finding to the next leave an open menu alone.
+     * The commands open over no menu of the bar or of the bulk dock: it would hold back the drawing of the tab that a command
+     * asks for, and stand there again once they close. Its button has the focus first, which is where they give it back. The keys
+     * that go from one finding to the next leave an open menu alone.
      *
-     * Changes that must make it fail: open the commands without closing the structure's menu, or the lens's; let F8 through.
+     * The dock's menu is one of the bar's layers besides, so that Escape is its own before it is the picks'.
+     *
+     * Changes that must make it fail: open the commands without closing the structure's menu, the lens's or the dock's; let F8
+     * through; keep the dock's menu to the dock.
      *
      * @return void
      */
     public function test_the_commands_close_a_menu_of_the_bar(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertStringContainsString(
-            '[menubutton.current, lensButton.current]',
+            '[menubutton.current, lensButton.current, dockmore.current]',
             $this->between($hub, 'const barMenuButton = (', ';')
         );
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
@@ -1473,6 +1472,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
         ]);
         // The lens's menu is its button's own, which is told.
         $this->assertStringContainsString('asked={question !== null || palette}', $hub);
+        $dock = $this->between($hub, '<Dock', '/>');
+        $this->assertStringContainsString("open={barlayer === 'dock'}", $dock);
+        $this->assertStringContainsString('more={dockmore}', $dock);
     }
 
     /**

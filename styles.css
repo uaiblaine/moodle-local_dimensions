@@ -10094,20 +10094,22 @@ p.local-dimensions-hubv2-popline {
 }
 
 /* Core rings an item however it took the focus, a press included, and rings the first child of an open one instead, which in
-   its trees holds the whole branch and here is the pick box. The tree has one ring, inside the row, for the keyboard. */
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus,
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow[aria-expanded="true"]:focus > :first-child {
+   its trees holds the whole branch and here is the pick box. The tree has one ring, inside the row, for the keyboard. Core takes
+   the outline of a closed item away with [role="treeitem"]:not([aria-expanded="true"]):focus, in a sheet that comes later: what a
+   row has with the focus weighs more than that. */
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus,
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow[aria-expanded="true"]:focus > :first-child {
     box-shadow: none;
 }
 
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 /* A picked row: its box says it, and an edge, with the focus too. The ground and the strong edge are the current row's, which
    keeps them when it is picked. */
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow-picked:not(.local-dimensions-hubv2-orow-selected) {
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow-picked:not(.local-dimensions-hubv2-orow-selected) {
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
 }
 
@@ -10172,8 +10174,8 @@ p.local-dimensions-hubv2-popline {
 }
 
 /* The row that would receive the one dragged, and that waits for the one on its way. */
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into:hover {
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into:hover {
     background-color: var(--local-dimensions-info-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-info-edge);
 }
@@ -11134,10 +11136,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     background-color: var(--local-dimensions-brand-fill);
 }
 
-/* A band is its colour and nothing else. */
+/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-cardband,
-    .local-dimensions-hubv2-band {
+    .local-dimensions-hubv2-band,
+    .local-dimensions-hubv2-swatch,
+    .local-dimensions-colour-fill {
         forced-color-adjust: none;
     }
 }
@@ -11924,7 +11928,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     font-variant-numeric: tabular-nums;
 }
 
-/* What went wrong is read whole, and so is what hiding a structure does. */
+/* What went wrong is read whole, and so is what hiding a structure does. It stays until it is closed, with what is told after it:
+   more than half the window would leave nothing of the tree. */
+.local-dimensions-hubv2-movetoast--whole {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
 .local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text {
     display: block;
     flex-basis: 100%;
@@ -12187,7 +12197,7 @@ body.local-dimensions-hubv2-held {
 }
 
 /* What the footer has beside its buttons stands at the other end of it. */
-.local-dimensions-hubv2-window-link,
+.local-dimensions-hubv2-dialog-foot .local-dimensions-hubv2-window-link,
 .local-dimensions-hubv2-window-status {
     align-self: center;
     margin-inline-end: auto;
@@ -12467,6 +12477,17 @@ body.local-dimensions-hubv2-held {
     max-width: 32rem;
 }
 
+/* In a low window it begins half a rem from the top, for its list and what is chosen in it. */
+@media (max-height: 43.75rem) {
+    .local-dimensions-hubv2-scrim.local-dimensions-hubv2-scrim--rises {
+        padding-top: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-movedialog {
+        max-height: calc(100vh - 1.5rem);
+    }
+}
+
 /* What it says of several may be more than a low window has room for beside the least of its list. */
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-body,
 .local-dimensions-hubv2-bulkdialog .local-dimensions-hubv2-dialog-body {
@@ -12655,12 +12676,19 @@ body.local-dimensions-hubv2-held {
     background-color: var(--local-dimensions-surface-alt);
 }
 
-:root .local-dimensions-hubv2-pick:focus-visible {
+/* These are items of a tree too, with core's rules on them as the outline's rows. */
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick:focus,
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick[aria-expanded="true"]:focus > :first-child {
+    box-shadow: none;
+}
+
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
-.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
+.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen,
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen:focus {
     background-color: var(--local-dimensions-brand-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
     font-weight: 600;
@@ -12680,6 +12708,13 @@ body.local-dimensions-hubv2-held {
 }
 
 /* The position under the chosen parent: a list of places, or a number with how many there are and what it follows. */
+.local-dimensions-hubv2-placefield {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
 .local-dimensions-hubv2-placerow {
     display: flex;
     align-items: center;
@@ -13516,6 +13551,15 @@ body.local-dimensions-hubv2-held {
     cursor: crosshair;
 }
 
+/* What the rectangle passes over does not hear the pointer, so no card shows its tools under it. A sheet over them, because React
+   Flow writes the cards' own answer to the pointer in their style. */
+.local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+}
+
 .local-dimensions-hubv2-area {
     position: absolute;
     z-index: 4;
@@ -13574,7 +13618,8 @@ body.local-dimensions-hubv2-held {
     flex: 1 1 auto;
 }
 
-.local-dimensions-hubv2-pickscurrent {
+/* A button of the theme's, whose own rule comes later. */
+.local-dimensions-hubv2-sec .local-dimensions-hubv2-pickscurrent {
     align-self: flex-start;
     max-width: 100%;
     padding: 0;
@@ -13665,7 +13710,8 @@ body.local-dimensions-hubv2-held {
     color: var(--local-dimensions-ink-muted);
 }
 
-.local-dimensions-hubv2-bulkmore {
+/* As the button over the picks' list. */
+.local-dimensions-hubv2-bulknamed .local-dimensions-hubv2-bulkmore {
     padding: 0;
     border: 0;
 }

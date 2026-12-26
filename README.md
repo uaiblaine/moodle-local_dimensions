@@ -327,7 +327,8 @@ as the page stays open. A competency's own menu, opened while others are picked,
 one alone.
 
 The dock says how many are picked, lists them in the panel, and offers the three actions below. Where they
-have no room on one line, as on a phone, **More** holds all but the first. While one of them is being
+have no room on one line, as on a phone, **More** holds all but the first. What went wrong stays in the
+message until it is closed, over what is told after it. While one of them is being
 written the others wait. Every window names the competencies it acts on: the first five, and the rest at a
 press, those a closed branch keeps out of sight first.
 

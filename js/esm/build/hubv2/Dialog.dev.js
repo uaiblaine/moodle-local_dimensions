@@ -61,6 +61,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     initialFocus,
     returnTo,
     holds = "controls",
+    rises = false,
     onClose,
     onLostFocus,
     held,
@@ -124,7 +125,11 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     }
   }, "onVeil");
   const layer = createPortal(
-    /* @__PURE__ */ jsxDEV("div", { className: `local-dimensions-hubv2-scrim${holds === "form" ? " moodle-has-zindex" : ""}`, onMouseDown: onVeil, children: /* @__PURE__ */ jsxDEV(
+    /* @__PURE__ */ jsxDEV("div", { className: [
+      "local-dimensions-hubv2-scrim",
+      ...holds === "form" ? ["moodle-has-zindex"] : [],
+      ...rises ? ["local-dimensions-hubv2-scrim--rises"] : []
+    ].join(" "), onMouseDown: onVeil, children: /* @__PURE__ */ jsxDEV(
       "div",
       {
         ref: box,
@@ -143,12 +148,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 201,
+        lineNumber: 204,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 200,
+      lineNumber: 202,
       columnNumber: 9
     }),
     document.body
@@ -156,13 +161,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 213,
+      lineNumber: 216,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 213,
+    lineNumber: 216,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

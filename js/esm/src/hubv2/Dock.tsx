@@ -25,7 +25,8 @@
  * grows fields.
  *
  * Where the actions have no room on one line they are two, the main one and "More", whose menu has the others in the same order
- * (usedockfit.ts): four buttons one under the other would cover a phone's page.
+ * (usedockfit.ts): four buttons one under the other would cover a phone's page. The workspace knows of that menu, as of the bar's:
+ * it is one of its layers. It goes with its button, and the focus stays in the dock when the two forms change places.
  *
  * While an action is being written the others say that they do nothing, and keep the focus.
  *
@@ -34,10 +35,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useRef, useState} from 'react';
-import type {MouseEvent, ReactNode} from 'react';
+import {useEffect, useRef} from 'react';
+import type {MouseEvent, ReactNode, RefObject} from 'react';
 import type {ActionId, ActionView} from './commands';
 import {dockCount} from './bulk';
+import {useHeldFocus} from './heldfocus';
 import Menu from './Menu';
 import type {MenuItem} from './Menu';
 import type {Labels} from './strings';
@@ -58,6 +60,10 @@ export type DockProps = {
     listed: boolean,
     panelid: string,
     onList: () => void,
+    // Whether the menu of the folded actions is open, what opens and closes it, and its button.
+    open: boolean,
+    onOpen: (open: boolean) => void,
+    more: RefObject<HTMLButtonElement | null>,
     rtl: boolean,
     mac: boolean,
     // Told how tall it is, in pixels, and 0 once it is gone.
@@ -89,13 +95,22 @@ const buttonClass = (view: ActionView, index: number): string => {
  * @returns {ReactNode} The dock.
  */
 const Bar = (props: DockProps): ReactNode => {
-    const {labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, rtl, mac, onRoom} = props;
+    const {labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, open, onOpen, more, rtl, mac, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const row = useRef<HTMLDivElement>(null);
-    const more = useRef<HTMLButtonElement>(null);
-    const [open, setOpen] = useState(false);
     useRoom(box, onRoom);
     const narrow = useDockFit(row);
+    // From an action that was folded to "More", and from that or its menu to the first action.
+    const held = useHeldFocus(() => more.current ?? row.current?.querySelector('button'));
+    const latest = useRef(onOpen);
+    latest.current = onOpen;
+    // The menu goes with its button, or it would be open when that comes back.
+    useEffect(() => {
+        if (!narrow) {
+            return undefined;
+        }
+        return () => latest.current(false);
+    }, [narrow]);
     const plain = actions.filter((view) => !view.spec.danger);
     const danger = actions.filter((view) => view.spec.danger);
     /**
@@ -135,7 +150,7 @@ const Bar = (props: DockProps): ReactNode => {
     });
     return (
         <div ref={box} className="local-dimensions-hubv2-dock" role="region" aria-label={labels.hubv2_bulk_dock}
-            data-region="bulk-dock">
+            data-region="bulk-dock" {...held}>
             <div className="local-dimensions-hubv2-docksay">
                 <span className="local-dimensions-hubv2-dockcount" aria-live="polite">
                     {dockCount(labels, count, hidden)}
@@ -150,15 +165,16 @@ const Bar = (props: DockProps): ReactNode => {
                 {narrow ? (
                     <>
                         {plain.slice(0, 1).map(button)}
-                        <button ref={more} type="button" className="btn btn-outline-secondary" aria-haspopup="menu"
-                            aria-expanded={open} onClick={() => setOpen(!open)}>
+                        {/* Its key, and the other's: the same place in the two forms, and not the same button. */}
+                        <button key="more" ref={more} type="button" className="btn btn-outline-secondary" aria-haspopup="menu"
+                            aria-expanded={open} onClick={() => onOpen(!open)}>
                             {labels.hubv2_bulk_others}<i className="fa fa-chevron-down ms-1" aria-hidden="true" />
                         </button>
                     </>
                 ) : (
                     <>
                         {plain.map(button)}
-                        <button type="button" className="btn btn-outline-secondary" onClick={onClear}>
+                        <button key={CLEAR} type="button" className="btn btn-outline-secondary" onClick={onClear}>
                             {labels.hubv2_bulk_clear}
                         </button>
                         {danger.map((view) => button(view, plain.length))}
@@ -175,7 +191,7 @@ const Bar = (props: DockProps): ReactNode => {
                     rtl={rtl}
                     mac={mac}
                     onRun={(id) => {
-                        setOpen(false);
+                        onOpen(false);
                         more.current?.focus();
                         if (id === CLEAR) {
                             onClear();
@@ -184,7 +200,7 @@ const Bar = (props: DockProps): ReactNode => {
                         }
                     }}
                     onClose={(outside) => {
-                        setOpen(false);
+                        onOpen(false);
                         if (!outside) {
                             more.current?.focus();
                         }

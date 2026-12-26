@@ -74,6 +74,18 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       shown = next;
       setToast(next);
     }, "post");
+    const standing = /* @__PURE__ */ __name(() => {
+      if (!shown?.failed) {
+        return shown?.standing ?? [];
+      }
+      const { serial: number, text, said, flight: lost } = shown;
+      const before = shown.standing.filter((item) => item.said !== said || item.flight);
+      return [...before, { serial: number, text, said, flight: lost }];
+    }, "standing");
+    const leave = /* @__PURE__ */ __name((left) => {
+      const last = left[left.length - 1];
+      post(last ? { ...last, failed: true, undo: false, standing: left.slice(0, -1) } : null);
+    }, "leave");
     const ask = /* @__PURE__ */ __name((next) => {
       if (next) {
         at().clear();
@@ -163,7 +175,8 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
           said: words,
           tail: "",
           failed: false,
-          serial
+          serial,
+          standing: standing()
         });
       }
       at().say(words);
@@ -205,7 +218,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     }, "inLane");
     const say = /* @__PURE__ */ __name((words, undo, lost) => {
       serial++;
-      post({ ...words, serial, undo, flight: lost });
+      post({ ...words, serial, undo, flight: lost, standing: standing() });
       const caps = shortcutCaps(specOf("undomove").shortcut, mac).map((cap) => cap === "\u2318" ? "Command" : cap).join("+");
       at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, caps)}` : words.said);
     }, "say");
@@ -234,8 +247,8 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         );
       }
     }, "settle");
-    const carry = /* @__PURE__ */ __name((next, work) => {
-      post(null);
+    const carry = /* @__PURE__ */ __name((next, work, left = []) => {
+      leave(left);
       at().say("");
       return inLane2(async (tools) => {
         mark(next.id, next.place);
@@ -257,13 +270,15 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       const deps = depsOf(tools.live);
       flight = lost;
       return readAgain(lost, deps);
-    }), "again");
+    }, standing().filter((item) => item.flight !== lost)), "again");
     const wrote = /* @__PURE__ */ __name((placed = []) => {
       offer = offerAfter(offer, { kind: "wrote" });
       if (shown?.undo && !shown.notice) {
-        post(null);
-      } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
-        post({ ...shown, flight: null });
+        leave(standing());
+      }
+      const unread = /* @__PURE__ */ __name((item) => item.flight && placed.includes(item.flight.ask.id) ? { ...item, flight: null } : item, "unread");
+      if (shown && placed.length > 0) {
+        post({ ...unread(shown), standing: shown.standing.map(unread) });
       }
     }, "wrote");
     const undoable = /* @__PURE__ */ __name(() => offer !== null && !lane.busy(), "undoable");
@@ -338,7 +353,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       notify: /* @__PURE__ */ __name((words, notice) => {
         wrote();
         serial++;
-        post({ ...words, serial, undo: notice.undo !== null, flight: null, notice });
+        post({ ...words, serial, undo: notice.undo !== null, flight: null, notice, standing: standing() });
         at().say(words.said);
       }, "notify"),
       /**
@@ -350,12 +365,21 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       going: /* @__PURE__ */ __name((words) => {
         if (words === null) {
           if (shown?.going) {
-            post(null);
+            leave(standing());
           }
           return;
         }
         serial += shown?.going ? 0 : 1;
-        post({ text: words, said: words, failed: false, serial, undo: false, flight: null, going: true });
+        post({
+          text: words,
+          said: words,
+          failed: false,
+          serial,
+          undo: false,
+          flight: null,
+          going: true,
+          standing: standing()
+        });
         at().say(words);
       }, "going"),
       /**
@@ -363,13 +387,22 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        *
        * @returns {string|null} The words.
        */
-      failure: /* @__PURE__ */ __name(() => shown?.failed ? shown.said : null, "failure"),
+      failure: /* @__PURE__ */ __name(() => standing().map(({ said }) => said).join(" ") || null, "failure"),
       /**
-       * Close the message.
+       * Close the message, or its newest words alone. How far a run is stays: it is the only sign of it.
        *
+       * @param {boolean} whole Whether what went wrong before goes too.
        * @returns {void}
        */
-      closeToast: /* @__PURE__ */ __name(() => post(null), "closeToast"),
+      closeToast: /* @__PURE__ */ __name((whole = true) => {
+        if (!whole) {
+          leave(standing());
+        } else if (shown?.going && shown.standing.length > 0) {
+          post({ ...shown, standing: [] });
+        } else {
+          post(null);
+        }
+      }, "closeToast"),
       /**
        * Let the question go unanswered, or take it away with its answer.
        *
@@ -392,7 +425,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         waiting = [];
         lane.empty();
         if (shown?.going) {
-          post(null);
+          leave(standing());
         }
         rest2();
         if (lost) {

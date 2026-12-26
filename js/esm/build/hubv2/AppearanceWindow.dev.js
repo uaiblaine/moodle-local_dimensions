@@ -35,7 +35,7 @@ import {
   writesOver
 } from "./appearancechoice";
 import { askToLeave } from "./askleave";
-import { BULK_MAX, PREVIEW_NAMES } from "./bulk";
+import { BULK_MAX, FIELD_LABELS, PREVIEW_NAMES } from "./bulk";
 import { forPicker, readField } from "./ColourFields";
 import { normalise } from "./contrast";
 import ContrastPanel from "./ContrastPanel";
@@ -46,13 +46,6 @@ import { fill, fillCount, fillObject } from "./strings";
 import Window from "./Window";
 const PARTS = ["background", "text"];
 const SELECTS = ["tag1", "tag2", "type"];
-const FIELD_LABELS = {
-  bgcolor: "custombgcolor",
-  textcolor: "customtextcolor",
-  tag1: "tag1",
-  tag2: "tag2",
-  type: "type"
-};
 const SWATCHES = 5;
 const panelLabels = /* @__PURE__ */ __name((labels) => ({
   heading: labels.contrast_heading,
@@ -120,7 +113,7 @@ const ColourInput = /* @__PURE__ */ __name(({ labels, part, id, describedby, rea
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 163,
+            lineNumber: 154,
             columnNumber: 21
           }
         ),
@@ -134,17 +127,17 @@ const ColourInput = /* @__PURE__ */ __name(({ labels, part, id, describedby, rea
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 169,
+            lineNumber: 160,
             columnNumber: 25
           }
         ) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 168,
+          lineNumber: 159,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 162,
+        lineNumber: 153,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -175,7 +168,7 @@ const ColourInput = /* @__PURE__ */ __name(({ labels, part, id, describedby, rea
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 174,
+          lineNumber: 165,
           columnNumber: 17
         }
       ),
@@ -191,7 +184,7 @@ const ColourInput = /* @__PURE__ */ __name(({ labels, part, id, describedby, rea
           },
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 195,
+            lineNumber: 186,
             columnNumber: 25
           })
         },
@@ -199,23 +192,23 @@ const ColourInput = /* @__PURE__ */ __name(({ labels, part, id, describedby, rea
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 188,
+          lineNumber: 179,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 161,
+      lineNumber: 152,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-lookerror", role: "status", children: refused ? labels.contrast_invalid_help : "" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 199,
+      lineNumber: 190,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 160,
+    lineNumber: 151,
     columnNumber: 9
   });
 }, "ColourInput");
@@ -229,39 +222,39 @@ const NowLine = /* @__PURE__ */ __name(({ labels, id, nodes, name, value }) => {
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-looknow-colours", children: drawn.map((entry) => /* @__PURE__ */ jsxDEV("span", { title: words(entry), children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-swatch", style: { backgroundColor: entry.value }, "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 228,
+        lineNumber: 219,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: `${words(entry)}, ` }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 229,
+        lineNumber: 220,
         columnNumber: 21
       })
     ] }, entry.value, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 227,
+      lineNumber: 218,
       columnNumber: 17
     })) }, "colours", false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 225,
+      lineNumber: 216,
       columnNumber: 9
     })
   ] : drawn.map((entry) => /* @__PURE__ */ jsxDEV("bdi", { children: words(entry) }, entry.value, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 233,
+    lineNumber: 224,
     columnNumber: 30
   }));
   if (values.length > drawn.length) {
     parts.push(/* @__PURE__ */ jsxDEV("span", { children: fill(labels.hubv2_bulk_more, String(values.length - drawn.length)) }, "more", false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 235,
+      lineNumber: 226,
       columnNumber: 20
     }));
   }
   if (none > 0) {
     parts.push(/* @__PURE__ */ jsxDEV("span", { children: fill(labels.hubv2_bulk_now_none, String(none)) }, "none", false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 238,
+      lineNumber: 229,
       columnNumber: 20
     }));
   }
@@ -272,12 +265,12 @@ const NowLine = /* @__PURE__ */ __name(({ labels, id, nodes, name, value }) => {
     after,
     lost > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-looklost", children: fillCount(labels, value === "" ? "hubv2_bulk_removes" : "hubv2_bulk_replaces", lost) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 247,
+      lineNumber: 238,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 242,
+    lineNumber: 233,
     columnNumber: 9
   });
 }, "NowLine");
@@ -308,17 +301,17 @@ const refusedWords = /* @__PURE__ */ __name((labels, parts, readings) => {
 const Lacking = /* @__PURE__ */ __name(({ labels, subjects, all }) => subjects.length === 0 ? null : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-looklacking", children: [
   all ? null : /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: fillCount(labels, "contrast_unmeasured", subjects.length) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 317,
+    lineNumber: 308,
     columnNumber: 27
   }),
   /* @__PURE__ */ jsxDEV(PickedNames, { labels, rows: subjects.map(({ node, shown }) => ({ id: node.id, name: node.shortname, shown })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 318,
+    lineNumber: 309,
     columnNumber: 13
   })
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-  lineNumber: 315,
+  lineNumber: 306,
   columnNumber: 9
 }), "Lacking");
 const Foot = /* @__PURE__ */ __name(({ labels, phase, words, ready, onFullForm, onCancel, onCommit }) => {
@@ -338,7 +331,7 @@ const Foot = /* @__PURE__ */ __name(({ labels, phase, words, ready, onFullForm, 
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 337,
+        lineNumber: 328,
         columnNumber: 17
       }
     ) : null,
@@ -353,30 +346,30 @@ const Foot = /* @__PURE__ */ __name(({ labels, phase, words, ready, onFullForm, 
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 342,
+        lineNumber: 333,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", "aria-disabled": saving, onClick: onCancel, children: labels["core:cancel"] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 344,
+      lineNumber: 335,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", "aria-disabled": ready ? void 0 : true, onClick: onCommit, children: [
       status[phase] ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 348,
+        lineNumber: 339,
         columnNumber: 34
       }) : null,
       words
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 347,
+      lineNumber: 338,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-    lineNumber: 335,
+    lineNumber: 326,
     columnNumber: 9
   });
 }, "Foot");
@@ -472,14 +465,14 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 487,
+        lineNumber: 478,
         columnNumber: 13
       }
     );
     return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-lookfield", children: [
       /* @__PURE__ */ jsxDEV("label", { htmlFor: own, children: labels[FIELD_LABELS[name]] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 493,
+        lineNumber: 484,
         columnNumber: 17
       }),
       one ? input : /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -494,17 +487,17 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
             children: [
               /* @__PURE__ */ jsxDEV("option", { value: "keep", children: labels.hubv2_bulk_keep }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-                lineNumber: 498,
+                lineNumber: 489,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("option", { value: "set", children: labels.hubv2_bulk_setcolour }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-                lineNumber: 499,
+                lineNumber: 490,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("option", { value: "clear", children: labels.hubv2_bulk_clearvalue }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-                lineNumber: 500,
+                lineNumber: 491,
                 columnNumber: 29
               })
             ]
@@ -513,7 +506,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 496,
+            lineNumber: 487,
             columnNumber: 25
           }
         ),
@@ -531,18 +524,18 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 503,
+            lineNumber: 494,
             columnNumber: 25
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 495,
+        lineNumber: 486,
         columnNumber: 21
       })
     ] }, part, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 492,
+      lineNumber: 483,
       columnNumber: 13
     });
   }, "colourField");
@@ -557,7 +550,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
     return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-lookfield", children: [
       /* @__PURE__ */ jsxDEV("label", { htmlFor: own, children: labels[FIELD_LABELS[name]] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-        lineNumber: 526,
+        lineNumber: 517,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -573,7 +566,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
           },
           children: listing.map(({ key, label }) => /* @__PURE__ */ jsxDEV("option", { value: key, children: label }, key, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 533,
+            lineNumber: 524,
             columnNumber: 52
           }))
         },
@@ -581,7 +574,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 527,
+          lineNumber: 518,
           columnNumber: 17
         }
       ),
@@ -598,13 +591,13 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 536,
+          lineNumber: 527,
           columnNumber: 21
         }
       )
     ] }, name, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 525,
+      lineNumber: 516,
       columnNumber: 13
     });
   }, "selectField");
@@ -634,30 +627,30 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 549,
+          lineNumber: 540,
           columnNumber: 17
         }
       ),
       children: [
         refusal ? /* @__PURE__ */ jsxDEV("div", { ref: told, className: "alert alert-danger", role: "alert", children: refusal }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 554,
+          lineNumber: 545,
           columnNumber: 24
         }) : null,
         toomany ? /* @__PURE__ */ jsxDEV("div", { className: "alert alert-warning", children: fill(labels.hubv2_bulk_toomany, String(BULK_MAX)) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 555,
+          lineNumber: 546,
           columnNumber: 24
         }) : null,
         one ? null : /* @__PURE__ */ jsxDEV("p", { children: labels.hubv2_bulk_appearance_intro }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 556,
+          lineNumber: 547,
           columnNumber: 27
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-colour-layout", children: [
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-colour-column", children: PARTS.map(colourField) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 558,
+            lineNumber: 549,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-colour-panel", children: /* @__PURE__ */ jsxDEV(
@@ -681,7 +674,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
                   false,
                   {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-                    lineNumber: 566,
+                    lineNumber: 557,
                     columnNumber: 41
                   }
                 )
@@ -695,27 +688,27 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-              lineNumber: 560,
+              lineNumber: 551,
               columnNumber: 21
             }
           ) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 559,
+            lineNumber: 550,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-colour-column", children: SELECTS.map(selectField) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-            lineNumber: 574,
+            lineNumber: 565,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 557,
+          lineNumber: 548,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-lookimages", children: labels.hubv2_appearance_images }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-          lineNumber: 576,
+          lineNumber: 567,
           columnNumber: 13
         })
       ]
@@ -724,7 +717,7 @@ const AppearanceWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/AppearanceWindow.tsx",
-      lineNumber: 547,
+      lineNumber: 538,
       columnNumber: 9
     }
   );

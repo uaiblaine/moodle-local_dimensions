@@ -27,13 +27,14 @@ import type {FieldEntry} from '../../src/hubv2/bulk';
 import {mayPick} from '../../src/hubv2/multiselect';
 import {navOrder} from '../../src/hubv2/keynav';
 import {SETTLE_READINGS, SETTLE_WAIT} from '../../src/hubv2/moves';
+import {moveAsk} from '../../src/hubv2/moves';
 import type {ReadAsk} from '../../src/hubv2/moves';
 import {atTheEnd} from '../../src/hubv2/movesteps';
 import type {MoveCall, Place} from '../../src/hubv2/movesteps';
 import {forget} from '../../src/hubv2/pickreturn';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
-import {createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
+import {createTree, followMove, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {useBulk} from '../../src/hubv2/usebulk';
 import type {BulkHost} from '../../src/hubv2/usebulk';
@@ -100,7 +101,11 @@ const labels = {
     'hubv2_bulk_move_done_one': 'MOVED ONE',
     'hubv2_bulk_move_went': 'WITH {$a}', 'hubv2_bulk_move_progress': 'MOVING {$a->position}/{$a->total}',
     'hubv2_bulk_move_left_one': 'ONE LEFT', 'hubv2_bulk_move_refused': '{$a->name} NOT: {$a->reason}',
-    'hubv2_move_gone': '{$a} LOST',
+    'hubv2_move_gone': '{$a} LOST', 'hubv2_bulk_away_one': 'ONE AWAY', 'hubv2_bulk_away': '{$a} AWAY',
+    'hubv2_bulk_appearance_done_field': '{$a->field} CHANGED {$a->count}', 'hubv2_bulk_move_why_gone': 'DELETED.',
+    'hubv2_bulk_move_why_parent': 'NO PARENT.', 'hubv2_bulk_move_why_lost': 'NOT THERE.',
+    'hubv2_bulk_move_why_elsewhere': 'ELSEWHERE.',
+    'hubv2_bulk_cleared': 'CLEARED',
     'hubv2_bulk_delete_done': 'DELETED {$a}', 'hubv2_bulk_delete_done_one': 'DELETED ONE', 'hubv2_bulk_delete_kept': 'KEPT {$a}',
     'hubv2_bulk_delete_progress': 'DELETING {$a->position}/{$a->total}', 'hubv2_delete_unknown': '{$a} UNKNOWN',
     'hubv2_move_unknown': '{$a} UNKNOWN',
@@ -121,9 +126,10 @@ const draw = ({more = 0}: {more?: number} = {}) => {
         ...Array.from({length: more}, (none, index) => ({id: 100 + index})),
     ]);
     tree = setExpanded(insertChildren(createTree(core.browse(0, 0, 100)), 1, core.browse(1, 0, 25)), 1, true);
+    let tell: (undo: () => void) => void = () => undefined;
     const picks: BulkHost = {
         may: () => mayPick(true, null), tree: () => tree, order: () => navOrder(tree), changed: () => undefined,
-        cleared: () => undefined, focusPlace: () => 'elsewhere', focusStop: () => undefined,
+        cleared: (undo) => tell(undo), focusPlace: () => 'elsewhere', focusStop: () => undefined,
         returning: {has: () => true, loaded: () => 0, read: async() => undefined, reach: async() => undefined, find: async() => []},
     };
     const lent: RunsHost = {
@@ -134,9 +140,14 @@ const draw = ({more = 0}: {more?: number} = {}) => {
         nameOf: (id) => (tree.nodes[id] ? `C${id}` : ''),
         announce: () => undefined,
         deselect: () => undefined,
-        drop: (ids) => {
+        // As the workspace does it: out of the tree, or where they are now, and then the branches read again.
+        drop: async(ids, moved = []) => {
             told.dropped.push(ids);
-            tree = ids.reduce(removeNode, tree);
+            const parents = [...ids.map((id) => tree.nodes[id]?.parentid ?? 0), ...moved.map((node) => node.parentid)];
+            tree = moved.reduce(followMove, ids.reduce(removeNode, tree));
+            await Promise.resolve();
+            tree = parents.filter((parent) => tree.branches[parent])
+                .reduce((next, parent) => insertChildren(next, parent, core.browse(parent, 0, 100)), tree);
         },
         reread: async() => undefined,
         afterSilence: (words, read) => read().then(() => words, () => `${words} UNREAD`),
@@ -152,6 +163,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
     return renderHook(() => {
         const several = useBulk(9, tree, useRef<BulkHost | null>(picks));
         const moves = useMoves(labels, 9, false, useRef<MovesHost | null>(around));
+        tell = (undo) => moves.notify({text: 'CLEARED', said: 'CLEARED', failed: false}, {undo, back: () => undefined});
         return {several, moves, runs: useBulkRuns(labels, 9, several, moves, useRef<RunsHost | null>(lent))};
     }).result;
 };
@@ -219,7 +231,7 @@ describe('the appearance of several', () => {
         expect(result.current.runs.layer).toBeNull();
         expect(result.current.several.picked.ids).toEqual([2, 3]);
         expect([tree.nodes[2].tag1, tree.nodes[4].tag1]).toEqual(['X', '']);
-        expect(result.current.moves.toast).toMatchObject({text: 'CHANGED 2', failed: false, undo: false});
+        expect(result.current.moves.toast).toMatchObject({text: 'tag1 CHANGED 2', failed: false, undo: false});
     });
 
     it('that core refuses over one that is gone lets go of that one, and the window stays for the others', async() => {
@@ -231,8 +243,51 @@ describe('the appearance of several', () => {
         await act(async() => {
             await result.current.runs.dress(FIELDS);
         });
-        expect(result.current.moves.toast?.text).toBe('CHANGED 2');
+        expect(result.current.moves.toast?.text).toBe('tag1 CHANGED 2');
         expect(asked).toEqual(['dress 2,3,5', 'dress 2,5']);
+    });
+
+    it('writes nothing on one that left the tree with it, which is told and no longer picked', async() => {
+        // Under 2, whose branch was never read: no pane would draw it.
+        const {result, words} = await dress([2, 3, 5], () => {
+            core.others.setParent(3, 2);
+            core.others.remove(5);
+        });
+        expect(words).toBe('ONE GONE ONE AWAY AGAIN');
+        expect([tree.nodes[3], result.current.runs.layer]).toMatchObject([undefined, {ids: [2]}]);
+        expect(result.current.several.picked.ids).toEqual([2]);
+        await act(async() => {
+            await result.current.runs.dress(FIELDS);
+        });
+        expect(asked).toEqual(['dress 2,3,5', 'dress 2']);
+    });
+
+    it('goes on with one that somebody moved where the tree has it, which stays picked', async() => {
+        const {result, words} = await dress([2, 3, 5], () => {
+            core.others.setParent(3, 1);
+            core.others.remove(5);
+        });
+        expect(words).toBe('ONE GONE AGAIN');
+        expect([tree.nodes[3].parentid, tree.branches[1].ids]).toEqual([1, [11, 12, 3]]);
+        expect(result.current.runs.layer).toMatchObject({ids: [2, 3]});
+        expect(result.current.several.picked.ids).toEqual([2, 3]);
+    });
+
+    it('writes only on what the tree has as it is pressed', async() => {
+        const {result} = await dress([2, 3], () => {
+            tree = removeNode(tree, 3);
+        });
+        expect(asked).toEqual(['dress 2']);
+        expect(result.current.moves.toast?.failed).toBe(false);
+    });
+
+    it('is told with its field when that was one alone', async() => {
+        const {result} = await dress([2, 3]);
+        act(() => result.current.runs.openAppearance([2, 3], false));
+        await act(async() => {
+            await result.current.runs.dress([{name: 'tag2', action: 'clear', value: ''}, ...FIELDS]);
+        });
+        expect(result.current.moves.toast?.text).toBe('CHANGED 2');
     });
 
     it('none of which is left closes the window, and is told in the message', async() => {
@@ -321,6 +376,40 @@ describe('the reasons asked before a deletion', () => {
         expect(notifyError).not.toHaveBeenCalled();
     });
 
+    it('ask nothing more of one that left the tree with it, and the question counts it out', async() => {
+        const result = draw();
+        act(() => result.current.several.area([2, 3, 5]));
+        core.others.remove(5);
+        core.others.setParent(3, 2);
+        act(() => result.current.runs.openDeletion());
+        await pass();
+        expect(result.current.runs.layer).toMatchObject({kind: 'delete', ids: [2], gone: 1, away: 1, summary: {allowed: [2]}});
+        expect(result.current.several.picked.ids).toEqual([2]);
+        expect(asked).toEqual(['check 2,3,5', 'check 2']);
+    });
+
+    it('count out one that was checked before another of the next request was found to be gone', async() => {
+        const result = draw({more: CHECK_BATCH});
+        const all = [2, ...Array.from({length: CHECK_BATCH}, (none, index) => 100 + index)];
+        act(() => result.current.several.area(all));
+        const letgo = hold();
+        act(() => result.current.runs.openDeletion());
+        await letgo();
+        act(() => result.current.runs.close());
+        // The first of them is elsewhere by the time the last is found to be gone.
+        asked = [];
+        const last = 100 + CHECK_BATCH - 1;
+        core.others.remove(last);
+        core.others.setParent(2, 3);
+        act(() => result.current.runs.openDeletion());
+        await pass();
+        expect(asked).toHaveLength(2);
+        const {layer} = result.current.runs;
+        expect(layer).toMatchObject({kind: 'delete', gone: 1});
+        expect(layer?.kind === 'delete' && layer.ids).toEqual(result.current.several.picked.ids);
+        expect(layer?.kind === 'delete' && layer.ids.every((id) => tree.nodes[id])).toBe(true);
+    });
+
     it('are asked of a few at a time, one request after another, for as long as the dialogue is open', async() => {
         const result = draw({more: 50});
         act(() => result.current.several.area(Array.from({length: 50}, (none, index) => 100 + index)));
@@ -392,6 +481,16 @@ describe('a deletion', () => {
         expect(result.current.several.picked.ids).toEqual([4, 5]);
         expect(result.current.moves.toast).toMatchObject({text: 'DELETED ONE KEPT C4, C5 ONE GONE', failed: true});
         expect(told.dropped).toEqual([[3]]);
+    });
+
+    it('leaves alone one that left the tree after the question, and names every one that it kept', async() => {
+        const result = await remove([2, 3, 5], () => {
+            tree = removeNode(tree, 3);
+            fault['delete 5'] = refusal('inuse');
+        });
+        await pass();
+        expect(asked.filter((line) => line.startsWith('delete'))).toEqual(['delete 2', 'delete 5']);
+        expect(result.current.moves.toast?.text).toBe('DELETED ONE KEPT C5');
     });
 
     it('ends at one nobody answered for, which stays picked while it is in the tree', async() => {
@@ -491,6 +590,66 @@ describe('a move of several', () => {
 
     it('names one that is found to be gone, though the reading before took it out of the tree', async() => {
         const result = await move([2, 3], atTheEnd(1), () => core.others.remove(3));
-        expect(result.current.moves.toast?.text).toBe('MOVED ONE C3 NOT: C3 LOST');
+        expect(result.current.moves.toast?.text).toBe('MOVED ONE C3 NOT: DELETED.');
+    });
+
+    it('says why in words that follow the name, and never that nothing was changed', async() => {
+        const parent = await move([2, 3], atTheEnd(5), () => core.others.remove(5));
+        expect(parent.current.moves.toast?.text).toBe('MOVED 0 C2 NOT: NO PARENT. ONE LEFT');
+        const elsewhere = await move([2, 3], atTheEnd(1), () => core.others.setParent(3, 4));
+        expect(elsewhere.current.moves.toast?.text).toBe('MOVED ONE C3 NOT: ELSEWHERE.');
+    });
+});
+
+describe('what went wrong with another move', () => {
+    /**
+     * Pick three and delete them, with the first deletion held back, and move a fourth meanwhile.
+     *
+     * @param {Function} plan What goes wrong with the move.
+     * @returns {Promise} Resolves with the hook, everything over.
+     */
+    const during = async(plan: () => void) => {
+        const result = draw();
+        act(() => result.current.several.area([2, 3, 5]));
+        act(() => result.current.runs.openDeletion());
+        await pass();
+        const {layer} = result.current.runs;
+        const letgo = hold();
+        act(() => {
+            if (layer?.kind === 'delete' && layer.summary) {
+                result.current.runs.remove(layer.summary);
+            }
+        });
+        plan();
+        await act(async() => {
+            result.current.moves.move(moveAsk(tree, 11, atTheEnd(4))).catch(notifyError);
+            await jest.advanceTimersByTimeAsync(SETTLE_WAIT * SETTLE_READINGS);
+        });
+        const at = result.current.moves.toast?.said;
+        await letgo();
+        return {result, at};
+    };
+
+    it('that core refused stays over how a deletion goes on and ends', async() => {
+        const {result, at} = await during(() => {
+            core.plan.faults[1] = 'refuse';
+        });
+        expect(at).toContain('NOT: core says refused');
+        expect(result.current.moves.toast).toMatchObject({text: 'DELETED 3', failed: false, standing: [{said: at}]});
+        expect(result.current.moves.failure()).toBe(at);
+    });
+
+    it('that nobody knows the end of can still be read again', async() => {
+        const {result, at} = await during(() => {
+            core.plan.faults[1] = 'lose';
+            core.plan.lostReads = Array.from({length: 40}, (none, index) => index + 2);
+        });
+        expect(at).toBe('C11 UNKNOWN');
+        expect(result.current.moves.toast?.text).toBe('DELETED 3');
+        expect(result.current.moves.toast?.standing[0].flight?.ask.id).toBe(11);
+        // Nor does a clearing take it away, whose Undo is beside it.
+        act(() => result.current.several.area([4]));
+        act(() => result.current.several.clear());
+        expect(result.current.moves.toast).toMatchObject({text: 'CLEARED', undo: true, standing: [{flight: {ask: {id: 11}}}]});
     });
 });

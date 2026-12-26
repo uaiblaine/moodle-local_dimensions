@@ -66,8 +66,14 @@ export const SILENCE = 1000;
 /** The competency on its way: where to, when one place was asked for, and what to say of it, empty at first. */
 export type Out = {id: number, place: Place | null, words: string};
 
-/** What a message about something else than a move does: what its "Undo" undoes, and where the focus goes from it. */
-export type Notice = {undo: (() => void) | null, back: () => void};
+/**
+ * What a message about something else than a move does: what its "Undo" undoes, and where the focus goes from it. `may` says
+ * whether that can be undone now; without it, it always can.
+ */
+export type Notice = {undo: (() => void) | null, back: () => void, may?: () => boolean};
+
+/** What went wrong and was not closed yet, while something newer is told under it; with the move to read again, if it is one. */
+export type Standing = {serial: number, text: string, said: string, flight: Flight | null};
 
 /** The message about the last thing done: a move, or what notify() told. */
 export type Toast = MoveWords & {
@@ -81,6 +87,8 @@ export type Toast = MoveWords & {
     notice?: Notice,
     // Whether it says how far a run of several is: it stays until the run ends.
     going?: boolean,
+    // What went wrong before and still stands over it, the oldest first.
+    standing: Standing[],
 };
 
 /** A move that would erase rules nobody agreed to: "Move to" asks, filled in. */
@@ -147,14 +155,16 @@ export type Moves = {
     // Say what became of something else than a move, in the same message, which has one "Undo" at a time.
     notify: (words: MoveWords, notice: Notice) => void,
     // Say how far a run of several is, in the message as well, which stays until it is told how the run ended; null when the run
-    // is over and nothing of it is to be told.
+    // is over and nothing of it is to be told. What went wrong meanwhile, or before, stays over it, as over what notify() tells.
     going: (words: string | null) => void,
     // What went wrong and the person has not closed yet, in words; null for nothing.
     failure: () => string | null,
     // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
     // a move of theirs again.
     wrote: (placed?: number[]) => void,
-    closeToast: () => void,
+    // Close the message. With false only its newest words go, whose time is up or which were acted on: what went wrong before
+    // stays.
+    closeToast: (whole?: boolean) => void,
     closeQuestion: () => void,
 };
 
@@ -240,6 +250,32 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         const post = (next: Toast | null): void => {
             shown = next;
             setToast(next);
+        };
+
+        /**
+         * What went wrong and was not closed yet, the message's own words last. The same words are not kept twice, unless each has
+         * a move to be read again.
+         *
+         * @returns {Array} What stands.
+         */
+        const standing = (): Standing[] => {
+            if (!shown?.failed) {
+                return shown?.standing ?? [];
+            }
+            const {serial: number, text, said, flight: lost} = shown;
+            const before = shown.standing.filter((item) => item.said !== said || item.flight);
+            return [...before, {serial: number, text, said, flight: lost}];
+        };
+
+        /**
+         * Show what went wrong with nothing newer under it, or no message when nothing did.
+         *
+         * @param {Array} left What went wrong.
+         * @returns {void}
+         */
+        const leave = (left: Standing[]): void => {
+            const last = left[left.length - 1];
+            post(last ? {...last, failed: true, undo: false, standing: left.slice(0, -1)} : null);
         };
 
         /**
@@ -366,7 +402,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 serial++;
                 // The words of a message go, and with them what its "Undo" was of, when that is not the move.
                 post({undo: false, flight: null, ...(shown?.notice ? null : shown), text: words, said: words, tail: '',
-                    failed: false, serial});
+                    failed: false, serial, standing: standing()});
             }
             at().say(words);
             return true;
@@ -425,7 +461,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
          */
         const say = (words: MoveWords, undo: boolean, lost: Flight | null): void => {
             serial++;
-            post({...words, serial, undo, flight: lost});
+            post({...words, serial, undo, flight: lost, standing: standing()});
             const caps = shortcutCaps(specOf('undomove').shortcut as Shortcut, mac)
                 .map((cap) => (cap === '⌘' ? 'Command' : cap)).join('+');
             at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, caps)}` : words.said);
@@ -462,14 +498,15 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         };
 
         /**
-         * Carry a move out and tell how it ended.
+         * Carry a move out and tell how it ended. The message goes: the person has gone on to this one.
          *
          * @param {object} next The move.
          * @param {Function} work What ends in its outcome.
+         * @param {Array} left What went wrong and stays all the same.
          * @returns {Promise} Resolves once told; never rejects.
          */
-        const carry = (next: MoveAsk, work: (tools: MoveTools) => Promise<MoveOutcome>): Promise<void> => {
-            post(null);
+        const carry = (next: MoveAsk, work: (tools: MoveTools) => Promise<MoveOutcome>, left: Standing[] = []): Promise<void> => {
+            leave(left);
             // Emptied, so that the same words are a change again, which is what is read.
             at().say('');
             return inLane(async(tools) => {
@@ -490,7 +527,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         };
 
         /**
-         * Read a move again whose end is not known.
+         * Read a move again whose end is not known. Whatever else went wrong stays.
          *
          * @param {object} lost The move.
          * @returns {Promise} Resolves once told; never rejects.
@@ -500,7 +537,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             // Its writes are what is looked for, so whatever is found is said as after them.
             flight = lost;
             return readAgain(lost, deps);
-        });
+        }, standing().filter((item) => item.flight !== lost));
 
         /**
          * End the offer to undo, with the message that carries it. One about a move nobody knows the end of stays, and still
@@ -512,9 +549,18 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         const wrote = (placed: number[] = []): void => {
             offer = offerAfter(offer, {kind: 'wrote'});
             if (shown?.undo && !shown.notice) {
-                post(null);
-            } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
-                post({...shown, flight: null});
+                leave(standing());
+            }
+            /**
+             * What went wrong without the move that can be read no more.
+             *
+             * @param {object} item What went wrong.
+             * @returns {object} The same.
+             */
+            const unread = <T extends {flight: Flight | null}>(item: T): T =>
+                (item.flight && placed.includes(item.flight.ask.id) ? {...item, flight: null} : item);
+            if (shown && placed.length > 0) {
+                post({...unread(shown), standing: shown.standing.map(unread)});
             }
         };
 
@@ -594,7 +640,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             notify: (words: MoveWords, notice: Notice) => {
                 wrote();
                 serial++;
-                post({...words, serial, undo: notice.undo !== null, flight: null, notice});
+                post({...words, serial, undo: notice.undo !== null, flight: null, notice, standing: standing()});
                 at().say(words.said);
             },
             /**
@@ -606,12 +652,13 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             going: (words: string | null) => {
                 if (words === null) {
                     if (shown?.going) {
-                        post(null);
+                        leave(standing());
                     }
                     return;
                 }
                 serial += shown?.going ? 0 : 1;
-                post({text: words, said: words, failed: false, serial, undo: false, flight: null, going: true});
+                post({text: words, said: words, failed: false, serial, undo: false, flight: null, going: true,
+                    standing: standing()});
                 at().say(words);
             },
             /**
@@ -619,13 +666,22 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              *
              * @returns {string|null} The words.
              */
-            failure: () => (shown?.failed ? shown.said : null),
+            failure: () => standing().map(({said}) => said).join(' ') || null,
             /**
-             * Close the message.
+             * Close the message, or its newest words alone. How far a run is stays: it is the only sign of it.
              *
+             * @param {boolean} whole Whether what went wrong before goes too.
              * @returns {void}
              */
-            closeToast: () => post(null),
+            closeToast: (whole: boolean = true) => {
+                if (!whole) {
+                    leave(standing());
+                } else if (shown?.going && shown.standing.length > 0) {
+                    post({...shown, standing: []});
+                } else {
+                    post(null);
+                }
+            },
             /**
              * Let the question go unanswered, or take it away with its answer.
              *
@@ -648,7 +704,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 waiting = [];
                 lane.empty();
                 if (shown?.going) {
-                    post(null);
+                    leave(standing());
                 }
                 rest();
                 if (lost) {

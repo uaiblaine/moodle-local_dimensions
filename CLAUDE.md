@@ -341,12 +341,18 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   ground on a card is a lens's. What a picked card is seen by from far, its box and its edge (`picked-line`, 3:1), is divided by the zoom.
 - **Every way of picking goes through `useBulk()`** (`usebulk.ts`), whose `byHand()` asks the one rule, `mayPick()`; `WAYS` in its test
   has a row for each. None selects, pans or focuses anything but what was pressed. What a run acted on goes by `release()`, never by
-  emptying the set: something may have been picked meanwhile. Once nothing is picked, a focus that is on nothing goes to the Tab stop.
+  emptying the set: something may have been picked meanwhile. Once nothing is picked, a focus that is on nothing goes to the Tab stop
+  of the pane last acted in (`uselastpane.ts`), which is not one that Tab only crossed: the map lies between the tree and the dock.
 - **What the dock does lives in `usebulkruns.ts`**, held by Jest over `fakecore.ts`. A move and a deletion let go of what they acted
   on, an appearance of nothing. A set core refuses whole is read again (`whatisleft.ts`) before anything is said to be gone: the
-  reading service gives one answer for a competency that is not there and for a structure that may not be read. A deletion and an
+  reading service gives one answer for a competency that is not there and for a structure that may not be read. Nothing is written or
+  deleted that the tree does not have as it is pressed (`isShown()`), since the window names only what it has. A deletion and an
   appearance do not stand in the lane, so `runs.busy()` tells of them: the registry (`running`) and `useRedraw()` ask it. A late
   answer closes the window that asked by its `serial`, and is told in the message when that one is gone.
+- **What went wrong is never replaced in the message** (`usemoves.ts`): it stands (`standing`) over what `going()`, `notify()` and
+  `tell()` say after it, each with its own "Read again", until it is closed or the person makes another move. What is said to a screen
+  reader goes through `useAnnouncer()`, or the same words twice would be heard once.
+- **The dock's menu is a layer of the workspace** (`BarLayer`'s `dock`), as the bar's are: F8, Ctrl+K and Escape ask for them all.
 - **Several land as a block** (`blockplace.ts`): the first at the place, each next one right after the one before (`after`), the
   places counted without any that moves. `blockCalls()` counts core's calls, and `CALLS_MAX` is the one limit (505 calls measured at
   1.0 s, 16 queries each, on a local database). At the end those already there are skipped, at a place none.

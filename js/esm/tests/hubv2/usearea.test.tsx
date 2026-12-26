@@ -172,6 +172,18 @@ describe('with the tool on', () => {
         expect([area.touched, pick.mock.calls.length]).toEqual([null, 0]);
     });
 
+    it('a capture that ends with the button still down gives nothing up', async() => {
+        await send('down', 300, 60);
+        await send('move', 200, 110);
+        act(() => {
+            document.querySelector('[data-testid=pane]')?.dispatchEvent(
+                Object.assign(new MouseEvent('lostpointercapture', {bubbles: true}), {pointerId: 1}));
+        });
+        expect(area.touched).toEqual([1, 2]);
+        await send('up', 200, 110);
+        expect(pick.mock.calls).toEqual([[[1, 2]]]);
+    });
+
     it('a finger pans, and a control of a card is pressed', async() => {
         await send('down', 300, 60, {pointerType: 'touch'});
         await send('move', 200, 110, {pointerType: 'touch'});

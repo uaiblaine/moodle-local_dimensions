@@ -19,7 +19,9 @@
  * rectangle reaches nobody, so nothing is selected by it. A press that did not travel is what it always is, but on the empty map
  * with the tool on, where it does nothing: a rectangle that failed must not change what the panel describes.
  *
- * The rectangle is placed past React, since it follows the pointer; what it touches is told only when that changes.
+ * The rectangle is placed past React, since it follows the pointer; what it touches is told only when that changes. The pointer is
+ * followed from the document, as the tree's drag does, and not by a capture: that can end with the button still down (under
+ * ChromeDriver it does, between two moves), and the rectangle with it.
  *
  * @module     local_dimensions/hubv2/usearea
  * @copyright  2026 Anderson Blaine
@@ -174,12 +176,8 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
          * @returns {void}
          */
         const clear = (): void => {
-            const held = press.current;
             ids = [];
             setTouched(null);
-            if (held && box.hasPointerCapture?.(held.pointerid)) {
-                box.releasePointerCapture(held.pointerid);
-            }
         };
 
         /**
@@ -208,7 +206,6 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
             }
             if (held.phase === 'pressed' && travelled(held.from, pointer)) {
                 held.phase = 'drawing';
-                box.setPointerCapture?.(event.pointerId);
                 setTouched([]);
             }
             if (held.phase === 'drawing') {
@@ -232,8 +229,6 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
                 aim({x: event.clientX, y: event.clientY}, held.from);
             }
             const picked = ids;
-            // Before the capture is let go of, whose end would otherwise be taken for a loss.
-            held.phase = 'spent';
             clear();
             stop();
             if (phase !== 'pressed' || (onRef.current && !oncard)) {
@@ -245,17 +240,14 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
         };
 
         /**
-         * Let the browser's own end of a pointer, or its loss, give the rectangle up.
+         * Let the browser's own end of a pointer give the rectangle up.
          *
          * @param {object} event The pointer event.
          * @returns {void}
          */
-        const onLost = (event: PointerEvent): void => {
-            if (press.current?.pointerid !== event.pointerId) {
-                return;
-            }
-            spend();
-            if (event.type === 'pointercancel') {
+        const onCancel = (event: PointerEvent): void => {
+            if (press.current?.pointerid === event.pointerId) {
+                spend();
                 stop();
             }
         };
@@ -275,8 +267,7 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
         };
 
         const heard: [string, (event: never) => void][] = [
-            ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onLost], ['lostpointercapture', onLost],
-            ['keydown', onKey],
+            ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onCancel], ['keydown', onKey],
         ];
 
         /**

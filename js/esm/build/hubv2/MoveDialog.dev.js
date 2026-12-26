@@ -214,8 +214,32 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
   const places = usePlaces(target ? target.id : null, leaving, mover, asking.rules, read);
   const plan = planOf(tree, ids, target, places);
   useEffect(() => {
-    treeRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, []);
+    const list = treeRef.current;
+    if (bulk) {
+      list?.scrollIntoView?.({ block: "nearest" });
+      field.current?.scrollIntoView?.({ block: "nearest" });
+    } else {
+      list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [bulk]);
+  useEffect(() => {
+    if (hits !== null) {
+      hitsRef.current?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+      field.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [hits]);
+  const chosen = `${target?.id} ${places.control?.kind} ${places.rules.length}`;
+  const seen = useRef(chosen);
+  const position = useRef(null);
+  useEffect(() => {
+    if (seen.current === chosen) {
+      return;
+    }
+    seen.current = chosen;
+    const list = treeRef.current ?? hitsRef.current;
+    position.current?.scrollIntoView?.({ block: "nearest" });
+    list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [chosen]);
   const focusRow = /* @__PURE__ */ __name((key) => {
     setActive(key);
     window.requestAnimationFrame(() => {
@@ -300,6 +324,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
       labelledby: titleid,
       describedby: opening.describedby,
       className: "local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog",
+      rises: true,
       initialFocus: question ? title : field,
       returnTo: props.returnTo ?? "item",
       onClose,
@@ -308,7 +333,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-head", children: [
           /* @__PURE__ */ jsxDEV("h2", { id: titleid, ref: title, tabIndex: opening.tabIndex, className: "local-dimensions-hubv2-dialog-title", children: titleOf(labels, subjects) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 526,
+            lineNumber: 555,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -320,7 +345,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
               onClick: onClose,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                lineNumber: 531,
+                lineNumber: 560,
                 columnNumber: 21
               })
             },
@@ -328,24 +353,24 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 529,
+              lineNumber: 558,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-          lineNumber: 525,
+          lineNumber: 554,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-body", children: [
           /* @__PURE__ */ jsxDEV(BulkLines, { labels, subjects, along: props.along ?? 0, outofsight: props.outofsight }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 535,
+            lineNumber: 564,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("label", { className: "visually-hidden", htmlFor: `${id}-search`, children: labels.hubv2_moveto_search }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 536,
+            lineNumber: 565,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -369,24 +394,24 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 537,
+              lineNumber: 566,
               columnNumber: 17
             }
           ),
           /* @__PURE__ */ jsxDEV("p", { id: `${id}-parent`, className: "local-dimensions-hubv2-dialog-label", children: labels.hubv2_moveto_parent }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 553,
+            lineNumber: 582,
             columnNumber: 17
           }),
           searching ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
             /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: hits !== null ? fillCount(labels, "hubv2_searchresults", hits.total) : "" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 556,
+              lineNumber: 585,
               columnNumber: 25
             }),
             hits !== null && hits.items.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "text-muted small mb-0", children: labels.hubv2_searchnone }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 560,
+              lineNumber: 589,
               columnNumber: 29
             }) : null,
             /* @__PURE__ */ jsxDEV(
@@ -414,12 +439,12 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pick-name", children: item.shortname }, void 0, false, {
                           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                          lineNumber: 579,
+                          lineNumber: 608,
                           columnNumber: 41
                         }),
                         item.path ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pick-note", children: item.path }, void 0, false, {
                           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                          lineNumber: 580,
+                          lineNumber: 609,
                           columnNumber: 54
                         }) : null
                       ]
@@ -428,7 +453,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 567,
+                      lineNumber: 596,
                       columnNumber: 37
                     }
                   );
@@ -438,13 +463,13 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                lineNumber: 562,
+                lineNumber: 591,
                 columnNumber: 25
               }
             )
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 555,
+            lineNumber: 584,
             columnNumber: 21
           }) : /* @__PURE__ */ jsxDEV(
             "ul",
@@ -485,7 +510,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
                         },
                         children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${chevron(row.expanded, rtl)}` }, void 0, false, {
                           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                          lineNumber: 617,
+                          lineNumber: 646,
                           columnNumber: 41
                         })
                       },
@@ -493,31 +518,31 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
                       false,
                       {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                        lineNumber: 606,
+                        lineNumber: 635,
                         columnNumber: 37
                       }
                     ) : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-otoggle", "aria-hidden": "true", children: row.kind === "framework" ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-layer-group" }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 621,
+                      lineNumber: 650,
                       columnNumber: 69
                     }) : null }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 620,
+                      lineNumber: 649,
                       columnNumber: 37
                     }),
                     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pick-name", children: row.kind === "more" ? fill(labels.hubv2_loadmore, String(row.remaining)) : row.name }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 624,
+                      lineNumber: 653,
                       columnNumber: 33
                     }),
                     row.current ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pick-note", children: labels.hubv2_moveto_current }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 628,
+                      lineNumber: 657,
                       columnNumber: 37
                     }) : null,
                     row.kind === "competency" && ids.includes(row.id) ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pick-note", children: bulk ? labels.hubv2_bulk_moveto_picked : labels.hubv2_moveto_self }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                      lineNumber: 631,
+                      lineNumber: 660,
                       columnNumber: 37
                     }) : null
                   ]
@@ -526,7 +551,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
                 true,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-                  lineNumber: 590,
+                  lineNumber: 619,
                   columnNumber: 29
                 }
               ))
@@ -535,39 +560,43 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 587,
+              lineNumber: 616,
               columnNumber: 21
             }
           ),
-          target ? /* @__PURE__ */ jsxDEV(PositionField, { labels, places, cost: costWords(labels, places) }, void 0, false, {
+          target ? /* @__PURE__ */ jsxDEV("div", { ref: position, className: "local-dimensions-hubv2-placefield", children: /* @__PURE__ */ jsxDEV(PositionField, { labels, places, cost: costWords(labels, places) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 639,
-            columnNumber: 27
+            lineNumber: 670,
+            columnNumber: 25
+          }) }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
+            lineNumber: 669,
+            columnNumber: 21
           }) : null,
           plan.skipped.length > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-bulkline", children: fillCount(labels, "hubv2_bulk_move_skipped", plan.skipped.length) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 641,
+            lineNumber: 674,
             columnNumber: 21
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-          lineNumber: 534,
+          lineNumber: 563,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(RuleNote, { labels, id: `${id}-note`, rules: places.rules }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-          lineNumber: 646,
+          lineNumber: 679,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: [
           canpick ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary me-auto", onClick: onPick, children: labels.hubv2_moveto_pick }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 649,
+            lineNumber: 682,
             columnNumber: 21
           }) : null,
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose, children: labels["core:cancel"] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-            lineNumber: 653,
+            lineNumber: 686,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -587,13 +616,13 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-              lineNumber: 654,
+              lineNumber: 687,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-          lineNumber: 647,
+          lineNumber: 680,
           columnNumber: 13
         })
       ]
@@ -602,7 +631,7 @@ const MoveDialog = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveDialog.tsx",
-      lineNumber: 522,
+      lineNumber: 550,
       columnNumber: 9
     }
   );

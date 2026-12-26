@@ -26,7 +26,7 @@ import type {Labels} from '../../src/hubv2/strings';
 
 const labels = {...Object.fromEntries(KEYS.map((key) => [key, key])), 'hubv2_bulk_delete_commit': 'Delete {$a}',
     'hubv2_bulk_move_along': '{$a} ALONG', 'hubv2_bulk_gone_one': 'ONE GONE', 'hubv2_bulk_delete_can': '{$a} CAN',
-    'hubv2_bulk_delete_with': '{$a} BELOW'} as unknown as Labels;
+    'hubv2_bulk_delete_with': '{$a} BELOW', 'hubv2_bulk_away': '{$a} AWAY'} as unknown as Labels;
 const names = [{id: 1, name: 'A', shown: true}, {id: 2, name: 'B', shown: false}, {id: 3, name: 'C', shown: true}];
 
 /**
@@ -37,17 +37,17 @@ const names = [{id: 1, name: 'A', shown: true}, {id: 2, name: 'B', shown: false}
  */
 const draw = (summary: Parameters<typeof DeleteDialog>[0]['summary']): jest.Mock => {
     const onCommit = jest.fn();
-    render(<DeleteDialog labels={labels} names={names} along={4} gone={1} summary={summary} onCommit={onCommit} onClose={jest.fn()}
-        onLostFocus={jest.fn()} />);
+    render(<DeleteDialog labels={labels} names={names} along={4} gone={1} away={2} summary={summary} onCommit={onCommit}
+        onClose={jest.fn()} onLostFocus={jest.fn()} />);
     return onCommit;
 };
 
 describe('the deletion of several', () => {
     it('says what goes along, how many are gone and, right over the buttons, what is lost, and acts once', () => {
         const onCommit = draw({allowed: [1, 2], descendants: 7, parentrule: true,
-            refused: [{id: 3, name: 'C', reasons: ['USED']}]});
+            refused: [{id: 3, name: 'C', reasons: ['USED IN A PLAN.', 'LINKED TO 2.']}]});
         const body = document.querySelector('.local-dimensions-hubv2-dialog-body');
-        ['4 ALONG', 'ONE GONE', 'C: USED', 'B · hubv2_bulk_outofsight']
+        ['4 ALONG', 'ONE GONE', '2 AWAY', 'C: USED IN A PLAN. LINKED TO 2.', 'B · hubv2_bulk_outofsight']
             .forEach((words) => expect(body?.textContent).toContain(words));
         const loss = body?.nextElementSibling;
         expect(loss?.textContent).toBe('2 CAN7 BELOWhubv2_delete_parentrule');

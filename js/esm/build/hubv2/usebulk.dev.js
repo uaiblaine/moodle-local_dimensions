@@ -157,10 +157,8 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
       remember(frameworkid, keptOf(at.tree(), had.ids));
       update(() => NONE);
       at.cleared(() => {
-        const before = pickedRef.current.ids.length;
         const back = prune(had, at.tree());
-        update((current) => current.ids.length === 0 ? back : addTo(current, back.ids));
-        at.changed(before, pickedRef.current.ids.length, 0, false);
+        byHand((current) => current.ids.length === 0 ? back : addTo(current, back.ids));
       });
     }, "clear"),
     takeBack,
