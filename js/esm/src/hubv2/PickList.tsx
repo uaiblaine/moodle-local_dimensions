@@ -247,8 +247,6 @@ const PickList = <Row extends PickRow>(props: PickListProps<Row>): ReactNode => 
                             type="button"
                             className="local-dimensions-hubv2-popname"
                             aria-current={row.current ? 'true' : undefined}
-                            // Its words may be cut, on two lines at most.
-                            title={row.name}
                             {...walked(index, 0)}
                             onClick={() => onChoose(row)}
                         >
@@ -256,7 +254,11 @@ const PickList = <Row extends PickRow>(props: PickListProps<Row>): ReactNode => 
                                 {row.current ? <i className="fa fa-check" /> : null}
                             </span>
                             <span className="local-dimensions-hubv2-poptext">
-                                <span className={row.hidden ? TITLE_CLASSES.hidden : TITLE_CLASSES.plain}>{row.name}</span>
+                                {/* Two lines at most, and whole in the tooltip: on the words, since the button's own would
+                                    be read after its name as a description of it. */}
+                                <span className={row.hidden ? TITLE_CLASSES.hidden : TITLE_CLASSES.plain} title={row.name}>
+                                    {row.name}
+                                </span>
                                 {row.under.length > 0 || row.hidden ? (
                                     <span className="local-dimensions-hubv2-popunder">
                                         {row.hidden ? (
@@ -281,14 +283,16 @@ const PickList = <Row extends PickRow>(props: PickListProps<Row>): ReactNode => 
                             <button
                                 type="button"
                                 className="local-dimensions-hubv2-iconbtn local-dimensions-hubv2-poptool"
-                                title={tool.label}
                                 aria-label={`${tool.label}: ${row.name}`}
                                 aria-haspopup={tool.expanded === undefined ? undefined : 'menu'}
                                 aria-expanded={tool.expanded}
                                 {...walked(index, place + 1)}
                                 onClick={(event) => onTool?.(row, tool.id, event.currentTarget)}
                             >
-                                <i className={`fa ${tool.icon}`} aria-hidden="true" />
+                                {/* As large as the button, for the pointer alone: the button's name says it already. */}
+                                <span className="local-dimensions-hubv2-popface" title={tool.label} aria-hidden="true">
+                                    <i className={`fa ${tool.icon}`} />
+                                </span>
                             </button>
                         </div>
                     ))}

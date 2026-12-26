@@ -89,6 +89,7 @@ $string['cascade_help'] = 'As configurações desta seção que oferecem "{$a->i
 
 "{$a->redirect}" só é exibido e usado quando o "{$a->displaymode}" é "{$a->tracker}". No outro modo, "{$a->lockedcard}" e "{$a->showdate}" usam o valor escolhido aqui para todas as competências.';
 $string['cascade_note'] = 'As configurações abaixo que oferecem "{$a}" seguem o site, a não ser que você escolha outra opção aqui.';
+$string['category_gone'] = 'Esta categoria não está mais aqui.';
 $string['central'] = 'Central de competências';
 $string['central_addcompetency'] = 'Adicionar competência';
 $string['central_bar_showhiddencategories'] = 'Mostrar categorias ocultas';

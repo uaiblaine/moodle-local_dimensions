@@ -11,7 +11,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * Escape closes it and gives the focus back to its button, and so does Tab past either end: what follows it on the page is not
  * what follows its button. A press outside closes it and leaves the focus where the press puts it. A press in a menu that hangs
- * from one of its rows, or in the message about the last action, is not outside.
+ * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
+ * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
  * It keeps every key it hears. React hands a portal's keys to the workspace, whose Escape would release the picks and whose
  * other keys are the tree's. A control inside that uses Escape itself stops it before it gets here.
@@ -33,6 +34,8 @@ const Popover = /* @__PURE__ */ __name((props) => {
   const footbox = useRef(null);
   const [place, setPlace] = useState(null);
   const [short, setShort] = useState(false);
+  const still = useRef(true);
+  const needed = useRef(0);
   const latest = useRef({ onClose, anchor, width, listroom, rtl });
   latest.current = { onClose, anchor, width, listroom, rtl };
   const position = useCallback(() => {
@@ -46,7 +49,11 @@ const Popover = /* @__PURE__ */ __name((props) => {
       return;
     }
     const frame = element.offsetHeight - element.clientHeight;
-    const least = frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0);
+    const least = Math.max(
+      needed.current,
+      frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0)
+    );
+    needed.current = least;
     const view = { width: window.innerWidth, height: window.innerHeight };
     const next = placePopover(from.getBoundingClientRect(), { width: wide, least }, view, backwards);
     setPlace(next);
@@ -56,11 +63,15 @@ const Popover = /* @__PURE__ */ __name((props) => {
     position();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
     [headbox.current, footbox.current].forEach((part) => part && observer?.observe(part));
-    window.addEventListener("resize", position);
+    const onResize = /* @__PURE__ */ __name(() => {
+      needed.current = 0;
+      position();
+    }, "onResize");
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", position, true);
     return () => {
       observer?.disconnect();
-      window.removeEventListener("resize", position);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", position, true);
     };
   }, [position, anchor]);
@@ -76,9 +87,28 @@ const Popover = /* @__PURE__ */ __name((props) => {
       }
       latest.current.onClose();
     }, "onPointer");
+    const onMove = /* @__PURE__ */ __name((event) => {
+      if (event.movementX || event.movementY) {
+        still.current = false;
+      }
+    }, "onMove");
     document.addEventListener("pointerdown", onPointer, true);
-    return () => document.removeEventListener("pointerdown", onPointer, true);
+    document.addEventListener("pointermove", onMove, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("pointermove", onMove, true);
+    };
   }, []);
+  const onClickCapture = /* @__PURE__ */ __name((event) => {
+    const { left, right, top, bottom } = anchor.getBoundingClientRect();
+    const over = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
+    if (still.current && over && event.nativeEvent.pointerType === "mouse") {
+      event.preventDefault();
+      event.stopPropagation();
+      anchor.focus();
+      onClose();
+    }
+  }, "onClickCapture");
   const leaves = /* @__PURE__ */ __name((backwards) => {
     const stops = [...box.current?.querySelectorAll(FOCUSABLE) ?? []].filter(stands);
     const active = document.activeElement;
@@ -93,13 +123,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
     anchor.focus();
     onClose();
   }, "onKeyDown");
-  const style = place ? {
-    left: place.left,
-    width: place.width,
-    maxHeight: place.maxheight,
-    top: place.top ?? "auto",
-    bottom: place.bottom ?? "auto"
-  } : { left: 0, top: 0, width };
+  const style = place ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxheight } : { left: 0, top: 0, width };
   return createPortal(
     /* @__PURE__ */ jsxDEV(
       "div",
@@ -113,26 +137,27 @@ const Popover = /* @__PURE__ */ __name((props) => {
         tabIndex: -1,
         style,
         onKeyDown,
+        onClickCapture,
         children: [
           /* @__PURE__ */ jsxDEV("div", { ref: headbox, className: "local-dimensions-hubv2-popover-head", children: head }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 198,
+            lineNumber: 247,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-body", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 200,
+              lineNumber: 249,
               columnNumber: 17
             }),
             foot ? /* @__PURE__ */ jsxDEV("div", { ref: footbox, className: "local-dimensions-hubv2-popover-foot", children: foot }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 201,
+              lineNumber: 250,
               columnNumber: 25
             }) : null
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 199,
+            lineNumber: 248,
             columnNumber: 13
           })
         ]
@@ -141,7 +166,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 186,
+        lineNumber: 234,
         columnNumber: 9
       }
     ),

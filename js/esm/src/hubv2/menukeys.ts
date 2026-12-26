@@ -193,22 +193,17 @@ export const placeMenu = (
     return {left, top: Math.max(margin, Math.min(top, view.height - margin - size.height)), above: roomBelow < roomAbove};
 };
 
-/** Where a popover is drawn, in viewport pixels, and how tall it may be. */
-export type PopoverPlace = {
-    left: number,
-    width: number,
-    maxheight: number,
-    // Its top, or how far its bottom is from the window's: it grows away from what it hangs from.
-    top: number | null,
-    bottom: number | null,
-};
+/** Where a popover is drawn, in viewport pixels, and how tall it may be. It is held by its top: its head has the search. */
+export type PopoverPlace = {left: number, top: number, width: number, maxheight: number};
 
 /**
  * Where a popover goes: its start edge on its anchor's, under it where the least of it fits, else over it, and where neither
- * side has that much room, on the window's foot, over the anchor itself. A window that is shorter still is all of it taken.
+ * side has that much room it rises from the window's foot by what is missing, over the anchor itself. A window that is shorter
+ * still is all of it taken.
  *
  * The place is decided by the least the popover needs and not by what it holds: a list that comes later, or that a search
- * shortens, moves nothing under the pointer.
+ * shortens, moves nothing under the pointer. And it covers no more of its anchor than it must: a second press there, to close
+ * it, would land on a row.
  *
  * @param {object} anchor The anchor's box.
  * @param {object} size The width asked for, and the least height it is of use at.
@@ -231,10 +226,11 @@ export const placePopover = (
     const below = view.height - margin - (anchor.bottom + gap);
     const above = anchor.top - gap - margin;
     if (below >= size.least) {
-        return {left, width, maxheight: below, top: anchor.bottom + gap, bottom: null};
+        return {left, top: anchor.bottom + gap, width, maxheight: below};
     }
     if (above >= size.least) {
-        return {left, width, maxheight: above, top: null, bottom: view.height - anchor.top + gap};
+        return {left, top: anchor.top - gap - size.least, width, maxheight: size.least};
     }
-    return {left, width, maxheight: view.height - 2 * margin, top: null, bottom: margin};
+    const top = Math.max(margin, view.height - margin - size.least);
+    return {left, top, width, maxheight: view.height - margin - top};
 };

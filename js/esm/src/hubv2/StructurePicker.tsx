@@ -118,8 +118,8 @@ type RowMenu = {row: string, item: StructureItem, anchor: HTMLElement, at?: {x: 
 
 /** What stands at the list's foot. */
 type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'classic' | 'onNew' | 'onImport' | 'onMode'> & {
-    // How many hidden ones the person manages here, whether they are listed, and what changes it.
-    hidden: number,
+    // How many hidden ones the person manages here, null until it is known; whether they are listed, and what changes it.
+    hidden: number | null,
     withhidden: boolean,
     onHidden: (on: boolean) => void,
 };
@@ -132,7 +132,9 @@ type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'classic' 
  */
 const Foot = ({labels, structures, classic, hidden, withhidden, onHidden, onNew, onImport, onMode}: FootProps): ReactNode => (
     <>
-        {hidden > 0 ? (
+        {/* Its room is kept until the answer says whether there are any, or the list would rise with it in a short window. */}
+        {hidden === null && structures.cancreate ? <div className="local-dimensions-hubv2-poproom" /> : null}
+        {hidden !== null && hidden > 0 ? (
             <label className="local-dimensions-hubv2-popitem">
                 <input type="checkbox" className="local-dimensions-hubv2-popbox" checked={withhidden}
                     onChange={(event) => onHidden(event.target.checked)} />
@@ -235,6 +237,11 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
     }));
     const remaining = found ? left(found) : 0;
     const unlisted = found && answered ? unlistedMatches(found) : 0;
+    // What is said of a search: the rows there are, which a structure hidden here is still one of, and the hidden ones that match.
+    const said = found && answered && query !== '' ? [
+        fillCount(labels, 'hubv2_fw_count', rowCount(found)),
+        ...(unlisted > 0 ? [fillCount(labels, 'hubv2_fw_hiddenmatch', unlisted)] : []),
+    ].join('. ') : '';
     const heldfocus = useHeldFocus(() => field.current);
 
     /**
@@ -464,12 +471,10 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
     return (
         <Popover label={labels.central_frameworks_tab} region="structure-picker" id={id} anchor={anchor} width={LIST_WIDTH}
             listroom={LIST_ROOM} initialFocus={field} rtl={rtl} head={head} onClose={onClose}
-            foot={<Foot labels={labels} structures={structures} classic={classic} hidden={found?.hidden ?? 0}
+            foot={<Foot labels={labels} structures={structures} classic={classic} hidden={found?.hidden ?? null}
                 withhidden={withhidden === true} onHidden={read.showHidden} onNew={onNew} onImport={onImport} onMode={onMode} />}>
             <div {...heldfocus} style={{[COVERED_PROPERTY]: `${covered}px`} as CSSProperties}>
-                <div className="visually-hidden" aria-live="polite">
-                    {found && answered && query !== '' ? fillCount(labels, 'hubv2_fw_count', found.total) : ''}
-                </div>
+                <div className="visually-hidden" aria-live="polite">{said}</div>
                 {rows.length > 0 ? (
                     <PickList labels={labels} label={labels.central_frameworks_tab} rows={rows} busy={reading} rtl={rtl}
                         listRef={list} onChoose={choose} onLeave={() => field.current?.focus()} toolsOf={toolsOf} onTool={onTool}

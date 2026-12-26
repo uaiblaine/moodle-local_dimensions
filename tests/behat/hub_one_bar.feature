@@ -124,14 +124,14 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I visit "/local/dimensions/central.php"
     And I click on "Structure: Behat framework" "button"
     And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
-    And I should not see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//button[@title='Other framework']]" "xpath_element"
+    And I should not see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//*[@title='Other framework']]" "xpath_element"
     # A row's buttons are drawn for the pointer that is on it.
     When I hover over the "Other framework" "button" in the "[data-region='structure-picker']" "css_element"
     And I click on "Hide structure: Other framework" "button" in the "[data-region='structure-picker']" "css_element"
-    Then I should see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//button[@title='Other framework']]" "xpath_element"
+    Then I should see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//*[@title='Other framework']]" "xpath_element"
     And I should see "“Other framework” is hidden" in the "[data-region='move-toast']" "css_element"
     When I click on "Undo" "button" in the "[data-region='move-toast']" "css_element"
-    Then I should not see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//button[@title='Other framework']]" "xpath_element"
+    Then I should not see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//*[@title='Other framework']]" "xpath_element"
     And I should see "“Other framework” is visible" in the "[data-region='move-toast']" "css_element"
     And the focused element is "Hide structure: Other framework" "button"
 
@@ -144,7 +144,7 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     Then I should see "No structure matches in System." in the "[data-region='structure-picker']" "css_element"
     And I should see "1 hidden structure matches." in the "[data-region='structure-picker']" "css_element"
     And I click on "Show hidden structures" "button" in the "[data-region='structure-picker']" "css_element"
-    And I should see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//button[@title='Old framework']]" "xpath_element"
+    And I should see "Hidden" in the "//*[@data-region='structure-picker']//*[@role='row'][.//*[@title='Old framework']]" "xpath_element"
     And the focused element is "Search structures" "field"
     And I press the escape key
     And I reload the page

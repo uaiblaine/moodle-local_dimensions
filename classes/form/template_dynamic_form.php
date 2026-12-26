@@ -70,6 +70,7 @@ class template_dynamic_form extends \core_form\dynamic_form {
      * Submission context: the template's own context when editing, else the requested context.
      *
      * @return \context
+     * @throws \moodle_exception category_gone when the category asked for was deleted.
      */
     #[\Override]
     protected function get_context_for_dynamic_submission(): \context {
@@ -77,15 +78,7 @@ class template_dynamic_form extends \core_form\dynamic_form {
         if ($id > 0 && ($template = template::get_record(['id' => $id]))) {
             return $template->get_context();
         }
-        $contextid = $this->get_contextid();
-        if ($contextid > 0) {
-            try {
-                return \context::instance_by_id($contextid);
-            } catch (\moodle_exception $e) {
-                return \context_system::instance();
-            }
-        }
-        return \context_system::instance();
+        return helper::require_form_context($this->get_contextid());
     }
 
     /**

@@ -107,6 +107,85 @@ describe('the popover', () => {
     });
 });
 
+describe('its place in a short window', () => {
+    const top = (): string => screen.getByRole('dialog', {name: 'Places'}).style.top;
+    /**
+     * Give the popover's head or its foot a height, which jsdom does not work out.
+     *
+     * @param {string} part Which.
+     * @param {number} height The height.
+     * @returns {void}
+     */
+    const tall = (part: 'head' | 'foot', height: number): void => {
+        Object.defineProperty(document.querySelector(`.local-dimensions-hubv2-popover-${part}`), 'offsetHeight',
+            {value: height, configurable: true});
+        fireEvent.scroll(window);
+    };
+    beforeEach(() => {
+        jest.spyOn(document.getElementById('anchor') as HTMLElement, 'getBoundingClientRect')
+            .mockReturnValue({left: 10, right: 90, top: 300, bottom: 340} as DOMRect);
+        window.innerHeight = 500;
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+        window.innerHeight = 768;
+    });
+
+    it('does not come down when an answer takes a line from its foot, and rises when one adds a line', () => {
+        tall('head', 100);
+        tall('foot', 100);
+        expect(top()).toBe('192px');
+        tall('foot', 90);
+        expect(top()).toBe('192px');
+        tall('foot', 130);
+        expect(top()).toBe('162px');
+        // A window of another size is another matter.
+        tall('foot', 100);
+        expect(top()).toBe('162px');
+        fireEvent(window, new Event('resize'));
+        expect(top()).toBe('192px');
+    });
+});
+
+describe('a press where its own button is, under it', () => {
+    /**
+     * Press the first row there.
+     *
+     * @param {string} pointerType What with.
+     * @param {number} clientY How far down.
+     * @returns {boolean} Whether the row heard it.
+     */
+    const press = (pointerType: string, clientY: number): boolean => {
+        const row = screen.getByText('one');
+        const chosen = jest.fn();
+        row.addEventListener('click', chosen);
+        const click = new MouseEvent('click', {bubbles: true, cancelable: true, clientX: 50, clientY});
+        fireEvent(row, Object.assign(click, {pointerType}));
+        return chosen.mock.calls.length > 0;
+    };
+    const move = (movementX: number): boolean =>
+        fireEvent(document.body, Object.assign(new Event('pointermove', {bubbles: true}), {movementX, movementY: 0}));
+    beforeEach(() => {
+        jest.spyOn(document.getElementById('anchor') as HTMLElement, 'getBoundingClientRect')
+            .mockReturnValue({left: 10, right: 90, top: 300, bottom: 340} as DOMRect);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('is the button\'s while the mouse has not moved, and closes it', () => {
+        // What moved under a pointer that did not.
+        move(0);
+        expect([press('mouse', 320), onClose.mock.calls.length]).toEqual([false, 1]);
+        expect(document.getElementById('anchor')).toHaveFocus();
+    });
+
+    it('is the row\'s for a finger, beside the button, and once the mouse has moved', () => {
+        expect([press('touch', 320), press('mouse', 350)]).toEqual([true, true]);
+        move(3);
+        expect(press('mouse', 320)).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+});
+
 describe('on a touch screen', () => {
     it('it takes the focus itself, which opens no keyboard over the list', () => {
         window.matchMedia = jest.fn().mockReturnValue({matches: true});

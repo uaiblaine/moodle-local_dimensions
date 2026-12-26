@@ -1045,13 +1045,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $structure
         );
         $this->assertMatchesRegularExpression(
-            '/if \(!inworkspace\) \{\s*whenNothingIsOpen\(\(\) => showOtherView\(next\)\);\s*return;/',
+            '/if \(!inworkspace\) \{\s*return new Promise\(\(resolve, reject\) => \{\s*'
+                . 'whenNothingIsOpen\(\(\) => showOtherView\(next\)/',
             $structure
         );
         $this->assertSame(1, substr_count($structure, 'showOtherView(next)'));
         // One way to switch, whichever switch was pressed: the one over the classic list, or the bar's.
-        $this->assertStringContainsString("button.addEventListener('click', () => showView(button.dataset.view));", $structure);
-        $this->assertStringContainsString('then((tab) => tab.showView(next))', $hub);
+        $this->assertStringContainsString("button.addEventListener('click', () => showView(button.dataset.view)", $structure);
+        // Leaving for the list is told to usePlaces(), as every other way out of the structure is.
+        $this->assertMatchesRegularExpression(
+            '/isLayout\(next\) \? tab\.showView\(next\)\s*: places\.toList\(\(\) => tab\.showView\(next\)\)/',
+            $this->between($hub, 'const switchView = (', "\n    };")
+        );
     }
 
     /**
@@ -1412,8 +1417,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $hub
         );
         $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
-        $this->assertStringContainsString('busy: () => formRef.current !== null || layersRef.current || busy(),', $listens);
-        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working]', $listens);
+        $this->assertStringContainsString(
+            'busy: () => formRef.current !== null || layersRef.current || busy() || writes.busy(),',
+            $listens
+        );
+        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, writes.working]', $listens);
         // What went wrong with a move outlives the workspace it was told in.
         $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
 
@@ -1427,7 +1435,16 @@ final class hub_javascript_guards_test extends \basic_testcase {
             }
             $this->assertSame(['useplace.ts'], $callers, $door);
         }
-        $this->assertStringContainsString('again: showAgain,', $this->between($hub, 'useStructures({', "\n    });"));
+        $this->assertStringContainsString(
+            'again: (from) => showAgain(from, true),',
+            $this->between($hub, 'useStructures({', "\n    });")
+        );
+        // Where an answer leads takes nobody out of the place they have asked for since.
+        $this->assert_in_order($this->between($hub, 'const leaveGone = (', "\n    };"), [
+            'if (places.leaving()) {',
+            'return;',
+            "places.show(0, {from: 'structure', led: true});",
+        ]);
 
         // The tab's side: what nobody takes runs at once.
         $structure = $this->source('structure');
@@ -1442,6 +1459,45 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertSame(1, preg_match($name, $structure, $sent));
         $this->assertSame(1, preg_match($name, $selection, $heard));
         $this->assertSame($sent[1], $heard[1]);
+    }
+
+    /**
+     * The commands open over no menu of the bar: it would hold back the drawing of the tab that a command asks for, and stand
+     * there again once they close. Its button has the focus first, which is where they give it back. The keys that go from one
+     * finding to the next leave an open menu alone.
+     *
+     * Changes that must make it fail: open the commands without closing the structure's menu, or the lens's; let F8 through.
+     *
+     * @return void
+     */
+    public function test_the_commands_close_a_menu_of_the_bar(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertStringContainsString(
+            '[menubutton.current, lensButton.current]',
+            $this->between($hub, 'const barMenuButton = (', ';')
+        );
+        $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
+            'const barmenu = barMenuButton();',
+            'if (menu === null && barmenu === null) {',
+            'stepToFinding(',
+            'setBarlayer(null);',
+            'barmenu?.focus();',
+            'setPalette(true);',
+        ]);
+        // The lens's menu is its button's own, which is told.
+        $this->assertStringContainsString('asked={question !== null || palette}', $hub);
+    }
+
+    /**
+     * The workspace and the hub with no structure both say, as they go, whether the page may be covered again.
+     *
+     * Change that must make it fail: leave either out, and the next workspace of the visit covers the page unasked.
+     *
+     * @return void
+     */
+    public function test_whatever_the_hub_draws_ends_the_visit_of_an_expanded_workspace(): void {
+        $this->assertStringContainsString('useExpandedVisit(rootRef);', $this->workspace_source('Hub.tsx'));
+        $this->assertStringContainsString('useExpandedVisit(root);', $this->workspace_source('EmptyHub.tsx'));
     }
 
     /**

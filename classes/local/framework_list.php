@@ -62,6 +62,37 @@ final class framework_list {
     }
 
     /**
+     * The context and, when they are listed too, the categories below it, whoever may read there.
+     *
+     * api::get_related_contexts() answers the same, but reads each category's context again with a statement of its own: it
+     * hands context_helper rows without the columns that one takes a context from.
+     *
+     * @return \context[]
+     */
+    private function scope(): array {
+        global $DB;
+
+        $contexts = [$this->context];
+        if (!$this->children) {
+            return $contexts;
+        }
+        $columns = \context_helper::get_preload_record_columns_sql('ctx');
+        $below = $DB->sql_like('ctx.path', ':below');
+        $rows = $DB->get_recordset_sql(
+            "SELECT {$columns} FROM {context} ctx WHERE ctx.contextlevel = :level AND {$below}",
+            ['level' => CONTEXT_COURSECAT, 'below' => $this->context->path . '/%']
+        );
+        foreach ($rows as $row) {
+            $id = (int) $row->ctxid;
+            \context_helper::preload_from_record($row);
+            // Taken at once: core keeps a limited number of them.
+            $contexts[] = \context::instance_by_id($id);
+        }
+        $rows->close();
+        return $contexts;
+    }
+
+    /**
      * The contexts listed: those the viewer reads competencies in and may know of.
      *
      * One question to local_unlistedcourses for the whole list, and no statement for a single context.
@@ -72,10 +103,11 @@ final class framework_list {
         if ($this->contexts !== null) {
             return $this->contexts;
         }
-        $related = api::get_related_contexts($this->context, $this->children ? 'children' : 'self', [
-            'moodle/competency:competencyview',
-            'moodle/competency:competencymanage',
-        ]);
+        api::require_enabled();
+        $related = array_filter(
+            $this->scope(),
+            static fn(\context $context): bool => competency_framework::can_read_context($context)
+        );
         $categoryids = [];
         foreach ($related as $context) {
             if ((int) $context->contextlevel === CONTEXT_COURSECAT) {
@@ -130,10 +162,13 @@ final class framework_list {
      *
      * @param int $wanted The structure asked for, 0 for none.
      * @return competency_framework|null Null when there is none to show.
+     * @throws \moodle_exception competenciesarenotenabled when competencies are off.
      */
     public function resolve(int $wanted): ?competency_framework {
         global $DB;
 
+        // Before the one asked for is looked at: nothing else on its way asks.
+        api::require_enabled();
         $framework = $wanted > 0 ? competency_framework::get_record(['id' => $wanted]) : false;
         if ($framework && $this->holds($framework)) {
             return $framework;

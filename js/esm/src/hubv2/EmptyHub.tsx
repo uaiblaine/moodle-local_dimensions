@@ -38,6 +38,7 @@ import {followModeLink} from './modelink';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
 import {usePlaces} from './useplace';
+import {useExpandedVisit} from './useexpanded';
 import {useRedraw} from './useredraw';
 import {useStructures} from './usestructures';
 import type {StructureForm} from './usestructures';
@@ -70,6 +71,7 @@ const EmptyHub = ({labels, context, classic, structures, rtl}: EmptyProps & {lab
     }, [layer, form]);
     // Whichever button asked, this is what there is of the bar now; where the category is fixed, not even that.
     useBarFocus(root, () => contextbutton.current ?? title.current);
+    useExpandedVisit(root);
 
     /**
      * Open the form's window, or close it with null.
@@ -82,7 +84,7 @@ const EmptyHub = ({labels, context, classic, structures, rtl}: EmptyProps & {lab
         setForm(next);
     };
     const run = useStructures({
-        labels, structures, root, places, openForm: showForm,
+        labels, structures, places, openForm: showForm,
         /**
          * Whether the form is open as of this moment.
          *

@@ -829,4 +829,33 @@ final class structure_view_test extends advanced_testcase {
             restore_error_handler();
         }
     }
+
+    /**
+     * With competencies switched off the workspace is refused, a structure asked for by its number included.
+     *
+     * The page of a hub left open goes on asking for the one it shows.
+     *
+     * @return void
+     */
+    public function test_nothing_is_shown_with_competencies_off(): void {
+        $this->resetAfterTest();
+        $id = (int) $this->one_framework()->get('id');
+        $this->setUser($this->getDataGenerator()->create_user());
+        $asked = [['view' => 'map', 'frameworkid' => $id], ['view' => 'both', 'frameworkid' => $id], ['view' => 'map'],
+            ['view' => 'list', 'classic' => 1, 'frameworkid' => $id]];
+        foreach ($asked as $data) {
+            $this->assertSame($id, (int) $this->export($data)['selectedframeworkid'], 'Control: while they are on');
+        }
+
+        set_config('enabled', 0, 'core_competency');
+        foreach ($asked as $data) {
+            $ending = 'answered';
+            try {
+                $this->export($data);
+            } catch (\moodle_exception $e) {
+                $ending = $e->errorcode;
+            }
+            $this->assertSame('competenciesarenotenabled', $ending, json_encode($data));
+        }
+    }
 }

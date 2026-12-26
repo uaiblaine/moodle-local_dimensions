@@ -2586,6 +2586,24 @@ class helper {
     }
 
     /**
+     * The context a form of the hub makes something in.
+     *
+     * A category that is not there is never answered with the site: whoever manages both would make there what they meant for
+     * the category, and an import would write over what the site has.
+     *
+     * @param int $contextid The context asked for; 0 or less asks for the site.
+     * @return \context
+     * @throws \moodle_exception category_gone when there is none.
+     */
+    public static function require_form_context(int $contextid): \context {
+        if ($contextid <= 0) {
+            return \context_system::instance();
+        }
+        return \context::instance_by_id($contextid, IGNORE_MISSING)
+            ?: throw new \moodle_exception('category_gone', 'local_dimensions');
+    }
+
+    /**
      * Count the competencies of each framework, in one batch.
      *
      * @param int[] $frameworkids Framework IDs, of frameworks the caller has already found readable.

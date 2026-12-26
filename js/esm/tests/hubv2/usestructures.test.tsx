@@ -27,8 +27,8 @@ import {notifyError} from '../../src/hubv2/amd';
 import {track} from '../../src/hubv2/pending';
 import {setFrameworkVisibility} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
-import {FRAMEWORK_FORM_CLASS, useStructures} from '../../src/hubv2/usestructures';
-import type {RunStructure, StructureForm, StructuresOver} from '../../src/hubv2/usestructures';
+import {FRAMEWORK_FORM_CLASS, useStructures, useWrites} from '../../src/hubv2/usestructures';
+import type {RunStructure, StructureForm, Writes} from '../../src/hubv2/usestructures';
 
 const frameworks = {
     listenForScale: jest.fn(), importFramework: jest.fn(), duplicate: jest.fn(), exportFramework: jest.fn(),
@@ -56,8 +56,11 @@ const over = {
 };
 const show = jest.fn();
 let form: StructureForm | null = null;
-// The workspace, as long as it is on the page.
-const root: {current: HTMLElement | null} = {current: null};
+// Whether the person is on the way to another place (useplace.ts).
+let leaving = false;
+const places = {show, goTo: jest.fn(), toList: jest.fn(), leaving: () => leaving};
+// The writes of the workspace drawn last.
+let writes: Writes | null = null;
 
 /**
  * Draw the hook where a structure is shown, or in the hub that has none.
@@ -66,15 +69,18 @@ const root: {current: HTMLElement | null} = {current: null};
  * @returns {Function} Runs an action, and waits for what follows.
  */
 const draw = (empty: boolean = false) => {
-    const {result} = renderHook(() => useStructures({
-        labels, root, places: {show, goTo: jest.fn()},
-        structures: {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'},
-        openForm: (next) => {
-            form = next;
-        },
-        formOpen: () => form !== null,
-        over: empty ? undefined : over as StructuresOver,
-    }));
+    const {result} = renderHook(() => {
+        writes = useWrites();
+        return useStructures({
+            labels, places,
+            structures: {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'},
+            openForm: (next) => {
+                form = next;
+            },
+            formOpen: () => form !== null,
+            over: empty ? undefined : {...over, writes},
+        });
+    });
     return (...asked: Parameters<RunStructure>): Promise<void> => act(async() => {
         result.current(...asked);
         await settle();
@@ -101,7 +107,7 @@ const told = (): unknown[] => over.notify.mock.calls.map(([id, words, undo]) => 
 
 beforeEach(() => {
     form = null;
-    root.current = document.body;
+    leaving = false;
     [...Object.values(frameworks), ...Object.values(over), add, show, write, notifyError as jest.Mock]
         .forEach((mock) => typeof mock === 'function' && mock.mockReset());
     [add, write, over.reread, notifyError as jest.Mock].forEach((mock) => mock.mockResolvedValue(undefined));
@@ -169,6 +175,74 @@ describe('hiding a structure', () => {
     });
 });
 
+describe('an answer that comes when the person is on the way to another structure', () => {
+    it.each<[string, unknown, unknown[]]>([
+        ['a hide', null, ['R&amp;D HIDDEN', {type: 'success'}]],
+        ['one that was lost', new Error('HTTP 504: Gateway Timeout'), ['R&amp;D UNKNOWN', {type: 'danger', autohide: false}]],
+        // It is named: the words would be read of the structure on the page by then.
+        ['one of a structure gone', GONE, ['R&amp;D: framework_gone', {type: 'warning'}]],
+    ])('is told in the page, where it outlives the workspace: %s', async(name, error, words) => {
+        let answer: () => void = () => undefined;
+        write.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
+            answer = () => (error ? reject(error) : resolve());
+        }));
+        await draw()('fwhide', {id: OPEN.id, shortname: 'R&D'}, null);
+        expect(add).not.toHaveBeenCalled();
+        leaving = true;
+        await act(async() => {
+            answer();
+            await settle();
+        });
+        // Core draws it as markup.
+        expect(add.mock.calls).toEqual([words]);
+        expect([told(), over.reread.mock.calls, over.gone.mock.calls, show.mock.calls]).toEqual([[], [], [], []]);
+    });
+
+    it.each([false, true])('leads nowhere: a deletion, an import, a new structure (on the way: %s)', async(going) => {
+        const run = draw();
+        frameworks.confirmDelete.mockImplementationOnce(async() => {
+            leaving = going;
+            return true;
+        });
+        await run('fwdelete', OPEN, null);
+        leaving = false;
+        await run('fwimport', null, null);
+        leaving = going;
+        frameworks.importFramework.mock.lastCall[1](31);
+        leaving = false;
+        await run('fwnew', null, null);
+        leaving = going;
+        form?.saved({frameworkid: 32});
+        expect(show.mock.calls.map(([id]) => id)).toEqual(going ? [] : [0, 31, 32]);
+    });
+});
+
+describe('a write', () => {
+    it('is out until it is told, and so are those behind it', async() => {
+        const answers: (() => void)[] = [];
+        write.mockImplementation(() => new Promise<void>((resolve) => answers.push(resolve)));
+        const next = (): Promise<void> => act(async() => {
+            answers.shift()?.();
+            await settle();
+        });
+        const run = draw();
+        expect([writes?.busy(), writes?.working]).toEqual([false, false]);
+        await run('fwhide', OTHER, null);
+        await run('fwshow', OTHER, null);
+        expect([writes?.busy(), writes?.working]).toEqual([true, true]);
+        over.notify.mockImplementation(() => expect(writes?.busy()).toBe(true));
+        await next();
+        expect([writes?.busy(), writes?.working]).toEqual([true, true]);
+        await next();
+        expect([writes?.busy(), writes?.working]).toEqual([false, false]);
+        expect(over.notify).toHaveBeenCalledTimes(2);
+        // One that failed lets go too.
+        write.mockRejectedValue(new Error('Failed to fetch'));
+        await run('fwhide', OTHER, null);
+        expect([writes?.busy(), writes?.working]).toEqual([false, false]);
+    });
+});
+
 describe('a structure that somebody else deleted', () => {
     it('is said to be gone by every action, and the list is read again', async() => {
         const run = draw();
@@ -225,7 +299,7 @@ describe('the form', () => {
 
     it('opens once for two presses, of which the second came while the modules were on their way', async() => {
         const {result} = renderHook(() => useStructures({
-            labels, root, places: {show, goTo: jest.fn()},
+            labels, places,
             structures: {contextid: 12, children: false, cancreate: true, canscalespage: false, scalesurl: ''},
             openForm: (next) => {
                 opened.push(next.args);
@@ -250,8 +324,8 @@ describe('the form', () => {
         await run('fwedit', OPEN, 'menu');
         form?.saved({frameworkid: 5});
         expect(over.again.mock.calls).toEqual([['menu']]);
-        // The tab has gone on to another meanwhile: it is said, and nothing is drawn.
-        root.current = null;
+        // The person has gone on to another meanwhile: it is said, and nothing is drawn.
+        leaving = true;
         form?.saved({frameworkid: 5});
         expect([over.again.mock.calls.length, add.mock.calls.length]).toEqual([1, 3]);
     });
@@ -263,7 +337,7 @@ describe('the form', () => {
             await draw(empty)('fwnew', null, null);
             expect([form?.args, form?.title]).toEqual([{id: 0, contextid: 12}, 'central_frameworks_new']);
             form?.saved({frameworkid: 31});
-            expect(show.mock.calls).toEqual([[31, {from: 'structure'}]]);
+            expect(show.mock.calls).toEqual([[31, {from: 'structure', led: true}]]);
         }
     });
 });
@@ -276,7 +350,7 @@ describe('a deletion and a copy', () => {
         expect([show.mock.calls, add.mock.calls]).toEqual([[], []]);
         frameworks.confirmDelete.mockResolvedValue(true);
         await run('fwdelete', OPEN, null);
-        expect([show.mock.calls, over.relist.mock.calls]).toEqual([[[0, {from: 'structure'}]], []]);
+        expect([show.mock.calls, over.relist.mock.calls]).toEqual([[[0, {from: 'structure', led: true}]], []]);
         await run('fwdelete', OTHER, null);
         expect([show.mock.calls.length, over.relist.mock.calls.length]).toEqual([1, 1]);
         expect(add).toHaveBeenLastCalledWith('hubv2_fw_deleted', {type: 'success'});

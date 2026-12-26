@@ -95,6 +95,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
      * Core asks for it first, to draw the form and to save it.
      *
      * @return \context
+     * @throws \moodle_exception category_gone when the category asked for was deleted.
      */
     #[\Override]
     protected function get_context_for_dynamic_submission(): \context {
@@ -102,15 +103,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
         if ($framework) {
             return $framework->get_context();
         }
-        $contextid = $this->optional_param('contextid', 0, PARAM_INT);
-        if ($contextid > 0) {
-            try {
-                return \context::instance_by_id($contextid);
-            } catch (\moodle_exception $e) {
-                return \context_system::instance();
-            }
-        }
-        return \context_system::instance();
+        return helper::require_form_context($this->optional_param('contextid', 0, PARAM_INT));
     }
 
     /**

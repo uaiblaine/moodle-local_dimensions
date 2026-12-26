@@ -91,12 +91,13 @@ const placePopover = /* @__PURE__ */ __name((anchor, size, view, rtl, gap = 6, m
   const below = view.height - margin - (anchor.bottom + gap);
   const above = anchor.top - gap - margin;
   if (below >= size.least) {
-    return { left, width, maxheight: below, top: anchor.bottom + gap, bottom: null };
+    return { left, top: anchor.bottom + gap, width, maxheight: below };
   }
   if (above >= size.least) {
-    return { left, width, maxheight: above, top: null, bottom: view.height - anchor.top + gap };
+    return { left, top: anchor.top - gap - size.least, width, maxheight: size.least };
   }
-  return { left, width, maxheight: view.height - 2 * margin, top: null, bottom: margin };
+  const top = Math.max(margin, view.height - margin - size.least);
+  return { left, top, width, maxheight: view.height - margin - top };
 }, "placePopover");
 export {
   firstActive,

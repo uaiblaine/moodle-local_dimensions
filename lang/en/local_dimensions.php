@@ -89,6 +89,7 @@ $string['cascade_help'] = 'The settings of this section that offer "{$a->inherit
 
 "{$a->redirect}" is shown and used only while "{$a->displaymode}" is "{$a->tracker}". In the other mode, "{$a->lockedcard}" and "{$a->showdate}" take the value chosen here for every competency.';
 $string['cascade_note'] = 'The settings below that offer "{$a}" follow the site unless you choose otherwise here.';
+$string['category_gone'] = 'This category is no longer here.';
 $string['central'] = 'Competency hub';
 $string['central_addcompetency'] = 'Add competency';
 $string['central_bar_showhiddencategories'] = 'Show hidden categories';

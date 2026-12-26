@@ -22,8 +22,8 @@ Version `2026100570`.
 - **The address names the structure with its context**, after every change. A copied link opens the same structure for somebody whose
   own saved context is another, and F5 opens the one on the page.
 - **Expand the workspace**, at the bar's end and in the commands, lays the workspace over the whole page for the visit, from one
-  structure to the next. What is under it is out of reach of the pointer and the keys; menus, windows and Moodle's own dialogues
-  open over it. Escape gives the page back once nothing else has a use for the key.
+  structure to the next, and until the classic list or another tab is opened. What is under it is out of reach of the pointer and the
+  keys; menus, windows and Moodle's own dialogues open over it. Escape gives the page back once nothing else has a use for the key.
 - A context with no structure has its first one made or imported there, with *Refresh* and *Classic view* beside. *Refresh* is in the
   commands too, and keeps the branches that are open.
 - A card and a row say how many children they have from the first drawing. A result of the search says the ID number too.
@@ -33,7 +33,9 @@ Version `2026100570`.
   edits it, hides or shows it and opens its menu on its own row, with the mouse, with the keys (*Alt+Enter*, *Shift+F10*) or with a
   right click, without leaving the one on the page. The list opens again with the text typed and at the row visited last.
 - **A structure is hidden and shown where it stands**, with no reload. The message says what hiding does, that its competencies cannot
-  be linked to courses, learning plans or learning plan templates, and has *Undo*.
+  be linked to courses, learning plans or learning plan templates, and has *Undo*. Another structure chosen before the server answers
+  is opened once it has, and what became of the first is told in the page. No late answer takes somebody out of the structure they
+  have gone to.
 - *Level names* is an item of a structure's menu, and opens the form at them. *Add competency* comes after what the form holds.
 - *New structure* opens in the workspace's own window, as an edit does. A duplicate no longer draws the tab again, and a deletion shows
   the first structure of the context.
@@ -51,17 +53,21 @@ Version `2026100570`.
   structure is hidden, a reader is told that there is none. The classic list is as it was.
 - The new read-only `local_dimensions_list_frameworks` service lists or searches the structures of the site or of a course category,
   50 at a time, by name or ID number, with how many competencies each holds. It tells whoever manages them how many are hidden, and
-  how many of those match a search. What *local_unlistedcourses* withholds from somebody is told neither by name nor by number.
+  how many of those match a search. What *local_unlistedcourses* withholds from somebody is told neither by name nor by number. For a
+  category entered from its own menu it reads the subcategories at once, however many there are.
 - Opening the workspace no longer counts the competencies of every structure one by one, nor does the classic list, and reading a
   branch no longer looks through the competencies of the whole site.
 - Each competency says how many children it has before its branch is read (`childcount`, in `local_dimensions_browse_structure` and
   `local_dimensions_get_structure_node`).
 
-### Fixed: the edit of a structure that somebody else had deleted
+### Fixed: the edit of a structure, or the use of a category, that somebody else had deleted
 
 - **"Edit structure" on a page left open opened an empty form, and saving it made a new structure at the site**, for whoever manages
   competencies there. The form now says that the structure is no longer here, drawn or sent, and so do the form of a new competency in
   such a structure and the actions that hide, export or delete it.
+- **What was being made for a course category deleted meanwhile was made at the site**, for whoever manages there: a new structure, a new
+  learning plan template, and the import of either. An import that updates what is there wrote over the site's own structure of the same
+  ID number. The forms now say that the category is no longer here, drawn or sent.
 - The page says that it is busy from a choice made in the workspace to its writing down, the wait for the script that writes it
   included, where an automated test could read the page again in between and lose the choice.
 
