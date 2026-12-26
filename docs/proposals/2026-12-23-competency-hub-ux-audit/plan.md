@@ -132,6 +132,8 @@ boards do not show, and what is still open:
   `shots.json` and not taken yet.
 - The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, `node-card.md`, `canvas-toolbar.md`, `contrast-panel.md`,
   `docked-panel.md` and in the dock's own file, whose narrow step has one row.
+- For S7, seen on a site at 1366 by 768: when the check, or a press on the panel's button, opens the panel, the map gets narrower and
+  the chosen card can end under the legend or past the map's edge. It is brought into sight when it is chosen, not when the map changes.
 
 **What S6's part B left.** The classic view is gone: the Structures tab, the classic list, the mode and its preference. Where each of its
 things is now is in the changelog.
