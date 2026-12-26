@@ -188,4 +188,34 @@ final class competency_module_links_test extends \advanced_testcase {
         $count = $DB->count_records('competency_modulecomp', ['competencyid' => $competencyid, 'cmid' => $cmid1]);
         $this->assertSame(0, $count);
     }
+
+    /**
+     * "Override existing grade" is ticked in the activity's own settings, and a new outcome leaves it as it was.
+     *
+     * @return void
+     */
+    public function test_a_new_outcome_keeps_the_grade_override(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$competencyid, , $cmid1] = $this->fixture();
+        link_competency_module::execute($competencyid, $cmid1);
+        $link = \core_competency\course_module_competency::get_record(['competencyid' => $competencyid, 'cmid' => $cmid1]);
+
+        foreach ([true, false] as $override) {
+            \core_competency\api::set_course_module_competency_ruleoutcome(
+                (int) $link->get('id'),
+                \core_competency\course_module_competency::OUTCOME_EVIDENCE,
+                $override
+            );
+            $answer = set_module_link_outcome::execute(
+                $competencyid,
+                $cmid1,
+                \core_competency\course_module_competency::OUTCOME_COMPLETE
+            );
+            $this->assertTrue($answer['success']);
+            $link->read();
+            $this->assertSame(\core_competency\course_module_competency::OUTCOME_COMPLETE, (int) $link->get('ruleoutcome'));
+            $this->assertSame($override, (bool) $link->get('overridegrade'));
+        }
+    }
 }
