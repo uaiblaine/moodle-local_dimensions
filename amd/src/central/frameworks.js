@@ -14,12 +14,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * What is done to a competency framework ("structure") through core's dialogues: the CSV import and export, the copy and the
- * deletion, and the "Configure scale" button of its form.
+ * What is done to a competency framework ("structure") through core's dialogues and services: the CSV import and export, the copy,
+ * and the "Configure scale" button of its form.
  *
  * The Competencies tab's workspace runs them (js/esm/src/hubv2/usestructures.tsx, through amd.ts), and draws again what each
  * changed. It edits and creates a framework in a window of its own, whose form needs its "Configure scale" button wired
- * (listenForScale).
+ * (listenForScale), and deletes one by a question of its own.
  *
  * @module     local_dimensions/central/frameworks
  * @copyright  2026 Anderson Blaine
@@ -28,10 +28,7 @@
 
 import Ajax from 'core/ajax';
 import ModalForm from 'core_form/modalform';
-import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
-import {askDelete, oneAtATime} from 'local_dimensions/central/question';
-import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
 import {makeSpinner, triggerDownload} from 'local_dimensions/central/download';
@@ -207,59 +204,3 @@ export const exportFramework = async(frameworkid) => {
  */
 export const duplicate = (id) =>
     Ajax.call([{methodname: 'core_competency_duplicate_competency_framework', args: {id: Number(id)}}])[0];
-
-/**
- * The question before a structure is deleted.
- *
- * @param {String} name The structure's name, already escaped for HTML.
- * @param {Number} count How many competencies go with it.
- * @return {Promise<String>} HTML.
- */
-const deleteQuestion = (name, count) => {
-    if (count === 0) {
-        return getString('central_frameworks_delete_confirm_none', 'local_dimensions', name);
-    }
-    if (count === 1) {
-        return getString('central_frameworks_delete_confirm_one', 'local_dimensions', name);
-    }
-    return getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count});
-};
-
-/**
- * Delete a framework after a cascade confirm, or explain why it is blocked.
- *
- * Whether core would refuse, and how many competencies go, are asked now, before the question: the page that lists the
- * framework may be old.
- *
- * @param {Object} framework What the confirmation names.
- * @param {Number} framework.id The framework id.
- * @param {String} framework.name Its name, the plain spelling.
- * @return {Promise<Boolean>} Whether core deleted it; false at once while another deletion is asked or carried out.
- */
-export const confirmDelete = oneAtATime(async({id, name}) => {
-    const answer = await Ajax.call([{
-        methodname: 'local_dimensions_framework_delete_check',
-        args: {frameworkid: Number(id)},
-    }])[0];
-    if (!answer.candelete) {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return false;
-    }
-    // The name is the plain spelling and the confirm body is HTML.
-    const [title, body] = await Promise.all([
-        getString('delete'),
-        deleteQuestion(escapeHtml(name), answer.competencycount),
-    ]);
-    if (!await askDelete(title, body)) {
-        return false;
-    }
-    const success = await Ajax.call([{
-        methodname: 'core_competency_delete_competency_framework',
-        args: {id: Number(id)},
-    }])[0];
-    if (success === false) {
-        Notification.alert('', await getString('central_frameworks_delete_blocked', 'local_dimensions'));
-        return false;
-    }
-    return true;
-});

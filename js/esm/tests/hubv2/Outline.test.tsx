@@ -347,6 +347,19 @@ describe('the message about a move', () => {
         restore();
     });
 
+    it('leaves in sight the row that has the focus as it comes, and moves nothing for one that has it not', () => {
+        const listRef = createRef<HTMLUListElement>();
+        const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 80, offsetHeight: 20});
+        const {again} = draw({listRef, active: 'none'});
+        again({listRef, active: 'none', room: 44});
+        expect(listRef.current?.scrollTop).toBe(0);
+        again({listRef, active: 'none', room: 0});
+        row('c11').focus();
+        again({listRef, active: 'none', room: 44});
+        expect(listRef.current?.scrollTop).toBe(56);
+        restore();
+    });
+
     it('does not bring a row further into sight under the pointer that presses it', () => {
         const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 90, offsetHeight: 20});
         const listRef = createRef<HTMLUListElement>();

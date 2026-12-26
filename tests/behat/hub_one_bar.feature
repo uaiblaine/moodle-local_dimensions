@@ -132,17 +132,17 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I press the down key
     And I press Shift+F10
     When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
-    Then I should see "all 2 of its competencies" in the "Delete" "dialogue"
-    # Closed without either of its buttons, which core's own promise does not report.
+    Then I should see "Its 2 competencies are deleted with it." in the "Delete “Other framework”?" "dialogue"
+    # Closed without either of its buttons.
     And I press the escape key
-    And "Delete" "dialogue" should not exist
+    And "Delete “Other framework”?" "dialogue" should not exist
     And I click on "Structure: Behat framework" "button"
     And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
     And I press the down key
     And I press the down key
     And I press Shift+F10
     When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
-    And I click on "Delete" "button" in the "Delete" "dialogue"
+    And I click on "Delete structure" "button" in the "Delete “Other framework”?" "dialogue"
     Then I should see "Structure deleted."
     And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
     And I reload the page
@@ -166,8 +166,13 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I press the down key
     And I press Shift+F10
     When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
-    Then I should see "This structure can't be deleted: one or more of its competencies are in use"
-    And "Delete" "dialogue" should not exist
+    Then I should see "One or more of its competencies are in use" in the "“Other framework” cannot be deleted" "dialogue"
+    And "Delete structure" "button" should not exist in the "“Other framework” cannot be deleted" "dialogue"
+    # The way out: it goes on as it is, and out of what can be linked.
+    And I click on "Hide structure" "button" in the "“Other framework” cannot be deleted" "dialogue"
+    And "“Other framework” cannot be deleted" "dialogue" should not exist
+    And I should see "“Other framework” is hidden" in the "[data-region='move-toast']" "css_element"
+    And I click on "Undo" "button" in the "[data-region='move-toast']" "css_element"
     When I reload the page
     And I click on "Structure: Behat framework" "button"
     Then I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
@@ -326,12 +331,12 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I press the escape key
     And "[data-region='bulk-dock']" "css_element" should not exist
     And ".local-dimensions-hubv2-expanded" "css_element" should exist
-    # A dialogue of Moodle's own stands over it, and its Escape is its own.
+    # A question stands over it, and its Escape is its own.
     And I click on "Actions of Behat framework" "button" in the "[data-region='hub-bar']" "css_element"
     And I click on "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
-    And "Delete" "dialogue" should exist
+    And "Delete “Behat framework”?" "dialogue" should exist
     And I press the escape key
-    And "Delete" "dialogue" should not exist
+    And "Delete “Behat framework”?" "dialogue" should not exist
     And ".local-dimensions-hubv2-expanded" "css_element" should exist
     # Another structure keeps it.
     And I click on "Structure: Behat framework" "button"

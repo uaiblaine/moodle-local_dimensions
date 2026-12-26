@@ -127,8 +127,8 @@ templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
                      the React Flow map on it, one key map (keynav.ts), the panel that reads (Panel.tsx,
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
-                     (FormWindow.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
-                     (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+                     (FormWindow.tsx), the questions (Question.tsx, DeletionQuestion.tsx); bundled into
+                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)
@@ -283,8 +283,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **Who configures enrolment in a course**: `enrol_methods::can_configure()` (capabilities and
   `may_enter()`), never the capabilities alone, which survive a suspended enrolment, and never
   `can_access_course()`, which a guest method without a password answers.
-- **Core resets a parent's rule** on every create and move: a new door to either asks through
-  `amd/src/central/rule_reset.js` or goes through `moves.move()`. Gates: `mutations/audit_2026_12_a.conf`.
+- **Core resets a parent's rule** on every create and move: a new door to either asks through `mayAddUnder()` of `Hub.tsx`
+  (`addunder.ts`) or goes through `moves.move()`; the competency's form says it by `amd/src/central/rule_reset.js`. The reading service
+  gives one answer for a parent that is gone and for one that may no longer be read, so "gone", which takes it out of the tree, is
+  said only when something else of the structure came back. Gates: `mutations/audit_2026_12_a.conf`, `mutations/hub_questions.conf`.
 - **Every move of the workspace is `moves.move(moveAsk(tree, id, place))`** (`usemoves.ts` over `moves.ts`): it decides from
   what it reads just before the write, never from the tree. Core accepts a parent inside the competency and breaks the branch
   up, so that is refused from the new parent's fresh path; a rule nobody agreed to ends the move in a question, "Move to"
@@ -313,7 +315,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   edges, asked of every press: the first and the last row in sight reach out of the edge's zone), and the room the message about a
   move takes at the tree's foot is taken back only once nobody stands in it, or sees what follows the list (`usefoot.ts`). The
   first of these had a trembling click move a row into another branch. Where rows do move, as when a move lands under a row that
-  waited, a release counts only once the pointer has gone on (`woke` in `usetreedrag.ts`).
+  waited, a release counts only once the pointer has gone on (`woke` in `usetreedrag.ts`). A message that comes over the row with the
+  focus brings it back only for the keyboard (`:focus-visible`, `Outline.tsx`).
 - **An answer takes the focus only where it left it** (`focusreturn.mayTakeFocus()`): a person who went on to the search or the
   panel keeps it.
 - **In the hub's workspace the item acts and the panel only describes**: an action goes in `commands.ts`, and an item's
@@ -357,6 +360,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **The appearance window sends only what was changed** (`appearancechoice.ts`), measures each competency as it would be saved, and
   puts its list in order only once a colour is settled. The forms and it share `ContrastPanel.tsx`; its words for several are props.
 - **What a dialogue warns of stands right over its buttons** (`-dialog-loss`), outside the part that scrolls.
+- **A window over a window is drawn beside it, never inside it** (`dialogstack.ts`): React hands a portal's keys to the component it is
+  written in, so one Escape would close both. `Dialog.tsx` makes the one under inert after the focus has left it, or the focus would fall
+  on the page's body. Whoever asks draws `question.layer` beside its own window. Gates: `mutations/hub_questions.conf`.
+- **The workspace asks by `useQuestion()`** (`usequestion.ts`; `useAskToLeave()` for a window over something typed), never through core's
+  dialogues: those are no layer of it, and a late drawing of the tab would go on under them. The answer comes once the question is gone
+  and the focus is back, since what a yes opens would lose it otherwise. A new question joins `windows` in `Hub.tsx`.
+- **A deletion is one window from the press to core's answer** (`deletionsteps.ts` holds the steps, `usedeletion.ts` drives them): what it
+  involves is read again on the press, since nothing brings a competency back and the number in the button is what was agreed to. A new
+  thing to delete hands over a `DeletionSubject`. The bulk dock's has no second check yet.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
 - **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both
@@ -407,7 +419,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `Window.tsx` is the frame, `formhost.ts` drives `core_form/dynamicform` in an element React draws once and never looks
   into, `formphase.ts` and `formdom.ts` decide. What modalform does and dynamicform does not is done there: CRLF line ends
   in what is sent (both must store the same text alike), the form's buttons freed after a lost request, the help icons set
-  up. The question before a loss is the window's own: core's dialogue has none. The page behind is `inert` and nothing
+  up. The question before a loss is the window's own (`askleave.ts`): core's dialogue has none. The page behind is `inert` and nothing
   pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top, and
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
@@ -465,7 +477,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   rules it was drawn with, since core resets both parents' rules on a move. A new field the server compares goes there.
   A select's value core no longer offers arrives as no value at all: refuse it, on a create too, never read it as 0, unless
   it is the parent the form was drawn with, which nobody chose. A form that is asked for under a parent that is gone is not
-  drawn (`competency_add_parent_gone`), and `confirmAdd()` says so before.
+  drawn (`competency_add_parent_gone`), and `mayAddUnder()` says so before.
 - **A hub form queues its JavaScript in `render()`**, never in `definition_after_data()`: core has run that one before it
   collects the scripts when the form was sent, so a form drawn again after a refusal comes without them. What it draws from
   the stored record is set again there too (`redraw_parent()`).
@@ -476,7 +488,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `<field>_static`, and moves with it. `end_section_with()` puts the images at the end of the colours' section. A `}}` in a
   template's example closes its comment early and prints the rest.
 - **What asks the server before its dialogue runs one press at a time**: `oneAtATime()` of
-  `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question goes through that module's `askDelete()` and
+  `amd/src/central/question.js`, `askOnce()` in `Hub.tsx`. Every question of an AMD module goes through that module's `askDelete()` and
   `askSave()`, never core's `deleteCancelPromise()` and `saveCancelPromise()`: neither settles when its dialogue does not
   load, nor the first on Escape, the cross or a click outside, and the flag would stay up for good. A number the question
   names is asked on the press, never read from the page. Gates: `mutations/browser_pass_2026_12.conf`.

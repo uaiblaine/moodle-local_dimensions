@@ -22,7 +22,7 @@
 
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    followMove, missingBranches, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
+    followMove, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -49,6 +49,18 @@ const sample = () => {
     const tree = createTree({items: [node(1, ROOT, true), node(2)], total: 2});
     return insertChildren(tree, 1, {items: [node(11, 1), node(12, 1, true)], total: 3});
 };
+
+describe('what stands beside a competency', () => {
+    it('is the next sibling, else the one before it, else the parent', () => {
+        const tree = sample();
+        expect([11, 12, 1, 2].map((id) => neighbourOf(tree, id))).toEqual([12, 11, 2, 1]);
+        const alone = insertChildren(tree, 12, {items: [node(121, 12)], total: 1});
+        expect(neighbourOf(alone, 121)).toBe(12);
+        expect(neighbourOf(createTree({items: [node(1)], total: 1}), 1)).toBe(ROOT);
+        // One that left the tree meanwhile has nothing beside it: not the first of the roots.
+        expect(neighbourOf(tree, 7)).toBe(ROOT);
+    });
+});
 
 describe('the tree', () => {
     it('starts from the first page of roots, with the roots open', () => {

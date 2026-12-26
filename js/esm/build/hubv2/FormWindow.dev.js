@@ -17,7 +17,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useEffect, useRef, useState } from "react";
 import { load, notifyError } from "./amd";
-import { askToLeave } from "./askleave";
+import { useAskToLeave } from "./askleave";
 import { hostForm } from "./formhost";
 import { closing } from "./formphase";
 import { track } from "./pending";
@@ -49,6 +49,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
   const place = useRef(null);
   const hosted = useRef(null);
   const asking = useRef(false);
+  const question = useAskToLeave(labels);
   const [phase, setPhase] = useState("loading");
   const before = useRef("loading");
   const [status, setStatus] = useState("");
@@ -107,7 +108,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
   const ask = /* @__PURE__ */ __name(async (unanswered) => {
     asking.current = true;
     try {
-      if (await askToLeave(labels, unanswered)) {
+      if (await question.ask(unanswered)) {
         leave();
       }
     } finally {
@@ -125,7 +126,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
   }, "dismiss");
   const saving = phase === "saving" ? true : void 0;
   const sent = phase === "saving" || phase === "unanswered";
-  return /* @__PURE__ */ jsxDEV(
+  const frame = /* @__PURE__ */ jsxDEV(
     Window,
     {
       labels,
@@ -146,13 +147,13 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 239,
+            lineNumber: 240,
             columnNumber: 21
           }
         ),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", "aria-disabled": saving, onClick: dismiss, children: labels["core:cancel"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 241,
+          lineNumber: 242,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -165,7 +166,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
             children: [
               sent ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-                lineNumber: 246,
+                lineNumber: 247,
                 columnNumber: 33
               }) : null,
               labels["core:savechanges"]
@@ -175,43 +176,43 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 244,
+            lineNumber: 245,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-        lineNumber: 237,
+        lineNumber: 238,
         columnNumber: 17
       }),
       children: [
         phase === "loading" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: SKELETON.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-sklabel", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 256,
+            lineNumber: 257,
             columnNumber: 33
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 255,
+            lineNumber: 256,
             columnNumber: 29
           }),
           /* @__PURE__ */ jsxDEV("span", { className: `local-dimensions-sk-block local-dimensions-hubv2-window-skfield${row === "editor" ? " local-dimensions-hubv2-window-skfield--tall" : ""}` }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 258,
+            lineNumber: 259,
             columnNumber: 29
           })
         ] }, row, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 254,
+          lineNumber: 255,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 252,
+          lineNumber: 253,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { ref: place, className: "modal-form-dialogue" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 266,
+          lineNumber: 267,
           columnNumber: 13
         })
       ]
@@ -220,10 +221,18 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-      lineNumber: 235,
+      lineNumber: 236,
       columnNumber: 9
     }
   );
+  return /* @__PURE__ */ jsxDEV(Fragment, { children: [
+    frame,
+    question.layer
+  ] }, void 0, true, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
+    lineNumber: 270,
+    columnNumber: 12
+  });
 }, "FormWindow");
 var FormWindow_default = FormWindow;
 export {
