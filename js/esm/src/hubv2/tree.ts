@@ -309,6 +309,25 @@ export const isWithin = (tree: Tree, id: number, ancestorid: number): boolean =>
     id === ancestorid || ancestors(tree, id).includes(ancestorid);
 
 /**
+ * What stands beside a competency, for the focus once it is deleted: the next of its siblings that stays, else the one before it,
+ * else its parent.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id The competency.
+ * @param {Array} going What is deleted with it, none of them above it.
+ * @returns {number} The competency beside it, ROOT for the framework.
+ */
+export const neighbourOf = (tree: Tree, id: number, going: number[] = []): number => {
+    const parent = tree.nodes[id]?.parentid ?? ROOT;
+    const siblings = tree.branches[parent]?.ids ?? [];
+    const at = siblings.indexOf(id);
+    if (at < 0) {
+        return parent;
+    }
+    return [...siblings.slice(at + 1), ...siblings.slice(0, at).reverse()].find((other) => !going.includes(other)) ?? parent;
+};
+
+/**
  * The parents along a path whose children are still to load before its last competency can show.
  *
  * @param {object} tree The tree.

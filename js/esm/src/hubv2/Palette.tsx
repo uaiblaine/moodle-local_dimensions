@@ -156,7 +156,7 @@ const Palette = (props: PaletteProps): ReactNode => {
     return (
         <Dialog labelledby={titleid} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-palette"
             initialFocus={field} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}>
-            <h2 id={titleid} className="visually-hidden">{labels.hubv2_commands}</h2>
+            <h2 id={titleid} className="visually-hidden" data-region="title">{labels.hubv2_commands}</h2>
             <div className="local-dimensions-hubv2-palette-field">
                 <i className="fa fa-magnifying-glass" aria-hidden="true" />
                 <input

@@ -35,6 +35,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/DeletionQuestion": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Dialog": {
     "eject": "risky",
     "wrap": "risky"
@@ -128,6 +132,10 @@
     "wrap": "risky"
   },
   "hubv2/PositionField": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Question": {
     "eject": "risky",
     "wrap": "risky"
   },

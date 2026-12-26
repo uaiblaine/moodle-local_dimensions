@@ -26,21 +26,27 @@ import type {ReactNode} from 'react';
 import {navOrder} from '../../src/hubv2/keynav';
 import {useRoving} from '../../src/hubv2/roving';
 import type {Roving} from '../../src/hubv2/roving';
-import {createTree} from '../../src/hubv2/tree';
+import {createTree, removeNode} from '../../src/hubv2/tree';
+import type {Tree} from '../../src/hubv2/tree';
+import type {StructureNode} from '../../src/hubv2/types';
 
-const tree = createTree({items: [], total: 0});
+const tree = createTree({items: [{id: 1, parentid: 0} as StructureNode, {id: 2, parentid: 0} as StructureNode], total: 2});
 const order = navOrder(tree);
 const onEnter = jest.fn();
 let stop: Roving;
+// What is selected, for the next drawing.
+let chosen: number | null = null;
 
 /**
  * A pane of two items, and a button before it.
  *
+ * @param {object} props The tree it is over.
  * @returns {ReactNode} The pane.
  */
-const Pane = (): ReactNode => {
+const Pane = ({over = tree}: {over?: Tree}): ReactNode => {
     const container = useRef<HTMLDivElement>(null);
-    stop = useRoving({order, tree, selected: null, container, item: '[data-id]', keyOf: (element) => element.dataset.id,
+    stop = useRoving({order: over === tree ? order : navOrder(over), tree: over, selected: chosen, container, item: '[data-id]',
+        keyOf: (element) => element.dataset.id,
         find: (key) => container.current?.querySelector<HTMLElement>(`[data-id="${key}"]`) ?? null, onEnter});
     return (
         <>
@@ -68,7 +74,10 @@ const focus = (selector: string, keyboard: boolean): void => {
     act(() => element.focus());
 };
 
-beforeEach(() => onEnter.mockClear());
+beforeEach(() => {
+    onEnter.mockClear();
+    chosen = null;
+});
 
 describe('the focus that comes to a pane', () => {
     it('is told when the keyboard brings it from outside, and once', () => {
@@ -91,5 +100,34 @@ describe('the focus that comes to a pane', () => {
         act(() => stop.focusKey('c1'));
         expect(document.activeElement).toHaveAttribute('data-id', 'c1');
         expect(onEnter).not.toHaveBeenCalled();
+    });
+});
+
+describe('a pane told where it is entered', () => {
+    it('is entered there and not at the selection as the tree changes, until the focus comes or something is selected', () => {
+        chosen = 2;
+        const {rerender} = render(<Pane />);
+        expect(stop.active).toBe('c2');
+        act(() => stop.standAt('c1'));
+        expect(stop.active).toBe('c1');
+        const less = removeNode(tree, 2);
+        rerender(<Pane over={less} />);
+        expect([stop.active, stop.activeRef.current]).toEqual(['c1', 'c1']);
+        // The focus has been there: what is entered next is the selection again.
+        focus('[data-id="c1"]', true);
+        focus('button', true);
+        rerender(<Pane over={tree} />);
+        expect(stop.active).toBe('c2');
+        act(() => stop.standAt('f'));
+        chosen = 1;
+        rerender(<Pane over={tree} />);
+        expect(stop.active).toBe('c1');
+    });
+
+    it('stays where it is while it has the focus', () => {
+        render(<Pane />);
+        focus('[data-id="f"]', true);
+        act(() => stop.standAt('c1'));
+        expect(stop.active).toBe('f');
     });
 });

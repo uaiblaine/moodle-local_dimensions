@@ -213,6 +213,9 @@ export type DeleteCheck = {
     blockedcompetencies: number,
 };
 
+/** What deleting a structure involves (local_dimensions_framework_delete_check). */
+export type StructureCheck = {candelete: boolean, competencycount: number};
+
 /**
  * How much usage the viewer is told (get_framework_insights::USAGE_*): counts, presence (0 or 1 per kind), or
  * nothing.

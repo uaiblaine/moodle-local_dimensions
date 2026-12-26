@@ -161,6 +161,18 @@ type Sight = {gone: true, readable: boolean} | {gone: false, at: Stand, others: 
 export const isRefusal = (error: unknown): boolean =>
     typeof error === 'object' && error !== null && ('errorcode' in error || ('error' in error && !(error instanceof Error)));
 
+/** The codes of a refusal of something that is not there: the plugin's own for a structure, and core's. */
+const GONE = ['framework_gone', 'invalidrecord'];
+
+/**
+ * Whether a structure, or a competency, was refused because it is not there any more.
+ *
+ * @param {*} error What a request rejected with.
+ * @returns {boolean} Whether it was.
+ */
+export const isGone = (error: unknown): boolean =>
+    isRefusal(error) && GONE.includes(String((error as {errorcode?: string}).errorcode));
+
 /**
  * The words of an error, as plain text.
  *

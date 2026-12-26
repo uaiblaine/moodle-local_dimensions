@@ -1,1 +1,1 @@
-s/over\.shownid === target\.id && !places\.leaving\(\)/over.shownid === target.id/;
+s/over\.shownid === id && !places\.leaving\(\)(\) \{\s*places\.show\(0,)/over.shownid === id$1/;
