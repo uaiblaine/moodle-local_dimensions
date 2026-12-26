@@ -25,8 +25,8 @@
  */
 
 import {
-    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, lensAction, menuActionsFor, shortcutAction,
-    shortcutCaps, waitsForMoves,
+    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, lensAction, menuActionsFor, opensSomething,
+    shortcutAction, shortcutCaps, waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -136,6 +136,13 @@ describe('a manager', () => {
         expect(actionState('edit', context({layout: 'map'}))).toBe('enabled');
     });
 
+    it('can pick the last set again while there is one and nothing is picked', () => {
+        const given = {node: null, lastpicked: 3};
+        expect(actionState('pickagain', context(given))).toBe('enabled');
+        [{lastpicked: 0}, {picked: 1}, {moving: node()}, {frameworkcanmanage: false}].forEach((barred) =>
+            expect(actionState('pickagain', context({...given, ...barred}))).toBe('hidden'));
+    });
+
     it('picks the new parent on the map only where the map is drawn', () => {
         expect(actionState('movepick', context({layout: 'outline'}))).toBe('hidden');
         expect(actionState('movepick', context({layout: 'map'}))).toBe('enabled');
@@ -164,9 +171,10 @@ describe('a manager', () => {
 describe('an item\'s menu', () => {
     const ids = (given: ActionContext): ActionId[] => menuActionsFor(given).map((view) => view.spec.id);
 
-    it('holds eleven actions on a competency, the first editing and the last deleting', () => {
+    it('holds twelve actions on a competency, the first editing and the last deleting', () => {
         expect(ids(context())).toEqual([
-            'edit', 'rename', 'addchild', 'quicksibling', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'relate', 'delete',
+            'edit', 'rename', 'addchild', 'quicksibling', 'moveto', 'moveup', 'movedown', 'rule', 'links',
+            'appearance', 'relate', 'delete',
         ]);
         expect(menuActionsFor(context())[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
     });
@@ -181,7 +189,7 @@ describe('an item\'s menu', () => {
 
     it('leaves the inline editor\'s actions out where the outline is not drawn', () => {
         expect(ids(context({layout: 'map'}))).toEqual([
-            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'relate', 'delete',
+            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'appearance', 'relate', 'delete',
         ]);
     });
 
@@ -258,13 +266,32 @@ describe('an action while a move is being written', () => {
     it('waits when it opens something or writes, and goes on when it only looks', () => {
         const waiting = ACTIONS.filter((spec) => waitsForMoves(spec.id)).map((spec) => spec.id);
         expect(waiting).toEqual([
-            'edit', 'rename', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'relate', 'delete',
+            'edit', 'rename', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'appearance',
+            'relate', 'delete',
             'fwedit', 'fwlevels', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete', 'addtop', 'fwnew',
             'fwimport',
             'bulkappearance', 'bulkmove', 'bulkdelete',
         ]);
         // The control: a step stands in the same line as the moves, and a view changes nothing.
         expect([waitsForMoves('moveup'), waitsForMoves('viewmap'), waitsForMoves('check')]).toEqual([false, false, false]);
+    });
+
+    it('is carried out beside the others when it opens nothing: it writes a structure, or hands over a file', () => {
+        expect(ACTIONS.filter((spec) => waitsForMoves(spec.id) && !opensSomething(spec.id)).map((spec) => spec.id))
+            .toEqual(['fwhide', 'fwshow', 'fwduplicate', 'fwexport']);
+    });
+});
+
+describe('an action while an appearance or a deletion is being written', () => {
+    it('is off when it would write over the same competencies, and the item\'s others are not', () => {
+        const running = context({picked: 2, running: true});
+        expect((['bulkappearance', 'bulkmove', 'bulkdelete', 'appearance'] as const).map((id) => actionState(id, running)))
+            .toEqual(['disabled', 'disabled', 'disabled', 'disabled']);
+        expect(actionState('edit', running)).toBe('enabled');
+        // The control: they are on once it is over.
+        const over = context({picked: 2, running: false});
+        expect((['bulkappearance', 'bulkmove', 'bulkdelete', 'appearance'] as const).map((id) => actionState(id, over)))
+            .toEqual(['enabled', 'enabled', 'enabled', 'enabled']);
     });
 });
 
@@ -414,6 +441,11 @@ describe('the lenses and the checker in the registry', () => {
         expect(actionState('prevfinding', context({findings: 0}))).toBe('hidden');
     });
 
+    it('offer the way back to the findings while the person is at them, and only then', () => {
+        expect(actionState('backfindings', context({findings: 3}))).toBe('hidden');
+        expect(actionState('backfindings', context({findings: 3, checking: true}))).toBe('enabled');
+    });
+
     it('name F8 and Shift+F8 in both panes, and leave F8 with Ctrl or Alt to the browser', () => {
         expect(shortcutAction({key: 'F8'}, 'outline')).toBe('nextfinding');
         expect(shortcutAction({key: 'F8', shiftKey: true}, 'map')).toBe('prevfinding');
@@ -423,8 +455,8 @@ describe('the lenses and the checker in the registry', () => {
 
     it('mark as changing the insights exactly the actions that write a competency, a rule, a link, a relation, or in bulk', () => {
         expect(ACTIONS.filter((spec) => spec.changes).map((spec) => spec.id)).toEqual([
-            'edit', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'relate', 'delete',
-            'moveroot', 'addtop', 'bulkappearance', 'bulkmove', 'bulkdelete',
+            'edit', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'appearance', 'relate',
+            'delete', 'moveroot', 'addtop', 'bulkappearance', 'bulkmove', 'bulkdelete',
         ]);
         // The control: a rename and a reorder change nothing the insights say.
         expect(ACTIONS.find((spec) => spec.id === 'rename')?.changes).toBeUndefined();

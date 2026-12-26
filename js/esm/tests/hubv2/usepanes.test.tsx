@@ -143,7 +143,7 @@ describe('the focus on the panel\'s divider', () => {
 
     it.each([['checker', 'Filled'], ['list', 'Filled'], [null, 'Name']] as const)(
         'goes to the heading of what the panel holds as the panes stack, %s', (filling, heading) => {
-            render(<Parts content={{filling, trail: null}} />);
+            render(<Parts content={{filling, ways: [], trail: null}} />);
             screen.getByRole('separator').focus();
             boxes.width = 700;
             act(() => boxes.observed.forEach((told) => told()));
@@ -152,7 +152,7 @@ describe('the focus on the panel\'s divider', () => {
         });
 
     it('goes to the rail when the panel is hidden, though only a list had shown it, and nothing is saved', () => {
-        const {rerender} = render(<Parts hidden content={{filling: 'list', trail: null}} />);
+        const {rerender} = render(<Parts hidden content={{filling: 'list', ways: [], trail: null}} />);
         screen.getByRole('separator').focus();
         act(() => {
             panes.hide('divider');

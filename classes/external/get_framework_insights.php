@@ -45,6 +45,7 @@ use core_external\external_value;
 use local_dimensions\constants;
 use local_dimensions\helper;
 use local_dimensions\local\contrast_ratio;
+use local_dimensions\local\plaintext;
 use local_dimensions\local\unlisted_categories;
 
 /**
@@ -123,8 +124,11 @@ class get_framework_insights extends external_api {
      * framework's context, who may already learn exactly that from competency_delete_check; otherwise
      * `none`. The `unused` check is computed only from exact counts.
      *
+     * The findings and the rules come in the order of the tree ({@see self::walk()}), and each finding with its first-level
+     * competency.
+     *
      * @param int $frameworkid The framework id.
-     * @return array Keys: frameworkid, exact, usagelevel, usage, rules, relations, pairs, checks, summary.
+     * @return array Keys: frameworkid, exact, usagelevel, usage, rules, relations, pairs, checks, branches, summary.
      * @throws \dml_missing_record_exception When the framework does not exist or its category is withheld.
      * @throws \require_login_exception When nobody is logged in.
      * @throws \moodle_exception noguest for the guest; competenciesarenotenabled when competencies are off.
@@ -158,7 +162,7 @@ class get_framework_insights extends external_api {
             competency::TABLE,
             ['competencyframeworkid' => $fwid],
             'id ASC',
-            'id, parentid, path, idnumber, description, ruletype, ruleoutcome, ruleconfig'
+            'id, parentid, path, sortorder, shortname, idnumber, description, ruletype, ruleoutcome, ruleconfig'
         );
         $competencies = [];
         $children = [];
@@ -178,7 +182,9 @@ class get_framework_insights extends external_api {
 
         $rules = [];
         $checks = [];
-        foreach ($competencies as $id => $record) {
+        foreach (self::walk($competencies, $children) as $id => $branchid) {
+            $record = $competencies[$id];
+            $before = count($checks);
             $childids = $children[$id] ?? [];
             $rule = self::rule($record, $childids, $competencies);
             if ($rule !== null) {
@@ -219,6 +225,9 @@ class get_framework_insights extends external_api {
                     ]);
                 }
             }
+            for ($at = $before; $at < count($checks); $at++) {
+                $checks[$at]['branchid'] = $branchid;
+            }
         }
 
         $shown = static fn(int $count): int => $level === self::USAGE_EXACT ? $count : min($count, 1);
@@ -249,6 +258,7 @@ class get_framework_insights extends external_api {
             'relations' => $relationrows,
             'pairs' => $pairs,
             'checks' => $checks,
+            'branches' => self::branches($checks, $competencies, $context),
             'summary' => [
                 'competencies' => count($competencies),
                 'maxdepth' => $maxdepth,
@@ -257,6 +267,71 @@ class get_framework_insights extends external_api {
                 'findings' => count($checks),
             ],
         ];
+    }
+
+    /**
+     * Every competency of the framework once, in the order the tree is read in, each with the first-level one it is under.
+     *
+     * The walk only orders. A competency no path from the top reaches is told all the same, after the tree and in no branch: one
+     * whose parent is gone, with what is under it, and those whose parents make a loop, which core's moves leave when two people
+     * move at once, since {@see api::set_parent_competency()} holds no lock.
+     *
+     * @param array $competencies The rows, keyed by id, in the order of the ids.
+     * @param array $children Parent id => the ids of its children, in the same order.
+     * @return array Competency id => the first-level competency it is under, itself on that level, 0 for none.
+     */
+    private static function walk(array $competencies, array $children): array {
+        // Equal places keep the order of the ids: the sort is stable.
+        $place = static fn(int $a, int $b): int => (int) $competencies[$a]->sortorder <=> (int) $competencies[$b]->sortorder;
+        foreach ($children as &$siblings) {
+            usort($siblings, $place);
+        }
+        unset($siblings);
+
+        $order = [];
+        $visit = static function (int $from, int $branchid) use (&$order, $children): void {
+            $waiting = [$from];
+            while ($waiting !== []) {
+                $id = array_pop($waiting);
+                if (isset($order[$id])) {
+                    continue;
+                }
+                $order[$id] = $branchid;
+                array_push($waiting, ...array_reverse($children[$id] ?? []));
+            }
+        };
+        foreach ($children[0] ?? [] as $id) {
+            $visit($id, $id);
+        }
+        foreach ($children as $parentid => $siblings) {
+            if ($parentid !== 0 && !isset($competencies[$parentid])) {
+                foreach ($siblings as $id) {
+                    $visit($id, 0);
+                }
+            }
+        }
+        foreach (array_keys($competencies) as $id) {
+            $visit($id, 0);
+        }
+        return $order;
+    }
+
+    /**
+     * The first-level competencies with a finding, on them or under them, in the tree's order.
+     *
+     * @param array $checks The findings, in that order, each with its branch.
+     * @param array $competencies The rows, keyed by id.
+     * @param \context $context The framework's context.
+     * @return array List of ['id' => int, 'name' => string (plain text)].
+     */
+    private static function branches(array $checks, array $competencies, \context $context): array {
+        $branches = [];
+        foreach (array_unique(array_column($checks, 'branchid')) as $id) {
+            if ($id !== 0) {
+                $branches[] = ['id' => $id, 'name' => plaintext::format($competencies[$id]->shortname, $context)];
+            }
+        }
+        return $branches;
     }
 
     /**
@@ -681,9 +756,9 @@ class get_framework_insights extends external_api {
     /**
      * One finding.
      *
-     * @param string $code The check code; its strings are hubv2_check_<code> and hubv2_check_<code>_desc.
+     * @param string $code The check code; its title is the string hubv2_check_<code>.
      * @param int $competencyid The competency, 0 for the framework.
-     * @param array $params Placeholder name => value for the _desc string.
+     * @param array $params The finding's own facts, name => value.
      * @return array
      */
     private static function check(string $code, int $competencyid, array $params = []): array {
@@ -739,13 +814,21 @@ class get_framework_insights extends external_api {
                 'b' => new external_value(PARAM_INT, 'The higher competency id of the pair'),
             ]), 'Each related pair of the framework once, both ends in the framework, sorted'),
             'checks' => new external_multiple_structure(new external_single_structure([
-                'code' => new external_value(PARAM_ALPHANUMEXT, 'Finding code; strings hubv2_check_<code> and _desc'),
+                'code' => new external_value(PARAM_ALPHANUMEXT, 'Finding code; its title is the string hubv2_check_<code>'),
                 'competencyid' => new external_value(PARAM_INT, 'Competency id, 0 for the framework'),
                 'params' => new external_multiple_structure(new external_single_structure([
-                    'name' => new external_value(PARAM_ALPHANUMEXT, 'Placeholder name in the _desc string'),
-                    'value' => new external_value(PARAM_TEXT, 'Placeholder value, plain text'),
+                    'name' => new external_value(PARAM_ALPHANUMEXT, 'Name of a fact of the finding\'s own'),
+                    'value' => new external_value(PARAM_TEXT, 'Its value, plain text'),
                 ])),
-            ])),
+                'branchid' => new external_value(
+                    PARAM_INT,
+                    'Its first-level competency, itself on that level; 0 for one that is out of the tree'
+                ),
+            ]), 'The findings, in the tree\'s order'),
+            'branches' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'Competency id'),
+                'name' => new external_value(PARAM_TEXT, 'Its name, plain text'),
+            ]), 'The first-level competencies with a finding, on them or under them, in the tree\'s order'),
             'summary' => new external_single_structure([
                 'competencies' => new external_value(PARAM_INT, 'Number of competencies'),
                 'maxdepth' => new external_value(PARAM_INT, 'Number of levels, as competency::get_framework_depth()'),

@@ -55,6 +55,14 @@ describe('the map\'s tools', () => {
         expect(groups({alone: false})).toEqual(view);
     });
 
+    it('have picking by area after the overview map, where it is offered', () => {
+        expect(groups({area: {on: false, usable: true}})[1]).toEqual(['fit', 'minimap', 'pickarea']);
+        expect(groups({area: null})[1]).toEqual(['fit', 'minimap']);
+        expect(tool('pickarea', {area: {on: true, usable: true}})).toMatchObject({pressed: true, disabled: false});
+        // While a new parent is being picked it stays where it is, and does nothing.
+        expect(tool('pickarea', {area: {on: false, usable: false}})).toMatchObject({pressed: false, disabled: true});
+    });
+
     it('leave out a group with nothing in it: a separator would part nothing', () => {
         expect(groups({expand: 'hidden', collapse: 'hidden'})).toHaveLength(2);
         expect(groups({expand: 'hidden'})[2]).toEqual(['collapseall']);

@@ -108,3 +108,14 @@ export const focusPlace = (active: Element | null, workspace: Element | null): F
  */
 export const mayTakeFocus = (active: Element | null, workspace: Element | null): boolean =>
     !['field', 'elsewhere'].includes(focusPlace(active, workspace));
+
+/**
+ * Whether the person is still where they were when they asked for something, so that its answer may take the focus. A layer that
+ * closed over the question takes what had the focus with it: they went nowhere.
+ *
+ * @param {Element|null} had What had the focus then.
+ * @param {Element|null} active What has it now.
+ * @returns {boolean} Whether they are.
+ */
+export const stayedPut = (had: Element | null, active: Element | null): boolean =>
+    active === had || active === null || active === document.body || had?.isConnected === false;

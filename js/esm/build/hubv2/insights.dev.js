@@ -15,6 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { findingParts, orderFindings } from "./findings";
 const LENSES = ["none", "usage", "rules", "relations"];
 const isLens = /* @__PURE__ */ __name((value) => LENSES.includes(value), "isLens");
 const lensOffered = /* @__PURE__ */ __name((lens, { current, usagelevel, canmanage }) => {
@@ -44,11 +45,23 @@ const indexInsights = /* @__PURE__ */ __name((answer) => {
   answer.checks.forEach((check) => {
     checks.set(check.competencyid, [...checks.get(check.competencyid) ?? [], check]);
   });
-  return { answer, usage, rules, ruled, relations, checks };
+  const findings = orderFindings(answer.checks);
+  return {
+    answer,
+    usage,
+    rules,
+    ruled,
+    relations,
+    checks,
+    findings,
+    parts: findingParts(findings),
+    branches: new Map(answer.branches.map(({ id, name }) => [id, name]))
+  };
 }, "indexInsights");
 const usageOf = /* @__PURE__ */ __name((index, id, measure) => index.usage.get(id)?.[measure] ?? 0, "usageOf");
 const latest = /* @__PURE__ */ __name(() => {
   let last = 0;
+  let out = Promise.resolve();
   return {
     /**
      * Start a request.
@@ -70,17 +83,33 @@ const latest = /* @__PURE__ */ __name(() => {
      */
     drop: /* @__PURE__ */ __name(() => {
       last++;
-    }, "drop")
+    }, "drop"),
+    /**
+     * Keep hold of the newest request.
+     *
+     * @param {Promise} request The request.
+     * @returns {void}
+     */
+    keep: /* @__PURE__ */ __name((request) => {
+      out = request.catch(() => void 0);
+    }, "keep"),
+    /**
+     * Wait until no request is on its way.
+     *
+     * @returns {Promise} Resolves then.
+     */
+    idle: /* @__PURE__ */ __name(async () => {
+      let seen = null;
+      while (seen !== out) {
+        seen = out;
+        await seen;
+      }
+    }, "idle")
   };
 }, "latest");
 const IDLE = { status: "idle", index: null };
 const lensOf = /* @__PURE__ */ __name((value) => isLens(value) ? value : "none", "lensOf");
-const insightFacts = /* @__PURE__ */ __name((index) => index ? {
-  usagelevel: index.answer.usagelevel,
-  findings: index.answer.checks.length,
-  summary: index.answer.summary,
-  checks: index.answer.checks
-} : { usagelevel: null, findings: null, summary: null, checks: [] }, "insightFacts");
+const insightFacts = /* @__PURE__ */ __name((index) => index ? { usagelevel: index.answer.usagelevel, findings: index.findings.length, summary: index.answer.summary } : { usagelevel: null, findings: null, summary: null }, "insightFacts");
 export {
   IDLE,
   LENSES,

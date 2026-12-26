@@ -258,6 +258,29 @@ export const removeNode = (tree: Tree, id: number): Tree => {
 };
 
 /**
+ * Put a competency that somebody moved under the parent it has now, at its end until that branch is read again. What was known
+ * below it is forgotten, as after a move of one's own. Where that branch is not loaded nothing would draw it: it leaves the tree.
+ *
+ * @param {object} tree The tree.
+ * @param {object} node The competency as it is now.
+ * @returns {object} The new tree.
+ */
+export const followMove = (tree: Tree, node: StructureNode): Tree => {
+    const {id, parentid} = node;
+    const known = tree.nodes[id];
+    if (!known || known.parentid === parentid) {
+        return tree;
+    }
+    const next = removeNode(tree, id);
+    const branch = next.branches[parentid];
+    if (branch) {
+        next.branches[parentid] = {ids: [...branch.ids, id], total: branch.total + 1};
+        next.nodes[id] = node;
+    }
+    return next;
+};
+
+/**
  * A competency's known ancestors, the root first, itself excluded.
  *
  * @param {object} tree The tree.

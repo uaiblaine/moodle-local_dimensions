@@ -65,6 +65,8 @@ export type DialogProps = {
     returnTo: 'opener' | 'item',
     // A form of core's, or controls of the workspace's own when left out.
     holds?: 'controls' | 'form',
+    // Whether it begins near the top of a low window, for what it needs the room of.
+    rises?: boolean,
     onClose: () => void,
     onLostFocus: () => void,
     // Keeps the focus inside it (heldfocus.ts), where its controls go as it is drawn.
@@ -118,8 +120,8 @@ const holdPage = (page: HTMLElement | null): (() => void) => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', onClose, onLostFocus, held,
-        children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, onClose, onLostFocus,
+        held, children} = props;
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
@@ -197,7 +199,8 @@ const Dialog = (props: DialogProps): ReactNode => {
     };
 
     const layer = createPortal(
-        <div className={`local-dimensions-hubv2-scrim${holds === 'form' ? ' moodle-has-zindex' : ''}`} onMouseDown={onVeil}>
+        <div className={['local-dimensions-hubv2-scrim', ...(holds === 'form' ? ['moodle-has-zindex'] : []),
+            ...(rises ? ['local-dimensions-hubv2-scrim--rises'] : [])].join(' ')} onMouseDown={onVeil}>
             <div ref={box} className={className} role="dialog" aria-modal="true" aria-labelledby={labelledby}
                 aria-describedby={describedby}
                 // The name core's own dialogues go by, for what looks for one by its title.

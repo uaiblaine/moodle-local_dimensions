@@ -15,7 +15,8 @@
 
 /**
  * What the bulk dock's three actions decide before they ask the server: which competencies an action acts on, in
- * which order, what the appearance dialogue sends, what the delete confirmation says, and the words of each outcome.
+ * which order, what the appearance window sends, what the delete confirmation says, and the words of each outcome. What runs
+ * them is usebulkruns.ts.
  *
  * A move and a delete act on the picked competencies none of whose ancestors is picked too (topmost): core moves and
  * deletes a competency with its descendants, so a descendant would move twice or be deleted with its ancestor. The
@@ -49,6 +50,15 @@ export const APPEARANCE_FIELDS = ['bgcolor', 'textcolor', 'tag1', 'tag2', 'type'
 
 /** One appearance field. */
 export type AppearanceName = typeof APPEARANCE_FIELDS[number];
+
+/** The label of each field: the competency form's own. */
+export const FIELD_LABELS: Record<AppearanceName, string> = {
+    bgcolor: 'custombgcolor',
+    textcolor: 'customtextcolor',
+    tag1: 'tag1',
+    tag2: 'tag2',
+    type: 'type',
+};
 
 /** The fields holding a hex colour; the others are selects. */
 export const COLOUR_FIELDS: readonly AppearanceName[] = ['bgcolor', 'textcolor'];
@@ -122,15 +132,14 @@ export const topmost = (tree: Tree, ids: number[]): number[] => {
 };
 
 /**
- * Whether a parent may take every subject of a move: not one of them, nor inside one of them.
+ * The picks that go with a competency as it moves or is deleted: itself, and those under it.
  *
  * @param {object} tree The tree.
- * @param {Array} subjects The competencies to move.
- * @param {number} target The new parent, ROOT for the top level.
- * @returns {boolean} Whether it may.
+ * @param {Array} ids The picked competencies.
+ * @param {number} id The competency.
+ * @returns {Array} Those of them.
  */
-export const targetAllowed = (tree: Tree, subjects: number[], target: number): boolean =>
-    target === ROOT || !subjects.some((id) => isWithin(tree, target, id));
+export const pickedWithin = (tree: Tree, ids: number[], id: number): number[] => ids.filter((other) => isWithin(tree, other, id));
 
 /**
  * A move of several competencies under one parent: the topmost picked, in the tree's order, less those already
@@ -155,7 +164,7 @@ export const movePlan = (tree: Tree, ids: number[], target: number): {move: numb
  * @param {Array} names Every name, in order.
  * @returns {object} The names shown and the number left out.
  */
-export const preview = (names: string[]): {shown: string[], more: number} =>
+export const preview = <T, >(names: T[]): {shown: T[], more: number} =>
     ({shown: names.slice(0, PREVIEW_NAMES), more: Math.max(0, names.length - PREVIEW_NAMES)});
 
 /** One competency's delete check, or the failure to read it. */
@@ -211,19 +220,33 @@ export const dockCount = (labels: Labels, count: number, hidden: number): string
 };
 
 /**
- * What the polite region says after an appearance change.
+ * What is said after an appearance change: the field by its name when it was one alone, so that two passes over the same picks are
+ * told apart.
  *
  * @param {object} labels The labels.
  * @param {number} changed How many competencies' values changed.
+ * @param {Array} names The fields that were sent.
  * @returns {string} The words.
  */
-export const appearanceOutcome = (labels: Labels, changed: number): string =>
-    (changed === 0 ? labels.hubv2_bulk_appearance_none : fillCount(labels, 'hubv2_bulk_appearance_done', changed));
+export const appearanceOutcome = (labels: Labels, changed: number, names: AppearanceName[]): string => {
+    if (changed === 0) {
+        return labels.hubv2_bulk_appearance_none;
+    }
+    if (names.length !== 1) {
+        return fillCount(labels, 'hubv2_bulk_appearance_done', changed);
+    }
+    const template = changed === 1 ? labels.hubv2_bulk_appearance_done_field_one : labels.hubv2_bulk_appearance_done_field;
+    return fillObject(template, {field: labels[FIELD_LABELS[names[0]]], count: String(changed)});
+};
 
 /** How a bulk move ended. */
 export type MoveResult = {
     moved: number,
     skipped: number,
+    // How many other picks went with those that moved, being inside them, and how many of those that moved are under the parent
+    // and not at the place asked for.
+    along: number,
+    astray: number,
     // The competency that stopped the run, and why; null when none did. Without a reason nobody knows whether it moved.
     refused: {name: string, reason: string | null} | null,
     // How many were not tried after it.
@@ -231,8 +254,9 @@ export type MoveResult = {
 };
 
 /**
- * What is said after a bulk move: how many moved, how many were skipped as already there, and, when one stopped the run,
- * which and why, or that nobody knows whether it moved, and how many were not tried.
+ * What is said after a bulk move: how many moved and how many picks went with them, as the dialogue counted them, how many were
+ * skipped as already there or are not where they were asked, and, when one stopped the run, which and why, or that nobody knows
+ * whether it moved, and how many were not tried.
  *
  * @param {object} labels The labels.
  * @param {object} result How it ended.
@@ -240,6 +264,12 @@ export type MoveResult = {
  */
 export const moveOutcome = (labels: Labels, result: MoveResult): string => {
     const parts = [fillCount(labels, 'hubv2_bulk_move_done', result.moved)];
+    if (result.along > 0) {
+        parts.push(fillCount(labels, 'hubv2_bulk_move_went', result.along));
+    }
+    if (result.astray > 0) {
+        parts.push(fillCount(labels, 'hubv2_bulk_move_astray', result.astray));
+    }
     if (result.skipped > 0) {
         parts.push(fillCount(labels, 'hubv2_bulk_move_skipped', result.skipped));
     }
@@ -299,6 +329,8 @@ export type DeleteResult = {
     deleted: number,
     // The names of those core did not delete: refused by the check, or at the commit.
     kept: string[],
+    // How many were found to be gone: somebody else deleted them.
+    gone: number,
     // The name of the one nobody answered for, null when there is none, and how many were not tried after it.
     lost: string | null,
     left: number,
@@ -312,10 +344,13 @@ export type DeleteResult = {
  * @returns {string} The words.
  */
 export const deleteOutcome = (labels: Labels, result: DeleteResult): string => {
-    const {deleted, kept, lost, left} = result;
+    const {deleted, kept, gone, lost, left} = result;
     const parts = [fillCount(labels, 'hubv2_bulk_delete_done', deleted)];
     if (kept.length > 0) {
         parts.push(fill(labels.hubv2_bulk_delete_kept, kept.join(', ')));
+    }
+    if (gone > 0) {
+        parts.push(fillCount(labels, 'hubv2_bulk_gone', gone));
     }
     if (lost !== null) {
         parts.push(fill(labels.hubv2_delete_unknown, lost));

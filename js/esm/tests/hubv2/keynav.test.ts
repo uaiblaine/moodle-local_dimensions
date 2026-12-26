@@ -23,7 +23,7 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, navOrder, nodeName, panTarget, survivorKey, typeAhead,
+    branchTarget, entryKey, isTypeAheadKey, keyAction, middleTarget, navOrder, nodeName, panTarget, survivorKey, typeAhead,
 } from '../../src/hubv2/keynav';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
@@ -391,6 +391,21 @@ describe('when the view pans to a focused node', () => {
         const target = panTarget({...card, x: 1000, y: 1000}, viewport, {width: 800, height: 240},
             [strip, {x: 200, y: 129, width: 400, height: 96}]);
         expect(target).toEqual({x: 1120, y: 1000 + 120 - 40});
+    });
+
+    it('takes the middle of what the page shows of the map, and none of what is past the window\'s end', () => {
+        // The window ends 300 px down a map of 600, and the site's bar covers its first 40.
+        const seen = {...view, from: 40, to: 300};
+        // Between 40 and 300 the card of 76 stands at 132; it is centred on the point 300 px down, 168 under its top.
+        expect(middleTarget(card, 1, seen, [])).toEqual({x: 220, y: 100 - 132 + 300});
+        expect(middleTarget(card, 1, view, [])).toEqual({x: 220, y: 138});
+        // Whole on the map and under the window's end; whole and under the bar; and in sight.
+        expect(panTarget({...card, y: 240}, {x: 0, y: 0, zoom: 1}, view, [])).toBeNull();
+        expect(panTarget({...card, y: 240}, {x: 0, y: 0, zoom: 1}, seen, [])).toEqual({x: 220, y: 240 - 132 + 300});
+        expect(panTarget({...card, y: 30}, {x: 0, y: 0, zoom: 1}, seen, [])).toEqual({x: 220, y: 30 - 132 + 300});
+        expect(panTarget({...card, y: 60}, {x: 0, y: 0, zoom: 1}, seen, [])).toBeNull();
+        // The least move, of a card that what stands there came over: up to 16 px off the window's end.
+        expect(branchTarget({...card, y: 240}, [], {x: 0, y: 0, zoom: 1}, seen, [])).toEqual({x: 400, y: 300 + 240 + 76 - 284});
     });
 
     it('reads the node through the zoom and the pan', () => {

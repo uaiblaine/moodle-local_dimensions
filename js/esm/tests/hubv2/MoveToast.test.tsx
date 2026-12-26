@@ -35,10 +35,10 @@ const labels = {...Object.fromEntries(KEYS.map((key) => [key, key])), 'hubv2_und
  * @returns {object} What it calls.
  */
 const draw = (toast: Partial<MoveToastProps['toast']> = {}) => {
-    const calls = {onUndo: jest.fn(), onAgain: jest.fn(), onClose: jest.fn(), onRoom: jest.fn()};
+    const calls = {onUndo: jest.fn(), onAgain: jest.fn(), onClose: jest.fn(), onTold: jest.fn(), onRoom: jest.fn()};
     const said = '"A" moved to "B", position 1 of 2.';
     const view = render(<MoveToast labels={labels} {...calls}
-        toast={{serial: 1, text: 'Moved to B', said, failed: false, undo: true, flight: null, ...toast}} />);
+        toast={{serial: 1, text: 'Moved to B', said, failed: false, undo: true, flight: null, standing: [], ...toast}} />);
     return {...calls, ...view};
 };
 
@@ -66,45 +66,52 @@ describe('the message about a move', () => {
     afterEach(() => jest.useRealTimers());
 
     it('goes after its time, and not before', () => {
-        const {onClose} = draw();
+        const {onTold} = draw();
         pass(TOLD - 1);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onTold).not.toHaveBeenCalled();
         pass(1);
-        expect(onClose).toHaveBeenCalledWith(false);
+        expect(onTold).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays for as long as it says how far a run is, with no way to close it', () => {
+        const {onTold} = draw({going: true, undo: false});
+        pass(TOLD * 3);
+        expect(onTold).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
     });
 
     it('stays while the pointer is on it, and counts again once it leaves', () => {
-        const {onClose} = draw();
+        const {onTold} = draw();
         fireEvent.mouseEnter(box());
         pass(TOLD * 3);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onTold).not.toHaveBeenCalled();
         fireEvent.mouseLeave(box());
         pass(TOLD - 1);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onTold).not.toHaveBeenCalled();
         pass(1);
-        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onTold).toHaveBeenCalledTimes(1);
     });
 
     it('stays while the focus is on it', () => {
-        const {onClose} = draw();
+        const {onTold} = draw();
         act(() => screen.getByRole('button', {name: 'Undo'}).focus());
         pass(TOLD * 3);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onTold).not.toHaveBeenCalled();
         // From one of its buttons to the other is still on it.
         act(() => screen.getByRole('button', {name: 'Close'}).focus());
         pass(TOLD * 3);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onTold).not.toHaveBeenCalled();
         act(() => screen.getByRole('button', {name: 'Close'}).blur());
         pass(TOLD);
-        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onTold).toHaveBeenCalledTimes(1);
     });
 
     it('stays until it is closed when something went wrong', () => {
-        const {onClose} = draw({failed: true, undo: false});
+        const {onClose, onTold} = draw({failed: true, undo: false});
         pass(TOLD * 10);
-        expect(onClose).not.toHaveBeenCalled();
+        expect([onClose, onTold].map((call) => call.mock.calls.length)).toEqual([0, 0]);
         fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-        expect(onClose).toHaveBeenCalledWith(true);
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('closes on Escape, which goes no further', () => {
@@ -113,7 +120,34 @@ describe('the message about a move', () => {
         document.addEventListener('keydown', outside);
         expect(fireEvent.keyDown(screen.getByRole('button', {name: 'Undo'}), {key: 'Escape'})).toBe(false);
         document.removeEventListener('keydown', outside);
-        expect(onClose).toHaveBeenCalledWith(true);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('has what went wrong before over what is told now, each with its own button, and the focus stays on it', () => {
+        const [first, second] = [{ask: {id: 1}}, {ask: {id: 2}}] as never[];
+        const failed = {serial: 1, text: 'A unknown', said: 'A unknown', flight: first};
+        const {rerender, onAgain, onClose, onTold} = draw({...failed, failed: true, undo: false});
+        const button = screen.getByRole('button', {name: 'Read again'});
+        act(() => button.focus());
+        const [calls, told] = [{onUndo: jest.fn(), onAgain, onClose, onTold}, {text: 'Cleared', said: 'Cleared', failed: false}];
+        const other = {serial: 2, text: 'B unknown', said: 'B unknown', flight: second};
+        rerender(<MoveToast labels={labels} {...calls}
+            toast={{...told, serial: 3, undo: true, flight: null, standing: [failed, other]}} />);
+        expect([...box().querySelectorAll('p')].map((line) => line.textContent)).toEqual(['A unknown', 'B unknown', 'Cleared']);
+        expect(document.activeElement).toBe(button);
+        fireEvent.click(screen.getAllByRole('button', {name: 'Read again'})[1]);
+        expect(onAgain.mock.calls).toEqual([[second]]);
+        expect(screen.getByRole('button', {name: 'Undo'})).not.toBeNull();
+        expect(box().classList.contains('local-dimensions-hubv2-movetoast--whole')).toBe(true);
+        // The time of what is told now is counted all the same.
+        act(() => button.blur());
+        pass(TOLD);
+        expect([onTold, onClose].map((call) => call.mock.calls.length)).toEqual([1, 0]);
+        // How far a run is cannot be closed, but what went wrong over it can.
+        rerender(<MoveToast labels={labels} {...calls}
+            toast={{...told, serial: 4, undo: false, flight: null, going: true, standing: [failed]}} />);
+        fireEvent.click(screen.getByRole('button', {name: 'Close'}));
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('offers to undo, to read again, or neither, and is no live region', () => {

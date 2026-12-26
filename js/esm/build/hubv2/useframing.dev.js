@@ -16,10 +16,18 @@ import { useCallback, useEffect, useRef } from "react";
 import { branchTarget } from "./keynav";
 import { fitOptions } from "./toolgroups";
 import { motionDuration } from "./motion";
+import { pageSight } from "./scroller";
 import { useHand } from "./usehand";
 const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
+const LEAST_SIGHT = 160;
+const mapSight = /* @__PURE__ */ __name((canvas, box) => {
+  const sight = pageSight(canvas);
+  const from = Math.max(0, sight.top - box.top);
+  const to = Math.min(box.height, sight.bottom - box.top);
+  return to - from < LEAST_SIGHT ? { from: 0, to: box.height } : { from, to };
+}, "mapSight");
 const measureMap = /* @__PURE__ */ __name((canvas) => {
   const map = canvas?.querySelector(".react-flow");
   if (!canvas || !map) {
@@ -30,7 +38,7 @@ const measureMap = /* @__PURE__ */ __name((canvas) => {
     const rect = overlay.getBoundingClientRect();
     return { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
   });
-  return { view: { width: box.width, height: box.height }, obstacles };
+  return { view: { width: box.width, height: box.height, ...mapSight(canvas, box) }, obstacles };
 }, "measureMap");
 const coveredFoot = /* @__PURE__ */ __name((canvas) => {
   const foot = canvas?.querySelector(FOOT);

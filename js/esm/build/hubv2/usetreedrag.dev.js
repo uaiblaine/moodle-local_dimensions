@@ -378,6 +378,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
 }, "useTreeDrag");
 export {
   QUICK,
+  swallowClick,
   useTreeDrag
 };
 //# sourceMappingURL=usetreedrag.dev.js.map

@@ -27,9 +27,10 @@ import {goTo} from '../../src/hubv2/goto';
  *
  * @param {Array|null} pathids The path that is known.
  * @param {Array} read What the tree has then.
+ * @param {Function} still Whether it is still wanted then.
  * @returns {Promise} Resolves with what was done, in order, and whether it was there.
  */
-const go = async(pathids: number[] | null, read: number[]): Promise<{done: string[], there: boolean}> => {
+const go = async(pathids: number[] | null, read: number[], still?: () => boolean): Promise<{done: string[], there: boolean}> => {
     const done: string[] = [];
     let tree: number[] = [];
     const there = await goTo(17, pathids, {
@@ -40,6 +41,7 @@ const go = async(pathids: number[] | null, read: number[]): Promise<{done: strin
         has: (id) => tree.includes(id),
         select: (id) => done.push(`select ${id}`),
         gone: () => done.push('gone'),
+        still,
     });
     return {done, there};
 };
@@ -51,6 +53,12 @@ describe('going to a competency', () => {
 
     it('selects nothing and says so when its branch no longer has it', async() => {
         expect(await go([5], [5])).toEqual({done: ['open 5 17', 'gone'], there: false});
+    });
+
+    it('neither selects it nor says anything once the person has gone elsewhere meanwhile', async() => {
+        expect(await go([5], [5, 17], () => false)).toEqual({done: ['open 5 17'], there: false});
+        expect(await go([5], [5], () => false)).toEqual({done: ['open 5 17'], there: false});
+        expect((await go([5], [5, 17], () => true)).there).toBe(true);
     });
 
     it('says so at once when the server knows of none', async() => {

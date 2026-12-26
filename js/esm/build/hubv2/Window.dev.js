@@ -7,7 +7,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * It decides nothing: the cross, Escape and the caller's own Cancel all ask the caller (onDismiss), who closes it or
  * not. Its height does not follow its content, so the buttons stay where they are while a form is drawn and an editor
- * loads. The title takes the focus at the opening, and the focus goes back to the element that had it (Dialog.tsx).
+ * loads; one whose fields are all there as it opens takes theirs. The title takes the focus at the opening, and the focus goes
+ * back to the element that had it (Dialog.tsx).
  *
  * @module     local_dimensions/hubv2/Window
  * @copyright  2026 Anderson Blaine
@@ -15,14 +16,14 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useId, useRef } from "react";
 import Dialog from "./Dialog";
-const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostFocus, foot, children }) => {
+const Window = /* @__PURE__ */ __name(({ labels, title, busy, fits = false, onDismiss, onLostFocus, foot, children }) => {
   const heading = useRef(null);
   const id = useId();
   return /* @__PURE__ */ jsxDEV(
     Dialog,
     {
       labelledby: `${id}-title`,
-      className: "local-dimensions-hubv2-dialog local-dimensions-hubv2-window",
+      className: fits ? "local-dimensions-hubv2-dialog local-dimensions-hubv2-window local-dimensions-hubv2-window--fits" : "local-dimensions-hubv2-dialog local-dimensions-hubv2-window",
       initialFocus: heading,
       returnTo: "opener",
       holds: "form",
@@ -44,7 +45,7 @@ const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostF
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-              lineNumber: 63,
+              lineNumber: 68,
               columnNumber: 17
             }
           ),
@@ -58,7 +59,7 @@ const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostF
               onClick: onDismiss,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-                lineNumber: 67,
+                lineNumber: 72,
                 columnNumber: 21
               })
             },
@@ -66,28 +67,28 @@ const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostF
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-              lineNumber: 65,
+              lineNumber: 70,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 62,
+          lineNumber: 67,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-window-body", children }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 70,
+          lineNumber: 75,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: foot }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 71,
+          lineNumber: 76,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "toast-wrapper mx-auto py-0 fixed-top", role: "status", "aria-live": "polite" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 74,
+          lineNumber: 79,
           columnNumber: 13
         })
       ]
@@ -96,7 +97,7 @@ const Window = /* @__PURE__ */ __name(({ labels, title, busy, onDismiss, onLostF
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-      lineNumber: 60,
+      lineNumber: 63,
       columnNumber: 9
     }
   );

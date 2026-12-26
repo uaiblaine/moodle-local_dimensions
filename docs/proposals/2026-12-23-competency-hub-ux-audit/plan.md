@@ -1,7 +1,7 @@
 # Plan: stages, gates and the owner's decisions
 
 **State on 2026-12-24:** the owner accepted the recommendations of all twenty-five decisions, O1 to O25, and asked to
-start. O24 replaces O16: the classic view goes at the end of S6. The stages run in the order of the table, R1 right after
+start. O24 replaces O16: the classic view goes at the end of S6, as its part B, a pull request of its own. The stages run in the order of the table, R1 right after
 S1 and R2 after S6; a stage that is done says so beside its name.
 
 Nothing here started before the owner's yes, given on 2026-12-24. Each stage is one pull request that can merge alone and leaves the
@@ -17,7 +17,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S3** The tree moves, done in `2026100568` | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
 | **S4** The map, done in `2026100569` | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
-| **S6** Several, and the checker | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); to decide there: whether several moved together get a position, which S3 left at the end | new bulk actions, new checks | Tier 2 with Behat |
+| **S6** Several, and the checker: part A done in `2026100571`; part B is O24, the classic view | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
 | **S7** Other widths and states | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
@@ -94,7 +94,7 @@ could put the rule back.
   (`filter_by_context()`, gate `huc11_structure_tab_children`). The classic list still names hidden structures to a reader; the
   workspace no longer does.
 - For S6, too: while a move is being written only the last action asked for is carried out after it, so two structures hidden in that
-  moment would be one.
+  moment would be one. Mended in its part A: all are, in their order.
 - For S7: "?" and its button; the bar on a phone, which wraps to two lines, or three in classic mode, where the board has another one;
   the skeleton, in place of the frame that waits. A long structure's name is whole in the list, on up to four lines, and cut on the
   bar's own button, where a finger has no tooltip to read the rest: the panel has it.
@@ -108,6 +108,30 @@ could put the rule back.
 - Seen and left: a template's form opens blank when somebody else deleted it, though core refuses its save; the search stops at 25
   results without saying so; outside the bar a tooltip still stays after a press of the mouse, until the focus goes elsewhere.
 - The fleet's Design System (`moodle-dev`) has to follow in `container-picker.md` and `segmented-control.md`.
+
+**What S6's part A left.** Its design and the decisions on the objections to it are told in the pull request; what they settled that the
+boards do not show, and what is still open:
+
+- Decided against a board: a picked row or card has no ground (U4 asked for a paler one), since a ground is the current one's and, on a card,
+  a lens's. The checker's "Link" of board 7 is no solid button: the toolbar's first action is always the solid one, and the list names the
+  action in words. The title of the check counts every kind, where the board drew one.
+- For part B: the classic view, with the rows that hold its mode; the way out when the workspace does not start; a template's form that opens
+  blank when somebody else deleted it.
+- For S7: the bottom sheet, and "Pick several" in a phone's menu. No tool to pick by area is offered where only a finger points, since the
+  toolbar has no room for it there and one finger pans.
+- For S8: a toolbar group more: "Pick by area" took the second group's last place.
+- For S9: the rectangle catches only the cards that are drawn, and does not scroll the map at its edge. Rectangles add up.
+- A place for several stops at 500 of core's calls (`CALLS_MAX`): 505 took 1.0 s on PostgreSQL and 0.6 s on MariaDB, on this machine and with
+  16 queries a call, so about 8 s where a query takes 1 ms. A position is a number over 100 siblings, as for one.
+- An appearance and a move of several have no Undo: the service writes one value to all, and the offer holds one move.
+- Seen and left: moving one competency by its own menu lets go, without a word, of what was picked inside it; clearing the picks ends the
+  offer to undo the last move, since there is one message; "Check again" that finds the same number says nothing. The next move of a
+  competency takes away what went wrong before it, "Read again" included, as it did before this stage. The five names over the "Move"
+  window's list (V12) are scrolled away on a low window as it opens.
+- Not looked at on a site: a screen reader, a finger, a pen, Safari, forced colours by the system. `hub-several` and `hub-check` are in
+  `shots.json` and not taken yet.
+- The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, `node-card.md`, `canvas-toolbar.md`, `contrast-panel.md`,
+  `docked-panel.md` and in the dock's own file, whose narrow step has one row.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the

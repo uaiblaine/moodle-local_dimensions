@@ -255,6 +255,7 @@ body {
     --local-dimensions-elevation-lg: var(--dimensions-elevation-lg, 0 12px 32px var(--local-dimensions-shadow));
     --local-dimensions-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
     --local-dimensions-lens-mid: color-mix(in srgb, var(--local-dimensions-info-edge) 60%, var(--local-dimensions-info-ink));
+    --local-dimensions-picked-line: color-mix(in srgb, var(--local-dimensions-brand-edge) 40%, var(--local-dimensions-brand-ink));
 }
 
 /* ============================================
@@ -607,6 +608,51 @@ body {
 
 .local-dimensions-contrast-value {
     color: var(--local-dimensions-ink-muted);
+}
+
+/* Several: each name drawn in its own two colours, with its ratio. Five rows are seen, and the rest scroll. */
+.local-dimensions-contrast-each {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    max-height: 11.6875rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.local-dimensions-contrast-one {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.local-dimensions-contrast-name {
+    min-width: 0;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--local-dimensions-radius-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-contrast-own {
+    flex: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-contrast-own--low {
+    background-color: var(--local-dimensions-surface-alt);
+    color: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-contrast-own--low > .fa {
+    margin-inline-end: 0.25rem;
+    font-size: 0.75rem;
 }
 
 /* The tones of the verdict, the standard's label and the two levels: ground, edge and ink of one family each. The
@@ -9517,7 +9563,7 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 }
 
 /* It has the focus itself where a finger opened it. */
-.local-dimensions-hubv2-popover:focus-visible {
+:root .local-dimensions-hubv2-popover:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -9571,7 +9617,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
-.local-dimensions-hubv2-popsearch input {
+/* The ring is the box's, over the icon as well; :root, because the theme's ring for every field comes later. */
+:root .local-dimensions-hubv2-popsearch input {
     flex: 1 1 auto;
     min-width: 0;
     border: 0;
@@ -9623,8 +9670,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     text-align: start;
 }
 
-.local-dimensions-hubv2-popname:focus-visible,
-.local-dimensions-hubv2-popmore:focus-visible {
+:root .local-dimensions-hubv2-popname:focus-visible,
+:root .local-dimensions-hubv2-popmore:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -9840,7 +9887,7 @@ p.local-dimensions-hubv2-popline {
     color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-hubv2-quiet:focus-visible {
+:root .local-dimensions-hubv2-quiet:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -9941,7 +9988,7 @@ p.local-dimensions-hubv2-popline {
     content: "";
 }
 
-.local-dimensions-hubv2-splitter:focus-visible {
+:root .local-dimensions-hubv2-splitter:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -10047,21 +10094,29 @@ p.local-dimensions-hubv2-popline {
 }
 
 /* Core rings an item however it took the focus, a press included, and rings the first child of an open one instead, which in
-   its trees holds the whole branch and here is the pick box. The tree has one ring, inside the row, for the keyboard. */
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus,
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow[aria-expanded="true"]:focus > :first-child {
+   its trees holds the whole branch and here is the pick box. The tree has one ring, inside the row, for the keyboard. Core takes
+   the outline of a closed item away with [role="treeitem"]:not([aria-expanded="true"]):focus, in a sheet that comes later: what a
+   row has with the focus weighs more than that. */
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus,
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow[aria-expanded="true"]:focus > :first-child {
     box-shadow: none;
 }
 
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+/* A picked row: its box says it, and an edge, with the focus too. The ground and the strong edge are the current row's, which
+   keeps them when it is picked. */
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow-picked:not(.local-dimensions-hubv2-orow-selected) {
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
 }
 
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected,
 .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected:focus {
     background-color: var(--local-dimensions-brand-tint);
-    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-ink);
 }
 
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
@@ -10119,8 +10174,8 @@ p.local-dimensions-hubv2-popline {
 }
 
 /* The row that would receive the one dragged, and that waits for the one on its way. */
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
-.local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into:hover {
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into:hover {
     background-color: var(--local-dimensions-info-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-info-edge);
 }
@@ -10244,8 +10299,7 @@ p.local-dimensions-hubv2-popline {
     color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-hubv2-orow > .local-dimensions-hubv2-otoggle,
-.local-dimensions-hubv2-orow > .local-dimensions-hubv2-pickwrap {
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-otoggle {
     margin-inline-end: 0.125rem;
 }
 
@@ -10862,7 +10916,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     background-color: var(--local-dimensions-surface-alt);
 }
 
-button.local-dimensions-hubv2-fold-row:focus-visible {
+:root button.local-dimensions-hubv2-fold-row:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -10919,7 +10973,8 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     position: relative;
 }
 
-.local-dimensions-hubv2-search-icon {
+/* Two classes: the theme's icon sheet, which comes later, sets the line height of every icon. */
+.local-dimensions-hubv2-search .local-dimensions-hubv2-search-icon {
     position: absolute;
     top: 0;
     inset-inline-start: 0.75rem;
@@ -10942,13 +10997,13 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     text-overflow: ellipsis;
 }
 
-.local-dimensions-hubv2-search-field:focus-visible {
+:root .local-dimensions-hubv2-search-field:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
 @media (pointer: coarse) {
-    .local-dimensions-hubv2-search-icon {
+    .local-dimensions-hubv2-search .local-dimensions-hubv2-search-icon {
         line-height: 2.75rem;
     }
 
@@ -10987,7 +11042,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     background-color: var(--local-dimensions-surface-alt);
 }
 
-.local-dimensions-hubv2-search-hit:focus-visible {
+:root .local-dimensions-hubv2-search-hit:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -11081,10 +11136,12 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     background-color: var(--local-dimensions-brand-fill);
 }
 
-/* A band is its colour and nothing else. */
+/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-cardband,
-    .local-dimensions-hubv2-band {
+    .local-dimensions-hubv2-band,
+    .local-dimensions-hubv2-swatch,
+    .local-dimensions-colour-fill {
         forced-color-adjust: none;
     }
 }
@@ -11427,7 +11484,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 }
 
 /* The items touch each other: the ring is drawn inwards so it never covers a neighbour. */
-.local-dimensions-hubv2-menu-item:focus-visible {
+:root .local-dimensions-hubv2-menu-item:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -11671,13 +11728,18 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     content: "·";
 }
 
-/* Where the message about a move stands: over the foot of the tree, taking no room in the column. It sticks to the window's
-   foot, above the bulk dock, where the page scrolls and the list does not. The map alone has it over its own foot. */
-.local-dimensions-hubv2-messageslot {
+/* What stands at the tree's foot: the message about a move, over the rows and taking no room in the column, and a lens's legend
+   while no map is drawn to have it. Both stick to the window's foot, above the bulk dock, where the page scrolls and the list
+   does not. The map alone has the message over its own foot. */
+.local-dimensions-hubv2-treestand {
     position: sticky;
     bottom: var(--local-dimensions-hubv2-messagefoot);
     z-index: 2;
     flex: none;
+}
+
+.local-dimensions-hubv2-messageslot {
+    position: relative;
     height: 0;
 }
 
@@ -11699,12 +11761,18 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 }
 
 /* What stands at the map's foot, over the map and taking no room of it. It sticks to the window's foot, above the bulk dock,
-   where the page scrolls, as the tree's message does. */
+   where the page scrolls, as the tree's message does. It is as tall as what it holds, or that would rise over the tree where the
+   panes stand one under the other and only the head of the map is in the window. */
+.local-dimensions-hubv2-canvas > .react-flow {
+    margin-bottom: calc(-1rem - var(--local-dimensions-hubv2-mapfoot));
+}
+
 .local-dimensions-hubv2-mapslot {
     position: sticky;
     bottom: calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem);
     z-index: 5;
-    height: 0;
+    height: calc(1rem + var(--local-dimensions-hubv2-mapfoot));
+    pointer-events: none;
 }
 
 /* As far from the map's edges as the outline's divider reaches over it. The toolbar at the start and the legend at the end share
@@ -11808,6 +11876,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     width: fit-content;
     max-width: 24rem;
     margin-inline: auto;
+    pointer-events: auto;
 }
 
 /* The message about the last move (MoveToast.tsx). Its words take the width they need, and its buttons go under them in a
@@ -11859,10 +11928,20 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-/* What went wrong is read whole, and so is what hiding a structure does. */
+/* What went wrong is read whole, and so is what hiding a structure does. It stays until it is closed, with what is told after it:
+   more than half the window would leave nothing of the tree. */
+.local-dimensions-hubv2-movetoast--whole {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
 .local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text {
     display: block;
     flex-basis: 100%;
+}
+
+.local-dimensions-hubv2-movetoast--told .local-dimensions-hubv2-movetoast-text {
+    display: block;
 }
 
 .local-dimensions-hubv2-movetoast-button,
@@ -12118,11 +12197,17 @@ body.local-dimensions-hubv2-held {
 }
 
 /* What the footer has beside its buttons stands at the other end of it. */
-.local-dimensions-hubv2-window-link,
+.local-dimensions-hubv2-dialog-foot .local-dimensions-hubv2-window-link,
 .local-dimensions-hubv2-window-status {
     align-self: center;
     margin-inline-end: auto;
     font-size: 0.875rem;
+}
+
+/* A long one wraps beside the buttons, and does not send the last of them to another line. */
+.local-dimensions-hubv2-window-status {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 /* While the form is on its way: its rows, a label and a field each, where the form then draws them. */
@@ -12276,7 +12361,7 @@ body.local-dimensions-hubv2-held {
     overscroll-behavior: contain;
 }
 
-.local-dimensions-hubv2-uselist:focus-visible {
+:root .local-dimensions-hubv2-uselist:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
@@ -12392,6 +12477,23 @@ body.local-dimensions-hubv2-held {
     max-width: 32rem;
 }
 
+/* In a low window it begins half a rem from the top, for its list and what is chosen in it. */
+@media (max-height: 43.75rem) {
+    .local-dimensions-hubv2-scrim.local-dimensions-hubv2-scrim--rises {
+        padding-top: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-movedialog {
+        max-height: calc(100vh - 1.5rem);
+    }
+}
+
+/* What it says of several may be more than a low window has room for beside the least of its list. */
+.local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-body,
+.local-dimensions-hubv2-bulkdialog .local-dimensions-hubv2-dialog-body {
+    overflow-y: auto;
+}
+
 .local-dimensions-hubv2-dialog-head {
     display: flex;
     align-items: center;
@@ -12436,6 +12538,12 @@ body.local-dimensions-hubv2-held {
     background-color: var(--local-dimensions-warning-tint);
     color: var(--local-dimensions-warning-ink);
     font-size: 0.875rem;
+}
+
+/* What is lost, right over the buttons: it stays in sight however far what is over it is scrolled. */
+.local-dimensions-hubv2-dialog .local-dimensions-hubv2-dialog-loss {
+    flex: none;
+    margin: 0.25rem 1rem 0.75rem;
 }
 
 .local-dimensions-hubv2-dialog-foot {
@@ -12568,12 +12676,19 @@ body.local-dimensions-hubv2-held {
     background-color: var(--local-dimensions-surface-alt);
 }
 
-.local-dimensions-hubv2-pick:focus-visible {
+/* These are items of a tree too, with core's rules on them as the outline's rows. */
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick:focus,
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick[aria-expanded="true"]:focus > :first-child {
+    box-shadow: none;
+}
+
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
-.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
+.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen,
+:root .local-dimensions-hubv2-picklist .local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen:focus {
     background-color: var(--local-dimensions-brand-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
     font-weight: 600;
@@ -12593,6 +12708,13 @@ body.local-dimensions-hubv2-held {
 }
 
 /* The position under the chosen parent: a list of places, or a number with how many there are and what it follows. */
+.local-dimensions-hubv2-placefield {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
 .local-dimensions-hubv2-placerow {
     display: flex;
     align-items: center;
@@ -12728,8 +12850,8 @@ body.local-dimensions-hubv2-held {
 }
 
 /*
- * The lenses and the checker (LensButton.tsx, Legend.tsx, LensPanel.tsx, lenses.ts, findings.ts). A lens never speaks by
- * colour alone: each mark has a shape (a dashed edge, an icon) or a number, and words on the card, in its name and in the
+ * The lenses and the checker (LensButton.tsx, Legend.tsx, LensPanel.tsx, Checker.tsx, lenses.ts, findings.ts). A lens never speaks
+ * by colour alone: each mark has a shape (a dashed edge, an icon) or a number, and words on the card, in its name and in the
  * legend.
  */
 .local-dimensions-hubv2-lensicon {
@@ -13093,6 +13215,12 @@ body.local-dimensions-hubv2-held {
     text-align: start;
 }
 
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-listname {
+        min-height: 2.75rem;
+    }
+}
+
 .local-dimensions-hubv2-listname:hover {
     background-color: var(--local-dimensions-surface-alt);
 }
@@ -13221,54 +13349,89 @@ body.local-dimensions-hubv2-held {
     gap: 0.5rem;
 }
 
-.local-dimensions-hubv2-codes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
+/*
+ * The checker (Checker.tsx): a folded row for each kind, as the panel's other sections, and in it a list of names by branch, as a
+ * lens's. Its sign is amber, since it warns; its number is the kind's own.
+ */
+.local-dimensions-hubv2-fold-row .local-dimensions-hubv2-checksign {
+    width: 1rem;
+    color: var(--local-dimensions-warning-ink);
+    font-size: 0.875rem;
 }
 
-.local-dimensions-hubv2-findings {
+.local-dimensions-hubv2-checktitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-checkbody {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0 1.25rem 1rem;
 }
 
-.local-dimensions-hubv2-finding {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: var(--local-dimensions-radius-md);
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink);
+.local-dimensions-hubv2-checkbranch {
+    margin-top: 0.5rem;
 }
 
-/* The chosen finding: a thicker edge and the brand's tint; its Reveal button is pressed. */
-.local-dimensions-hubv2-finding.local-dimensions-hubv2-finding--chosen {
-    border: 2px solid var(--local-dimensions-brand-edge);
-    background-color: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-ink-strong);
+.local-dimensions-hubv2-checkbranch .local-dimensions-hubv2-kicker {
+    margin-bottom: 0.25rem;
+    overflow-wrap: anywhere;
 }
 
-.local-dimensions-hubv2-finding-title {
-    font-size: 0.875rem;
-    font-weight: 600;
+/* The lines that stand for the insights while they are read. */
+.local-dimensions-hubv2-insights-loading .local-dimensions-sk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
 }
 
-.local-dimensions-hubv2-finding-name {
-    font-size: 0.875rem;
+/* Over the empty state, and over what is still being read, the head has no list to part from. */
+.local-dimensions-hubv2-sec.local-dimensions-hubv2-checkhead {
+    border-bottom: 0;
 }
 
-.local-dimensions-hubv2-empty--compact {
-    color: var(--local-dimensions-ink-muted);
+.local-dimensions-hubv2-checkclean {
+    padding: 1rem 1.25rem;
 }
 
-/* The bulk dock's selection: a real check box at the start of each competency row and card (Design System D129 to
-   D132). On the map the box shows on hover, on focus and while anything is picked. */
+.local-dimensions-hubv2-oempty-title:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+/* The bulk dock's selection: a real check box at the start of each competency row and card (Design System D129 to D132). It shows
+   on hover, on focus and while anything is picked, and always where a finger may point, which has no hover. Its place is kept.
+   What is pressed is 24px square at least, with the box drawn where it was. */
 .local-dimensions-hubv2-pickwrap {
     display: inline-flex;
     flex: none;
     align-items: center;
+    align-self: stretch;
+    box-sizing: content-box;
     width: 1rem;
+    min-height: 1.5rem;
     margin: 0;
+    padding-inline: 0.25rem;
+    opacity: 0;
+    transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+}
+
+/* What the room round it takes, its margins give back. */
+.local-dimensions-hubv2-orow > .local-dimensions-hubv2-pickwrap {
+    margin-inline: -0.25rem -0.125rem;
+}
+
+.local-dimensions-hubv2-orow:hover > .local-dimensions-hubv2-pickwrap,
+.local-dimensions-hubv2-orow:focus > .local-dimensions-hubv2-pickwrap,
+.local-dimensions-hubv2-orow:focus-within > .local-dimensions-hubv2-pickwrap,
+.local-dimensions-hubv2-haspicks .local-dimensions-hubv2-pickwrap {
+    opacity: 1;
 }
 
 /* The box's own class: the move dialogue's rows already own local-dimensions-hubv2-pick. */
@@ -13276,27 +13439,25 @@ body.local-dimensions-hubv2-held {
     width: 1rem;
     height: 1rem;
     margin: 0;
+    border-radius: var(--local-dimensions-radius-xs);
     cursor: pointer;
     accent-color: var(--local-dimensions-brand-fill);
 }
 
-.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-picked {
-    background-color: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-ink);
-}
-
 .local-dimensions-hubv2-cardpick {
     position: absolute;
-    top: -0.5rem;
-    inset-inline-start: -0.5rem;
+    top: -0.625rem;
+    inset-inline-start: -0.625rem;
     z-index: 2;
     display: inline-flex;
     margin: 0;
-    padding: 0.125rem;
-    border-radius: var(--local-dimensions-radius-xs);
-    background-color: var(--local-dimensions-surface);
+    padding: 0.25rem;
     opacity: 0;
     transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+}
+
+.local-dimensions-hubv2-cardpick .local-dimensions-hubv2-pickbox {
+    background-color: var(--local-dimensions-surface);
 }
 
 .local-dimensions-hubv2-canvas .react-flow__node:hover .local-dimensions-hubv2-cardpick,
@@ -13305,15 +13466,34 @@ body.local-dimensions-hubv2-held {
     opacity: 1;
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-card-picked {
-    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-brand-edge);
-
-    background-color: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-ink);
+@media (hover: none), (any-pointer: coarse) {
+    .local-dimensions-hubv2-pickwrap,
+    .local-dimensions-hubv2-cardpick {
+        opacity: 1;
+    }
 }
 
-/* After every other state, since a lens or a pick keeps its ground on the current card and this one the edge, which is as wide
-   on the screen at any zoom. */
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-pickwrap {
+        min-height: 2.75rem;
+    }
+}
+
+/* A picked card has a line of its own, as wide on the screen at any zoom and seen against the map, and the ground it had: a
+   ground is a lens's. Its filled box keeps its size on the screen too, since from far it is what tells it. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-picked {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-style: solid;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-picked-line);
+}
+
+.local-dimensions-hubv2-card-picked .local-dimensions-hubv2-cardpick {
+    opacity: 1;
+    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
+}
+
+/* After every other state, since a lens keeps its ground on the current card and this one the edge, a picked one's too, which is
+   as wide on the screen at any zoom. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-selected {
     --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
     --local-dimensions-hubv2-card-edge-style: solid;
@@ -13332,9 +13512,120 @@ body.local-dimensions-hubv2-held {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .local-dimensions-hubv2-pickwrap,
     .local-dimensions-hubv2-cardpick {
         transition: none;
     }
+}
+
+/* Forced colours paint no ground and no shadow, and one colour for every edge: the current row has an outline, which the ring of
+   the focus takes the place of, and its name underlined under either; the current card's edge is told from a picked one's. A
+   picked one has its box, which the browser draws. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+
+    .local-dimensions-hubv2-orow-selected .local-dimensions-hubv2-oname {
+        text-decoration: underline;
+    }
+
+    .local-dimensions-hubv2-card.local-dimensions-hubv2-selected {
+        --local-dimensions-hubv2-card-edge-colour: highlight;
+    }
+
+    .local-dimensions-hubv2-dock .local-dimensions-hubv2-iconbtn[aria-expanded="true"] {
+        border: 1px solid;
+    }
+}
+
+/*
+ * Picking by area (usearea.ts): the crosshair while the tool is on or Shift draws, and the rectangle, over the cards and under what
+ * stands at the map's foot. How many it touches stands by its corner, inside it or not.
+ */
+.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane::before,
+.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane,
+.local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas,
+.local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas .react-flow__node {
+    cursor: crosshair;
+}
+
+/* What the rectangle passes over does not hear the pointer, so no card shows its tools under it. A sheet over them, because React
+   Flow writes the cards' own answer to the pointer in their style. */
+.local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+}
+
+.local-dimensions-hubv2-area {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    border: 1px solid var(--local-dimensions-focus-ring);
+    background-color: color-mix(in srgb, var(--local-dimensions-focus-ring) 12%, transparent);
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-areacount {
+    position: absolute;
+    top: 0.25rem;
+    left: 0.25rem;
+    padding: 0 0.375rem;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: var(--local-dimensions-ink-strong);
+    color: var(--local-dimensions-surface);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The picks in the panel (PicksList.tsx): a lens's list with the band of each and a cross at its end.
+ */
+.local-dimensions-hubv2-pickrow {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    /* The crosses stand under the panel's own button. */
+    padding-inline-end: 0.5rem;
+}
+
+.local-dimensions-hubv2-pickrow .local-dimensions-hubv2-listname {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-pickrow .local-dimensions-hubv2-mark {
+    margin-inline-end: 0;
+}
+
+.local-dimensions-hubv2-pickname {
+    display: block;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-pickrow .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-pickrow .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+    background-color: transparent;
+    color: var(--local-dimensions-ink-faint);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-pickstitle {
+    flex: 1 1 auto;
+}
+
+/* A button of the theme's, whose own rule comes later. */
+.local-dimensions-hubv2-sec .local-dimensions-hubv2-pickscurrent {
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
 }
 
 /* The bulk dock: after the panes, sticky 12px above the viewport's bottom while they scroll, never fixed (D133);
@@ -13357,6 +13648,12 @@ body.local-dimensions-hubv2-held {
     box-shadow: var(--local-dimensions-elevation-md);
 }
 
+.local-dimensions-hubv2-docksay {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
 .local-dimensions-hubv2-dockcount {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -13368,99 +13665,159 @@ body.local-dimensions-hubv2-held {
     gap: 0.5rem;
 }
 
-/* The bulk dock's dialogues: the names acted on, one block per field, the preview chip and its contrast. */
+/* Said with aria-disabled while another action is being written, which keeps the focus where it is. */
+.local-dimensions-hubv2-dockactions .btn[aria-disabled="true"],
+.local-dimensions-hubv2-dockactions .btn[aria-disabled="true"]:hover {
+    border-color: var(--bs-btn-disabled-border-color);
+    background-color: var(--bs-btn-disabled-bg);
+    color: var(--bs-btn-disabled-color);
+    opacity: var(--bs-btn-disabled-opacity);
+    cursor: default;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-dockactions .btn {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-docksay .local-dimensions-hubv2-iconbtn {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* What a window for several says of the ones it acts on: the first names, and the rest in a box that scrolls. */
 .local-dimensions-hubv2-bulkdialog {
     max-width: 34rem;
-    overflow-y: auto;
+}
+
+.local-dimensions-hubv2-bulknamed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
 }
 
 .local-dimensions-hubv2-bulknames {
     margin: 0;
     padding-inline-start: 1.25rem;
     font-size: 0.875rem;
+    overflow-wrap: anywhere;
 }
 
-.local-dimensions-hubv2-bulkfield {
+.local-dimensions-hubv2-bulknames-out {
+    color: var(--local-dimensions-ink-muted);
+}
+
+/* As the button over the picks' list. */
+.local-dimensions-hubv2-bulknamed .local-dimensions-hubv2-bulkmore {
+    padding: 0;
+    border: 0;
+}
+
+.local-dimensions-hubv2-bulkrest {
+    align-self: stretch;
+    max-height: 9.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-md);
+    overflow-y: auto;
+}
+
+.local-dimensions-hubv2-bulkrest:focus-visible,
+.local-dimensions-contrast-each:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-bulkline {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+/* The appearance's window (AppearanceWindow.tsx): the forms' own layout of the colours, the panel and the other fields. */
+.local-dimensions-hubv2-window.local-dimensions-hubv2-window--fits {
+    align-self: flex-start;
+    max-height: 100%;
+}
+
+.local-dimensions-hubv2-lookfield {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.75rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 1rem;
 }
 
-.local-dimensions-hubv2-bulkfield-label {
-    flex: 1 1 10rem;
+.local-dimensions-hubv2-lookfield > label {
     margin: 0;
     font-size: 0.875rem;
     font-weight: 600;
 }
 
-.local-dimensions-hubv2-bulkfield .form-select {
-    flex: 1 1 12rem;
-    width: auto;
-}
-
-.local-dimensions-hubv2-bulkcolour {
+.local-dimensions-hubv2-lookcolour {
     display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.5rem;
+    gap: 0.5rem;
 }
 
-.local-dimensions-hubv2-bulkcolour .form-control {
-    flex: 0 1 8rem;
+.local-dimensions-hubv2-lookcolour .form-control {
+    flex: 1 1 6rem;
+    min-width: 0;
+}
+
+/* Its code reads left to right in every language, and stands where the language begins. */
+.dir-rtl .local-dimensions-hubv2-lookcolour .form-control {
+    text-align: end;
+}
+
+.local-dimensions-hubv2-lookcolour .form-control.local-dimensions-colour-refused {
+    border-color: var(--bs-form-invalid-border-color, var(--local-dimensions-danger-ink));
+}
+
+.local-dimensions-hubv2-lookerror {
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-looknow {
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-looknow-colours {
+    display: inline-flex;
+    gap: 0.25rem;
+    vertical-align: middle;
 }
 
 .local-dimensions-hubv2-swatch {
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
+    display: block;
+    width: 1rem;
+    height: 1rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-xs);
-    background-color: var(--local-dimensions-surface-alt);
 }
 
-.local-dimensions-hubv2-bulkfield-help {
-    flex: 1 1 100%;
-    margin: 0;
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.8125rem;
-}
-
-.local-dimensions-hubv2-bulkfield-help.local-dimensions-hubv2-bulkfield-error {
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-danger-ink);
-}
-
-.local-dimensions-hubv2-bulkpreview {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-}
-
-.local-dimensions-hubv2-bulkchip {
-    display: inline-flex;
-    padding: 0.25rem 0.75rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: var(--local-dimensions-radius-sm);
-    background-color: var(--local-dimensions-surface-alt);
+.local-dimensions-hubv2-looklost {
+    display: block;
     color: var(--local-dimensions-ink);
     font-weight: 600;
 }
 
-.local-dimensions-hubv2-bulkcontrast {
-    margin: 0;
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
+.local-dimensions-hubv2-looklacking {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
 }
 
-.local-dimensions-hubv2-bulkcontrast.local-dimensions-hubv2-bulkcontrast--low {
-    background-color: var(--local-dimensions-surface);
-    color: var(--local-dimensions-danger-ink);
+.local-dimensions-hubv2-lookimages {
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
 }
 
 .local-dimensions-hubv2-bulkrefused {

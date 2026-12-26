@@ -86,7 +86,7 @@ const meta = /* @__PURE__ */ __name((labels, row, count, related, rule, lensrule
       shown.push(
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa local-dimensions-hubv2-ometa-count", children: part.value }, "count", false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 256,
+          lineNumber: 260,
           columnNumber: 17
         })
       );
@@ -96,11 +96,11 @@ const meta = /* @__PURE__ */ __name((labels, row, count, related, rule, lensrule
         shown.push(
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa local-dimensions-hubv2-ometa-rule", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-diagram-project" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 264,
+            lineNumber: 268,
             columnNumber: 25
           }) }, "rule", false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 263,
+            lineNumber: 267,
             columnNumber: 21
           })
         );
@@ -111,13 +111,13 @@ const meta = /* @__PURE__ */ __name((labels, row, count, related, rule, lensrule
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa local-dimensions-hubv2-ometa-related", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-share-nodes" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 272,
+            lineNumber: 276,
             columnNumber: 21
           }),
           part.value
         ] }, "related", true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 271,
+          lineNumber: 275,
           columnNumber: 17
         })
       );
@@ -171,39 +171,39 @@ const LensMeta = /* @__PURE__ */ __name(({ mark, findings }) => {
     meta2 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa local-dimensions-hubv2-olens", "aria-hidden": "true", children: [
       meta2.dashed ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa-unused" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 372,
+        lineNumber: 376,
         columnNumber: 36
       }) : null,
       meta2.icon ? /* @__PURE__ */ jsxDEV("i", { className: `fa ${meta2.icon}` }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 373,
+        lineNumber: 377,
         columnNumber: 34
       }) : null,
       kept ? /* @__PURE__ */ jsxDEV("bdi", { children: kept }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 374,
+        lineNumber: 378,
         columnNumber: 29
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 371,
+      lineNumber: 375,
       columnNumber: 17
     }) : null,
     findings > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-findmark", "aria-hidden": "true", children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 379,
+        lineNumber: 383,
         columnNumber: 21
       }),
       findings
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 378,
+      lineNumber: 382,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-    lineNumber: 369,
+    lineNumber: 373,
     columnNumber: 9
   });
 }, "LensMeta");
@@ -213,40 +213,40 @@ const RowEnd = /* @__PURE__ */ __name(({ shown, extras, mark, findings, tooled }
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oend", "aria-hidden": "true", children: [
       words && !tooled ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa", children: /* @__PURE__ */ jsxDEV("bdi", { children: words }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 407,
+        lineNumber: 411,
         columnNumber: 84
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 407,
+        lineNumber: 411,
         columnNumber: 37
       }) : null,
       tooled ? null : shown,
       extras.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oextra", children: extras.map((extra) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa", children: /* @__PURE__ */ jsxDEV("bdi", { children: extra }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 412,
+        lineNumber: 416,
         columnNumber: 88
       }) }, extra, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 412,
+        lineNumber: 416,
         columnNumber: 29
       })) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 410,
+        lineNumber: 414,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 406,
+      lineNumber: 410,
       columnNumber: 13
     }),
     tooled ? null : /* @__PURE__ */ jsxDEV(LensMeta, { mark, findings }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 417,
+      lineNumber: 421,
       columnNumber: 30
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-    lineNumber: 405,
+    lineNumber: 409,
     columnNumber: 9
   });
 }, "RowEnd");
@@ -263,15 +263,21 @@ const selectionStates = /* @__PURE__ */ __name((multiselect, row, picked, select
   }
   return states;
 }, "selectionStates");
+const insideWords = /* @__PURE__ */ __name((labels, inside) => inside > 0 ? fillCount(labels, "hubv2_bulk_inside", inside) : "", "insideWords");
+const halfFilled = /* @__PURE__ */ __name((half) => (box) => {
+  if (box) {
+    box.indeterminate = half;
+  }
+}, "halfFilled");
 const PickBox = /* @__PURE__ */ __name((props) => {
-  const { multiselect, row, picked, labels, actions } = props;
+  const { multiselect, row, picked, holds, usable, labels, actions } = props;
   if (!multiselect) {
     return null;
   }
-  if (row.kind !== "competency") {
+  if (row.kind !== "competency" || !usable) {
     return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pickwrap", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 463,
+      lineNumber: 497,
       columnNumber: 16
     });
   }
@@ -285,24 +291,25 @@ const PickBox = /* @__PURE__ */ __name((props) => {
           className: "local-dimensions-hubv2-pickbox",
           tabIndex: -1,
           checked: picked,
+          ref: halfFilled(holds && !picked),
           onChange: () => actions.pick(row.id)
         },
         void 0,
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 468,
+          lineNumber: 502,
           columnNumber: 13
         }
       ),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: fill(labels.hubv2_bulk_select, row.name) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 470,
+        lineNumber: 504,
         columnNumber: 13
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 467,
+      lineNumber: 501,
       columnNumber: 9
     })
   );
@@ -330,6 +337,8 @@ const Row = /* @__PURE__ */ __name((props) => {
     impact,
     multiselect,
     picked,
+    inside,
+    placing,
     out,
     dragging,
     drag
@@ -340,11 +349,25 @@ const Row = /* @__PURE__ */ __name((props) => {
       setHovered(false);
     }
   }, [dragging]);
-  const box = /* @__PURE__ */ jsxDEV(PickBox, { multiselect, row, picked, labels, actions }, void 0, false, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-    lineNumber: 519,
-    columnNumber: 17
-  });
+  const box = /* @__PURE__ */ jsxDEV(
+    PickBox,
+    {
+      multiselect,
+      row,
+      picked,
+      holds: inside > 0,
+      usable: !placing,
+      labels,
+      actions
+    },
+    void 0,
+    false,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
+      lineNumber: 557,
+      columnNumber: 17
+    }
+  );
   const indent = { paddingInlineStart: rowIndent(row.level, narrow) };
   const common = {
     "role": "treeitem",
@@ -372,7 +395,7 @@ const Row = /* @__PURE__ */ __name((props) => {
           box,
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-otoggle", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 541,
+            lineNumber: 580,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -392,21 +415,21 @@ const Row = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 542,
+              lineNumber: 581,
               columnNumber: 17
             }
           ),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oend", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa", children: /* @__PURE__ */ jsxDEV("bdi", { children: remaining }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 550,
+            lineNumber: 589,
             columnNumber: 68
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 550,
+            lineNumber: 589,
             columnNumber: 21
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 549,
+            lineNumber: 588,
             columnNumber: 17
           })
         ]
@@ -415,7 +438,7 @@ const Row = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 537,
+        lineNumber: 576,
         columnNumber: 13
       }
     );
@@ -423,7 +446,12 @@ const Row = /* @__PURE__ */ __name((props) => {
   const { shown, said: metasaid } = meta(labels, row, count, related, display.rule, marksRule(mark));
   const node = row.node;
   const extras = displayed(labels, node, display, term);
-  const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords)].filter((part) => part !== "").join(", ");
+  const said = [
+    ...extras.map((extra) => extra.said),
+    metasaid,
+    ...markWords(mark, findings, findingwords),
+    insideWords(labels, inside)
+  ].filter((part) => part !== "").join(", ");
   const band = bandOf(node);
   const tools = toolsFor(row, hovered);
   const classes = rowClasses(selected, moving, impact, picked, tools !== null, out !== null, drag);
@@ -461,7 +489,7 @@ const Row = /* @__PURE__ */ __name((props) => {
             onClick: onChevron,
             children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${chevron(row.expanded, rtl)}` }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 604,
+              lineNumber: 644,
               columnNumber: 21
             })
           },
@@ -469,26 +497,26 @@ const Row = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 602,
+            lineNumber: 642,
             columnNumber: 17
           }
         ) : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-otoggle", "aria-hidden": "true", children: row.kind === "framework" ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-layer-group" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 608,
+          lineNumber: 648,
           columnNumber: 49
         }) : null }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 607,
+          lineNumber: 647,
           columnNumber: 17
         }),
         node ? /* @__PURE__ */ jsxDEV("span", { className: band.className, style: band.style, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 611,
+          lineNumber: 651,
           columnNumber: 21
         }) : null,
         /* @__PURE__ */ jsxDEV("span", { id: `${ID}-${row.key}-name`, className: "local-dimensions-hubv2-oname", title: row.name, children: row.name }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 614,
+          lineNumber: 654,
           columnNumber: 13
         }),
         out === null ? /* @__PURE__ */ jsxDEV(
@@ -504,19 +532,19 @@ const Row = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 616,
+            lineNumber: 656,
             columnNumber: 17
           }
         ) : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-owait", "aria-hidden": "true", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 620,
+            lineNumber: 660,
             columnNumber: 21
           }),
           out
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 619,
+          lineNumber: 659,
           columnNumber: 17
         }),
         tools ? /* @__PURE__ */ jsxDEV(
@@ -535,13 +563,13 @@ const Row = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 624,
+            lineNumber: 664,
             columnNumber: 17
           }
         ) : null,
         said ? /* @__PURE__ */ jsxDEV("span", { id: `${ID}-${row.key}-desc`, className: "visually-hidden", children: said }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 627,
+          lineNumber: 667,
           columnNumber: 21
         }) : null
       ]
@@ -550,7 +578,7 @@ const Row = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 585,
+      lineNumber: 625,
       columnNumber: 9
     }
   );
@@ -565,22 +593,22 @@ const SkeletonRows = /* @__PURE__ */ __name(({ level, parent, narrow, multiselec
     children: [
       multiselect ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pickwrap" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 645,
+        lineNumber: 685,
         columnNumber: 32
       }) : null,
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-otoggle" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 646,
+        lineNumber: 686,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-mark" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 647,
+        lineNumber: 687,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-        lineNumber: 648,
+        lineNumber: 688,
         columnNumber: 17
       })
     ]
@@ -589,12 +617,12 @@ const SkeletonRows = /* @__PURE__ */ __name(({ level, parent, narrow, multiselec
   true,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-    lineNumber: 642,
+    lineNumber: 682,
     columnNumber: 13
   }
 )) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-  lineNumber: 640,
+  lineNumber: 680,
   columnNumber: 5
 }), "SkeletonRows");
 const useEditorInSight = /* @__PURE__ */ __name((listRef, editor, covered) => {
@@ -603,7 +631,7 @@ const useEditorInSight = /* @__PURE__ */ __name((listRef, editor, covered) => {
     const list = listRef.current;
     const fields = list?.querySelector(EDITOR_SELECTOR);
     if (list && fields && covered > 0) {
-      bringIntoSight(list, fields, covered, true);
+      bringIntoSight(list, fields, covered, "always");
     }
   }, [at, covered, listRef]);
 }, "useEditorInSight");
@@ -637,11 +665,13 @@ const Outline = /* @__PURE__ */ __name((props) => {
     impact,
     multiselect,
     picked,
+    inside,
     out,
     dragged,
     cue,
     message,
     room,
+    dock,
     legend,
     asked,
     landed
@@ -650,7 +680,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
   const optionsButton = useRef(null);
   const [options, setOptions] = useState(false);
   const covered = room === 0 ? 0 : room + MESSAGE_STANDS;
-  const foot = useFoot(listRef, covered);
+  const foot = useFoot(listRef, covered + dock);
   const pressed = useRef(null);
   useEffect(() => {
     const list = listRef.current;
@@ -660,7 +690,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
     scrolled.current = active;
     const row = list.querySelector(`[data-key="${active}"]`);
     if (row && pressed.current !== active) {
-      bringIntoSight(list, row, covered, row === document.activeElement);
+      bringIntoSight(list, row, covered, row === document.activeElement ? "keys" : "never");
     }
     pressed.current = null;
   }, [active, rows, listRef, covered]);
@@ -668,7 +698,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
     const list = listRef.current;
     const row = landed ? list?.querySelector(`[data-key="${landed.key}"]`) : null;
     if (list && row) {
-      bringIntoSight(list, row, covered, true);
+      bringIntoSight(list, row, covered, "always");
     }
   }, [landed, covered, listRef]);
   useEditorInSight(listRef, editor, covered);
@@ -687,9 +717,10 @@ const Outline = /* @__PURE__ */ __name((props) => {
   const dragOf = /* @__PURE__ */ __name((index) => ({ goes: index >= going.from && index < going.to, receives: cue?.inside === index }), "dragOf");
   const lineUnder = /* @__PURE__ */ __name((index) => cue?.line?.row === index ? [/* @__PURE__ */ jsxDEV(DropLine, { indent: rowIndent(cue.line.level, narrow), boxed: multiselect }, "dropline", false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-    lineNumber: 748,
+    lineNumber: 790,
     columnNumber: 12
   })] : [], "lineUnder");
+  const insideOf = /* @__PURE__ */ __name((row) => row.kind === "competency" ? inside.get(row.id) ?? 0 : 0, "insideOf");
   const items = [];
   rows.forEach((row, index) => {
     if (editor && editor.replace && editor.key === row.key) {
@@ -721,6 +752,8 @@ const Outline = /* @__PURE__ */ __name((props) => {
           impact: row.kind !== "more" && impact.has(row.id),
           multiselect,
           picked: row.kind === "competency" && picked.has(row.id),
+          inside: insideOf(row),
+          placing: moving !== null,
           out: row.key === outkey ? waiting : null,
           dragging,
           drag: dragOf(index)
@@ -729,7 +762,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 756,
+          lineNumber: 805,
           columnNumber: 13
         }
       )
@@ -748,7 +781,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 786,
+          lineNumber: 837,
           columnNumber: 24
         }
       ));
@@ -774,7 +807,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-ohead", children: [
           /* @__PURE__ */ jsxDEV("h3", { id: `${ID}-title`, className: "local-dimensions-hubv2-otitle", children: labels.hubv2_outline }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 812,
+            lineNumber: 863,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -788,7 +821,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
               onClick: actions.expandAll,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-angles-down", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-                lineNumber: 821,
+                lineNumber: 872,
                 columnNumber: 21
               })
             },
@@ -796,7 +829,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 813,
+              lineNumber: 864,
               columnNumber: 17
             }
           ),
@@ -811,7 +844,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
               onClick: actions.collapseAll,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-angles-up", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-                lineNumber: 831,
+                lineNumber: 882,
                 columnNumber: 21
               })
             },
@@ -819,7 +852,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 823,
+              lineNumber: 874,
               columnNumber: 17
             }
           ),
@@ -837,12 +870,12 @@ const Outline = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-sliders", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-                  lineNumber: 843,
+                  lineNumber: 894,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-                  lineNumber: 844,
+                  lineNumber: 895,
                   columnNumber: 21
                 })
               ]
@@ -851,13 +884,13 @@ const Outline = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 833,
+              lineNumber: 884,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 811,
+          lineNumber: 862,
           columnNumber: 13
         }),
         options && optionsButton.current ? /* @__PURE__ */ jsxDEV(
@@ -876,13 +909,13 @@ const Outline = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 848,
+            lineNumber: 899,
             columnNumber: 17
           }
         ) : null,
         notice ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-onotice", children: notice }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 861,
+          lineNumber: 912,
           columnNumber: 23
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -906,71 +939,77 @@ const Outline = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 862,
+            lineNumber: 913,
             columnNumber: 13
           }
         ),
-        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-messageslot", children: message }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-treestand", children: [
+          /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-messageslot", children: message }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
+            lineNumber: 930,
+            columnNumber: 17
+          }),
+          legend
+        ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 878,
+          lineNumber: 929,
           columnNumber: 13
         }),
-        legend,
         loading.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.hubv2_loading }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 880,
+          lineNumber: 933,
           columnNumber: 35
         }) : null,
         hints.length > 0 && !empty ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-ohints", children: hints.map((hint) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ohint", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-keys", children: ("gesture" in hint ? [hint.gesture] : shortcutCaps(hint.shortcut, mac)).map((cap) => /* @__PURE__ */ jsxDEV("kbd", { children: cap }, cap, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 887,
+            lineNumber: 940,
             columnNumber: 51
           })) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 885,
+            lineNumber: 938,
             columnNumber: 29
           }),
           hint.label
         ] }, hint.label, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 884,
+          lineNumber: 937,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 882,
+          lineNumber: 935,
           columnNumber: 17
         }) : null,
         empty ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-sitemap" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 896,
+            lineNumber: 949,
             columnNumber: 93
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 896,
+            lineNumber: 949,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-title", children: labels.nocompetencies }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 897,
+            lineNumber: 950,
             columnNumber: 21
           }),
           framework.canmanage && moving === null ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary btn-sm", onClick: actions.add, children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus me-1", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-              lineNumber: 900,
+              lineNumber: 953,
               columnNumber: 29
             }),
             labels.managecompetencies_addcompetency
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-            lineNumber: 899,
+            lineNumber: 952,
             columnNumber: 25
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-          lineNumber: 895,
+          lineNumber: 948,
           columnNumber: 17
         }) : null
       ]
@@ -979,7 +1018,7 @@ const Outline = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Outline.tsx",
-      lineNumber: 809,
+      lineNumber: 860,
       columnNumber: 9
     }
   );
@@ -988,6 +1027,7 @@ var Outline_default = Outline;
 export {
   ID as OUTLINE_ID,
   bandOf,
-  Outline_default as default
+  Outline_default as default,
+  halfFilled
 };
 //# sourceMappingURL=Outline.dev.js.map

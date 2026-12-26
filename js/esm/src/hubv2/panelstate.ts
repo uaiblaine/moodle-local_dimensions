@@ -17,12 +17,15 @@
  * Whether the panel is drawn, what fills it, and what stays while the page does: which of its sections and lists are open, and
  * what the viewer asked of the map and of the workspace for the visit.
  *
- * One thing fills the panel at a time, the checker or a lens's list, and what is selected is then not described. A name pressed
- * in the list leaves a trail: the panel describes that competency, with the way back to the list. What the person selects
- * anywhere else ends both.
+ * One thing fills the panel at a time, the checker, a lens's list or the list of the picks, and what is selected is then not
+ * described. Once something is selected the panel describes it, with the way back over its name, or what fills it stays, or it
+ * ends: AFTER says which, for each of them. More than one can be gone back to; the one left last is offered.
  *
- * A hidden panel shows itself for as long as something lives only there: what fills it, a trail, a move in progress. It is
- * hidden again after, and nothing of it is saved.
+ * The picks fill the panel that would describe what is selected (withPicks()), and nobody asked for that: so they take the place
+ * of nothing that a press opened, but wait behind it, and they open no panel that a person hid.
+ *
+ * A hidden panel shows itself for as long as something lives only there: what fills it, a way back, a move in progress; the picks
+ * only once they were asked for. It is hidden again after, and nothing of it is saved.
  *
  * Node-local by nature: the kept view lives in this page's module, so that a tab drawn again, which mounts the workspace
  * afresh, does not lose it.
@@ -36,39 +39,163 @@ import type {Measure} from './insights';
 import type {UsageKind} from './types';
 
 /** What fills the panel in place of what is selected. */
-export type Filling = 'checker' | 'list';
+export type Filling = 'checker' | 'list' | 'picks';
 
-/** Where a lens's list was left: how many entries it showed, and the name pressed last (LensList.tsx). */
+/** Where a list was left: how many entries it showed, and the name pressed last (LensList.tsx, PicksList.tsx). */
 export type Trail = {shown: number, name: string};
 
 /** What the panel holds besides what is selected. */
-export type Content = {filling: Filling | null, trail: Trail | null};
+export type Content = {
+    filling: Filling | null,
+    // What the panel can go back to, the one left last at the end. Never what fills it.
+    ways: Filling[],
+    // Of a lens's list, whether it fills the panel again or has its way back; null when no name was gone to from it.
+    trail: Trail | null,
+    // Whether the picks were asked for by the dock's button, which shows a hidden panel for them; absent when not.
+    asked?: boolean,
+};
 
 /** A panel that describes what is selected, and nothing else. */
-export const PLAIN: Content = {filling: null, trail: null};
+export const PLAIN: Content = {filling: null, ways: [], trail: null};
+
+/**
+ * What takes the panel from what fills it: a competency it led to; one the person chose anywhere else, or has just made; what
+ * became of the one selected, which nobody chose; and another thing that fills the panel.
+ */
+export type Cause = 'led' | 'chosen' | 'followed' | 'displaced';
+
+/**
+ * What becomes of each thing that can fill the panel: it stays, it can be gone back to, it waits behind what takes its place, or
+ * it ends. One that can be gone back to already goes on being so, unless the row says that it ends.
+ */
+const AFTER: Record<Filling, Record<Cause, 'stays' | 'back' | 'waits' | 'ends'>> = {
+    // A structure is mended finding by finding, looking at others meanwhile: only its own cross and button end it.
+    checker: {led: 'stays', chosen: 'back', followed: 'stays', displaced: 'back'},
+    list: {led: 'back', chosen: 'ends', followed: 'ends', displaced: 'ends'},
+    // They end with the last of them, never by what the person looks at meanwhile.
+    picks: {led: 'back', chosen: 'back', followed: 'stays', displaced: 'waits'},
+};
+
+/**
+ * What the panel holds while something is picked: the picks fill it, unless something else does or something was selected since
+ * the last pick. With nothing picked, nothing is left of them.
+ *
+ * @param {object} content What it holds besides them.
+ * @param {boolean} some Whether anything is picked.
+ * @returns {object} What it holds, the same object when that is no different.
+ */
+export const withPicks = (content: Content, some: boolean): Content => {
+    if (some) {
+        return content.filling === null && !content.ways.includes('picks') ? {...content, filling: 'picks'} : content;
+    }
+    return content.asked ? {...without(content, 'picks'), asked: undefined} : without(content, 'picks');
+};
+
+/**
+ * Whether the picks wait behind what fills the panel: they fill it again once that is over, unless something is selected before.
+ *
+ * @param {object} content What it holds.
+ * @param {boolean} some Whether anything is picked.
+ * @returns {boolean} Whether they do.
+ */
+const waiting = ({filling, ways}: Content, some: boolean): boolean =>
+    some && filling !== null && filling !== 'picks' && !ways.includes('picks');
+
+/**
+ * What can be gone back to after a change, what filled the panel until then included.
+ *
+ * @param {object} content What the panel held.
+ * @param {string} cause What changed it.
+ * @returns {Array} The ways back.
+ */
+const waysAfter = ({filling, ways}: Content, cause: Cause): Filling[] => [
+    ...ways.filter((way) => AFTER[way][cause] !== 'ends'),
+    ...(filling !== null && AFTER[filling][cause] === 'back' ? [filling] : []),
+];
 
 /**
  * What the panel holds once something is selected.
  *
  * @param {object} content What it held.
- * @param {boolean} led Whether what fills the panel led there: a name of the list, a finding.
+ * @param {string} cause How it came to be selected.
+ * @param {boolean} some Whether anything is picked.
  * @returns {object} What it holds.
  */
-export const afterSelection = (content: Content, led: boolean): Content => {
-    if (!led) {
-        return PLAIN;
-    }
-    return content.filling === 'list' ? {filling: null, trail: content.trail} : content;
+export const afterSelection = (content: Content, cause: Exclude<Cause, 'displaced'>, some: boolean = false): Content => {
+    // The picks that waited were left before what they waited for.
+    const behind: Filling[] = waiting(content, some) && AFTER.picks[cause] === 'back' ? ['picks'] : [];
+    const ways = [...behind, ...waysAfter(content, cause)];
+    const filling = content.filling !== null && AFTER[content.filling][cause] === 'stays' ? content.filling : null;
+    return {...content, filling, ways, trail: ways.includes('list') ? content.trail : null};
 };
 
 /**
- * What the panel holds once the list is no longer what was asked for: the checker stays.
+ * What the panel holds once something is picked or released: the picks again, in place of what was described meanwhile, but never
+ * in place of what a press opened.
  *
  * @param {object} content What it held.
  * @returns {object} What it holds.
  */
-export const withoutList = (content: Content): Content =>
-    (content.filling === 'checker' ? content : PLAIN);
+export const afterPick = (content: Content): Content => ({...content, ways: content.ways.filter((way) => way !== 'picks')});
+
+/**
+ * What the panel holds once the list of the picks is closed by its button: what is selected, with the way back to them. A hidden
+ * panel is hidden again.
+ *
+ * @param {object} content What it held.
+ * @returns {object} What it holds.
+ */
+export const putAside = (content: Content): Content =>
+    ({...content, filling: null, ways: [...content.ways.filter((way) => way !== 'picks'), 'picks'], asked: undefined});
+
+/**
+ * What the panel holds once something is opened in it.
+ *
+ * @param {object} content What it held.
+ * @param {string} filling What is opened.
+ * @returns {object} What it holds.
+ */
+export const opened = (content: Content, filling: Filling): Content => {
+    const ways = content.filling === filling ? content.ways : waysAfter(content, 'displaced');
+    return {...content, filling, ways: ways.filter((way) => way !== filling), trail: null};
+};
+
+/**
+ * What the panel holds once it goes back to something.
+ *
+ * @param {object} content What it held.
+ * @param {string} filling What it goes back to.
+ * @returns {object} What it holds.
+ */
+export const wentBack = (content: Content, filling: Filling): Content =>
+    ({...opened(content, filling), trail: filling === 'list' ? content.trail : null});
+
+/**
+ * What the panel holds once something is over: closed, or no longer what was asked for.
+ *
+ * @param {object} content What it held.
+ * @param {string} over What is over.
+ * @returns {object} What it holds, the same object when that was not in it.
+ */
+export const without = (content: Content, over: Filling): Content => {
+    if (content.filling !== over && !content.ways.includes(over)) {
+        return content;
+    }
+    return {
+        ...content,
+        filling: content.filling === over ? null : content.filling,
+        ways: content.ways.filter((way) => way !== over),
+        trail: over === 'list' ? null : content.trail,
+    };
+};
+
+/**
+ * What the panel offers to go back to, over the name of what it describes.
+ *
+ * @param {object} content What it holds.
+ * @returns {string|null} What was left last, null for nothing.
+ */
+export const leftLast = ({filling, ways}: Content): Filling | null => (filling === null ? ways.at(-1) ?? null : null);
 
 /** What decides whether the panel is drawn. */
 export type PanelFacts = Content & {
@@ -85,8 +212,8 @@ export type PanelFacts = Content & {
  * @param {object} facts The facts.
  * @returns {boolean} Whether it is.
  */
-export const panelDrawn = ({stacked, hidden, moving, filling, trail}: PanelFacts): boolean =>
-    stacked || !hidden || moving || filling !== null || trail !== null;
+export const panelDrawn = ({stacked, hidden, moving, filling, ways, asked}: PanelFacts): boolean =>
+    stacked || !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== 'picks' || asked === true));
 
 /**
  * Whether the panel shows what is selected: what fills it, while something does, is all there is in it.

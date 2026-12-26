@@ -27,7 +27,7 @@
  */
 
 /** The uses of an Escape, the first one first. */
-const USES = ['layer', 'field', 'move', 'picks', 'expanded'] as const;
+const USES = ['layer', 'field', 'move', 'area', 'picks', 'expanded'] as const;
 
 /** One of them. */
 export type EscapeUse = typeof USES[number];
@@ -40,6 +40,8 @@ export type EscapeFacts = {
     field: boolean,
     // A new parent is being picked.
     move: boolean,
+    // Picking by area is on.
+    area: boolean,
     // Competencies are picked for the dock.
     picks: boolean,
     // The workspace covers the page.

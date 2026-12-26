@@ -92,6 +92,7 @@ const ACTIONS = [
   },
   { id: "rule", scope: "node", group: 3, label: "hubv2_cmd_rule", icon: "fa-diagram-project", changes: true },
   { id: "links", scope: "node", group: 3, label: "hubv2_cmd_links", icon: "fa-link", changes: true },
+  { id: "appearance", scope: "node", group: 3, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
   { id: "relate", scope: "node", group: 3, label: "hubv2_cmd_relate", icon: "fa-share-nodes", changes: true },
   {
     id: "delete",
@@ -129,6 +130,7 @@ const ACTIONS = [
   { id: "expandall", scope: "workspace", group: 2, label: "managecompetencies_expandall", icon: "fa-angles-down" },
   { id: "collapseall", scope: "workspace", group: 2, label: "managecompetencies_collapseall", icon: "fa-angles-up" },
   { id: "addtop", scope: "workspace", group: 3, label: "managecompetencies_addcompetency", icon: "fa-plus", changes: true },
+  { id: "pickagain", scope: "workspace", group: 3, label: "hubv2_cmd_pickagain", icon: "fa-square-check" },
   { id: "summary", scope: "workspace", group: 3, label: "hubv2_cmd_summary", icon: "fa-chart-simple" },
   { id: "refresh", scope: "workspace", group: 3, label: "core:refresh", icon: "fa-rotate" },
   { id: "lensnone", scope: "workspace", group: 4, label: "hubv2_cmd_lensnone", icon: "fa-eye-slash" },
@@ -152,6 +154,7 @@ const ACTIONS = [
     icon: "fa-arrow-up",
     shortcut: { key: "F8", shift: true }
   },
+  { id: "backfindings", scope: "workspace", group: 5, label: "hubv2_cmd_backfindings", icon: "fa-arrow-left" },
   { id: "fwnew", scope: "structures", group: 1, label: "central_frameworks_new", icon: "fa-plus" },
   { id: "fwimport", scope: "structures", group: 1, label: "central_frameworks_import_title", icon: "fa-upload" },
   { id: "bulkappearance", scope: "bulk", group: 1, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
@@ -182,6 +185,8 @@ const nodeState = /* @__PURE__ */ __name((spec, context) => {
       return context.first ? "disabled" : "enabled";
     case "movedown":
       return context.last ? "disabled" : "enabled";
+    case "appearance":
+      return context.running ? "disabled" : "enabled";
     default:
       return "enabled";
   }
@@ -195,6 +200,11 @@ const coverState = /* @__PURE__ */ __name((id, context) => {
   const offered = id === "restoreview" ? context.expanded : !context.expanded && !context.stacked;
   return offered ? "enabled" : "hidden";
 }, "coverState");
+const walkState = /* @__PURE__ */ __name((id, context) => (id === "backfindings" ? context.checking : context.findings !== 0) ? "enabled" : "hidden", "walkState");
+const managersState = /* @__PURE__ */ __name((id, context) => {
+  const offered = id === "addtop" ? !context.elsewhere : !context.picked && (context.lastpicked ?? 0) > 0;
+  return context.frameworkcanmanage && !context.moving && offered ? "enabled" : "hidden";
+}, "managersState");
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
   if (view) {
@@ -218,10 +228,12 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
     case "collapseall":
       return context.empty ? "hidden" : "enabled";
     case "addtop":
-      return context.frameworkcanmanage && !context.moving && !context.elsewhere ? "enabled" : "hidden";
+    case "pickagain":
+      return managersState(spec.id, context);
     case "nextfinding":
     case "prevfinding":
-      return context.findings === 0 ? "hidden" : "enabled";
+    case "backfindings":
+      return walkState(spec.id, context);
     default:
       return "enabled";
   }
@@ -254,7 +266,10 @@ const actionState = /* @__PURE__ */ __name((id, context) => {
     return context.cancreate && !context.moving ? "enabled" : "hidden";
   }
   if (spec.scope === "bulk") {
-    return context.frameworkcanmanage && (context.picked ?? 0) > 0 && !context.moving ? "enabled" : "hidden";
+    if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || context.moving) {
+      return "hidden";
+    }
+    return context.running ? "disabled" : "enabled";
   }
   if (spec.scope === "move") {
     if (!context.moving) {
@@ -268,6 +283,8 @@ const waitsForMoves = /* @__PURE__ */ __name((id) => {
   const { scope } = specOf(id);
   return id === "addtop" || !["workspace", "move"].includes(scope) && id !== "moveup" && id !== "movedown";
 }, "waitsForMoves");
+const OPENS_NOTHING = ["fwhide", "fwshow", "fwduplicate", "fwexport"];
+const opensSomething = /* @__PURE__ */ __name((id) => !OPENS_NOTHING.includes(id), "opensSomething");
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
 const menuActionsFor = /* @__PURE__ */ __name((context) => {
   if (context.node) {
@@ -362,6 +379,7 @@ export {
   isMac,
   lensAction,
   menuActionsFor,
+  opensSomething,
   shortcutAction,
   shortcutCaps,
   specOf,

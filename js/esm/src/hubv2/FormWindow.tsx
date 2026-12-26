@@ -32,6 +32,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
+import {askToLeave} from './askleave';
 import {hostForm} from './formhost';
 import type {FormHost} from './formhost';
 import {closing} from './formphase';
@@ -204,12 +205,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     const ask = async(unanswered: boolean): Promise<void> => {
         asking.current = true;
         try {
-            const question = await load('local_dimensions/central/question');
-            const words = unanswered
-                ? [labels.hubv2_form_leave_title, labels.hubv2_form_leave, labels.hubv2_form_leave_button,
-                    labels.hubv2_form_keepwaiting]
-                : [labels.hubv2_form_unsaved_title, labels.hubv2_form_unsaved, labels.hubv2_form_discard];
-            if (await question.askSave(words[0], `<p>${words[1]}</p>`, words[2], words[3])) {
+            if (await askToLeave(labels, unanswered)) {
                 leave();
             }
         } finally {

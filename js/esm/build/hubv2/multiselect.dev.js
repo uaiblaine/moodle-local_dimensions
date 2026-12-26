@@ -10,13 +10,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * listbox's Shift+arrow). The set survives opening and closing branches (it names ids, not rows) and loses the ids
  * that leave the tree (prune): a deleted competency, or one forgotten after a move.
  *
+ * One rule says who may pick (mayPick), and every way of picking asks it: the box, the keys, a click held with a key, the area
+ * and what a reload gives back.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/multiselect
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { ancestors } from "./tree";
 const NONE = { ids: [], anchor: null, base: [] };
+const mayPick = /* @__PURE__ */ __name((canmanage, moving) => canmanage && moving === null, "mayPick");
 const drawnCompetencies = /* @__PURE__ */ __name((order) => order.filter((item) => item.kind === "competency").map((item) => item.id), "drawnCompetencies");
 const toggle = /* @__PURE__ */ __name((picked, id) => {
   const ids = picked.ids.includes(id) ? picked.ids.filter((other) => other !== id) : [...picked.ids, id];
@@ -36,27 +41,43 @@ const extend = /* @__PURE__ */ __name((picked, order, from, to) => {
   const ids = [...base, ...range.filter((id) => !base.includes(id))];
   return { ids, anchor, base };
 }, "extend");
+const addTo = /* @__PURE__ */ __name((picked, more) => {
+  const fresh = more.filter((id) => !picked.ids.includes(id));
+  if (fresh.length === 0) {
+    return picked;
+  }
+  const ids = [...picked.ids, ...fresh];
+  return { ids, anchor: picked.anchor, base: ids };
+}, "addTo");
 const pickLevel = /* @__PURE__ */ __name((picked, order, key) => {
   const item = order.find((candidate) => candidate.key === key);
   if (!item || item.parent === null) {
     return picked;
   }
   const level = order.filter((candidate) => candidate.kind === "competency" && candidate.parent === item.parent).map((candidate) => candidate.id);
-  const ids = [...picked.ids, ...level.filter((id) => !picked.ids.includes(id))];
-  return { ids, anchor: picked.anchor, base: ids };
+  return addTo(picked, level);
 }, "pickLevel");
-const prune = /* @__PURE__ */ __name((picked, tree) => {
-  const kept = picked.ids.filter((id) => tree.nodes[id] !== void 0);
-  if (kept.length === picked.ids.length) {
+const release = /* @__PURE__ */ __name((picked, gone) => {
+  if (!picked.ids.some((id) => gone.includes(id))) {
     return picked;
   }
-  const anchor = picked.anchor !== null && tree.nodes[picked.anchor] ? picked.anchor : null;
-  return { ids: kept, anchor, base: picked.base.filter((id) => tree.nodes[id] !== void 0) };
-}, "prune");
-const keepOnly = /* @__PURE__ */ __name((picked, ids) => {
-  const kept = picked.ids.filter((id) => ids.includes(id));
-  return { ids: kept, anchor: null, base: kept };
-}, "keepOnly");
+  return {
+    ids: picked.ids.filter((id) => !gone.includes(id)),
+    anchor: picked.anchor !== null && gone.includes(picked.anchor) ? null : picked.anchor,
+    base: picked.base.filter((id) => !gone.includes(id))
+  };
+}, "release");
+const prune = /* @__PURE__ */ __name((picked, tree) => release(picked, picked.ids.filter((id) => tree.nodes[id] === void 0)), "prune");
+const heldInside = /* @__PURE__ */ __name((tree, ids, drawn) => {
+  const held = /* @__PURE__ */ new Map();
+  ids.filter((id) => !drawn.has(id)).forEach((id) => {
+    const holder = ancestors(tree, id).filter((above) => drawn.has(above)).pop();
+    if (holder !== void 0) {
+      held.set(holder, (held.get(holder) ?? 0) + 1);
+    }
+  });
+  return held;
+}, "heldInside");
 const pickGesture = /* @__PURE__ */ __name((key) => {
   const command = !!(key.ctrlKey || key.metaKey);
   if (key.altKey) {
@@ -70,14 +91,27 @@ const pickGesture = /* @__PURE__ */ __name((key) => {
   }
   return command && !key.shiftKey && key.key.toLowerCase() === "a" ? "level" : null;
 }, "pickGesture");
+const clickGesture = /* @__PURE__ */ __name((keys) => {
+  if (keys.altKey) {
+    return null;
+  }
+  if (keys.shiftKey) {
+    return "extend";
+  }
+  return keys.ctrlKey || keys.metaKey ? "toggle" : null;
+}, "clickGesture");
 export {
   NONE,
+  addTo,
+  clickGesture,
   drawnCompetencies,
   extend,
-  keepOnly,
+  heldInside,
+  mayPick,
   pickGesture,
   pickLevel,
   prune,
+  release,
   toggle
 };
 //# sourceMappingURL=multiselect.dev.js.map

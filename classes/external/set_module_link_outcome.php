@@ -84,7 +84,8 @@ class set_module_link_outcome extends external_api {
             MUST_EXIST
         );
         $oldoutcome = (int) $link->get('ruleoutcome');
-        $success = api::set_course_module_competency_ruleoutcome($link, $ruleoutcome);
+        // Core writes both fields, and takes the override left out as off.
+        $success = api::set_course_module_competency_ruleoutcome($link, $ruleoutcome, (bool) $link->get('overridegrade'));
 
         if ($success && $oldoutcome !== $ruleoutcome) {
             // Core fires no event for the outcome change; log the decision.

@@ -183,6 +183,23 @@ export const scrollToShow = (top: number, height: number, scrolltop: number, vie
 };
 
 /**
+ * How far something must move up, or down when negative, to stand whole between two edges: by the least, and by its head when it
+ * is taller than what is between them.
+ *
+ * @param {number} top Its top, in pixels.
+ * @param {number} bottom Its bottom.
+ * @param {number} from The upper edge.
+ * @param {number} to The lower edge.
+ * @returns {number} The move, 0 when it stands there.
+ */
+export const pageShift = (top: number, bottom: number, from: number, to: number): number => {
+    if (top < from || bottom - top > to - from) {
+        return top - from;
+    }
+    return Math.max(0, bottom - to);
+};
+
+/**
  * The row the inline editor of a new competency is drawn after: the parent's row for a new first
  * child, else the last row of the anchor's drawn subtree, so the editor stands right below the anchor
  * and its open branch. Null when the row it needs is not drawn.

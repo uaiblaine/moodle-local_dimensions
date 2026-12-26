@@ -2,7 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * What the bulk dock's three actions decide before they ask the server: which competencies an action acts on, in
- * which order, what the appearance dialogue sends, what the delete confirmation says, and the words of each outcome.
+ * which order, what the appearance window sends, what the delete confirmation says, and the words of each outcome. What runs
+ * them is usebulkruns.ts.
  *
  * A move and a delete act on the picked competencies none of whose ancestors is picked too (topmost): core moves and
  * deletes a competency with its descendants, so a descendant would move twice or be deleted with its ancestor. The
@@ -23,6 +24,13 @@ import { ROOT, ancestors, isWithin } from "./tree";
 const BULK_MAX = 200;
 const PREVIEW_NAMES = 5;
 const APPEARANCE_FIELDS = ["bgcolor", "textcolor", "tag1", "tag2", "type"];
+const FIELD_LABELS = {
+  bgcolor: "custombgcolor",
+  textcolor: "customtextcolor",
+  tag1: "tag1",
+  tag2: "tag2",
+  type: "type"
+};
 const COLOUR_FIELDS = ["bgcolor", "textcolor"];
 const appearancePayload = /* @__PURE__ */ __name((choices) => {
   const entries = [];
@@ -57,7 +65,7 @@ const topmost = /* @__PURE__ */ __name((tree, ids) => {
   const picked = new Set(ids);
   return treeOrder(tree).filter((id) => picked.has(id) && !ancestors(tree, id).some((above) => picked.has(above)));
 }, "topmost");
-const targetAllowed = /* @__PURE__ */ __name((tree, subjects, target) => target === ROOT || !subjects.some((id) => isWithin(tree, target, id)), "targetAllowed");
+const pickedWithin = /* @__PURE__ */ __name((tree, ids, id) => ids.filter((other) => isWithin(tree, other, id)), "pickedWithin");
 const movePlan = /* @__PURE__ */ __name((tree, ids, target) => {
   const subjects = topmost(tree, ids);
   return {
@@ -83,9 +91,24 @@ const dockCount = /* @__PURE__ */ __name((labels, count, hidden) => {
   const picked = fillCount(labels, "hubv2_bulk_selected", count);
   return hidden > 0 ? `${picked} ${fillCount(labels, "hubv2_bulk_notshown", hidden)}` : picked;
 }, "dockCount");
-const appearanceOutcome = /* @__PURE__ */ __name((labels, changed) => changed === 0 ? labels.hubv2_bulk_appearance_none : fillCount(labels, "hubv2_bulk_appearance_done", changed), "appearanceOutcome");
+const appearanceOutcome = /* @__PURE__ */ __name((labels, changed, names) => {
+  if (changed === 0) {
+    return labels.hubv2_bulk_appearance_none;
+  }
+  if (names.length !== 1) {
+    return fillCount(labels, "hubv2_bulk_appearance_done", changed);
+  }
+  const template = changed === 1 ? labels.hubv2_bulk_appearance_done_field_one : labels.hubv2_bulk_appearance_done_field;
+  return fillObject(template, { field: labels[FIELD_LABELS[names[0]]], count: String(changed) });
+}, "appearanceOutcome");
 const moveOutcome = /* @__PURE__ */ __name((labels, result) => {
   const parts = [fillCount(labels, "hubv2_bulk_move_done", result.moved)];
+  if (result.along > 0) {
+    parts.push(fillCount(labels, "hubv2_bulk_move_went", result.along));
+  }
+  if (result.astray > 0) {
+    parts.push(fillCount(labels, "hubv2_bulk_move_astray", result.astray));
+  }
   if (result.skipped > 0) {
     parts.push(fillCount(labels, "hubv2_bulk_move_skipped", result.skipped));
   }
@@ -123,10 +146,13 @@ const deleteEach = /* @__PURE__ */ __name(async (ids, remove, ondeleted) => {
   return run;
 }, "deleteEach");
 const deleteOutcome = /* @__PURE__ */ __name((labels, result) => {
-  const { deleted, kept, lost, left } = result;
+  const { deleted, kept, gone, lost, left } = result;
   const parts = [fillCount(labels, "hubv2_bulk_delete_done", deleted)];
   if (kept.length > 0) {
     parts.push(fill(labels.hubv2_bulk_delete_kept, kept.join(", ")));
+  }
+  if (gone > 0) {
+    parts.push(fillCount(labels, "hubv2_bulk_gone", gone));
   }
   if (lost !== null) {
     parts.push(fill(labels.hubv2_delete_unknown, lost));
@@ -140,6 +166,7 @@ export {
   APPEARANCE_FIELDS,
   BULK_MAX,
   COLOUR_FIELDS,
+  FIELD_LABELS,
   PREVIEW_NAMES,
   appearanceOutcome,
   appearancePayload,
@@ -149,8 +176,8 @@ export {
   dockCount,
   moveOutcome,
   movePlan,
+  pickedWithin,
   preview,
-  targetAllowed,
   topmost,
   treeOrder
 };

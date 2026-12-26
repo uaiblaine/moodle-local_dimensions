@@ -72,8 +72,9 @@ export type CompetencyData = {
     findings: number,
     // Whether the change a dialogue is confirming touches it.
     impact: boolean,
-    // Whether it is picked for the bulk dock.
+    // Whether it is picked for the bulk dock, and how many picks its closed branch holds.
     picked: boolean,
+    inside: number,
 };
 
 /** Data of a "load more" node. */
@@ -152,6 +153,8 @@ export type GraphInput = {
         framework?: (count: number) => string,
         // The word a picked competency's name carries ("selected").
         picked?: string,
+        // How many picks a closed branch holds, in words ("2 selected inside").
+        inside?: (count: number) => string,
         // A count of related competencies in words ("2 related"), for the names.
         related?: (count: number) => string,
     },
@@ -161,6 +164,8 @@ export type GraphInput = {
     decor?: Decor,
     /** The competencies picked for the bulk dock; none when absent. */
     picked?: Set<number>,
+    /** How many picks each closed branch holds, by its competency (multiselect.heldInside()). */
+    inside?: Map<number, number>,
 };
 
 /**
@@ -342,8 +347,10 @@ export const buildGraph = (input: GraphInput): Graph => {
         addWords(info, decorated.relations > 0 && labels.related ? labels.related(decorated.relations) : '',
             decorated.mark ? decorated.mark.said : '', said(decorated.findings));
         const picked = !!input.picked?.has(item.id);
-        if (picked && labels.picked) {
-            info.picked = labels.picked;
+        const inside = input.inside?.get(item.id) ?? 0;
+        const chosen = [picked ? labels.picked : '', inside > 0 ? labels.inside?.(inside) : ''].filter((part) => part);
+        if (chosen.length > 0) {
+            info.picked = chosen.join(', ');
         }
         nodes.push({
             id: key,
@@ -358,6 +365,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 moving: moving === item.id,
                 ...decorated,
                 picked,
+                inside,
             },
             ...CARD,
             selected: selected === item.id,

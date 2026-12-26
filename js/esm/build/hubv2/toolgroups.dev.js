@@ -15,7 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { fill } from "./strings";
 const ZOOM = { min: 0.2, max: 1.5 };
 const mapTools = /* @__PURE__ */ __name((labels, facts) => {
-  const { percent, minimap, alone, expand, collapse } = facts;
+  const { percent, minimap, area, alone, expand, collapse } = facts;
   const whole = [
     { id: "expandall", icon: "fa-angles-down", name: labels.managecompetencies_expandall, state: expand },
     { id: "collapseall", icon: "fa-angles-up", name: labels.managecompetencies_collapseall, state: collapse }
@@ -52,7 +52,15 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
       tip: labels.hubv2_minimap,
       disabled: false,
       pressed: minimap
-    }
+    },
+    ...area ? [{
+      id: "pickarea",
+      icon: "fa-object-group",
+      name: labels.hubv2_area,
+      tip: labels.hubv2_area,
+      disabled: !area.usable,
+      pressed: area.on
+    }] : []
   ];
   return [zoom, view, whole].filter((group) => group.length > 0);
 }, "mapTools");

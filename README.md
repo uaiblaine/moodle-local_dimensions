@@ -95,7 +95,7 @@ does not reload the tab.
 - **The search** finds a competency by its name or ID number, and says where it is.
 - **The tools** are the lens, the check, the commands and **Expand the workspace**, which lays the workspace over the
   whole page until Escape or the same button gives the page back. Escape ends anything else first: a menu, a
-  dialogue, a move being picked, the picks. It lasts for the visit, from one structure to the next. Where the panes
+  dialogue, a move being picked, picking by area, the picks. It lasts for the visit, from one structure to the next. Where the panes
   stand one under the other it is not offered.
 
 In a narrow workspace the bar's words give way one after another and stay as tooltips; under 816 px it wraps.
@@ -170,7 +170,7 @@ there are more, the number carries a "+", and the window reads the next courses 
 640 px (less where the tree and the map need the room), a double click gives back the first width. Enter there, or the
 panel's » button, hides it; the button left in its place shows it. Both widths and whether the panel is hidden are kept in
 `local_dimensions_central_display`, with the hub's other display choices. A hidden panel shows itself for the structure
-check, for a move being picked, and for a lens's list with what was reached from it, and is hidden again after.
+check and for a lens's list, each with what is looked at from it, and for a move being picked, and is hidden again after.
 
 #### The competency's form
 
@@ -248,11 +248,14 @@ framework's summary lead to these lists too.
 **Check** in the bar (with the number of findings) opens the structure check in the panel: rules that
 can never fire, rules over a single child or over no child, competencies no course, activity,
 template or plan uses, missing ID numbers, empty descriptions, and custom colours whose text is hard
-to read. Each finding names its competency, says what is wrong, reveals it in both panes and, for a
-manager, offers the action that fixes it (the rule, the competency's form, or its courses and
-activities). **F8** and **Shift+F8** go to the next and the previous finding from anywhere in the
-workspace, and say which one it is. **Check again** reads the framework afresh; the answers are also
-read again after any change made in the workspace. While a delete or a move waits for its
+to read. Each kind is a part of the list that opens and closes, with what it means, and its findings
+in the order of the tree, by first-level competency, fifty at a time. A finding is a button that goes
+to its competency: it is selected in both panes and takes the focus, so its own menu mends it, and
+the list says which action does. **F8** and **Shift+F8** go to the next and the previous finding from
+anywhere in the workspace, say which one it is, and go on from the same place once one was mended.
+Selecting anything else describes it, with **Back to the findings** over its name (and in the
+commands); the list is as it was left. Its cross and **Check** end it. **Check again** reads the
+framework afresh; the answers are also read again after any change made in the workspace. While a delete or a move waits for its
 confirmation, the competencies it touches are outlined on the map and in the outline.
 
 What each viewer is shown: a viewer holding at the site every capability core's own usage lists ask
@@ -269,7 +272,7 @@ address (`&lens=usage`, `rules`, `relations`).
 Every action is in three places that run the same thing: the item's own toolbar, the item's menu and the
 command palette. The panel only describes. Hovering a card or a row shows its toolbar: **Edit**, **Add
 child** and the "more" button, which opens the menu. On the selected item it stays, and on the map, or in
-the Tree view, **Link courses and activities** and **Set the rule** join it; beside each other, the tree
+the Tree view, **Link courses and activities** and **Set the rule** join it (**Set appearance** is in the menu alone); beside each other, the tree
 and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
 toolbar is hidden while competencies are picked and while a move is being picked. A row whose name the
 buttons would leave no room for shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
@@ -279,7 +282,7 @@ and its keys and gestures do nothing; core checks the right again on every chang
 | Where | Key | What it does |
 |---|---|---|
 | Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency, the framework summary, **Refresh** and **Expand the workspace** |
-| | F8, Shift+F8 | The next or the previous finding of the structure check, revealed and selected |
+| | F8, Shift+F8 | The next or the previous finding of the structure check: its competency is selected and has the focus |
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
@@ -300,27 +303,59 @@ panes; a reader has no boxes, no dock and no picking keys.
 | On a competency of the outline or the map | Space, or the box at the start of its row (on its card's corner on the map) | Pick it, or release it; Enter still shows it in the panel |
 | | Shift+Up, Shift+Down | Move and pick every competency between the last one picked and the new one |
 | | Ctrl+A (Cmd+A) | Pick the competencies shown at its level under the same parent |
-| On a card of the map | Ctrl+click (Cmd+click) | Pick it, or release it |
-| Anywhere in the workspace | Escape | Release every pick; the next one gives the page back when the workspace covers it |
+| | Ctrl+click (Cmd+click) | Pick it, or release it |
+| | Shift+click | Pick every competency between the last one picked and it |
+| On the map | Shift and drag, or drag with **Pick by area** on | Pick every card the rectangle touches; it releases none. The middle button and the wheel with Ctrl still move the map |
+| Anywhere in the workspace | Escape | Turn **Pick by area** off, then release every pick, then give the page back when the workspace covers it |
 
-The dock says how many are picked and offers:
+Picking selects nothing: the competency the panel described stays the current one, with its tinted row
+and its strong edge, while a picked one has a filled box and an edge of its own, which keep their size on
+the map however far it is zoomed out. The boxes show under the pointer, with the focus and while anything
+is picked, and always on a touch screen. **Pick by area** is among the map's tools where there is a mouse
+or a pen; a finger always pans.
+
+The picks fill the panel in place of the current competency: each with its ID number, its number of
+children, whether a closed branch keeps it out of sight, a name that goes to it and a cross that releases
+it. Selecting anything describes it, with **Back to the 3 selected** over its name. The structure check
+and a lens's list keep their place, and the picks wait behind them; a hidden panel stays hidden until the
+list button of the dock asks for it. A closed branch that holds picks has its box half filled.
+
+Picks outlive a closed branch, a change of view, **Refresh** and an edit of the structure. Released by
+Escape or **Clear selection**, they can be had back by **Undo** in the message; that set, or the one a
+structure was left with, can also be picked again by **Select the 3 again** in the commands, for as long
+as the page stays open. A competency's own menu, opened while others are picked, says that it acts on that
+one alone.
+
+The dock says how many are picked, lists them in the panel, and offers the three actions below. Where they
+have no room on one line, as on a phone, **More** holds all but the first. What went wrong stays in the
+message until it is closed, over what is told after it. While one of them is being
+written the others wait. Every window names the competencies it acts on: the first five, and the rest at a
+press, those a closed branch keeps out of sight first.
 
 - **Set appearance…**: background colour, text colour, tag 1, tag 2 and the competency label, each
-  left as it is unless a value or **Clear** is chosen. A colour is a hex value (`#rgb` or `#rrggbb`);
-  with both colours set, the dialogue previews them and says their contrast ratio, warning under 4.5:1.
-  The change goes through `local_dimensions_set_competencies_appearance` (at most 200 competencies a
+  left as it is unless a value or **Clear** is chosen. Under each field stands what the picked ones have now
+  and, once something is chosen, how many lose a value to it: the change cannot be undone. The contrast
+  panel of the forms measures each competency as it would be saved, says the lowest ratio, how many pass and
+  which lack a colour, and suggests a shade that serves them all. The picks stay picked, for the next field.
+  The same window opens for one competency from its menu, with its own values and a way to the full form,
+  where the images are. The change goes through `local_dimensions_set_competencies_appearance` (at most 200 competencies a
   call, all of one framework): it requires `moodle/competency:competencymanage` in the framework's
   context, checks every value as the competency form does, writes all or nothing, and logs one
   "Competency custom fields updated" event per competency that changed.
 - **Move under…**: the **Move to** dialogue for every picked competency whose parent is not picked too;
-  those already under the chosen parent are skipped, the others move one by one, in the tree's order,
-  and the first one that cannot go stops the run and is named, with why: core refused it, or it would erase a rule that
-  another manager set meanwhile.
+  the picks inside those go along. They land together, in the tree's order, at the end of the chosen parent,
+  where those already there are skipped, or at a **Position**, also under the parent they share. Core moves a
+  competency one place at a time, so a place that would take more than 500 steps is not offered. They move
+  one by one, the message says how far it is, and the first one that cannot go stops the run and is named, with
+  why: core refused it, or it would erase a rule that another manager set meanwhile. A move of several has no Undo.
 - **Delete…**: asks core first, for each picked competency whose parent is not picked too, then one
   confirmation says how many can be deleted, what goes with them, and which core will refuse and why;
   only those core allows are deleted.
 
-What core refuses stays picked; everything else is released when the action is done.
+A competency that another manager deleted meanwhile stops none of them: it leaves the tree and the picks,
+the window says how many are gone, and the action goes on with the others.
+
+What was acted on is released when the action is done; what core refused, and what was picked meanwhile, stays picked.
 
 **Move to…** in the menu or the palette opens a dialogue on the parent and the place the competency has. *Under* chooses the
 parent, from a tree of the framework or by searching; it cannot offer the competency itself or one of its descendants.
@@ -359,7 +394,8 @@ competency is used (courses, activities, learning plan templates, learning plans
 asks and whether a learner could ever meet it, its relations (each pair of the framework once, and a
 count per competency), and what "Check
 structure" finds: a rule that can never fire, a rule over a single child or with no children, an
-empty description or ID number, a competency nothing uses, custom colours under a 4.5:1 contrast.
+empty description or ID number, a competency nothing uses, custom colours under a 4.5:1 contrast. The
+findings come in the order of the tree, each with its first-level competency, whose names come with them.
 Usage counts are exact only for a viewer who may list every use at the site and whom no role refuses
 any of the capabilities core's lists ask in any context (the administrator excepted); a manager of the
 framework's competencies learns which kinds of use apply, and any other reader nothing about usage.

@@ -1,0 +1,1 @@
+s/\$order\[\$id\] = \$branchid;/\$order[\$id] = \$branchid === 0 ? 0 : ((int) \$competencies[\$id]->parentid ?: \$id);/; s/use \(&\$order, \$children\): void/use (&\$order, \$children, \$competencies): void/;

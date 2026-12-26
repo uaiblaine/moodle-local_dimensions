@@ -163,7 +163,7 @@ const lookAt = (list: HTMLElement, {x, y}: Point, rtl: boolean):
  *
  * @returns {void}
  */
-const swallowClick = (): void => {
+export const swallowClick = (): void => {
     /**
      * Stop it.
      *

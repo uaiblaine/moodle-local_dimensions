@@ -139,8 +139,10 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       said(decorated.findings)
     );
     const picked = !!input.picked?.has(item.id);
-    if (picked && labels.picked) {
-      info.picked = labels.picked;
+    const inside = input.inside?.get(item.id) ?? 0;
+    const chosen = [picked ? labels.picked : "", inside > 0 ? labels.inside?.(inside) : ""].filter((part) => part);
+    if (chosen.length > 0) {
+      info.picked = chosen.join(", ");
     }
     nodes.push({
       id: key,
@@ -154,7 +156,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         depth: item.depth,
         moving: moving === item.id,
         ...decorated,
-        picked
+        picked,
+        inside
       },
       ...CARD,
       selected: selected === item.id,

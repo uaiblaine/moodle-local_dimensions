@@ -98,6 +98,20 @@ const removeNode = /* @__PURE__ */ __name((tree, id) => {
   }
   return next;
 }, "removeNode");
+const followMove = /* @__PURE__ */ __name((tree, node) => {
+  const { id, parentid } = node;
+  const known = tree.nodes[id];
+  if (!known || known.parentid === parentid) {
+    return tree;
+  }
+  const next = removeNode(tree, id);
+  const branch = next.branches[parentid];
+  if (branch) {
+    next.branches[parentid] = { ids: [...branch.ids, id], total: branch.total + 1 };
+    next.nodes[id] = node;
+  }
+  return next;
+}, "followMove");
 const ancestors = /* @__PURE__ */ __name((tree, id) => {
   const chain = [];
   let parent = tree.nodes[id]?.parentid ?? ROOT;
@@ -139,6 +153,7 @@ export {
   childrenOf,
   createTree,
   expandPath,
+  followMove,
   forgetBranch,
   hasBranch,
   insertChildren,

@@ -48,8 +48,8 @@ Feature: Run the Competency hub's commands from the keyboard
     And I hover over the "//li[@role='treeitem'][.//span[.='Leaf A2']]" "xpath_element" in the ".local-dimensions-hubv2-tree" "css_element"
     And I click on "Actions of Leaf A2" "button"
     And "//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete')]" "xpath_element" should exist
-    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[11]" "xpath_element" should exist
-    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[12]" "xpath_element" should not exist
+    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[12]" "xpath_element" should exist
+    And "(//*[@role='menu'][@aria-label='Actions of Leaf A2']//button[@role='menuitem'])[13]" "xpath_element" should not exist
     And I press the escape key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']]" "xpath_element"
     # The panel describes and does not act: its buttons open lists and move the view.
@@ -83,6 +83,31 @@ Feature: Run the Competency hub's commands from the keyboard
     And ".local-dimensions-hubv2-movedialog" "css_element" should not exist
     And I should see "Domain B" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And "//li[@role='treeitem'][.//span[.='Domain B']]/following-sibling::li[1][@aria-level='3'][.//span[.='Leaf A1']]" "xpath_element" should exist
+
+  Scenario: An item's menu sets its appearance, and leads to the whole form at the colours
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I click on "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']]" "xpath_element"
+    And I press Shift+F10
+    When I click on "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Set appearance')]" "xpath_element"
+    And I set the field "Background colour" in the "Appearance of “Domain B”" "dialogue" to "#c98a2b"
+    And I set the field "Text colour" in the "Appearance of “Domain B”" "dialogue" to "#ffffff"
+    Then I should see "2.93:1" in the ".local-dimensions-contrast" "css_element"
+    When I click on "Apply: change the background colour to #9b6b21" "button" in the "Appearance of “Domain B”" "dialogue"
+    Then I should see "4.64:1" in the ".local-dimensions-contrast" "css_element"
+    When I click on "Save changes" "button" in the "Appearance of “Domain B”" "dialogue"
+    Then "Appearance of “Domain B”" "dialogue" should not exist
+    And I should see "Appearance of “Domain B” changed." in the "[data-region='move-toast']" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']]" "xpath_element"
+    When I press Shift+F10
+    And I click on "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Set appearance')]" "xpath_element"
+    And the field "Background colour" in the "Appearance of “Domain B”" "dialogue" matches value "#9b6b21"
+    And I click on "Open the full form" "button" in the "Appearance of “Domain B”" "dialogue"
+    Then the field "Background colour" in the "Edit competency" "dialogue" matches value "#9b6b21"
+    And the focused element is "Background colour" "field" in the "Edit competency" "dialogue"
+    And I click on "Cancel" "button" in the "Edit competency" "dialogue"
+    And "Edit competency" "dialogue" should not exist
 
   Scenario: Alt+Enter edits the focused competency, and the focus comes back to its row
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"

@@ -15,13 +15,14 @@
 /**
  * The message about the last thing done: where the competency moved is now, with "Undo", or what went wrong, with "Read again"
  * when nobody knows; a structure that was hidden or shown is told here too, and the newer message takes the older one's place.
+ * What went wrong is the exception: until it is closed it stands over what is told after it, each with its own "Read again".
  *
  * It lies over the foot of the tree, right after it in the page's order, so it is one Tab away; the tree is given the room it
  * takes, so that no row is out of reach behind it. It says nothing to a screen reader by itself: the workspace's live region
  * says the whole sentence, once.
  *
  * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
- * wrong stays until it is closed.
+ * wrong stays until it is closed, also once the time of what is told under it is up.
  *
  * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
  *
@@ -30,10 +31,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useRef, useState} from 'react';
+import {Fragment, useEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
+import type {Flight} from './moves';
 import type {Labels} from './strings';
-import type {Toast} from './usemoves';
+import type {Standing, Toast} from './usemoves';
 import {useRoom} from './useroom';
 
 /** How long a move that went well is told, in milliseconds. */
@@ -44,22 +46,62 @@ export type MoveToastProps = {
     labels: Labels,
     toast: Toast,
     onUndo: () => void,
-    onAgain: () => void,
-    // Close it; told whether the focus was in it, which then has to go somewhere.
-    onClose: (hadfocus: boolean) => void,
+    // Read a move again whose end is not known.
+    onAgain: (flight: Flight) => void,
+    // Close it, by the person; the focus may have been in it, and then has to go somewhere.
+    onClose: () => void,
+    // The time of what went well is up.
+    onTold: () => void,
     // Told how much room it takes, in pixels, and 0 once it is gone.
     onRoom?: (height: number) => void,
 };
 
 /**
- * The class of the message: what went wrong and what became of a structure are read whole.
+ * The class of the message: what went wrong and what became of something else than a move are read whole, over the buttons, or
+ * beside the cross when that is all there is.
  *
  * @param {object} toast The message.
  * @returns {string} The classes.
  */
-const classOf = ({failed, notice}: Toast): string => (failed || notice
-    ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
-    : 'local-dimensions-hubv2-movetoast');
+const classOf = ({failed, notice, undo, standing}: Toast): string => {
+    const wrong = failed || standing.length > 0;
+    if (!wrong && !notice) {
+        return 'local-dimensions-hubv2-movetoast';
+    }
+    return wrong || undo ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
+        : 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told';
+};
+
+/**
+ * One thing that is told, with what reads it again when it is a move nobody knows the end of.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The words and the button.
+ */
+const Told = ({labels, item, tail = '', onAgain}: {labels: Labels, item: Standing, tail?: string,
+    onAgain: (flight: Flight) => void}): ReactNode => {
+    const {text, said, flight} = item;
+    return (
+        <>
+            {tail === '' ? (
+                <p className="local-dimensions-hubv2-movetoast-text" title={said}>{text}</p>
+            ) : (
+                <p className="local-dimensions-hubv2-movetoast-text local-dimensions-hubv2-movetoast-split" title={said}>
+                    <span className="local-dimensions-hubv2-movetoast-where">
+                        {text.slice(0, -tail.length).trimEnd()}
+                    </span>
+                    {' '}
+                    <span className="local-dimensions-hubv2-movetoast-tail">{tail}</span>
+                </p>
+            )}
+            {flight ? (
+                <button type="button" className="local-dimensions-hubv2-movetoast-button" onClick={() => onAgain(flight)}>
+                    {labels.hubv2_move_readagain}
+                </button>
+            ) : null}
+        </>
+    );
+};
 
 /**
  * The message.
@@ -68,20 +110,19 @@ const classOf = ({failed, notice}: Toast): string => (failed || notice
  * @returns {ReactNode} The message.
  */
 const MoveToast = (props: MoveToastProps): ReactNode => {
-    const {labels, toast, onUndo, onAgain, onClose, onRoom} = props;
+    const {labels, toast, onUndo, onAgain, onClose, onTold, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
-    const latest = useRef(onClose);
-    latest.current = onClose;
+    const latest = useRef(onTold);
+    latest.current = onTold;
     const [pointed, setPointed] = useState(false);
     const [focused, setFocused] = useState(false);
-    const kept = toast.failed || pointed || focused;
-    const tail = toast.tail ?? '';
+    const kept = toast.failed || toast.going || pointed || focused;
 
     useEffect(() => {
         if (kept) {
             return undefined;
         }
-        const timer = window.setTimeout(() => latest.current(false), TOLD);
+        const timer = window.setTimeout(() => latest.current(), TOLD);
         return () => window.clearTimeout(timer);
     }, [kept, toast.serial]);
 
@@ -97,7 +138,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            onClose(true);
+            onClose();
         }
     };
 
@@ -109,31 +150,24 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onKeyDown={onKeyDown}>
-            {tail === '' ? (
-                <p className="local-dimensions-hubv2-movetoast-text" title={toast.said}>{toast.text}</p>
-            ) : (
-                <p className="local-dimensions-hubv2-movetoast-text local-dimensions-hubv2-movetoast-split" title={toast.said}>
-                    <span className="local-dimensions-hubv2-movetoast-where">
-                        {toast.text.slice(0, -tail.length).trimEnd()}
-                    </span>
-                    {' '}
-                    <span className="local-dimensions-hubv2-movetoast-tail">{tail}</span>
-                </p>
-            )}
+            {/* By their own numbers: one keeps its button, and the focus on it, when something is told under it. */}
+            {[...toast.standing, toast].map((item) => (
+                <Fragment key={item.serial}>
+                    <Told labels={labels} item={item} tail={item === toast ? toast.tail : ''} onAgain={onAgain} />
+                </Fragment>
+            ))}
             {toast.undo ? (
                 <button type="button" className="local-dimensions-hubv2-movetoast-button" onClick={onUndo}>
                     {labels.hubv2_undo}
                 </button>
             ) : null}
-            {toast.flight ? (
-                <button type="button" className="local-dimensions-hubv2-movetoast-button" onClick={onAgain}>
-                    {labels.hubv2_move_readagain}
+            {/* What is under way stays told, as the only sign of it: there is nothing to close but what went wrong. */}
+            {toast.going && toast.standing.length === 0 ? null : (
+                <button type="button" className="local-dimensions-hubv2-movetoast-close"
+                    aria-label={labels['core:closebuttontitle']} onClick={onClose}>
+                    <i className="fa fa-xmark" aria-hidden="true" />
                 </button>
-            ) : null}
-            <button type="button" className="local-dimensions-hubv2-movetoast-close" aria-label={labels['core:closebuttontitle']}
-                onClick={() => onClose(true)}>
-                <i className="fa fa-xmark" aria-hidden="true" />
-            </button>
+            )}
         </div>
     );
 };

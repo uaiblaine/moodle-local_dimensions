@@ -33,6 +33,9 @@ import type {FakeCore} from './fakecore';
 
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
+jest.mock('../../src/hubv2/repository', () => ({
+    search: async() => ({items: [{id: 30, shortname: 'Found', path: '', pathids: []}], total: 1}),
+}));
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
@@ -44,6 +47,9 @@ const labels = {
     'hubv2_moveto_position': 'Position', 'hubv2_moveto_of': 'of {$a}', 'hubv2_moveto_follows': 'After {$a}',
     'hubv2_moveto_followsnone': 'At the start', 'hubv2_moveto_lastposition': 'The last is {$a}.',
     'hubv2_moveto_firstposition': 'The first is 1.', 'hubv2_moverule_newparent': 'NEW {$a} LOSES.',
+    'hubv2_bulk_move_minute': 'A MINUTE', 'hubv2_bulk_move_toofar': '{$a} IS TOO FAR', 'hubv2_bulk_move_noundo': 'NO UNDO.',
+    'hubv2_bulk_move_tomove': '{$a} TO MOVE.', 'hubv2_bulk_move_tomove_one': '1 TO MOVE.', 'hubv2_bulk_move_along': '{$a} ALONG.',
+    'hubv2_bulk_move_along_one': 'ONE ALONG.',
     'hubv2_moverule_oldparent': 'OLD {$a} LOSES.', 'hubv2_moverule_final': 'FOR GOOD.',
 } as unknown as Labels;
 
@@ -285,12 +291,10 @@ describe('the question of a move asked for elsewhere', () => {
 });
 
 describe('several, from the dock', () => {
-    it('have no position, go to the end, and leave out the parent they all have', async() => {
+    it('go to the end unless a place is chosen, once the rules were read', async() => {
         const {onCommit} = await draw({moving: [11, 12], rules: [1]});
         expect(screen.queryByText('Position')).toBeNull();
         expect(screen.queryByRole('treeitem', {selected: true})).toBeNull();
-        expect(button().disabled).toBe(true);
-        await choose('C1');
         expect(button().disabled).toBe(true);
         // Not before the rules were read, or they would go without a word.
         let answer: () => void = () => undefined;
@@ -298,11 +302,107 @@ describe('several, from the dock', () => {
             answer = () => resolve(core.deps.read(ask));
         }));
         await choose('C2');
-        expect([button().textContent, button().disabled]).toEqual(['Move 2 under C2', true]);
+        expect(button().disabled).toBe(true);
         await act(async() => answer());
         await settle();
-        expect(button().disabled).toBe(false);
+        expect([button().textContent, button().disabled]).toEqual(['Move 2 under C2', false]);
+        expect([...list().options].map((option) => option.text))
+            .toEqual(['At the end', '1: at the start', '2: after C1000', '3: after C1001']);
+        expect(list().selectedOptions[0].text).toBe('At the end');
         fireEvent.click(button());
         expect(onCommit).toHaveBeenCalledWith({parent: 2, position: 'last', after: null, before: null}, [1]);
+        fireEvent.change(list(), {target: {value: '2'}});
+        fireEvent.click(button());
+        expect(onCommit).toHaveBeenLastCalledWith({parent: 2, position: 1, after: 1000, before: 1001}, [1]);
+    });
+
+    it('can be given a place under the parent they all have, whose end leaves them there and whose rule stays', async() => {
+        const {onCommit} = await draw({moving: [11, 13], rules: [1]});
+        await choose('C1');
+        expect([list().selectedOptions[0].text, button().disabled, screen.queryByText('NEW C1 LOSES.')])
+            .toEqual(['At the end', true, null]);
+        // The places are counted without them.
+        expect([...list().options].map((option) => option.text)).toEqual(['At the end', '1: at the start', '2: after C12']);
+        fireEvent.change(list(), {target: {value: '2'}});
+        expect(button().disabled).toBe(false);
+        fireEvent.click(button());
+        expect(onCommit).toHaveBeenCalledWith({parent: 1, position: 1, after: 12, before: null}, []);
+    });
+
+    it('are not moved to where they stand', async() => {
+        await draw({moving: [11, 12]});
+        await choose('C1');
+        fireEvent.change(list(), {target: {value: '1'}});
+        expect(button().disabled).toBe(true);
+        fireEvent.change(list(), {target: {value: '2'}});
+        expect(button().disabled).toBe(false);
+    });
+
+    it('have a number over a hundred siblings, and are not moved where that takes too many calls', async() => {
+        const {onCommit} = await draw({many: 300, moving: [11, 12]});
+        await choose('C2');
+        await settle(NEIGHBOUR_WAIT);
+        const [field] = number();
+        const cost = (): string | null => document.getElementById(field.getAttribute('aria-describedby')?.split(' ')[2] ?? '')
+            ?.textContent ?? null;
+        expect([field.value, button().disabled, cost()]).toEqual(['301', false, null]);
+        fireEvent.click(button());
+        expect(onCommit).toHaveBeenCalledWith({parent: 2, position: 'last', after: null, before: null}, []);
+        // Two over 300: 2 x (1 + 300 - 51) is five hundred, the most there may be.
+        fireEvent.change(field, {target: {value: '52'}});
+        await settle(NEIGHBOUR_WAIT);
+        expect([cost(), button().disabled]).toEqual(['A MINUTE', false]);
+        fireEvent.change(field, {target: {value: '51'}});
+        await settle(NEIGHBOUR_WAIT);
+        expect([cost(), button().disabled]).toEqual(['502 IS TOO FAR', true]);
+        fireEvent.click(button());
+        expect(onCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('are named, with how many of the picks go along, and that it is not undone in one step', async() => {
+        await draw({moving: [11, 12]}, {along: 3, outofsight: new Set([12])});
+        const body = document.querySelector('.local-dimensions-hubv2-dialog-body');
+        ['C12 · hubv2_bulk_outofsight', '2 TO MOVE. 3 ALONG. NO UNDO.']
+            .forEach((words) => expect(body?.textContent).toContain(words));
+    });
+
+    it('have the list in sight as it opens, and then the parent chosen with its position, whatever is over them', async() => {
+        const seen: Element[] = [];
+        Element.prototype.scrollIntoView = function(this: Element) {
+            seen.push(this);
+        };
+        try {
+            await draw({moving: [11, 12], rules: [2]});
+            expect(document.querySelector('.local-dimensions-hubv2-scrim--rises')).not.toBeNull();
+            // The field last: it has the focus.
+            const field = screen.getByRole('searchbox');
+            expect([seen, document.activeElement]).toEqual([[screen.getByRole('tree'), field], field]);
+            seen.length = 0;
+            await choose('C2');
+            // Again once the note about the rule is there, which takes some of the room.
+            expect(screen.getByText('NEW C2 LOSES.')).not.toBeNull();
+            const row = screen.getByRole('treeitem', {selected: true});
+            expect(seen.length).toBeGreaterThanOrEqual(4);
+            const [place, last] = seen.slice(-2);
+            expect([place.contains(list()), last]).toEqual([true, row]);
+            // Another place moves nothing: the person is at the field.
+            seen.length = 0;
+            fireEvent.change(list(), {target: {value: '1'}});
+            await settle();
+            expect(seen).toEqual([]);
+            // What a search found, once it has.
+            fireEvent.change(field, {target: {value: 'found'}});
+            expect(seen).toEqual([]);
+            await settle(400);
+            expect(seen).toEqual([within(screen.getByRole('listbox')).getByRole('option'), field]);
+        } finally {
+            delete (Element.prototype as Partial<Element>).scrollIntoView;
+        }
+    });
+
+    it('may be one that takes the others with it', async() => {
+        await draw({moving: [12]}, {along: 1});
+        expect(document.querySelector('.local-dimensions-hubv2-dialog-body')?.textContent).toContain('1 TO MOVE. ONE ALONG.');
+        expect(screen.queryByText(/NO UNDO/)).toBeNull();
     });
 });
