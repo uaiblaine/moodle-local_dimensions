@@ -157,15 +157,18 @@ things is now is in the changelog.
 structure's scale and the import follow, each a pull request, with `useQuestion()` for what they ask.
 
 - Decided against the plan, which names "Hide it instead" alone: *See where it is used* stands beside it (W15). For a competency with none
-  below it opens the list, for a branch or a structure it turns the usage lens on. It is offered where one of the two has something to show:
-  not for people's records or badges alone, nor for a structure that is not the one shown.
+  below it opens the list, for a branch or a structure it turns the usage lens on and opens what holds the uses. It is offered where one of
+  the two has something to show: not for people's records or badges alone, nor for a structure that is not the one shown.
 - "Hide structure" is offered for a competency only when people have records of it, since a link can be removed and hiding takes every other
   competency out of linking.
 - For S8: the related competencies' dialogue, its question, and the `modal:hidden` listener of `Hub.tsx` that waits for it.
-- For the next change of the bulk dock: its deletion has no second check of its number, and gives the focus to an ancestor and not to the
-  neighbour.
-- Seen and left: when the check answers, *Cancel* moves aside and the button that deletes takes its place, so a press at that very moment
-  could land on it. A guard of time would refuse a quick press meant for it as well.
+- Mended after the reviews, older than this stage: the bulk dock's deletion is checked again on the press too, and gives the focus to the
+  neighbour. What a colleague adds while the run is out, after that check, still goes: each is a call of its own, and none is checked alone.
+- For a branch or a structure the lens opens the way to the first 20 in use, looking for the place of 500 at most. The rest is marked as
+  its branches are opened, and nothing says how many those are.
+- Seen and left, older than this stage: with the tree alone at 390 px and a lens on, the legend at the page's foot covers the row the
+  keyboard walks to, and would cover the first competency in use in a long branch. `pageSight()` and the rows' scroll margin leave it out.
+- Seen and left: on a page 320 px wide in Portuguese, the button that deletes comes over an eighth of where "Try again" stood.
 - Not looked at on a site: a screen reader over an inert window, a finger, Safari, forced colours by the system, 200 % zoom.
 - The fleet's Design System (`moodle-dev`) has no file for a question (480 px, the focus on its title, the bin and the number in the button)
   nor for a window over a window.
