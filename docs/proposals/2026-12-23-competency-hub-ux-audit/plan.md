@@ -118,16 +118,16 @@ boards do not show, and what is still open:
 - For part B: the classic view, with the rows that hold its mode; the way out when the workspace does not start; a template's form that opens
   blank when somebody else deleted it.
 - For S7: the bottom sheet, and "Pick several" in a phone's menu. No tool to pick by area is offered where only a finger points, since the
-  toolbar has no room for it there and one finger pans. On a phone with names of 90 characters the "Move to" window shows little of the
-  parents at once.
+  toolbar has no room for it there and one finger pans.
 - For S8: a toolbar group more: "Pick by area" took the second group's last place.
 - For S9: the rectangle catches only the cards that are drawn, and does not scroll the map at its edge. Rectangles add up.
 - A place for several stops at 500 of core's calls (`CALLS_MAX`): 505 took 1.0 s on PostgreSQL and 0.6 s on MariaDB, on this machine and with
   16 queries a call, so about 8 s where a query takes 1 ms. A position is a number over 100 siblings, as for one.
 - An appearance and a move of several have no Undo: the service writes one value to all, and the offer holds one move.
 - Seen and left: moving one competency by its own menu lets go, without a word, of what was picked inside it; clearing the picks ends the
-  offer to undo the last move, since there is one message; a move that stopped half way says "Nothing was changed" of the one refused,
-  beside "Moved 2"; the reasons of a refused deletion are joined as ".;"; "Check again" that finds the same number says nothing.
+  offer to undo the last move, since there is one message; "Check again" that finds the same number says nothing. The next move of a
+  competency takes away what went wrong before it, "Read again" included, as it did before this stage. The five names over the "Move"
+  window's list (V12) are scrolled away on a low window as it opens.
 - Not looked at on a site: a screen reader, a finger, a pen, Safari, forced colours by the system. `hub-several` and `hub-check` are in
   `shots.json` and not taken yet.
 - The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, `node-card.md`, `canvas-toolbar.md`, `contrast-panel.md`,
