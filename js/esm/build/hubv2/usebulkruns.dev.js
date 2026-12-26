@@ -10,7 +10,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * A set that core refuses because one of it is gone is not refused for good: what is left is read again (whatisleft.ts), what is
  * gone leaves the tree and the picks and is told, and the rest goes on. Nothing is said to be gone while nothing of the structure
- * can be read.
+ * can be read. One that somebody moved meanwhile is put where it is now or, where the tree has not read that branch, leaves the
+ * tree and the picks, and is told too: nothing is written or deleted that the tree does not have, since the window and the
+ * question would not have named it.
  *
  * One run at a time. A move stands in the lane (usemoves.ts), where the other actions wait for it. A deletion and an appearance do
  * not, so busy() tells of them: the registry then disables the dock's actions, and the tab is not drawn again under them.
@@ -71,18 +73,27 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
   }, "run");
   const anything = /* @__PURE__ */ __name(async () => (await browse(frameworkid, ROOT, 0, 1)).total > 0, "anything");
   const look = /* @__PURE__ */ __name((ids) => whatIsLeft(ids, getNodes, anything).catch(() => null), "look");
-  const forget = /* @__PURE__ */ __name((gone) => {
+  const forget = /* @__PURE__ */ __name(async (gone, fresh = []) => {
     if (gone.length > 0) {
+      const { nodes } = at().tree();
       release(gone);
-      at().drop(gone);
+      await at().drop(gone, fresh.filter(({ id, parentid }) => nodes[id]?.parentid !== parentid));
     }
   }, "forget");
+  const isShown = /* @__PURE__ */ __name((id) => at().tree().nodes[id] !== void 0, "isShown");
+  const isStill = /* @__PURE__ */ __name((id) => isShown(id) && pickedRef.current.ids.includes(id), "isStill");
   const tellFailure = /* @__PURE__ */ __name((words, lost = null) => moves.tell({ text: words, said: words, failed: true }, lost), "tellFailure");
   const tellDone = /* @__PURE__ */ __name((words) => moves.notify({ text: words, said: words, failed: false }, { undo: null, back: at().back }), "tellDone");
+  const goneWords = /* @__PURE__ */ __name((gone, away, more) => {
+    if (!more && away === 0) {
+      return labels.hubv2_bulk_gone_all;
+    }
+    return [fillCount(labels, "hubv2_bulk_gone", gone), ...away > 0 ? [fillCount(labels, "hubv2_bulk_away", away)] : []].join(" ");
+  }, "goneWords");
   const checkDeletion = /* @__PURE__ */ __name(async (ids) => {
-    const checks = [];
-    let current = { kind: "delete", ids, summary: null, gone: 0 };
-    let gone = 0;
+    let checks = [];
+    let current = { kind: "delete", ids, summary: null, gone: 0, away: 0 };
+    let [gone, away] = [0, 0];
     const update = /* @__PURE__ */ __name((next) => {
       if (layerRef.current !== current) {
         return false;
@@ -97,7 +108,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       const batch = rest.slice(0, CHECK_BATCH);
       try {
         const answers = await track("bulk", deleteChecks(batch));
-        batch.forEach((id, index) => checks.push({ id, name: at().nameOf(id), check: answers[index] ?? null }));
+        checks = checks.concat(batch.map((id, index) => ({ id, name: at().nameOf(id), check: answers[index] ?? null })));
         rest = rest.slice(batch.length);
       } catch (error) {
         const left = isRefusal(error) ? await track("bulk", look(batch)) : null;
@@ -108,9 +119,12 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
           throw error;
         }
         gone += left.gone.length;
-        rest = rest.filter((id) => !left.gone.includes(id));
-        update({ kind: "delete", ids: [...checks.map(({ id }) => id), ...rest], summary: null, gone });
-        forget(left.gone);
+        const others = checks.length + rest.length - left.gone.length;
+        await track("bulk", forget(left.gone, left.fresh));
+        rest = rest.filter((id) => !left.gone.includes(id) && isStill(id));
+        checks = checks.filter(({ id }) => isStill(id));
+        away += others - checks.length - rest.length;
+        update({ kind: "delete", ids: [...checks.map(({ id }) => id), ...rest], summary: null, gone, away });
       }
       if (layerRef.current !== current) {
         return;
@@ -118,11 +132,11 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     }
     if (checks.length === 0) {
       close();
-      tellFailure(labels.hubv2_bulk_gone_all);
+      tellFailure(goneWords(gone, away, false));
       return;
     }
     const summary = deletionSummary(labels, checks);
-    if (update({ kind: "delete", ids: checks.map(({ id }) => id), summary, gone })) {
+    if (update({ kind: "delete", ids: checks.map(({ id }) => id), summary, gone, away })) {
       at().mark(summary.allowed);
     }
   }, "checkDeletion");
@@ -150,15 +164,17 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       return words;
     }
     const name = at().nameOf(ids[0]);
+    await forget(left.gone, left.fresh);
+    const still = left.fresh.map(({ id }) => id).filter(isStill);
+    const told = goneWords(left.gone.length, left.fresh.length - still.length, still.length > 0);
     const asked = layerRef.current;
     if (isopen() && asked?.kind === "appearance") {
-      show(left.fresh.length > 0 ? { ...asked, ids: left.fresh.map(({ id }) => id) } : null);
+      show(still.length > 0 ? { ...asked, ids: still } : null);
     }
-    forget(left.gone);
-    if (left.fresh.length > 0) {
-      return [fillCount(labels, "hubv2_bulk_gone", left.gone.length), labels.hubv2_bulk_gone_retry].join(" ");
+    if (still.length > 0) {
+      return [told, labels.hubv2_bulk_gone_retry].join(" ");
     }
-    tellFailure(one ? fill(labels.hubv2_move_gone, name) : labels.hubv2_bulk_gone_all);
+    tellFailure(one ? fill(labels.hubv2_move_gone, name) : told);
     return null;
   }, "refused");
   const dress = /* @__PURE__ */ __name((fields) => run(async () => {
@@ -166,7 +182,8 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     if (asked?.kind !== "appearance") {
       return null;
     }
-    const { ids, one } = asked;
+    const { one } = asked;
+    const ids = asked.ids.filter(isShown);
     const name = at().nameOf(ids[0]);
     const isopen = /* @__PURE__ */ __name(() => layerRef.current?.kind === "appearance" && layerRef.current.serial === asked.serial, "isopen");
     moves.wrote();
@@ -176,7 +193,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       if (isopen()) {
         show(null);
       }
-      const done = one && answer.changed.length > 0 ? fill(labels.hubv2_appearance_saved, name) : appearanceOutcome(labels, answer.changed.length);
+      const done = one && answer.changed.length > 0 ? fill(labels.hubv2_appearance_saved, name) : appearanceOutcome(labels, answer.changed.length, fields.map((field) => field.name));
       tellDone(done);
       at().settled(one ? "appearance" : "bulkappearance");
       return null;
@@ -193,8 +210,8 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       return words;
     }
   }), "dress");
-  const stopWords = /* @__PURE__ */ __name((id, outcome, target, nameOf) => {
-    const elsewhere = fill(labels.hubv2_move_elsewhere, nameOf(id));
+  const stopWords = /* @__PURE__ */ __name((outcome, target) => {
+    const elsewhere = labels.hubv2_bulk_move_why_elsewhere;
     switch (outcome.kind) {
       case "moved":
       case "same":
@@ -206,9 +223,9 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       case "inside":
         return labels.hubv2_moveinvalid;
       case "gone":
-        return fill(labels.hubv2_move_gone, nameOf(outcome.what === "parent" ? target : id));
+        return outcome.what === "parent" ? labels.hubv2_bulk_move_why_parent : labels.hubv2_bulk_move_why_gone;
       case "lost":
-        return fill(labels.hubv2_move_lost, nameOf(id));
+        return labels.hubv2_bulk_move_why_lost;
       case "not":
       case "unknown":
         return outcome.reason;
@@ -242,7 +259,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         if (!live()) {
           return;
         }
-        const reason = stopWords(id, outcome, parent, nameOf);
+        const reason = stopWords(outcome, parent);
         if ("placed" in outcome && outcome.placed) {
           const { placed } = outcome;
           at().commit((current) => settleMove(current, placed));
@@ -280,12 +297,13 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     moves.wrote();
     run(async () => {
       const { nodes } = at().tree();
+      const allowed = summary.allowed.filter(isShown);
       let turn = 0;
-      const { deleted, refused: kept, lost, left } = await deleteEach(summary.allowed, (id) => {
+      const { deleted, refused: kept, lost, left } = await deleteEach(allowed, (id) => {
         turn++;
         moves.going(fillObject(
           labels.hubv2_bulk_delete_progress,
-          { position: String(turn), total: String(summary.allowed.length) }
+          { position: String(turn), total: String(allowed.length) }
         ));
         return deleteCompetency(id);
       }, (id) => {
@@ -293,7 +311,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         at().commit((current) => removeNode(current, id));
       });
       const missing = kept.length > 0 ? (await look(kept))?.gone ?? [] : [];
-      forget(missing);
+      await forget(missing);
       const refusals = kept.filter((id) => !missing.includes(id));
       const tried = lost === null ? deleted : [...deleted, lost];
       const parents = [...new Set(tried.map((id) => nodes[id]?.parentid ?? ROOT))];

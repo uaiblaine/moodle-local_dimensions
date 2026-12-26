@@ -204,6 +204,21 @@ describe('a clearing', () => {
         expect(result.current.picked.ids).toEqual([12, 2, 11]);
     });
 
+    it('is not undone while a new parent is being picked, nor for a reader, and is after that', () => {
+        const {result} = mount();
+        act(() => result.current.area([2, 3]));
+        act(() => result.current.clear());
+        calls.changed.mockClear();
+        canmanage = false;
+        act(() => undo());
+        [canmanage, moving] = [true, 3];
+        act(() => undo());
+        expect([result.current.picked.ids, calls.changed.mock.calls, result.current.last()]).toEqual([[], [], 2]);
+        moving = null;
+        act(() => undo());
+        expect(result.current.picked.ids).toEqual([2, 3]);
+    });
+
     it('leaves the set to be picked again, once', async() => {
         const {result} = mount();
         act(() => result.current.area([2, 3]));

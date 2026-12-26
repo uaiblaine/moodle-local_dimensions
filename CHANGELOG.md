@@ -44,7 +44,8 @@ Version `2026100571`.
 - A closed branch that holds picks has its box half filled, and says how many it holds.
 - **Clearing the selection can be undone**, from the message, and the last set released, or the one a structure was left with, can be
   picked again from the commands. *Refresh* and an edit of the structure keep the picks, those in closed branches too.
-- Once nothing is picked the focus goes to the tree or the map, and is in sight; it was lost with the dock's button.
+- Once nothing is picked the focus goes to the tree or the map, whichever was last acted in, and is in sight; it was lost with the
+  dock's button. A pane that Tab only crosses is not one that was acted in.
 - A move and a deletion release what they acted on; what was picked while they ran was released too.
 - A competency's menu says that it acts on that one alone while others are picked, and a picked one's leads to the dock.
 - *Refresh* no longer opens a closed branch that had an open one inside.
@@ -64,14 +65,21 @@ Version `2026100571`.
   parent they share. A place that would take core more than 500 steps is not moved to. A single pick moved from the dock goes to the
   position chosen; it went to the end whatever was chosen.
 - **A competency somebody else deleted no longer stops an action on several**: *Delete…* did not open while one of them was gone, and
-  *Set appearance…* was refused without saying why. The one that is gone leaves the tree and the picks, and the rest goes on. Nothing
-  is said to be gone when it is the right that was lost.
+  *Set appearance…* was refused without saying why. The one that is gone leaves the tree and the picks, and the rest goes on. One that
+  somebody moved meanwhile is followed or, where the tree has not read that branch, is told and no longer picked: nothing is
+  changed or deleted that the window does not name. Nothing is said to be gone when it is the right that was lost.
 - One action at a time: while an appearance or a deletion is being written the dock's others are off, and the tab is not drawn again
-  under it. The message says how far a move or a deletion of several is, and how it ended.
+  under it. The message says how far a move or a deletion of several is, and how it ended; one that stops half way says why in words
+  of its own, and no longer that nothing was changed.
+- **What went wrong stays in the message until it is closed**, with its *Read again*, over what is told after it: the progress and the
+  end of a deletion, *Selection cleared.* and its *Undo*, another failure. Only the next move of a competency takes it away.
+- A change of one field names it in the message, and a screen reader hears the same words again when they are told twice.
 - The windows name every competency they act on, those in closed branches marked, and how many picks go along inside another one.
-- What a move or a deletion erases stands right over the buttons, in sight on a low window.
+- What a move or a deletion erases stands right over the buttons, in sight on a low window. There the *Move* window opens with its list
+  in sight, whatever the names over it take, and shows what a search found, and the chosen parent with its position.
 - Where the panes stand one under the other, the map's toolbar no longer rises over the tree while only the head of the map is in the window.
-- On a narrow page the dock is one row, with *More* for all but the first action. The tree's last row, and a lens's legend under the
+- On a narrow page the dock is one row, with *More* for all but the first action; its menu has the keys to itself, as any other, and
+  the focus stays in the dock when the page gets wider or narrower. The tree's last row, and a lens's legend under the
   tree, are clear of it.
 - Two structures hidden while a move was being written: only the last one was. What was asked for meanwhile is done in its order.
 
@@ -82,7 +90,9 @@ Version `2026100571`.
 - **A new outcome for an activity no longer turns off *Override existing grade***, which is ticked in the activity's own settings and
   is not shown in the hub.
 - Under a theme whose sheet sets icons and rings, the magnifier of the bar's search is in the middle of its field, the search of the
-  structures and of the categories has one ring and not two, and a ring drawn inside a row or a button stays inside it.
+  structures and of the categories has one ring and not two, and a ring drawn inside a row or a button stays inside it. A closed or
+  childless row of the tree has it too, as those of the *Move* window's list do: the current one showed no focus at all.
+- In forced colours the swatches of a colour keep it.
 
 ### Changed: one bar over the hub's workspace
 

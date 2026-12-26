@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
@@ -181,7 +181,8 @@ describe('an outline\'s row', () => {
 
 describe('a row under the pointer, or with the focus', () => {
     const P = '.local-dimensions-hubv2-';
-    const ROW = `${P}tree ${P}orow`;
+    // Core takes the ring of a closed item away with a rule of three, in a sheet that comes later.
+    const ROW = `:root ${P}tree ${P}orow`;
 
     it('changes its ground to the family\'s hover, which is never the pane\'s own colour', () => {
         expect(rule(`${P}orow:hover`)).toEqual({'background-color': 'var(--local-dimensions-hover)'});
@@ -189,12 +190,12 @@ describe('a row under the pointer, or with the focus', () => {
 
     it('has one ring, its own and for the keyboard, a leaf and an open parent alike', () => {
         expect(css).toContain(`\n${ROW}:focus,\n${ROW}[aria-expanded="true"]:focus > :first-child {\n    box-shadow: none;\n}`);
-        // As heavy as the rule above, or core's, which comes after the plugin's sheet, takes the outline away.
         expect(rule(`${ROW}:focus-visible`)).toEqual(
             {'outline': 'var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring)',
                 'outline-offset': 'calc(-1 * var(--local-dimensions-focus-width))'});
         // The current row keeps its ground and its edge.
-        expect(css).toContain(`,\n${ROW}${P}orow-selected:focus {\n    background-color: var(--local-dimensions-brand-tint);`);
+        expect(css).toContain(`,\n${P}tree ${P}orow${P}orow-selected:focus {\n`
+            + '    background-color: var(--local-dimensions-brand-tint);');
     });
 });
 
@@ -202,7 +203,7 @@ describe('the current item and a picked one', () => {
     const P = '.local-dimensions-hubv2-';
     const CURRENT = `${P}tree ${P}orow${P}orow-selected:focus`;
     // One that is both looks current, whatever comes last.
-    const PICKED = `${P}tree ${P}orow-picked:not(${P}orow-selected)`;
+    const PICKED = `:root ${P}tree ${P}orow-picked:not(${P}orow-selected)`;
 
     it('share no sign in the tree: a ground and a strong edge are the current one\'s', () => {
         expect(rule(CURRENT)).toEqual({'background-color': 'var(--local-dimensions-brand-tint)',
@@ -299,9 +300,30 @@ describe('the button in a failure\'s red box', () => {
     });
 });
 
+describe('what is a colour and nothing else', () => {
+    it('keeps it in forced colours', () => {
+        const block = (/@media \(forced-colors: active\) \{\s+\.local-dimensions-hubv2-cardband,([^}]*)\}/).exec(css)?.[1] ?? '';
+        expect(block).toContain('forced-color-adjust: none');
+        ['.local-dimensions-hubv2-band', '.local-dimensions-hubv2-swatch', '.local-dimensions-colour-fill']
+            .forEach((part) => expect(block).toContain(part));
+    });
+});
+
+describe('the window of a move in a low window of the browser', () => {
+    it('begins half a rem from the top, and ends a rem from the foot', () => {
+        const P = '.local-dimensions-hubv2-';
+        const foot = parseFloat(rule(`${P}scrim`).padding.split(' ')[2]);
+        const low = css.split('@media (max-height: 43.75rem) {')[1]?.split('\n}\n')[0] ?? '';
+        const head = parseFloat((/scrim--rises \{\s+padding-top: ([\d.]+)rem/).exec(low)?.[1] ?? '');
+        const less = parseFloat((/movedialog \{\s+max-height: calc\(100vh - ([\d.]+)rem\)/).exec(low)?.[1] ?? '');
+        expect([head, less]).toEqual([0.5, 0.5 + foot]);
+    });
+});
+
 describe('what the theme\'s sheet, which comes after this one, sets with a class or a state', () => {
     // As the theme writes them: `.fa {line-height: 1}`, `input:focus-visible` and `[tabindex]:focus-visible {outline: …}`.
-    const weight = (selector: string): number => (selector.match(/[.[]|:(?!:)/g) ?? []).length;
+    // A :not() weighs what is in it.
+    const weight = (selector: string): number => (selector.match(/[.[]|:(?!:|not\()/g) ?? []).length;
 
     it('leaves the search\'s icon in the middle of its field', () => {
         const icon = '.local-dimensions-hubv2-search .local-dimensions-hubv2-search-icon';
@@ -320,5 +342,40 @@ describe('what the theme\'s sheet, which comes after this one, sets with a class
             .filter((selector) => selector.includes('hubv2') && selector.endsWith(':focus-visible'));
         expect(inside.length).toBeGreaterThan(10);
         expect(inside.filter((selector) => weight(selector) < 3)).toEqual([]);
+        // What is an item of a tree has a rule of core's of three on it: [role="treeitem"]:not([aria-expanded="true"]):focus.
+        const items = inside.filter((selector) => (/-(orow|pick):focus-visible$/).test(selector));
+        expect(items).toHaveLength(2);
+        expect(items.filter((selector) => weight(selector) < 4)).toEqual([]);
+    });
+
+    it('takes no edge from an item of a tree that has the focus', () => {
+        const P = '.local-dimensions-hubv2-';
+        const flat = css.replace(/\/\*[^]*?\*\//g, '');
+        // Each with the focus, after the rule that takes core's shadow away, and as heavy.
+        [[`${P}orow:focus`, `${P}orow-picked:not(${P}orow-selected)`], [`${P}orow:focus`, `${P}orow${P}orow-selected:focus`],
+            [`${P}orow:focus`, `${P}orow${P}orow-into`], [`${P}pick:focus`, `${P}pick${P}pick--chosen:focus`]]
+            .forEach(([none, edge]) => {
+                const [first, then] = [none, edge].map((end) => [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+                    .filter(([, , body]) => body.includes('box-shadow'))
+                    .flatMap((found) => found[1].split(',').map((one) => ({at: found.index, one: one.trim()})))
+                    .find(({one}) => one.endsWith(end) && weight(one) >= 4));
+                expect([none, first === undefined, edge, then === undefined]).toEqual([none, false, edge, false]);
+                expect(then?.at ?? 0).toBeGreaterThan(first?.at ?? Infinity);
+            });
+    });
+
+    it('gives none of its padding or edge to a button of its own that has a rule here', () => {
+        // Every class that stands beside `btn` in the workspace's sources, and the rules it has here.
+        const sources = readdirSync(join(__dirname, '../../src/hubv2')).filter((name) => name.endsWith('.tsx'))
+            .map((name) => readFileSync(join(__dirname, '../../src/hubv2', name), 'utf8')).join('\n');
+        const beside = new Set([...sources.matchAll(/["'`]btn [^"'`]*/g)]
+            .flatMap(([classes]) => classes.match(/local-dimensions-[\w-]+/g) ?? []));
+        expect([...beside]).toEqual(expect.arrayContaining(
+            ['local-dimensions-hubv2-pickscurrent', 'local-dimensions-hubv2-bulkmore']));
+        const weak = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter(([, , body]) => (/(^|[\s;])(padding|border|text-align|font-size)[\w-]*:/).test(body))
+            .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
+            .filter((selector) => [...beside].some((name) => selector.endsWith(`.${name}`)) && weight(selector) < 2);
+        expect(weak).toEqual([]);
     });
 });

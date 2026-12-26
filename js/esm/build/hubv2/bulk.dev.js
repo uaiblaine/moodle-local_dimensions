@@ -24,6 +24,13 @@ import { ROOT, ancestors, isWithin } from "./tree";
 const BULK_MAX = 200;
 const PREVIEW_NAMES = 5;
 const APPEARANCE_FIELDS = ["bgcolor", "textcolor", "tag1", "tag2", "type"];
+const FIELD_LABELS = {
+  bgcolor: "custombgcolor",
+  textcolor: "customtextcolor",
+  tag1: "tag1",
+  tag2: "tag2",
+  type: "type"
+};
 const COLOUR_FIELDS = ["bgcolor", "textcolor"];
 const appearancePayload = /* @__PURE__ */ __name((choices) => {
   const entries = [];
@@ -84,7 +91,16 @@ const dockCount = /* @__PURE__ */ __name((labels, count, hidden) => {
   const picked = fillCount(labels, "hubv2_bulk_selected", count);
   return hidden > 0 ? `${picked} ${fillCount(labels, "hubv2_bulk_notshown", hidden)}` : picked;
 }, "dockCount");
-const appearanceOutcome = /* @__PURE__ */ __name((labels, changed) => changed === 0 ? labels.hubv2_bulk_appearance_none : fillCount(labels, "hubv2_bulk_appearance_done", changed), "appearanceOutcome");
+const appearanceOutcome = /* @__PURE__ */ __name((labels, changed, names) => {
+  if (changed === 0) {
+    return labels.hubv2_bulk_appearance_none;
+  }
+  if (names.length !== 1) {
+    return fillCount(labels, "hubv2_bulk_appearance_done", changed);
+  }
+  const template = changed === 1 ? labels.hubv2_bulk_appearance_done_field_one : labels.hubv2_bulk_appearance_done_field;
+  return fillObject(template, { field: labels[FIELD_LABELS[names[0]]], count: String(changed) });
+}, "appearanceOutcome");
 const moveOutcome = /* @__PURE__ */ __name((labels, result) => {
   const parts = [fillCount(labels, "hubv2_bulk_move_done", result.moved)];
   if (result.along > 0) {
@@ -150,6 +166,7 @@ export {
   APPEARANCE_FIELDS,
   BULK_MAX,
   COLOUR_FIELDS,
+  FIELD_LABELS,
   PREVIEW_NAMES,
   appearanceOutcome,
   appearancePayload,

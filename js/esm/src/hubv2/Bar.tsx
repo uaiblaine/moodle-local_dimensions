@@ -42,8 +42,11 @@ import type {Labels} from './strings';
 import type {HubContext, PathItem} from './types';
 import {useBarFit} from './usebarfit';
 
-/** What of the bar is open over the page: the context's list, the structures', the structure's menu, or the search. */
-export type BarLayer = 'context' | 'structure' | 'menu' | 'search';
+/**
+ * What of the bar is open over the page: the context's list, the structures', the structure's menu, or the search. The menu of the
+ * bulk dock is no part of the bar, and takes its turn with these: one of them is open at a time.
+ */
+export type BarLayer = 'context' | 'structure' | 'menu' | 'search' | 'dock';
 
 /** The bar's props. */
 export type BarProps = {

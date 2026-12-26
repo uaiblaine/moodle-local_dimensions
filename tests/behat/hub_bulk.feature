@@ -50,7 +50,7 @@ Feature: Act on several competencies at once from the Competency hub's bulk dock
     And I set the field "Tag 1" to "Edit me 2"
     And I press "Apply to 2 competencies"
     Then "Set the appearance of 2 competencies" "dialogue" should not exist
-    And I should see "Appearance changed on 2 competencies." in the "[data-region='move-toast']" "css_element"
+    And I should see "“Tag 1” changed on 2 competencies." in the "[data-region='move-toast']" "css_element"
     # The picks stay for the next field, and so does the focus.
     And I should see "2 selected" in the "[data-region='bulk-dock']" "css_element"
     And the focused element is "Set appearance…" "button" in the "[data-region='bulk-dock']" "css_element"
@@ -59,7 +59,7 @@ Feature: Act on several competencies at once from the Competency hub's bulk dock
     And I set the field "Tag 1" to "Clear"
     And I should see "Removes a value from 2." in the "Set the appearance of 2 competencies" "dialogue"
     And I set the field "Tag 1" to "Leave as it is"
-    And I set the field "Tag 2" to "Edit me 1"
+    And I set the field "Tag 2" to "Replace me 1"
     And I press "Apply to 2 competencies"
     Then "Set the appearance of 2 competencies" "dialogue" should not exist
     And I should see "2 selected" in the "[data-region='bulk-dock']" "css_element"

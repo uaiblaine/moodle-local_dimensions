@@ -21,10 +21,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {specOf} from '../../src/hubv2/commands';
 import type {ActionState, ActionView} from '../../src/hubv2/commands';
-import Dock from '../../src/hubv2/Dock';
+import DockBar from '../../src/hubv2/Dock';
+import type {DockProps} from '../../src/hubv2/Dock';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 
@@ -42,6 +45,22 @@ const actions = actionsIn('enabled');
 
 /** What the workspace gives it. */
 const given = {labels, count: 2, hidden: 0, listed: false, panelid: 'panel', rtl: false, mac: false};
+
+/** What the workspace knows of the dock's menu. */
+let menuopen = false;
+
+/**
+ * The dock in a workspace, which holds whether its menu is open.
+ *
+ * @param {object} props The dock's other props.
+ * @returns {ReactNode} The dock.
+ */
+const Dock = (props: Omit<DockProps, 'open' | 'onOpen' | 'more'>): ReactNode => {
+    const [open, setOpen] = useState(false);
+    const more = useRef<HTMLButtonElement>(null);
+    menuopen = open;
+    return <DockBar {...props} open={open} onOpen={setOpen} more={more} />;
+};
 
 /**
  * Give the dock and its buttons a width.
@@ -114,6 +133,76 @@ describe('the bulk dock', () => {
         fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
         expect([document.activeElement, screen.queryByRole('menu')]).toEqual([more, null]);
         narrow();
+    });
+
+    describe('changing its form', () => {
+        const calls = {onRun: jest.fn(), onClear: jest.fn(), onList: jest.fn(), actions};
+        let resized: () => void = () => undefined;
+        let box = 480;
+        let spies: jest.SpyInstance[] = [];
+
+        /**
+         * Give the dock another width, as a narrower window or a larger zoom does.
+         *
+         * @param {number} width The width.
+         * @returns {void}
+         */
+        const resize = (width: number): void => act(() => {
+            box = width;
+            resized();
+        });
+
+        beforeEach(() => {
+            box = 480;
+            spies = [
+                jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120),
+                jest.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => box),
+            ];
+            Object.assign(window, {ResizeObserver: class {
+                observe = (): void => undefined;
+                disconnect = (): void => undefined;
+                constructor(told: () => void) {
+                    const before = resized;
+                    resized = () => {
+                        before();
+                        told();
+                    };
+                }
+            }});
+        });
+        afterEach(() => {
+            spies.forEach((spy) => spy.mockRestore());
+            resized = () => undefined;
+            delete (window as Partial<Window & typeof globalThis>).ResizeObserver;
+        });
+
+        it('keeps the focus: from an action that was folded to "More", and from that to the first action', () => {
+            render(<Dock {...given} {...calls} />);
+            act(() => screen.getByRole('button', {name: 'hubv2_bulk_delete'}).focus());
+            resize(479);
+            expect(document.activeElement).toBe(screen.getByRole('button', {name: 'hubv2_bulk_others'}));
+            resize(480);
+            expect(document.activeElement).toBe(screen.getByRole('button', {name: 'hubv2_bulk_appearance'}));
+            // One that is there in both forms keeps it.
+            resize(479);
+            expect(document.activeElement).toBe(screen.getByRole('button', {name: 'hubv2_bulk_appearance'}));
+        });
+
+        it('takes the menu with its button, which does not come back with it', () => {
+            box = 479;
+            const {rerender} = render(<Dock {...given} {...calls} />);
+            const open = () => fireEvent.click(screen.getByRole('button', {name: 'hubv2_bulk_others'}));
+            open();
+            expect([screen.queryByRole('menu') !== null, menuopen]).toEqual([true, true]);
+            resize(480);
+            expect(document.activeElement).toBe(screen.getByRole('button', {name: 'hubv2_bulk_appearance'}));
+            resize(479);
+            expect([screen.queryByRole('menu'), menuopen]).toEqual([null, false]);
+            // Nor does the workspace think of it as open once nothing is picked.
+            open();
+            rerender(<Dock {...given} {...calls} actions={[]} />);
+            expect(menuopen).toBe(false);
+        });
     });
 
     it('says of its actions that they do nothing while one is being written, and keeps the focus on them', () => {

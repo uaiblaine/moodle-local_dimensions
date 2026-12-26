@@ -22,8 +22,8 @@
  * report, "Bulk dock", D135).
  *
  * The workspace asks core's refusal reasons first (local_dimensions_competency_delete_check, one per topmost competency); the
- * dialogue then says how many core will delete, what goes with them, which it will refuse and why, and how many are gone already.
- * Its commit deletes only those the check allowed.
+ * dialogue then says how many core will delete, what goes with them, which it will refuse and why, and how many are gone or
+ * elsewhere already. Its commit deletes only those the check allowed.
  *
  * @module     local_dimensions/hubv2/BulkDialogs
  * @copyright  2026 Anderson Blaine
@@ -73,10 +73,12 @@ const LINE = 'local-dimensions-hubv2-bulkline';
 /** The delete dialogue's props. */
 export type DeleteDialogProps = {
     labels: Labels,
-    // The competencies acted on, in order; how many of the picks are inside them, and how many were found to be gone.
+    // The competencies acted on, in order; how many of the picks are inside them, how many were found to be gone, and how many
+    // have left the tree since somebody moved them.
     names: NameRow[],
     along: number,
     gone: number,
+    away: number,
     onClose: () => void,
     onLostFocus: () => void,
     // Null while core's reasons are being read.
@@ -91,7 +93,7 @@ export type DeleteDialogProps = {
  * @returns {ReactNode} The dialogue.
  */
 export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
-    const {labels, names, along, gone, summary, onCommit, onClose, onLostFocus} = props;
+    const {labels, names, along, gone, away, summary, onCommit, onClose, onLostFocus} = props;
     const [busy, setBusy] = useState(false);
     const allowed = summary ? summary.allowed.length : 0;
     let verdict: ReactNode = <p className="mb-0" role="status">{labels.hubv2_bulk_delete_checking}</p>;
@@ -108,7 +110,7 @@ export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
                             {summary.refused.map((item) => (
                                 <li key={item.id}>
                                     <span className="local-dimensions-hubv2-bulkrefused-name">{item.name}</span>
-                                    {item.reasons.length > 0 ? `: ${item.reasons.join('; ')}` : ''}
+                                    {item.reasons.length > 0 ? `: ${item.reasons.join(' ')}` : ''}
                                 </li>
                             ))}
                         </ul>
@@ -145,6 +147,7 @@ export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
                 <PickedNames labels={labels} rows={names} />
                 {along > 0 ? <p className={LINE}>{fillCount(labels, 'hubv2_bulk_move_along', along)}</p> : null}
                 {gone > 0 ? <p className={LINE} role="status">{fillCount(labels, 'hubv2_bulk_gone', gone)}</p> : null}
+                {away > 0 ? <p className={LINE} role="status">{fillCount(labels, 'hubv2_bulk_away', away)}</p> : null}
                 {verdict}
             </>
         )} />;

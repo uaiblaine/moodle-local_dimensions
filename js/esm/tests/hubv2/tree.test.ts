@@ -22,7 +22,7 @@
 
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    missingBranches, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
+    followMove, missingBranches, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -128,6 +128,17 @@ describe('the tree', () => {
         expect(removed.nodes[12]).toBeUndefined();
         expect(removed.nodes[121]).toBeUndefined();
         expect(removeNode(tree, 999)).toBe(tree);
+    });
+
+    it('puts one that somebody moved where it is now, or takes it out where nothing would draw it', () => {
+        const tree = insertChildren(sample(), 12, {items: [node(121, 12)], total: 1});
+        const followed = followMove(tree, node(12, ROOT, true));
+        expect([followed.branches[1], followed.branches[ROOT]]).toEqual([{ids: [11], total: 2}, {ids: [1, 2, 12], total: 3}]);
+        expect([followed.nodes[12].parentid, followed.nodes[121]]).toEqual([ROOT, undefined]);
+        const out = followMove(tree, node(12, 2, true));
+        expect([out.nodes[12], hasBranch(out, 2)]).toEqual([undefined, false]);
+        // One that is where it was, or that was not known, changes nothing.
+        expect([followMove(tree, node(12, 1)), followMove(tree, node(999))]).toEqual([tree, tree]);
     });
 
     it('walks ancestors and refuses a parent inside the moved subtree', () => {

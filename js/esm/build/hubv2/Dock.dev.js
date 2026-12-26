@@ -14,7 +14,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * grows fields.
  *
  * Where the actions have no room on one line they are two, the main one and "More", whose menu has the others in the same order
- * (usedockfit.ts): four buttons one under the other would cover a phone's page.
+ * (usedockfit.ts): four buttons one under the other would cover a phone's page. The workspace knows of that menu, as of the bar's:
+ * it is one of its layers. It goes with its button, and the focus stays in the dock when the two forms change places.
  *
  * While an action is being written the others say that they do nothing, and keep the focus.
  *
@@ -22,8 +23,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { dockCount } from "./bulk";
+import { useHeldFocus } from "./heldfocus";
 import Menu from "./Menu";
 import { useDockFit } from "./usedockfit";
 import { useRoom } from "./useroom";
@@ -35,13 +37,20 @@ const buttonClass = /* @__PURE__ */ __name((view, index) => {
   return index === 0 ? "btn btn-primary" : "btn btn-outline-secondary";
 }, "buttonClass");
 const Bar = /* @__PURE__ */ __name((props) => {
-  const { labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, rtl, mac, onRoom } = props;
+  const { labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, open, onOpen, more, rtl, mac, onRoom } = props;
   const box = useRef(null);
   const row = useRef(null);
-  const more = useRef(null);
-  const [open, setOpen] = useState(false);
   useRoom(box, onRoom);
   const narrow = useDockFit(row);
+  const held = useHeldFocus(() => more.current ?? row.current?.querySelector("button"));
+  const latest = useRef(onOpen);
+  latest.current = onOpen;
+  useEffect(() => {
+    if (!narrow) {
+      return void 0;
+    }
+    return () => latest.current(false);
+  }, [narrow]);
   const plain = actions.filter((view) => !view.spec.danger);
   const danger = actions.filter((view) => view.spec.danger);
   const button = /* @__PURE__ */ __name((view, index) => /* @__PURE__ */ jsxDEV(
@@ -60,7 +69,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: `fa ${view.spec.icon} me-1`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-          lineNumber: 123,
+          lineNumber: 138,
           columnNumber: 13
         }),
         labels[view.spec.label]
@@ -70,7 +79,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-      lineNumber: 109,
+      lineNumber: 124,
       columnNumber: 9
     }
   ), "button");
@@ -90,11 +99,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
       role: "region",
       "aria-label": labels.hubv2_bulk_dock,
       "data-region": "bulk-dock",
+      ...held,
       children: [
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-docksay", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-dockcount", "aria-live": "polite", children: dockCount(labels, count, hidden) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-            lineNumber: 140,
+            lineNumber: 155,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -110,7 +120,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               onClick: onList,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-list-ul", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-                lineNumber: 146,
+                lineNumber: 161,
                 columnNumber: 21
               })
             },
@@ -118,13 +128,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-              lineNumber: 143,
+              lineNumber: 158,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-          lineNumber: 139,
+          lineNumber: 154,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { ref: row, className: "local-dimensions-hubv2-dockactions", children: narrow ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -137,43 +147,43 @@ const Bar = /* @__PURE__ */ __name((props) => {
               className: "btn btn-outline-secondary",
               "aria-haspopup": "menu",
               "aria-expanded": open,
-              onClick: () => setOpen(!open),
+              onClick: () => onOpen(!open),
               children: [
                 labels.hubv2_bulk_others,
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down ms-1", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-                  lineNumber: 155,
+                  lineNumber: 171,
                   columnNumber: 55
                 })
               ]
             },
-            void 0,
+            "more",
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-              lineNumber: 153,
+              lineNumber: 169,
               columnNumber: 25
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-          lineNumber: 151,
+          lineNumber: 166,
           columnNumber: 21
         }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
           plain.map(button),
-          /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: onClear, children: labels.hubv2_bulk_clear }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: onClear, children: labels.hubv2_bulk_clear }, CLEAR, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-            lineNumber: 161,
+            lineNumber: 177,
             columnNumber: 25
           }),
           danger.map((view) => button(view, plain.length))
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-          lineNumber: 159,
+          lineNumber: 175,
           columnNumber: 21
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-          lineNumber: 149,
+          lineNumber: 164,
           columnNumber: 13
         }),
         narrow && open && more.current ? /* @__PURE__ */ jsxDEV(
@@ -190,7 +200,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             rtl,
             mac,
             onRun: (id) => {
-              setOpen(false);
+              onOpen(false);
               more.current?.focus();
               if (id === CLEAR) {
                 onClear();
@@ -199,7 +209,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               }
             },
             onClose: (outside) => {
-              setOpen(false);
+              onOpen(false);
               if (!outside) {
                 more.current?.focus();
               }
@@ -209,7 +219,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-            lineNumber: 169,
+            lineNumber: 185,
             columnNumber: 17
           }
         ) : null
@@ -219,14 +229,14 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-      lineNumber: 137,
+      lineNumber: 152,
       columnNumber: 9
     }
   );
 }, "Bar");
 const Dock = /* @__PURE__ */ __name((props) => props.actions.length === 0 ? null : /* @__PURE__ */ jsxDEV(Bar, { ...props }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Dock.tsx",
-  lineNumber: 204,
+  lineNumber: 220,
   columnNumber: 84
 }), "Dock");
 var Dock_default = Dock;

@@ -51,6 +51,15 @@ export const APPEARANCE_FIELDS = ['bgcolor', 'textcolor', 'tag1', 'tag2', 'type'
 /** One appearance field. */
 export type AppearanceName = typeof APPEARANCE_FIELDS[number];
 
+/** The label of each field: the competency form's own. */
+export const FIELD_LABELS: Record<AppearanceName, string> = {
+    bgcolor: 'custombgcolor',
+    textcolor: 'customtextcolor',
+    tag1: 'tag1',
+    tag2: 'tag2',
+    type: 'type',
+};
+
 /** The fields holding a hex colour; the others are selects. */
 export const COLOUR_FIELDS: readonly AppearanceName[] = ['bgcolor', 'textcolor'];
 
@@ -211,14 +220,24 @@ export const dockCount = (labels: Labels, count: number, hidden: number): string
 };
 
 /**
- * What the polite region says after an appearance change.
+ * What is said after an appearance change: the field by its name when it was one alone, so that two passes over the same picks are
+ * told apart.
  *
  * @param {object} labels The labels.
  * @param {number} changed How many competencies' values changed.
+ * @param {Array} names The fields that were sent.
  * @returns {string} The words.
  */
-export const appearanceOutcome = (labels: Labels, changed: number): string =>
-    (changed === 0 ? labels.hubv2_bulk_appearance_none : fillCount(labels, 'hubv2_bulk_appearance_done', changed));
+export const appearanceOutcome = (labels: Labels, changed: number, names: AppearanceName[]): string => {
+    if (changed === 0) {
+        return labels.hubv2_bulk_appearance_none;
+    }
+    if (names.length !== 1) {
+        return fillCount(labels, 'hubv2_bulk_appearance_done', changed);
+    }
+    const template = changed === 1 ? labels.hubv2_bulk_appearance_done_field_one : labels.hubv2_bulk_appearance_done_field;
+    return fillObject(template, {field: labels[FIELD_LABELS[names[0]]], count: String(changed)});
+};
 
 /** How a bulk move ended. */
 export type MoveResult = {

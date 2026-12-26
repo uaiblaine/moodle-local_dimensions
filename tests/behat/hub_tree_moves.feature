@@ -155,16 +155,17 @@ Feature: Move a competency in the tree of the Competency hub, and undo it
     # A box shows on its row's hover until something is picked.
     And I hover "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf C3']]" "xpath_element"
     And I click on "Select Leaf C3" "checkbox"
-    When I drag the competency row "Leaf C1" over the "middle" of the competency row "Domain B"
+    # Over a row beside it: near the window's end the tree scrolls under the pointer, as it should.
+    When I drag the competency row "Leaf C1" over the "middle" of the competency row "Leaf C2"
     Then I should see "Clear the selection to drag, or use Move under…" in the "[data-region='drag-layer']" "css_element"
     And I let go of the competency row
     And "[data-region='drag-layer']" "css_element" should not exist
     And "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain C']]/following-sibling::li[1][@aria-level='3'][.//span[.='Leaf C1']]" "xpath_element" should exist
     # Control: with the selection cleared the same drag moves it.
     When I click on "Clear selection" "button" in the "[data-region='bulk-dock']" "css_element"
-    And I drag the competency row "Leaf C1" over the "middle" of the competency row "Domain B"
+    And I drag the competency row "Leaf C1" over the "middle" of the competency row "Leaf C2"
     And I let go of the competency row
-    Then I should see "Moved to Domain B, position 1" in the "[data-region='move-toast']" "css_element"
+    Then I should see "Moved to Leaf C2, position 1" in the "[data-region='move-toast']" "css_element"
 
   Scenario: The rule's mark can be turned off, and stays off
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"

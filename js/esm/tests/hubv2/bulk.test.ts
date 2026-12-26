@@ -320,9 +320,15 @@ describe('the delete confirmation and the outcomes', () => {
     });
 
     it('says what an appearance change did', () => {
-        expect(appearanceOutcome(labels, 0)).toBe('nothing changed');
-        expect(appearanceOutcome(labels, 1)).toBe('changed one');
-        expect(appearanceOutcome(labels, 3)).toBe('changed 3');
+        const words = {...labels, 'hubv2_bulk_appearance_done_field': '{$a->field} changed on {$a->count}',
+            'hubv2_bulk_appearance_done_field_one': '{$a->field} changed on one', 'customtextcolor': 'Ink',
+            'tag1': 'Tag'} as Labels;
+        expect(appearanceOutcome(words, 0, ['tag1'])).toBe('nothing changed');
+        expect(appearanceOutcome(words, 1, ['tag1', 'tag2'])).toBe('changed one');
+        expect(appearanceOutcome(words, 3, ['tag1', 'tag2'])).toBe('changed 3');
+        // One field is named, so that two passes over the same picks are not told in the same words.
+        expect(appearanceOutcome(words, 1, ['textcolor'])).toBe('Ink changed on one');
+        expect(appearanceOutcome(words, 3, ['tag1'])).toBe('Tag changed on 3');
     });
 
     it('says what a move did, what it skipped, which one core refused and what was not tried', () => {

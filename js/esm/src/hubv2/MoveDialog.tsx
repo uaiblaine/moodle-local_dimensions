@@ -391,10 +391,38 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     const places = usePlaces(target ? target.id : null, leaving, mover, asking.rules, read);
     const plan = planOf(tree, ids, target, places);
 
-    // The parent the tree opens on is in sight.
+    // What the person chooses among is in sight: the parent the tree opens on; for several, whose names may take the room of a low
+    // window, the list itself; and what a search found, once it has. The field last, which has the focus.
     useEffect(() => {
-        treeRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
-    }, []);
+        const list = treeRef.current;
+        if (bulk) {
+            list?.scrollIntoView?.({block: 'nearest'});
+            field.current?.scrollIntoView?.({block: 'nearest'});
+        } else {
+            list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
+        }
+    }, [bulk]);
+    useEffect(() => {
+        if (hits !== null) {
+            hitsRef.current?.firstElementChild?.scrollIntoView?.({block: 'nearest'});
+            field.current?.scrollIntoView?.({block: 'nearest'});
+        }
+    }, [hits]);
+
+    // So are the parent chosen and its position, which the note about the rules leaves less room for once it is there. The parent
+    // last: it may have the focus.
+    const chosen = `${target?.id} ${places.control?.kind} ${places.rules.length}`;
+    const seen = useRef(chosen);
+    const position = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (seen.current === chosen) {
+            return;
+        }
+        seen.current = chosen;
+        const list = treeRef.current ?? hitsRef.current;
+        position.current?.scrollIntoView?.({block: 'nearest'});
+        list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
+    }, [chosen]);
 
     /**
      * Focus a row of the tree once it is drawn.
@@ -521,7 +549,8 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     return (
         <Dialog labelledby={titleid} describedby={opening.describedby}
             className="local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog"
-            initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose} onLostFocus={onLostFocus}>
+            rises initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose}
+            onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title">
                     {titleOf(labels, subjects)}
@@ -636,7 +665,11 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                         ))}
                     </ul>
                 )}
-                {target ? <PositionField labels={labels} places={places} cost={costWords(labels, places)} /> : null}
+                {target ? (
+                    <div ref={position} className="local-dimensions-hubv2-placefield">
+                        <PositionField labels={labels} places={places} cost={costWords(labels, places)} />
+                    </div>
+                ) : null}
                 {plan.skipped.length > 0 ? (
                     <p className="local-dimensions-hubv2-bulkline">
                         {fillCount(labels, 'hubv2_bulk_move_skipped', plan.skipped.length)}

@@ -50,7 +50,7 @@ export type BulkHost = {
     // Something was picked or let go of: how many were picked before and are now. `gone` of a set brought back are not. `quiet`:
     // the person picked nothing, and only what is gone is said.
     changed: (before: number, now: number, gone: number, quiet: boolean) => void,
-    // Every pick was let go of: say so, with what undoes it.
+    // Every pick was let go of: say so, with what undoes it, which does nothing while the person may not pick.
     cleared: (undo: () => void) => void,
     focusPlace: () => FocusPlace,
     // Give the focus to the Tab stop of the pane last acted in.
@@ -252,11 +252,9 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
             remember(frameworkid, keptOf(at.tree(), had.ids));
             update(() => NONE);
             at.cleared(() => {
-                const before = pickedRef.current.ids.length;
                 const back = prune(had, at.tree());
                 // Those picked since stay.
-                update((current) => (current.ids.length === 0 ? back : addTo(current, back.ids)));
-                at.changed(before, pickedRef.current.ids.length, 0, false);
+                byHand((current) => (current.ids.length === 0 ? back : addTo(current, back.ids)));
             });
         },
         takeBack,

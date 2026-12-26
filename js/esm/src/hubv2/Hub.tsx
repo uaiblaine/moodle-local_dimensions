@@ -197,14 +197,15 @@ import type {StructurePickerHandle} from './StructurePicker';
 import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
-    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    missingBranches, removeNode, replaceNode, setExpanded, settleMove,
+    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren, isExpanded,
+    isWithin, missingBranches, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
 import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useAnnouncer} from './useannouncer';
 import {useArea} from './usearea';
 import {useBulk} from './usebulk';
 import type {BulkHost} from './usebulk';
@@ -215,6 +216,7 @@ import {useEscape} from './useescape';
 import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {measureMap, useFraming} from './useframing';
+import {useLastPane} from './uselastpane';
 import {useLensSaid} from './uselenssaid';
 import {useMoves} from './usemoves';
 import type {MovesHost, Out, Question} from './usemoves';
@@ -423,7 +425,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [moving, setMoving] = useState<number | null>(null);
     const movingRef = useRef<number | null>(null);
     const [count, setCount] = useState(framework.competencycount);
-    const [announcement, setAnnouncement] = useState('');
+    const {words: announcement, announce} = useAnnouncer();
     const [measured, setMeasured] = useState<Record<string, {width: number, height: number}>>({});
     const centreOn = useRef<string | null>(null);
     // Whether the focus stays where it is, and the map too unless the card is out of its view.
@@ -486,11 +488,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const rootRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLHeadingElement>(null);
     const mac = useMemo(isMac, []);
-    // The pane that last had the focus: where a layer opened from another layer gives it back.
-    const lastPane = useRef<Pane | null>(null);
-    // Where the selected item's toolbar is pinned (itemtools.toolbarHome): the pane last acted in, and the selected
-    // item's drawing the pointer is on. The last press on an item tells a double click (gestures.ts).
-    const [acted, setActed] = useState<Pane | null>(null);
+    // The pane last acted in, where a layer opened from another layer gives the focus back, and the one that has the selected
+    // item's toolbar (itemtools.toolbarHome), which goes with the item's drawing the pointer is on. The last press on an item tells
+    // a double click (gestures.ts).
+    const {last: lastPane, acted, act: actInPane, arrive: arriveIn, press: pressIn} = useLastPane();
     const [hover, setHover] = useState<{id: number, pane: Pane} | null>(null);
     const pressed = useRef<Press | null>(null);
     // A branch just opened on the map, whose children the viewport is to bring into view once drawn, and
@@ -533,6 +534,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // What fills the panel, the checker, the lens's list or the picks, and where each was left (usefilling.ts).
     const checkButton = useRef<HTMLButtonElement>(null);
     const lensButton = useRef<HTMLButtonElement>(null);
+    const dockmore = useRef<HTMLButtonElement>(null);
     const listButton = useRef<HTMLButtonElement>(null);
     const fillingHeading = useRef<HTMLHeadingElement>(null);
     const filling = useFilling({heading: fillingHeading, summary: summaryRef, listbutton: listButton, lensbutton: lensButton},
@@ -1013,14 +1015,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [nextPage]);
 
     /**
-     * Say something to assistive technology through the canvas's live region.
-     *
-     * @param {string} message The message.
-     * @returns {void}
-     */
-    const announce = (message: string): void => setAnnouncement(message);
-
-    /**
      * Leave the move mode.
      *
      * @param {boolean} cancelled Whether to say it was cancelled.
@@ -1030,9 +1024,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         movingRef.current = null;
         setMoving(null);
         if (cancelled) {
-            setAnnouncement(labels.hubv2_movecancelled);
+            announce(labels.hubv2_movecancelled);
         }
-    }, [labels]);
+    }, [announce, labels]);
 
     /**
      * Read the framework's insights; only the newest request's answer is kept (insights.latest). The last answer
@@ -1057,7 +1051,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             turnCheck((view) => ({...view, place: resume(before?.findings ?? [], index.findings, view.place)}));
             const total = index.findings.length;
             if (checkerRef.current && before && before.findings.length !== total) {
-                setAnnouncement(total === 0 ? labels.hubv2_checker_none : fillCount(labels, 'hubv2_findings', total));
+                announce(total === 0 ? labels.hubv2_checker_none : fillCount(labels, 'hubv2_findings', total));
             }
             return undefined;
         }, () => {
@@ -1500,18 +1494,25 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Take several competencies the server no longer has out of the tree at once, and read again the branches they were in.
+     * Take several competencies the server no longer has out of the tree at once, and read again the branches they were in. Those
+     * that somebody moved are put where they are now in the same change, and the branches they joined are read again too.
      *
      * @param {Array} ids The competencies.
-     * @returns {void}
+     * @param {Array} moved The others, as they are now.
+     * @returns {Promise} Resolves once read, or once told that it could not be.
      */
-    const dropMissing = (ids: number[]): void => {
+    const dropMissing = (ids: number[], moved: StructureNode[] = []): Promise<void> => {
         const parents = [...new Set(ids.map((id) => treeRef.current.nodes[id]?.parentid ?? ROOT))];
-        commit((current) => ids.reduce(removeNode, current));
+        commit((current) => moved.reduce(followMove, ids.reduce(removeNode, current)));
         deselectGone();
-        track('refresh', (async() => {
+        return track('refresh', (async() => {
             for (const parent of parents) {
                 await rereadFrom(parent);
+            }
+            for (const parent of new Set(moved.map((node) => node.parentid))) {
+                if (hasBranch(treeRef.current, parent)) {
+                    await reloadBranch(parent);
+                }
             }
             deselectGone();
             setCount(await countCompetencies(framework.id));
@@ -2897,8 +2898,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const actIn = (pane: Pane): void => {
-        lastPane.current = pane;
-        setActed(pane);
+        actInPane(pane);
+        setHover(null);
+    };
+
+    /**
+     * Take the focus coming to a pane. One that Tab only crosses has the toolbar, and is not the one acted in.
+     *
+     * @param {string} pane The pane.
+     * @returns {void}
+     */
+    const arrive = (pane: Pane): void => {
+        arriveIn(pane);
         setHover(null);
     };
 
@@ -3092,6 +3103,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Open the menu of the bulk dock, or close it and nothing that took its turn.
+     *
+     * @param {boolean} open Whether to open it.
+     * @returns {void}
+     */
+    const openDockMenu = (open: boolean): void => {
+        if (open) {
+            setMenu(null);
+            setBarlayer('dock');
+        } else {
+            setBarlayer((current) => (current === 'dock' ? null : current));
+        }
+    };
+
+    /**
      * Act on a command key pressed on the root (the framework's item) of a pane: Ctrl+Shift+Enter in the outline
      * opens the editor for a new first top-level competency; Alt+Enter opens the framework's form; the menu key opens
      * the framework's menu on it, selecting the root first.
@@ -3171,11 +3197,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * The button of the bar whose menu is open, the structure's or the lens's.
+     * The button whose menu is open: the structure's or the lens's in the bar, or the bulk dock's.
      *
      * @returns {HTMLElement|null} The button, null when neither is.
      */
-    const barMenuButton = (): HTMLElement | null => [menubutton.current, lensButton.current]
+    const barMenuButton = (): HTMLElement | null => [menubutton.current, lensButton.current, dockmore.current]
         .find((button) => button?.getAttribute('aria-expanded') === 'true') ?? null;
 
     /**
@@ -3183,7 +3209,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * it the browser keeps its own shortcut. F8 and Shift+F8 go to the next and the previous finding, from
      * anywhere inside it too, unless a layer (a menu, the palette, a dialogue) has the keys.
      *
-     * A menu of the bar hands these keys on, as an item's does. The palette closes it and gives the focus back to its button.
+     * A menu of the bar or of the dock hands these keys on, as an item's does. The palette closes it and gives the focus back to
+     * its button.
      *
      * @param {object} event The key event.
      * @returns {void}
@@ -3432,7 +3459,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         cleared: (undo) => moves.notify(
             {text: labels.hubv2_bulk_cleared, said: labels.hubv2_bulk_cleared, failed: false},
-            {undo, back: focusStop}
+            {undo, back: focusStop, may: picksNow}
         ),
         /**
          * Where the focus is.
@@ -3679,6 +3706,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const walk = (event: ReactKeyboardEvent<HTMLElement>, stop: Roving, selector: string, from: 'outline' | 'map'): void => {
+        pressIn(from, event.key);
         const target = event.target as HTMLElement;
         const element = target.closest<HTMLElement>(selector);
         if (!element || !event.currentTarget.contains(element)) {
@@ -4442,13 +4470,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         onKeyDown: (event) => walk(event, outlineStop, ROW_SELECTOR, 'outline'),
         /**
-         * Note the outline as the pane that last had the focus, then follow its Tab stop.
+         * Note that the focus is in the outline, then follow its Tab stop.
          *
          * @param {object} event The focus event.
          * @returns {void}
          */
         onFocus: (event) => {
-            actIn('outline');
+            arrive('outline');
             outlineStop.onFocus(event);
         },
         onBlur: outlineStop.onBlur,
@@ -4915,9 +4943,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}
-                        names={bulk.ids.map((id) => ({id, name: nameNow(id), shown: drawn.has(id)}))}
+                        names={bulk.ids.flatMap((id) => (tree.nodes[id]
+                            ? [{id, name: tree.nodes[id].shortname, shown: drawn.has(id)}] : []))}
                         along={Math.max(0, picked.ids.length - bulk.ids.length)}
                         gone={bulk.gone}
+                        away={bulk.away}
                         summary={bulk.summary}
                         onCommit={() => {
                             if (bulk.summary) {
@@ -5154,33 +5184,34 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         const {toast} = moves;
         return toast ? (
             <MoveToast
-                key={toast.serial}
+                // The same box for as long as something that went wrong stands in it.
+                key={(toast.standing[0] ?? toast).serial}
                 labels={labels}
-                toast={toast}
+                // No "Undo" that would do nothing now: picking again what was let go of, while a new parent is being picked.
+                toast={toast.notice?.may?.() === false ? {...toast, undo: false} : toast}
                 onUndo={() => {
                     if (!toast.notice) {
                         moves.undo();
                         return;
                     }
-                    moves.closeToast();
+                    moves.closeToast(false);
                     toast.notice.back();
                     toast.notice.undo?.();
                 }}
-                onAgain={() => {
-                    if (toast.flight) {
-                        moves.again(toast.flight);
-                        giveFocusBack({kind: 'layer'}, itemKey(toast.flight.ask.id));
-                    }
+                onAgain={(flight) => {
+                    moves.again(flight);
+                    giveFocusBack({kind: 'layer'}, itemKey(flight.ask.id));
                 }}
-                onClose={(hadfocus) => {
+                onClose={() => {
                     const place = focusPlace(document.activeElement, rootRef.current);
                     moves.closeToast();
-                    if (hadfocus && toast.notice) {
+                    if (toast.notice) {
                         toast.notice.back();
-                    } else if (hadfocus && (place === 'toast' || place === 'nothing')) {
+                    } else if (place === 'toast' || place === 'nothing') {
                         restoreFocus();
                     }
                 }}
+                onTold={() => moves.closeToast(false)}
                 onRoom={onRoom}
             />
         ) : null;
@@ -5378,7 +5409,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                 ref={canvasRef}
                                 onKeyDown={(event) => walk(event, mapStop, NODE_SELECTOR, 'map')}
                                 onFocus={(event) => {
-                                    actIn('map');
+                                    arrive('map');
                                     mapStop.onFocus(event);
                                 }}
                                 onBlur={mapStop.onBlur}
@@ -5490,6 +5521,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         panelid={PANEL_ID}
                         // Where the panes stand one under the other the list is under them: the button goes there each time.
                         onList={() => filling.togglePicks(listsPicks() && !side.stacked)}
+                        open={barlayer === 'dock'}
+                        onOpen={openDockMenu}
+                        more={dockmore}
                         rtl={rtl}
                         mac={mac}
                         onRoom={(height) => setDockroom(height === 0 ? 0 : height + DOCK_STANDS)}

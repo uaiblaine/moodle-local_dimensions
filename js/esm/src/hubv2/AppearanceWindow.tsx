@@ -38,7 +38,7 @@ import {KEEP_ALL, PART_FIELDS, changesOf, chosenValue, inOrder, measuredOf, nowO
     writesOver} from './appearancechoice';
 import type {Choices, SelectName} from './appearancechoice';
 import {askToLeave} from './askleave';
-import {BULK_MAX, PREVIEW_NAMES} from './bulk';
+import {BULK_MAX, FIELD_LABELS, PREVIEW_NAMES} from './bulk';
 import type {AppearanceName, Choice, FieldEntry} from './bulk';
 import {forPicker, readField} from './ColourFields';
 import type {Reading} from './ColourFields';
@@ -79,15 +79,6 @@ const PARTS: ColourPart[] = ['background', 'text'];
 
 /** The selects, in the order they stand. */
 const SELECTS: SelectName[] = ['tag1', 'tag2', 'type'];
-
-/** The label of each field: the competency form's own. */
-const FIELD_LABELS: Record<AppearanceName, string> = {
-    bgcolor: 'custombgcolor',
-    textcolor: 'customtextcolor',
-    tag1: 'tag1',
-    tag2: 'tag2',
-    type: 'type',
-};
 
 /** How many of the colours that several have are drawn. */
 const SWATCHES = 5;
