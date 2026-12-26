@@ -21,7 +21,7 @@
  */
 
 import {
-    ROOT, ancestors, branchHas, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
+    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
     missingBranches, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -150,6 +150,19 @@ describe('the tree', () => {
         expect(branchHas(open, 1, 12)).toBe(true);
         expect(branchHas(open, 1, 13)).toBe(false);
         expect(branchHas(open, 99, 1)).toBe(false);
+    });
+});
+
+describe('how many children a competency has', () => {
+    it('is what it came with until its branch is loaded, and then the branch\'s own total', () => {
+        let tree = createTree({items: [{...node(1, ROOT, true), childcount: 3}, node(2)], total: 2});
+        expect(childrenOf(tree, 1)).toBe(3);
+        tree = insertChildren(tree, 1, {items: [node(11, 1), node(12, 1)], total: 2});
+        expect(childrenOf(tree, 1)).toBe(2);
+        expect(childrenOf(removeNode(tree, 11), 1)).toBe(1);
+        expect(childrenOf(tree, ROOT)).toBe(2);
+        // An older server told none.
+        expect(childrenOf(tree, 2)).toBeNull();
     });
 });
 

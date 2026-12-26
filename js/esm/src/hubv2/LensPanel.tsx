@@ -29,6 +29,7 @@
 
 import {useEffect, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
+import {BAR_TIP} from './barfit';
 import type {ActionId, ActionState} from './commands';
 import {absentCodes, codeTitle, findingGroups, findingSentence, fixFor} from './findings';
 import type {InsightsState} from './insights';
@@ -93,8 +94,7 @@ export type CheckButtonProps = {
 
 /**
  * The "Check" button of the workspace's bar, with the quiet counter of findings after its word, above zero (the
- * Design System's counter: the loud one sits on a corner, over the word it counts). Its count is in its name; the
- * counter itself is hidden from assistive technology.
+ * Design System's counter: the loud one sits on a corner, over the word it counts). Its count is in its name.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The button.
@@ -103,17 +103,15 @@ export const CheckButton = ({labels, findings, open, buttonRef, onToggle}: Check
     <button
         ref={buttonRef}
         type="button"
-        className="btn btn-sm btn-outline-secondary local-dimensions-hubv2-checkbtn"
+        className={`${BAR_TIP} local-dimensions-hubv2-checkbtn local-dimensions-hubv2-bartool local-dimensions-hubv2-iconbtn`}
+        data-dim-tip={labels.hubv2_checker}
+        aria-label={[labels.hubv2_checker, ...(findings ? [fillCount(labels, 'hubv2_findings', findings)] : [])].join(', ')}
         aria-pressed={open}
         onClick={onToggle}
     >
-        <i className="fa fa-list-check me-1" aria-hidden="true" />{labels.hubv2_checker}
-        {findings !== null && findings > 0 ? (
-            <>
-                <span className="local-dimensions-hubv2-checkcount" aria-hidden="true">{findings}</span>
-                <span className="visually-hidden">, {fillCount(labels, 'hubv2_findings', findings)}</span>
-            </>
-        ) : null}
+        <i className="fa fa-list-check" aria-hidden="true" />
+        <span className="local-dimensions-hubv2-bar-toolword">{labels.hubv2_checker}</span>
+        {findings ? <span className="local-dimensions-hubv2-checkcount">{findings}</span> : null}
     </button>
 );
 

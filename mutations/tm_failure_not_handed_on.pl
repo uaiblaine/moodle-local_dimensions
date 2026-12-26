@@ -1,1 +1,1 @@
-s/handOn\(\);\s*task\(\);/task();/;
+s/latest\.current\.before\?\.\(\);//;

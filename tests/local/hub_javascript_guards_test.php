@@ -641,8 +641,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'data-count',
             (string) file_get_contents($root . '/templates/central/frameworks_row.mustache')
         );
-        $hub = $this->code((string) file_get_contents($root . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assertStringNotContainsString('count', $this->between($hub, 'frameworks.confirmDelete({', '});'));
+        $actions = $this->workspace_source('usestructures.tsx');
+        $this->assertStringNotContainsString('count', $this->between($actions, 'frameworks.confirmDelete({', '})'));
     }
 
     /**
@@ -878,12 +878,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/^next: FormState \| null\): void => \{\s*formRef\.current = next;\s*setForm\(next\);\s*$/',
             $this->between($hub, 'const showForm = (', "\n    };")
         );
-        // The framework's form waits for modules, not for an answer: the window is asked about after the wait.
-        $this->assertMatchesRegularExpression(
-            '/^scale: boolean, again: \(\) => void\): Promise<void> => \{\s*'
-                . 'const \[frameworks, toast\] = await Promise\.all\(\[.*?\]\);\s*'
-                . 'if \(formRef\.current\) \{\s*return;\s*\}.*showForm\(\{/s',
-            $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
+        // The framework's form waits for modules, not for an answer; what opens it asks then, in Jest (usestructures.test.tsx).
+        $this->assertStringContainsString(
+            'formOpen: () => formRef.current !== null,',
+            $this->between($hub, 'useStructures({', "\n    });")
         );
         // An answer that comes after its window was left closes no other.
         $this->assertMatchesRegularExpression(
@@ -1031,7 +1029,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
             '/if \(waitsForMoves\(id\) && moves\.busy\(\)\) \{\s*'
-                . 'moves\.afterwards\(\(\) => runAction\(id, targetid\)\);\s*return;/',
+                . 'moves\.afterwards\(\(\) => runAction\(id, targetid, item\)\);\s*return;/',
             $this->between($hub, 'const runAction = (', "\n    };")
         );
         $this->assertStringContainsString('!moves.holds(id) ? menuActionsFor(context) : [];', $hub);
@@ -1043,14 +1041,22 @@ final class hub_javascript_guards_test extends \basic_testcase {
         // The tab's own switches ask first, as an answer that comes late does.
         $structure = $this->source('structure');
         $this->assertStringContainsString(
-            'whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(notifyError));',
+            'whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(refused));',
             $structure
         );
         $this->assertMatchesRegularExpression(
-            '/if \(!inworkspace\) \{\s*whenNothingIsOpen\(\(\) => showOtherView\(next\)\);\s*return;/',
+            '/if \(!inworkspace\) \{\s*return new Promise\(\(resolve, reject\) => \{\s*'
+                . 'whenNothingIsOpen\(\(\) => showOtherView\(next\)/',
             $structure
         );
         $this->assertSame(1, substr_count($structure, 'showOtherView(next)'));
+        // One way to switch, whichever switch was pressed: the one over the classic list, or the bar's.
+        $this->assertStringContainsString("button.addEventListener('click', () => showView(button.dataset.view)", $structure);
+        // Leaving for the list is told to usePlaces(), as every other way out of the structure is.
+        $this->assertMatchesRegularExpression(
+            '/isLayout\(next\) \? tab\.showView\(next\)\s*: places\.toList\(\(\) => tab\.showView\(next\)\)/',
+            $this->between($hub, 'const switchView = (', "\n    };")
+        );
     }
 
     /**
@@ -1084,8 +1090,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->between($hub, 'const moveTo = (', "\n    };")
         );
         $this->assertStringContainsString('const covered = (): boolean => taken() || layered();', $hub);
-        $covered = $this->between($hub, 'const layered = ()', ';');
-        $open = ['formRef.current !== null', 'layers.some(', 'palette', 'movingRef.current !== null', 'coreDialogueOpen()'];
+        // Both halves: what is open over the panes, and a new parent being picked.
+        $covered = $this->between($hub, 'const layered = ()', ';') . $this->between($hub, 'const overlaid = ()', ';');
+        $open = ['overlaid()', 'formRef.current !== null', 'layers.some(', 'palette', 'movingRef.current !== null',
+            'coreDialogueOpen()'];
         foreach ($open as $over) {
             $this->assertStringContainsString($over, $covered);
         }
@@ -1148,7 +1156,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $host = $this->between($hub, 'movesHost.current = {', "\n    };");
         $this->assertMatchesRegularExpression('/^\s*taken,\s*$/m', $host);
         $this->assertMatchesRegularExpression(
-            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*\},/',
+            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*setBarlayer\(null\);\s*\},/',
             $host
         );
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
@@ -1180,7 +1188,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     public function test_how_a_move_ended_is_not_lost(): void {
         $hub = $this->workspace_source('Hub.tsx');
-        $this->assert_in_order($this->between($hub, 'const handOn = (', "\n        };"), [
+        $this->assert_in_order($this->between($hub, 'before: () => {', "\n        },"), [
             'const words = failure();',
             'if (words !== null) {',
             "toast.add(escapeHtml(words), {type: 'danger', autohide: false})",
@@ -1388,80 +1396,216 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * What draws the tab again waits while a form, a name or a dialogue is open, and runs once it closes.
+     * What draws the tab again waits while a form, a name, a dialogue or a list of the bar is open.
      *
      * A save of the framework's form may be answered after its window was left, with another form open: the reload would
-     * take that form away, and what was typed in it, without a question. The wait itself is Jest's (whenfree.test.ts).
+     * take that form away, and what was typed in it, without a question. Who listens, the wait itself and the one way to
+     * another structure or context are Jest's (useredraw.test.tsx, whenfree.test.ts, useplace.test.tsx, usestructures.test.tsx,
+     * emptyhub.test.tsx); what the workspace over a structure counts as open is read here, since drawing it whole is beyond
+     * Jest.
      *
-     * A framework created or imported is shown the same way, from the palette and from the Structures menu: the tab asks the
-     * workspace that is on the page when the answer comes, by an event it takes.
-     *
-     * Changes that must make it fail: show a framework without waiting, from either; forget one of what may be open; never
-     * look again once it closes; do not listen for the tab, or let it go on as if nobody had.
+     * Changes that must make it fail: forget one of what may be open; draw the tab from the workspace past usePlaces(); let the
+     * tab go on as if nobody had taken the drawing.
      *
      * @return void
      */
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
-        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
-        // One way to show a framework, which waits: what the reload keeps is read as it happens.
+        $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
-            '/tab\.whenNothingIsOpen\(\(\) => \{\s*if \(keep\) \{\s*hold\(.*?\);\s*\}\s*'
-                . 'tab\.showFramework\(pane, frameworkid\)\.catch\(notifyError\);\s*\}\);\s*\};/',
-            $this->between($hub, 'const show = (', 'const again = ')
-        );
-        $this->assertSame(1, substr_count($hub, '.showFramework('));
-        $this->assertStringContainsString('const again = (): void => show(framework.id, true);', $hub);
-        $this->assertStringContainsString('onSaved: (newid: number) => show(newid, false),', $hub);
-        $this->assertStringContainsString(
-            'frameworks.importFramework(props.structures.contextid, (newid: number) => show(newid, false));',
+            '/const layers = \[editor, moveDialog, question, bulk, usageWindow, barlayer\];\s*'
+                . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
         );
-        $this->assertMatchesRegularExpression(
-            '/event\.preventDefault\(\);\s*const \{task\} = \(event as CustomEvent<\{task: \(\) => void\}>\)\.detail;\s*'
-                . 'redraw\.run\(\(\) => \{\s*handOn\(\);\s*task\(\);\s*\}\);/',
-            $this->between($hub, 'const onRedraw = (', "\n        };")
+        $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
+        $this->assertStringContainsString(
+            'busy: () => formRef.current !== null || layersRef.current || busy() || writes.busy(),',
+            $listens
         );
-        $this->assert_in_order($hub, [
-            'document.addEventListener(REDRAW_EVENT, onRedraw);',
-            'return () => document.removeEventListener(REDRAW_EVENT, onRedraw);',
+        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, writes.working]', $listens);
+        // What went wrong with a move outlives the workspace it was told in.
+        $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
+
+        // Every way out of the framework goes through usePlaces(), the one module that asks the tab for it.
+        foreach (['.showFramework(', '.showContext(', 'whenNothingIsOpen('] as $door) {
+            $callers = [];
+            foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $path) {
+                if (str_contains($this->code((string) file_get_contents($path)), $door)) {
+                    $callers[] = basename($path);
+                }
+            }
+            $this->assertSame(['useplace.ts'], $callers, $door);
+        }
+        $this->assertStringContainsString(
+            'again: (from) => showAgain(from, true),',
+            $this->between($hub, 'useStructures({', "\n    });")
+        );
+        // Where an answer leads takes nobody out of the place they have asked for since.
+        $this->assert_in_order($this->between($hub, 'const leaveGone = (', "\n    };"), [
+            'if (places.leaving()) {',
+            'return;',
+            "places.show(0, {from: 'structure', led: true});",
         ]);
 
-        // The tab's side: what nobody takes runs at once, and the menu's two answers go through it.
+        // The tab's side: what nobody takes runs at once.
         $structure = $this->source('structure');
         $this->assertMatchesRegularExpression(
             '/^\s*if \(document\.dispatchEvent\(new CustomEvent\(REDRAW_EVENT, \{cancelable: true, detail: \{task\}\}\)\)\) \{\s*'
                 . 'task\(\);\s*\}\s*$/',
             $this->body($structure, 'whenNothingIsOpen')
         );
-        $menu = $this->body($structure, 'initStructuresMenu');
-        $this->assertStringContainsString(
-            'const show = (id) => whenNothingIsOpen(() => showFramework(pane, id).catch(notifyError));',
-            $menu
-        );
-        $this->assertSame(1, substr_count($menu, 'showFramework('));
-        $this->assertStringContainsString('onSaved: show,', $menu);
-        $this->assertStringContainsString('Frameworks.importFramework(region.dataset.contextid, show)', $menu);
         // Both sides name the same event.
         $name = "/const REDRAW_EVENT = '([^']+)';/";
         $selection = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/selection.ts');
         $this->assertSame(1, preg_match($name, $structure, $sent));
         $this->assertSame(1, preg_match($name, $selection, $heard));
         $this->assertSame($sent[1], $heard[1]);
+    }
 
-        $this->assertMatchesRegularExpression(
-            '/saved: \(\) => \{\s*toast\.add\(.*?\);\s*if \(rootRef\.current\) \{\s*again\(\);\s*\}\s*\},/',
-            $this->between($hub, 'const openFrameworkForm = async(', "\n    };")
-        );
-        $this->assertMatchesRegularExpression(
-            '/const layers = \[editor, moveDialog, question, bulk, usageWindow\];\s*'
-                . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
-            $hub
-        );
-        $this->assertStringContainsString('whenFree(() => formRef.current !== null || layersRef.current || busy())', $hub);
+    /**
+     * The commands open over no menu of the bar: it would hold back the drawing of the tab that a command asks for, and stand
+     * there again once they close. Its button has the focus first, which is where they give it back. The keys that go from one
+     * finding to the next leave an open menu alone.
+     *
+     * Changes that must make it fail: open the commands without closing the structure's menu, or the lens's; let F8 through.
+     *
+     * @return void
+     */
+    public function test_the_commands_close_a_menu_of_the_bar(): void {
+        $hub = $this->workspace_source('Hub.tsx');
         $this->assertStringContainsString(
-            'useEffect(() => redraw.settle(), '
-                . '[redraw, form, editor, moveDialog, question, bulk, usageWindow, dragged, moves.working]);',
-            $hub
+            '[menubutton.current, lensButton.current]',
+            $this->between($hub, 'const barMenuButton = (', ';')
+        );
+        $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
+            'const barmenu = barMenuButton();',
+            'if (menu === null && barmenu === null) {',
+            'stepToFinding(',
+            'setBarlayer(null);',
+            'barmenu?.focus();',
+            'setPalette(true);',
+        ]);
+        // The lens's menu is its button's own, which is told.
+        $this->assertStringContainsString('asked={question !== null || palette}', $hub);
+    }
+
+    /**
+     * The workspace and the hub with no structure both say, as they go, whether the page may be covered again.
+     *
+     * Change that must make it fail: leave either out, and the next workspace of the visit covers the page unasked.
+     *
+     * @return void
+     */
+    public function test_whatever_the_hub_draws_ends_the_visit_of_an_expanded_workspace(): void {
+        $this->assertStringContainsString('useExpandedVisit(rootRef);', $this->workspace_source('Hub.tsx'));
+        $this->assertStringContainsString('useExpandedVisit(root);', $this->workspace_source('EmptyHub.tsx'));
+    }
+
+    /**
+     * A new structure, context or view is written down with the tab's answer and never before: a reload that fails leaves the
+     * old content on the page, and the pane, the address and the saved place must go on naming it.
+     *
+     * Changes that must make it fail: write any of the three before the reload, or outside its commit; run the commit before
+     * the answer, or for one that a newer reload took over.
+     *
+     * @return void
+     */
+    public function test_a_new_place_is_written_down_with_the_answer(): void {
+        $reload = $this->body($this->source('tabs'), 'reloadPane');
+        $this->assertSame(1, substr_count($reload, 'commit();'));
+        $this->assert_in_order($reload, [
+            'await getContent(',
+            'await Templates.renderForPromise(',
+            'if (pane[RELOAD_GENERATION] !== generation) {',
+            'commit();',
+            'await Templates.replaceNodeContents(',
+        ]);
+
+        $structure = $this->source('structure');
+        $context = $this->source('context');
+        $doors = [
+            [$structure, 'showFramework', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveNav(']],
+            [$structure, 'showOtherView', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveDisplay(']],
+            [$context, 'showContext', ['drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(']],
+        ];
+        foreach ($doors as [$source, $door, $writes]) {
+            [$before, $commit] = explode('commit: () => {', $this->body($source, $door)) + [1 => ''];
+            $this->assertStringContainsString('reloadPane(pane, {...paneArgs(pane), ...place', $before);
+            foreach ($writes as $write) {
+                $this->assertStringNotContainsString($write, $before);
+                $this->assertStringContainsString($write, $commit);
+            }
+        }
+        // The classic list's select goes back to the structure on the page.
+        $this->assertStringContainsString('select.value = pane.dataset.frameworkid;', $this->body($structure, 'initListControls'));
+    }
+
+    /**
+     * The address names the structure with the context it is in, as the server resolved them, after every drawing of the tab
+     * while it is the one shown. Whoever is given it, with another context of their own saved, opens the same structure.
+     *
+     * Changes that must make it fail: leave the context out; write it for the locked entry, whose address has its own; write it
+     * for a tab that the person has left.
+     *
+     * @return void
+     */
+    public function test_the_address_names_the_place_whole(): void {
+        $structure = $this->source('structure');
+        $this->assertStringContainsString('writePlace(region, pane);', $this->body($structure, 'init'));
+        $this->assert_in_order($this->body($structure, 'writePlace'), [
+            "if (!region.closest('.tab-pane.active')) {",
+            'return;',
+            'frameworkid: Number(region.dataset.frameworkid) || null',
+            "if (pane.dataset.locked !== '1') {",
+            'place.contexttype = region.dataset.contexttype',
+            'place.categoryid = Number(region.dataset.categoryid) || 0;',
+            'setUrlParams(place);',
+        ]);
+        // What a change of context leaves behind is cleared for the tabs that write none.
+        $this->assertStringContainsString(
+            'setUrlParams({competencyid: null, frameworkid: null, contexttype: null, categoryid: null});',
+            $this->body($this->source('context'), 'applyContextToPanes')
+        );
+    }
+
+    /**
+     * The page's context line is covered by the workspace's bar, told by the pane's view: core empties the tab that is left, so
+     * its region says nothing as it is come back to. It comes back when the workspace drew no bar in time, or broke. It stands
+     * under the tabs, which so never move.
+     *
+     * Changes that must make it fail: read the region's view; ask nothing of the mark; follow no change of tab, or no drawing of
+     * the tab; wait for no bar; leave the line over the strip; not write the view in the panes as the page is drawn.
+     *
+     * @return void
+     */
+    public function test_the_page_line_is_covered_while_the_workspace_has_a_bar(): void {
+        $context = $this->source('context');
+        $follow = $this->body($context, 'follow');
+        $this->assertStringContainsString("pane.dataset.view !== 'list'", $follow);
+        $this->assertStringNotContainsString('region.dataset.view', $follow);
+        $this->assertStringContainsString('!(region && region.dataset.stalled)', $follow);
+        $this->assertStringContainsString("bar.classList.toggle('d-none', covered);", $follow);
+        $init = $this->body($context, 'init');
+        $this->assertStringContainsString('strip.after(bar);', $init);
+        $this->assertMatchesRegularExpression("/addEventListener\('shown\.bs\.tab', \(\) => \{\s*follow\(\);/", $init);
+
+        $structure = $this->source('structure');
+        $this->assert_in_order($this->body($structure, 'init'), [
+            'pane.dataset.view = view;',
+            'follow();',
+            'watchWorkspace(region);',
+        ]);
+        $this->assert_in_order($this->body($structure, 'watchWorkspace'), [
+            '!region.querySelector(\'[data-region="hub-bar"]\')',
+            "region.dataset.stalled = '1';",
+            'follow();',
+        ]);
+        $this->assertStringContainsString('data-region="hub-bar"', $this->workspace_source('Bar.tsx'));
+
+        $page = (string) file_get_contents(dirname(__DIR__, 2) . '/central.php');
+        $this->assertStringContainsString('$view = structure::resolve_view($view, ', $page);
+        $this->assertStringContainsString(
+            "\$contextbar->cover(\$activetab === 'structure' && in_array(\$view, structure::WORKSPACE_VIEWS, true));",
+            $page
         );
     }
 

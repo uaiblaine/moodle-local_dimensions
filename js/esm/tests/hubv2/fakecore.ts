@@ -237,7 +237,8 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
     const nodeOf = (row: Row): StructureNode => ({
         id: row.id, parentid: row.parent, shortname: row.name, idnumber: `ID${row.id}`, taxonomy: 'Competency', scale: '',
         description: '', coursecount: 0, activitycount: 0, templatecount: 0, depth: pathOf(row.id).length, indent: 0,
-        haschildren: children(row.id).length > 0, canmanage, ruletype: row.rule ? 'core_competency\\competency_rule_all' : null,
+        haschildren: children(row.id).length > 0, childcount: children(row.id).length, canmanage,
+        ruletype: row.rule ? 'core_competency\\competency_rule_all' : null,
         ruleoutcome: row.rule ? 3 : 0, ruleconfig: null, rulelabel: row.rule ? 'All' : '', type: '', tag1: '', tag2: '',
         bgcolor: '', textcolor: '',
     });

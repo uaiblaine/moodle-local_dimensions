@@ -11,24 +11,18 @@
     "name": "hub-competencies",
     "user": "admin",
     "theme": "boost",
-    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
     "caption": "The competency hub: a framework's tree with its rules, and the selected competency's links and counters",
     "camp": true,
     "actions": [
       {
-        "click": "[aria-controls=\"local-dimensions-central-displayopts\"]"
-      },
-      {
-        "click": "[data-action=\"toggle\"][data-id=\"85\"]"
-      },
-      {
-        "click": "[data-action=\"select\"][data-id=\"86\"]"
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
       },
       {
         "wait": 800
       }
     ],
-    "viewport": "1440x1400",
+    "viewport": "1440x1000",
     "clip": "[data-region=\"structure\"]",
     "pad": 16
   },

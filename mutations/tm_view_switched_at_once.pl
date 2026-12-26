@@ -1,1 +1,1 @@
-s/whenNothingIsOpen\(\(\) => showOtherView\(next\)\);/showOtherView(next);/;
+s/whenNothingIsOpen\(\(\) => (showOtherView\(next\)\.then\(resolve\)\.catch\(reject\))\);/$1;/;

@@ -23,13 +23,14 @@ Feature: Read the cards of the Competency hub's map and use the tools at its foo
     And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
 
-  Scenario: A card has its ID number and not its level, and says how many children it has once they are read
+  Scenario: A card has its ID number and not its level, and says how many children it has before they are read
     Then I should see "DA" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
     And I should not see "Competency" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
     # The rule is a mark on the card, and its words are the Rules lens's.
     And I should not see "All children" in the ".local-dimensions-hubv2-canvas" "css_element"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element" should contain "ID number DA"
-    When I click on "Expand Domain A" "button"
+    And I should not see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I click on "Expand Domain A, 2 children" "button"
     Then I should see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
     And "Collapse Domain A, 2 children" "button" should exist
 

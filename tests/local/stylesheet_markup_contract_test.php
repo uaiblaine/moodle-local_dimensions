@@ -763,4 +763,28 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
             }
         }
     }
+
+    /**
+     * A tooltip of the hub's bar is shown to the pointer and to the keyboard, and not for the focus alone: choosing another
+     * structure with the mouse gives the focus back to the bar, and the tooltip would stay over the tree, or over the views.
+     *
+     * Change that must make it fail: let the focus show it there whatever brought it.
+     *
+     * @return void
+     */
+    public function test_a_tooltip_of_the_bar_needs_the_pointer_or_a_key(): void {
+        $shown = $this->base_declarations();
+        $hidden = '';
+        foreach ($this->rules() as $rule) {
+            $display = $this->declarations($rule['body'])['display'] ?? null;
+            $hidden .= !$rule['nested'] && $display === 'none' ? $rule['selector'] . ',' : '';
+        }
+        $focused = '.local-dimensions-hubv2-bar .local-dimensions-tip:focus-within';
+        foreach (['::after', '::before'] as $part) {
+            // Premise: without a rule of the bar's own the focus shows it, however it came.
+            $this->assertSame('1', $shown[".local-dimensions-tip:focus-within{$part}"]['opacity'] ?? null);
+            $this->assertStringContainsString("{$focused}:not(:hover, :focus-visible){$part},", $hidden);
+            $this->assertStringNotContainsString("{$focused}{$part},", $hidden, 'Control: a key still shows it');
+        }
+    }
 }

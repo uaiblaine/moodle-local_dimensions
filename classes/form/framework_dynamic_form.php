@@ -59,10 +59,12 @@ class framework_dynamic_form extends \core_form\dynamic_form {
      * Load the framework being edited, or null on create.
      *
      * @return competency_framework|null
+     * @throws \moodle_exception framework_gone when the one asked for was deleted: null would turn its edit into the
+     *     making of another, at the site.
      */
     private function get_framework(): ?competency_framework {
         $id = $this->get_frameworkid();
-        return $id ? (competency_framework::get_record(['id' => $id]) ?: null) : null;
+        return $id ? helper::require_framework($id) : null;
     }
 
     /**
@@ -90,7 +92,10 @@ class framework_dynamic_form extends \core_form\dynamic_form {
     /**
      * Submission context: the framework's own context on edit, else the requested context on create.
      *
+     * Core asks for it first, to draw the form and to save it.
+     *
      * @return \context
+     * @throws \moodle_exception category_gone when the category asked for was deleted.
      */
     #[\Override]
     protected function get_context_for_dynamic_submission(): \context {
@@ -98,15 +103,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
         if ($framework) {
             return $framework->get_context();
         }
-        $contextid = $this->optional_param('contextid', 0, PARAM_INT);
-        if ($contextid > 0) {
-            try {
-                return \context::instance_by_id($contextid);
-            } catch (\moodle_exception $e) {
-                return \context_system::instance();
-            }
-        }
-        return \context_system::instance();
+        return helper::require_form_context($this->optional_param('contextid', 0, PARAM_INT));
     }
 
     /**

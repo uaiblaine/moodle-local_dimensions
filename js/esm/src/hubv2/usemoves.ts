@@ -63,7 +63,10 @@ export const SILENCE = 1000;
 /** The competency on its way: where to, when one place was asked for, and what to say of it, empty at first. */
 export type Out = {id: number, place: Place | null, words: string};
 
-/** The message about the last move. */
+/** What a message about something else than a move does: what its "Undo" undoes, and where the focus goes from it. */
+export type Notice = {undo: (() => void) | null, back: () => void};
+
+/** The message about the last thing done: a move, or what notify() told. */
 export type Toast = MoveWords & {
     // Another number for another message, though the words be the same.
     serial: number,
@@ -71,6 +74,8 @@ export type Toast = MoveWords & {
     undo: boolean,
     // The move nobody knows the end of, to be read again; null for any other.
     flight: Flight | null,
+    // Absent for a move.
+    notice?: Notice,
 };
 
 /** A move that would erase rules nobody agreed to: "Move to" asks, filled in. */
@@ -134,6 +139,8 @@ export type Moves = {
     // Say what a job of its own has to say of a move, in the message as well; with the move nobody knows the end of, it can be
     // read again from there.
     tell: (words: MoveWords, lost?: Flight | null) => void,
+    // Say what became of something else than a move, in the same message, which has one "Undo" at a time.
+    notify: (words: MoveWords, notice: Notice) => void,
     // What went wrong and the person has not closed yet, in words; null for nothing.
     failure: () => string | null,
     // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
@@ -348,7 +355,9 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             const words = labels.hubv2_move_held;
             if (!shown?.failed) {
                 serial++;
-                post({undo: false, flight: null, ...shown, text: words, said: words, tail: '', failed: false, serial});
+                // The words of a message go, and with them what its "Undo" was of, when that is not the move.
+                post({undo: false, flight: null, ...(shown?.notice ? null : shown), text: words, said: words, tail: '',
+                    failed: false, serial});
             }
             at().say(words);
             return true;
@@ -493,7 +502,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
          */
         const wrote = (placed: number[] = []): void => {
             offer = offerAfter(offer, {kind: 'wrote'});
-            if (shown?.undo) {
+            if (shown?.undo && !shown.notice) {
                 post(null);
             } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
                 post({...shown, flight: null});
@@ -562,6 +571,19 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              * @returns {void}
              */
             tell: (words: MoveWords, lost: Flight | null = null) => say(words, false, lost),
+            /**
+             * Say what became of something else than a move. What it undoes is its own, so the move's offer ends with it.
+             *
+             * @param {object} words The words.
+             * @param {object} notice What its button undoes, and where the focus goes.
+             * @returns {void}
+             */
+            notify: (words: MoveWords, notice: Notice) => {
+                wrote();
+                serial++;
+                post({...words, serial, undo: notice.undo !== null, flight: null, notice});
+                at().say(words.said);
+            },
             /**
              * What went wrong and was not closed yet.
              *

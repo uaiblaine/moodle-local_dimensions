@@ -48,7 +48,7 @@ const layerOf = (element: Node): Node => {
  * @param {HTMLElement} element The element.
  * @returns {boolean} Whether it can.
  */
-const stands = (element: HTMLElement): boolean => element.isConnected && (element.checkVisibility?.() ?? true);
+export const stands = (element: HTMLElement): boolean => element.isConnected && (element.checkVisibility?.() ?? true);
 
 /**
  * Where the focus goes now that it is on nothing.

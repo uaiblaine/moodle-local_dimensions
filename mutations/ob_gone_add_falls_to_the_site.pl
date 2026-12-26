@@ -1,0 +1,1 @@
+s/return helper::require_framework\(\$this->get_frameworkid\(\)\)->get_context\(\)/\$framework = \\core_competency\\competency_framework::get_record(['id' => \$this->get_frameworkid()]);\n        return \$framework ? \$framework->get_context() : \\context_system::instance()/;

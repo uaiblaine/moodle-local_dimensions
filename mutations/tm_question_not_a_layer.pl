@@ -1,1 +1,1 @@
-s/const layers = \[editor, moveDialog, question, bulk, usageWindow\];/const layers = [editor, moveDialog, bulk, usageWindow];/;
+s/const layers = \[editor, moveDialog, question, bulk,/const layers = [editor, moveDialog, bulk,/;

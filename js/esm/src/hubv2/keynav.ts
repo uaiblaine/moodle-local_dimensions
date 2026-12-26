@@ -273,7 +273,7 @@ export type NameInfo = {
     total: number,
     expandable: boolean,
     expanded: boolean,
-    // The competency's own total of children when its branch is loaded, else null.
+    // How many children the competency has, null when nobody told (tree.childrenOf()).
     children: number | null,
     rule: string,
     relatedto: string | null,

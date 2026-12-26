@@ -83,7 +83,7 @@ final class hub_map_test extends advanced_testcase {
                 'managecompetencies_view_map',
                 'managecompetencies_view_both',
                 'hubv2_loading',
-                // The Structures menu and the context bar's link to the other mode.
+                // The foot of the structures' list and the context bar's link to the other mode.
                 'central_frameworks_tab',
                 'hubv2_structures_import',
                 'hubv2_structures_scales',
@@ -265,9 +265,9 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $panes = static fn(array $display): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, 'none', $display)['panes'];
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false, 'none', $display)['panes'];
         $none = ['outline' => 0, 'panel' => 0, 'panelhidden' => false];
-        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['panes']);
+        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['panes']);
         $this->assertSame($none, $panes(['outlinewidth' => 20, 'panelwidth' => 'x', 'panelhidden' => 1, 'lens' => 'rules']));
         $this->assertSame(
             ['outline' => 300, 'panel' => 500, 'panelhidden' => true],
@@ -284,7 +284,8 @@ final class hub_map_test extends advanced_testcase {
         $this->resetAfterTest();
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
-        $words = static fn(): array => hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['usageaccess'];
+        $words = static fn(): array =>
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['usageaccess'];
         $this->setUser($this->getDataGenerator()->create_user());
         $this->assertSame(['courses' => 'none', 'activities' => 'none', 'templates' => 'none'], $words());
         // The control.
@@ -324,10 +325,11 @@ final class hub_map_test extends advanced_testcase {
         $this->setAdminUser();
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
-        $props = static fn(string $lens): array => hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, $lens);
+        $props = static fn(string $lens): array =>
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false, $lens);
         $this->assertSame('rules', $props('rules')['lens']);
         $this->assertSame('none', $props('everything')['lens']);
-        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['lens']);
+        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['lens']);
     }
 
     /**
@@ -344,11 +346,11 @@ final class hub_map_test extends advanced_testcase {
         require_once(__DIR__ . '/../fixtures/hook/panel_sections_listener.php');
 
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([]));
-        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['sections']);
+        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['sections']);
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([
             'local_dimensions' => __DIR__ . '/../fixtures/hook/panel_sections_hooks.php',
         ]));
-        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['sections']);
+        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['sections']);
     }
 
     /**
@@ -365,8 +367,8 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
 
-        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures)['appearance']);
-        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures)['appearance'];
+        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['appearance']);
+        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures, [], false)['appearance'];
         $this->assertSame(['tag1', 'tag2', 'type'], array_keys($options));
         $this->assertSame(['Edit me 1', 'Edit me 2', 'Edit me 3'], $options['tag1']);
         $this->assertSame('Activities', $options['type'][0]);

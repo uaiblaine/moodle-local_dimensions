@@ -1,0 +1,195 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for a popover of the bar: where the focus goes, what closes it, and the keys it keeps.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {createRef} from 'react';
+import type {ReactNode} from 'react';
+import Popover from '../../src/hubv2/Popover';
+
+const onClose = jest.fn();
+const heard = jest.fn();
+const field = createRef<HTMLInputElement>();
+
+/**
+ * A button of the page with its popover, inside something that hears keys.
+ *
+ * @returns {object} The page.
+ */
+const page = (): ReactNode => (
+    <div onKeyDown={heard}>
+        <Popover label="Places" region="places" id="places" anchor={document.getElementById('anchor') as HTMLElement} width={300}
+            listroom={100} initialFocus={field} rtl={false} onClose={onClose} head={<input ref={field} aria-label="find" />}
+            foot={<button type="button">last</button>}>
+            <button type="button">one</button><button type="button" tabIndex={-1}>two</button>
+        </Popover>
+    </div>
+);
+
+/**
+ * Press Tab, and say whether the popover took it.
+ *
+ * @param {boolean} shiftKey Whether Shift is down.
+ * @returns {boolean} Whether it did.
+ */
+const tab = (shiftKey: boolean = false): boolean => !fireEvent.keyDown(document.activeElement as Element, {key: 'Tab', shiftKey});
+
+beforeEach(() => {
+    onClose.mockClear();
+    heard.mockClear();
+    window.matchMedia = jest.fn().mockReturnValue({matches: false});
+    document.body.innerHTML = '<button id="anchor"></button><button id="beside"></button>'
+        + '<div class="local-dimensions-hubv2-menu"><i id="inmenu"></i></div>'
+        + '<div data-region="move-toast"><button id="undo"></button></div>';
+    render(page());
+});
+
+describe('the popover', () => {
+    it('is a dialogue with a name, and gives the search the focus', () => {
+        expect(screen.getByRole('dialog', {name: 'Places'})).not.toHaveAttribute('aria-modal');
+        expect(field.current).toHaveFocus();
+    });
+
+    it('gives its button the focus on Escape, and on Tab past either end alone', () => {
+        fireEvent.keyDown(field.current as Element, {key: 'Escape'});
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(document.getElementById('anchor')).toHaveFocus();
+
+        act(() => field.current?.focus());
+        expect(tab()).toBe(false);
+        act(() => screen.getByText('last').focus());
+        expect(tab(true)).toBe(false);
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(tab()).toBe(true);
+        expect(document.getElementById('anchor')).toHaveFocus();
+        act(() => field.current?.focus());
+        expect(tab(true)).toBe(true);
+        expect(onClose).toHaveBeenCalledTimes(3);
+        expect(document.getElementById('anchor')).toHaveFocus();
+    });
+
+    it('keeps every key it hears from the workspace', () => {
+        ['Escape', 'Delete', 'a', 'F8'].forEach((key) => fireEvent.keyDown(field.current as Element, {key}));
+        expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('leaves an Escape that something in it used', () => {
+        field.current?.addEventListener('keydown', (event) => event.preventDefault());
+        fireEvent.keyDown(field.current as Element, {key: 'Escape'});
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes on a press outside and leaves the focus alone, and not on one that belongs to it', () => {
+        ['anchor', 'inmenu', 'undo'].forEach((id) => fireEvent.pointerDown(document.getElementById(id) as Element));
+        fireEvent.pointerDown(screen.getByText('one'));
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.pointerDown(document.getElementById('beside') as Element);
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(field.current).toHaveFocus();
+    });
+});
+
+describe('its place in a short window', () => {
+    const top = (): string => screen.getByRole('dialog', {name: 'Places'}).style.top;
+    /**
+     * Give the popover's head or its foot a height, which jsdom does not work out.
+     *
+     * @param {string} part Which.
+     * @param {number} height The height.
+     * @returns {void}
+     */
+    const tall = (part: 'head' | 'foot', height: number): void => {
+        Object.defineProperty(document.querySelector(`.local-dimensions-hubv2-popover-${part}`), 'offsetHeight',
+            {value: height, configurable: true});
+        fireEvent.scroll(window);
+    };
+    beforeEach(() => {
+        jest.spyOn(document.getElementById('anchor') as HTMLElement, 'getBoundingClientRect')
+            .mockReturnValue({left: 10, right: 90, top: 300, bottom: 340} as DOMRect);
+        window.innerHeight = 500;
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+        window.innerHeight = 768;
+    });
+
+    it('does not come down when an answer takes a line from its foot, and rises when one adds a line', () => {
+        tall('head', 100);
+        tall('foot', 100);
+        expect(top()).toBe('192px');
+        tall('foot', 90);
+        expect(top()).toBe('192px');
+        tall('foot', 130);
+        expect(top()).toBe('162px');
+        // A window of another size is another matter.
+        tall('foot', 100);
+        expect(top()).toBe('162px');
+        fireEvent(window, new Event('resize'));
+        expect(top()).toBe('192px');
+    });
+});
+
+describe('a press where its own button is, under it', () => {
+    /**
+     * Press the first row there.
+     *
+     * @param {string} pointerType What with.
+     * @param {number} clientY How far down.
+     * @returns {boolean} Whether the row heard it.
+     */
+    const press = (pointerType: string, clientY: number): boolean => {
+        const row = screen.getByText('one');
+        const chosen = jest.fn();
+        row.addEventListener('click', chosen);
+        const click = new MouseEvent('click', {bubbles: true, cancelable: true, clientX: 50, clientY});
+        fireEvent(row, Object.assign(click, {pointerType}));
+        return chosen.mock.calls.length > 0;
+    };
+    const move = (movementX: number): boolean =>
+        fireEvent(document.body, Object.assign(new Event('pointermove', {bubbles: true}), {movementX, movementY: 0}));
+    beforeEach(() => {
+        jest.spyOn(document.getElementById('anchor') as HTMLElement, 'getBoundingClientRect')
+            .mockReturnValue({left: 10, right: 90, top: 300, bottom: 340} as DOMRect);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('is the button\'s while the mouse has not moved, and closes it', () => {
+        // What moved under a pointer that did not.
+        move(0);
+        expect([press('mouse', 320), onClose.mock.calls.length]).toEqual([false, 1]);
+        expect(document.getElementById('anchor')).toHaveFocus();
+    });
+
+    it('is the row\'s for a finger, beside the button, and once the mouse has moved', () => {
+        expect([press('touch', 320), press('mouse', 350)]).toEqual([true, true]);
+        move(3);
+        expect(press('mouse', 320)).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+});
+
+describe('on a touch screen', () => {
+    it('it takes the focus itself, which opens no keyboard over the list', () => {
+        window.matchMedia = jest.fn().mockReturnValue({matches: true});
+        render(page());
+        expect(document.activeElement).toBe(screen.getAllByRole('dialog', {name: 'Places'})[1]);
+    });
+});

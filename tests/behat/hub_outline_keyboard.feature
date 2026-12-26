@@ -68,9 +68,9 @@ Feature: Walk the Competency hub's outline and map with the keyboard
     Given I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
     And ".local-dimensions-hubv2-tree" "css_element" should not exist
-    # The control just before the map in the page's order is the workspace bar's last one, "Commands": Tab from
-    # it proves the map is entered at one stop.
-    And I set the focus on the "Commands" "button"
+    # The control just before the map in the page's order is the workspace bar's last one, "Expand the workspace":
+    # Tab from it proves the map is entered at one stop.
+    And I set the focus on the "Expand the workspace" "button"
     When I press the tab key
     # With nothing selected, Tab enters at the framework node.
     Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"

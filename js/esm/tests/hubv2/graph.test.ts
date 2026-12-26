@@ -115,6 +115,30 @@ describe('the graph', () => {
         expect(graph.nodes.find((n) => n.id === 'c1')?.data).toMatchObject({expanded: true, childcount: 3});
         expect(graph.nodes[0].selected).toBe(false);
     });
+
+    it('says how many children a card has before they are read, and then what was read', () => {
+        const told: Record<string, number | null> = {};
+        const input = {framework: FRAMEWORK, selected: null, related: [], moving: null, labels: {...LABELS,
+            /**
+             * Note what the name is told.
+             *
+             * @param {object} info What to say.
+             * @returns {string} The name.
+             */
+            name: (info: NameInfo) => {
+                told[info.name] = info.children;
+                return info.name;
+            }}};
+        const count = (graph: Graph, id: string): unknown =>
+            (graph.nodes.find((n) => n.id === id)?.data as {childcount: unknown}).childcount;
+        const roots = [node(1, ROOT, {haschildren: true, childcount: 3}), node(2, ROOT, {childcount: 0})];
+        const tree = createTree({items: roots, total: 2});
+        expect(count(buildGraph({...input, tree}), 'c1')).toBe(3);
+        expect(told).toEqual({C1: 3, C2: 0});
+        const read = insertChildren(tree, 1, {items: [node(11, 1)], total: 1});
+        expect(count(buildGraph({...input, tree: read}), 'c1')).toBe(1);
+        expect(told.C1).toBe(1);
+    });
 });
 
 describe('the map\'s nodes for the keyboard and assistive technology', () => {

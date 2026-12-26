@@ -143,6 +143,7 @@ class browse_structure extends external_api {
             'depth' => new external_value(PARAM_INT, 'Tree depth (0 = root)'),
             'indent' => new external_value(PARAM_INT, 'Indent in pixels (depth * 22)'),
             'haschildren' => new external_value(PARAM_BOOL, 'Whether the competency has child competencies'),
+            'childcount' => new external_value(PARAM_INT, 'Number of its direct child competencies'),
             'canmanage' => new external_value(PARAM_BOOL, 'Whether the caller may manage (reorder/move) the competency'),
             'ruletype' => new external_value(PARAM_RAW, 'Rule class name, or null when no rule'),
             'ruleoutcome' => new external_value(PARAM_INT, 'Rule outcome code (0 = none)'),

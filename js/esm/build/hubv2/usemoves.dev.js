@@ -152,7 +152,16 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       const words = labels.hubv2_move_held;
       if (!shown?.failed) {
         serial++;
-        post({ undo: false, flight: null, ...shown, text: words, said: words, tail: "", failed: false, serial });
+        post({
+          undo: false,
+          flight: null,
+          ...shown?.notice ? null : shown,
+          text: words,
+          said: words,
+          tail: "",
+          failed: false,
+          serial
+        });
       }
       at().say(words);
       return true;
@@ -248,7 +257,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     }), "again");
     const wrote = /* @__PURE__ */ __name((placed = []) => {
       offer = offerAfter(offer, { kind: "wrote" });
-      if (shown?.undo) {
+      if (shown?.undo && !shown.notice) {
         post(null);
       } else if (shown?.flight && placed.includes(shown.flight.ask.id)) {
         post({ ...shown, flight: null });
@@ -312,6 +321,19 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        * @returns {void}
        */
       tell: /* @__PURE__ */ __name((words, lost = null) => say(words, false, lost), "tell"),
+      /**
+       * Say what became of something else than a move. What it undoes is its own, so the move's offer ends with it.
+       *
+       * @param {object} words The words.
+       * @param {object} notice What its button undoes, and where the focus goes.
+       * @returns {void}
+       */
+      notify: /* @__PURE__ */ __name((words, notice) => {
+        wrote();
+        serial++;
+        post({ ...words, serial, undo: notice.undo !== null, flight: null, notice });
+        at().say(words.said);
+      }, "notify"),
       /**
        * What went wrong and was not closed yet.
        *

@@ -7,4 +7,4 @@
  * @module     local_dimensions/hubv2/overlay
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const o=()=>document.querySelector(".modal.show")!==null;export{o as coreDialogueOpen};
+ */const o=()=>document.querySelector(".modal.show")!==null,e=()=>document.querySelector(".moodle-dialogue-base .moodle-dialogue:not(.moodle-dialogue-hidden)")!==null;export{o as coreDialogueOpen,e as oldDialogueOpen};

@@ -148,6 +148,8 @@ final class every_door_test extends \basic_testcase {
         'get_user_competency_summary_in_plan' => [self::LEARNER, 'external::data_for_user_competency_summary_in_plan('],
         'link_competency_course' => ['api::add_competency_to_course('],
         'link_competency_module' => ['api::add_competency_to_course_module('],
+        'list_frameworks' => ['isguestuser()', 'unlisted_categories::is_discoverable(',
+            'competency_framework::can_read_context($context)', 'new framework_list('],
         'list_related_competencies' => ['api::list_related_competencies('],
         'set_course_link_outcome' => ['api::set_course_competency_ruleoutcome('],
         'set_framework_visibility' => ['api::update_framework('],

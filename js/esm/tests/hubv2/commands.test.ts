@@ -25,8 +25,8 @@
  */
 
 import {
-    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, lensAction, menuActionsFor, shortcutAction, shortcutCaps,
-    waitsForMoves,
+    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, lensAction, menuActionsFor, shortcutAction,
+    shortcutCaps, waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -83,7 +83,7 @@ describe('a reader', () => {
         expect(actionState('addtop', reader)).toBe('hidden');
         expect(actionState('addtop', context({node: null}))).toBe('enabled');
         expect(offered(['workspace'], reader)).toEqual([
-            'viewoutline', 'viewmap', 'expandall', 'collapseall', 'summary',
+            'viewoutline', 'viewmap', 'expandview', 'expandall', 'collapseall', 'summary', 'refresh',
             // Usage waits for what the answer tells a reader.
             'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding',
         ]);
@@ -185,12 +185,23 @@ describe('an item\'s menu', () => {
         ]);
     });
 
-    it('adds at the top level from the root, in the first group, beside the key that edits', () => {
+    it('has on a framework what its form holds first, then adding at the top level, in one group', () => {
         const views = menuActionsFor(context({node: null}));
         expect(views.map((view) => view.spec.id))
-            .toEqual(['fwedit', 'addtop', 'fwscale', 'fwhide', 'fwduplicate', 'fwexport', 'fwdelete']);
-        expect(views.slice(0, 3).map((view) => view.spec.group)).toEqual([1, 1, 1]);
+            .toEqual(['fwedit', 'fwlevels', 'fwscale', 'addtop', 'fwhide', 'fwduplicate', 'fwexport', 'fwdelete']);
+        expect(views.slice(0, 5).map((view) => view.spec.group)).toEqual([1, 1, 1, 1, 2]);
         expect(views[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
+    });
+
+    it('neither adds to nor exports a framework that is not the one shown', () => {
+        const shown = context({node: null, frameworkvisible: true});
+        const row = {id: 9, shortname: 'Old', idnumber: '', competencycount: 0, visible: false, canmanage: true};
+        expect(ids(contextOf(shown, row, 5))).toEqual(['fwedit', 'fwlevels', 'fwscale', 'fwshow', 'fwduplicate', 'fwdelete']);
+        // The control: the row of the one shown.
+        expect(ids(contextOf(shown, row, 9))).toEqual(expect.arrayContaining(['addtop', 'fwexport']));
+        // Whoever manages the one shown may only read this one, and the other way round.
+        expect(ids(contextOf(shown, {...row, canmanage: false}, 5))).toEqual([]);
+        expect(ids(contextOf({...shown, frameworkcanmanage: false}, row, 5))).not.toEqual([]);
     });
 
     it('is empty for a reader, and while a move is being picked', () => {
@@ -207,6 +218,15 @@ describe('the workspace\'s commands', () => {
             .toEqual(['viewoutline', 'viewboth']);
         expect(offered(['workspace'], context({layout: 'outline'})).filter((id) => id.startsWith('view')))
             .toEqual(['viewmap', 'viewboth']);
+    });
+
+    it('expand the workspace where its panes stand side by side, and restore it wherever it is expanded', () => {
+        const states = (extra: Partial<ActionContext>) =>
+            (['expandview', 'restoreview'] as ActionId[]).map((id) => actionState(id, context(extra)));
+        expect(states({})).toEqual(['enabled', 'hidden']);
+        expect(states({stacked: true})).toEqual(['hidden', 'hidden']);
+        expect(states({expanded: true})).toEqual(['hidden', 'enabled']);
+        expect(states({expanded: true, stacked: true})).toEqual(['hidden', 'enabled']);
     });
 
     it('offer no tree command for an empty framework, and hold "Expand all" while it runs', () => {
@@ -239,7 +259,8 @@ describe('an action while a move is being written', () => {
         const waiting = ACTIONS.filter((spec) => waitsForMoves(spec.id)).map((spec) => spec.id);
         expect(waiting).toEqual([
             'edit', 'rename', 'addchild', 'quicksibling', 'quickchild', 'moveto', 'movepick', 'rule', 'links', 'relate', 'delete',
-            'fwedit', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete', 'addtop', 'fwnew', 'fwimport',
+            'fwedit', 'fwlevels', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete', 'addtop', 'fwnew',
+            'fwimport',
             'bulkappearance', 'bulkmove', 'bulkdelete',
         ]);
         // The control: a step stands in the same line as the moves, and a view changes nothing.
@@ -314,7 +335,9 @@ describe('the shortcuts\' caps', () => {
 });
 
 describe('the framework on the root', () => {
-    const FRAMEWORK_ACTIONS: ActionId[] = ['fwedit', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete'];
+    const FRAMEWORK_ACTIONS: ActionId[] = [
+        'fwedit', 'fwlevels', 'fwscale', 'fwhide', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete',
+    ];
 
     it('offers a reader none of its actions, and nothing to create', () => {
         const reader = context({node: null, frameworkcanmanage: false, frameworkvisible: true, cancreate: false});
@@ -324,7 +347,8 @@ describe('the framework on the root', () => {
         expect(actionState('fwimport', reader)).toBe('hidden');
         // Control: a manager of the same framework is offered them, Hide for a visible one.
         const manager = context({node: null, frameworkvisible: true, cancreate: true});
-        expect(offered(['framework'], manager)).toEqual(['fwedit', 'fwscale', 'fwhide', 'fwduplicate', 'fwexport', 'fwdelete']);
+        expect(offered(['framework'], manager))
+            .toEqual(['fwedit', 'fwlevels', 'fwscale', 'fwhide', 'fwduplicate', 'fwexport', 'fwdelete']);
         expect(offered(['structures'], manager)).toEqual(['fwnew', 'fwimport']);
     });
 
@@ -335,7 +359,8 @@ describe('the framework on the root', () => {
         const hidden = context({node: null, frameworkvisible: false});
         expect(actionState('fwhide', hidden)).toBe('hidden');
         expect(actionState('fwshow', hidden)).toBe('enabled');
-        expect(offered(['framework'], hidden)).toEqual(['fwedit', 'fwscale', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete']);
+        expect(offered(['framework'], hidden))
+            .toEqual(['fwedit', 'fwlevels', 'fwscale', 'fwshow', 'fwduplicate', 'fwexport', 'fwdelete']);
         // Not said: visible, as a framework is by default.
         expect(actionState('fwhide', context({node: null}))).toBe('enabled');
     });

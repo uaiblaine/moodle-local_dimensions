@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {coreDialogueOpen} from '../../src/hubv2/overlay';
+import {coreDialogueOpen, oldDialogueOpen} from '../../src/hubv2/overlay';
 
 // As message/templates/message_drawer.mustache and message/output/popup/templates/notification_popover.mustache draw them.
 const CHROME = `
@@ -48,5 +48,17 @@ describe('coreDialogueOpen', () => {
         expect(coreDialogueOpen()).toBe(false);
         document.querySelector('.modal')?.classList.add('show');
         expect(coreDialogueOpen()).toBe(true);
+    });
+});
+
+describe('oldDialogueOpen', () => {
+    it('is one of YUI\'s while it is shown: closed, it stays in the page', () => {
+        // As lib/yui/src/notification/js/dialogue.js leaves it.
+        document.body.innerHTML = `<div class="moodle-dialogue-base">
+            <div class="moodle-dialogue moodle-dialogue-hidden"></div></div>`;
+        expect(oldDialogueOpen()).toBe(false);
+        document.querySelector('.moodle-dialogue')?.classList.remove('moodle-dialogue-hidden');
+        expect(oldDialogueOpen()).toBe(true);
+        document.body.innerHTML = '';
     });
 });

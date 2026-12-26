@@ -2571,6 +2571,49 @@ class helper {
     }
 
     /**
+     * The framework an action or a form is about, refused in words of its own when somebody deleted it meanwhile.
+     *
+     * Asked before anything falls back to another context: the hub's lists are as old as their reading, and a form that
+     * took a missing framework for none would offer a new one, or a competency, at the site.
+     *
+     * @param int $frameworkid The framework named by the request.
+     * @return competency_framework
+     * @throws \moodle_exception framework_gone when there is none; core's own services say invalidrecord.
+     */
+    public static function require_framework(int $frameworkid): competency_framework {
+        $framework = $frameworkid > 0 ? competency_framework::get_record(['id' => $frameworkid]) : false;
+        return $framework ?: throw new \moodle_exception('framework_gone', 'local_dimensions');
+    }
+
+    /**
+     * The context a form of the hub makes something in.
+     *
+     * A category that is not there is never answered with the site: whoever manages both would make there what they meant for
+     * the category, and an import would write over what the site has.
+     *
+     * @param int $contextid The context asked for; 0 or less asks for the site.
+     * @return \context
+     * @throws \moodle_exception category_gone when there is none.
+     */
+    public static function require_form_context(int $contextid): \context {
+        if ($contextid <= 0) {
+            return \context_system::instance();
+        }
+        return \context::instance_by_id($contextid, IGNORE_MISSING)
+            ?: throw new \moodle_exception('category_gone', 'local_dimensions');
+    }
+
+    /**
+     * Count the competencies of each framework, in one batch.
+     *
+     * @param int[] $frameworkids Framework IDs, of frameworks the caller has already found readable.
+     * @return array<int, int> frameworkid => number of competencies; one with none is absent.
+     */
+    public static function count_competencies_by_framework(array $frameworkids): array {
+        return self::count_rows_by(competency::TABLE, 'competencyframeworkid', $frameworkids);
+    }
+
+    /**
      * Count a table's rows per value of one of its id columns, in one statement per thousand ids.
      *
      * @param string $table The table, named in code.
@@ -2842,8 +2885,8 @@ class helper {
      * @param string $query Search text matched against the category name; empty for the first page.
      * @param bool $includehidden Whether hidden categories the viewer may see are included.
      * @param int $limit Maximum number of hits (1 to 50).
-     * @return array List of options, each: id, name (plain nested name), frameworkcount,
-     *               templatecount, hasframeworks, hastemplates, hidden.
+     * @return array List of options, each: id, name (plain nested name), ownname (the category's
+     *               alone), frameworkcount, templatecount, hasframeworks, hastemplates, hidden.
      */
     public static function central_category_search(string $query, bool $includehidden, int $limit): array {
         global $DB;
@@ -2959,8 +3002,8 @@ class helper {
      * render '&' as "&amp;". Counts come from two aggregate queries over the ids.
      *
      * @param array $categoryids Course category ids.
-     * @return array List of options, each: id, name, frameworkcount, templatecount,
-     *               hasframeworks, hastemplates, hidden.
+     * @return array List of options, each: id, name, ownname (the category's alone), frameworkcount,
+     *               templatecount, hasframeworks, hastemplates, hidden.
      */
     private static function central_category_options_for(array $categoryids): array {
         $categoryids = array_values(array_unique(array_filter(array_map('intval', $categoryids))));
@@ -2985,6 +3028,7 @@ class helper {
             $options[] = [
                 'id' => $catid,
                 'name' => plaintext::from_formatted($category->get_nested_name(false, ' / ', ['escape' => false])),
+                'ownname' => plaintext::format($category->name, \context_coursecat::instance($catid)),
                 'frameworkcount' => $frameworkcount,
                 'templatecount' => $templatecount,
                 'hasframeworks' => $frameworkcount > 0,
@@ -3022,13 +3066,16 @@ class helper {
         }
         $ids = array_map(static fn(competency $c): int => (int) $c->get('id'), $records);
 
-        // Batch: which of these ids are themselves a parent.
+        // Batch: how many children each has. Named with their framework, which the table's index begins with; a branch is
+        // read by its framework too, so this is the number of rows it opens with.
         [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'p');
-        $parents = $DB->get_fieldset_select('competency', 'DISTINCT parentid', "parentid $insql", $inparams);
-        $haschildren = [];
-        foreach ($parents as $pid) {
-            $haschildren[(int) $pid] = true;
-        }
+        $childcounts = $DB->get_records_sql_menu(
+            "SELECT parentid, COUNT(1)
+               FROM {" . competency::TABLE . "}
+              WHERE competencyframeworkid = :frameworkid AND parentid $insql
+           GROUP BY parentid",
+            ['frameworkid' => (int) $framework->get('id')] + $inparams
+        );
 
         // Batch: linked-course counts, scoped to the courses the viewer may manage.
         $counts = [];
@@ -3125,7 +3172,8 @@ class helper {
                 'templatecount' => (int) ($tplcounts[$id] ?? 0),
                 'depth' => $depth,
                 'indent' => $depth * 22,
-                'haschildren' => !empty($haschildren[$id]),
+                'haschildren' => !empty($childcounts[$id]),
+                'childcount' => (int) ($childcounts[$id] ?? 0),
                 'canmanage' => $canmanage,
                 'ruletype' => $record->get('ruletype'),
                 'ruleoutcome' => (int) $record->get('ruleoutcome'),

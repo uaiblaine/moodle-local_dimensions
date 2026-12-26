@@ -18,7 +18,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { layoutTree, mirrorLayout } from "./layout";
-import { ROOT, isExpanded, visibleItems } from "./tree";
+import { ROOT, childrenOf, isExpanded, visibleItems } from "./tree";
 const CARD = { width: 232, height: 72 };
 const FRAMEWORK_ID = "f";
 const EDGE_A11Y = { ariaRole: "presentation", ariaLabel: null, domAttributes: { "aria-hidden": true } };
@@ -114,7 +114,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     }
     const node = tree.nodes[item.id];
     const key = competencyKey(item.id);
-    const branch = tree.branches[item.id];
+    const childcount = childrenOf(tree, item.id);
     const siblings = tree.branches[item.parent];
     const info = {
       name: node.shortname,
@@ -124,7 +124,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       total: siblings ? siblings.total : 1,
       expandable: node.haschildren,
       expanded: isExpanded(tree, item.id),
-      children: branch ? branch.total : null,
+      children: childcount,
       rule: node.ruletype ? node.rulelabel : "",
       relatedto: relatedset.has(item.id) ? relatedto : null
     };
@@ -150,7 +150,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         kind: "competency",
         node,
         expanded: isExpanded(tree, item.id),
-        childcount: branch ? branch.total : null,
+        childcount,
         depth: item.depth,
         moving: moving === item.id,
         ...decorated,

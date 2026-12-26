@@ -29,9 +29,12 @@
     When the page was entered from a course category's menu it is locked to that category: the
     switch and the picker are replaced by a static label, and the hidden-categories toggle is
     dropped. The System button renders only for a viewer who may read something at the site.
+
+    It is covered (d-none, which beats the bar's own d-flex) where the workspace has a bar of its own, and
+    amd/src/central/context.js puts it under the tabs' strip and brings it back for what has none.
     Context variables required:
     * contexttype (string) · issystem (bool) · iscoursecat (bool) · needscategory (bool)
-    * locked (bool) · lockedcategoryname (string) · cansystem (bool)
+    * locked (bool) · lockedcategoryname (string) · cansystem (bool) · covered (bool)
     * selectedcategoryid (int) · hascategories (bool)
     * categoryoptions (array) {id, name, selected, frameworkcount, templatecount, hidden} - the
       selected category only, or empty
@@ -49,6 +52,7 @@
         "iscoursecat": true,
         "needscategory": false,
         "locked": false,
+        "covered": false,
         "lockedcategoryname": "",
         "cansystem": true,
         "selectedcategoryid": 3,
@@ -69,7 +73,7 @@
         "modelink": {"url": "https://example.com/local/dimensions/central.php?tab=structure&classic=1", "label": "Classic view", "icon": "fa-table-list"}
     }
 }}
-<div class="local-dimensions-central-contextbar d-flex flex-wrap align-items-start gap-3 mb-4"
+<div class="local-dimensions-central-contextbar d-flex flex-wrap align-items-start gap-3 mb-4{{#covered}} d-none{{/covered}}"
      data-region="contextbar"
      data-contexttype="{{contexttype}}"
      data-categoryid="{{selectedcategoryid}}"

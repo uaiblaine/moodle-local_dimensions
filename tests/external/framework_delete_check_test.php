@@ -162,7 +162,7 @@ final class framework_delete_check_test extends \advanced_testcase {
         $f = $this->fixture();
         $response = $this->check($f['frameworkid'] + 1000);
         $this->assertTrue($response['error']);
-        $this->assertSame('invalidrecord', $response['exception']->errorcode);
+        $this->assertSame('framework_gone', $response['exception']->errorcode);
 
         set_config('enabled', 0, 'core_competency');
         $response = $this->check($f['frameworkid']);
