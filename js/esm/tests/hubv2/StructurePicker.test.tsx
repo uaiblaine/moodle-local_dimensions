@@ -39,6 +39,9 @@ jest.mock('../../src/hubv2/amd', () => ({
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/repository', () => ({listStructures: jest.fn()}));
 
+// A hundred rows and more: on a CI host with other runs on it a case once passed Jest's five seconds.
+jest.setTimeout(30000);
+
 const asked = listStructures as unknown as jest.Mock;
 const labels = new Proxy({
     'hubv2_fw_search': 'Search structures', 'hubv2_fw_hidden': 'Hidden', 'hubv2_fw_none': 'None in {$a}.', 'core:show': 'Show',
@@ -112,8 +115,14 @@ const open = async(shown: StructureItem = server[0]) => {
     return {handle, unmount};
 };
 const field = (): HTMLInputElement => screen.getByRole('searchbox', {name: 'Search structures'});
-const names = (): string[] =>
-    screen.queryAllByRole('row').map((row) => row.querySelector<HTMLElement>('[title]')?.title || row.textContent || '');
+// Read from the markup: over a hundred rows, a query by role takes seconds on a loaded machine.
+const names = (): string[] => [...document.querySelectorAll('[role="row"]')]
+    .map((row) => row.querySelector<HTMLElement>('[title]')?.title || row.textContent || '');
+const lastly = (words: string): HTMLElement => {
+    const found = [...document.querySelectorAll('button')].filter((button) => button.textContent === words);
+    expect(found).toHaveLength(1);
+    return found[0];
+};
 // The row whose name has the focus.
 const onRow = (): string | undefined => document.activeElement?.querySelector<HTMLElement>('[title]')?.title;
 // What a search is said to have found.
@@ -326,13 +335,13 @@ describe('more of them', () => {
     it('come fifty at a time, the focus on the first of them', async() => {
         await open();
         expect(names()).toHaveLength(51);
-        const more = named('Show 50 more');
+        const more = lastly('Show 50 more');
         act(() => more.focus());
         fireEvent.click(more);
         await settle();
         expect(names()).toHaveLength(101);
         expect(onRow()).toBe('S51');
-        fireEvent.click(named('Show 20 more'));
+        fireEvent.click(lastly('Show 20 more'));
         await settle();
         expect(names()).toHaveLength(120);
         // Nobody was on the button this time.
@@ -342,7 +351,7 @@ describe('more of them', () => {
     it('are read from the first again when somebody else changed the list, with those asked for', async() => {
         await open();
         server.splice(10, 1);
-        fireEvent.click(named('Show 50 more'));
+        fireEvent.click(lastly('Show 50 more'));
         await settle();
         expect(asked.mock.calls.slice(-2).map(([{limitfrom, limitnum}]) => [limitfrom, limitnum])).toEqual([[50, 50], [0, 100]]);
         expect(new Set(names()).size).toBe(101);
