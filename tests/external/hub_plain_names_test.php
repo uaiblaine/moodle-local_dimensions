@@ -698,9 +698,6 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],
-            // The delete's confirm is the one sink; its caller hands it the plain name, pinned below, so it is escaped
-            // exactly once.
-            'frameworks' => ['/deleteQuestion\(escapeHtml\(name\), answer\.competencycount\)/'],
             'cohort_manager' => ['/const name = escapeHtml\(row\.querySelector\(\'th\'\)\.textContent\);/'],
             'roles_manager' => ['/getString\(\'central_roles_remove_confirm\', \'local_dimensions\', escapeHtml\(rolename\)\)/'],
             'participants_users' => [
@@ -720,11 +717,6 @@ final class hub_plain_names_test extends \advanced_testcase {
                 $this->assertMatchesRegularExpression($pattern, $source, "$module: $pattern");
             }
         }
-
-        // The framework delete's caller passes the plain name, never one escaped already: the shortname of the workspace's
-        // props or of the structures' list.
-        $hub = (string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/usestructures.tsx');
-        $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: target\.id,\s*name: target\.shortname\b/', $hub);
 
         // The shared helper escapes all five characters that change meaning in HTML.
         $escape = $this->js_source('escape');

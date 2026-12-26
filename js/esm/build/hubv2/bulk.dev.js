@@ -87,6 +87,7 @@ const deletionSummary = /* @__PURE__ */ __name((labels, checks) => {
   });
   return summary;
 }, "deletionSummary");
+const isSameLoss = /* @__PURE__ */ __name((asked, now) => asked.descendants === now.descendants && asked.parentrule === now.parentrule && asked.allowed.length === now.allowed.length && asked.allowed.every((id) => now.allowed.includes(id)), "isSameLoss");
 const dockCount = /* @__PURE__ */ __name((labels, count, hidden) => {
   const picked = fillCount(labels, "hubv2_bulk_selected", count);
   return hidden > 0 ? `${picked} ${fillCount(labels, "hubv2_bulk_notshown", hidden)}` : picked;
@@ -174,6 +175,7 @@ export {
   deleteOutcome,
   deletionSummary,
   dockCount,
+  isSameLoss,
   moveOutcome,
   movePlan,
   pickedWithin,

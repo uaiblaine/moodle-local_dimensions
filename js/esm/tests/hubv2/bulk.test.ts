@@ -22,8 +22,8 @@
  */
 
 import {
-    APPEARANCE_FIELDS, appearanceOutcome, appearancePayload, deleteEach, deleteOutcome, dockCount, deletionSummary, moveOutcome,
-    movePlan, pickedWithin, preview, topmost, treeOrder,
+    APPEARANCE_FIELDS, appearanceOutcome, appearancePayload, deleteEach, deleteOutcome, dockCount, deletionSummary, isSameLoss,
+    moveOutcome, movePlan, pickedWithin, preview, topmost, treeOrder,
 } from '../../src/hubv2/bulk';
 import type {AppearanceName, Choice} from '../../src/hubv2/bulk';
 import {actionState, actionsFor} from '../../src/hubv2/commands';
@@ -307,6 +307,14 @@ describe('the delete confirmation and the outcomes', () => {
             {id: 12, name: 'B', reasons: ['2 courses', 'badges']},
             {id: 4, name: 'D', reasons: []},
         ]);
+    });
+
+    it('tells what is lost apart by what the question says of it, and not by what core keeps', () => {
+        const asked = {allowed: [1, 2], descendants: 3, parentrule: false, refused: []};
+        expect(isSameLoss(asked, {...asked, refused: [{id: 4, name: 'D', reasons: []}]})).toBe(true);
+        for (const over of [{allowed: [1]}, {allowed: [1, 5]}, {allowed: [1, 2, 5]}, {descendants: 4}, {parentrule: true}]) {
+            expect([over, isSameLoss(asked, {...asked, ...over})]).toEqual([over, false]);
+        }
     });
 
     it('says a reason without a number to a manager below the site', () => {

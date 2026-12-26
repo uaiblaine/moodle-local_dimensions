@@ -94,6 +94,7 @@ import {placeInBar, useBarFocus} from './barfocus';
 import type {BarButtons, BarPlace} from './barfocus';
 import {Boundary, Frame} from './Boundary';
 import {FORM_SECTION} from './appearance';
+import {addUnder, askUnder} from './addunder';
 import AppearanceWindow from './AppearanceWindow';
 import {DeleteDialog} from './BulkDialogs';
 import {topmost, treeOrder} from './bulk';
@@ -164,7 +165,9 @@ import {UNMEASURED, WHOLE_TOOLBAR, rowTools} from './outlinewidth';
 import type {RowRoom, RowTools} from './outlinewidth';
 import type {CanvasEdge, CanvasNode, Graph} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
-import {blockedBody, confirmBody} from './deletion';
+import {doneWords, helpsToHide, involvedOf, seeUseOf} from './deletion';
+import type {SeeUse} from './deletion';
+import DeletionQuestion from './DeletionQuestion';
 import {escapeHtml} from './html';
 import {motionDuration} from './motion';
 import {createdWords} from './move';
@@ -197,10 +200,10 @@ import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren, isExpanded,
-    isWithin, missingBranches, removeNode, replaceNode, setExpanded, settleMove,
+    isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
-import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
+import type {EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
@@ -222,6 +225,9 @@ import {useMoves} from './usemoves';
 import type {MovesHost, Out, Question} from './usemoves';
 import {usePanes} from './usepanes';
 import {usePlaces} from './useplace';
+import {useDeletion} from './usedeletion';
+import type {DeletionSubject} from './usedeletion';
+import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
 import {useSections} from './usesections';
 import {useStructures, useWrites} from './usestructures';
@@ -232,6 +238,7 @@ import {useUsage} from './useusage';
 import {useZoom} from './usezoom';
 import ViewSwitch from './ViewSwitch';
 import {viewportFeed} from './viewportfeed';
+import {measureInUse, openUses} from './whereused';
 
 /**
  * What the outline shows of a place: the drag's while there is one, and then what its drop showed, while the move is out.
@@ -437,8 +444,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [messageroom, setMessageroom] = useState(0);
     const [dockroom, setDockroom] = useState(0);
     const [footroom, setFootroom] = useState(0);
-    // The competency a confirmed deletion is removing: its panel lists are not asked for again.
-    const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
     const asking = useRef<object | null>(null);
     // The parents whose first page is on its way, and those whose next page is: a repeated key asks once.
@@ -587,6 +592,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const runsHost = useRef<RunsHost | null>(null);
     const runs = useBulkRuns(labels, framework.id, several, moves, runsHost);
     const {layer: bulk} = runs;
+    // The deletion of one competency or of a structure (usedeletion.ts), and the question before a new competency erases a rule.
+    const deletion = useDeletion(labels);
+    const addquestion = useQuestion(labels, () => restoreFocus());
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -602,7 +610,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
-    const layers = [editor, moveDialog, question, bulk, usageWindow, barlayer];
+    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer];
+    const layers = [editor, ...windows, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
     useRedraw({
@@ -611,7 +620,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          *
          * @returns {boolean} Whether it is.
          */
-        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || writes.busy(),
+        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || deletion.busy() || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -626,7 +635,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working, runs.working, writes.working]);
+    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -1524,15 +1533,39 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Whether a competency may be added under a parent: core resets the parent's rule, so one that has a rule
-     * now is asked about first. One that is gone is said to be, and leaves the tree: core's form would offer the top
-     * level in its place.
+     * Whether a competency may be added under a parent, read again just before (addunder.ts): core resets the parent's rule, so one
+     * that has a rule now is asked about first. One that is gone is said to be, and leaves the tree; of a structure that cannot be
+     * read nothing is said to be gone.
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @returns {Promise} Resolves with whether to go on.
      */
-    const mayAddUnder = async(parent: number): Promise<boolean> =>
-        parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent, () => dropGone(parent));
+    const mayAddUnder = async(parent: number): Promise<boolean> => {
+        if (parent === ROOT) {
+            return true;
+        }
+        const now = addUnder(await track('rule', readPlaces(askUnder(parent))));
+        switch (now.kind) {
+            case 'go':
+                return true;
+            case 'ask':
+                return addquestion.ask({
+                    title: labels['tool_lp:addcompetency'],
+                    body: fill(labels['tool_lp:addingcompetencywillresetparentrule'], now.name),
+                    yes: labels['core:continue'],
+                });
+            default: {
+                // Core draws it as markup.
+                const words = now.kind === 'gone' ? labels.competency_add_parent_gone
+                    : escapeHtml(fill(labels.hubv2_add_unread, nameNow(parent)));
+                if (now.kind === 'gone') {
+                    dropGone(parent);
+                }
+                await (await load('local_dimensions/central/toast')).add(words, {type: 'danger'});
+                return false;
+            }
+        }
+    };
 
     /**
      * Show a competency the form created: its parent's children read again, the count, and itself revealed. The parent
@@ -1796,88 +1829,189 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Delete a competency: ask the server first, say why when core would refuse it, and otherwise name
-     * what will be destroyed before asking for the confirmation.
+     * Turn the usage lens on, open what holds the uses of a branch or of the structure, and bring the first into sight, unless the
+     * person has selected something since. The focus stays where it is.
+     *
+     * @param {number} within The branch, ROOT for the structure.
+     * @param {string} measure What the lens counts.
+     * @returns {void}
+     */
+    const markUses = (within: number, measure: Measure): void => {
+        const asked = choices.current;
+        changeMeasure(measure);
+        track('uses', openUses(within, measure, {
+            /**
+             * The tree as it is now.
+             *
+             * @returns {object} The tree.
+             */
+            tree: () => treeRef.current,
+            /**
+             * The insights.
+             *
+             * @param {boolean} again Whether they are read again.
+             * @returns {Promise} Resolves with them, null when they cannot be read.
+             */
+            insights: (again) => (again ? loadInsights() : ensureInsights()).then(() => indexRef.current),
+            read: getNodes,
+            open: ensureVisible,
+            openBranch,
+        })).then((first) => {
+            if (first !== null && choices.current === asked) {
+                bringToSight(first);
+            }
+            return undefined;
+        }).catch(notifyError);
+    };
+
+    /**
+     * Bring a competency into sight in the panes that are drawn, by the least and without the focus, once they have it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const bringToSight = (id: number): void => {
+        const key = competencyKey(id);
+        centreOn.current = key;
+        [centreQuietly.current, centreStill.current] = [true, true];
+        setLanded((current) => ({key, serial: (current?.serial ?? 0) + 1}));
+    };
+
+    /**
+     * Show where a competency that core keeps is used: in the window that lists it, or by the lens that marks its branch.
+     *
+     * @param {number} id The competency.
+     * @param {object} use What shows it.
+     * @returns {void}
+     */
+    const showUse = (id: number, use: SeeUse): void => {
+        if (use.by === 'lens') {
+            markUses(id, use.measure);
+            return;
+        }
+        if (selectedRef.current !== id) {
+            // The window is of the competency selected, and a selection closes the one that was open.
+            choose(id);
+        }
+        setUsageWindow(use.kind);
+    };
+
+    /**
+     * Give the focus to what stands beside a competency that is about to leave the tree, when it is on that one or on one below it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const stepAside = (id: number): void => {
+        const beside = itemKey(neighbourOf(treeRef.current, id));
+        const pane = [{stop: outlineStop, box: listRef.current}, {stop: mapStop, box: canvasRef.current}]
+            .find(({box}) => box?.contains(document.activeElement));
+        const on = pane ? competencyOf(pane.stop.activeRef.current) : null;
+        if (pane && on !== null && isWithin(treeRef.current, on, id)) {
+            pane.stop.focusKey(beside);
+        }
+    };
+
+    /**
+     * Ask whether to delete something, unless another question is on its way: that one would open over this one.
+     *
+     * @param {object} subject What is deleted.
+     * @returns {void}
+     */
+    const askDeletion = (subject: DeletionSubject): void => {
+        if (!asking.current) {
+            deletion.ask(subject);
+        }
+    };
+
+    /**
+     * Ask whether to delete a competency with what is below it, and delete it (usedeletion.ts).
      *
      * @param {object} node The competency.
      * @returns {void}
      */
-    const remove = (node: StructureNode): void => {
-        askOnce(async() => {
-            const notification = await load('core/notification');
-            const dialogue = await load('local_dimensions/central/question');
-            // Set before any dialogue opens: the dialogue reports its closing before its promise settles, and
-            // that closing would otherwise ask for the lists of a competency that is going away.
-            removing.current = node.id;
-            /**
-             * Tell why core would refuse the deletion.
-             *
-             * @param {object} check The server's answer.
-             * @returns {Promise} Resolves when the dialogue closes.
-             */
-            const showBlocked = async(check: DeleteCheck): Promise<void> => {
-                removing.current = null;
-                await notification.alert(labels.hubv2_delete_blocked_title, blockedBody(labels, node.shortname, check));
+    const remove = (node: StructureNode): void => askDeletion({
+        kind: 'competency',
+        name: node.shortname,
+        /**
+         * Read what core says of it, and how many are below it.
+         *
+         * @returns {Promise} Resolves with what it involves.
+         */
+        check: () => deleteCheck(node.id).then(involvedOf),
+        /**
+         * Delete it.
+         *
+         * @returns {Promise} Resolves with core's answer.
+         */
+        remove: () => deleteCompetency(node.id),
+        wrote,
+        /**
+         * Mark it in the tree and on the map, with what of its branch is there.
+         *
+         * @param {boolean} on Whether to.
+         * @returns {void}
+         */
+        mark: (on) => setImpact(on ? deleteImpact(treeRef.current, node.id) : NO_IMPACT),
+        /**
+         * Hiding the structure shown, and what shows where the competency is used.
+         *
+         * @param {object|null} involved What the server says of it.
+         * @returns {object} The ways out.
+         */
+        ways: (involved) => {
+            const use = seeUseOf(involved, offeredKinds(usage.state.access), side.view.measure);
+            return {
+                hide: helpsToHide('competency', involved, framework.visible) ? () => runStructure('fwhide', framework, null) : null,
+                see: use ? () => showUse(node.id, use) : null,
             };
-            const check = await track('refresh', deleteCheck(node.id)).catch((error: unknown) => {
-                removing.current = null;
-                throw error;
-            });
-            if (!check.candelete) {
-                await showBlocked(check);
-                return;
-            }
-            setImpact(deleteImpact(treeRef.current, node.id));
-            const confirmed = await dialogue
-                .askDelete(labels.hubv2_delete, confirmBody(labels, node.shortname, check))
-                .catch((error: unknown) => {
-                    removing.current = null;
-                    throw error;
-                })
-                .finally(() => setImpact(NO_IMPACT));
-            if (!confirmed) {
-                removing.current = null;
-                return;
-            }
-            wrote();
-            await track('refresh', (async() => {
-                const done = await deleteCompetency(node.id).catch((error: unknown) => {
-                    removing.current = null;
-                    if (isRefusal(error)) {
-                        throw error;
-                    }
-                    return null;
-                });
-                if (done === null) {
-                    const words = await afterSilence(fill(labels.hubv2_delete_unknown, node.shortname), () =>
-                        rereadDeleted([node.parentid]));
-                    settled('delete');
-                    moves.tell({text: words, said: words, failed: true});
-                    return;
-                }
-                if (done === false) {
-                    // Something changed since the check: ask again for the reasons.
-                    const again = await deleteCheck(node.id).catch(() => null);
-                    if (again && !again.candelete) {
-                        await showBlocked(again);
-                    } else {
-                        removing.current = null;
-                        await notification.alert(
-                            null,
-                            fill(labels['tool_lp:competencycannotbedeleted'], escapeHtml(node.shortname))
-                        );
-                    }
-                    return;
-                }
-                commit((current) => removeNode(current, node.id));
-                choose(null, 'followed');
-                await reloadBranch(node.parentid);
-                await refreshParent(node.parentid);
-                setCount(await countCompetencies(framework.id));
-                settled('delete');
-            })());
-        }).catch(notifyError);
-    };
+        },
+        /**
+         * Take it out of the tree, whose focus goes to its neighbour, tell it, and read again what it was in.
+         *
+         * @param {object} involved What went.
+         * @returns {Promise} Resolves once read.
+         */
+        done: async(involved) => {
+            stepAside(node.id);
+            commit((current) => removeNode(current, node.id));
+            deselectGone();
+            const words = doneWords(labels, node.shortname, involved.below);
+            moves.notify({text: words, said: words, failed: false}, {undo: null, back: focusStop});
+            settled('delete');
+            await rereadParent(node.parentid);
+            setCount(await countCompetencies(framework.id));
+        },
+        /**
+         * Take it out of the tree, and say that it is not there any more.
+         *
+         * @returns {void}
+         */
+        gone: () => {
+            stepAside(node.id);
+            dropGone(node.id);
+            const words = fill(labels.hubv2_move_gone, node.shortname);
+            moves.tell({text: words, said: words, failed: true});
+        },
+        /**
+         * Say that nobody answered, once what it was in was read again.
+         *
+         * @returns {Promise} Resolves once told.
+         */
+        unknown: async() => {
+            const words = await afterSilence(fill(labels.hubv2_delete_unknown, node.shortname), () =>
+                rereadDeleted([node.parentid]));
+            settled('delete');
+            moves.tell({text: words, said: words, failed: true});
+        },
+        /**
+         * Tell why it was not deleted.
+         *
+         * @param {string} words The words.
+         * @returns {void}
+         */
+        tell: (words) => moves.tell({text: words, said: words, failed: true}),
+    });
 
     /**
      * Read a parent's children and its own fields again after competencies left or joined it.
@@ -2713,6 +2847,24 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     }
                 },
             }),
+            askDeletion,
+            /**
+             * Read the insights unless they are read.
+             *
+             * @returns {void}
+             */
+            readUse: () => {
+                ensureInsights().catch(notifyError);
+            },
+            /**
+             * Turning the usage lens on, on what marks any.
+             *
+             * @returns {Function|null} It.
+             */
+            seeUse: () => {
+                const counted = measureInUse(insightsState.index, side.view.measure);
+                return counted ? () => markUses(ROOT, counted) : null;
+            },
         },
     });
 
@@ -3217,7 +3369,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         const command = shortcutAction(event, 'map');
-        if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
+        if (palette || windows.some((layer) => layer !== null)) {
             return;
         }
         const barmenu = barMenuButton();
@@ -3281,7 +3433,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @returns {boolean} Whether one is.
      */
-    const taken = (): boolean => formRef.current !== null || asking.current !== null;
+    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open();
 
     /**
      * Whether something is open over the panes, core's own dialogues included.
@@ -3514,6 +3666,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {void}
          */
         mark: (ids) => setImpact(ids.length > 0 ? new Set(ids) : NO_IMPACT),
+        /**
+         * Have the tree and the map entered beside the last of several that are about to leave them. The focus is in the dock,
+         * which goes with them, and comes from there (usebulk.ts).
+         *
+         * @param {Array} ids The competencies, in the tree's order.
+         * @returns {void}
+         */
+        stepAside: (ids) => {
+            const beside = itemKey(neighbourOf(treeRef.current, ids[ids.length - 1], ids));
+            [outlineStop, mapStop].forEach((stop) => stop.standAt(beside));
+        },
         back: focusStop,
     };
     movesHost.current = {
@@ -3856,7 +4019,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (event.persisted) {
                 // The moves let go of theirs in their own listener (usemoves.ts).
                 asking.current = null;
-                removing.current = null;
             }
         };
         window.addEventListener('pageshow', onShow);
@@ -3895,12 +4057,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         load('jquery')
             .then(($) => {
                 /**
-                 * Read the selected competency's lists again, unless it is being deleted.
+                 * Read the selected competency's lists again.
                  *
                  * @returns {void}
                  */
                 const onHidden = (): void => {
-                    if (selectedRef.current !== null && selectedRef.current !== removing.current) {
+                    if (selectedRef.current !== null) {
                         loadSelection(selectedRef.current);
                     }
                     // The related competencies' dialogue writes as it goes: its closing ends the change.
@@ -4179,9 +4341,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         } else if (!walk && !centreQuietly.current) {
             focusItem(key, false);
         }
-        // The page may scroll for the row that has the focus, and the map is placed by what is then seen of it.
+        // The page may scroll for the row that has the focus, and the map is placed by what is then seen of it. What was brought
+        // into sight for its own sake stays there (bringToSight()): the row with the focus may be far above it.
         const row = document.activeElement?.closest<HTMLElement>(ROW_SELECTOR);
-        if (row && listRef.current?.contains(row)) {
+        if (row && listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {
             bringIntoSight(listRef.current, row, 0, 'keys');
         }
         if (panesRef.current.map) {
@@ -4199,7 +4362,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         centreQuietly.current = false;
         centreStill.current = false;
-    }, [graph, flow]);
+    }, [graph, flow, landed]);
 
     // The tab's script moves among the three layouts without reloading the pane (selection.LAYOUT_EVENT).
     useEffect(() => {
@@ -4935,6 +5098,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         onLostFocus={() => (bulk.one ? giveFocusBack({kind: 'layer'}, itemKey(bulk.ids[0])) : restoreFocus())}
                     />
                 ) : null}
+                {deletion.layer ? (
+                    <DeletionQuestion
+                        key={deletion.layer.serial}
+                        labels={labels}
+                        layer={deletion.layer}
+                        onAgain={deletion.again}
+                        onAgree={deletion.agree}
+                        onDismiss={deletion.dismiss}
+                        onLeaveFor={deletion.leaveFor}
+                        onLostFocus={restoreFocus}
+                    />
+                ) : null}
+                {addquestion.layer}
                 {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}
@@ -4944,11 +5120,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         gone={bulk.gone}
                         away={bulk.away}
                         summary={bulk.summary}
-                        onCommit={() => {
-                            if (bulk.summary) {
-                                runs.remove(bulk.summary);
-                            }
-                        }}
+                        busy={bulk.busy}
+                        changed={bulk.changed}
+                        onCommit={runs.remove}
                         onClose={runs.close}
                         onLostFocus={restoreFocus}
                     />

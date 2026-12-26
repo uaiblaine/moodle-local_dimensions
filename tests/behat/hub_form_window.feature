@@ -128,9 +128,16 @@ Feature: Edit a competency in the workspace's window
     When I press the escape key
     Then I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
     And the keyboard focus should be inside the "Close without saving?" "dialogue"
+    # The window under it is out of reach, and the keys walk the question alone.
+    And the "inert" attribute of ".local-dimensions-hubv2-scrim.moodle-has-zindex" "css_element" should be set
+    And I press the shift tab key
+    And the focused element is "Discard changes" "button" in the "Close without saving?" "dialogue"
+    And I press the tab key
+    And the focused element is "Close" "button" in the "Close without saving?" "dialogue"
     # Escape answers no: the form is as it was, and the focus is back where it was.
     And I press the escape key
     And "Close without saving?" "dialogue" should not exist
+    And the "inert" attribute of ".local-dimensions-hubv2-scrim.moodle-has-zindex" "css_element" should not be set
     And the field "Short name" in the "Edit competency" "dialogue" matches value "Twin B typed"
     And the focused element is "Short name" "field"
     And I click on "Close" "button" in the "Edit competency" "dialogue"

@@ -23,15 +23,16 @@
  *
  * The workspace asks core's refusal reasons first (local_dimensions_competency_delete_check, one per topmost competency); the
  * dialogue then says how many core will delete, what goes with them, which it will refuse and why, and how many are gone or
- * elsewhere already. Its commit deletes only those the check allowed.
+ * elsewhere already. Its commit deletes only those the check allowed, once that was read again: when it involves something else by
+ * then the dialogue asks again, the focus on its title, so that a second Enter agrees to nothing new.
  *
  * @module     local_dimensions/hubv2/BulkDialogs
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useId, useRef, useState} from 'react';
-import type {ReactNode} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import type {DeletionSummary} from './bulk';
 import Dialog from './Dialog';
 import PickedNames from './PickedNames';
@@ -45,16 +46,16 @@ import type {Labels} from './strings';
  * @param {object} props The props.
  * @returns {ReactNode} The dialogue.
  */
-const Frame = (props: {title: string, onClose: () => void, onLostFocus: () => void, body: ReactNode, loss: ReactNode,
-    foot: ReactNode, labels: Labels}): ReactNode => {
-    const {title, onClose, onLostFocus, body, loss, foot, labels} = props;
-    const heading = useRef<HTMLHeadingElement>(null);
+const Frame = (props: {title: string, heading: RefObject<HTMLHeadingElement | null>, onClose: () => void,
+    onLostFocus: () => void, body: ReactNode, loss: ReactNode, foot: ReactNode, labels: Labels}): ReactNode => {
+    const {title, heading, onClose, onLostFocus, body, loss, foot, labels} = props;
     const id = useId();
     return (
         <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-bulkdialog"
             initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
-                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title">{title}</h2>
+                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"
+                    data-region="title">{title}</h2>
                 <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
                     onClick={onClose}>
                     <i className="fa fa-xmark" aria-hidden="true" />
@@ -70,6 +71,19 @@ const Frame = (props: {title: string, onClose: () => void, onLostFocus: () => vo
 /** The class of a line under the names. */
 const LINE = 'local-dimensions-hubv2-bulkline';
 
+/**
+ * What is lost: how many core will delete, how many go with them, and a parent's rule.
+ *
+ * @param {object} labels The labels.
+ * @param {object|null} summary What core says, null while it is read.
+ * @returns {Array} A sentence each, none when nothing can be deleted.
+ */
+const lossOf = (labels: Labels, summary: DeletionSummary | null): string[] => (summary && summary.allowed.length > 0 ? [
+    fillCount(labels, 'hubv2_bulk_delete_can', summary.allowed.length),
+    ...(summary.descendants > 0 ? [fillCount(labels, 'hubv2_bulk_delete_with', summary.descendants)] : []),
+    ...(summary.parentrule ? [labels.hubv2_delete_parentrule] : []),
+] : []);
+
 /** The delete dialogue's props. */
 export type DeleteDialogProps = {
     labels: Labels,
@@ -83,6 +97,9 @@ export type DeleteDialogProps = {
     onLostFocus: () => void,
     // Null while core's reasons are being read.
     summary: DeletionSummary | null,
+    // Whether they are being read again, now that the person agreed, and whether they were others than those agreed to.
+    busy: boolean,
+    changed: boolean,
     onCommit: () => void,
 };
 
@@ -93,13 +110,32 @@ export type DeleteDialogProps = {
  * @returns {ReactNode} The dialogue.
  */
 export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
-    const {labels, names, along, gone, away, summary, onCommit, onClose, onLostFocus} = props;
-    const [busy, setBusy] = useState(false);
+    const {labels, names, along, gone, away, summary, busy, changed, onCommit, onClose, onLostFocus} = props;
+    const heading = useRef<HTMLHeadingElement>(null);
+    const [told, setTold] = useState('');
     const allowed = summary ? summary.allowed.length : 0;
+    const lost = lossOf(labels, summary);
+    let line = '';
+    if (busy) {
+        line = labels.hubv2_bulk_delete_checking;
+    } else if (changed) {
+        line = [labels.hubv2_bulk_delete_changed, ...(lost.length > 0 ? lost : [labels.hubv2_bulk_delete_none])].join(' ');
+    }
+
+    // After the line is in the page, so that what is put in it is read.
+    useEffect(() => setTold(line), [line]);
+
+    useEffect(() => {
+        if (changed) {
+            heading.current?.focus();
+        }
+    }, [changed]);
+
     let verdict: ReactNode = <p className="mb-0" role="status">{labels.hubv2_bulk_delete_checking}</p>;
     if (summary) {
         verdict = (
             <>
+                {changed && allowed === 0 ? <p className="mb-0">{labels.hubv2_bulk_delete_changed}</p> : null}
                 {allowed === 0 ? <p className="mb-0">{labels.hubv2_bulk_delete_none}</p> : null}
                 {summary.refused.length > 0 ? (
                     <>
@@ -119,29 +155,26 @@ export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
             </>
         );
     }
-    const loss = summary && allowed > 0 ? (
+    const loss = lost.length > 0 ? (
         <div className="alert alert-danger local-dimensions-hubv2-dialog-loss">
-            <p className="mb-0">{fillCount(labels, 'hubv2_bulk_delete_can', allowed)}</p>
-            {summary.descendants > 0
-                ? <p className="mb-0">{fillCount(labels, 'hubv2_bulk_delete_with', summary.descendants)}</p> : null}
-            {summary.parentrule ? <p className="mb-0">{labels.hubv2_delete_parentrule}</p> : null}
+            {[...(changed ? [labels.hubv2_bulk_delete_changed] : []), ...lost].map((words) => (
+                <p key={words} className="mb-0">{words}</p>
+            ))}
         </div>
     ) : null;
     const foot = (
         <>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={onClose}>{labels['core:cancel']}</button>
-            <button type="button" className="btn btn-sm btn-danger" disabled={allowed === 0 || busy}
-                onClick={() => {
-                    if (!busy) {
-                        setBusy(true);
-                        onCommit();
-                    }
-                }}>
+            <span className="visually-hidden" role="status">{told}</span>
+            <button type="button" className="btn btn-outline-secondary me-auto" onClick={onClose}>{labels['core:cancel']}</button>
+            <button type="button" className="btn btn-danger" disabled={allowed === 0} aria-disabled={busy ? true : undefined}
+                onClick={onCommit}>
+                {busy ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                    : <i className="fa fa-trash me-2" aria-hidden="true" />}
                 {fillCount(labels, 'hubv2_bulk_delete_commit', allowed)}
             </button>
         </>
     );
-    return <Frame labels={labels} title={fillCount(labels, 'hubv2_bulk_delete_title', names.length)}
+    return <Frame labels={labels} heading={heading} title={fillCount(labels, 'hubv2_bulk_delete_title', names.length)}
         onClose={onClose} onLostFocus={onLostFocus} loss={loss} foot={foot} body={(
             <>
                 <PickedNames labels={labels} rows={names} />

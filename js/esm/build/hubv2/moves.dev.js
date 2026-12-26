@@ -27,6 +27,8 @@ const SETTLE_WAIT = 2e3;
 const SETTLE_READINGS = 3;
 const STOPPED = Symbol("stopped");
 const isRefusal = /* @__PURE__ */ __name((error) => typeof error === "object" && error !== null && ("errorcode" in error || "error" in error && !(error instanceof Error)), "isRefusal");
+const GONE = ["framework_gone", "invalidrecord"];
+const isGone = /* @__PURE__ */ __name((error) => isRefusal(error) && GONE.includes(String(error.errorcode)), "isGone");
 const reasonOf = /* @__PURE__ */ __name((error) => {
   const { message, error: whole, exception } = error ?? {};
   return [message, exception?.message, whole].find((words) => typeof words === "string") ?? "";
@@ -355,6 +357,7 @@ export {
   SETTLE_READINGS,
   SETTLE_WAIT,
   decide,
+  isGone,
   isRefusal,
   moveAsk,
   offerEvent,

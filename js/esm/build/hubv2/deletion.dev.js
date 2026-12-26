@@ -1,14 +1,24 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The HTML of the two deletion dialogues: why a competency cannot be deleted, and what deleting it destroys.
+ * What is said of a deletion, of a competency or of a structure: what goes with it, and why core refuses it.
+ *
+ * Core deletes every descendant of a competency with it, and refuses, answering false with no reason, when
+ * the competency or any of them is in use (competency::can_all_be_deleted(): a template, a plan, a course, a
+ * user's record or rating, a badge criterion). local_dimensions_competency_delete_check answers the same
+ * decision with its reasons; the counts in it are exact only for a site-level manager, and otherwise say
+ * which reasons apply. Of a structure the server says yes or no, and how many competencies go with it.
+ *
+ * Plain words, a name in them as it is: React draws them as text (DeletionQuestion.tsx).
  *
  * @module     local_dimensions/hubv2/deletion
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { escapeHtml } from "./html";
 import { fill, fillCount, fillObject } from "./strings";
+const involvedOf = /* @__PURE__ */ __name((check) => ({ candelete: check.candelete, below: check.descendants, parentrule: check.parenthasrule, uses: check }), "involvedOf");
+const involvedOfStructure = /* @__PURE__ */ __name(({ candelete, competencycount }) => ({ candelete, below: competencycount, parentrule: false, uses: null }), "involvedOfStructure");
+const isSameDeletion = /* @__PURE__ */ __name((asked, now) => asked.candelete === now.candelete && asked.below === now.below && asked.parentrule === now.parentrule, "isSameDeletion");
 const blockedReasons = /* @__PURE__ */ __name((labels, check) => {
   const reason = /* @__PURE__ */ __name((kind, count) => check.exact ? fillCount(labels, `hubv2_delete_blocked_${kind}`, count) : labels[`hubv2_delete_blocked_${kind}_some`], "reason");
   return [
@@ -19,38 +29,73 @@ const blockedReasons = /* @__PURE__ */ __name((labels, check) => {
     check.badges ? labels.hubv2_delete_blocked_badges : ""
   ].filter((reason2) => reason2 !== "");
 }, "blockedReasons");
-const blockedBody = /* @__PURE__ */ __name((labels, name, check) => {
-  const safe = escapeHtml(name);
-  let intro = fill(labels.hubv2_delete_blocked_intro, safe);
-  if (check.descendants > 0) {
-    const key = check.descendants === 1 ? "hubv2_delete_blocked_intro_tree_one" : "hubv2_delete_blocked_intro_tree";
-    intro = fillObject(labels[key], { name: safe, count: String(check.descendants) });
+const lossWords = /* @__PURE__ */ __name((labels, kind, below) => {
+  const structure = kind === "structure";
+  if (below === 0) {
+    return structure ? labels.hubv2_fw_delete_empty : labels.hubv2_delete_confirm_leaf;
   }
-  const reasons = blockedReasons(labels, check);
-  const list = reasons.length > 0 ? `<ul>${reasons.map((reason) => `<li>${reason}</li>`).join("")}</ul>` : "";
-  const links = check.templates > 0 || check.plans > 0 || check.courses > 0 || check.badges;
-  const advice = [
-    links ? labels.hubv2_delete_blocked_closing_links : "",
-    check.users > 0 ? labels.hubv2_delete_blocked_closing_users : ""
-  ].filter((line) => line !== "").map((line) => `<p>${line}</p>`).join("");
-  return `<p>${intro}</p>${list}${advice}`;
-}, "blockedBody");
-const confirmBody = /* @__PURE__ */ __name((labels, name, check) => {
-  const safe = escapeHtml(name);
-  const rule = check.parenthasrule ? `<p>${labels.hubv2_delete_parentrule}</p>` : "";
-  if (check.descendants === 0) {
-    return `<p>${fill(labels.hubv2_delete_confirm_leaf, safe)}</p>${rule}`;
+  return fillCount(labels, structure ? "hubv2_fw_delete_with" : "hubv2_delete_confirm_tree", below);
+}, "lossWords");
+const commitWords = /* @__PURE__ */ __name((labels, kind, below) => {
+  if (kind === "structure") {
+    return labels.hubv2_fw_delete;
   }
-  const text = check.descendants === 1 ? fillObject(labels.hubv2_delete_confirm_tree_one, { name: safe }) : fillObject(labels.hubv2_delete_confirm_tree, {
-    name: safe,
-    count: String(check.descendants),
-    total: String(check.descendants + 1)
-  });
-  return `<p>${text}</p>${rule}`;
-}, "confirmBody");
+  return below === 0 ? labels.hubv2_delete : fill(labels.hubv2_delete_commit, String(below + 1));
+}, "commitWords");
+const doneWords = /* @__PURE__ */ __name((labels, name, below) => {
+  if (below > 1) {
+    return fillObject(labels.hubv2_delete_done_tree, { name, count: String(below) });
+  }
+  return fill(below === 1 ? labels.hubv2_delete_done_tree_one : labels.hubv2_delete_done, name);
+}, "doneWords");
+const introWords = /* @__PURE__ */ __name((labels, below) => below === 0 ? labels.hubv2_delete_blocked_intro : fillCount(labels, "hubv2_delete_blocked_intro_tree", below), "introWords");
+const refusalOf = /* @__PURE__ */ __name((labels, kind, involved) => {
+  const changed = { lead: labels.hubv2_delete_blocked_changed, reasons: [], advice: [] };
+  if (!involved || involved.candelete) {
+    return changed;
+  }
+  if (kind === "structure") {
+    return { lead: labels.hubv2_fw_delete_blocked, reasons: [], advice: [] };
+  }
+  const { uses } = involved;
+  const reasons = uses ? blockedReasons(labels, uses) : [];
+  if (!uses || reasons.length === 0) {
+    return changed;
+  }
+  const links = uses.templates > 0 || uses.plans > 0 || uses.courses > 0 || uses.badges;
+  return {
+    lead: introWords(labels, involved.below),
+    reasons,
+    advice: [
+      links ? labels.hubv2_delete_blocked_closing_links : "",
+      uses.users > 0 ? labels.hubv2_delete_blocked_closing_users : ""
+    ].filter((line) => line !== "")
+  };
+}, "refusalOf");
+const helpsToHide = /* @__PURE__ */ __name((kind, involved, visible) => visible && involved !== null && !involved.candelete && (kind === "structure" || (involved.uses?.users ?? 0) > 0), "helpsToHide");
+const seeUseOf = /* @__PURE__ */ __name((involved, offered, measure) => {
+  const uses = involved?.candelete === false ? involved.uses : null;
+  if (!involved || !uses) {
+    return null;
+  }
+  if (involved.below === 0) {
+    const kind = offered.find((one) => (one === "courses" || one === "templates") && uses[one] > 0);
+    return kind ? { by: "window", kind } : null;
+  }
+  const used = ["courses", "templates", "plans"].filter((one) => uses[one] > 0);
+  const counted = used.find((one) => one === measure) ?? used[0];
+  return counted ? { by: "lens", measure: counted } : null;
+}, "seeUseOf");
 export {
-  blockedBody,
   blockedReasons,
-  confirmBody
+  commitWords,
+  doneWords,
+  helpsToHide,
+  involvedOf,
+  involvedOfStructure,
+  isSameDeletion,
+  lossWords,
+  refusalOf,
+  seeUseOf
 };
 //# sourceMappingURL=deletion.dev.js.map
