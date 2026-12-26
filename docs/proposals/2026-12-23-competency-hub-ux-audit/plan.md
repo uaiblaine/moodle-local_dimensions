@@ -144,7 +144,8 @@ things is now is in the changelog.
 - `structure.showhidden` stays among the stored choices: the workspace's own list of structures keeps "Show hidden structures" there.
 - "The classic view is gone", and the mark `classicgone` that asks for it, can go once every site has passed this version: with them the
   line (`ClassicGone.tsx`), its string, and the repair `classichub`.
-- An old bookmark that ends in `#frameworks`, with no `tab=`, opens Competencies with the list closed: the server never sees that part.
+- An old bookmark that ends in `#frameworks`, with no `tab=`, opens the tab last used, Competencies with the list closed or Learning plans:
+  the server never sees that part, and the page takes it for no tab (`tab_hash.mustache`).
 - For R2: a competency's card in the Learning plans tab is the last thing drawn by `competency_detail.js`; it could be the panel's.
 - The README's pictures of the Competencies tab, and `hub-plans`, still show the classic hub: `shots.json` has the six, to be taken on the demo
   site. The three of "Manage participants" and `hub-template-fields` are of dialogues that did not change.
