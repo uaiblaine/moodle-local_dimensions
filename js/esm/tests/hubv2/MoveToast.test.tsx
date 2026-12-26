@@ -73,6 +73,13 @@ describe('the message about a move', () => {
         expect(onClose).toHaveBeenCalledWith(false);
     });
 
+    it('stays for as long as it says how far a run is, with no way to close it', () => {
+        const {onClose} = draw({going: true, undo: false});
+        pass(TOLD * 3);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
+    });
+
     it('stays while the pointer is on it, and counts again once it leaves', () => {
         const {onClose} = draw();
         fireEvent.mouseEnter(box());

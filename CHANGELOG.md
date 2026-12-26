@@ -6,6 +6,75 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the structure check leads to the competency
+
+Version `2026100571`.
+
+- **The findings are a list that leads to the tree and the map**, a part for each kind, each open or closed, with what the kind means
+  told once and its findings under the first-level competency they are in, in the order of the tree. A press goes to the competency,
+  which is selected in both panes and takes the focus; the list names the action that mends it, in the competency's own menu, in
+  place of the two buttons each finding had. *Rule without children* now names *Add child*, since the rule's dialogue is not offered
+  to a competency without children.
+- **F8 goes on from where a finding was mended**: the walk began again at the first after every change. Going back from the first
+  finding shows the last fifty and no longer every one before them. The focus goes with the walk, to the pane last acted in.
+- **Selecting something else, or adding a child, keeps the way back**: *Back to the 29 findings* stands over the name of what is
+  described, and is in the commands. The parts open, the page and the finding are as they were left. Only the cross and *Check* end it.
+- A structure with nothing to find says so in full, with what was looked for. *Check again* keeps the list while it reads.
+- A finding whose competency takes long to be read moves nobody who has gone elsewhere meanwhile.
+- **The competency chosen is in sight**: opened from an address, gone to by a name or by F8, its card stands clear of the map's toolbar
+  and legend, of the bulk dock and of the window's end, under which a page with a tall header has part of the map. So does its row
+  in the tree, for which the page scrolls only under the keyboard.
+- *Check structure*, asked for in the commands, gives the focus to the list's title.
+- `local_dimensions_get_framework_insights` answers the findings and the rules in the tree's order, with each finding's first-level
+  competency (`branchid`) and the names of those that have one (`branches`). A competency whose parent is gone, or that is in a loop
+  of parents, is told once, last and in no branch. It reads the database as many times as before.
+
+### Changed: picking several competencies, and the panel that lists them
+
+Version `2026100571`.
+
+- **Picked is no longer taken for current**: a tinted row and a strong edge are the current competency's, a filled box and a lighter
+  edge a picked one's, in the tree and on the map, in light, in dark and in forced colours. The boxes of the tree show on hover, with
+  the focus and while anything is picked, as the map's did, and always on a touch screen. On the map a picked box and its card's edge
+  keep their size at any zoom.
+- **More ways to pick**: Ctrl+click (Cmd+click) in the tree too, Shift+click in both from the last one picked, and by area on the map,
+  with Shift and a drag or with *Pick by area* among its tools. None of them selects, moves the focus elsewhere or pans the map.
+- **The panel lists the picks**, in the order a move and a deletion follow, each with a name that goes to it and a cross that releases
+  it, and the way back to them from what is selected meanwhile. The dock has a button that lists them, in a hidden panel too.
+- A closed branch that holds picks has its box half filled, and says how many it holds.
+- **Clearing the selection can be undone**, from the message, and the last set released, or the one a structure was left with, can be
+  picked again from the commands. *Refresh* and an edit of the structure keep the picks, those in closed branches too.
+- Once nothing is picked the focus goes to the tree or the map, and is in sight; it was lost with the dock's button.
+- A move and a deletion release what they acted on; what was picked while they ran was released too.
+- A competency's menu says that it acts on that one alone while others are picked, and a picked one's leads to the dock.
+- *Refresh* no longer opens a closed branch that had an open one inside.
+- In Portuguese a pick is *marcada*; *selecionada* is what everybody calls the row they clicked.
+
+### Changed: what the hub does to several competencies
+
+Version `2026100571`.
+
+- **Set appearance… is a window of its own, with the contrast panel of the forms**: it measures each competency as it would be saved,
+  says the lowest ratio and whose it is, how many pass AA and AAA and which lack a colour, and suggests a shade that serves them all.
+  Under each field stands what the picked ones have now, and how many lose a value to the choice.
+- **The picks stay after a change of appearance**, for the next field: colouring forty in three passes takes one selection.
+- **One competency has the same window**, from *Set appearance…* in its menu and in the commands, with *Open the full form* at the
+  colours. The structure check names it for colours that are hard to read.
+- **Several can be moved to a position**, and not only to the end: they land together, in the order of the tree, also under the
+  parent they share. A place that would take core more than 500 steps is not moved to. A single pick moved from the dock goes to the
+  position chosen; it went to the end whatever was chosen.
+- **A competency somebody else deleted no longer stops an action on several**: *Delete…* did not open while one of them was gone, and
+  *Set appearance…* was refused without saying why. The one that is gone leaves the tree and the picks, and the rest goes on. Nothing
+  is said to be gone when it is the right that was lost.
+- One action at a time: while an appearance or a deletion is being written the dock's others are off, and the tab is not drawn again
+  under it. The message says how far a move or a deletion of several is, and how it ended.
+- The windows name every competency they act on, those in closed branches marked, and how many picks go along inside another one.
+- What a move or a deletion erases stands right over the buttons, in sight on a low window.
+- Where the panes stand one under the other, the map's toolbar no longer rises over the tree while only the head of the map is in the window.
+- On a narrow page the dock is one row, with *More* for all but the first action. The tree's last row, and a lens's legend under the
+  tree, are clear of it.
+- Two structures hidden while a move was being written: only the last one was. What was asked for meanwhile is done in its order.
+
 ### Changed: one bar over the hub's workspace
 
 Version `2026100570`.

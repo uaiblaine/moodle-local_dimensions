@@ -28,27 +28,28 @@
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {notifyError} from './amd';
+import {blockCalls} from './blockplace';
 import {rulesLost} from './move';
 import {resolvePlace} from './moves';
 import type {ErasedRule, ReadAsk, Reading} from './moves';
-import {PAGE_MAX, withoutMoving} from './movesteps';
+import {PAGE_MAX, atTheEnd, withoutMoving} from './movesteps';
 import type {PageAsk, Place, Siblings} from './movesteps';
 import {track} from './pending';
-import {heldNumber, neighbourPage, numberedPlace, positionControl} from './placeoptions';
-import type {Children, PositionControl, Sibling} from './placeoptions';
+import {END, heldNumber, neighbourPage, numberedPlace, positionControl} from './placeoptions';
+import type {Children, PlaceOption, PositionControl, Sibling} from './placeoptions';
 import {ROOT} from './tree';
 import type {NodePage} from './types';
 
 /** The wait after the last key before the neighbour of a number is read, in milliseconds. */
 export const NEIGHBOUR_WAIT = 300;
 
-/** The one competency "Move to" moves, for its position; several go to the end. */
+/** What "Move to" moves: one competency, or several that land as a block. */
 export type Mover = {
-    id: number,
-    // Its parent now, and where the tree has it there, counted from 0.
-    parent: number,
-    index: number,
-    // The place asked for already, when the dialogue opens as a question.
+    // In the order they land.
+    ids: number[],
+    // The parent each has now, and where the tree has it there, counted from 0; -1 when it does not.
+    stands: {id: number, parent: number, index: number}[],
+    // The place asked for already, when the dialogue opens as a question; of one alone.
     asked: Place | null,
 };
 
@@ -70,7 +71,7 @@ export type Places = {
     rules: ErasedRule[],
     // The chosen parent's name as it was read.
     name: string | null,
-    // What to draw; null while it is not known, and for several competencies.
+    // What to draw; null while it is not known.
     control: PositionControl | null,
     // The number in the list or the field.
     number: number,
@@ -82,8 +83,10 @@ export type Places = {
     follows: string | null | undefined,
     // The place chosen; null while it is not known.
     place: Place | null,
-    // Whether that is where the competency is now.
+    // Whether that is how they stand now.
     same: boolean,
+    // How many of core's calls take several there; 0 for one, which has no limit.
+    calls: number,
     pick: (number: number) => void,
     type: (text: string) => void,
     // The number's field is left.
@@ -121,25 +124,38 @@ const listed = (children: NonNullable<Facts['children']>): Children => {
 };
 
 /**
- * The index of a competency among the rows read.
+ * Where those that move stand among the chosen parent's children: as they were just read, and as the tree has those of a long
+ * branch that were not.
  *
+ * @param {number} target The parent.
  * @param {object} children The children.
- * @param {number} id The competency.
- * @returns {number} Its index, -1 when it is not among them.
+ * @param {object} mover What moves.
+ * @returns {Array} Each that is there, in the branch's order.
  */
-const rowOf = (children: NonNullable<Facts['children']>, id: number): number =>
-    Number(Object.entries(children.at).find(([, row]) => row.id === id)?.[0] ?? -1);
+const standing = (target: number, children: NonNullable<Facts['children']>, mover: Mover): {id: number, index: number}[] => {
+    const read = new Map(Object.entries(children.at).map(([index, row]) => [row.id, Number(index)]));
+    return mover.stands.flatMap(({id, parent, index}) => {
+        const found = read.get(id);
+        if (found !== undefined) {
+            return [{id, index: found}];
+        }
+        const believed = mover.ids.length > 1 && parent === target && index >= 0 && index < children.total;
+        return believed && children.at[index] === undefined ? [{id, index}] : [];
+    }).sort((a, b) => a.index - b.index);
+};
 
 /**
- * The rows around a number, as one page: both neighbours, the competency among them or not.
+ * The rows around a number, as one page: both neighbours, those that move among them or not.
  *
  * @param {object} children The children.
  * @param {number} number The number, from 1.
+ * @param {number} moving How many of them move.
  * @returns {object} The first index and the rows, a row that was not read leaving a hole.
  */
-const pageAround = (children: NonNullable<Facts['children']>, number: number): {from: number, items: Sibling[]} => {
+const pageAround = (children: NonNullable<Facts['children']>, number: number, moving: number):
+    {from: number, items: Sibling[]} => {
     const from = Math.max(0, number - 2);
-    return {from, items: [0, 1, 2, 3].map((step) => children.at[from + step])};
+    return {from, items: Array.from({length: 3 + moving}, (none, step) => children.at[from + step])};
 };
 
 /**
@@ -164,71 +180,98 @@ const numberOf = (asked: Place, children: NonNullable<Facts['children']>, id: nu
 type Input = {picked: number | null, typed: string | null, sought: number | null};
 
 /** The position as it stands. */
-type Choice = Pick<Places, 'control' | 'number' | 'follows' | 'place' | 'same'> & {
-    // Whether the neighbour of the number is still to be read.
+type Choice = Pick<Places, 'control' | 'number' | 'follows' | 'place' | 'same' | 'calls'> & {
+    // Whether the neighbour of the number is still to be read, and where those that move stand meanwhile.
     missing: boolean,
+    own: number[],
 };
 
-/** Nothing to choose: no parent, several competencies, or a parent that is still being read. */
-const NO_CHOICE: Choice = {control: null, number: 1, follows: undefined, place: null, same: false, missing: false};
+/** Nothing to choose: no parent, or one that is still being read. */
+const NO_CHOICE: Choice = {
+    control: null, number: 1, follows: undefined, place: null, same: false, calls: 0, missing: false, own: [],
+};
 
 /**
  * A place over a hundred siblings, from its number.
  *
- * @param {object} base The control, the parent, its children and the competency's index among them.
+ * @param {object} base The control, the parent, its children and where those that move stand among them.
  * @param {object} input What the person did.
  * @param {number} opens The number the field opens with.
- * @param {number} id The competency.
+ * @param {Array} ids What moves.
  * @returns {object} The number, its place and what it follows.
  */
 const numbered = (
-    base: {max: number, parent: number, children: NonNullable<Facts['children']>, index: number},
+    base: {max: number, parent: number, children: NonNullable<Facts['children']>, own: number[]},
     input: Input,
     opens: number,
-    id: number,
+    ids: number[],
 ): Pick<Choice, 'number' | 'place' | 'follows' | 'missing'> => {
-    const {max, parent, children, index} = base;
+    const {max, parent, children, own} = base;
     const held = input.typed === null ? opens : heldNumber(input.typed, max).number;
     if (held === null) {
         return {number: opens, place: null, follows: undefined, missing: false};
     }
-    const {place, follows} = numberedPlace(parent, held, max, pageAround(children, held), id, index);
+    const {place, follows} = numberedPlace(parent, held, max, pageAround(children, held, own.length), ids, own);
     const missing = follows === undefined && input.sought !== held;
+    if (ids.length > 1 && held === max) {
+        return {number: held, place: atTheEnd(parent), follows, missing};
+    }
     return {number: held, place: missing ? null : place, follows, missing};
 };
 
 /**
- * The position, from what was read and what the person did. Until they do anything it is the place asked for already, or the
- * one the competency has.
+ * A place of the list, from its number.
+ *
+ * @param {number} target The parent.
+ * @param {Array} options The places.
+ * @param {number} number The number, END for the end of several.
+ * @returns {object} The number and its place.
+ */
+const ofList = (target: number, options: PlaceOption[], number: number):
+    Pick<Choice, 'number' | 'place' | 'follows' | 'missing'> => ({
+    number, follows: undefined, missing: false,
+    place: number === END ? atTheEnd(target) : options[number - 1]?.place ?? null,
+});
+
+/**
+ * The position, from what was read and what the person did. Until they do anything it is the place asked for already, the one a
+ * competency has, or for several the end.
  *
  * @param {number|null} target The chosen parent.
  * @param {object|null} facts What was read of it.
- * @param {object|null} mover The competency.
+ * @param {object} mover What moves.
  * @param {object} input What the person did.
  * @returns {object} The choice.
  */
-const choiceOf = (target: number | null, facts: Facts | null, mover: Mover | null, input: Input): Choice => {
-    if (target === null || facts === null || mover === null) {
+const choiceOf = (target: number | null, facts: Facts | null, mover: Mover, input: Input): Choice => {
+    if (target === null || facts === null) {
         return NO_CHOICE;
     }
     const {children} = facts;
-    const index = children === null ? -1 : rowOf(children, mover.id);
-    const control = positionControl(target, children && listed(children), mover.id, index);
-    if (children === null || control.kind === 'end' || control.kind === 'reading') {
-        return {...NO_CHOICE, control, place: control.kind === 'end' ? control.place : null};
+    const {ids} = mover;
+    const several = ids.length > 1;
+    if (children === null) {
+        // The end is all there is to choose, and those the tree has there already stay.
+        return {...NO_CHOICE, control: positionControl(target, null, ids, []), place: atTheEnd(target),
+            same: several && mover.stands.every(({parent}) => parent === target)};
+    }
+    const stands = standing(target, children, mover);
+    const own = stands.map(({index}) => index);
+    const control = positionControl(target, listed(children), ids, own);
+    if (control.kind === 'end' || control.kind === 'reading') {
+        return {...NO_CHOICE, control};
     }
     const wanted = mover.asked && mover.asked.parent === target ? mover.asked : null;
-    const opens = wanted ? numberOf(wanted, children, mover.id) : control.chosen;
-    const number = input.picked ?? opens;
-    const found = control.kind === 'list'
-        ? {number, place: control.options[number - 1]?.place ?? null, follows: undefined, missing: false}
-        : numbered({max: control.max, parent: target, children, index}, input, opens, mover.id);
+    const opens = wanted ? numberOf(wanted, children, ids[0]) : control.chosen;
+    const found = control.kind === 'list' ? ofList(target, control.options, input.picked ?? opens)
+        : numbered({max: control.max, parent: target, children, own}, input, opens, ids);
     const untouched = input.picked === null && input.typed === null;
-    return {
-        ...found, control,
-        place: wanted && untouched ? wanted : found.place,
-        same: mover.parent === target && found.number === index + 1,
-    };
+    const place = wanted && untouched ? wanted : found.place;
+    if (!several) {
+        return {...found, control, place, own, calls: 0, same: own.length > 0 && found.number === own[0] + 1};
+    }
+    const calls = place ? blockCalls({total: children.total, own: stands}, ids, place.position) : 0;
+    return {...found, control, place, own, calls, same: place !== null && calls === 0};
 };
 
 /**
@@ -236,7 +279,7 @@ const choiceOf = (target: number | null, facts: Facts | null, mover: Mover | nul
  *
  * @param {number|null} target The chosen parent, ROOT for the top level; null for none.
  * @param {string} leaving The parents the competencies leave, their ids joined by commas.
- * @param {object|null} mover The one competency that moves, null when they are several.
+ * @param {object} mover What moves.
  * @param {Array} known The rules the person was told of already, before anything is read.
  * @param {Function} read Reads competencies and pages of children.
  * @returns {object} The choice.
@@ -244,7 +287,7 @@ const choiceOf = (target: number | null, facts: Facts | null, mover: Mover | nul
 export const usePlaces = (
     target: number | null,
     leaving: string,
-    mover: Mover | null,
+    mover: Mover,
     known: ErasedRule[],
     read: (ask: ReadAsk) => Promise<Reading>,
 ): Places => {
@@ -271,27 +314,29 @@ export const usePlaces = (
         const old = leaving === '' ? [] : leaving.split(',').map(Number).filter((id) => id !== ROOT && id !== target);
         const moves = leaving !== String(target);
         track('moveto', (async(): Promise<Facts> => {
-            const {mover: one, read: reader} = latest.current;
-            const pages: PageAsk[] = one ? [{parent: target, from: 0, count: PAGE_MAX}] : [];
-            const around = one && [
-                one.parent === target ? one.index : 0,
-                one.asked && one.asked.parent === target && one.asked.position !== 'last' ? one.asked.position : 0,
+            const {mover: {ids, stands, asked: place}, read: reader} = latest.current;
+            const pages: PageAsk[] = [{parent: target, from: 0, count: PAGE_MAX}];
+            const [first] = stands;
+            const around = [
+                ids.length === 1 && first.parent === target ? first.index : 0,
+                place && place.parent === target && place.position !== 'last' ? place.position : 0,
             ].filter((index) => index >= PAGE_MAX - 1);
-            around?.forEach((index) => pages.push({parent: target, from: index - PAGE_MAX / 2, count: PAGE_MAX}));
+            around.forEach((index) => pages.push({parent: target, from: index - PAGE_MAX / 2, count: PAGE_MAX}));
             const nodes = [...old, ...(target === ROOT ? [] : [target])];
             const reading = await reader({nodes, pages});
             const above = target === ROOT ? null : reading.nodes[old.length];
-            let children: Facts['children'] = null;
-            pages.forEach(({from}, index) => {
-                children = withRows(children, from, reading.pages[index]);
-            });
+            let children = pages.reduce<Facts['children']>((known, {from}, index) =>
+                withRows(known, from, reading.pages[index]), null);
             const rules = moves ? rulesLost(reading.nodes.slice(0, old.length), above) : [];
-            if (one && children) {
-                const control = positionControl(target, listed(children), one.id, rowOf(children, one.id));
-                if (control.kind === 'reading') {
-                    const rest = await reader({nodes: [], pages: [control.page]});
-                    children = withRows(children, control.page.from, rest.pages[0]);
+            // As many rows as a list needs, which is none of a long branch.
+            for (let turn = 0; children && turn <= ids.length; turn++) {
+                const own = standing(target, children, latest.current.mover).map(({index}) => index);
+                const control = positionControl(target, listed(children), ids, own);
+                if (control.kind !== 'reading') {
+                    break;
                 }
+                const rest = await reader({nodes: [], pages: [control.page]});
+                children = withRows(children, control.page.from, rest.pages[0]);
             }
             return {parent: target, rules, name: above?.node?.shortname ?? null, children};
         })()).catch((error: unknown): Facts => {
@@ -310,7 +355,8 @@ export const usePlaces = (
         () => choiceOf(target, current, mover, {picked, typed, sought}),
         [target, current, mover, picked, typed, sought]
     );
-    const {control, number, missing} = choice;
+    const {control, number, missing, own} = choice;
+    const ownkey = own.join(',');
 
     // The neighbour of a number that was not read yet, once the typing pauses.
     useEffect(() => {
@@ -319,7 +365,7 @@ export const usePlaces = (
         }
         const ask = asked.current;
         const timer = window.setTimeout(() => {
-            const page = neighbourPage(target, number);
+            const page = neighbourPage(target, number, ownkey === '' ? [] : ownkey.split(',').map(Number));
             track('moveto', latest.current.read({nodes: [], pages: [page]})).then((reading) => {
                 if (ask === asked.current) {
                     setFacts((now) => (now && {...now, children: withRows(now.children, page.from, reading.pages[0])}));
@@ -334,7 +380,7 @@ export const usePlaces = (
             }).catch(notifyError);
         }, NEIGHBOUR_WAIT);
         return () => window.clearTimeout(timer);
-    }, [missing, target, number]);
+    }, [missing, target, number, ownkey]);
 
     return {
         reading: target !== null && current === null,
@@ -347,6 +393,7 @@ export const usePlaces = (
         follows: choice.follows,
         place: choice.place,
         same: choice.same,
+        calls: choice.calls,
         /**
          * Choose a place of the list.
          *

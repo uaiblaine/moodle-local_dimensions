@@ -125,7 +125,7 @@ beforeEach(() => jest.clearAllMocks());
 describe('the checker, or a lens\'s list', () => {
     it('fills the panel: no number of the selected competency is drawn', () => {
         const {container, rerender} = render(panel({filled: {label: 'Rules (4)', content: <p>Findings</p>},
-            back: {count: 4, onBack: jest.fn()}}));
+            back: {words: 'hubv2_lens_list_back', count: 4, onBack: jest.fn()}}));
         expect(screen.getByRole('complementary', {name: 'Rules (4)'})).toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /hubv2_lens_list_back/})).toBeNull();
         expect(screen.getByText('Findings')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('the checker, or a lens\'s list', () => {
 
     it('has a way back over the competency it led to, with how many it is about, and none otherwise', () => {
         const onBack = jest.fn();
-        const {rerender} = render(panel({back: {count: 4, onBack}}));
+        const {rerender} = render(panel({back: {words: 'hubv2_lens_list_back', count: 4, onBack}}));
         const button = screen.getByRole('button', {name: 'hubv2_lens_list_back 4'});
         // Over the name, so that it is met first.
         expect(button.compareDocumentPosition(screen.getByRole('heading', {level: 3}))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -361,7 +361,7 @@ describe('the framework, with nothing selected', () => {
      * @returns {object} The insights, read.
      */
     const insights = (summary: Partial<Insights['summary']>): PanelProps['insights'] => ({status: 'ready', index: indexInsights({
-        frameworkid: 9, exact: true, usagelevel: 'exact', usage: [], rules: [], relations: [], pairs: [], checks: [],
+        frameworkid: 9, exact: true, usagelevel: 'exact', usage: [], rules: [], relations: [], pairs: [], checks: [], branches: [],
         summary: {competencies: 3, maxdepth: 2, withrule: 0, relations: 0, findings: 0, ...summary},
     })});
 

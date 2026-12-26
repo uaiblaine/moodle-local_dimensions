@@ -1,0 +1,162 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for bringing a row of the tree into sight: past its own list, the window's end, the site's bar and the bulk dock.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {bringIntoSight, pageSight, showInPart} from '../../src/hubv2/scroller';
+import type {PageScroll} from '../../src/hubv2/scroller';
+
+/** The window's height in this page. */
+const WINDOW = 640;
+/** Where the list begins and how tall it and a row are, and how tall all its rows are. */
+let list = {top: 380, height: 400, content: 1000};
+const ROW = 36;
+let page: number;
+let visible: boolean;
+
+/**
+ * Draw the workspace: a list, a row some way down it, and what stands over the page.
+ *
+ * @param {number} at How far down the list the row is.
+ * @param {string} state The workspace's classes.
+ * @param {object} over Where the site's bar ends, and the dock and what stands at the tree's foot begin.
+ * @returns {object} The list and the row.
+ */
+const draw = (at: number, state: string = '', over: {bar?: number, dock?: number, legend?: number} = {}):
+    {ul: HTMLElement, row: HTMLElement} => {
+    document.body.innerHTML = `${over.bar ? '<nav class="navbar fixed-top"></nav>' : ''}
+        <div class="local-dimensions-hubv2-layout ${state}"><ul><li tabindex="-1"></li></ul>
+        ${over.legend ? '<div class="local-dimensions-hubv2-treestand"></div>' : ''}
+        ${over.dock ? '<div class="local-dimensions-hubv2-dock"></div>' : ''}</div>`;
+    const [ul, row] = [document.querySelector('ul') as HTMLElement, document.querySelector('li') as HTMLElement];
+    let scrolled = 0;
+    Object.defineProperties(ul, {
+        clientHeight: {value: list.height}, scrollHeight: {value: list.content},
+        scrollTop: {
+            get: () => scrolled,
+            set: (to: number) => {
+                scrolled = Math.min(Math.max(0, to), Math.max(0, list.content - list.height));
+            },
+        },
+    });
+    Object.defineProperties(row, {offsetTop: {value: at}, offsetHeight: {value: ROW}, matches: {value: () => visible}});
+    const rect = (top: number, height: number) => () => ({top: top - page, bottom: top - page + height}) as DOMRect;
+    ul.getBoundingClientRect = () => rect(list.top, list.height)();
+    row.getBoundingClientRect = () => rect(list.top + at - scrolled, ROW)();
+    const [bar, dock] = [document.querySelector('nav'), document.querySelector('.local-dimensions-hubv2-dock')];
+    if (bar) {
+        bar.getBoundingClientRect = () => ({top: 0, bottom: over.bar}) as DOMRect;
+    }
+    if (dock) {
+        dock.getBoundingClientRect = () => ({top: over.dock}) as DOMRect;
+    }
+    const legend = document.querySelector('.local-dimensions-hubv2-treestand');
+    if (legend) {
+        legend.getBoundingClientRect = () => ({top: over.legend, height: 40}) as DOMRect;
+    }
+    return {ul, row};
+};
+
+/**
+ * Bring the row into sight.
+ *
+ * @param {object} drawn The list and the row.
+ * @param {string} may Whether the page may scroll for it.
+ * @param {number} covered How much of the list's foot is covered.
+ * @returns {object} How far the list and the page have scrolled, and where the row ends in the window.
+ */
+const bring = ({ul, row}: {ul: HTMLElement, row: HTMLElement}, may: PageScroll = 'keys', covered: number = 0):
+    {scrolled: number, page: number, end: number} => {
+    bringIntoSight(ul, row, covered, may);
+    return {scrolled: ul.scrollTop, page, end: row.getBoundingClientRect().bottom};
+};
+
+beforeEach(() => {
+    list = {top: 380, height: 400, content: 1000};
+    page = 0;
+    visible = true;
+    Object.defineProperty(window, 'innerHeight', {value: WINDOW, configurable: true});
+    window.scrollBy = ((options: ScrollToOptions): void => {
+        page += options.top ?? 0;
+    }) as typeof window.scrollBy;
+});
+
+describe('a row that its list shows and the window does not', () => {
+    it('comes up in the list, and the page stays', () => {
+        // At 300 of the list it ends at 716 of a window of 640, in a list that ends at 780.
+        expect(bring(draw(300))).toEqual({scrolled: 80, page: 0, end: 636});
+        expect(bring(draw(100))).toEqual({scrolled: 0, page: 0, end: 516});
+    });
+
+    it('brings the page with it where the list goes no further, for who walks by keyboard', () => {
+        list = {...list, content: 420};
+        expect(bring(draw(380))).toEqual({scrolled: 20, page: 140, end: 636});
+        list = {...list, content: 400};
+        page = 0;
+        expect(bring(draw(300))).toEqual({scrolled: 0, page: 80, end: 636});
+    });
+
+    it('leaves the page where it is under a mouse, and for a row that has no focus', () => {
+        list = {...list, content: 420};
+        visible = false;
+        expect(bring(draw(380)).page).toBe(0);
+        visible = true;
+        expect(bring(draw(380), 'never').page).toBe(0);
+        visible = false;
+        expect(bring(draw(380), 'always').page).toBe(140);
+    });
+
+    it('stands over the bulk dock, and over the message about a move', () => {
+        expect(bring(draw(300, '', {dock: 580})).end).toBe(576);
+        expect(bring(draw(300), 'keys', 56).end).toBe(580);
+        // A lens's legend goes up over the rows with the dock.
+        expect(bring(draw(300, '', {dock: 580, legend: 530})).end).toBe(530);
+    });
+
+    it('comes out from under the site\'s bar, which an expanded workspace covers', () => {
+        page = 400;
+        expect(bring(draw(20, '', {bar: 60}))).toMatchObject({page: 336});
+        page = 380;
+        expect(bring(draw(20, 'local-dimensions-hubv2-expanded', {bar: 60})).page).toBe(380);
+    });
+});
+
+describe('what of the page is in sight', () => {
+    it('ends at the dock only while the dock is over the window\'s end', () => {
+        expect(pageSight(draw(0, '', {bar: 60, dock: 900}).ul)).toEqual({top: 60, bottom: WINDOW});
+        expect(pageSight(draw(0, '', {dock: 580}).ul)).toEqual({top: 0, bottom: 580});
+    });
+});
+
+describe('something in a part of the workspace that scrolls', () => {
+    it('comes into sight by that part, over the window\'s end, and never by the page', () => {
+        const {ul, row} = draw(300);
+        ul.style.overflowY = 'auto';
+        showInPart(row);
+        expect([ul.scrollTop, page]).toEqual([80, 0]);
+        showInPart(row);
+        expect(ul.scrollTop).toBe(80);
+        // Where the page is what scrolls, as under stacked panes, it stays.
+        ul.style.overflowY = 'visible';
+        ul.scrollTop = 0;
+        showInPart(row);
+        expect([ul.scrollTop, page]).toEqual([0, 0]);
+    });
+});

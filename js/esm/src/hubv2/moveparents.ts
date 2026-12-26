@@ -22,9 +22,8 @@
  * framework is the root, standing for the top level. The competency being moved is drawn and cannot be
  * chosen, and it never opens, so none of its descendants is ever offered (core would make the move a
  * cycle; the canvas refuses before asking). Its current parent is marked, and can be chosen: another
- * position under it is a move too. The bulk dock moves several competencies at once, to the end of their new
- * parent: each of them is closed and cannot be chosen, and a parent is marked current, and refused, only when it is
- * every one's parent already (a competency already under the chosen parent is skipped, bulk.movePlan).
+ * position under it is a move too. The bulk dock moves several competencies at once, as a block: each of them is
+ * closed and cannot be chosen, and a parent is marked current only when it is every one's parent already.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -41,7 +40,7 @@ import type {PathItem} from './types';
 
 /** One row of the dialogue's tree. */
 export type ParentChoice = OutlineRow & {
-    // Whether the row cannot be chosen: the competency itself, or the parent that several have already.
+    // Whether the row cannot be chosen: a competency that moves.
     disabled: boolean,
     // Whether the row is the competency's current parent (the framework for a top-level one).
     current: boolean,
@@ -120,19 +119,17 @@ export const parentChoices = (tree: Tree, open: number[], moving: number | numbe
         }
         const current = row.id === currentparent;
         const allowed = subjects.every((id) => canMoveUnder(tree, row.id, id));
-        return {...row, current, disabled: (current && subjects.length > 1) || !allowed};
+        return {...row, current, disabled: !allowed};
     });
 };
 
 /**
  * Whether a search hit may be the parent: not a competency being moved, not one of their descendants (the hit's own
- * ancestors name it), not the parent that several of them all have now.
+ * ancestors name it).
  *
  * @param {object} item The hit, with its ancestors.
  * @param {number|Array} moving The competency being moved, or the competencies.
- * @param {number|null} currentparent The parent they all have now, or null when they have several.
  * @returns {boolean} Whether it may.
  */
-export const hitSelectable = (item: PathItem, moving: number | number[], currentparent: number | null): boolean =>
-    subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id))
-    && (subjectsOf(moving).length < 2 || item.id !== currentparent);
+export const hitSelectable = (item: PathItem, moving: number | number[]): boolean =>
+    subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id));

@@ -252,6 +252,7 @@ export type ReactFlowInstance = {
     zoomTo: (zoom: number, options?: {duration?: number}) => Promise<boolean>,
     getZoom: () => number,
     getViewport: () => {x: number, y: number, zoom: number},
+    setViewport: (viewport: {x: number, y: number, zoom: number}, options?: {duration?: number}) => Promise<boolean>,
 };
 
 /** The canvas's imperative helpers, inside a ReactFlowProvider. */

@@ -294,9 +294,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   refuses the same in `rule_reset.confirmMove()`.
 - **An order or a parent changes only in the lane** (`lane.ts`; `moves.run()` for a job that is not one move): core's steps
   have no lock and count from the order before. `repository.sendMoves()` alone names core's three services. One thing at a
-  time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and a competency on its way takes no
-  command. A move that ends in a question closes what was opened meanwhile (`clear()`), and a job of the lane that moves
-  something asks `free()` first. A new write of the workspace calls `wrote()`: it ends the offer to undo, and "Read again" of the
+  time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and is done in the order it was asked, of
+  what opens something the last alone (`opensSomething()`); a competency on its way takes no command. A move that ends in a
+  question closes what was opened meanwhile (`clear()`), and a job of the lane that moves something asks `free()` first. A new write of the workspace calls `wrote()`: it ends the offer to undo, and "Read again" of the
   competencies it is given, those whose place it writes. Only the reading right after a move's writes offers an Undo, never
   `readAgain()`: nothing in a late one says who moved the competency. Gates: `mutations/hub_tree_moves.conf`.
 - **`aria-modal` says nothing of an open dialogue**: core writes it on the message drawer and the notifications popover of every
@@ -337,12 +337,47 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `CHOSEN_ONLY` only when it was chosen since the last one. What lives only in the panel shows it when it is hidden
   (`panelstate.ts`). A hidden panel asks for nothing that it alone shows, nor does one that something fills
   (`showsSelection()`): `useusage.ts` and `usesections.ts` keep what the selection wants until it is shown.
-- **One thing fills the panel at a time** (`panelstate.ts`, `usefilling.ts`): the checker or a lens's list, one state and never
-  two booleans. Every selection goes through `choose(id, led)`, which ends it unless what fills the panel led there; a panel that
-  went on showing a list said nothing of the row just clicked. A competency known by its name alone is gone to through `goTo()`
-  (`goto.ts`), which selects nothing when it is no longer there. A lens never opens the panel: the legend's
-  button does (`toggleList()`, which goes back to a list a name was gone to from), and a number of the summary. The focus is asked for with the change (`usefilling.ts`) and given once it is drawn. What
-  comes to fill the panel next (S6's picks) joins `Filling`, takes the shared heading ref, and has its rows in both tests.
+- **A ground is the current one, a box the picked one**: they share no sign, in the tree or on the map (`stylesheet.test.ts`), and a
+  ground on a card is a lens's. What a picked card is seen by from far, its box and its edge (`picked-line`, 3:1), is divided by the zoom.
+- **Every way of picking goes through `useBulk()`** (`usebulk.ts`), whose `byHand()` asks the one rule, `mayPick()`; `WAYS` in its test
+  has a row for each. None selects, pans or focuses anything but what was pressed. What a run acted on goes by `release()`, never by
+  emptying the set: something may have been picked meanwhile. Once nothing is picked, a focus that is on nothing goes to the Tab stop.
+- **What the dock does lives in `usebulkruns.ts`**, held by Jest over `fakecore.ts`. A move and a deletion let go of what they acted
+  on, an appearance of nothing. A set core refuses whole is read again (`whatisleft.ts`) before anything is said to be gone: the
+  reading service gives one answer for a competency that is not there and for a structure that may not be read. A deletion and an
+  appearance do not stand in the lane, so `runs.busy()` tells of them: the registry (`running`) and `useRedraw()` ask it. A late
+  answer closes the window that asked by its `serial`, and is told in the message when that one is gone.
+- **Several land as a block** (`blockplace.ts`): the first at the place, each next one right after the one before (`after`), the
+  places counted without any that moves. `blockCalls()` counts core's calls, and `CALLS_MAX` is the one limit (505 calls measured at
+  1.0 s, 16 queries each, on a local database). At the end those already there are skipped, at a place none.
+- **The appearance window sends only what was changed** (`appearancechoice.ts`), measures each competency as it would be saved, and
+  puts its list in order only once a colour is settled. The forms and it share `ContrastPanel.tsx`; its words for several are props.
+- **What a dialogue warns of stands right over its buttons** (`-dialog-loss`), outside the part that scrolls.
+- **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
+  map does, and what it stops is `mousedown`, which the map pans by.
+- **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both
+  heard on the page: the focus may be on nothing.
+- **One thing fills the panel at a time** (`panelstate.ts`, `usefilling.ts`): the checker, a lens's list or the picks, one state and never
+  two booleans. The picks fill it by being there (`withPicks()`): they take the place of nothing a press opened, and open no hidden
+  panel. Every selection goes through `choose(id, cause)`, and the table `AFTER` says what becomes of what fills the panel:
+  it stays, it leaves the way back over the name of what is described, or it ends. A panel that went on showing a list said nothing
+  of the row just clicked. What became of the one selected (deleted, moved by its form) is `followed`, not chosen: the checker stays.
+  A competency known by its name alone is gone to through `goTo()` (`goto.ts`), which selects nothing when it is no longer there. A
+  lens never opens the panel: the legend's button does (`toggleList()`, which goes back to a list a name was gone to from), and a
+  number of the summary. The focus is asked for with the change (`usefilling.ts`) and given once it is drawn. What comes to fill the
+  panel next joins `Filling` with its row in `AFTER`, takes the shared heading ref, marks what was pressed in it with
+  `aria-current`, has its words in `wayBack()` (`Hub.tsx`) and its rows in both tests.
+- **The checker leads to the competency and mends nothing** (`Checker.tsx`, `findings.ts`): a finding, and F8, give the focus to its
+  item in the pane last acted in, whose menu holds the action the list names (`FIXES`; `findings.test.ts` holds that it is in the
+  menu). Where it was left is `CheckView`, kept in `usefilling.ts`; after a reading `resume()` has the walk stand between the
+  neighbours of one that was mended. It draws a page of each open part and never what is before the one walked to: S0LOAD has 4,016.
+  A walk that comes late moves nobody who went on (`Walk`: `still()`, `stayedPut()`). The service orders the findings
+  (`get_framework_insights::walk()`), which only orders: every row once, those out of the tree last and in no branch.
+- **What is in sight is what the window shows** (`scroller.pageSight()`: the site's bar, the window's end, the bulk dock), not what
+  the pane is tall: under a page's header of 265 px the panes end below the window. The map is placed by it (`measureMap()`,
+  `keynav.middleTarget()`), and so is a row of the tree; the page scrolls for a row only under the keyboard. A card is centred with
+  `setViewport()` and a measured width: React Flow's `setCenter()` counts on the width it heard of last, which on opening is of
+  before the panes had theirs.
 - **The card is 232 by 72 px, one number in three places**: `CARD` (`graph.ts`), the stylesheet and `GRID` (`layout.ts`), which leaves
   68 and 28 px between cards (`test_a_card_is_the_size_the_layout_counts_on`). A state sets the card's three edge properties
   (width, style, colour), never `border`: the edge is a `::before`, so the text does not move, and the legend's swatch reads
@@ -408,8 +443,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   tooltip in it is a `title` on something inside the button: on the button itself it is read as a description after the name.
 - **Expanded, the workspace covers the page from its own place in it** (`useexpanded.ts`), never moved to the body, or React would draw
   it anew. So nothing round it may have a `transform`, a `filter`, `contain` or a z-index: long form, "The workspace over the page". What
-  is drawn on the body and must be reached over it goes in `OVER` (`coverpage.ts`), and what ends on Escape in `uses` (`Hub.tsx`), or
-  its Escape takes the page as well. It covers only from the tab shown, since a tab may be drawn after it was left, and it is
+  is drawn on the body and must be reached over it goes in `OVER` (`coverpage.ts`), and what ends on Escape in `USES`
+  (`escape.ts`), or its Escape takes the page as well. It covers only from the tab shown, since a tab may be drawn after it was left, and it is
   forgotten once the classic list or another tab comes (`useExpandedVisit()`).
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).

@@ -61,7 +61,7 @@ const placeNamed = /* @__PURE__ */ __name((form, name, drawn = isDrawn) => {
      */
     control: /* @__PURE__ */ __name(() => {
       const all = [...form.querySelectorAll("*")];
-      const from = section?.querySelector(".fcontainer") ?? place;
+      const from = (section ? section.querySelector(".fcontainer") : field) ?? place;
       return all.slice(all.indexOf(from)).find((element) => element.matches(CONTROL) && !element.closest(".form-label-addon") && drawn(element)) ?? null;
     }, "control")
   };

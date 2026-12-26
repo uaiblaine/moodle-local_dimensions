@@ -85,9 +85,9 @@ describe('the dialogue\'s tree', () => {
         // A top-level competency's current parent is the top level.
         const top = parentChoices(sample(), [], 2, 'Top').find((row) => row.key === 'f');
         expect([top?.current, top?.disabled]).toEqual([true, false]);
-        // Several go to the end, so the parent they all have is refused; one that only some have is not.
+        // So can the one that several have, for a place under it.
         const shared = parentChoices(sample(), [], [11, 12], 'Top').find((row) => row.key === 'c1');
-        expect([shared?.current, shared?.disabled]).toEqual([true, true]);
+        expect([shared?.current, shared?.disabled]).toEqual([true, false]);
         const apart = parentChoices(sample(), [], [11, 21], 'Top').find((row) => row.key === 'c1');
         expect([apart?.current, apart?.disabled]).toEqual([false, false]);
     });
@@ -127,14 +127,16 @@ describe('hitSelectable', () => {
     const hit = (id: number, pathids: number[]) => ({id, shortname: `C${id}`, idnumber: '', path: '', pathids});
 
     it('refuses a hit below the competency, even one the tree has not loaded', () => {
-        expect(hitSelectable(hit(999, [1, 11, 555]), 11, 1)).toBe(false);
-        expect(hitSelectable(hit(11, [1]), 11, 1)).toBe(false);
-        expect(hitSelectable(hit(21, [2]), 11, 1)).toBe(true);
+        expect(hitSelectable(hit(999, [1, 11, 555]), 11)).toBe(false);
+        expect(hitSelectable(hit(11, [1]), 11)).toBe(false);
+        expect(hitSelectable(hit(21, [2]), 11)).toBe(true);
     });
 
-    it('takes the parent one competency has, and not the one several have', () => {
-        expect(hitSelectable(hit(1, []), 11, 1)).toBe(true);
-        expect(hitSelectable(hit(1, []), [11, 12], 1)).toBe(false);
-        expect(hitSelectable(hit(1, []), [11, 21], null)).toBe(true);
+    it('takes the parent that one has, or several', () => {
+        expect(hitSelectable(hit(1, []), 11)).toBe(true);
+        expect(hitSelectable(hit(1, []), [11, 12])).toBe(true);
+        // Not one that is inside any of them.
+        expect(hitSelectable(hit(999, [2, 21]), [11, 21])).toBe(false);
+        expect(hitSelectable(hit(1, []), [11, 21])).toBe(true);
     });
 });

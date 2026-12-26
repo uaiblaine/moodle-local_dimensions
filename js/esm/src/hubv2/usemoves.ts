@@ -27,6 +27,9 @@
  * While writes are out the browser asks before the page is left, since core keeps the calls already done. A page brought
  * back from memory lets go of the lane, as core never settles what it left behind, and reads the move that was out again.
  *
+ * What was asked for while a move is being written is carried out after it, in the order it was asked. Only one of those that
+ * open something can have the person's attention, and it is the last one: they went on to it from the others.
+ *
  * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
  * for the words (failure()) and hands them on.
  *
@@ -76,6 +79,8 @@ export type Toast = MoveWords & {
     flight: Flight | null,
     // Absent for a move.
     notice?: Notice,
+    // Whether it says how far a run of several is: it stays until the run ends.
+    going?: boolean,
 };
 
 /** A move that would erase rules nobody agreed to: "Move to" asks, filled in. */
@@ -132,8 +137,8 @@ export type Moves = {
     again: (flight: Flight) => void,
     // Run something that changes an order in the lane; null when the page was left and brought back meanwhile.
     run: <T>(job: (tools: MoveTools) => Promise<T>) => Promise<T | null>,
-    // Do something once nothing is in the lane, at once when nothing is. Only the last asked for is done.
-    afterwards: (task: () => void) => void,
+    // Do something once nothing is in the lane, at once when nothing is. Of what opens something only the last asked for is done.
+    afterwards: (task: () => void, opens?: boolean) => void,
     // Resolves once nothing is in the lane.
     whenQuiet: () => Promise<void>,
     // Say what a job of its own has to say of a move, in the message as well; with the move nobody knows the end of, it can be
@@ -141,6 +146,9 @@ export type Moves = {
     tell: (words: MoveWords, lost?: Flight | null) => void,
     // Say what became of something else than a move, in the same message, which has one "Undo" at a time.
     notify: (words: MoveWords, notice: Notice) => void,
+    // Say how far a run of several is, in the message as well, which stays until it is told how the run ended; null when the run
+    // is over and nothing of it is to be told.
+    going: (words: string | null) => void,
     // What went wrong and the person has not closed yet, in words; null for nothing.
     failure: () => string | null,
     // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
@@ -196,7 +204,8 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         let offer: UndoRecord | null = null;
         let asked: Question | null = null;
         let flight: Flight | null = null;
-        let waiting: (() => void) | null = null;
+        // What was asked for while something is in the lane, and whether each opens something.
+        let waiting: {task: () => void, opens: boolean}[] = [];
         let current: Out | null = null;
         let shown: Toast | null = null;
         let serial = 0;
@@ -546,20 +555,24 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              * Do something once the lane is empty.
              *
              * @param {Function} task What to do.
+             * @param {boolean} opens Whether it opens something for the person.
              * @returns {void}
              */
-            afterwards: (task: () => void) => {
+            afterwards: (task: () => void, opens: boolean = true) => {
                 if (!lane.busy()) {
                     task();
                     return;
                 }
-                waiting = task;
+                const first = waiting.length === 0;
+                waiting = [...waiting.filter((other) => !opens || !other.opens), {task, opens}];
+                if (!first) {
+                    return;
+                }
                 lane.whenEmpty().then(() => {
-                    // A move that ended in a question has the person's attention: what they pressed before it is let go.
-                    if (waiting === task && asked === null) {
-                        waiting = null;
-                        task();
-                    }
+                    const tasks = waiting;
+                    waiting = [];
+                    // A move that ended in a question has the person's attention: what would open over it is let go.
+                    tasks.filter((other) => asked === null || !other.opens).forEach((other) => other.task());
                     return null;
                 }).catch(notifyError);
             },
@@ -583,6 +596,23 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 serial++;
                 post({...words, serial, undo: notice.undo !== null, flight: null, notice});
                 at().say(words.said);
+            },
+            /**
+             * Say how far a run of several is, in one message for the whole run.
+             *
+             * @param {string|null} words The words, null once it is over.
+             * @returns {void}
+             */
+            going: (words: string | null) => {
+                if (words === null) {
+                    if (shown?.going) {
+                        post(null);
+                    }
+                    return;
+                }
+                serial += shown?.going ? 0 : 1;
+                post({text: words, said: words, failed: false, serial, undo: false, flight: null, going: true});
+                at().say(words);
             },
             /**
              * What went wrong and was not closed yet.
@@ -615,8 +645,11 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              */
             resume: () => {
                 const lost = flight;
-                waiting = null;
+                waiting = [];
                 lane.empty();
+                if (shown?.going) {
+                    post(null);
+                }
                 rest();
                 if (lost) {
                     again(lost);

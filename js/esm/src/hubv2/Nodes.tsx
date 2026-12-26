@@ -34,8 +34,8 @@
  *
  * For a manager each competency card carries the bulk dock's box (a real check box named "Select <name>", out of the
  * Tab order: Space on the node toggles it, as Ctrl+click and Cmd+click on the card do); the stylesheet shows it on
- * hover, on focus and while anything is picked. A picked card says so in its name (graph.ts), and its ground is the
- * brand's tint.
+ * hover, on focus and while anything is picked. A picked card says so in its name (graph.ts), and has an edge of its own and no
+ * ground: that is a lens's. One whose closed branch holds picks has its box half filled.
  *
  * In a language written right to left the tree grows leftwards: a card's parent edge arrives on its
  * right and its children's leave from its left, and the chevrons point the other way. React Flow's
@@ -60,6 +60,7 @@ import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
 import type {ToolPress} from './Toolbar';
 import type {ItemTools} from './itemtools';
+import {halfFilled} from './Outline';
 import {ROOT} from './tree';
 
 /** What the cards need from the canvas. */
@@ -349,7 +350,7 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
  */
 export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
     const {labels, rtl, multiselect, pick} = useCanvas();
-    const {node, moving, mark, impact, picked} = data as CompetencyData;
+    const {node, moving, mark, impact, picked, inside} = data as CompetencyData;
     const {hovered, turn} = useHover(node.id);
     const classes = cardClasses(!!selected, moving, mark, impact, picked);
     return (
@@ -362,7 +363,7 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
                 <label className="local-dimensions-hubv2-cardpick nodrag nopan"
                     onClick={(event: MouseEvent) => event.stopPropagation()}>
                     <input type="checkbox" className="local-dimensions-hubv2-pickbox" tabIndex={-1} checked={picked}
-                        onChange={() => pick(node.id)} onKeyDown={keepKeys} />
+                        ref={halfFilled(inside > 0 && !picked)} onChange={() => pick(node.id)} onKeyDown={keepKeys} />
                     <span className="visually-hidden">{fill(labels.hubv2_bulk_select, node.shortname)}</span>
                 </label>
             ) : null}

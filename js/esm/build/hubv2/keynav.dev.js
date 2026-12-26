@@ -156,24 +156,27 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
   return parts.filter((part) => part !== "").join(", ");
 }, "nodeName");
 const overlaps = /* @__PURE__ */ __name((a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, "overlaps");
-const roomTop = /* @__PURE__ */ __name((obstacles, view, margin) => Math.max(margin, ...obstacles.filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2).map((strip) => strip.y + strip.height + margin / 2)), "roomTop");
-const panTarget = /* @__PURE__ */ __name((node, viewport, view, obstacles, margin = 16) => {
-  const { zoom } = viewport;
+const roomTop = /* @__PURE__ */ __name((obstacles, view, margin) => Math.max((view.from ?? 0) + margin, ...obstacles.filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2).map((strip) => strip.y + strip.height + margin / 2)), "roomTop");
+const isClear = /* @__PURE__ */ __name((box, { view, obstacles, margin }) => box.x >= margin && box.y >= roomTop(obstacles, view, margin) && box.x + box.width <= view.width - margin && box.y + box.height <= (view.to ?? view.height) - margin && !obstacles.some((obstacle) => overlaps(box, obstacle)), "isClear");
+const middleTarget = /* @__PURE__ */ __name((node, zoom, view, obstacles, margin = 16) => {
   const width = node.width * zoom;
   const height = node.height * zoom;
   const roof = roomTop(obstacles, view, margin);
-  const clear = /* @__PURE__ */ __name((left2, top2) => {
-    const box = { x: left2, y: top2, width, height };
-    return left2 >= margin && top2 >= roof && left2 + width <= view.width - margin && top2 + height <= view.height - margin && !obstacles.some((obstacle) => overlaps(box, obstacle));
-  }, "clear");
-  if (clear(node.x * zoom + viewport.x, node.y * zoom + viewport.y)) {
-    return null;
-  }
   const middlex = (view.width - width) / 2;
-  const middley = (view.height - height) / 2;
+  const middley = ((view.from ?? 0) + (view.to ?? view.height) - height) / 2;
   const spots = [[middlex, middley], [middlex, roof], [margin, middley], [margin, roof]];
-  const [left, top] = spots.find(([x, y]) => clear(x, y)) ?? [margin, roof];
+  const [left, top] = spots.find(([x, y]) => isClear({ x, y, width, height }, { view, obstacles, margin })) ?? [margin, roof];
   return { x: node.x + (view.width / 2 - left) / zoom, y: node.y + (view.height / 2 - top) / zoom };
+}, "middleTarget");
+const panTarget = /* @__PURE__ */ __name((node, viewport, view, obstacles, margin = 16) => {
+  const { zoom } = viewport;
+  const box = {
+    x: node.x * zoom + viewport.x,
+    y: node.y * zoom + viewport.y,
+    width: node.width * zoom,
+    height: node.height * zoom
+  };
+  return isClear(box, { view, obstacles, margin }) ? null : middleTarget(node, zoom, view, obstacles, margin);
 }, "panTarget");
 const shifted = /* @__PURE__ */ __name((rect, dx, dy) => ({ ...rect, x: rect.x + dx, y: rect.y + dy }), "shifted");
 const union = /* @__PURE__ */ __name((a, b) => {
@@ -193,6 +196,7 @@ const fitAxis = /* @__PURE__ */ __name((start, size, low, high, keepend) => {
 const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, obstacles, rtl = false, margin = 16) => {
   const { zoom } = viewport;
   const roof = roomTop(obstacles, view, margin);
+  const floor = (view.to ?? view.height) - margin;
   const screen = /* @__PURE__ */ __name((rect) => ({
     x: rect.x * zoom + viewport.x,
     y: rect.y * zoom + viewport.y,
@@ -205,19 +209,18 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
   let box = top;
   nearest.forEach((child) => {
     const grown = union(box, child);
-    if (grown.height <= view.height - margin - roof) {
+    if (grown.height <= floor - roof) {
       box = grown;
     }
   });
   if (nearest.length > 0) {
     box = union(box, { ...nearest[0], y: box.y, height: box.height });
   }
-  const clear = /* @__PURE__ */ __name((rect) => rect.x >= margin && rect.y >= roof && rect.x + rect.width <= view.width - margin && rect.y + rect.height <= view.height - margin && !obstacles.some((obstacle) => overlaps(rect, obstacle)), "clear");
-  if (clear(box)) {
+  if (isClear(box, { view, obstacles, margin })) {
     return null;
   }
   let dx = fitAxis(box.x, box.width, margin, view.width - margin, rtl);
-  let dy = fitAxis(box.y, box.height, roof, view.height - margin, false);
+  let dy = fitAxis(box.y, box.height, roof, floor, false);
   obstacles.forEach((obstacle) => {
     const moved = shifted(box, dx, dy);
     if (!overlaps(moved, obstacle)) {
@@ -246,6 +249,7 @@ export {
   entryKey,
   isTypeAheadKey,
   keyAction,
+  middleTarget,
   navOrder,
   nodeName,
   panTarget,

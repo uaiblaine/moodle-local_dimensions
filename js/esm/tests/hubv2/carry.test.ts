@@ -67,6 +67,12 @@ describe('the carry', () => {
         expect(carryOf(7, opened(), 999).selected).toBeNull();
     });
 
+    it('keeps the picks, with where they are', () => {
+        expect(carryOf(7, opened(), null, null, [121, 2]).picked)
+            .toEqual({placed: [{id: 121, pathids: [1, 12]}, {id: 2, pathids: []}], loaded: {[ROOT]: 2, [1]: 2, [12]: 1}});
+        expect(carryOf(7, opened(), null).picked.placed).toEqual([]);
+    });
+
     it('keeps the pane acted in, and none when neither was', () => {
         expect(carryOf(7, opened(), null, 'map').pane).toBe('map');
         expect(carryOf(7, opened(), null).pane).toBeNull();

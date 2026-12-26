@@ -23,6 +23,9 @@
  * listbox's Shift+arrow). The set survives opening and closing branches (it names ids, not rows) and loses the ids
  * that leave the tree (prune): a deleted competency, or one forgotten after a move.
  *
+ * One rule says who may pick (mayPick), and every way of picking asks it: the box, the keys, a click held with a key, the area
+ * and what a reload gives back.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/multiselect
@@ -31,6 +34,7 @@
  */
 
 import type {KeyPress, NavItem} from './keynav';
+import {ancestors} from './tree';
 import type {Tree} from './tree';
 
 /** The picked competencies, the anchor of a range and the set the range is added to. */
@@ -38,6 +42,15 @@ export type Picked = {ids: number[], anchor: number | null, base: number[]};
 
 /** Nothing picked. */
 export const NONE: Picked = {ids: [], anchor: null, base: []};
+
+/**
+ * Whether a person may pick now: whoever manages the framework's competencies, and not while a new parent is being picked.
+ *
+ * @param {boolean} canmanage Whether the viewer manages them.
+ * @param {number|null} moving The competency whose new parent is being picked, null for none.
+ * @returns {boolean} Whether they may.
+ */
+export const mayPick = (canmanage: boolean, moving: number | null): boolean => canmanage && moving === null;
 
 /**
  * The competencies of the walk, in its order: the rows a range runs over.
@@ -87,6 +100,22 @@ export const extend = (picked: Picked, order: NavItem[], from: number | null, to
 };
 
 /**
+ * Add competencies to the picks. Those picked already stay so, whatever is added.
+ *
+ * @param {object} picked The picked set.
+ * @param {Array} more The competencies to add.
+ * @returns {object} The new set; the same one when nothing is new.
+ */
+export const addTo = (picked: Picked, more: number[]): Picked => {
+    const fresh = more.filter((id) => !picked.ids.includes(id));
+    if (fresh.length === 0) {
+        return picked;
+    }
+    const ids = [...picked.ids, ...fresh];
+    return {ids, anchor: picked.anchor, base: ids};
+};
+
+/**
  * Pick every drawn competency of an item's level under the same parent (Ctrl+A, Cmd+A), adding them to the set.
  *
  * @param {object} picked The picked set.
@@ -101,8 +130,26 @@ export const pickLevel = (picked: Picked, order: NavItem[], key: string): Picked
     }
     const level = order.filter((candidate) => candidate.kind === 'competency' && candidate.parent === item.parent)
         .map((candidate) => candidate.id);
-    const ids = [...picked.ids, ...level.filter((id) => !picked.ids.includes(id))];
-    return {ids, anchor: picked.anchor, base: ids};
+    return addTo(picked, level);
+};
+
+/**
+ * Let go of some competencies: of what was acted on, or of one. The others stay, and a range drawn from the anchor later brings
+ * none of these back but those it runs over.
+ *
+ * @param {object} picked The picked set.
+ * @param {Array} gone The competencies to let go of.
+ * @returns {object} The set; the same one when none of them was picked.
+ */
+export const release = (picked: Picked, gone: number[]): Picked => {
+    if (!picked.ids.some((id) => gone.includes(id))) {
+        return picked;
+    }
+    return {
+        ids: picked.ids.filter((id) => !gone.includes(id)),
+        anchor: picked.anchor !== null && gone.includes(picked.anchor) ? null : picked.anchor,
+        base: picked.base.filter((id) => !gone.includes(id)),
+    };
 };
 
 /**
@@ -112,25 +159,26 @@ export const pickLevel = (picked: Picked, order: NavItem[], key: string): Picked
  * @param {object} tree The tree.
  * @returns {object} The set.
  */
-export const prune = (picked: Picked, tree: Tree): Picked => {
-    const kept = picked.ids.filter((id) => tree.nodes[id] !== undefined);
-    if (kept.length === picked.ids.length) {
-        return picked;
-    }
-    const anchor = picked.anchor !== null && tree.nodes[picked.anchor] ? picked.anchor : null;
-    return {ids: kept, anchor, base: picked.base.filter((id) => tree.nodes[id] !== undefined)};
-};
+export const prune = (picked: Picked, tree: Tree): Picked =>
+    release(picked, picked.ids.filter((id) => tree.nodes[id] === undefined));
 
 /**
- * Keep only some ids, as after a bulk action that failed on part of the set.
+ * How many picks a drawn competency holds that are not drawn themselves: they sit in its closed branch, however deep.
  *
- * @param {object} picked The picked set.
- * @param {Array} ids The ids to keep.
- * @returns {object} The set.
+ * @param {object} tree The tree.
+ * @param {Array} ids The picked competencies.
+ * @param {Set} drawn The competencies drawn.
+ * @returns {Map} The number, by the competency that holds them; those that hold none are not in it.
  */
-export const keepOnly = (picked: Picked, ids: number[]): Picked => {
-    const kept = picked.ids.filter((id) => ids.includes(id));
-    return {ids: kept, anchor: null, base: kept};
+export const heldInside = (tree: Tree, ids: number[], drawn: Set<number>): Map<number, number> => {
+    const held = new Map<number, number>();
+    ids.filter((id) => !drawn.has(id)).forEach((id) => {
+        const holder = ancestors(tree, id).filter((above) => drawn.has(above)).pop();
+        if (holder !== undefined) {
+            held.set(holder, (held.get(holder) ?? 0) + 1);
+        }
+    });
+    return held;
 };
 
 /** What a key asks of the picks: toggle the focused one, extend up or down, pick the level, or nothing. */
@@ -155,4 +203,24 @@ export const pickGesture = (key: KeyPress): Gesture => {
         return key.key === 'ArrowUp' ? 'up' : 'down';
     }
     return command && !key.shiftKey && key.key.toLowerCase() === 'a' ? 'level' : null;
+};
+
+/** What a click with a key held asks of the picks: this one, or from the anchor to it. Null for a click that selects. */
+export type ClickGesture = 'toggle' | 'extend' | null;
+
+/**
+ * What a click on an item asks of the picks: with Ctrl or Cmd it picks or releases the item, with Shift it extends from the anchor
+ * to it, as a list does everywhere.
+ *
+ * @param {object} keys The keys held.
+ * @returns {string|null} The gesture.
+ */
+export const clickGesture = (keys: {ctrlKey: boolean, metaKey: boolean, shiftKey: boolean, altKey: boolean}): ClickGesture => {
+    if (keys.altKey) {
+        return null;
+    }
+    if (keys.shiftKey) {
+        return 'extend';
+    }
+    return keys.ctrlKey || keys.metaKey ? 'toggle' : null;
 };

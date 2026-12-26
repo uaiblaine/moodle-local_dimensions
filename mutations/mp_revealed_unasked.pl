@@ -1,1 +1,1 @@
-s/reveal\(id, pathids, true\)\)/ensureVisible(id, pathids ?? []).then(() => choose(id, true)))/;
+s/reveal\(id, pathids, 'led', walk\)\)/ensureVisible(id, pathids ?? []).then(() => choose(id, 'led')))/;

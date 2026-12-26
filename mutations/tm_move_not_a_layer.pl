@@ -1,1 +1,1 @@
-s/ \|\| busy\(\) \|\| writes\.busy\(\),/ || writes.busy(),/;
+s/ \|\| busy\(\) \|\| runs\.busy\(\)/ || runs.busy()/;

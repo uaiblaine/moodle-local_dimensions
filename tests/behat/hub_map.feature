@@ -45,3 +45,22 @@ Feature: Read the cards of the Competency hub's map and use the tools at its foo
     And the focused element is "Fit everything" "button"
     When I click on "Overview map" "button"
     Then ".react-flow__minimap" "css_element" should not exist
+
+  Scenario: An area on the map picks what it touches and leaves the current one
+    Given I click on "Expand Domain A, 2 children" "button"
+    And I should see "Leaf A2" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I should see "Domain A" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    When I click on "Pick by area" "button"
+    And I draw a rectangle on the map from the card "Leaf A1" to the card "Leaf A2"
+    Then I should see "2 selected" in the "[data-region='bulk-dock']" "css_element"
+    And I should see "Leaf A1" in the "[data-region='picks']" "css_element"
+    And I should see "Leaf A2" in the "[data-region='picks']" "css_element"
+    And the "aria-current" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element" should contain "true"
+    # The last thing turned on is the first turned off.
+    When I press the escape key
+    Then the "aria-pressed" attribute of "Pick by area" "button" should contain "false"
+    And I should see "2 selected" in the "[data-region='bulk-dock']" "css_element"
+    When I press the escape key
+    Then "[data-region='bulk-dock']" "css_element" should not exist
+    And I should see "Domain A" in the "aside.local-dimensions-hubv2-panel h3" "css_element"

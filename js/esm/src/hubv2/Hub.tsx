@@ -54,16 +54,18 @@
  * (carry.ts), and what was pressed in the bar has the focus again (barfocus.ts). Hiding and showing it change it where it
  * stands. Above the map's columns, the taxonomy term of each level (ColumnHeads.tsx).
  *
- * Beside the one competency the panel shows, a manager picks several for the bulk dock (multiselect.ts): Space on an
- * item, Shift+Up and Shift+Down from the anchor, Ctrl+A (Cmd+A) for the item's level, a box on each row and card,
- * Ctrl+click (Cmd+click) on a card; Escape releases them. The picks survive opening and closing branches and lose the
- * competencies that leave the tree. The dock (Dock.tsx) sits after the panes and acts on them through the registry's
- * `bulk` scope: "Set appearance…" (BulkDialogs.tsx, one all-or-nothing call of
- * local_dimensions_set_competencies_appearance), "Move under…" ("Move to" with every topmost pick, then core's
- * set_parent_competency once per competency, in the tree's order, stopping at the first refusal) and "Delete…" (core's
+ * Beside the one competency the panel shows, a manager picks several for the bulk dock (usebulk.ts over multiselect.ts): Space on
+ * an item, Shift+Up and Shift+Down from the anchor, Ctrl+A (Cmd+A) for the item's level, a box on each row and card, Ctrl+click
+ * (Cmd+click) for one and Shift+click from the anchor to it, and a rectangle drawn on the map (usearea.ts); Escape releases them.
+ * None of it selects, moves the focus elsewhere or pans the map. The picks survive opening and closing branches and a reload of
+ * the tab, and lose the competencies that leave the tree. The panel lists them (PicksList.tsx) in place of the one selected,
+ * unless something opened by a press is there. The dock (Dock.tsx) sits after the panes and acts on them through the registry's
+ * `bulk` scope (usebulkruns.ts): "Set appearance…" (AppearanceWindow.tsx, one all-or-nothing call of
+ * local_dimensions_set_competencies_appearance, the same for one competency from its menu), "Move under…" ("Move to" with every
+ * topmost pick, moved one after another to land as a block, stopping at the first refusal) and "Delete…" (BulkDialogs.tsx: core's
  * refusal reasons first, then core's delete for the competencies it allows). Each then reads the touched branches and
- * the insights again, says the outcome in the polite region, or in the message when something went wrong, and keeps picked only
- * what failed.
+ * the insights again and says the outcome in the message. A move and a deletion let go of what they acted on; an appearance
+ * keeps its picks for the next field.
  *
  * The panel at the side reads (Panel.tsx). A divider of its own sizes it (panelwidth.ts) and Enter on it, or the panel's
  * button, hides it behind a rail; both the widths and that are the viewer's, kept with the hub's other display choices
@@ -82,25 +84,25 @@ import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {
     LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, isMac, menuActionsFor,
-    shortcutAction, shortcutCaps, specOf, waitsForMoves,
+    opensSomething, shortcutAction, shortcutCaps, specOf, waitsForMoves,
 } from './commands';
-import type {ActionContext, ActionId, ActionState, ActionView, KeyCommand, Shortcut} from './commands';
+import type {ActionContext, ActionId, ActionView, KeyCommand, Shortcut} from './commands';
+import AreaLayer from './AreaLayer';
 import Bar from './Bar';
 import type {BarLayer} from './Bar';
 import {BAR_TIP} from './barfit';
 import {placeInBar, useBarFocus} from './barfocus';
 import type {BarButtons, BarPlace} from './barfocus';
 import {Boundary, Frame} from './Boundary';
-import {AppearanceDialog, DeleteDialog} from './BulkDialogs';
-import {
-    APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletionSummary, moveOutcome, movePlan, topmost,
-} from './bulk';
-import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
+import {FORM_SECTION} from './appearance';
+import AppearanceWindow from './AppearanceWindow';
+import {DeleteDialog} from './BulkDialogs';
+import {topmost, treeOrder} from './bulk';
 import Dock from './Dock';
 import Editor from './Editor';
 import EmptyHub from './EmptyHub';
 import FormWindow from './FormWindow';
-import {codeTitle, findingCounts, orderFindings, stepFinding} from './findings';
+import {codeTitle, findingCounts, resume, standOn, stepFinding} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
 import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
@@ -111,11 +113,12 @@ import LensButton from './LensButton';
 import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
 import LensList from './LensList';
-import {CheckButton, Checker} from './LensPanel';
+import Checker from './Checker';
+import {CheckButton} from './LensPanel';
 import MapFoot from './MapFoot';
 import {ZOOM} from './toolgroups';
-import type {ToolId} from './toolgroups';
-import {focusPlace, focusReturn, mayTakeFocus} from './focusreturn';
+import type {ToolFacts, ToolId} from './toolgroups';
+import {drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from './focusreturn';
 import type {LayerOrigin, Pane} from './focusreturn';
 import {useHeldFocus} from './heldfocus';
 import {suggestIdnumber} from './idnumber';
@@ -142,44 +145,48 @@ import {load, notifyError} from './amd';
 import type {RuleConfig} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
-import {branchTarget, entryKey, isTypeAheadKey, keyAction, navOrder, nodeName, panTarget, typeAhead} from './keynav';
+import {
+    branchTarget, entryKey, isTypeAheadKey, keyAction, middleTarget, navOrder, nodeName, panTarget, typeAhead,
+} from './keynav';
 import type {NameInfo, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
 import type {OutlineActions, OutlineEditor, OutlineHint} from './Outline';
 import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
+import {bringIntoSight} from './scroller';
 import {useRoving} from './roving';
 import type {Roving} from './roving';
-import {NONE, extend, keepOnly, pickGesture, pickLevel, prune, toggle as togglePicked} from './multiselect';
-import type {Picked} from './multiselect';
+import {clickGesture, heldInside, mayPick, pickGesture} from './multiselect';
 import {LAYOUT_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import Splitter from './Splitter';
 import {UNMEASURED, WHOLE_TOOLBAR, rowTools} from './outlinewidth';
 import type {RowRoom, RowTools} from './outlinewidth';
-import type {CanvasEdge, CanvasNode} from './graph';
+import type {CanvasEdge, CanvasNode, Graph} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {blockedBody, confirmBody} from './deletion';
 import {escapeHtml} from './html';
 import {motionDuration} from './motion';
-import {createdWords, ruleNotes} from './move';
+import {createdWords} from './move';
 import {isRefusal, moveAsk} from './moves';
-import type {Flight, MoveAsk, MoveOutcome, ReadAsk} from './moves';
+import type {MoveAsk, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
 import MoveToast from './MoveToast';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from './Nodes';
 import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
-import type {PanelActions, RelatedState} from './Panel';
-import {toggleFold} from './panelstate';
+import type {BackProps, PanelActions, RelatedState} from './Panel';
+import {leftLast, toggleFold} from './panelstate';
+import type {Cause} from './panelstate';
+import PicksList from './PicksList';
 import {coreDialogueOpen, oldDialogueOpen} from './overlay';
 import {boxesAsRows, listAsTable} from './panelwidth';
 import {followModeLink} from './modelink';
 import {track} from './pending';
 import {
-    allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteChecks, deleteCompetency, getNode, getNodes,
-    insights as readInsights, listStructures, readForMove, relatedTo, renameCompetency, sendMoves, setAppearance, updateRule,
+    allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
+    insights as readInsights, listStructures, readForMove, relatedTo, renameCompetency, sendMoves, updateRule,
 } from './repository';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
@@ -198,6 +205,13 @@ import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureIt
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useArea} from './usearea';
+import {useBulk} from './usebulk';
+import type {BulkHost} from './usebulk';
+import {useBulkRuns} from './usebulkruns';
+import type {RunsHost} from './usebulkruns';
+import type {EscapeFacts} from './escape';
+import {useEscape} from './useescape';
 import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {measureMap, useFraming} from './useframing';
@@ -257,6 +271,9 @@ const NODE_SELECTOR = '.react-flow__node';
 /** An outline row; its data-key is the item's key. */
 const ROW_SELECTOR = '[role="treeitem"]';
 
+/** A walk to a finding: what had the focus as it was asked for, and whether it is still wanted once it has been read. */
+type Walk = {had: Element | null, still: () => boolean};
+
 /** How long a pause ends a type-ahead query, in milliseconds (the APG examples' 500). */
 const TYPE_AHEAD_PAUSE = 500;
 
@@ -265,9 +282,6 @@ const PAGE_KEYS: KeyCommand[] = ['palette', 'nextfinding', 'prevfinding', 'undom
 
 /** How many first pages "Expand all" asks for at once. */
 const EXPAND_ALL_PARALLEL = 4;
-
-/** The bulk dock's dialogue while one is open; a delete holds the competencies checked and, once read, what core says. */
-type BulkLayer = {kind: 'appearance'} | {kind: 'move'} | {kind: 'delete', ids: number[], summary: DeletionSummary | null};
 
 /** The inline editor of the outline: a rename in place, or a new competency after a sibling (null: first child). */
 type EditorState = {mode: 'rename', id: number} | {mode: 'create', parent: number, after: number | null, serial: number};
@@ -369,6 +383,15 @@ const OPENS: ActionId[] = ['fwedit', 'fwlevels', 'fwscale', 'addtop', 'fwdelete'
 /** No lens marks. */
 const NO_MARKS: Map<number, ItemMark> = new Map();
 
+/** The item of a menu that leads to the dock; it is no action of the registry, since it changes nothing. */
+const TO_THE_DOCK = 'todock';
+
+/** The dock's first action. */
+const DOCK_ACTION = '.local-dimensions-hubv2-dockactions button';
+
+/** The panel's list of the picks. */
+const PICKS_REGION = '[data-region="picks"]';
+
 /** No findings marked. */
 const NO_FINDINGS: Map<number, number> = new Map();
 
@@ -406,6 +429,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // Whether the focus stays where it is, and the map too unless the card is out of its view.
     const centreQuietly = useRef(false);
     const centreStill = useRef(false);
+    // The walk that led to it, which gives the focus its own way; null for none.
+    const centreFor = useRef<Walk | null>(null);
     // The row a move ended at, and the room the message about it takes over the tree's foot.
     const [landed, setLanded] = useState<{key: string, serial: number} | null>(null);
     const [messageroom, setMessageroom] = useState(0);
@@ -496,16 +521,31 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [names, setNames] = useState<Record<number, string>>({});
     const naming = useRef(new Set<number>());
     const namedPaths = useRef<Record<number, number[]>>({});
-    // What fills the panel, the checker or the lens's list (usefilling.ts), and the finding chosen last.
-    const [findingAt, setFindingAt] = useState<number | null>(null);
-    const findingAtRef = useRef<number | null>(null);
+    // The competencies picked for the bulk dock, for a manager only (usebulk.ts; the selection variant, Design System D129).
+    const multiselect = framework.canmanage;
+    const bulkHost = useRef<BulkHost | null>(null);
+    const several = useBulk(framework.id, tree, bulkHost);
+    const {picked, pickedRef} = several;
+    // The Tab stop of each pane as the pointer goes down, from which a range starts when nothing was picked before it.
+    const stops = useRef<Record<Pane, string>>({outline: FRAMEWORK_ID, map: FRAMEWORK_ID});
+    // The last press that picked: what follows it on the same item makes no double click.
+    const pickpress = useRef<Press | null>(null);
+    // What fills the panel, the checker, the lens's list or the picks, and where each was left (usefilling.ts).
     const checkButton = useRef<HTMLButtonElement>(null);
     const lensButton = useRef<HTMLButtonElement>(null);
     const listButton = useRef<HTMLButtonElement>(null);
     const fillingHeading = useRef<HTMLHeadingElement>(null);
-    const filling = useFilling({heading: fillingHeading, summary: summaryRef, listbutton: listButton, lensbutton: lensButton});
-    const {selected: endFilling} = filling;
+    const filling = useFilling({heading: fillingHeading, summary: summaryRef, listbutton: listButton, lensbutton: lensButton},
+        several);
+    const {selected: endFilling, checkRef, turnCheck} = filling;
     const checker = filling.content.filling === 'checker';
+    const checkerRef = useRef(checker);
+    checkerRef.current = checker;
+    // Whether the person is at the findings: the checker is open, or can be gone back to.
+    const checking = checker || filling.content.ways.includes('checker');
+    // How many times something was selected, and a finding asked for: what is read for one says nothing to who went on.
+    const choices = useRef(0);
+    const walks = useRef(0);
     // The panes' widths, the panel's rail and what of the panel stays from one competency to the next.
     const side = usePanes({
         saved: props.panes,
@@ -519,7 +559,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     });
     // What had the focus in the panel goes with what the panel stops showing, or with the panel. A move's own buttons are let
     // go of: where the focus goes from them is the move's to say.
-    const heldpanel = useHeldFocus((gone) => (gone.closest('.local-dimensions-hubv2-movesec') ? null
+    // So does the last pick's cross: the focus is the panes' again (usebulk.ts).
+    const heldpanel = useHeldFocus((gone) => (gone.closest('.local-dimensions-hubv2-movesec')
+        || (gone.closest(PICKS_REGION) && pickedRef.current.ids.length === 0) ? null
         : side.refs.rail.current ?? side.refs.name.current ?? fillingHeading.current));
     // The button that expands the workspace goes with its own press where the panes stand one under the other.
     const heldexpand = useHeldFocus(() => commandsbutton.current);
@@ -536,19 +578,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const relating = useRef<number | null>(null);
     // The items a change being confirmed touches (impact.ts).
     const [impact, setImpactState] = useState<Set<number>>(NO_IMPACT);
-    // The competencies picked for the bulk dock, for a manager only (the selection variant, Design System D129), and
-    // the dock's dialogue.
-    const multiselect = framework.canmanage;
-    const [picked, setPicked] = useState<Picked>(NONE);
-    const pickedRef = useRef<Picked>(picked);
-    pickedRef.current = picked;
-    const [bulk, setBulk] = useState<BulkLayer | null>(null);
-    const bulkRef = useRef<BulkLayer | null>(bulk);
-    bulkRef.current = bulk;
     // Every move, and whatever else changes an order (usemoves.ts); what it needs of the workspace is lent further down.
     const movesHost = useRef<MovesHost | null>(null);
     const moves = useMoves(labels, framework.id, mac, movesHost);
     const {question, wrote, busy} = moves;
+    // What the dock does, with the window or the dialogue of it that is open (usebulkruns.ts); lent what it needs further down.
+    const runsHost = useRef<RunsHost | null>(null);
+    const runs = useBulkRuns(labels, framework.id, several, moves, runsHost);
+    const {layer: bulk} = runs;
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -560,7 +597,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const dragHost = useRef<DragHost | null>(null);
     const {dragged, barred, ...drag} = useTreeDrag(listRef, dragLayer, dragHost, rows, moves.working);
     // What draws the tab again waits for the form, the name, the dialogue or the list that is open, or it would throw it away,
-    // for a row being dragged, and for a move or a structure's visibility being written, whose end nobody would be told.
+    // for a row being dragged, and for a move, one of the dock's runs or a structure's visibility being written, whose end nobody
+    // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
     const layers = [editor, moveDialog, question, bulk, usageWindow, barlayer];
@@ -572,7 +610,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          *
          * @returns {boolean} Whether it is.
          */
-        busy: () => formRef.current !== null || layersRef.current || busy() || writes.busy(),
+        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -587,7 +625,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working, writes.working]);
+    }, [form, ...layers, dragged, moves.working, runs.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -656,14 +694,30 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [commit]);
 
     /**
-     * Make a competency drawable: load every branch along its path (further pages too, until it
-     * is among them) and open its ancestors.
+     * Load further pages of a branch that is loaded until a child is among them, or there are no more.
+     *
+     * @param {number} parent The parent.
+     * @param {number} child The child.
+     * @returns {Promise} Resolves once it is, or the branch is exhausted.
+     */
+    const reachChild = useCallback(async(parent: number, child: number): Promise<void> => {
+        while (!branchHas(treeRef.current, parent, child)) {
+            const branch = treeRef.current.branches[parent];
+            if (!branch || branch.ids.length >= branch.total) {
+                break;
+            }
+            await loadPage(parent, true);
+        }
+    }, [loadPage]);
+
+    /**
+     * Load every branch along a competency's path, further pages too, until it is among them, and open none.
      *
      * @param {number} id The competency.
      * @param {Array} pathids Its ancestors, root first.
-     * @returns {Promise} Resolves once it is on the canvas (or its branch is exhausted).
+     * @returns {Promise} Resolves once it is in the tree (or its branch is exhausted).
      */
-    const ensureVisible = useCallback(async(id: number, pathids: number[]): Promise<void> => {
+    const loadPath = useCallback(async(id: number, pathids: number[]): Promise<void> => {
         const chain = [ROOT, ...pathids];
         for (let index = 0; index < chain.length; index++) {
             const parent = chain[index];
@@ -671,16 +725,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (!hasBranch(treeRef.current, parent)) {
                 await loadPage(parent, false);
             }
-            while (!branchHas(treeRef.current, parent, child)) {
-                const branch = treeRef.current.branches[parent];
-                if (!branch || branch.ids.length >= branch.total) {
-                    break;
-                }
-                await loadPage(parent, true);
-            }
+            await reachChild(parent, child);
         }
+    }, [loadPage, reachChild]);
+
+    /**
+     * Make a competency drawable: load every branch along its path and open its ancestors.
+     *
+     * @param {number} id The competency.
+     * @param {Array} pathids Its ancestors, root first.
+     * @returns {Promise} Resolves once it is on the canvas (or its branch is exhausted).
+     */
+    const ensureVisible = useCallback(async(id: number, pathids: number[]): Promise<void> => {
+        await loadPath(id, pathids);
         commit((current) => expandPath(current, pathids));
-    }, [commit, loadPage]);
+    }, [commit, loadPath]);
 
     /**
      * Read the competencies related to one; a later selection discards an earlier answer. A failure is said in the panel.
@@ -713,20 +772,22 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 
     /**
      * Select a competency, or the framework with null, and keep it in the address. A selection ends what fills the panel,
-     * unless that is what led to it (panelstate.ts).
+     * or leaves the way back to it, unless that is what led to it (panelstate.ts).
      *
      * @param {number|null} id The competency.
-     * @param {boolean} led Whether a finding or a name of the list led there.
+     * @param {string} cause How it came to be selected: by the person, by what fills the panel, or by what became of the one
+     *     selected until now.
      * @returns {void}
      */
-    const choose = useCallback((id: number | null, led: boolean = false): void => {
+    const choose = useCallback((id: number | null, cause: Exclude<Cause, 'displaced'> = 'chosen'): void => {
+        choices.current++;
         if (id !== selectedRef.current) {
             // It is of the competency selected until now, which may be gone.
             setUsageWindow(null);
         }
         selectedRef.current = id;
         setSelected(id);
-        endFilling(led);
+        endFilling(cause);
         rememberSelection(id);
         setRelated({status: 'loading', items: []});
         if (id === null) {
@@ -745,10 +806,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @param {number} id The competency.
      * @param {Array|null} pathids Its ancestors, root first, null when the server does not know it.
-     * @param {boolean} led Whether what fills the panel led there.
-     * @returns {Promise} Resolves with whether it was there.
+     * @param {string} cause How it comes to be selected.
+     * @param {object|null} walk What walks to a finding.
+     * @returns {Promise} Resolves with whether it was gone to.
      */
-    const reveal = useCallback((id: number, pathids: number[] | null, led: boolean = false): Promise<boolean> =>
+    const reveal = useCallback((id: number, pathids: number[] | null, cause: Exclude<Cause, 'displaced'> = 'chosen',
+        walk: Walk | null = null): Promise<boolean> =>
         goTo(id, pathids, {
             open: ensureVisible,
             /**
@@ -766,7 +829,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
              */
             select: (found) => {
                 centreOn.current = competencyKey(found);
-                choose(found, led);
+                centreFor.current = walk;
+                choose(found, cause);
             },
             /**
              * Say that it is gone, where everybody sees and hears it, and read again what named it.
@@ -780,6 +844,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     readInsightsAgain.current().catch(notifyError);
                 }
             },
+            still: walk?.still,
         }), [choose, ensureVisible, labels]);
 
     /**
@@ -801,7 +866,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             await reloadBranch(fresh.parentid);
         }
         await refreshParent(fresh.parentid);
-        await reveal(id, answer.pathids ?? []);
+        // One the form moved while its finding is being mended is the finding's still.
+        await reveal(id, answer.pathids ?? [], selectedRef.current === id ? 'followed' : 'chosen');
     }, [commit, refreshParent, reloadBranch, reveal]);
 
     /**
@@ -817,7 +883,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (!answer.found || !answer.node) {
             commit((current) => removeNode(current, id));
             if (selectedRef.current === id) {
-                choose(null);
+                choose(null, 'followed');
             }
             return;
         }
@@ -982,13 +1048,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (!insightsAsk.current(ticket)) {
                 return undefined;
             }
+            const before = indexRef.current;
             const index = indexInsights(answer);
             indexRef.current = index;
             insightsStatus.current = 'ready';
             setInsights({status: 'ready', index});
-            // The positions of the findings changed with the answer.
-            findingAtRef.current = null;
-            setFindingAt(null);
+            // The walk goes on from where it stood, among the findings as they are now.
+            turnCheck((view) => ({...view, place: resume(before?.findings ?? [], index.findings, view.place)}));
+            const total = index.findings.length;
+            if (checkerRef.current && before && before.findings.length !== total) {
+                setAnnouncement(total === 0 ? labels.hubv2_checker_none : fillCount(labels, 'hubv2_findings', total));
+            }
             return undefined;
         }, () => {
             if (insightsAsk.current(ticket)) {
@@ -997,7 +1067,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             }
             return undefined;
         });
-    }, [framework.id, insightsAsk]);
+    }, [framework.id, insightsAsk, labels, turnCheck]);
     readInsightsAgain.current = loadInsights;
 
     /**
@@ -1091,15 +1161,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * The box of a card on the map, its toolbar's room above it included.
      *
      * @param {string} key The node's key.
+     * @param {number} zoom The zoom it is to be seen at.
      * @returns {object|null} The box, in the map's coordinates, or null while it is not placed.
      */
-    const boxOf = (key: string): Rect | null => {
-        const position = graphRef.current?.positions[key];
+    const boxOf = (key: string, zoom: number = flow.getZoom()): Rect | null => {
+        const position = graphRef.current.positions[key];
         if (!position) {
             return null;
         }
         // The toolbar keeps its size, so the room it takes above the card grows as the map is zoomed out.
-        const room = framework.canmanage ? TOOLBAR_ROOM / flow.getZoom() : 0;
+        const room = framework.canmanage ? TOOLBAR_ROOM / zoom : 0;
         return {x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room};
     };
 
@@ -1381,6 +1452,38 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Describe the framework when the competency selected is in the tree no more.
+     *
+     * @returns {void}
+     */
+    const deselectGone = (): void => {
+        if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
+            choose(null, 'followed');
+        }
+    };
+
+    /**
+     * Read a competency again and, for as long as they are gone, those above it, then the branch of the first that is there.
+     *
+     * @param {number} id The competency, ROOT for the top level.
+     * @returns {Promise} Resolves once in the tree.
+     */
+    const rereadFrom = async(id: number): Promise<void> => {
+        let at = id;
+        while (at !== ROOT) {
+            const above = treeRef.current.nodes[at]?.parentid ?? ROOT;
+            await refreshNode(at);
+            if (treeRef.current.nodes[at]) {
+                break;
+            }
+            at = above;
+        }
+        if (hasBranch(treeRef.current, at)) {
+            await reloadBranch(at);
+        }
+    };
+
+    /**
      * Take a competency the server no longer has out of the tree, with those above it that are gone too, and read again
      * the branch they were in.
      *
@@ -1389,21 +1492,28 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const dropGone = (id: number): void => {
         track('refresh', (async() => {
-            let at = id;
-            while (at !== ROOT) {
-                const above = treeRef.current.nodes[at]?.parentid ?? ROOT;
-                await refreshNode(at);
-                if (treeRef.current.nodes[at]) {
-                    break;
-                }
-                at = above;
+            await rereadFrom(id);
+            deselectGone();
+            setCount(await countCompetencies(framework.id));
+            settled('delete');
+        })()).catch(notifyError);
+    };
+
+    /**
+     * Take several competencies the server no longer has out of the tree at once, and read again the branches they were in.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {void}
+     */
+    const dropMissing = (ids: number[]): void => {
+        const parents = [...new Set(ids.map((id) => treeRef.current.nodes[id]?.parentid ?? ROOT))];
+        commit((current) => ids.reduce(removeNode, current));
+        deselectGone();
+        track('refresh', (async() => {
+            for (const parent of parents) {
+                await rereadFrom(parent);
             }
-            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
-                choose(null);
-            }
-            if (hasBranch(treeRef.current, at)) {
-                await reloadBranch(at);
-            }
+            deselectGone();
             setCount(await countCompetencies(framework.id));
             settled('delete');
         })()).catch(notifyError);
@@ -1462,9 +1572,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @param {object|null} node The competency to edit, or null.
      * @param {object|null} parent The new competency's parent, or null for the top level.
+     * @param {string} section The field it is opened at; its beginning when left out.
      * @returns {void}
      */
-    const openForm = (node: StructureNode | null, parent: StructureNode | null): void => {
+    const openForm = (node: StructureNode | null, parent: StructureNode | null, section?: string): void => {
         if (formRef.current) {
             return;
         }
@@ -1482,6 +1593,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 formclass: FORM_CLASS,
                 title,
                 args,
+                section,
                 item: node ? competencyKey(node.id) : parentKey(args.parentid),
                 /**
                  * Show what was saved in the tree, on the map and in the panel.
@@ -1754,81 +1866,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     return;
                 }
                 commit((current) => removeNode(current, node.id));
-                choose(null);
+                choose(null, 'followed');
                 await reloadBranch(node.parentid);
                 await refreshParent(node.parentid);
                 setCount(await countCompetencies(framework.id));
                 settled('delete');
             })());
         }).catch(notifyError);
-    };
-
-    /**
-     * Change the picks; the ref is what keys read between renders.
-     *
-     * @param {Function} update From the current picks to the next.
-     * @returns {void}
-     */
-    const updatePicked = (update: (current: Picked) => Picked): void => {
-        pickedRef.current = update(pickedRef.current);
-        setPicked(pickedRef.current);
-    };
-
-    /**
-     * Pick a competency for the bulk dock, or release it: its box, Space on its item, Ctrl+click on its card. A
-     * manager's only, outside the move mode.
-     *
-     * @param {number} id The competency.
-     * @returns {void}
-     */
-    const pick = (id: number): void => {
-        if (!multiselect || movingRef.current !== null || !treeRef.current.nodes[id]) {
-            return;
-        }
-        updatePicked((current) => togglePicked(current, id));
-    };
-
-    /**
-     * Release every pick, and say so.
-     *
-     * @returns {void}
-     */
-    const clearPicked = (): void => {
-        updatePicked(() => NONE);
-        announce(labels.hubv2_bulk_cleared);
-    };
-
-    /**
-     * Read what core says of deleting each topmost pick, then show the confirmation with it.
-     *
-     * @returns {void}
-     */
-    const checkDeletion = (): void => {
-        const ids = topmost(treeRef.current, pickedRef.current.ids);
-        setBulk({kind: 'delete', ids, summary: null});
-        track('bulk', deleteChecks(ids)).then((checks) => {
-            const summary = deletionSummary(labels, ids.map((id, index) => ({
-                id,
-                name: treeRef.current.nodes[id]?.shortname ?? '',
-                check: checks[index] ?? null,
-            })));
-            setBulk((current) => (current && current.kind === 'delete' && current.ids === ids ? {...current, summary} : current));
-            setImpact(new Set(summary.allowed));
-            return null;
-        }).catch((error: unknown) => {
-            setBulk(null);
-            notifyError(error);
-        });
-    };
-
-    /**
-     * Close the bulk dock's dialogue without acting.
-     *
-     * @returns {void}
-     */
-    const closeBulk = (): void => {
-        setBulk(null);
-        setImpact(NO_IMPACT);
     };
 
     /**
@@ -1858,9 +1902,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             }
             setCount(await countCompetencies(framework.id));
         } finally {
-            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
-                choose(null);
-            }
+            deselectGone();
         }
     };
 
@@ -1892,184 +1934,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Set the appearance of every pick in one call, all or nothing, and put the answer's values on the loaded nodes.
-     *
-     * @param {Array} fields The fields not left as they are.
-     * @returns {Promise} Resolves with what went wrong in words, or null once applied.
-     */
-    const commitAppearance = async(fields: FieldEntry[]): Promise<string | null> => {
-        const ids = pickedRef.current.ids;
-        const asked = bulkRef.current;
-        wrote();
-        try {
-            const answer = await track('bulk', setAppearance(framework.id, ids, fields));
-            const names = APPEARANCE_FIELDS as readonly string[];
-            commit((current) => answer.competencies.reduce((next, item) => {
-                const known = next.nodes[item.id];
-                if (!known) {
-                    return next;
-                }
-                const fresh = {...known};
-                item.fields.filter((field) => names.includes(field.name)).forEach((field) => {
-                    fresh[field.name as AppearanceName] = field.value;
-                });
-                return replaceNode(next, fresh);
-            }, current));
-            setBulk(null);
-            updatePicked(() => NONE);
-            announce(appearanceOutcome(labels, answer.changed.length));
-            settled('bulkappearance');
-            return null;
-        } catch (error) {
-            /**
-             * Read the competencies' values as the server has them.
-             *
-             * @returns {Promise} Resolves once in the tree.
-             */
-            const reread = async(): Promise<void> => {
-                const fresh = (await getNodes(ids)).flatMap((answer) => answer.node ?? []);
-                commit((current) => fresh.reduce((next, node) => (next.nodes[node.id] ? replaceNode(next, node) : next), current));
-            };
-            const words = isRefusal(error) ? messageOf(error)
-                : await afterSilence(labels.hubv2_bulk_appearance_unknown, reread);
-            return answerIn(bulkRef.current === asked, words);
-        }
-    };
-
-    /**
-     * Why one of the dock's moves stopped the run, in words. One nobody knows the end of has none (moveOutcome()).
-     *
-     * @param {number} id The competency.
-     * @param {object} outcome How it ended.
-     * @param {number} target The new parent.
-     * @returns {string|null} The words; null when it is under the new parent, and the run goes on.
-     */
-    const stopWords = (id: number, outcome: MoveOutcome, target: number): string | null => {
-        const elsewhere = fill(labels.hubv2_move_elsewhere, nameNow(id));
-        switch (outcome.kind) {
-            case 'moved':
-            case 'same':
-                return null;
-            case 'partly':
-                return outcome.at.parent === target ? null : outcome.reason || elsewhere;
-            case 'ask':
-                return ruleNotes(labels, outcome.rules).join(' ');
-            case 'inside':
-                return labels.hubv2_moveinvalid;
-            case 'gone':
-                return fill(labels.hubv2_move_gone, nameNow(outcome.what === 'parent' ? target : id));
-            case 'lost':
-                return fill(labels.hubv2_move_lost, nameNow(id));
-            case 'not':
-            case 'unknown':
-                return outcome.reason;
-            default:
-                return elsewhere;
-        }
-    };
-
-    /**
-     * Move every topmost pick to the end of one parent's children, in the tree's order, saying the progress. Each is a move
-     * of its own, read again just before it is written: a rule somebody set meanwhile, a parent that is now inside the
-     * competency, or a competency that is elsewhere stops the run, as core's refusal does. The tree follows each; what did
-     * not move stays picked. A run that stopped is told in the message, where a move nobody knows the end of can be read again.
-     *
-     * @param {number} target The new parent, ROOT for the top level.
-     * @param {Array} agreed The parents whose rule the dialogue named.
-     * @returns {void}
-     */
-    const bulkMove = (target: number, agreed: number[]): void => {
-        closeBulk();
-        const plan = movePlan(treeRef.current, pickedRef.current.ids, target);
-        wrote(plan.move);
-        moves.run(async({fly, live, mark}) => {
-            const result: MoveResult = {moved: 0, skipped: plan.skipped.length, refused: null, left: 0};
-            let stopped: number | null = null;
-            let lost: Flight | null = null;
-            for (let index = 0; index < plan.move.length && stopped === null; index++) {
-                const id = plan.move[index];
-                const name = nameNow(id);
-                announce(fillObject(labels.hubv2_bulk_move_progress, {
-                    position: String(index + 1),
-                    total: String(plan.move.length),
-                }));
-                mark(id, atTheEnd(target));
-                const outcome = await fly(moveAsk(treeRef.current, id, atTheEnd(target), agreed));
-                if (!live()) {
-                    return;
-                }
-                const reason = stopWords(id, outcome, target);
-                if ('placed' in outcome && outcome.placed) {
-                    const {placed} = outcome;
-                    commit((current) => settleMove(current, placed));
-                } else if (outcome.kind === 'gone' && outcome.remove.length > 0) {
-                    dropGone(outcome.remove[0]);
-                }
-                if (reason === null) {
-                    result.moved++;
-                } else {
-                    stopped = index;
-                    lost = outcome.kind === 'unknown' ? outcome.flight : null;
-                    result.refused = {name, reason: lost ? null : reason};
-                    result.left = plan.move.length - index - 1;
-                }
-            }
-            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
-                choose(null);
-            }
-            const kept = stopped === null ? [] : plan.move.slice(stopped);
-            updatePicked((current) => (stopped === null ? NONE : keepOnly(current, kept)));
-            if (result.moved > 0) {
-                settled('bulkmove');
-            }
-            const words = moveOutcome(labels, result);
-            if (result.refused) {
-                moves.tell({text: words, said: words, failed: true}, lost);
-            } else {
-                announce(words);
-            }
-        }).catch(notifyError);
-    };
-
-    /**
-     * Delete the picks the check allowed, one core call each; one core refuses at the commit is kept and named, as
-     * every one the check refused. A competency the check refused is never attempted. One nobody answered for ends the run and
-     * is told to be so, never as kept, since core may have deleted it; the branches are read again, and what is still there
-     * stays picked. What the confirmation could not foresee is told in the message.
-     *
-     * @param {object} summary What the check said.
-     * @returns {void}
-     */
-    const bulkDelete = (summary: DeletionSummary): void => {
-        closeBulk();
-        wrote();
-        track('bulk', (async() => {
-            // As they were: what is deleted, or may be, leaves the tree.
-            const {nodes} = treeRef.current;
-            const {deleted, refused, lost, left} = await deleteEach(summary.allowed, (id) => deleteCompetency(id), (id) =>
-                commit((current) => removeNode(current, id)));
-            const tried = lost === null ? deleted : [...deleted, lost];
-            const parents = [...new Set(tried.map((id) => nodes[id]?.parentid ?? ROOT))];
-            const names = [...summary.refused.map((item) => item.name), ...refused.map((id) => nodes[id]?.shortname ?? '')];
-            const told = deleteOutcome(labels, {
-                deleted: deleted.length, kept: names, lost: lost === null ? null : nodes[lost]?.shortname ?? '', left: left.length,
-            });
-            const words = await afterSilence(told, () => rereadDeleted(parents));
-            const kept = [...summary.refused.map((item) => item.id), ...refused, ...(lost === null ? [] : [lost]), ...left]
-                .filter((id) => treeRef.current.nodes[id]);
-            updatePicked((current) => (kept.length === 0 ? NONE : keepOnly(current, kept)));
-            if (tried.length > 0) {
-                settled('bulkdelete');
-            }
-            if (refused.length > 0 || lost !== null || words !== told) {
-                moves.tell({text: words, said: words, failed: true});
-            } else {
-                announce(words);
-            }
-        })()).catch(notifyError);
-    };
-
-    /**
      * Run one of the bulk dock's actions: each opens its dialogue, a delete once core's reasons are asked for.
      *
      * @param {string} id The action.
@@ -2077,10 +1941,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const runBulkAction = (id: ActionId): void => {
         setMenu(null);
-        if (id === 'bulkappearance' || id === 'bulkmove') {
-            setBulk({kind: id === 'bulkappearance' ? 'appearance' : 'move'});
+        if (id === 'bulkappearance') {
+            runs.openAppearance(treeOrder(treeRef.current).filter((other) => pickedRef.current.ids.includes(other)), false);
+        } else if (id === 'bulkmove') {
+            runs.openMove();
         } else if (id === 'bulkdelete') {
-            checkDeletion();
+            runs.openDeletion();
         }
     };
 
@@ -2101,11 +1967,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * What asks for one does not end what fills the panel: it is that, or it shows the one selected already.
      *
      * @param {number} id The competency, ROOT for the framework.
-     * @returns {Promise} Resolves with whether it was there.
+     * @param {object|null} walk What walks to a finding.
+     * @returns {Promise} Resolves with whether it was gone to.
      */
-    const revealId = (id: number): Promise<boolean> => {
+    const revealId = (id: number, walk: Walk | null = null): Promise<boolean> => {
         if (id === ROOT) {
-            choose(null, true);
+            choose(null, 'led');
             focusItem(FRAMEWORK_ID);
             return Promise.resolve(true);
         }
@@ -2117,7 +1984,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         } else {
             path = getNode(id).then((answer) => (answer.found ? answer.pathids ?? [] : null));
         }
-        return track('reveal', path.then((pathids) => reveal(id, pathids, true)));
+        return track('reveal', path.then((pathids) => reveal(id, pathids, 'led', walk)));
     };
 
     /**
@@ -2131,52 +1998,89 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Choose a finding: mark it in the list, reveal and select its item in both panes with the checker kept open,
-     * and say which it is ("Finding 2 of 6: No description, Domain A").
+     * Begin a walk to a finding, from where the person is now.
      *
-     * @param {number} position The finding's place in the list.
-     * @param {Array} ordered The findings, in the list's order.
-     * @returns {Promise} Resolves once revealed.
+     * @returns {object} The walk.
      */
-    const revealFinding = async(position: number, ordered: ReturnType<typeof orderFindings>): Promise<void> => {
-        const check = ordered[position];
-        if (!check) {
+    const startWalk = (): Walk => {
+        const mine = ++walks.current;
+        const since = choices.current;
+        return {
+            had: document.activeElement,
+            /**
+             * Whether it is still wanted: no other was asked for, and nothing was selected since.
+             *
+             * @returns {boolean} Whether it is.
+             */
+            still: () => mine === walks.current && since === choices.current,
+        };
+    };
+
+    /**
+     * Go to a finding: mark it in the list, open the part and the page that hold it, select its competency in both panes with
+     * the checker kept open, and say which it is ("Finding 2 of 6: No description, Domain A"). The focus goes to the competency,
+     * in the pane last acted in, so its menu mends it and F8 goes on.
+     *
+     * @param {number} at The finding's place in the list.
+     * @param {object} walk What walks there.
+     * @returns {Promise} Resolves once there.
+     */
+    const goToFinding = async(at: number, walk: Walk): Promise<void> => {
+        const index = indexRef.current;
+        const check = index?.findings[at];
+        if (!index || !check || !walk.still()) {
             return;
         }
-        findingAtRef.current = position;
-        setFindingAt(position);
-        if (!(await revealId(check.competencyid))) {
+        turnCheck((view) => standOn(view, index.parts, at));
+        if (!(await revealId(check.competencyid, walk))) {
             return;
         }
-        const name = check.competencyid === ROOT
-            ? framework.shortname
-            : treeRef.current.nodes[check.competencyid]?.shortname ?? '';
         announce(fillObject(labels.hubv2_checker_position, {
-            position: String(position + 1),
-            total: String(ordered.length),
+            position: String(at + 1),
+            total: String(index.findings.length),
             title: codeTitle(labels, check.code),
-            name,
+            name: check.competencyid === ROOT ? framework.shortname : nameNow(check.competencyid),
         }));
     };
 
     /**
-     * Open the checker in the panel, reading the insights when they are not read yet, its heading focused.
+     * Go back to the findings, to the one gone to last: from the tree, where the walk leaves the focus, or from what the panel
+     * describes meanwhile.
+     *
+     * @returns {void}
+     */
+    const backToFindings = (): void => {
+        setMenu(null);
+        const index = indexRef.current;
+        const {place} = checkRef.current;
+        if (index && place?.on) {
+            turnCheck((view) => standOn(view, index.parts, place.at));
+        }
+        filling.back('checker');
+    };
+
+    /**
+     * Open the checker in the panel, reading the insights when they are not read yet, its heading focused; or go back to it.
      *
      * @returns {void}
      */
     const openChecker = (): void => {
+        if (!checker && checking) {
+            backToFindings();
+            return;
+        }
         setMenu(null);
         filling.open('checker');
         ensureInsights().catch(notifyError);
     };
 
     /**
-     * Close the checker, the focus back on its button.
+     * End the checker, the focus back on its button.
      *
      * @returns {void}
      */
     const closeChecker = (): void => {
-        filling.clear();
+        filling.endCheck();
         checkButton.current?.focus();
     };
 
@@ -2188,6 +2092,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const stepToFinding = (forward: boolean): void => {
+        const walk = startWalk();
         track('finding', (async() => {
             setMenu(null);
             filling.open('checker', {quiet: true});
@@ -2198,13 +2103,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (!index) {
                 return;
             }
-            const ordered = orderFindings(index.answer.checks);
-            const next = stepFinding(ordered.length, findingAtRef.current, forward);
+            const next = stepFinding(index.findings.length, checkRef.current.place, forward);
             if (next === null) {
                 announce(labels.hubv2_checker_none);
                 return;
             }
-            await revealFinding(next, ordered);
+            await goToFinding(next, walk);
         })()).catch(notifyError);
     };
 
@@ -2258,30 +2162,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const leadToLens = (next: Lens): void => {
         changeLens(next);
         filling.open('list', {fromsummary: true});
-    };
-
-    /**
-     * Run an action of the registry on a competency named by a finding, revealing it first
-     * when the tree has not loaded it: the registry decides on the loaded competency.
-     *
-     * @param {string} action The action.
-     * @param {number} id The competency.
-     * @returns {void}
-     */
-    const runOn = (action: ActionId, id: number): void => {
-        /**
-         * Run the action, once the competency is in the tree.
-         *
-         * @returns {void}
-         */
-        const run = (): void => {
-            runAction(action, id);
-        };
-        if (treeRef.current.nodes[id]) {
-            run();
-            return;
-        }
-        revealId(id).then((found) => (found ? run() : undefined)).catch(notifyError);
     };
 
     /**
@@ -2397,8 +2277,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             cancreate: props.structures.cancreate,
             lens: lensRef.current,
             usagelevel: indexRef.current ? indexRef.current.answer.usagelevel : null,
-            findings: indexRef.current ? indexRef.current.answer.checks.length : null,
+            findings: indexRef.current ? indexRef.current.findings.length : null,
+            checking,
             picked: pickedRef.current.ids.length,
+            lastpicked: several.last(),
+            running: runs.busy(),
             undoable: moves.undoable(),
         };
     };
@@ -2438,7 +2321,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {object} The carry.
          */
         keep: () => carryOf(framework.id, treeRef.current, selectedRef.current,
-            (from ?? placeInBar(barbuttons)) === null ? lastPane.current : null),
+            (from ?? placeInBar(barbuttons)) === null ? lastPane.current : null, pickedRef.current.ids),
     });
 
     /**
@@ -2697,6 +2580,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             case 'links':
                 openLinks(target);
                 break;
+            case 'appearance':
+                runs.openAppearance([target.id], true);
+                break;
             case 'relate':
                 openRelated(target);
                 break;
@@ -2834,6 +2720,37 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     });
 
     /**
+     * Do what gives the focus to the panel, once the palette that asked for it has given its own back.
+     *
+     * @param {Function} act What to do.
+     * @returns {void}
+     */
+    const oncePaletteIsGone = (act: () => void): void => {
+        if (palette) {
+            window.requestAnimationFrame(act);
+            return;
+        }
+        act();
+    };
+
+    /**
+     * Pick a set of competencies again, which may take a while to be read. They fill the panel as picks do, unless the person has
+     * selected something meanwhile, which goes on being described.
+     *
+     * @param {Function} take What picks them.
+     * @returns {void}
+     */
+    const bringBack = (take: () => Promise<void>): void => {
+        const since = choices.current;
+        track('picks', take().then(() => {
+            if (since !== choices.current && pickedRef.current.ids.length > 0) {
+                filling.selected('chosen');
+            }
+            return null;
+        })).catch(notifyError);
+    };
+
+    /**
      * Run an action on the move in progress or on the workspace.
      *
      * @param {string} id The action.
@@ -2850,17 +2767,34 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             changeLens(chosen);
             return;
         }
+        const whole: Partial<Record<ActionId, () => void>> = {
+            /**
+             * Pick the last set again.
+             *
+             * @returns {void}
+             */
+            pickagain: () => bringBack(several.again),
+            expandall: expandAll,
+            collapseall: collapseEverything,
+        };
+        if (whole[id]) {
+            whole[id]();
+            return;
+        }
         switch (id) {
             case 'expandview':
             case 'restoreview':
                 side.keep({expanded: id === 'expandview'});
                 break;
             case 'check':
-                openChecker();
+                oncePaletteIsGone(openChecker);
                 break;
             case 'nextfinding':
             case 'prevfinding':
                 stepToFinding(id === 'nextfinding');
+                break;
+            case 'backfindings':
+                oncePaletteIsGone(backToFindings);
                 break;
             case 'moveroot':
                 pickParent(ROOT);
@@ -2875,12 +2809,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 }
                 break;
             }
-            case 'expandall':
-                expandAll();
-                break;
-            case 'collapseall':
-                collapseEverything();
-                break;
             case 'addtop':
                 openForm(null, null);
                 break;
@@ -2917,7 +2845,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         if (waitsForMoves(id) && moves.busy()) {
-            moves.afterwards(() => runAction(id, targetid, item));
+            moves.afterwards(() => runAction(id, targetid, item), opensSomething(id));
             return;
         }
         const scope = specOf(id).scope;
@@ -3043,7 +2971,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const onDouble = (id: number, event: ReactMouseEvent): void => {
-        if (!ownsPress(event.target as Element) && !event.ctrlKey && !event.metaKey) {
+        if (!ownsPress(event.target as Element) && !event.ctrlKey && !event.metaKey && !event.shiftKey
+            && !isSecondPress(pickpress.current, pressOf(id, event))) {
             doubled(id);
         }
     };
@@ -3264,13 +3193,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         if (formRef.current) {
             return;
         }
-        // Escape releases the picks when there are some and no layer, editor or move has the key.
-        if (event.key === 'Escape' && pickedRef.current.ids.length > 0 && menu === null && !palette && movedid === null
-            && bulk === null && usageWindow === null && editorRef.current === null && movingRef.current === null) {
-            event.preventDefault();
-            clearPicked();
-            return;
-        }
         const command = shortcutAction(event, 'map');
         if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
             return;
@@ -3304,6 +3226,34 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Give the focus to the Tab stop of the pane last acted in, or of the one that is drawn, and bring it into sight under the
+     * keyboard: the stop did not move, so nothing else does, and it may have been scrolled away. Under a mouse all stays.
+     *
+     * @returns {void}
+     */
+    const focusStop = (): void => {
+        const pane = drawnPane(lastPane.current, panesRef.current);
+        if (!pane) {
+            return;
+        }
+        const stop = pane === 'outline' ? outlineStop : mapStop;
+        const key = stop.activeRef.current;
+        stop.focusKey(key, false);
+        const item = document.activeElement as HTMLElement;
+        if (!item.matches(`${ROW_SELECTOR}:focus-visible, ${NODE_SELECTOR}:focus-visible`)) {
+            return;
+        }
+        if (pane === 'outline' && listRef.current) {
+            bringIntoSight(listRef.current, item, 0, 'keys');
+        } else if (pane === 'map') {
+            if (side.stacked) {
+                canvasRef.current?.scrollIntoView({block: 'nearest'});
+            }
+            panTo(key);
+        }
+    };
+
+    /**
      * Whether a form or a dialogue is open or on its way, as of this moment: what a press is told before it is drawn.
      *
      * @returns {boolean} Whether one is.
@@ -3332,23 +3282,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const covered = (): boolean => taken() || layered();
 
+    /**
+     * What an Escape could be for now. What has the focus outside the workspace has the key too.
+     *
+     * @returns {object} The uses.
+     */
+    const escapes = (): Omit<EscapeFacts, 'expanded'> => {
+        const active = document.activeElement;
+        return {
+            layer: overlaid() || menu !== null || drag.active() || oldDialogueOpen()
+                || (active !== null && active !== document.body && rootRef.current?.contains(active) !== true),
+            field: active !== null && isTextField(active),
+            move: movingRef.current !== null,
+            area: area.active(),
+            picks: pickedRef.current.ids.length > 0,
+        };
+    };
+
     useExpandedVisit(rootRef);
     useExpanded(rootRef, expanded, {
-        /**
-         * What an Escape could be for now. What has the focus outside the workspace has the key too.
-         *
-         * @returns {object} The uses.
-         */
-        uses: () => {
-            const active = document.activeElement;
-            return {
-                layer: overlaid() || menu !== null || drag.active() || oldDialogueOpen()
-                    || (active !== null && active !== document.body && rootRef.current?.contains(active) !== true),
-                field: active !== null && isTextField(active),
-                move: movingRef.current !== null,
-                picks: pickedRef.current.ids.length > 0,
-            };
-        },
+        uses: escapes,
         /**
          * Give the page back. The focus stays where it is.
          *
@@ -3428,6 +3381,117 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         more: loadMore,
     };
 
+    /**
+     * Whether the person may pick now, as of this moment: the one rule, which every way of picking asks.
+     *
+     * @returns {boolean} Whether they may.
+     */
+    const picksNow = (): boolean => mayPick(multiselect, movingRef.current);
+
+    bulkHost.current = {
+        may: picksNow,
+        /**
+         * The tree as it is now.
+         *
+         * @returns {object} The tree.
+         */
+        tree: () => treeRef.current,
+        /**
+         * The walk as it is now.
+         *
+         * @returns {Array} The items.
+         */
+        order: () => navOrder(treeRef.current),
+        /**
+         * Show the picks in the panel, and say the first of them, with where they are listed: the dock, which counts them from then
+         * on, is not there to be heard yet.
+         *
+         * @param {number} before How many were picked.
+         * @param {number} now How many are.
+         * @param {number} gone How many of a set brought back are not there any more.
+         * @param {boolean} quiet Whether only that is said.
+         * @returns {void}
+         */
+        changed: (before, now, gone, quiet) => {
+            filling.pickedOn();
+            const lists = filling.content.filling === null && side.drawn;
+            const words = [
+                ...(before === 0 && now > 0 && !quiet
+                    ? [`${fillCount(labels, 'hubv2_bulk_selected', now)}.`, ...(lists ? [labels.hubv2_bulk_listed] : [])] : []),
+                ...(gone > 0 ? [fillCount(labels, 'hubv2_bulk_released', gone)] : []),
+            ];
+            if (words.length > 0) {
+                announce(words.join(' '));
+            }
+        },
+        /**
+         * Say that nothing is picked any more, with the way back.
+         *
+         * @param {Function} undo What picks them again.
+         * @returns {void}
+         */
+        cleared: (undo) => moves.notify(
+            {text: labels.hubv2_bulk_cleared, said: labels.hubv2_bulk_cleared, failed: false},
+            {undo, back: focusStop}
+        ),
+        /**
+         * Where the focus is.
+         *
+         * @returns {string} The place.
+         */
+        focusPlace: () => focusPlace(document.activeElement, rootRef.current),
+        focusStop,
+        returning: {
+            /**
+             * Whether the tree has a competency.
+             *
+             * @param {number} id The competency.
+             * @returns {boolean} Whether it does.
+             */
+            has: (id) => treeRef.current.nodes[id] !== undefined,
+            /**
+             * How many children of a parent are loaded.
+             *
+             * @param {number} parent The parent.
+             * @returns {number} The number.
+             */
+            loaded: (parent) => treeRef.current.branches[parent]?.ids.length ?? 0,
+            read: reloadBranch,
+            reach: reachChild,
+            /**
+             * Where the server has competencies.
+             *
+             * @param {Array} ids The competencies.
+             * @returns {Promise} Resolves with the path of each, null for one that is gone.
+             */
+            find: async(ids) => (await getNodes(ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
+        },
+    };
+
+    runsHost.current = {
+        /**
+         * The tree as it is now.
+         *
+         * @returns {object} The tree.
+         */
+        tree: () => treeRef.current,
+        commit,
+        nameOf: nameNow,
+        announce,
+        deselect: deselectGone,
+        drop: dropMissing,
+        reread: rereadDeleted,
+        afterSilence,
+        settled,
+        /**
+         * Mark what a deletion being confirmed touches.
+         *
+         * @param {Array} ids The competencies core would delete.
+         * @returns {void}
+         */
+        mark: (ids) => setImpact(ids.length > 0 ? new Set(ids) : NO_IMPACT),
+        back: focusStop,
+    };
     movesHost.current = {
         /**
          * The tree as it is now.
@@ -3503,6 +3567,31 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Take a click on a competency that a key held makes a pick of it. The focus goes to what was pressed, and nothing is selected.
+     *
+     * @param {number} id The competency, or ROOT, which is never picked.
+     * @param {string} pane The pane.
+     * @param {object} event The click.
+     * @returns {boolean} Whether it was one.
+     */
+    const pickClick = (id: number, pane: Pane, event: ReactMouseEvent): boolean => {
+        const gesture = clickGesture(event);
+        if (gesture === null || id === ROOT || !picksNow() || ownsPress(event.target as Element)) {
+            return false;
+        }
+        pickpress.current = pressOf(id, event);
+        pressed.current = null;
+        if (gesture === 'toggle') {
+            several.pick(id);
+        } else {
+            several.extendTo(competencyOf(stops.current[pane]), id);
+        }
+        actIn(pane);
+        (pane === 'outline' ? outlineStop : mapStop).focusKey(competencyKey(id), false);
+        return true;
+    };
+
+    /**
      * The multi-selection's keys on an item of a pane, a manager's outside the move mode: Space picks or releases a
      * competency (on the framework and a "load more" item it keeps its own work), Shift+Up and Shift+Down move the
      * focus and extend the picks from the anchor, Ctrl+A (Cmd+A) picks the drawn competencies of the item's level.
@@ -3512,14 +3601,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {boolean} Whether the key was used.
      */
     const pickKey = (event: ReactKeyboardEvent<HTMLElement>, stop: Roving): boolean => {
-        if (!multiselect || movingRef.current !== null) {
+        if (!picksNow()) {
             return false;
         }
         const key = stop.activeRef.current;
         const id = competencyOf(key);
         const gesture = pickGesture(event);
         if (gesture === 'toggle' && id !== null) {
-            pick(id);
+            several.pick(id);
             return true;
         }
         if (gesture === 'up' || gesture === 'down') {
@@ -3527,7 +3616,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return true;
         }
         if (gesture === 'level') {
-            updatePicked((current) => pickLevel(current, navOrder(treeRef.current), key));
+            several.level(key);
             return true;
         }
         return false;
@@ -3552,7 +3641,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         stop.focusKey(next.key);
         const to = competencyOf(next.key);
         if (to !== null) {
-            updatePicked((current) => extend(current, order, from, to));
+            several.extendTo(from, to);
         }
     };
 
@@ -3893,8 +3982,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     useLensSaid(labels, lens, measure, legend, announce);
     useEmptied(filling, listsNothing(index, legend));
     const findingsmarked = useMemo(
-        () => (checker && index ? findingCounts(index.answer.checks) : NO_FINDINGS),
-        [checker, index]
+        () => (checking && index ? findingCounts(index.findings) : NO_FINDINGS),
+        [checking, index]
     );
     const findingwords = useCallback((total: number): string => fillCount(labels, 'hubv2_findings', total), [labels]);
     const decor = useMemo(() => ({
@@ -3927,6 +4016,40 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const relatedwords = useCallback((total: number): string => fillCount(labels, 'hubv2_outline_related', total), [labels]);
     const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
     const pickedset = useMemo(() => new Set(picked.ids), [picked]);
+    const graphRef = useRef<Graph>({nodes: [], edges: [], positions: {}});
+    const inside = useMemo(() => heldInside(tree, picked.ids, drawn), [tree, picked, drawn]);
+    const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
+    const area = useArea(canvasRef, panes.map, {
+        may: picksNow,
+        /**
+         * Where the cards are.
+         *
+         * @returns {object} The places, by key.
+         */
+        positions: () => graphRef.current.positions,
+        /**
+         * The map's view.
+         *
+         * @returns {object} The view.
+         */
+        viewport: () => flow.getViewport(),
+        pick: several.area,
+    });
+    useEscape(area.on || picked.ids.length > 0, {
+        uses: escapes,
+        ends: {
+            /**
+             * Turn picking by area off.
+             *
+             * @returns {void}
+             */
+            area: () => turnArea(false),
+            picks: several.clear,
+        },
+    });
+    const {touched} = area;
+    // What the rectangle touches looks picked before it is let go of.
+    const cardspicked = useMemo(() => (touched === null ? pickedset : new Set([...pickedset, ...touched])), [pickedset, touched]);
     const graph = useMemo(() => buildGraph({
         tree,
         framework: {...framework, competencycount: count},
@@ -3939,19 +4062,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             name: nameOf,
             framework: frameworkName,
             picked: labels.hubv2_bulk_picked,
+            inside: insidewords,
             related: relatedwords,
         },
         rtl,
         decor,
-        picked: pickedset,
-    }), [tree, framework, count, selected, relatedids, moving, labels, moreLabel, nameOf, frameworkName, relatedwords, rtl, decor,
-        pickedset]);
+        picked: cardspicked,
+        inside,
+    }), [tree, framework, count, selected, relatedids, moving, labels, moreLabel, nameOf, frameworkName, relatedwords, insidewords,
+        rtl, decor, cardspicked, inside]);
 
-    // A pick that left the tree (deleted, or forgotten with a branch after a move) leaves the picks.
-    useEffect(() => {
-        updatePicked((current) => prune(current, tree));
-    }, [tree]);
-    const graphRef = useRef(graph);
     graphRef.current = graph;
 
     // Only the Tab stop's node object changes when the stop moves: React Flow redraws that wrapper alone.
@@ -3980,6 +4100,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // After a reload of the pane for this framework (an action on it), open again what the viewer had opened,
     // as many children loaded as before, and select what was selected (carry.ts). Once, at mount.
     const carried = useCarried(framework.id);
+    const {takeBack} = several;
+    const latestBring = useRef(bringBack);
+    latestBring.current = bringBack;
     useEffect(() => {
         const carry = carried.current;
         carried.current = null;
@@ -3992,48 +4115,62 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 await reloadBranch(ROOT, carry.loaded[ROOT]);
             }
             for (const {id, pathids} of carry.expanded) {
-                await ensureVisible(id, pathids);
+                // One that was open in a branch closed since stays there: what was closed comes back closed.
+                await loadPath(id, pathids);
                 if (!treeRef.current.nodes[id]) {
                     continue;
                 }
                 await reloadBranch(id, carry.loaded[id] ?? 1);
                 commit((current) => setExpanded(current, id, true));
             }
-            const picked = carry.selected;
-            if (picked) {
-                await ensureVisible(picked.id, picked.pathids);
-                if (treeRef.current.nodes[picked.id]) {
-                    centreOn.current = competencyKey(picked.id);
+            const chosen = carry.selected;
+            if (chosen) {
+                await ensureVisible(chosen.id, chosen.pathids);
+                if (treeRef.current.nodes[chosen.id]) {
+                    centreOn.current = competencyKey(chosen.id);
                     centreQuietly.current = carry.pane !== null || frombar;
-                    choose(picked.id);
+                    choose(chosen.id);
                 }
             }
             if (carry.pane && focusIsFree(document.activeElement, rootRef.current)) {
                 giveFocusBack({kind: 'item', pane: carry.pane}, itemKey(ROOT));
             }
+            latestBring.current(() => takeBack(carry.picked, true));
         })()).catch(notifyError);
-    }, [carried, choose, commit, ensureVisible, reloadBranch, frombar]);
+    }, [carried, choose, commit, ensureVisible, loadPath, reloadBranch, frombar, takeBack]);
 
     // Centre on a competency just revealed, once the layout has placed it.
     useEffect(() => {
         const key = centreOn.current;
-        const position = key ? graph.positions[key] : undefined;
-        if (!key || !position) {
+        if (!key || !graph.positions[key]) {
             return;
         }
+        const walk = centreFor.current;
         centreOn.current = null;
+        centreFor.current = null;
+        // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
+        if (walk && stayedPut(walk.had, document.activeElement)) {
+            giveFocusBack({kind: 'layer'}, key);
+        } else if (!walk && !centreQuietly.current) {
+            focusItem(key, false);
+        }
+        // The page may scroll for the row that has the focus, and the map is placed by what is then seen of it.
+        const row = document.activeElement?.closest<HTMLElement>(ROW_SELECTOR);
+        if (row && listRef.current?.contains(row)) {
+            bringIntoSight(listRef.current, row, 0, 'keys');
+        }
         if (panesRef.current.map) {
+            const zoom = Math.max(flow.getZoom(), 0.8);
+            const [box, canvas] = [boxOf(key, zoom), measureMap(canvasRef.current)];
             if (centreStill.current) {
                 panTo(key);
-            } else {
-                const zoom = Math.max(flow.getZoom(), 0.8);
-                flow.setCenter(position.x + CARD.width / 2, position.y + CARD.height / 2, {zoom, duration: motionDuration(300)})
-                    .catch(() => null);
+            } else if (box && canvas) {
+                const {x, y} = middleTarget(box, zoom, canvas.view, canvas.obstacles);
+                // By the size the map has now: React Flow centres by the one it heard of last, which on opening is of before
+                // the panes had their widths.
+                flow.setViewport({x: canvas.view.width / 2 - x * zoom, y: canvas.view.height / 2 - y * zoom, zoom},
+                    {duration: motionDuration(300)}).catch(() => null);
             }
-        }
-        // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
-        if (!centreQuietly.current) {
-            focusItem(key, false);
         }
         centreQuietly.current = false;
         centreStill.current = false;
@@ -4161,6 +4298,16 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         onView: viewfeed.publish,
     });
     /**
+     * Turn picking by area on or off, and say so, with the ways of the keyboard, for which it does nothing.
+     *
+     * @param {boolean} on Whether it is on.
+     * @returns {void}
+     */
+    const turnArea = (on: boolean): void => {
+        area.turn(on);
+        announce(on ? labels.hubv2_area_on : labels.hubv2_area_off);
+    };
+    /**
      * Run a tool of the map's toolbar.
      *
      * @param {string} id The tool.
@@ -4179,6 +4326,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 break;
             case 'fit':
                 fitMap();
+                break;
+            case 'pickarea':
+                turnArea(!area.on);
                 break;
             case 'expandall':
             case 'collapseall':
@@ -4200,34 +4350,36 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const editLevels = (): void => runAction('fwlevels', null);
 
-    const pickRef = useRef(pick);
-    pickRef.current = pick;
+    const severalRef = useRef(several);
+    severalRef.current = several;
     /**
      * Pick a card's competency from its box; stable, so the cards are not drawn again for it.
      *
      * @param {number} id The competency.
      * @returns {void}
      */
-    const pickOnMap = useCallback((id: number): void => pickRef.current(id), []);
+    const pickOnMap = useCallback((id: number): void => severalRef.current.pick(id), []);
+    // No card has a box while a new parent is being picked.
+    const boxes = mayPick(multiselect, moving);
     const mapMenu = menuIn(menu, 'map');
     const canvasActions: CanvasActions = useMemo(
         () => ({
             labels, pagesize, rtl, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
-            hover: onMapHover, multiselect, pick: pickOnMap,
+            hover: onMapHover, multiselect: boxes, pick: pickOnMap,
         }),
-        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, multiselect, pickOnMap]
+        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, boxes, pickOnMap]
     );
 
     const outlineActions: OutlineActions = {
         /**
-         * Select the competency of a row; a "load more" row selects nothing.
+         * Select the competency of a row, or pick it when a key held says so; a "load more" row does neither.
          *
          * @param {object} row The row.
          * @param {object} event The click.
          * @returns {void}
          */
         activate: (row, event) => {
-            if (row.kind !== 'more') {
+            if (row.kind !== 'more' && !pickClick(row.id, 'outline', event)) {
                 notePress(row.id, event);
                 activate(row.id, 'outline');
             }
@@ -4301,7 +4453,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         },
         onBlur: outlineStop.onBlur,
         toggleDisplay,
-        pick,
+        pick: several.pick,
     };
 
     /**
@@ -4327,7 +4479,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         hints.push({shortcut: PALETTE_SHORTCUT, label: labels.hubv2_commands});
         // The checker's walk, once there is something to walk.
-        if (insightsState.index && insightsState.index.answer.checks.length > 0) {
+        if (insightsState.index && insightsState.index.findings.length > 0) {
             hints.push({shortcut: {key: 'F8'}, label: labels.hubv2_cmd_nextfinding});
         }
         return hints;
@@ -4376,17 +4528,63 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @param {object} view The action and its state.
      * @returns {object} The entry.
      */
-    const entryOf = (view: ActionView): PaletteEntry =>
-        ({id: view.spec.id, label: labels[view.spec.label], icon: view.spec.icon, shortcut: view.spec.shortcut});
+    const entryOf = (view: ActionView): PaletteEntry => ({
+        id: view.spec.id,
+        // The one action whose words hold a number.
+        label: view.spec.id === 'pickagain' ? fillCount(labels, view.spec.label, several.last()) : labels[view.spec.label],
+        icon: view.spec.icon,
+        shortcut: view.spec.shortcut,
+    });
+
+    /**
+     * Whether an item's menu acts on it alone though others are picked.
+     *
+     * @param {number} id The competency, or ROOT, whose actions are never the picks'.
+     * @returns {boolean} Whether it does.
+     */
+    const actsAlone = (id: number): boolean => id !== ROOT && picked.ids.some((other) => other !== id);
 
     /**
      * The open menu's items: the registry's actions on its competency (or on the framework, for ROOT), a
-     * separator between groups.
+     * separator between groups. While others are picked they are headed as this one's alone, and a picked one's menu leads first
+     * to the dock, which acts on them all.
      *
      * @param {number} id The competency, or ROOT.
      * @returns {Array} The items.
      */
-    const menuItems = (id: number): MenuItem[] => itemsOf(menuActions(id));
+    const menuItems = (id: number): MenuItem[] => {
+        const [first, ...rest] = itemsOf(menuActions(id));
+        if (!first || !actsAlone(id)) {
+            return first ? [first, ...rest] : [];
+        }
+        const only = {...first, heading: fill(labels.hubv2_bulk_only, nameOfItem(id) ?? '')};
+        return pickedset.has(id) ? [
+            {id: TO_THE_DOCK, label: fill(labels.hubv2_bulk_act, String(picked.ids.length)), icon: 'fa-list-check'},
+            {...only, separator: true}, ...rest,
+        ] : [only, ...rest];
+    };
+
+    /**
+     * What an item's menu is called: that it acts on this one alone, where nothing in it leads to the others.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} name Its name.
+     * @returns {string} The menu's name.
+     */
+    const menuName = (id: number, name: string): string =>
+        fill(actsAlone(id) && !pickedset.has(id) ? labels.hubv2_bulk_only : labels.hubv2_actionsof, name);
+
+    /**
+     * Give the focus to the dock, to act on what is picked. Its ring is drawn whatever asked for it: nothing else shows where the
+     * person was taken.
+     *
+     * @returns {void}
+     */
+    const focusDock = (): void => {
+        setMenu(null);
+        const options: FocusOptions & {focusVisible?: boolean} = {focusVisible: true};
+        rootRef.current?.querySelector<HTMLElement>(DOCK_ACTION)?.focus(options);
+    };
 
     /**
      * Offered actions as a menu's items.
@@ -4564,7 +4762,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             <>
                 {menu && menuname !== undefined ? (
                     <Menu
-                        label={fill(labels.hubv2_actionsof, menuname)}
+                        label={menuName(menu.id, menuname)}
                         items={menuItems(menu.id)}
                         anchor={menu.anchor}
                         at={menu.at}
@@ -4573,6 +4771,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         rtl={rtl}
                         mac={mac}
                         onRun={(id) => {
+                            if (id === TO_THE_DOCK) {
+                                focusDock();
+                                return;
+                            }
                             closeMenu();
                             runAction(id as ActionId, menu.id === ROOT ? null : menu.id);
                         }}
@@ -4653,6 +4855,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         labels={labels}
                         tree={tree}
                         subjects={bulksubjects}
+                        along={picked.ids.length - bulksubjects.length}
+                        outofsight={new Set(picked.ids.filter((id) => !drawn.has(id)))}
                         frameworkid={framework.id}
                         frameworkname={framework.shortname}
                         rtl={rtl}
@@ -4660,9 +4864,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         canpick={false}
                         loadBranch={(parent, more) => track('children', loadPage(parent, more))}
                         read={readPlaces}
-                        onPick={closeBulk}
-                        onCommit={(place, agreed) => bulkMove(place.parent, agreed)}
-                        onClose={closeBulk}
+                        onPick={runs.close}
+                        onCommit={runs.move}
+                        onClose={runs.close}
                         onLostFocus={restoreFocus}
                         returnTo="opener"
                     />
@@ -4691,27 +4895,36 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         }}
                     />
                 ) : null}
-                {bulk !== null && bulk.kind === 'appearance' ? (
-                    <AppearanceDialog
+                {bulk?.kind === 'appearance' ? (
+                    <AppearanceWindow
+                        key={bulk.serial}
                         labels={labels}
-                        names={picked.ids.map((id) => tree.nodes[id]?.shortname ?? '')}
+                        subjects={bulk.ids.flatMap((id) => (tree.nodes[id] ? [{node: tree.nodes[id], shown: drawn.has(id)}] : []))}
+                        one={bulk.one}
                         options={props.appearance ?? {tag1: [], tag2: [], type: []}}
-                        onCommit={commitAppearance}
-                        onClose={closeBulk}
-                        onLostFocus={restoreFocus}
+                        onCommit={runs.dress}
+                        onClose={runs.close}
+                        onFullForm={() => {
+                            const whole = tree.nodes[bulk.ids[0]];
+                            runs.close();
+                            openForm(whole, null, FORM_SECTION);
+                        }}
+                        onLostFocus={() => (bulk.one ? giveFocusBack({kind: 'layer'}, itemKey(bulk.ids[0])) : restoreFocus())}
                     />
                 ) : null}
-                {bulk !== null && bulk.kind === 'delete' ? (
+                {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}
-                        names={bulk.ids.map((id) => tree.nodes[id]?.shortname ?? '')}
+                        names={bulk.ids.map((id) => ({id, name: nameNow(id), shown: drawn.has(id)}))}
+                        along={Math.max(0, picked.ids.length - bulk.ids.length)}
+                        gone={bulk.gone}
                         summary={bulk.summary}
                         onCommit={() => {
                             if (bulk.summary) {
-                                bulkDelete(bulk.summary);
+                                runs.remove(bulk.summary);
                             }
                         }}
-                        onClose={closeBulk}
+                        onClose={runs.close}
                         onLostFocus={restoreFocus}
                     />
                 ) : null}
@@ -4723,7 +4936,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // The subjects of "Move to": the competency of a node's menu, or the topmost picks of the bulk dock.
     const moveto = movedid !== null ? tree.nodes[movedid] : undefined;
     const movesubjects = useMemo(() => (moveto ? [moveto] : []), [moveto]);
-    const bulkmoving = bulk !== null && bulk.kind === 'move';
+    const bulkmoving = bulk?.kind === 'move';
     const bulksubjects = useMemo(
         () => (bulkmoving ? topmost(tree, picked.ids).map((id) => tree.nodes[id]) : []),
         [bulkmoving, tree, picked]
@@ -4742,16 +4955,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const treeLegend = (): ReactNode => (legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null);
     const wholetree = contextFor(null);
-    const orderedfindings = orderFindings(facts.checks);
     const loadedids = Object.keys(tree.nodes).map(Number);
-    /**
-     * The registry's decision for a competency the tree has not loaded: a manager of the framework is offered the
-     * action, which runs once the competency is revealed, the registry deciding then (runOn).
-     *
-     * @returns {string} The state.
-     */
-    const fallbackState = (): ActionState => (framework.canmanage && moving === null ? 'enabled' : 'hidden');
-
     /**
      * The checker's panel mode.
      *
@@ -4761,17 +4965,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         <Checker
             labels={labels}
             state={insightsState}
-            findings={orderedfindings}
-            current={findingAt}
+            view={filling.check}
+            onTurn={turnCheck}
             frameworkname={framework.shortname}
             canmanage={framework.canmanage}
             nameOf={nameById}
             need={need}
-            actionFor={(action, id) => (tree.nodes[id] ? actionState(action, contextFor(id)) : fallbackState())}
-            onReveal={(position) => {
-                revealFinding(position, orderedfindings).catch(notifyError);
+            onFinding={(at) => {
+                goToFinding(at, startWalk()).catch(notifyError);
             }}
-            onFix={runOn}
             onAgain={() => {
                 loadInsights().catch(notifyError);
             }}
@@ -4781,15 +4983,43 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     );
 
     /**
+     * The picks, in the panel.
+     *
+     * @returns {object} The list.
+     */
+    const picksPanel = (): ReactNode => (
+        <PicksList
+            labels={labels}
+            rows={treeOrder(tree).filter((id) => pickedset.has(id)).map((id) =>
+                ({node: tree.nodes[id], children: tree.nodes[id].haschildren ? childrenOf(tree, id) : null, shown: drawn.has(id)}))}
+            current={(node ?? framework).shortname}
+            trail={filling.picktrail}
+            usable={boxes}
+            onName={(id, trail) => {
+                filling.leavePicks(trail);
+                revealListed(id);
+            }}
+            onLetGo={several.letGo}
+            onCurrent={() => filling.selected('chosen')}
+            onHide={!side.stacked && moving === null ? actions.hide : null}
+            headingRef={fillingHeading}
+            hideRef={side.refs.button}
+        />
+    );
+
+    /**
      * What fills the panel in place of what is selected.
      *
-     * @returns {object|null} The checker or the lens's list with the panel's name, null while nothing does.
+     * @returns {object|null} The checker, the picks or the lens's list with the panel's name, null while nothing does.
      */
     const filled = (): {label: string, content: ReactNode} | null => {
         if (checker) {
             return {label: labels.hubv2_checker_title, content: checkerPanel()};
         }
         const {content, closeList} = filling;
+        if (content.filling === 'picks') {
+            return {label: fillCount(labels, 'hubv2_bulk_selected', picked.ids.length), content: picksPanel()};
+        }
         if (content.filling !== 'list' || legend === null || lens === 'none') {
             return null;
         }
@@ -4817,12 +5047,42 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * The way back to the list, while what is selected was reached from it.
+     * The way back to what was left last, over the name of what the panel describes.
      *
-     * @returns {object|null} How many the list is about, and what brings it back.
+     * @returns {object|null} Its words and what goes back, null for none.
      */
-    const wayBack = (): {count: number, onBack: () => void} | null =>
-        (filling.content.trail && legend?.list ? {count: legend.list.count, onBack: filling.back} : null);
+    const wayBack = (): BackProps | null => {
+        switch (leftLast(filling.content)) {
+            case 'checker':
+                return {
+                    words: facts.findings ? fillCount(labels, 'hubv2_check_back', facts.findings) : labels.hubv2_check_back_none,
+                    onBack: backToFindings,
+                };
+            case 'picks':
+                return {
+                    words: fillCount(labels, 'hubv2_bulk_back', picked.ids.length),
+                    /**
+                     * Go back to them.
+                     *
+                     * @returns {void}
+                     */
+                    onBack: () => filling.back('picks'),
+                };
+            case 'list':
+                return legend?.list ? {
+                    words: labels.hubv2_lens_list_back,
+                    count: legend.list.count,
+                    /**
+                     * Go back to it.
+                     *
+                     * @returns {void}
+                     */
+                    onBack: () => filling.back('list'),
+                } : null;
+            default:
+                return null;
+        }
+    };
 
     /**
      * The panel with the divider that sizes it, or the rail that shows it again.
@@ -4971,6 +5231,25 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         return barred === 'picks' || (barred && moves.working)
             ? <DragLayer labels={labels} layerRef={dragLayer} place={drag.place} copy={null} words={why} refused={false} /> : null;
     };
+    /**
+     * What the map's toolbar has of picking by area: for a manager, where there is a mouse or a pen.
+     *
+     * @returns {object|null} Its state, null where it is not offered.
+     */
+    const areaTool = (): ToolFacts['area'] => (multiselect && area.offered ? {on: area.on, usable: boxes} : null);
+    /**
+     * The rectangle, while one is drawn.
+     *
+     * @returns {object|null} The rectangle.
+     */
+    const areaLayer = (): ReactNode => (touched === null ? null
+        : <AreaLayer layerRef={area.layer} place={area.place} count={touched.length} />);
+    /**
+     * Whether the panel lists the picks, for all to see.
+     *
+     * @returns {boolean} Whether it does.
+     */
+    const listsPicks = (): boolean => filling.content.filling === 'picks' && side.drawn;
     const relatedcount = related.status === 'ready' ? related.items.length : null;
     const widthstyle = {
         [WIDTH_PROPERTY]: `${side.outline.width}px`, [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
@@ -4979,6 +5258,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const states: [boolean, string][] = [
         [moving !== null, 'local-dimensions-hubv2-picking'],
         [picked.ids.length > 0, 'local-dimensions-hubv2-haspicks'],
+        [area.on, 'local-dimensions-hubv2-areaon'],
+        [touched !== null, 'local-dimensions-hubv2-areadraws'],
         [side.stacked, 'local-dimensions-hubv2-stacked'],
         [expanded, 'local-dimensions-hubv2-expanded'],
     ];
@@ -5018,7 +5299,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             </Bar>
             <div className="local-dimensions-hubv2-body">
                 <div className="local-dimensions-hubv2-main">
-                    <div className="local-dimensions-hubv2-panes" ref={panesBox}>
+                    <div
+                        className="local-dimensions-hubv2-panes"
+                        ref={panesBox}
+                        onPointerDownCapture={() => {
+                            // Before the press gives the focus, and the Tab stop, to what it is on.
+                            stops.current = {outline: outlineStop.activeRef.current, map: mapStop.activeRef.current};
+                        }}
+                        onMouseDown={(event) => {
+                            // Shift would extend what is selected of the page's text to here; in a field that is what it is for.
+                            if (event.shiftKey && picksNow() && !isTextField(event.target as Element)) {
+                                event.preventDefault();
+                            }
+                        }}
+                    >
                         {panes.outline ? (
                             <Outline
                                 labels={labels}
@@ -5050,12 +5344,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                 impact={impact}
                                 multiselect={multiselect}
                                 picked={pickedset}
+                                inside={inside}
                                 out={moves.out}
                                 dragged={dragged}
                                 cue={cueFor(rows, dragged, moves.out)}
                                 message={message('outline')}
                                 legend={treeLegend()}
                                 room={messageroom}
+                                // One under the other, the list is as tall as its rows and the page scrolls past the dock.
+                                dock={side.stacked ? 0 : dockroom}
                                 asked={question !== null}
                                 landed={landed}
                             />
@@ -5090,14 +5387,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                     if (!card) {
                                         return;
                                     }
-                                    // Ctrl+click (Cmd+click) on a card picks it, before React Flow selects the node.
-                                    if (multiselect && card.id !== ROOT && (event.ctrlKey || event.metaKey)) {
+                                    // A click with a key held picks the card, before React Flow selects the node.
+                                    if (pickClick(card.id, 'map', event)) {
                                         event.preventDefault();
                                         event.stopPropagation();
-                                        pick(card.id);
                                         return;
                                     }
                                     notePress(card.id, event);
+                                    // React Flow says nothing of a click on the card that is selected already: it is described.
+                                    if (filling.content.filling === 'picks' && card.id === (selectedRef.current ?? ROOT)
+                                        && picksNow() && !ownsPress(event.target as Element)) {
+                                        filling.selected('chosen');
+                                    }
                                 }}
                                 onDoubleClick={(event) => {
                                     const card = cardAt(event);
@@ -5157,12 +5458,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                             className="local-dimensions-hubv2-dots" />
                                     </ReactFlow>
                                 </CanvasContext.Provider>
+                                {areaLayer()}
                                 <div className="local-dimensions-hubv2-mapslot">
                                     <MapFoot
                                         labels={labels}
                                         rtl={rtl}
                                         facts={{alone: !panes.outline, expand: actionState('expandall', wholetree),
-                                            collapse: actionState('collapseall', wholetree)}}
+                                            collapse: actionState('collapseall', wholetree),
+                                            area: areaTool()}}
                                         read={readViewport}
                                         subscribe={viewfeed.subscribe}
                                         onRun={runMapTool}
@@ -5182,7 +5485,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         hidden={picked.ids.filter((id) => !drawn.has(id)).length}
                         actions={actionsFor(['bulk'], selectedcontext)}
                         onRun={(id) => runAction(id, null)}
-                        onClear={clearPicked}
+                        onClear={several.clear}
+                        listed={listsPicks()}
+                        panelid={PANEL_ID}
+                        // Where the panes stand one under the other the list is under them: the button goes there each time.
+                        onList={() => filling.togglePicks(listsPicks() && !side.stacked)}
+                        rtl={rtl}
+                        mac={mac}
                         onRoom={(height) => setDockroom(height === 0 ? 0 : height + DOCK_STANDS)}
                     />
                 </div>

@@ -56,7 +56,7 @@ const ready = (extra: Partial<Insights> = {}): InsightsState => ({status: 'ready
     usage: [{...USE, competencyid: 1}, {...USE, competencyid: 2}],
     rules: [{...RULE, competencyid: 1}, {...RULE, competencyid: 2, type: 'all', label: 'All children are complete'},
         {...RULE, competencyid: 3, required: 9, canfire: false}],
-    relations: [], pairs: [{a: 1, b: 3}, {a: 1, b: 4}], checks: [],
+    relations: [], pairs: [{a: 1, b: 3}, {a: 1, b: 4}], checks: [], branches: [],
     summary: {competencies: 4, maxdepth: 1, withrule: 3, relations: 2, findings: 0}, ...extra,
 })});
 

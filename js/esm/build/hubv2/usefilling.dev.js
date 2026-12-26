@@ -1,21 +1,33 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * What fills the panel, the checker or a lens's list, and where the focus goes as they come and go (panelstate.ts decides the
- * rest).
+ * What fills the panel, the checker, a lens's list or the picks, where the person left each, and where the focus goes as they come
+ * and go (panelstate.ts decides the rest).
  *
  * The focus is asked for with the change and given once it is drawn: what takes it, a heading or the name a list was left by,
  * is not there before.
+ *
+ * Where the checker and the list of the picks were left lives here and not in them, since the panel draws them anew each time they
+ * are gone back to.
  *
  * @module     local_dimensions/hubv2/usefilling
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PLAIN, afterSelection, withoutList } from "./panelstate";
-const useFilling = /* @__PURE__ */ __name((places) => {
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FRESH_CHECK } from "./findings";
+import { NONE } from "./multiselect";
+import { PLAIN, afterPick, afterSelection, opened, putAside, wentBack, withPicks, without } from "./panelstate";
+const NO_PICKS = { picked: NONE, pickedRef: { current: NONE } };
+const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
   const { heading, summary, listbutton, lensbutton } = places;
-  const [content, setContent] = useState(PLAIN);
+  const { pickedRef } = picks;
+  const some = picks.picked.ids.length > 0;
+  const [held, setHeld] = useState(PLAIN);
+  const content = useMemo(() => withPicks(held, some), [held, some]);
+  const [picktrail, setPicktrail] = useState(null);
+  const [check, setCheck] = useState(FRESH_CHECK);
+  const checkRef = useRef(check);
   const focus = useRef(null);
   const fromsummary = useRef(false);
   useLayoutEffect(() => {
@@ -23,40 +35,89 @@ const useFilling = /* @__PURE__ */ __name((places) => {
     focus.current = null;
     if (place === "heading") {
       heading.current?.focus();
-    } else if (place === "name") {
-      const name = heading.current?.closest("section")?.querySelector(`[data-name="${content.trail?.name}"]`);
-      (name ?? heading.current)?.focus();
+    } else if (place === "pressed") {
+      const pressed = heading.current?.closest("section")?.querySelector('button[aria-current="true"]');
+      (pressed ?? heading.current)?.focus();
     } else if (place === "opener") {
       ((fromsummary.current ? summary.current : null) ?? listbutton.current ?? lensbutton.current)?.focus();
     }
   }, [content, heading, summary, listbutton, lensbutton]);
+  const setContent = useCallback((update) => {
+    const now = pickedRef.current.ids.length > 0;
+    setHeld((current) => update(withPicks(current, now), now));
+  }, [pickedRef]);
+  useEffect(() => {
+    if (!some) {
+      setPicktrail(null);
+      setHeld((current) => withPicks(current, false));
+    }
+  }, [some]);
   const open = useCallback((filling, options = {}) => {
     focus.current = options.quiet ? null : "heading";
     fromsummary.current = options.fromsummary === true;
-    setContent({ filling, trail: null });
-  }, []);
+    setContent((current) => opened(current, filling));
+  }, [setContent]);
   const closeList = useCallback(() => {
     focus.current = "opener";
-    setContent({ ...PLAIN });
-  }, []);
-  const leave = useCallback((trail) => setContent({ filling: "list", trail }), []);
-  const back = useCallback(() => {
-    focus.current = "name";
-    setContent(({ trail }) => ({ filling: "list", trail }));
-  }, []);
-  const selected = useCallback((led) => setContent((current) => afterSelection(current, led)), []);
-  const dropList = useCallback(() => setContent(withoutList), []);
-  const clear = useCallback(() => setContent(PLAIN), []);
+    setContent((current) => ({ ...without(current, "list") }));
+  }, [setContent]);
+  const leave = useCallback((trail) => setContent((current) => ({ ...current, trail })), [setContent]);
+  const back = useCallback((filling) => {
+    focus.current = "pressed";
+    setContent((current) => wentBack(current, filling));
+  }, [setContent]);
+  const selected = useCallback(
+    (cause) => setContent((current, now) => afterSelection(current, cause, now)),
+    [setContent]
+  );
+  const dropList = useCallback(() => setContent((current) => without(current, "list")), [setContent]);
+  const clear = useCallback(() => setHeld(PLAIN), []);
+  const pickedOn = useCallback(() => setContent(afterPick), [setContent]);
+  const leavePicks = useCallback((trail) => setPicktrail(trail), []);
+  const togglePicks = useCallback((shows) => {
+    if (shows) {
+      setContent(putAside);
+      return;
+    }
+    focus.current = "heading";
+    setContent((current) => ({ ...opened(current, "picks"), asked: true }));
+  }, [setContent]);
   const toggleList = useCallback(() => {
     if (content.filling === "list") {
-      clear();
-    } else if (content.filling === null && content.trail) {
-      back();
+      dropList();
+    } else if (content.ways.includes("list")) {
+      back("list");
     } else {
       open("list");
     }
-  }, [content, clear, back, open]);
-  return { content, open, toggleList, closeList, leave, back, selected, dropList, clear };
+  }, [content, dropList, back, open]);
+  const turnCheck = useCallback((change) => {
+    checkRef.current = change(checkRef.current);
+    setCheck(checkRef.current);
+  }, []);
+  const endCheck = useCallback(() => {
+    turnCheck(() => FRESH_CHECK);
+    setContent((current) => without(current, "checker"));
+  }, [setContent, turnCheck]);
+  return {
+    content,
+    open,
+    toggleList,
+    closeList,
+    leave,
+    back,
+    selected,
+    dropList,
+    clear,
+    pickedOn,
+    togglePicks,
+    picktrail,
+    leavePicks,
+    check,
+    checkRef,
+    turnCheck,
+    endCheck
+  };
 }, "useFilling");
 const useEmptied = /* @__PURE__ */ __name(({ content, closeList, dropList }, emptied) => {
   useEffect(() => {

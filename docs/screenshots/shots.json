@@ -27,6 +27,66 @@
     "pad": 16
   },
   {
+    "name": "hub-several",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
+    "caption": "Several competencies picked: their boxes filled in the tree and on the map, the panel's list and the dock",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "hover": ".local-dimensions-hubv2-tree [data-key=\"c86\"]"
+      },
+      {
+        "click": ".local-dimensions-hubv2-tree [data-key=\"c86\"] .local-dimensions-hubv2-pickbox"
+      },
+      {
+        "click": ".local-dimensions-hubv2-tree [data-key=\"c86\"] + [data-key] .local-dimensions-hubv2-pickbox"
+      },
+      {
+        "click": ".local-dimensions-hubv2-tree [data-key=\"c86\"] + [data-key] + [data-key] .local-dimensions-hubv2-pickbox"
+      },
+      {
+        "wait-for": "[data-region=\"picks\"] li:nth-child(3)"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x1000",
+    "clip": "[data-region=\"structure\"]",
+    "pad": 16
+  },
+  {
+    "name": "hub-check",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
+    "caption": "The structure check: a part for each kind of finding, and each finding a button that goes to its competency",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": ".local-dimensions-hubv2-checkbtn"
+      },
+      {
+        "wait-for": "[data-region=\"checker\"] [data-finding]"
+      },
+      {
+        "click": "[data-region=\"checker\"] [data-finding]"
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "viewport": "1440x1000",
+    "clip": "[data-region=\"structure\"]",
+    "pad": 16
+  },
+  {
     "name": "tracker",
     "user": "demo.student",
     "theme": "boost",

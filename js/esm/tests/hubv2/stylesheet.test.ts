@@ -83,8 +83,12 @@ describe('the map\'s foot', () => {
     });
 
     it('sticks above the bulk dock, sixteen pixels off it, and the message stands over it', () => {
-        expect(rule(`${P}mapslot`)).toMatchObject({'position': 'sticky', 'height': '0',
+        // As tall as what it holds, which the map gives back: with no height that would rise over the tree above the map.
+        expect(rule(`${P}mapslot`)).toMatchObject({'position': 'sticky', 'pointer-events': 'none',
+            'height': 'calc(1rem + var(--local-dimensions-hubv2-mapfoot))',
             'bottom': 'calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem)'});
+        expect(rule(`${P}canvas > .react-flow`)['margin-bottom']).toBe('calc(-1rem - var(--local-dimensions-hubv2-mapfoot))');
+        expect(rule(`${P}mapslot > ${P}movetoast`)['pointer-events']).toBe('auto');
         expect(rule(`${P}layout`)['--local-dimensions-hubv2-messagefoot']).toBe('0.5rem');
         expect(rule(`${P}mapslot > ${P}movetoast`).bottom).toBe('calc(1.5rem + var(--local-dimensions-hubv2-mapfoot))');
         expect(rule(`${P}mapfoot`).bottom).toBe('1rem');
@@ -141,9 +145,14 @@ describe('an outline\'s row', () => {
 
     it('takes before its name and at its end what the room for the name is counted from', () => {
         const band = px(`${P}mark`, 'width') + px(`${P}mark`, 'margin-inline-end');
-        // The margin of the box and of the chevron is one rule for the two.
-        const margin = px(`${P}orow > ${P}pickwrap`, 'margin-inline-end');
-        const start = 4 + px(`${P}pickwrap`, 'width') + margin + px(`${P}otoggle`, 'width') + margin + band;
+        // The room round the box is pressed too, and its margins give it back.
+        const [before, after] = rule(`${P}orow > ${P}pickwrap`)['margin-inline'].split(' ').map((value) => parseFloat(value) * 16);
+        const box = px(`${P}pickwrap`, 'width') + 2 * px(`${P}pickwrap`, 'padding-inline');
+        expect([box, px(`${P}pickwrap`, 'min-height'), rule(`${P}pickwrap`)['box-sizing']]).toEqual([24, 24, 'content-box']);
+        // The box is drawn where the row begins.
+        expect(before + px(`${P}pickwrap`, 'padding-inline')).toBe(0);
+        const chevron = px(`${P}otoggle`, 'width') + px(`${P}orow > ${P}otoggle`, 'margin-inline-end');
+        const start = 4 + before + box + after + chevron + band;
         expect(band).toBe(BAND_FRAME);
         expect(2 * px(`${P}tree`, 'padding') + start + px(`${P}orow`, 'padding-inline-end')).toBe(ROW_FRAME);
         expect(rule(`${P}orow`).gap).toBeUndefined();
@@ -184,8 +193,28 @@ describe('a row under the pointer, or with the focus', () => {
         expect(rule(`${ROW}:focus-visible`)).toEqual(
             {'outline': 'var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring)',
                 'outline-offset': 'calc(-1 * var(--local-dimensions-focus-width))'});
-        // The current row keeps its edge.
+        // The current row keeps its ground and its edge.
         expect(css).toContain(`,\n${ROW}${P}orow-selected:focus {\n    background-color: var(--local-dimensions-brand-tint);`);
+    });
+});
+
+describe('the current item and a picked one', () => {
+    const P = '.local-dimensions-hubv2-';
+    const CURRENT = `${P}tree ${P}orow${P}orow-selected:focus`;
+    // One that is both looks current, whatever comes last.
+    const PICKED = `${P}tree ${P}orow-picked:not(${P}orow-selected)`;
+
+    it('share no sign in the tree: a ground and a strong edge are the current one\'s', () => {
+        expect(rule(CURRENT)).toEqual({'background-color': 'var(--local-dimensions-brand-tint)',
+            'box-shadow': 'inset 0 0 0 1px var(--local-dimensions-brand-ink)'});
+        expect(rule(PICKED)).toEqual({'box-shadow': 'inset 0 0 0 1px var(--local-dimensions-brand-edge)'});
+    });
+
+    it('share none on the map, where a ground is a lens\'s', () => {
+        const edge = '--local-dimensions-hubv2-card-edge-colour';
+        expect(rule(`${P}card${P}selected`)[edge]).toBe('var(--local-dimensions-brand-ink)');
+        expect(rule(`${P}card${P}card-picked`)[edge]).toBe('var(--local-dimensions-picked-line)');
+        expect(rule(`${P}card${P}card-picked`)['background-color']).toBeUndefined();
     });
 });
 
@@ -208,7 +237,9 @@ describe('a card of the map', () => {
     });
 
     it('keeps the width of the current one\'s edge and of the ring on the screen, however far the map is', () => {
-        expect(rule(`${P}card${P}selected`)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`);
+        [`${P}card${P}selected`, `${P}card${P}card-picked`].forEach((card) =>
+            expect(rule(card)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`));
+        expect(rule(`${P}card-picked ${P}cardpick`).transform).toBe(`scale(calc(1 / ${ZOOM}))`);
         expect(rule('.local-dimensions-hubv2 .react-flow__node:focus-visible')).toEqual({
             'outline-width': `round(up, calc(var(--local-dimensions-focus-width) / ${ZOOM}), 1px)`,
             'outline-style': 'solid',
@@ -255,7 +286,7 @@ describe('the message about a move', () => {
         expect(rule(`${P}stacked ${P}orow`)['scroll-margin-block'])
             .toBe('4.5rem calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot))');
         // The dock is over everything at the window's foot, and the message above it.
-        expect(rule(`${P}messageslot`).bottom).toBe('var(--local-dimensions-hubv2-messagefoot)');
+        expect(rule(`${P}treestand`)).toMatchObject({position: 'sticky', bottom: 'var(--local-dimensions-hubv2-messagefoot)'});
         expect(parseFloat(rule(`${P}main ${P}dock`).bottom) * 16).toBe(Number((/const DOCK_STANDS = (\d+);/).exec(hub)?.[1]));
     });
 });

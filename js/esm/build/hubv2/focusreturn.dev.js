@@ -46,10 +46,12 @@ const focusPlace = /* @__PURE__ */ __name((active, workspace) => {
   return place ? place[0] : "elsewhere";
 }, "focusPlace");
 const mayTakeFocus = /* @__PURE__ */ __name((active, workspace) => !["field", "elsewhere"].includes(focusPlace(active, workspace)), "mayTakeFocus");
+const stayedPut = /* @__PURE__ */ __name((had, active) => active === had || active === null || active === document.body || had?.isConnected === false, "stayedPut");
 export {
   drawnPane,
   focusPlace,
   focusReturn,
-  mayTakeFocus
+  mayTakeFocus,
+  stayedPut
 };
 //# sourceMappingURL=focusreturn.dev.js.map

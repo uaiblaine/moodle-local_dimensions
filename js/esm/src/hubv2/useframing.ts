@@ -29,9 +29,10 @@ import {useCallback, useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {branchTarget} from './keynav';
-import type {Rect, Viewport} from './keynav';
+import type {MapView, Rect, Viewport} from './keynav';
 import {fitOptions} from './toolgroups';
 import {motionDuration} from './motion';
+import {pageSight} from './scroller';
 import {useHand} from './usehand';
 
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
@@ -42,8 +43,26 @@ export const OVERLAYS =
 const FOOT = '.local-dimensions-hubv2-mapfoot';
 const FOOT_STANDS = 16;
 
-/** The map's size and what stands on it, in pixels from its top left corner. */
-export type MapMeasure = {view: {width: number, height: number}, obstacles: Rect[]};
+/** The map's size, what of it is in sight and what stands on it, in pixels from its top left corner. */
+export type MapMeasure = {view: MapView, obstacles: Rect[]};
+
+/** The least of the map that a card is placed by, in pixels: a card with its toolbar and the room round them. */
+const LEAST_SIGHT = 160;
+
+/**
+ * What of the map's height the page shows. The map is as tall as the window less the page's usual head: with a taller one its foot
+ * is below the window's end. One that the page hardly shows, as where the panes stand one under the other, is taken whole.
+ *
+ * @param {HTMLElement} canvas The map's box.
+ * @param {object} box The map's rectangle.
+ * @returns {object} Where it begins and ends.
+ */
+const mapSight = (canvas: HTMLElement, box: DOMRect): {from: number, to: number} => {
+    const sight = pageSight(canvas);
+    const from = Math.max(0, sight.top - box.top);
+    const to = Math.min(box.height, sight.bottom - box.top);
+    return to - from < LEAST_SIGHT ? {from: 0, to: box.height} : {from, to};
+};
 
 /**
  * Measure the map and what stands on it.
@@ -61,7 +80,7 @@ export const measureMap = (canvas: HTMLElement | null): MapMeasure | null => {
         const rect = overlay.getBoundingClientRect();
         return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
     });
-    return {view: {width: box.width, height: box.height}, obstacles};
+    return {view: {width: box.width, height: box.height, ...mapSight(canvas, box)}, obstacles};
 };
 
 /**

@@ -75,6 +75,7 @@ const competency = (node: Partial<StructureNode> = {}, extra: Partial<Competency
     kind: 'competency', node: {id: 7, shortname: 'Domain A', idnumber: 'DA', taxonomy: 'Competency', haschildren: false,
         ruletype: null, rulelabel: '', bgcolor: '', ...node} as StructureNode,
     expanded: false, childcount: null, depth: 1, moving: false, mark: null, relations: 0, findings: 0, impact: false, picked: false,
+    inside: 0,
     ...extra,
 });
 
@@ -158,5 +159,16 @@ describe('the other cards', () => {
         const more = draw(MoreNode, {kind: 'more', parent: 0, remaining: 3});
         expect(more).toHaveClass('local-dimensions-hubv2-card-more');
         expect(more.querySelector(`${P}cardband`)).toBeNull();
+    });
+});
+
+describe('the box of a card', () => {
+    it('is half filled over picks in its closed branch, and filled once it is picked itself', () => {
+        const box = (extra: Partial<CompetencyData>): boolean[] => {
+            const card = draw(CompetencyNode, competency({}, extra), {multiselect: true});
+            const input = card.querySelector('input') as HTMLInputElement;
+            return [input.indeterminate, input.checked];
+        };
+        expect([box({}), box({inside: 2}), box({inside: 2, picked: true})]).toEqual([[false, false], [true, false], [false, true]]);
     });
 });

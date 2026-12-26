@@ -14,29 +14,24 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The checker's panel mode (its heading and count, the codes present, "Check again", the findings, the codes found nowhere), the
- * "Check" button of the workspace's bar, and what the checker shares with a lens's list (LensList.tsx): the insights' states, a
- * name that may not be known yet, and a list's pages.
+ * The "Check" button of the workspace's bar, and what the checker (Checker.tsx) shares with a lens's list (LensList.tsx): the
+ * insights' states, a name that may not be known yet, and a list's pages.
  *
  * A list names competencies the tree may not have loaded: a name the workspace does not know yet is a grey block until it
- * does (the component asks for the names it shows, a page at a time, through `need`). Every competency is a button that reveals
- * it in both panes.
+ * does (the component asks for the names it shows, a page at a time, through `need`).
  *
  * @module     local_dimensions/hubv2/LensPanel
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useState} from 'react';
+import {useEffect} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {BAR_TIP} from './barfit';
-import type {ActionId, ActionState} from './commands';
-import {absentCodes, codeTitle, findingGroups, findingSentence, fixFor} from './findings';
 import type {InsightsState} from './insights';
 import {useHeldFocus} from './heldfocus';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
-import type {InsightCheck} from './types';
 
 /** How many entries a list shows at first, and how many more each "Show more" adds. */
 export const LIST_PAGE = 50;
@@ -160,125 +155,4 @@ export const InsightsStatus = ({labels, state, onRetry, headingRef, quiet = fals
         );
     }
     return null;
-};
-
-/** What the checker's panel needs from the workspace. */
-export type CheckerProps = {
-    labels: Labels,
-    state: InsightsState,
-    // The findings in the list's order (findings.orderFindings).
-    findings: InsightCheck[],
-    // The finding chosen last, by the list or by F8.
-    current: number | null,
-    frameworkname: string,
-    canmanage: boolean,
-    nameOf: NameOf,
-    need: (ids: number[]) => void,
-    // The registry's decision on an action for a competency.
-    actionFor: (action: ActionId, id: number) => ActionState,
-    onReveal: (index: number) => void,
-    onFix: (action: ActionId, id: number) => void,
-    onAgain: () => void,
-    onClose: () => void,
-    headingRef: RefObject<HTMLHeadingElement | null>,
-};
-
-/**
- * The checker's panel mode: the findings of the framework's structure, each with what fixes it.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The panel's content.
- */
-export const Checker = (props: CheckerProps): ReactNode => {
-    const {labels, state, findings, current, frameworkname, canmanage, nameOf, need, actionFor, onReveal, onFix, onAgain,
-        onClose, headingRef} = props;
-    const [shown, setShown] = useState(LIST_PAGE);
-    // The chosen finding is always shown, past the first page if need be.
-    const limit = Math.max(shown, current !== null ? current + 1 : 0);
-    const visible = findings.slice(0, limit);
-    useNames(visible.map((check) => check.competencyid).filter((id) => id > 0), need);
-    const index = state.index;
-    const absent = index ? absentCodes(index.answer.checks, index.answer.usagelevel === 'exact') : [];
-    return (
-        <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-checker" data-region="checker">
-            <div className="local-dimensions-hubv2-checker-head">
-                <p className="local-dimensions-hubv2-kicker mb-0">{labels.hubv2_checker_title}</p>
-                <button type="button" className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
-                    aria-label={labels.hubv2_checker_close} data-dim-tip={labels.hubv2_checker_close} onClick={onClose}>
-                    <i className="fa fa-xmark" aria-hidden="true" />
-                </button>
-            </div>
-            <h4 ref={headingRef} tabIndex={-1} className="h5 mb-1">
-                {index ? fillCount(labels, 'hubv2_findings', index.answer.checks.length) : labels.hubv2_checker_title}
-            </h4>
-            <InsightsStatus labels={labels} state={state} onRetry={onAgain} headingRef={headingRef} />
-            {index ? (
-                <>
-                    <p className="text-muted small mb-2">{labels.hubv2_checker_intro}</p>
-                    {findings.length > 0 ? (
-                        <ul className="local-dimensions-hubv2-codes list-unstyled mb-2">
-                            {findingGroups(findings).map((group) => (
-                                <li key={group.code} className="local-dimensions-hubv2-status">
-                                    {codeTitle(labels, group.code)}
-                                    <span className="local-dimensions-hubv2-count">{group.count}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : null}
-                    <button type="button" className="btn btn-sm btn-outline-secondary mb-2" onClick={onAgain}
-                        disabled={state.status === 'loading'}>
-                        <i className="fa fa-rotate me-1" aria-hidden="true" />{labels.hubv2_checker_again}
-                    </button>
-                    {findings.length === 0 ? (
-                        <p className="local-dimensions-hubv2-empty--compact mb-0">{labels.hubv2_checker_none}</p>
-                    ) : null}
-                    <ol className="local-dimensions-hubv2-findings list-unstyled mb-0">
-                        {visible.map((check, position) => {
-                            const fix = fixFor(check, canmanage);
-                            const fixstate = fix ? actionFor(fix, check.competencyid) : 'hidden';
-                            const chosen = position === current;
-                            const name = check.competencyid > 0 ? nameOf(check.competencyid) : frameworkname;
-                            const sentence = findingSentence(labels, check);
-                            return (
-                                <li key={`${check.code}-${check.competencyid}`}
-                                    className={chosen ? 'local-dimensions-hubv2-finding local-dimensions-hubv2-finding--chosen'
-                                        : 'local-dimensions-hubv2-finding'}
-                                    aria-current={chosen ? 'true' : undefined}>
-                                    <p className="local-dimensions-hubv2-finding-title mb-0">
-                                        <i className="fa fa-triangle-exclamation me-1" aria-hidden="true" />
-                                        {codeTitle(labels, check.code)}
-                                    </p>
-                                    <p className="local-dimensions-hubv2-finding-name mb-1"><Name name={name} /></p>
-                                    {sentence ? <p className="small mb-1">{sentence}</p> : null}
-                                    <div className="d-flex flex-wrap gap-2">
-                                        {fix && fixstate !== 'hidden' ? (
-                                            <button type="button" className="btn btn-sm btn-outline-secondary"
-                                                disabled={fixstate === 'disabled'}
-                                                title={fixstate === 'disabled' ? labels.central_rule_nochildren : undefined}
-                                                onClick={() => onFix(fix, check.competencyid)}>
-                                                {fix === 'rule' ? labels.hubv2_cmd_rule : null}
-                                                {fix === 'edit' ? labels.hubv2_edit : null}
-                                                {fix === 'links' ? labels.hubv2_cmd_links : null}
-                                            </button>
-                                        ) : null}
-                                        <button type="button" className="btn btn-sm btn-outline-secondary" aria-pressed={chosen}
-                                            aria-label={name !== null ? fill(labels.hubv2_checker_revealname, name) : undefined}
-                                            onClick={() => onReveal(position)}>
-                                            {labels.hubv2_checker_reveal}
-                                        </button>
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ol>
-                    <ShowMore labels={labels} left={findings.length - visible.length} onMore={() => setShown(limit + LIST_PAGE)} />
-                    {absent.length > 0 ? (
-                        <p className="text-muted small mt-2 mb-0">
-                            {fill(labels.hubv2_checker_clean, absent.map((code) => codeTitle(labels, code)).join(', '))}
-                        </p>
-                    ) : null}
-                </>
-            ) : null}
-        </section>
-    );
 };

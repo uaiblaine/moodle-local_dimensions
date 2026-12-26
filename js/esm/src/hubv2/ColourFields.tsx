@@ -91,7 +91,7 @@ export const readField = (before: Reading, value: string, left: boolean): Readin
  * @param {string} colour A colour, '' for none.
  * @returns {string} The six digits; black for none, which the picker cannot show.
  */
-const forPicker = (colour: string): string =>
+export const forPicker = (colour: string): string =>
     `#${(channels(colour) ?? [0, 0, 0]).map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 
 /**

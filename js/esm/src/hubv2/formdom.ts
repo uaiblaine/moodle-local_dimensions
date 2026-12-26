@@ -161,8 +161,9 @@ export const placeNamed = (form: HTMLElement, name: string, drawn: (element: HTM
          */
         control: () => {
             const all = [...form.querySelectorAll<HTMLElement>('*')];
-            // Past the section's header, which has a button and may have a help of its own.
-            const from = section?.querySelector<HTMLElement>('.fcontainer') ?? place;
+            // Past the section's header, which has a button and may have a help of its own, and past what stands before the field
+            // in its line, as a colour's swatch does once it is drawn.
+            const from = (section ? section.querySelector<HTMLElement>('.fcontainer') : field) ?? place;
             return all.slice(all.indexOf(from)).find((element) => element.matches(CONTROL)
                 && !element.closest('.form-label-addon') && drawn(element)) ?? null;
         },
