@@ -48,6 +48,7 @@ Version `2026100572`.
   footer with the plan's actions no longer stays over it, and *Refresh* gives the focus to what it drew.
 - The messages of the template import and of the enrolment methods named the *Structures* tab: they name the Competencies tab, and the
   import in its list.
+- A box picked with the mouse no longer keeps core's thick ring round it.
 - **On a slow opening a second workspace, that nobody saw, stayed alive in the page.** Core draws the tab again as the page opens;
   when the workspace's script came after that, the first drawing was started all the same, out of the page, and for good. It
   answered for the one in sight: another structure was shown while a name was being typed, and what was typed was lost.

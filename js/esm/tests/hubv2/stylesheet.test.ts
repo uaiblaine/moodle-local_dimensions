@@ -336,6 +336,10 @@ describe('what the theme\'s sheet, which comes after this one, sets with a class
         expect(rule('.local-dimensions-hubv2-popsearch:focus-within').outline).toContain('focus-ring');
     });
 
+    it('leaves no ring on a pick box after a press of the mouse, and says nothing of the keyboard\'s', () => {
+        expect(rule(':root .local-dimensions-hubv2-pickbox:focus:not(:focus-visible)')).toEqual({'box-shadow': 'none'});
+    });
+
     it('moves no ring that is drawn inside its box out of it, where a list would cut it', () => {
         const inside = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*outline-offset: calc\(-1[^{}]*)\}/g)]
             .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))

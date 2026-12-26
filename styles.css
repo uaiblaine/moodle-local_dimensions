@@ -12805,6 +12805,11 @@ body.local-dimensions-hubv2-held {
     accent-color: var(--local-dimensions-brand-fill);
 }
 
+/* A press of the mouse leaves the focus on the box, and core's thick ring with it: the row says already that it is picked. */
+:root .local-dimensions-hubv2-pickbox:focus:not(:focus-visible) {
+    box-shadow: none;
+}
+
 .local-dimensions-hubv2-cardpick {
     position: absolute;
     top: -0.625rem;
