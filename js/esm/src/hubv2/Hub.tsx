@@ -1038,7 +1038,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         const ticket = insightsAsk.begin();
         insightsStatus.current = 'loading';
         setInsights((current) => ({status: 'loading', index: current.index}));
-        return track('insights', readInsights(framework.id)).then((answer) => {
+        const read = track('insights', readInsights(framework.id)).then((answer) => {
             if (!insightsAsk.current(ticket)) {
                 return undefined;
             }
@@ -1061,18 +1061,22 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             }
             return undefined;
         });
+        insightsAsk.keep(read);
+        return read;
     }, [framework.id, insightsAsk, labels, turnCheck]);
     readInsightsAgain.current = loadInsights;
 
     /**
      * Read the insights unless they are read or on their way: a lens or the checker asked for them.
      *
-     * @returns {Promise} Resolves once there is an answer (or a failure).
+     * @returns {Promise} Resolves once there is an answer (or a failure), to a reading that was on its way as well.
      */
     const ensureInsights = useCallback((): Promise<void> => {
-        const status = insightsStatus.current;
-        return status === 'idle' || status === 'failed' ? loadInsights() : Promise.resolve();
-    }, [loadInsights]);
+        if (insightsStatus.current === 'idle' || insightsStatus.current === 'failed') {
+            loadInsights().catch(notifyError);
+        }
+        return insightsAsk.idle();
+    }, [insightsAsk, loadInsights]);
 
     /**
      * What an action of the registry can change of what is said of the framework is read again: the insights when the
