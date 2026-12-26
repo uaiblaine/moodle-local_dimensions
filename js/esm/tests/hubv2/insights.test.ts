@@ -102,6 +102,39 @@ describe('the newest-wins guard', () => {
         expect(guard.current(guard.begin())).toBe(true);
     });
 
+    it('is waited for until nothing is on its way, whoever asked, and whatever took its place', async() => {
+        const guard = latest();
+        const ends: (() => void)[] = [];
+        const ask = (): void => {
+            guard.begin();
+            guard.keep(new Promise<void>((resolve) => {
+                ends.push(resolve);
+            }));
+        };
+        let told = 0;
+        const turn = async(): Promise<void> => {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 0);
+            });
+        };
+        await guard.idle();
+        ask();
+        guard.idle().then(() => told++).catch(() => undefined);
+        await turn();
+        expect(told).toBe(0);
+        ask();
+        ends[0]();
+        await turn();
+        expect(told).toBe(0);
+        ends[1]();
+        await turn();
+        expect(told).toBe(1);
+        // One that failed is over too, and what was dropped keeps nobody waiting for more than itself.
+        guard.keep(Promise.reject(new Error('lost')));
+        guard.drop();
+        await guard.idle();
+    });
+
     it('serves a store that ignores a stale answer: the shape the workspace follows', async() => {
         const guard = latest();
         const kept: number[] = [];

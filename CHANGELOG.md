@@ -62,6 +62,7 @@ Version `2026100571`.
   to a competency without children.
 - **F8 goes on from where a finding was mended**: the walk began again at the first after every change. Going back from the first
   finding shows the last fifty and no longer every one before them. The focus goes with the walk, to the pane last acted in.
+- *F8* pressed while the check is still being read goes to the finding once it is; it opened the check and led nowhere.
 - **Selecting something else, or adding a child, keeps the way back**: *Back to the 29 findings* stands over the name of what is
   described, and is in the commands. The parts open, the page and the finding are as they were left. Only the cross and *Check* end it.
 - A structure with nothing to find says so in full, with what was looked for. *Check again* keeps the list while it reads.
