@@ -105,12 +105,12 @@ Core does nothing more than its outcome says once a rule is met (`api::apply_com
 
 | Outcome of the rule | What a met rule does | Counts for the level above |
 |---|---|---|
-| Complete | marks the competency as proficient | yes |
+| Complete | gives the scale's default value to whoever has no rating yet, and nothing to anybody else | only when that value is proficient |
 | Recommend | adds an evidence and asks for a review | no, until a person rates it |
 | Evidence | adds an evidence | no |
 | None | nothing: the rule is not even read | no |
 
-So the simulation climbs only through "Complete", and the card says which outcome it reached: "5 of 5 points: completes",
+So the simulation climbs only through "Complete" with a default value that is proficient (`scalefacts.weakDefault()`), and the card says which outcome it reached: "5 of 5 points: completes",
 "3 of 3 children: goes to review". A competency whose rule does not complete it can still be marked by hand, as a person
 would rate it. The panel gains the outcome in words, under how the competency is completed.
 

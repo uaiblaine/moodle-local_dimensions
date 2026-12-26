@@ -23,7 +23,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
-| **R2** The rest, its part A, the confirmations, done in `2026100573` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
+| **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
 tests for its rules and at least one Behat scenario by keyboard. S2 and S5 answer the `secure-by-design` questions
@@ -172,6 +172,27 @@ structure's scale and the import follow, each a pull request, with `useQuestion(
 - Not looked at on a site: a screen reader over an inert window, a finger, Safari, forced colours by the system, 200 % zoom.
 - The fleet's Design System (`moodle-dev`) has no file for a question (480 px, the focus on its title, the bin and the number in the button)
   nor for a window over a window.
+
+**What R2's part B left.** "Set the rule" is a window of the workspace. Its design and the decisions on the objections to it are told in
+the pull request.
+
+- The number the children give stands in the window's foot alone (W12), and not a second time beside "Points needed" as the design drew it:
+  with both, a sum that is short said the same numbers three times.
+- When a colleague changed the rule meanwhile the window says so, and not what the rule is now: the panel behind has it. The next press
+  writes over it, and *Undo* goes back to it.
+- Between the last reading and the write a moment is left. Core has no lock and no revision for a competency.
+- Another plugin's rule keeps its name and its configuration, and only what it does when it is met can be changed.
+- A child a colleague added is in the window as *New*, and not yet in the opened branch of the tree, which shows it once it is read again.
+- For S10: `rulefacts.ts` reads a rule and `tests/fixtures/core_rule_cases.json` holds what core takes of its points; what a set of
+  completed children does under each outcome joins them there. Section 5 of `react-flow.md` said that "Complete" always completes: corrected.
+- For part D: `scalefacts.ts`, which tells a default value that is not proficient.
+- `hub-rule-editor` in `docs/screenshots` still shows Moodle's dialogue. `shots.json` has the window, to be taken on the demo site.
+- Seen and left, older than this stage: on a page written right to left no window has its veil. Core's CSS parser, which turns the sheet
+  round, drops every declaration that holds `rgb(255 255 255 / 72%)`: `scrim` and `shadow` are lost with it, and some twenty more in the sheet.
+  The two values are `block_dimensions`' too (`colour_tokens_test`), so it is one change to both.
+- Not looked at on a site: a screen reader over the table and its *New* labels, a finger, Safari, the selects' own arrow keys, forced
+  colours by the system.
+- The fleet's Design System (`moodle-dev`) has no file for a field with its mistake nor for a table of fields in a window.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
