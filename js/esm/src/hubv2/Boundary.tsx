@@ -30,9 +30,19 @@
  */
 
 import {Component, createRef} from 'react';
-import type {ReactNode} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import {load, notifyError} from './amd';
 import type {WayOut} from './types';
+
+/** The frame's props. */
+type FrameProps = {
+    wayout: WayOut,
+    // Whether the workspace is still to come.
+    busy?: boolean,
+    // Its element, for whoever asks whether it is in the page.
+    place?: RefObject<HTMLDivElement | null>,
+    children?: ReactNode,
+};
 
 /**
  * The empty frame.
@@ -40,8 +50,8 @@ import type {WayOut} from './types';
  * @param {object} props The props.
  * @returns {ReactNode} The frame.
  */
-export const Frame = ({wayout, busy = false, children}: {wayout: WayOut, busy?: boolean, children?: ReactNode}): ReactNode => (
-    <div className="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
+export const Frame = ({wayout, busy = false, place, children}: FrameProps): ReactNode => (
+    <div ref={place} className="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
         <div className="local-dimensions-hubv2-framebar">
             <a className="local-dimensions-hubv2-frameway" href={wayout.url}>{wayout.label}</a>
         </div>

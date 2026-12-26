@@ -107,6 +107,21 @@ describe('the way out', () => {
         expect(way()).toBeNull();
     });
 
+    it('is all there is of one mounted out of the page, which reads nothing and never comes to hear the page', async() => {
+        words = jest.fn(() => Promise.resolve({} as Labels));
+        const out = document.createElement('div');
+        const {container} = render(<Hub {...PROPS} />, {container: out});
+        await settle();
+        expect(words).not.toHaveBeenCalled();
+        expect(container).toHaveTextContent('Loading…');
+        expect(container).not.toHaveTextContent('drawn');
+        // Control: the same one in the page is drawn.
+        render(<Hub {...PROPS} />);
+        await settle();
+        expect(words).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('drawn')).toBeInTheDocument();
+    });
+
     it('stays when the words never come', async() => {
         const lost = new Error('Failed to fetch');
         words = () => Promise.reject(lost);

@@ -18,25 +18,25 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { Component, createRef } from "react";
 import { load, notifyError } from "./amd";
-const Frame = /* @__PURE__ */ __name(({ wayout, busy = false, children }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-layout local-dimensions-hubv2-frame", children: [
+const Frame = /* @__PURE__ */ __name(({ wayout, busy = false, place, children }) => /* @__PURE__ */ jsxDEV("div", { ref: place, className: "local-dimensions-hubv2-layout local-dimensions-hubv2-frame", children: [
   /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framebar", children: /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-frameway", href: wayout.url, children: wayout.label }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 46,
+    lineNumber: 56,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 45,
+    lineNumber: 55,
     columnNumber: 9
   }),
   busy ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-frameline", children: wayout.waiting }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 48,
+    lineNumber: 58,
     columnNumber: 17
   }) : null,
   children
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-  lineNumber: 44,
+  lineNumber: 54,
   columnNumber: 5
 }), "Frame");
 class Boundary extends Component {
@@ -74,15 +74,15 @@ class Boundary extends Component {
   render() {
     return /* @__PURE__ */ jsxDEV("div", { ref: this.place, className: "local-dimensions-hubv2-root", children: this.state.broken ? /* @__PURE__ */ jsxDEV(Frame, { wayout: this.props.wayout, children: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-broken", role: "alert", children: this.props.words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 101,
+      lineNumber: 111,
       columnNumber: 29
     }, this) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 100,
+      lineNumber: 110,
       columnNumber: 25
     }, this) : this.props.children }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 97,
+      lineNumber: 107,
       columnNumber: 13
     }, this);
   }

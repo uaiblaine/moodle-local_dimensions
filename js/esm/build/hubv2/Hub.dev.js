@@ -4277,31 +4277,34 @@ const Workspace = /* @__PURE__ */ __name((props) => {
 }, "Workspace");
 const Hub = /* @__PURE__ */ __name((props) => {
   const [labels, setLabels] = useState(null);
+  const frame = useRef(null);
   useEffect(() => {
-    track("strings", loadLabels()).then(setLabels).catch(notifyError);
+    if (frame.current?.isConnected) {
+      track("strings", loadLabels()).then(setLabels).catch(notifyError);
+    }
   }, []);
   if (!labels) {
-    return /* @__PURE__ */ jsxDEV(Frame, { wayout: props.wayout, busy: true }, void 0, false, {
+    return /* @__PURE__ */ jsxDEV(Frame, { wayout: props.wayout, place: frame, busy: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 5557,
+      lineNumber: 5564,
       columnNumber: 16
     });
   }
   return /* @__PURE__ */ jsxDEV(Boundary, { words: labels.hubv2_broken, wayout: props.wayout, children: props.framework === null ? /* @__PURE__ */ jsxDEV(EmptyHub, { ...props, labels }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5561,
+    lineNumber: 5568,
     columnNumber: 41
   }) : /* @__PURE__ */ jsxDEV(ReactFlowProvider, { children: /* @__PURE__ */ jsxDEV(Workspace, { ...props, labels }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5563,
+    lineNumber: 5570,
     columnNumber: 21
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5562,
+    lineNumber: 5569,
     columnNumber: 17
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5560,
+    lineNumber: 5567,
     columnNumber: 9
   });
 }, "Hub");

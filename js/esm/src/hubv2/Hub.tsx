@@ -5545,16 +5545,23 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 /**
  * The hub: the strings first, read in one call from the page's own cache, and meanwhile the frame the page drew.
  *
+ * Core draws the tab again as the page opens. When this script comes after that, core mounts the first drawing all the same, on a
+ * node that is no longer in the page, and never unmounts it: a workspace nobody sees that answered to the page's keys and events
+ * for the one in sight. Such a one stays the frame, which hears nothing.
+ *
  * @param {object} props The page's props.
  * @returns {ReactNode} The workspace over the framework, or the hub with none.
  */
 const Hub = (props: HubProps | EmptyProps): ReactNode => {
     const [labels, setLabels] = useState<Labels | null>(null);
+    const frame = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        if (frame.current?.isConnected) {
+            track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        }
     }, []);
     if (!labels) {
-        return <Frame wayout={props.wayout} busy />;
+        return <Frame wayout={props.wayout} place={frame} busy />;
     }
     return (
         <Boundary words={labels.hubv2_broken} wayout={props.wayout}>
