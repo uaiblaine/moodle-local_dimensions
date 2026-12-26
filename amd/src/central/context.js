@@ -45,6 +45,15 @@ import * as Categories from 'local_dimensions/central/category_datasource';
  */
 let pristineCategoryNode = null;
 
+/** @type {Number} How long the workspace is waited for before this line comes back, in milliseconds. */
+const WORKSPACE_WAIT = 20000;
+
+/** @type {Number} The timer of that wait. */
+let waiting = 0;
+
+/** @type {Boolean} Whether the Competencies tab was waited for in vain and has no region of its own to mark. */
+let unread = false;
+
 const SELECTORS = {
     bar: '[data-region="contextbar"]',
     context: '[data-action="context"]',
@@ -60,10 +69,14 @@ const SELECTORS = {
     activePane: '.dynamictabs .tab-pane.active',
     structurePane: '.dynamictabs [data-tab-content="structure"]',
     structureRegion: '[data-region="structure"]',
+    workspaceBar: '[data-region="hub-bar"]',
     strip: '.dynamictabs > [role="tablist"]',
     pane: '.dynamictabs [data-tab-content]',
     tabToggle: '.dynamictabs a[data-bs-toggle="tab"]',
 };
+
+/** @type {String} This bar while it is covered. */
+const COVERED = '[data-region="contextbar"].d-none';
 
 /**
  * Mode of the currently active tab ('plans' or 'structure').
@@ -204,6 +217,17 @@ const refreshActive = () => {
 };
 
 /**
+ * Give the focus to what a pane has, for whoever was in the bar as it was covered: a control that is not shown cannot have it.
+ *
+ * @param {HTMLElement} pane The pane shown.
+ */
+const focusPane = (pane) => {
+    const target = pane.querySelector('[data-region]') || pane;
+    target.setAttribute('tabindex', '-1');
+    target.focus({preventScroll: true});
+};
+
+/**
  * Reload the active tab pane on demand, showing the refresh control busy while it fetches.
  * The busy state is cleared in a finally, so a failed reload still releases the control for a
  * retry. reloadPane already covers the pane with its busy overlay; this only signals the control
@@ -231,9 +255,14 @@ const refresh = async(button) => {
         }
         // Disabling the button blurred it to <body>; reloadPane only re-homes focus when it was
         // inside the pane, so a keyboard user who pressed the control would land nowhere. Return
-        // focus to the now-enabled control unless focus has meanwhile moved elsewhere.
+        // focus to the now-enabled control unless focus has meanwhile moved elsewhere, or to the
+        // pane when what was drawn there has covered this bar.
         if (document.activeElement === document.body) {
-            button.focus();
+            if (button.closest(COVERED)) {
+                focusPane(pane);
+            } else {
+                button.focus();
+            }
         }
     }
 };
@@ -327,11 +356,11 @@ export const keepHiddenCategories = (on) => {
 };
 
 /**
- * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, the classic list, and a
- * workspace that never came or broke (the tab's region is then marked).
+ * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, for a workspace
+ * that never came or broke (the tab's region is then marked), and for a tab that could not be read, which has no region.
  *
- * The view is the pane's: core empties a tab as it is left, and one that is come back to has no region until it is drawn, but
- * keeps its view. Covered with a class, since `d-flex` beats the hidden attribute.
+ * The tab is the pane's to say: core empties a tab as it is left, and one that is come back to has no region until it is
+ * drawn. Covered with a class, since `d-flex` beats the hidden attribute.
  */
 export const follow = () => {
     const bar = document.querySelector(SELECTORS.bar);
@@ -340,9 +369,55 @@ export const follow = () => {
         return;
     }
     const region = pane.querySelector(SELECTORS.structureRegion);
-    const covered = pane.dataset.tabContent === 'structure' && Boolean(pane.dataset.view) && pane.dataset.view !== 'list'
-        && !(region && region.dataset.stalled);
+    const stalled = region ? Boolean(region.dataset.stalled) : unread;
+    const covered = pane.dataset.tabContent === 'structure' && !stalled;
+    const hadfocus = bar.contains(document.activeElement);
     bar.classList.toggle('d-none', covered);
+    if (covered && hadfocus) {
+        focusPane(pane);
+    }
+};
+
+/**
+ * Wait for the workspace to draw its bar, from now on, and bring this one back when it has not in time: without it there is no
+ * way to draw again a tab that never starts, or that was never read. The workspace's bar takes the mark away when it comes
+ * after all (js/esm/src/hubv2/Bar.tsx).
+ *
+ * Begun again each time the tab is gone to and each time it is drawn (structure.js init()).
+ */
+export const watchWorkspace = () => {
+    window.clearTimeout(waiting);
+    unread = false;
+    follow();
+    waiting = window.setTimeout(() => {
+        const pane = document.querySelector(SELECTORS.activePane);
+        if (!pane || pane.dataset.tabContent !== 'structure' || pane.querySelector(SELECTORS.workspaceBar)) {
+            return;
+        }
+        const region = pane.querySelector(SELECTORS.structureRegion);
+        if (region) {
+            region.dataset.stalled = '1';
+        } else {
+            unread = true;
+        }
+        follow();
+    }, WORKSPACE_WAIT);
+};
+
+/**
+ * Put the bar in step with the tab shown, and keep the tab for the next visit.
+ *
+ * @param {HTMLElement} bar
+ */
+const showTab = (bar) => {
+    watchWorkspace();
+    bar.dataset.activemode = activeMode();
+    renderCounter(bar);
+    renderOptionLabels(bar);
+    const active = document.querySelector(SELECTORS.activePane);
+    if (active && active.dataset.tabContent !== Preferences.getNav().tab) {
+        Preferences.saveNav({tab: active.dataset.tabContent});
+    }
 };
 
 /**
@@ -437,38 +512,6 @@ const applyHiddenCats = (bar) => {
 };
 
 /**
- * Point the link to the hub's other mode at the place shown now: the Competencies pane's context and framework,
- * which this bar, the workspace's and the classic list's select change without a page load.
- *
- * Only the server-built address is rewritten, through URL, and only three parameters, each from a number or one
- * of the two context words: the link stays on the hub's own page, whatever the panes carry. The locked category
- * entry names its context itself (pagecontextid), so it takes the framework only.
- *
- * @param {HTMLAnchorElement} link The link.
- */
-const followModeLink = (link) => {
-    const pane = document.querySelector('[data-tab-content="structure"]');
-    if (!pane) {
-        return;
-    }
-    const url = new URL(link.href);
-    if (url.origin !== window.location.origin) {
-        return;
-    }
-    const frameworkid = Number(pane.dataset.frameworkid) || 0;
-    if (frameworkid > 0) {
-        url.searchParams.set('frameworkid', String(frameworkid));
-    } else {
-        url.searchParams.delete('frameworkid');
-    }
-    if (!url.searchParams.has('pagecontextid')) {
-        url.searchParams.set('contexttype', pane.dataset.contexttype === 'coursecat' ? 'coursecat' : 'system');
-        url.searchParams.set('categoryid', String(Number(pane.dataset.categoryid) || 0));
-    }
-    link.href = url.href;
-};
-
-/**
  * Initialise the shared context selector. Runs once on page load (the bar lives outside
  * the tab panes, so it is not re-rendered on tab refresh).
  */
@@ -494,12 +537,6 @@ export const init = () => {
         const refreshbtn = event.target.closest(SELECTORS.refresh);
         if (refreshbtn) {
             refresh(refreshbtn).catch(notifyError);
-            return;
-        }
-        // The browser follows the link after this; only its address is brought up to date.
-        const modelink = event.target.closest('[data-region="mode-link"]');
-        if (modelink) {
-            followModeLink(modelink);
         }
     });
 
@@ -525,24 +562,15 @@ export const init = () => {
     // Tab switches keep the counter and option labels in step with the active mode. Bootstrap 5
     // dispatches `shown.bs.tab` natively, as core/dynamic_tabs binds it.
     document.querySelectorAll(SELECTORS.tabToggle).forEach((tabToggle) => {
-        tabToggle.addEventListener('shown.bs.tab', () => {
-            follow();
-            bar.dataset.activemode = activeMode();
-            renderCounter(bar);
-            renderOptionLabels(bar);
-            const active = document.querySelector(SELECTORS.activePane);
-            if (active) {
-                Preferences.saveNav({tab: active.dataset.tabContent});
-            }
-        });
+        tabToggle.addEventListener('shown.bs.tab', () => showTab(bar));
     });
 
-    // Core may have opened another tab than the page was drawn for.
-    follow();
+    // The page opens on the tab its address names, which may be another than the one the server drew, and no event tells it.
+    showTab(bar);
 
     /*
      * The saved tab is not restored here: this module initialises after core/dynamic_tabs has
-     * already opened and fetched a tab, so switching now would fetch a second one. It reaches
-     * core through the URL fragment instead; see the local_dimensions/central/tab_hash template.
+     * already opened and fetched a tab, so switching now would fetch a second one. The strip and
+     * the URL fragment name it before core starts; see the local_dimensions/central/tab_hash template.
      */
 };

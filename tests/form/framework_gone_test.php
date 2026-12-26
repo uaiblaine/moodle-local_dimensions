@@ -26,7 +26,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * A structure or a category somebody deleted after the page was opened: nothing is drawn, written or made in its place.
+ * A structure, a template or a category somebody deleted after the page was opened: nothing is drawn, written or made in its place.
  *
  * All as the administrator, whom no capability refuses: a form that fell back to the site's context would let them make
  * a new structure there out of the edit of one that is gone, or write over one of the site's what was meant for a category.
@@ -320,6 +320,36 @@ final class framework_gone_test extends \advanced_testcase {
         $category->delete_full(false);
         $this->assertSame('category_gone', $drawn($contextid));
         $this->assertSame('went through', $drawn(0), 'Control: no number asks for the site');
+    }
+
+    /**
+     * The edit of a learning plan template that is gone is neither drawn, blank, nor saved when it went while the form was
+     * open; each says so in the same words, and makes nothing.
+     *
+     * @return void
+     */
+    public function test_the_edit_of_a_template_that_is_gone_is_neither_drawn_nor_saved(): void {
+        $contextid = (string) $this->framework->get('contextid');
+        $template = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_template(['shortname' => 'First year', 'contextid' => $contextid]);
+        $asked = 'id=' . (int) $template->get('id');
+        $templates = fn(): array => $this->everything()['templates'];
+        $form = $this->call(template_dynamic_form::class, $asked);
+        $save = function (string $name) use ($form): void {
+            $data = $this->sent($form['html'], ['shortname' => $name]);
+            $this->assertTrue($this->call(template_dynamic_form::class, $data)['submitted']);
+        };
+        $this->assertSame('went through', $this->ending(fn() => $save('Renamed')), 'Control: while it is there');
+        $this->assertSame(['Renamed' => $contextid], $templates());
+
+        $this->assertTrue(api::delete_template((int) $template->get('id')));
+        $drawn = $this->ending(fn() => $this->call(template_dynamic_form::class, $asked));
+        $saved = $this->ending(fn() => $save('Too late'));
+        $this->assertSame([[], 'template_gone', 'template_gone'], [$templates(), $drawn, $saved]);
+        // No template has a number below 1 but the 0 that asks for a new one.
+        $this->assertSame('template_gone', $this->ending(fn() => $this->call(template_dynamic_form::class, 'id=-1')));
+        $new = fn() => $this->call(template_dynamic_form::class, "id=0&contextid={$contextid}");
+        $this->assertSame('went through', $this->ending($new), 'Control: a new one is still offered');
     }
 
     /**

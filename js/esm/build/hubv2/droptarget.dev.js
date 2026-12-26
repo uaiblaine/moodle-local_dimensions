@@ -3,7 +3,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * Where a dragged row would land, from the row and the part of it the pointer is on.
  *
- * A row's top is before it, its middle inside it, its bottom after it, as on the classic list. Under the last row of an open
+ * A row's top is before it, its middle inside it, its bottom after it. Under the last row of an open
  * branch "after" can mean after that row or after any of its ancestors: the level starts at the row's own when the pointer
  * gets there and climbs one for each 16 pixels it then travels towards the start, wherever the row was taken hold of.
  *

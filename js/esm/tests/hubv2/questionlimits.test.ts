@@ -69,9 +69,8 @@ const amd = (name: string): Module => {
     return core[name];
 };
 
-const {confirmAdd, confirmMove} = amd('local_dimensions/central/rule_reset') as {
+const {confirmAdd} = amd('local_dimensions/central/rule_reset') as {
     confirmAdd: (parent: number, ongone: () => void) => Promise<boolean>,
-    confirmMove: (...args: unknown[]) => Promise<boolean>,
 };
 const {askDelete} = amd('local_dimensions/central/question') as {askDelete: (title: string, question: string) => Promise<boolean>};
 
@@ -107,7 +106,6 @@ describe('what a question asks the server', () => {
 
     const stuck: [string, () => void, () => Promise<unknown>][] = [
         ['the parent, before a competency is added', () => ajax.mockReturnValue(never()), () => confirmAdd(2, jest.fn())],
-        ['the parents, before one moves', () => ajax.mockReturnValue(never()), () => confirmMove(5, 'A', 1, 2, 'B', jest.fn())],
         ['the question\'s words', () => words.mockReturnValue(never()), () => confirmAdd(2, jest.fn())],
         ['the words for a parent that is gone', () => {
             ajax.mockResolvedValue({found: false});

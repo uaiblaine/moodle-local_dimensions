@@ -102,19 +102,20 @@ export type JQueryModule = (target: Document) => {
 };
 
 /**
- * Local_dimensions/central/preferences: the hub's saved display choices, which the classic list's
- * "Display options" and the outline's share (structure.id, .tax, .rule), and the workspace's lens and panes
- * (structure.lens, .outlinewidth, .panelwidth, .panelhidden). Only a store the page seeded knows the viewer's.
+ * Local_dimensions/central/preferences: the hub's saved display choices, among them the outline's display options
+ * (structure.id, .tax, .rule) and the workspace's lens and panes (structure.lens, .outlinewidth, .panelwidth,
+ * .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once the line that says that
+ * the classic view is gone was closed, and never anything else.
  */
 export type PreferencesModule = {
     getDisplay: () => {structure: Record<string, unknown>},
     getNav: () => {showhiddencats: boolean},
     isInitialised: () => boolean,
-    saveDisplay: (partial: {structure: Record<string, boolean | string | number>}) => void,
+    saveDisplay: (partial: {structure: Record<string, boolean | string | number>} | {classicgone: false}) => void,
 };
 
 /**
- * Local_dimensions/central/frameworks: the Structures tab's own framework actions that the workspace runs too
+ * Local_dimensions/central/frameworks: the framework actions that go through core's dialogues
  * (usestructures.tsx), and the listeners behind the framework form's "Configure scale", which its window needs. Each write goes
  * through a service or a form that checks moodle/competency:competencymanage in the framework's context (or, to import, in the
  * context the tab lists).
@@ -133,7 +134,7 @@ export type FrameworksModule = {
  */
 export type StructureTabModule = {
     showFramework: (pane: HTMLElement, frameworkid: number) => Promise<void>,
-    showView: (view: 'list' | 'outline' | 'map' | 'both') => Promise<void>,
+    showView: (view: 'outline' | 'map' | 'both') => void,
     whenNothingIsOpen: (task: () => void) => void,
 };
 

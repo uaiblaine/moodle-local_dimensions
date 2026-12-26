@@ -6,6 +6,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed: the classic view of the Competency hub
+
+Version `2026100572`.
+
+- **The classic hub is gone**: the *Structures* tab, the *Classic* view of the Competencies tab, the links *Classic view* and
+  *Workspace view*, and the mode saved with them. The hub has two tabs, **Competencies** and **Learning plans**, for everybody. Where
+  each thing is now:
+
+  | In the classic hub | Now |
+  |---|---|
+  | The list of the structures | Under the structure's name, in the workspace's bar, with a search |
+  | *New structure* and *Import* | At the foot of that list, with *Manage scales* |
+  | A structure's *Edit*, *Toggle visibility*, *Duplicate* and *Delete* | On its row in that list, and in the row's menu |
+  | *Export* | In the menu of the structure shown, *Export to CSV*. Another one is opened first |
+  | The bar at the foot of the page, for a competency | The competency's own menu: right click, Shift+F10 or the three dots of its row |
+  | *Move to position…* and dragging | *Move to…* in that menu, and dragging in the outline |
+  | *Show taxonomy*, *Show identifiers*, *Show competency rule* | *Display options*, over the outline |
+  | The numbers of linked courses, activities and plans, and their lists | The panel at the side |
+
+- **Not in the workspace**: each structure's description in the list (the panel has that of the one shown), and exporting a structure
+  without opening it.
+- Whoever had the classic view on is told so once, in a line over the workspace, until they close it. A reader of the structure shown
+  is not sent to a competency's menu, which they do not have.
+- **Old addresses open the workspace**: `tab=frameworks` with the list of the structures open, `view=list` in the view last chosen;
+  `classic=1` is ignored. One that ends in `#frameworks`, as the classic hub wrote it, opens the tab last used. The server writes
+  nothing as the hub is opened.
+- **The upgrade takes the retired choices out of the saved preference** (`local_dimensions_central_display`) of whoever has them, and
+  no write brings them back. The privacy text names the mark left for the line above.
+- Under *Learning plans* nothing changes: its context line, its footer, its dialogues and a competency's card are as they were.
+- No web service, capability, setting or table was removed.
+
+### Changed: a workspace that does not start leads to core's page
+
+Version `2026100572`.
+
+- Until the workspace starts, when it breaks, and in a page without JavaScript, its place has a link to core's own *Competency
+  frameworks* page of the same context. It led to the classic list.
+- A Competencies tab that could not be read, as it is come back to with the connection lost, brings the page's context line back after
+  20 seconds, with its *Refresh*, which draws it. It stayed blank until the page was loaded again or the other tab was opened. The
+  footer with the plan's actions no longer stays over it, and *Refresh* gives the focus to what it drew.
+- The messages of the template import and of the enrolment methods named the *Structures* tab: they name the Competencies tab, and the
+  import in its list.
+- A box picked with the mouse no longer keeps core's thick ring round it.
+- **On a slow opening a second workspace, that nobody saw, stayed alive in the page.** Core draws the tab again as the page opens;
+  when the workspace's script came after that, the first drawing was started all the same, out of the page, and for good. It
+  answered for the one in sight: another structure was shown while a name was being typed, and what was typed was lost.
+
+### Fixed: two tabs of the hub open at once
+
+Version `2026100572`.
+
+- An address whose fragment was not the tab the page was drawn for could open both tabs, one under the other, and neither could be
+  pressed: `#frameworks` or any anchor of the page with *Learning plans* used last, a tab the viewer may not open, and, when the page's
+  scripts came in another order, `#structure` or `#plans`. One tab is open: the fragment's when it names one the viewer may open, else
+  the one the page was drawn for.
+- *Learning plans* opened directly counted the structures of the context in place of its templates.
+
+### Fixed: the edit of a learning plan template that somebody deleted
+
+Version `2026100572`.
+
+- *Edit details* of a template that was deleted meanwhile opened a blank form. It says that the template is no longer there, as it is
+  opened and as it is saved.
+
 ### Changed: the structure check leads to the competency
 
 Version `2026100571`.

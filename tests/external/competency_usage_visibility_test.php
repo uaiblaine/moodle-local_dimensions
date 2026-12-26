@@ -131,13 +131,11 @@ final class competency_usage_visibility_test extends \advanced_testcase {
     }
 
     /**
-     * Course, activity and template names go out plain and are escaped once by the modal.
+     * Course, activity and template names go out plain: the workspace's window writes them as text.
      *
      * @return void
      */
-    public function test_names_are_plain_and_the_modal_escapes_them_once(): void {
-        global $OUTPUT;
-
+    public function test_names_are_plain(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
@@ -161,64 +159,6 @@ final class competency_usage_visibility_test extends \advanced_testcase {
         $this->assertSame(self::NAME, $usage['activities'][0]['coursename']);
         $this->assertSame(self::NAME . ' 101', $usage['activities'][0]['courseshortname']);
         $this->assertSame(self::NAME . ' plan', $usage['templates'][0]['name']);
-
-        // The context structure.js hands the template, with every section shown at once.
-        $html = $OUTPUT->render_from_template('local_dimensions/central/competency_usage_modal', [
-            'showcourses' => true,
-            'hascourses' => true,
-            'courses' => $usage['courses'],
-            'showactivities' => true,
-            'hasactivities' => true,
-            'activities' => $usage['activities'],
-            'showtemplates' => true,
-            'hastemplates' => true,
-            'templates' => $usage['templates'],
-        ]);
-        $this->assertStringContainsString('R&amp;D &lt; Ops page', $html);
-        $this->assertStringContainsString('R&amp;D &lt; Ops plan', $html);
-        $this->assertStringContainsString('R&amp;D &lt; Ops 101', $html);
-        $this->assertStringNotContainsString('&amp;amp;', $html);
-        $this->assertStringNotContainsString('&amp;lt;', $html);
-    }
-
-    /**
-     * The modal of one kind says that the viewer has no access in place of saying that nothing uses the competency, and
-     * says what a list left out under it.
-     *
-     * @return void
-     */
-    public function test_the_modal_says_no_access_and_what_was_cut(): void {
-        global $OUTPUT;
-
-        $empty = [
-            'courses' => ['central_links_nocourses', 'hubv2_usage_noaccess_courses'],
-            'activities' => ['central_usage_noactivities', 'hubv2_usage_noaccess_courses'],
-            'templates' => ['central_usage_noplans', 'hubv2_usage_noaccess_templates'],
-        ];
-        foreach ($empty as $kind => [$nothing, $noaccess]) {
-            $render = fn(array $context): string => $OUTPUT->render_from_template(
-                'local_dimensions/central/competency_usage_modal',
-                ["show$kind" => true, "has$kind" => false, $kind => []] + $context
-            );
-            $nothing = s(get_string($nothing, 'local_dimensions'));
-            $noaccess = s(get_string($noaccess, 'local_dimensions'));
-            $html = $render(['noaccess' => true, 'cut' => []]);
-            $this->assertStringContainsString($noaccess, $html, $kind);
-            $this->assertStringNotContainsString($nothing, $html, $kind);
-            // The control.
-            $html = $render(['noaccess' => false, 'cut' => []]);
-            $this->assertStringNotContainsString($noaccess, $html, $kind);
-            $this->assertStringContainsString($nothing, $html, $kind);
-        }
-
-        $html = $OUTPUT->render_from_template('local_dimensions/central/competency_usage_modal', [
-            'showcourses' => true,
-            'hascourses' => true,
-            'courses' => [['id' => 3, 'name' => 'Course', 'shortname' => 'C', 'url' => '']],
-            'cut' => ['Showing 1 of 2', 'Read 1 & more'],
-        ]);
-        $this->assertStringContainsString('>Showing 1 of 2</p>', $html);
-        $this->assertStringContainsString('>Read 1 &amp; more</p>', $html);
     }
 
     /**

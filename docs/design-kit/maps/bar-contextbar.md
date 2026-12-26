@@ -1,5 +1,8 @@
 # Field map — `BAR` · Contextbar (as-is)
 
+> Since `2026100572` this bar is the Learning plans tab's: the workspace has one of its own, which covers it, and the Structures tab and
+> `frameworks.mustache`, named below, went with the classic hub.
+
 Context selector rendered once above the `dynamic_tabs` (`central.php:145`), **outside** the tab
 panes. Switching context does not reload the page: `applyContextToPanes`
 (`context.js:173-185`) writes to **every** pane (`.dynamictabs [data-tab-content]`,

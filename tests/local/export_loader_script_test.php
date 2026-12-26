@@ -19,7 +19,7 @@ namespace local_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * The Competency hub's export modals keep their loader's label from one download to the next.
+ * The Competency hub's export modal keeps its loader's label from one download to the next.
  *
  * An export loader is a role=status span holding a visually hidden label (the markup half is
  * stylesheet_markup_contract_test::test_export_loaders_announce_the_wait_and_can_hide). The
@@ -36,7 +36,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 final class export_loader_script_test extends \basic_testcase {
     /** @var array Module => the function that shows and hides its export loader, and the template it fills. */
     private const DOWNLOADS = [
-        'frameworks' => ['function' => 'downloadFramework', 'template' => 'frameworks_export'],
         'plans_transfer' => ['function' => 'downloadTemplates', 'template' => 'plans_export'],
     ];
 
@@ -84,8 +83,8 @@ final class export_loader_script_test extends \basic_testcase {
     /**
      * A download removes the spinner it added, and nothing empties the loader.
      *
-     * Changes that must make it fail: put loader.replaceChildren() back in downloadFramework's
-     * finally block; drop spinner.remove() from either function.
+     * Changes that must make it fail: put loader.replaceChildren() back in downloadTemplates's
+     * finally block; drop spinner.remove() from it.
      *
      * @return void
      */

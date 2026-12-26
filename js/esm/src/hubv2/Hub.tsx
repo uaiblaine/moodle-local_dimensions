@@ -33,9 +33,8 @@
  * opened (local_dimensions_browse_structure), and a node is refreshed from the server after every
  * change. Nothing is persisted: the map's layout is recomputed from the tree on every change
  * (layout.ts), and nodes cannot be dragged. Every action reuses the hub's own dialogues and core's
- * competency services, called as the list view (amd/src/central/structure.js) calls them. The selected
- * competency is kept in the address (deeplink.ts), and a competency the link named is revealed at
- * mount when the server found it in this framework (props.reveal).
+ * competency services. The selected competency is kept in the address (deeplink.ts), and a competency the link
+ * named is revealed at mount when the server found it in this framework (props.reveal).
  *
  * Commands, not gestures: every action is in the action registry (commands.ts) and runs through one
  * function here (runAction), whether an item's toolbar (Toolbar.tsx, on hover and on the selected item), its
@@ -114,6 +113,7 @@ import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
 import LensList from './LensList';
 import Checker from './Checker';
+import ClassicGone from './ClassicGone';
 import {CheckButton} from './LensPanel';
 import MapFoot from './MapFoot';
 import {ZOOM} from './toolgroups';
@@ -182,7 +182,6 @@ import type {Cause} from './panelstate';
 import PicksList from './PicksList';
 import {coreDialogueOpen, oldDialogueOpen} from './overlay';
 import {boxesAsRows, listAsTable} from './panelwidth';
-import {followModeLink} from './modelink';
 import {track} from './pending';
 import {
     allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
@@ -205,6 +204,7 @@ import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureIt
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useAskedList} from './openlist';
 import {useAnnouncer} from './useannouncer';
 import {useArea} from './usearea';
 import {useBulk} from './usebulk';
@@ -231,7 +231,6 @@ import type {DragHost, Dragged} from './usetreedrag';
 import {useUsage} from './useusage';
 import {useZoom} from './usezoom';
 import ViewSwitch from './ViewSwitch';
-import type {TabView} from './ViewSwitch';
 import {viewportFeed} from './viewportfeed';
 
 /**
@@ -249,7 +248,7 @@ const cueFor = (rows: OutlineRow[], dragged: Dragged | null, out: Out | null): C
     return out && out.place ? cueOf(rows, out.place) : null;
 };
 
-/** The competency's form, which the classic list opens too, in core's dialogue. */
+/** The competency's form. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 
 /** The jQuery event, namespaced, through which the canvas hears a dialogue close. */
@@ -2295,18 +2294,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * Switch the tab's view, so that the tab, the address and the saved preference follow
      * (amd/src/central/structure.js showView()); without the page's script, the workspace's layout alone.
      *
-     * @param {string} next The view: one of the workspace's, or the classic list.
+     * @param {string} next The view.
      * @returns {void}
      */
-    const switchView = (next: TabView): void => {
-        track('view', load('local_dimensions/central/structure')).then((tab) => (isLayout(next) ? tab.showView(next)
-            : places.toList(() => tab.showView(next)))).catch((error: unknown) => {
-            if (isLayout(next)) {
-                setLayout(next);
-                return null;
-            }
-            return notifyError(error);
-        });
+    const switchView = (next: Layout): void => {
+        track('view', load('local_dimensions/central/structure')).then((tab) => tab.showView(next)).catch(() => setLayout(next));
     };
 
     /**
@@ -3331,6 +3323,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     useExpandedVisit(rootRef);
+    useAskedList(rootRef, barlayer === 'structure', () => setBarlayer('structure'));
     useExpanded(rootRef, expanded, {
         uses: escapes,
         /**
@@ -3581,7 +3574,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Turn one of the outline's display options on or off, kept where the classic list keeps it.
+     * Turn one of the outline's display options on or off, kept with the hub's other choices.
      *
      * @param {string} option The option.
      * @returns {void}
@@ -3823,7 +3816,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         },
     };
 
-    // The outline's display options are the classic list's, read where it keeps them.
+    // The outline's display options, from the page's store.
     useEffect(() => {
         load('local_dimensions/central/preferences')
             .then((preferences) => {
@@ -4704,7 +4697,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     structures={props.structures}
                     place={contextName(labels, props.context)}
                     shown={{...framework, competencycount: count}}
-                    classic={props.classic}
                     id={pickerid}
                     anchor={namebutton.current}
                     rtl={rtl}
@@ -4722,7 +4714,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     }}
                     onNew={() => runFromBar('fwnew', 'structure')}
                     onImport={() => runFromBar('fwimport', 'structure')}
-                    onMode={followModeLink}
                 />
             ) : null}
         </>
@@ -5329,9 +5320,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     />
                 )}
             >
-                <ViewSwitch labels={labels} layout={layout} classic={props.classic} onView={switchView} />
+                <ViewSwitch labels={labels} layout={layout} onView={switchView} />
                 {tools()}
             </Bar>
+            <ClassicGone labels={labels} told={props.classicgone} canmanage={framework.canmanage}
+                onClosed={() => namebutton.current?.focus()} />
             <div className="local-dimensions-hubv2-body">
                 <div className="local-dimensions-hubv2-main">
                     <div
@@ -5552,19 +5545,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 /**
  * The hub: the strings first, read in one call from the page's own cache, and meanwhile the frame the page drew.
  *
+ * Core draws the tab again as the page opens. When this script comes after that, core mounts the first drawing all the same, on a
+ * node that is no longer in the page, and never unmounts it: a workspace nobody sees that answered to the page's keys and events
+ * for the one in sight. Such a one stays the frame, which hears nothing.
+ *
  * @param {object} props The page's props.
  * @returns {ReactNode} The workspace over the framework, or the hub with none.
  */
 const Hub = (props: HubProps | EmptyProps): ReactNode => {
     const [labels, setLabels] = useState<Labels | null>(null);
+    const frame = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        if (frame.current?.isConnected) {
+            track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        }
     }, []);
     if (!labels) {
-        return <Frame busy />;
+        return <Frame wayout={props.wayout} place={frame} busy />;
     }
     return (
-        <Boundary words={labels.hubv2_broken}>
+        <Boundary words={labels.hubv2_broken} wayout={props.wayout}>
             {props.framework === null ? <EmptyHub {...props} labels={labels} /> : (
                 <ReactFlowProvider>
                     <Workspace {...props} labels={labels} />

@@ -211,7 +211,7 @@ export const useStructureList = (host: StructureListHost): StructureListState =>
             setText(next);
         },
         /**
-         * Show the hidden structures or leave them out, and keep the choice, which the classic list shares.
+         * Show the hidden structures or leave them out, and keep the choice.
          *
          * @param {boolean} on Whether they are shown.
          * @returns {void}

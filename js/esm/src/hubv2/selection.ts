@@ -34,16 +34,16 @@ import type {NavItem} from './keynav';
 import {ROOT} from './tree';
 import type {Tree} from './tree';
 
-/** The workspace's layouts: the Competencies tab's views other than the classic list (structure::VIEWS). */
+/** The workspace's layouts: the Competencies tab's views (structure::WORKSPACE_VIEWS). */
 export const LAYOUTS = ['outline', 'map', 'both'] as const;
 
 /** One of the workspace's layouts. */
 export type Layout = typeof LAYOUTS[number];
 
 /**
- * The event the tab's view switch (amd/src/central/structure.js) sends the workspace when the viewer
- * moves between two of its layouts, which the pane is not reloaded for. Its detail is {layout}.
- * hub_javascript_guards_test holds the two files to the same name.
+ * The event the tab (amd/src/central/structure.js showView()) sends the workspace when the viewer
+ * moves to another of its layouts, which the pane is not reloaded for. Its detail is {layout}.
+ * hub_workspace_contract_test holds the two files to the same name.
  */
 export const LAYOUT_EVENT = 'local_dimensions:hubv2-layout';
 

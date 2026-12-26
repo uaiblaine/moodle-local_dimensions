@@ -167,8 +167,8 @@ final class contextbar_test extends advanced_testcase {
     }
 
     /**
-     * The bar is drawn covered when the page says that the workspace has one of its own, and never out of the page: the other
-     * tabs have no other, and its link to the hub's other mode carries the session key.
+     * The bar is drawn covered when the page says that the workspace has one of its own, and never out of the page: the
+     * Learning plans tab has no other, nor has a workspace that does not start. It has no link of its own.
      *
      * @return void
      */
@@ -179,7 +179,6 @@ final class contextbar_test extends advanced_testcase {
         $renderer = $PAGE->get_renderer('core');
         $drawn = static function (?bool $covered) use ($renderer): string {
             $bar = new contextbar('system', 0);
-            $bar->set_mode_link(new \moodle_url('/local/dimensions/central.php', ['classic' => 1]), 'Other', false);
             if ($covered !== null) {
                 $bar->cover($covered);
             }
@@ -189,6 +188,7 @@ final class contextbar_test extends advanced_testcase {
         foreach ([null, false] as $covered) {
             $this->assertStringNotContainsString('d-none', $drawn($covered));
         }
-        $this->assertStringContainsString('data-region="mode-link"', $drawn(true));
+        $this->assertStringContainsString('data-action="refresh"', $drawn(true));
+        $this->assertStringNotContainsString('<a ', $drawn(false));
     }
 }

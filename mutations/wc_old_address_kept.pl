@@ -1,0 +1,1 @@
+s/        forgetStructuresTab\(\);\n//;
