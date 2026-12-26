@@ -9617,17 +9617,14 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
 }
 
-.local-dimensions-hubv2-popsearch input {
+/* The ring is the box's, over the icon as well; :root, because the theme's ring for every field comes later. */
+:root .local-dimensions-hubv2-popsearch input {
     flex: 1 1 auto;
     min-width: 0;
     border: 0;
+    outline: none;
     background-color: transparent;
     color: var(--local-dimensions-ink);
-}
-
-/* The ring is the box's, over the icon as well. It is taken off where the theme puts it, on the state, or the theme's stays. */
-.local-dimensions-hubv2-popsearch input:focus-visible {
-    outline: none;
 }
 
 .local-dimensions-hubv2-popsearch input::placeholder,
