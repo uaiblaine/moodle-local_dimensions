@@ -55,7 +55,7 @@ site or a course category, is chosen in the Competencies tab's bar and in the Le
 context, selected framework or template and display toggles persist per user, across sessions and
 devices.
 
-![The hub opened from a course category's More menu, which lists Competency hub beside core's Learning plan templates and Competency frameworks; the workspace's bar names the category, to which the hub is locked](docs/screenshots/hub-category-entry.png)
+![A course category's More menu, open: it lists Competency hub beside core's Learning plan templates and Competency frameworks](docs/screenshots/hub-category-entry.png)
 
 A **course category's More menu**, beside core's *Competency frameworks* and *Learning plan
 templates*, opens the hub for a manager holding `competencymanage` or `templatemanage` in that
@@ -251,6 +251,8 @@ returns to that name, as **List** in the legend does. A competency that was dele
 stays. What is selected anywhere else, another lens and **Close the list** end it. The rules and the related pairs of the
 framework's summary lead to these lists too.
 
+![The structure check in the panel: three competencies not used, each finding a button that goes to its competency, and what was looked for and not found](docs/screenshots/hub-check.png)
+
 **Check** in the bar (with the number of findings) opens the structure check in the panel: rules that
 can never fire, rules over a single child or over no child, competencies no course, activity,
 template or plan uses, missing ID numbers, empty descriptions, and custom colours whose text is hard
@@ -300,6 +302,8 @@ and its keys and gestures do nothing; core checks the right again on every chang
 | | Drag with the mouse | Move the competency, its children with it, to another place; **Move to…** reaches the same places by keyboard. Escape gives the drag up |
 
 #### Acting on several competencies at once
+
+![Three competencies picked: their boxes filled in the tree and on the map, the panel's list of the three, and the bar with Set appearance, Move under, Clear selection and Delete](docs/screenshots/hub-several.png)
 
 A manager of the framework's competencies can pick several of them and act on them from a dock under the
 panes; a reader has no boxes, no dock and no picking keys.
