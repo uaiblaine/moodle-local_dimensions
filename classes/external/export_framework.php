@@ -24,11 +24,11 @@
 
 namespace local_dimensions\external;
 
-use core_competency\competency_framework;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\local\framework_csv_serializer;
 
 /**
@@ -55,11 +55,12 @@ class export_framework extends external_api {
      *
      * @param int $frameworkid The framework id.
      * @return array{filename: string, content: string}
+     * @throws \moodle_exception framework_gone when somebody deleted the framework.
      */
     public static function execute(int $frameworkid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['frameworkid' => $frameworkid]);
 
-        $framework = new competency_framework($params['frameworkid']);
+        $framework = helper::require_framework($params['frameworkid']);
         // Context comes from the framework itself, so a course-category framework validates here.
         self::validate_context($framework->get_context());
         \core_competency\api::require_enabled();

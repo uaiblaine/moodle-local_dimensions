@@ -50,7 +50,9 @@ Feature: Measure the colours of a competency and of a learning plan template
     And I should see "4.62:1" in the ".local-dimensions-contrast" "css_element"
 
   Scenario: In the classic list's dialogue
-    Given I click on "Classic view" "link" in the "[data-region='contextbar']" "css_element"
+    Given I click on "Structure: Behat framework" "button"
+    And I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
+    And "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I click on "Classic" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I click on "[data-action='select'][data-idnumber='TB']" "css_element"

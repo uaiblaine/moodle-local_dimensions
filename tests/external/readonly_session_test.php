@@ -62,6 +62,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\external\browse_competencies::class)]
 #[CoversClass(\local_dimensions\external\browse_structure::class)]
 #[CoversClass(\local_dimensions\external\get_structure_node::class)]
+#[CoversClass(\local_dimensions\external\list_frameworks::class)]
 #[CoversClass(\local_dimensions\external\list_related_competencies::class)]
 #[CoversClass(\local_dimensions\external\list_template_cohorts::class)]
 #[CoversClass(\local_dimensions\external\list_template_participants::class)]
@@ -149,6 +150,7 @@ final class readonly_session_test extends \advanced_testcase {
             'local_dimensions_browse_competencies' => ['frameworkid' => $f['frameworkid'], 'query' => 'Probe child'],
             'local_dimensions_browse_structure' => ['frameworkid' => $f['frameworkid'], 'parentid' => $f['parentid']],
             'local_dimensions_get_structure_node' => ['competencyid' => $f['childid']],
+            'local_dimensions_list_frameworks' => ['contextid' => (int) \context_system::instance()->id, 'query' => 'Probe'],
             'local_dimensions_list_related_competencies' => ['competencyid' => $f['relatedid']],
             'local_dimensions_get_competency_panel_sections' => ['competencyid' => $f['childid']],
             'local_dimensions_list_template_cohorts' => ['templateid' => $f['templateid']],
@@ -244,7 +246,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(33, $declared);
+        $this->assertCount(34, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -384,6 +386,9 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame($f['frameworkid'], (int) $data['frameworkid'], $name);
                 $this->assertContains($f['childid'], self::ids($data['usage'], 'competencyid'), $name);
                 $this->assertContains($f['parentid'], self::ids($data['rules'], 'competencyid'), $name);
+                break;
+            case 'list_frameworks':
+                $this->assertContains($f['frameworkid'], self::ids($data['items'], 'id'), $name);
                 break;
             case 'get_structure_node':
                 $this->assertSame($f['childid'], (int) $data['node']['id'], $name);

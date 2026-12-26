@@ -13,14 +13,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * The message about the last move: where the competency is now, with "Undo", or what went wrong, with "Read again" when
- * nobody knows.
+ * The message about the last thing done: where the competency moved is now, with "Undo", or what went wrong, with "Read again"
+ * when nobody knows; a structure that was hidden or shown is told here too, and the newer message takes the older one's place.
  *
  * It lies over the foot of the tree, right after it in the page's order, so it is one Tab away; the tree is given the room it
  * takes, so that no row is out of reach behind it. It says nothing to a screen reader by itself: the workspace's live region
  * says the whole sentence, once.
  *
- * A move that went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
+ * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
  * wrong stays until it is closed.
  *
  * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
@@ -50,6 +50,16 @@ export type MoveToastProps = {
     // Told how much room it takes, in pixels, and 0 once it is gone.
     onRoom?: (height: number) => void,
 };
+
+/**
+ * The class of the message: what went wrong and what became of a structure are read whole.
+ *
+ * @param {object} toast The message.
+ * @returns {string} The classes.
+ */
+const classOf = ({failed, notice}: Toast): string => (failed || notice
+    ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
+    : 'local-dimensions-hubv2-movetoast');
 
 /**
  * The message.
@@ -93,9 +103,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
 
     return (
         <div ref={box} data-region="move-toast"
-            className={toast.failed
-                ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--failed'
-                : 'local-dimensions-hubv2-movetoast'}
+            className={classOf(toast)}
             onMouseEnter={() => setPointed(true)}
             onMouseLeave={() => setPointed(false)}
             onFocus={() => setFocused(true)}

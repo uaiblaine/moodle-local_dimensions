@@ -9131,6 +9131,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 
 .local-dimensions-hubv2-layout {
     display: flex;
+    flex-direction: column;
     align-items: stretch;
     min-height: 560px;
     --local-dimensions-hubv2-height: calc(100vh - 14rem);
@@ -9158,6 +9159,14 @@ a.local-dimensions-central-links-badge-warn:focus {
     overflow: clip;
 }
 
+/* Under the bar: the panes with the bulk dock, and the panel at their side. */
+.local-dimensions-hubv2-body {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: stretch;
+    min-width: 0;
+}
+
 .local-dimensions-hubv2-main {
     display: flex;
     flex: 1 1 auto;
@@ -9165,13 +9174,712 @@ a.local-dimensions-central-links-badge-warn:focus {
     min-width: 0;
 }
 
+/*
+ * Expanded, it covers the window from where it stands in the page (useexpanded.ts): over the theme's navbar, 1030 and one more
+ * where it is a menu bar, and under the workspace's own menus and lists, 1040. Its panes take the height that the bar and the
+ * dock leave, and it scrolls only where they stand one under the other. A z-index, filter or transform on what is around it in the
+ * page would keep it from covering: docs/CLAUDE-long-form.md, "The workspace over the page", says which themes were read.
+ */
+.local-dimensions-hubv2-layout.local-dimensions-hubv2-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1035;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden auto;
+}
+
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-hubv2-body,
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-hubv2-main,
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-hubv2-panes,
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-hubv2-outline,
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-hubv2-canvas {
+    height: auto;
+    min-height: 0;
+}
+
+/* Its place in the page meanwhile: as tall as it was, or the page would be scrolled elsewhere once it is back. */
+.local-dimensions-hubv2-gap {
+    height: calc(100vh - 10.4375rem);
+    min-height: 35.5625rem;
+}
+
+body.local-dimensions-hubv2-covered {
+    overflow: hidden;
+}
+
+/* The tab being read again says so over what covers it. */
+body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::before,
+body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after {
+    position: fixed;
+    z-index: 1036;
+}
+
+/* What stands in the workspace's place until it runs, and where it cannot be drawn: its edge, its bar's room and its height. */
+.local-dimensions-hubv2-frame {
+    min-height: calc(var(--local-dimensions-hubv2-height) + 3.5625rem);
+}
+
+.local-dimensions-hubv2-framebar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 3.5625rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-frameline,
+.local-dimensions-hubv2-broken {
+    margin: 0;
+    padding: 1rem 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-broken {
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-frameway {
+    font-size: 0.875rem;
+}
+
+/*
+ * The workspace's bar (Bar.tsx). One line, whatever the words: usebarfit.ts writes on it the step at which it fits (barfit.ts),
+ * and the rules by data-step say what gives way at each. A word that does is only taken off the screen: it stays its control's
+ * name. Every part is 40 px tall, 44 on a coarse pointer.
+ */
 .local-dimensions-hubv2-bar {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-barbtn,
+.local-dimensions-hubv2-bar-fixed {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--local-dimensions-control-line);
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-barbtn:hover {
+    background-color: var(--local-dimensions-hover);
+}
+
+.local-dimensions-hubv2-barbtn[aria-expanded="true"] {
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-barbtn[aria-disabled="true"],
+.local-dimensions-hubv2-barbtn[aria-disabled="true"]:hover {
+    border-color: var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-faint);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-barbtn:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-context {
+    max-width: 12.5rem;
+}
+
+/* Where the hub stays in the category it was entered from, its name is no control. */
+.local-dimensions-hubv2-bar-fixed {
+    padding: 0 0.25rem;
+    border-color: transparent;
+}
+
+.local-dimensions-hubv2-bar-icon {
+    flex: none;
+    width: 1rem;
+    text-align: center;
+}
+
+.local-dimensions-hubv2-bar-contextname,
+.local-dimensions-hubv2-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* What hiding it does stands on a line of its own in the name's tooltip. */
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-name::after {
+    white-space: pre-line;
+}
+
+.local-dimensions-hubv2-bar-structure {
+    display: flex;
+    flex: 0 1 21rem;
+    gap: 0.25rem;
+    min-width: 17.25rem;
+}
+
+.local-dimensions-hubv2-bar-name {
+    flex: 1 1 auto;
+}
+
+.local-dimensions-hubv2-bar-title {
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-bar-name .local-dimensions-hubv2-status {
+    flex: none;
+}
+
+.local-dimensions-hubv2-bar-count {
+    flex: none;
+    color: var(--local-dimensions-ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-barbtn[aria-expanded="true"] .local-dimensions-hubv2-bar-count {
+    color: inherit;
+}
+
+.local-dimensions-hubv2-bar-name .local-dimensions-hubv2-iconbtn-chevron {
+    margin-inline-start: auto;
+}
+
+.local-dimensions-hubv2-bar-more {
+    justify-content: center;
+    width: 2.25rem;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-bar-search {
+    flex: 1 1 11.25rem;
+    min-width: 10rem;
+}
+
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-find {
+    display: none;
+    justify-content: center;
+    width: 2.5rem;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-views {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell {
+    white-space: nowrap;
+}
+
+/* The chosen view's edge: on the dark page its elevation cannot be seen. */
+.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-line), var(--local-dimensions-elevation-sm);
+}
+
+/* The tools: the filter bar's capsule. */
+.local-dimensions-hubv2-bartools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+}
+
+.local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool {
+    gap: 0.375rem;
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool[aria-pressed="true"],
+.local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool.local-dimensions-hubv2-lensbtn-on {
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+}
+
+/* What gives way, step by step. */
+.local-dimensions-hubv2-bar:not([data-step="0"]) .local-dimensions-hubv2-bar-toolword,
+.local-dimensions-hubv2-bar:not([data-step="0"], [data-step="1"]) .local-dimensions-hubv2-bar-viewword,
+.local-dimensions-hubv2-bar:not([data-step="0"], [data-step="1"]) .local-dimensions-hubv2-bar-hiddenword,
+.local-dimensions-hubv2-bar:not([data-step="0"], [data-step="1"], [data-step="2"]) .local-dimensions-hubv2-bar-contextname {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-bar[data-step="4"] .local-dimensions-hubv2-bar-search {
+    display: none;
+}
+
+.local-dimensions-hubv2-bar[data-step="4"] .local-dimensions-hubv2-bar-find {
+    display: inline-flex;
+}
+
+/* A tooltip starts where its control does, and those of the tools end where theirs do: centred, the outermost ones would leave
+   the workspace, which clips them. One that only says the word beside it waits until that word has given way. The focus alone shows
+   none unless a key brought it: another structure gives the focus back to the bar, whose tooltip would then stay over the panes. */
+.local-dimensions-hubv2-bar .local-dimensions-tip::after {
+    right: auto;
+    left: auto;
+    inset-inline-start: 0;
+    transform: none;
+}
+
+.local-dimensions-hubv2-bartools .local-dimensions-tip::after {
+    inset-inline: auto 0;
+}
+
+.local-dimensions-hubv2-bar .local-dimensions-tip:focus-within:not(:hover, :focus-visible)::after,
+.local-dimensions-hubv2-bar .local-dimensions-tip:focus-within:not(:hover, :focus-visible)::before,
+.local-dimensions-hubv2-bar .local-dimensions-tip[aria-expanded="true"]::after,
+.local-dimensions-hubv2-bar .local-dimensions-tip[aria-expanded="true"]::before,
+.local-dimensions-hubv2-bar[data-step="0"] .local-dimensions-hubv2-lensbtn::after,
+.local-dimensions-hubv2-bar[data-step="0"] .local-dimensions-hubv2-lensbtn::before,
+.local-dimensions-hubv2-bar[data-step="0"] .local-dimensions-hubv2-checkbtn::after,
+.local-dimensions-hubv2-bar[data-step="0"] .local-dimensions-hubv2-checkbtn::before,
+.local-dimensions-hubv2-bar:is([data-step="0"], [data-step="1"]) .local-dimensions-central-viewswitch-cell::after,
+.local-dimensions-hubv2-bar:is([data-step="0"], [data-step="1"]) .local-dimensions-central-viewswitch-cell::before,
+.local-dimensions-hubv2-bar:is([data-step="0"], [data-step="1"], [data-step="2"]) [data-said]::after,
+.local-dimensions-hubv2-bar:is([data-step="0"], [data-step="1"], [data-step="2"]) [data-said]::before {
+    display: none;
+}
+
+/* Where the panes stand one under the other: the place on the first line, the rest under it. */
+.local-dimensions-hubv2-bar.local-dimensions-hubv2-bar-stacked {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-structure {
+    flex: 1 1 calc(100% - 4.5rem);
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-count {
+    display: none;
+}
+
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bartools {
+    margin-inline-start: auto;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-barbtn,
+    .local-dimensions-hubv2-bar-fixed {
+        height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-find {
+        width: 2.75rem;
+    }
+}
+
+/*
+ * A popover of the bar (Popover.tsx): on the popover rung of the z ladder, over the page and under a window. Its head and its
+ * foot stay, and its list scrolls; in a window too short for that the list and the foot scroll together under the head.
+ */
+.local-dimensions-hubv2-popover {
+    --local-dimensions-hubv2-popcovered: 0.25rem;
+
+    position: fixed;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    box-shadow: var(--local-dimensions-elevation-md);
+}
+
+/* It has the focus itself where a finger opened it. */
+.local-dimensions-hubv2-popover:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-hubv2-popover-head {
+    flex: none;
+}
+
+.local-dimensions-hubv2-popover-body,
+.local-dimensions-hubv2-popover-list {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.local-dimensions-hubv2-popover-list {
+    overflow-y: auto;
+}
+
+.local-dimensions-hubv2-popover-foot {
+    flex: none;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-popover-short .local-dimensions-hubv2-popover-body {
+    display: block;
+    overflow-y: auto;
+}
+
+.local-dimensions-hubv2-popover-short .local-dimensions-hubv2-popover-list {
+    overflow-y: visible;
+}
+
+.local-dimensions-hubv2-popsearch {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    margin-bottom: 0.25rem;
+    padding: 0 0.75rem;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface-inset);
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-popsearch:focus-within {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-hubv2-popsearch input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-popsearch input::placeholder,
+.local-dimensions-hubv2-search-field::placeholder {
+    color: var(--local-dimensions-ink-muted);
+    opacity: 1;
+}
+
+.local-dimensions-hubv2-poprow {
+    display: flex;
+    align-items: center;
+    border-radius: var(--local-dimensions-radius-sm);
+}
+
+.local-dimensions-hubv2-poprow:hover,
+.local-dimensions-hubv2-poprow:focus-within {
+    background-color: var(--local-dimensions-hover);
+}
+
+.local-dimensions-hubv2-poprow-current,
+.local-dimensions-hubv2-poprow-current:hover,
+.local-dimensions-hubv2-poprow-current:focus-within {
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-popcell {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-popname {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: transparent;
+    color: inherit;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-popname:focus-visible,
+.local-dimensions-hubv2-popmore:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+/* The message about what was done lies over the end of the list, which goes on under it. */
+.local-dimensions-hubv2-popover-list .local-dimensions-hubv2-movetoast {
+    position: sticky;
+    bottom: 0.25rem;
+    z-index: 1;
+    margin: 0.25rem;
+}
+
+.local-dimensions-hubv2-poprow button {
+    scroll-margin-bottom: calc(0.25rem + var(--local-dimensions-hubv2-popcovered));
+}
+
+/* A row's own buttons keep their room at rest, so that no name is cut anew as the pointer goes by. */
+.local-dimensions-hubv2-poptoolcell {
+    flex: none;
+}
+
+.local-dimensions-hubv2-poptoolcell:last-child {
+    margin-inline-end: 0.25rem;
+}
+
+.local-dimensions-hubv2-poptoolcell .local-dimensions-hubv2-poptool {
+    position: relative;
+    border-radius: var(--local-dimensions-radius-sm);
+    opacity: 0;
+}
+
+/* What has the button's tooltip, over all of it. */
+.local-dimensions-hubv2-popface {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.local-dimensions-hubv2-poprow:hover .local-dimensions-hubv2-poptool,
+.local-dimensions-hubv2-poprow:focus-within .local-dimensions-hubv2-poptool,
+.local-dimensions-hubv2-poptool[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.local-dimensions-hubv2-poptool[aria-expanded="true"] {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-poprow-current .local-dimensions-hubv2-poptool {
+    color: inherit;
+}
+
+.local-dimensions-hubv2-poptoolcell .local-dimensions-hubv2-poptool:focus-visible {
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-hubv2-popmore {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: transparent;
+    color: inherit;
+}
+
+.local-dimensions-hubv2-poptick {
+    flex: none;
+    width: 1rem;
+    text-align: center;
+}
+
+.local-dimensions-hubv2-poptext {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* A structure's name has 100 characters at most, four lines of a phone, and is whole: two of them may differ in their year
+   alone, at the end. A category's may be longer; what is cut of it is in its tooltip. */
+.local-dimensions-hubv2-poptitle {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.local-dimensions-hubv2-poptitle-hidden {
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-poprow-current .local-dimensions-hubv2-poptitle-hidden {
+    color: inherit;
+}
+
+.local-dimensions-hubv2-popunder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-inline-start: -0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+/* The point between two of them stands before the second, in a margin that the text around cuts off: a line that begins with one
+   does not show it. */
+.local-dimensions-hubv2-popunder > * {
+    margin-inline-start: 0.75rem;
+}
+
+.local-dimensions-hubv2-popfact + .local-dimensions-hubv2-popfact::before {
+    display: inline-block;
+    width: 0.5rem;
+    margin-inline-start: -0.5rem;
+    content: "·";
+}
+
+/* No taller than the words beside it, so that a row keeps its height as it is hidden and shown. */
+.local-dimensions-hubv2-popunder .local-dimensions-hubv2-status {
+    padding-block: 0;
+    line-height: 1.25;
+}
+
+.local-dimensions-hubv2-popname[aria-current="true"] .local-dimensions-hubv2-popunder {
+    color: inherit;
+}
+
+.local-dimensions-hubv2-popnote {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-popname[aria-current="true"] .local-dimensions-hubv2-popnote {
+    color: inherit;
+}
+
+.local-dimensions-hubv2-popline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+}
+
+p.local-dimensions-hubv2-popline {
+    padding: 0.5rem;
+}
+
+.local-dimensions-hubv2-popitem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--local-dimensions-radius-xs);
+    cursor: pointer;
+}
+
+/* The room of such a line that is not known to come yet. */
+.local-dimensions-hubv2-poproom {
+    min-height: 2rem;
+}
+
+.local-dimensions-hubv2-popitem:hover {
+    background-color: var(--local-dimensions-hover);
+}
+
+.local-dimensions-hubv2-popbox {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--local-dimensions-brand-fill);
+}
+
+.local-dimensions-hubv2-popbox:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+/* A command that is always there and seldom wanted: a word and its icon, no edge. */
+.local-dimensions-hubv2-layout .local-dimensions-hubv2-quiet,
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.local-dimensions-hubv2-layout .local-dimensions-hubv2-quiet:hover,
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-quiet:hover {
+    background-color: var(--local-dimensions-hover);
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-quiet:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-popitem,
+    .local-dimensions-hubv2-popmore,
+    .local-dimensions-hubv2-popover .local-dimensions-hubv2-quiet {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-poptoolcell .local-dimensions-hubv2-poptool {
+        min-width: 2.25rem;
+        height: 2.25rem;
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-popover {
+        animation: local-dimensions-hubv2-popover-in var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+    }
+}
+
+@keyframes local-dimensions-hubv2-popover-in {
+    from {
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+}
+
+/* Forced colours keep no ground: what is chosen by its tint alone has an edge. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"],
+    .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool[aria-pressed="true"],
+    .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool.local-dimensions-hubv2-lensbtn-on,
+    .local-dimensions-hubv2-poprow-current {
+        border: 1px solid highlight;
+    }
 }
 
 /* The outline, the splitter and the map, in a row; the outline's width in Both comes from the splitter. */
@@ -9658,7 +10366,7 @@ a.local-dimensions-central-links-badge-warn:focus {
     }
 }
 
-/* The Design System's empty state, full form: the framework holds no competency yet. */
+/* The Design System's empty state, full form: the framework holds no competency yet, or there is none to show. */
 .local-dimensions-hubv2-oempty {
     display: flex;
     flex-direction: column;
@@ -9678,6 +10386,31 @@ a.local-dimensions-central-links-badge-warn:focus {
     background-color: var(--local-dimensions-neutral-tint);
     color: var(--local-dimensions-neutral-ink);
     font-size: 1.25rem;
+}
+
+.local-dimensions-hubv2-emptyhub {
+    min-height: 24rem;
+}
+
+/* With nothing beside it the context has all the bar. */
+.local-dimensions-hubv2-emptyhub .local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-context {
+    flex: 0 1 auto;
+    max-width: 100%;
+}
+
+.local-dimensions-hubv2-oempty-text {
+    max-width: 36rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-emptyways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
 }
 
 .local-dimensions-hubv2-oempty-title {
@@ -9711,7 +10444,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 /* Where the workspace itself is too narrow for its panes side by side (panelwidth.ts), they stand one under the other:
    outline, map, panel, and no divider is drawn. The class is the script's: the window's width says nothing of it, as the
    theme's drawers take their part. */
-.local-dimensions-hubv2-layout.local-dimensions-hubv2-stacked,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-body,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-panes {
     flex-direction: column;
 }
@@ -10184,7 +10917,44 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 
 .local-dimensions-hubv2-search {
     position: relative;
-    flex: 0 1 360px;
+}
+
+.local-dimensions-hubv2-search-icon {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    line-height: 2.5rem;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-search-field {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    padding-inline-start: 2rem;
+    border: 1px solid transparent;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface-inset);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+}
+
+.local-dimensions-hubv2-search-field:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-search-icon {
+        line-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-search-field {
+        height: 2.75rem;
+    }
 }
 
 .local-dimensions-hubv2-search-results {
@@ -10210,7 +10980,7 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     border: 0;
     background-color: transparent;
     color: var(--local-dimensions-ink);
-    text-align: left;
+    text-align: start;
 }
 
 .local-dimensions-hubv2-search-hit:hover {
@@ -10220,6 +10990,27 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
 .local-dimensions-hubv2-search-hit:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+/* In the bar's popover the field stays and the hits scroll in it, with no box of their own. */
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-search {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-search-field {
+    flex: none;
+}
+
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-search-results {
+    position: static;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    border: 0;
+    box-shadow: none;
 }
 
 .local-dimensions-hubv2-search-name {
@@ -10731,14 +11522,6 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     box-shadow: none;
 }
 
-.local-dimensions-hubv2-cmdbtn {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    margin-inline-start: auto;
-}
-
 .local-dimensions-hubv2-iconbtn-chevron {
     font-size: 0.75rem;
 }
@@ -11076,9 +11859,10 @@ button.local-dimensions-hubv2-fold-row:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-/* What went wrong is read whole. */
-.local-dimensions-hubv2-movetoast--failed .local-dimensions-hubv2-movetoast-text {
+/* What went wrong is read whole, and so is what hiding a structure does. */
+.local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text {
     display: block;
+    flex-basis: 100%;
 }
 
 .local-dimensions-hubv2-movetoast-button,
@@ -11948,48 +12732,14 @@ body.local-dimensions-hubv2-held {
  * colour alone: each mark has a shape (a dashed edge, an icon) or a number, and words on the card, in its name and in the
  * legend.
  */
-/*
- * The lens's button, which pushes itself, "Check" and "Commands" to the bar's end; "Commands" stays the last one, since the
- * map's Tab stop follows it. On, it is tinted as an open menu's button is.
- */
-.local-dimensions-hubv2-lensbtn {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.375rem;
-    margin-inline-start: auto;
-}
-
 .local-dimensions-hubv2-lensicon {
     flex: none;
     width: 1rem;
     height: 1rem;
 }
 
-.local-dimensions-hubv2-lensbtn.local-dimensions-hubv2-lensbtn-on,
-.local-dimensions-hubv2-lensbtn[aria-expanded="true"] {
-    --bs-btn-color: var(--local-dimensions-brand-ink);
-    --bs-btn-bg: var(--local-dimensions-brand-tint);
-    --bs-btn-hover-color: var(--local-dimensions-brand-ink);
-    --bs-btn-hover-bg: var(--local-dimensions-brand-tint);
-    --bs-btn-active-color: var(--local-dimensions-brand-ink);
-    --bs-btn-active-bg: var(--local-dimensions-brand-tint);
-}
-
-/* The "Check" button and its quiet counter. */
-.local-dimensions-hubv2-checkbtn {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-}
-
-.local-dimensions-hubv2-bar .local-dimensions-hubv2-checkbtn + .local-dimensions-hubv2-cmdbtn {
-    margin-inline-start: 0;
-}
-
-/* In the button's own ink, not the muted one: the button inverts while it is hovered and while the checker is open. */
+/* The quiet counter of the "Check" button, in the button's own ink: it is tinted while the checker is open. */
 .local-dimensions-hubv2-checkcount {
-    margin-inline-start: 0.375rem;
     font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -12083,10 +12833,6 @@ body.local-dimensions-hubv2-held {
     .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn[aria-pressed="true"],
     .local-dimensions-hubv2-legend .local-dimensions-hubv2-iconbtn[aria-pressed="true"] {
         border: 1px solid;
-    }
-
-    .local-dimensions-hubv2-lensbtn.local-dimensions-hubv2-lensbtn-on {
-        border-width: 2px;
     }
 
     .local-dimensions-hubv2-listname[aria-current='true'] {
@@ -12725,45 +13471,6 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-bulkrefused-name {
     font-weight: 600;
-}
-
-/* The Competencies tab's Structures menu: core's dropdown, each item with its icon, the check box of a choice. */
-.local-dimensions-central-structmenu-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.local-dimensions-central-structmenu-item > .fa {
-    width: 1rem;
-    color: var(--local-dimensions-ink-muted);
-    text-align: center;
-}
-
-.local-dimensions-central-structmenu-box {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1rem;
-    height: 1rem;
-    border: 1px solid var(--local-dimensions-ink-muted);
-    border-radius: var(--local-dimensions-radius-xs);
-    font-size: 0.75rem;
-}
-
-.local-dimensions-central-structmenu-box .fa {
-    visibility: hidden;
-}
-
-.local-dimensions-central-structmenu-item[aria-checked="true"] > .local-dimensions-central-structmenu-box {
-    border-color: var(--local-dimensions-brand-fill);
-    background-color: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
-}
-
-.local-dimensions-central-structmenu-item[aria-checked="true"] > .local-dimensions-central-structmenu-box .fa {
-    visibility: visible;
 }
 
 /* The context bar's quiet link to the hub's other mode. */

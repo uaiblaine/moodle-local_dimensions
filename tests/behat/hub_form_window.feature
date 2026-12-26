@@ -304,7 +304,9 @@ Feature: Edit a competency in the workspace's window
     And I click on "Save changes" "button" in the "Edit competency" "dialogue"
     And "Edit competency" "dialogue" should not exist
     # The classic view opens the same form in core_form/modalform.
-    When I click on "Classic view" "link" in the "[data-region='contextbar']" "css_element"
+    When I click on "Structure: Behat framework" "button"
+    And I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
+    And "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I click on "Classic" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     # By its ID number: the row of the other, now "Twin", reads "Twin Competency TB", which holds "Twin C".

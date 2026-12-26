@@ -17,11 +17,10 @@
 {{!
     @template local_dimensions/central/structure
 
-    Structure tab: a framework sub-header (structure picker, item count, the view switch: Classic,
-    Outline, Map, Both; and, in the classic list, a level-sensitive "Add competency") over one of two
-    bodies.
+    Structure tab: the workspace, or the classic list.
 
-    The list: a master/detail body. The left panel holds the tree toolbar, display toggles, search
+    The list: a sub-header (structure picker, item count, the view switch: Classic, Outline, Map, Both;
+    and a level-sensitive "Add competency") over a master/detail body. The left panel holds the tree toolbar, display toggles, search
     and the lazy competency tree; a resizable divider separates it from the sticky detail panel
     (local_dimensions/central/structure_detail_content), which is filled client-side from the
     selected node's data attributes. The node actions live in the page's sticky footer
@@ -29,33 +28,27 @@
 
     The workspace (Outline, Map and Both): one React mount (the bundle built from
     js/esm/src/hubv2/Hub.tsx) with the props local_dimensions\output\hub_map builds, the view as its
-    first layout. Core mounts it wherever the markup lands, a pane re-rendered over AJAX included. The
-    switch moves among the three layouts without a reload, telling the mount by an event; only a move
-    to or from the classic list reloads the pane. The workspace's panel carries its own "Add
-    competency", which knows the selection, so the sub-header's is left out there. The mount's inner
-    content shows until React commits, and stays when the client cannot load.
-
-    The Structures menu beside the framework select carries what is not about one framework: New structure
-    and Import from CSV (the Structures tab's own dialogues, for whoever manages competencies in the tab's
-    context), "Show hidden structures" (a menuitemcheckbox over the tab's saved toggle) and the scales page.
-    Outside classic mode it replaces the Structures tab, so it is drawn with no framework at all, too; in
-    classic mode the workspace's views carry it and the list keeps the standalone toggle. A Bootstrap dropdown:
-    its keys (arrows, Escape back to the button) are Bootstrap's; amd/src/central/structure.js runs the items.
+    first layout, and nothing else: its own bar has the context, the structure and the switch, with or
+    without a structure to show. Core mounts it wherever the markup lands, a pane re-rendered over AJAX
+    included. The switch moves among the three layouts without a reload, telling the mount by an event;
+    only a move to or from the classic list reloads the pane. The mount's inner content, the workspace's
+    empty frame with a plain link to the classic list, shows until React commits, and stays when the
+    client cannot load.
 
     The System / Course category context selector is rendered once at page level
-    (local_dimensions/central/contextbar); this tab receives the resolved context via its
-    data attributes and shows the guided empty state when a category is still needed.
+    (local_dimensions/central/contextbar), covered while the workspace is shown; this tab receives the
+    resolved context via its data attributes, and the list says so when a category is still needed.
 
     Context variables required:
     * contexttype (string) · contextid (int) · selectedcategoryid (int) · selectedframeworkid (int) · showhidden (bool)
     * classic (bool) · the hub's mode for the visit
-    * structuresmenu (object|null) {cancreate, canscalespage, scalesurl, hashidden, showhidden, sepbeforehidden,
-      sepbeforescales} · the Structures menu
     * view (string: list, outline, map or both) · views (array) {value, label, icon, pressed} · the view switch
-    * isworkspace (bool) · mapprops (string json) · whether the workspace is drawn, and its props
+    * isworkspace (bool) · mapprops (string json) · whether the workspace is drawn, and its props;
+      classicurl (string) · the classic list of the same place, for this visit
     * hashiddenframeworks (bool)
     * showhiddentoggle (object|null) {id, label, action, checked} · standalone "show hidden" pill
-    * rulesmodulesjson (string json) · courseoutcomesjson (string json) · moduleoutcomesjson (string json)
+    * rulesmodulesjson (string json) · courseoutcomesjson (string json) · moduleoutcomesjson (string json) · the classic list's
+      alone: the workspace has them in its props
     * needscategoryselection (bool)
     * hasframeworks (bool) · frameworks (array) {id, name, idnumber, selected, competencycount, hidden}
     * competencies (array) {id, parentid, shortname, idnumber, indent, haschildren, canmanage, taxonomy,
@@ -70,10 +63,6 @@
         "contexttype": "system",
         "contextid": 1,
         "classic": true,
-        "structuresmenu": {
-            "cancreate": true, "canscalespage": true, "scalesurl": "https://example.com/grade/edit/scale/index.php",
-            "hashidden": true, "showhidden": false, "sepbeforehidden": true, "sepbeforescales": true
-        },
         "view": "list",
         "views": [
             {"value": "list", "label": "Classic", "icon": "fa-list", "pressed": true},
@@ -83,6 +72,7 @@
         ],
         "isworkspace": false,
         "mapprops": "",
+        "classicurl": "https://example.com/local/dimensions/central.php?tab=structure&classic=1&view=list",
         "detailconfig": {"linksclickable": true, "showrelated": true},
         "selectedcategoryid": 0,
         "selectedframeworkid": 5,
@@ -126,8 +116,25 @@
 }}
 <div class="local-dimensions-central-structure" data-region="structure"
      data-contexttype="{{contexttype}}" data-categoryid="{{selectedcategoryid}}" data-frameworkid="{{selectedframeworkid}}"
-     data-contextid="{{contextid}}" data-canmanage="{{canmanage}}" data-view="{{view}}"
-     data-canscalespage="{{#structuresmenu}}{{#canscalespage}}1{{/canscalespage}}{{/structuresmenu}}">
+     data-contextid="{{contextid}}" data-canmanage="{{canmanage}}" data-view="{{view}}">
+    {{#isworkspace}}
+    <div class="local-dimensions-hubv2" data-region="hubv2">
+        {{#react}}
+        {
+            "component": "@moodle/lms/local_dimensions/bundle",
+            "props": {{{mapprops}}}
+        }
+        <div class="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
+            <div class="local-dimensions-hubv2-framebar">
+                <a class="local-dimensions-hubv2-frameway" href="{{classicurl}}">{{#str}}central_view_classic, local_dimensions{{/str}}</a>
+            </div>
+            <p class="local-dimensions-hubv2-frameline">{{#str}}hubv2_loading, local_dimensions{{/str}}</p>
+        </div>
+        {{/react}}
+    </div>
+    {{/isworkspace}}
+
+    {{^isworkspace}}
     <script type="application/json" data-region="rules-modules">{{{rulesmodulesjson}}}</script>
     <script type="application/json" data-region="course-outcomes">{{{courseoutcomesjson}}}</script>
     <script type="application/json" data-region="module-outcomes">{{{moduleoutcomesjson}}}</script>
@@ -154,7 +161,6 @@
                     {{/frameworks}}
                 </select>
             </div>
-            {{> local_dimensions/central/structures_menu }}
             <span class="local-dimensions-central-structure-fwcount">
                 {{#str}}managecompetencies_items, local_dimensions{{/str}}: <strong>{{competencycount}}</strong>
             </span>
@@ -168,7 +174,6 @@
             </div>
         </div>
         {{#canmanage}}
-        {{^isworkspace}}
         <div class="local-dimensions-central-structure-subheader-actions">
             <button type="button" class="local-dimensions-central-plans-new" data-action="add">
                 <i class="fa fa-plus" aria-hidden="true"></i>{{#str}}managecompetencies_addcompetency, local_dimensions{{/str}}
@@ -177,23 +182,9 @@
                 {{#str}}managecompetencies_addhint_root, local_dimensions{{/str}}
             </span>
         </div>
-        {{/isworkspace}}
         {{/canmanage}}
     </div>
 
-    {{#isworkspace}}
-    <div class="local-dimensions-hubv2" data-region="hubv2">
-        {{#react}}
-        {
-            "component": "@moodle/lms/local_dimensions/bundle",
-            "props": {{{mapprops}}}
-        }
-        <p class="local-dimensions-hubv2-fallback text-muted">{{#str}}hubv2_loading, local_dimensions{{/str}}</p>
-        {{/react}}
-    </div>
-    {{/isworkspace}}
-
-    {{^isworkspace}}
     {{#hascompetencies}}
     <div class="local-dimensions-central-structure-body" data-region="structure-body">
         <section class="local-dimensions-central-structure-tree-pane" data-region="tree-pane">
@@ -284,18 +275,11 @@
     {{^hascompetencies}}
     <div class="alert alert-info" role="status">{{#str}}nocompetencies, local_dimensions{{/str}}</div>
     {{/hascompetencies}}
-    {{/isworkspace}}
     {{/hasframeworks}}
 
     {{^hasframeworks}}
-    {{#structuresmenu}}
-    <div class="local-dimensions-central-structure-subheader">
-        <div class="local-dimensions-central-structure-subheader-main">
-            {{> local_dimensions/central/structures_menu }}
-        </div>
-    </div>
-    {{/structuresmenu}}
     <div class="alert alert-info" role="status">{{#str}}noframeworks, local_dimensions{{/str}}</div>
     {{/hasframeworks}}
     {{/needscategoryselection}}
+    {{/isworkspace}}
 </div>

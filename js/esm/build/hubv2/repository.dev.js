@@ -39,6 +39,10 @@ const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_
   pairs: answer.pairs ?? []
 })), "insights");
 const search = /* @__PURE__ */ __name((frameworkid, query) => call("local_dimensions_search_structure", { frameworkid, query, limitfrom: 0, limitnum: 25 }), "search");
+const CATEGORY_PAGE = 25;
+const searchCategories = /* @__PURE__ */ __name((query, includehidden) => call("local_dimensions_search_categories", { query, includehidden, limitnum: CATEGORY_PAGE }).then((answer) => answer.items), "searchCategories");
+const listStructures = /* @__PURE__ */ __name((request) => call("local_dimensions_list_frameworks", request), "listStructures");
+const setFrameworkVisibility = /* @__PURE__ */ __name((frameworkid, visible) => call("local_dimensions_set_framework_visibility", { frameworkid, visible: Number(visible) }), "setFrameworkVisibility");
 const readUsage = /* @__PURE__ */ __name(async (requests) => {
   const calls = requests.map((args) => ({ methodname: "local_dimensions_competency_usage", args }));
   try {
@@ -81,6 +85,7 @@ const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_com
   filters: [{ column: "competencyframeworkid", value: String(frameworkid) }]
 }), "countCompetencies");
 export {
+  CATEGORY_PAGE,
   PATIENCE,
   allChildren,
   browse,
@@ -92,14 +97,17 @@ export {
   getNode,
   getNodes,
   insights,
+  listStructures,
   panelSections,
   readForMove,
   readUsage,
   relatedTo,
   renameCompetency,
   search,
+  searchCategories,
   sendMoves,
   setAppearance,
+  setFrameworkVisibility,
   updateRule
 };
 //# sourceMappingURL=repository.dev.js.map

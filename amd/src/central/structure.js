@@ -44,12 +44,12 @@ import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
 import {renderDetailInto, openCompetencyDetailModal} from 'local_dimensions/central/competency_detail';
 import {initMasterResizer} from 'local_dimensions/central/pane_resizer';
-import {reloadPane} from 'local_dimensions/central/tabs';
+import {paneArgs, reloadPane} from 'local_dimensions/central/tabs';
 import * as ActionFooter from 'local_dimensions/central/action_footer';
 import * as Preferences from 'local_dimensions/central/preferences';
 import * as RuleReset from 'local_dimensions/central/rule_reset';
 import {setUrlParams, urlCompetencyId} from 'local_dimensions/central/deeplink';
-import * as Frameworks from 'local_dimensions/central/frameworks';
+import {follow} from 'local_dimensions/central/context';
 
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 const PAGE_SIZE = 25;
@@ -112,6 +112,12 @@ const LAYOUT_EVENT = 'local_dimensions:hubv2-layout';
  * js/esm/src/hubv2/selection.ts).
  */
 const REDRAW_EVENT = 'local_dimensions:hubv2-redraw';
+
+/** @type {Number} How long the workspace is waited for before the page's own context line comes back, in milliseconds. */
+const WORKSPACE_WAIT = 20000;
+
+/** @type {String} The view shown (one of VIEWS), as the tab was drawn or as it was switched to since. */
+let shownView = VIEWS[0];
 
 /** @type {HTMLElement|null} */
 let activeRow = null;
@@ -1469,25 +1475,29 @@ const initStructureResize = (region) => {
 };
 
 /**
- * Show a framework in the Competencies tab: name it in the pane, the address and the saved place, and reload
- * the pane. The deep link's competency is dropped: it names a competency of the framework shown before.
+ * Show a framework in the Competencies tab. The deep link's competency is dropped: it names a competency of the framework shown
+ * before.
  *
- * Every change of framework goes through here: the framework select, a structure created or imported from the
- * Structures menu or the workspace's palette, the workspace's root after an edit, a duplicate or a delete
- * (js/esm/src/hubv2/Hub.tsx, through amd.ts).
+ * Every change of framework goes through here: the classic list's select, and the workspace's bar, palette and root
+ * (js/esm/src/hubv2/useplace.ts, through amd.ts).
+ *
+ * The framework is asked for first and named with the answer, in the pane, the address and the saved place: a reload that fails
+ * leaves the old one on the page, and all three with it.
  *
  * @param {HTMLElement} pane The Competencies tab's pane.
  * @param {Number} frameworkid The framework; 0 lets the server choose the first visible one.
- * @return {Promise<void>}
+ * @return {Promise<void>} Rejects when the tab could not be read.
  */
 export const showFramework = (pane, frameworkid) => {
     window.clearTimeout(searchDebounce);
-    const id = Number(frameworkid) || 0;
-    pane.dataset.frameworkid = id;
-    pane.dataset.competencyid = 0;
-    setUrlParams({competencyid: null});
-    Preferences.saveNav({frameworkid: id});
-    return reloadPane(pane);
+    const place = {frameworkid: Number(frameworkid) || 0, competencyid: 0};
+    return reloadPane(pane, {...paneArgs(pane), ...place}, {
+        commit: () => {
+            Object.assign(pane.dataset, place);
+            setUrlParams({competencyid: null, frameworkid: null});
+            Preferences.saveNav({frameworkid: place.frameworkid});
+        },
+    });
 };
 
 /**
@@ -1506,105 +1516,115 @@ export const whenNothingIsOpen = (task) => {
 };
 
 /**
- * The framework to show once one is deleted: the next one the select lists, else the one before, else none.
+ * Go from the workspace to the classic list, or back, which draws the tab again. As with a framework, the view is written down
+ * with the answer.
  *
- * @param {Number} deletedid The deleted framework.
- * @return {Number} The framework to show, 0 for none (the server then chooses, or shows the empty state).
+ * The list has no use for the workspace's deep link, and a switch from the list to the workspace takes the one the address
+ * holds, which the workspace keeps on the competency selected last.
+ *
+ * @param {String} next The view.
+ * @return {Promise<void>} Rejects when the tab could not be read.
  */
-export const nextFramework = (deletedid) => {
-    const select = activeRegion ? activeRegion.querySelector(SELECTORS.frameworkSelect) : null;
-    const ids = select ? Array.from(select.options).map((option) => Number(option.value)) : [];
-    const index = ids.indexOf(Number(deletedid));
-    if (index < 0) {
-        return 0;
-    }
-    return ids[index + 1] || ids[index - 1] || 0;
-};
-
-/**
- * Close the Structures menu, Bootstrap's dropdown, by its own button.
- *
- * @param {HTMLElement} menu The menu's wrapper.
- */
-const closeStructuresMenu = (menu) => {
-    const trigger = menu.querySelector('[data-bs-toggle="dropdown"]');
-    if (trigger && trigger.getAttribute('aria-expanded') === 'true') {
-        trigger.click();
-    }
-};
-
-/**
- * Wire the Structures menu (templates/central/structures_menu.mustache): New structure and Import from CSV run
- * the Structures tab's dialogues (frameworks.js) in the tab's context and then show the new framework; "Show
- * hidden structures" is the tab's saved toggle, kept checked in the menu; the scales link is a plain link.
- *
- * The server offers the first two only to whoever manages competencies in the tab's context, and the forms
- * check that context again on submission.
- *
- * @param {HTMLElement} region The tab's region.
- * @param {HTMLElement|null} pane The tab's pane.
- */
-const initStructuresMenu = (region, pane) => {
-    const menu = region.querySelector('[data-region="structures-menu"]');
-    if (!menu || !pane) {
-        return;
-    }
-    const canscalespage = region.dataset.canscalespage === '1';
-    const show = (id) => whenNothingIsOpen(() => showFramework(pane, id).catch(notifyError));
-    menu.addEventListener('click', (event) => {
-        const item = event.target.closest('[data-action]');
-        if (!item || !menu.contains(item)) {
-            return;
-        }
-        const action = item.dataset.action;
-        if (action === 'structures-showhidden') {
-            const checked = item.getAttribute('aria-checked') !== 'true';
-            item.setAttribute('aria-checked', String(checked));
-            Preferences.saveDisplay({structure: {showhidden: checked}});
-            applyShowHidden(region, checked);
-            return;
-        }
-        if (action === 'structures-new') {
-            closeStructuresMenu(menu);
-            Frameworks.createFramework(region.dataset.contextid, {
-                onSaved: show,
-                canscalespage: canscalespage,
-            }).catch(notifyError);
-        } else if (action === 'structures-import') {
-            closeStructuresMenu(menu);
-            Frameworks.importFramework(region.dataset.contextid, show).catch(notifyError);
-        }
+const showOtherView = (next) => {
+    const pane = activePane;
+    window.clearTimeout(searchDebounce);
+    const competencyid = WORKSPACE_VIEWS.includes(next) ? urlCompetencyId() : 0;
+    const place = {view: next, competencyid: competencyid};
+    return reloadPane(pane, {...paneArgs(pane), ...place}, {
+        commit: () => {
+            Object.assign(pane.dataset, place);
+            Preferences.saveDisplay({structure: {view: next}});
+            setUrlParams({view: next, competencyid: competencyid || null});
+        },
     });
 };
 
 /**
- * Wire what every view shares: the framework select, its "show hidden" filter and the view switch.
+ * Switch the tab's view: the one way of both switches, the one drawn over the classic list and the one of the workspace's bar.
  *
- * Each re-renders the pane from its dataset, the tab's single source of truth for its arguments. The
- * workspace's deep link is carried by the dataset too: a framework change drops it (it names a
- * competency of the framework left behind), the list has no use for it, and a switch from the list to
- * the workspace takes the one the address holds, which the workspace keeps on the competency selected
- * last.
+ * A switch among the workspace's three views (Outline, Map, Both) reloads nothing: the workspace keeps its tree, its opened
+ * branches and its selection, and only hears the new layout (LAYOUT_EVENT). The view is still written where a reload reads it
+ * (the dataset, the address, the saved preference). One to or from the classic list draws the tab again: not before a move
+ * being written in the workspace has ended, or while something is open in it.
  *
- * A switch among the workspace's three views (Outline, Map, Both) reloads nothing: the workspace keeps
- * its tree, its opened branches and its selection, and only hears the new layout (LAYOUT_EVENT). The
- * view is still written where a reload reads it (the dataset, the address, the saved preference), so
- * the next reload of the pane, a framework change, opens the same layout.
+ * @param {String} next The view, one of VIEWS.
+ * @return {Promise<void>} Resolves once it is shown; rejects when the tab could not be read.
+ */
+export const showView = (next) => {
+    if (!activePane || !VIEWS.includes(next) || next === shownView) {
+        return Promise.resolve();
+    }
+    const inworkspace = WORKSPACE_VIEWS.includes(next) && WORKSPACE_VIEWS.includes(shownView);
+    if (!inworkspace) {
+        return new Promise((resolve, reject) => {
+            whenNothingIsOpen(() => showOtherView(next).then(resolve).catch(reject));
+        });
+    }
+    shownView = next;
+    activePane.dataset.view = next;
+    // The address names the view too, so a reload keeps it before the debounced preference lands.
+    Preferences.saveDisplay({structure: {view: next}});
+    setUrlParams({view: next});
+    document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
+    return Promise.resolve();
+};
+
+/**
+ * Write the place shown in the address, whole: the framework and the context it is in, as the server resolved them. Every way
+ * of coming to a place ends in the tab being drawn, so this is the one spot: whoever is given the address, with another
+ * context of their own saved, opens the same structure.
+ *
+ * The locked entry names its context itself (pagecontextid) and takes the framework only. Nothing is written for a tab that is
+ * drawn after the person has left it.
+ *
+ * @param {HTMLElement} region The tab's region.
+ * @param {HTMLElement} pane The tab's pane.
+ */
+const writePlace = (region, pane) => {
+    if (!region.closest('.tab-pane.active')) {
+        return;
+    }
+    const place = {frameworkid: Number(region.dataset.frameworkid) || null};
+    if (pane.dataset.locked !== '1') {
+        place.contexttype = region.dataset.contexttype === 'coursecat' ? 'coursecat' : 'system';
+        place.categoryid = Number(region.dataset.categoryid) || 0;
+    }
+    setUrlParams(place);
+};
+
+/**
+ * Bring the page's own context line back when the workspace has not drawn its bar in time: without it there is no way out of a
+ * tab that never starts. The bar takes the mark away when it comes after all (js/esm/src/hubv2/Bar.tsx).
+ *
+ * @param {HTMLElement} region The tab's region.
+ */
+const watchWorkspace = (region) => {
+    window.setTimeout(() => {
+        if (region.isConnected && !region.querySelector('[data-region="hub-bar"]')) {
+            region.dataset.stalled = '1';
+            follow();
+        }
+    }, WORKSPACE_WAIT);
+};
+
+/**
+ * Wire what stands over the classic list: the framework select, its "show hidden" filter and the view switch.
  *
  * @param {HTMLElement} region
  * @param {HTMLElement|null} pane
- * @param {String} view The view shown.
  */
-const initSharedControls = (region, pane, view) => {
-    let shown = view;
+const initListControls = (region, pane) => {
     const select = region.querySelector(SELECTORS.frameworkSelect);
     if (select && pane) {
-        // Not before a move being written in the workspace has ended, or nobody would be told how.
+        const refused = (error) => {
+            // The list on the page is still the other framework's.
+            select.value = pane.dataset.frameworkid;
+            return notifyError(error);
+        };
         select.addEventListener('change', () => {
-            whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(notifyError));
+            whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(refused));
         });
     }
-    initStructuresMenu(region, pane);
 
     // Snapshot every framework option so "show hidden" filters the dropdown client-side
     // (no pane reload -> no re-apply of display prefs -> no toggle flash).
@@ -1617,10 +1637,6 @@ const initSharedControls = (region, pane, view) => {
     }
     const showhidden = Boolean(Preferences.getDisplay().structure.showhidden);
     applyShowHidden(region, showhidden);
-    const menuToggle = region.querySelector('[data-action="structures-showhidden"]');
-    if (menuToggle) {
-        menuToggle.setAttribute('aria-checked', String(showhidden));
-    }
     const toggleHidden = region.querySelector('[data-action="toggle-hidden"]');
     if (toggleHidden) {
         toggleHidden.checked = showhidden;
@@ -1630,51 +1646,16 @@ const initSharedControls = (region, pane, view) => {
         });
     }
 
-    /**
-     * Go from the workspace to the classic list, or back, which draws the tab again: like a change of framework, not before
-     * a move being written in the workspace has ended.
-     *
-     * @param {String} next The view.
-     */
-    const showOtherView = (next) => {
-        shown = next;
-        pane.dataset.view = next;
-        Preferences.saveDisplay({structure: {view: next}});
-        window.clearTimeout(searchDebounce);
-        const competencyid = WORKSPACE_VIEWS.includes(next) ? urlCompetencyId() : 0;
-        pane.dataset.competencyid = competencyid;
-        setUrlParams({view: next, competencyid: competencyid || null});
-        reloadPane(pane).catch(notifyError);
-    };
-
-    const buttons = region.querySelectorAll(SELECTORS.switchView);
-    buttons.forEach((button) => {
-        button.addEventListener('click', () => {
-            const next = button.dataset.view;
-            if (!pane || !VIEWS.includes(next) || next === shown) {
-                return;
-            }
-            const inworkspace = WORKSPACE_VIEWS.includes(next) && WORKSPACE_VIEWS.includes(shown);
-            if (!inworkspace) {
-                whenNothingIsOpen(() => showOtherView(next));
-                return;
-            }
-            shown = next;
-            pane.dataset.view = next;
-            // The address names the view too, so a reload keeps it before the debounced preference lands.
-            Preferences.saveDisplay({structure: {view: next}});
-            setUrlParams({view: next});
-            buttons.forEach((cell) => cell.setAttribute('aria-pressed', String(cell.dataset.view === next)));
-            document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
-        });
+    region.querySelectorAll(SELECTORS.switchView).forEach((button) => {
+        button.addEventListener('click', () => showView(button.dataset.view).catch(notifyError));
     });
 };
 
 /**
  * Initialise the Structure tab. Re-runs after each tab refresh.
  *
- * In the workspace's views only the shared controls are wired: the workspace owns its tree, its
- * selection and its actions, and the list's footer stays hidden with no row to act on.
+ * In the workspace's views nothing of the tab is wired: the workspace owns its bar, its tree, its selection and its actions,
+ * and the list's footer stays hidden with no row to act on.
  */
 export const init = () => {
     const region = document.querySelector(SELECTORS.region);
@@ -1705,12 +1686,15 @@ export const init = () => {
         // The view likewise: a pane that named none shows the saved one, which later reloads keep.
         pane.dataset.frameworkid = frameworkid;
         pane.dataset.view = view;
+        writePlace(region, pane);
     }
-
-    initSharedControls(region, pane, view);
+    shownView = view;
+    follow();
     if (WORKSPACE_VIEWS.includes(view)) {
+        watchWorkspace(region);
         return;
     }
+    initListControls(region, pane);
 
     rulesModules = readJson(region, 'rules-modules', []);
     courseOutcomes = readJson(region, 'course-outcomes', []);

@@ -59,6 +59,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(\local_dimensions\external\link_competency_module::class)]
 #[CoversClass(\local_dimensions\external\list_enrol_competencies::class)]
 #[CoversClass(\local_dimensions\external\list_enrol_courses::class)]
+#[CoversClass(\local_dimensions\external\list_frameworks::class)]
 #[CoversClass(\local_dimensions\external\list_related_competencies::class)]
 #[CoversClass(\local_dimensions\external\list_template_cohort_roles::class)]
 #[CoversClass(\local_dimensions\external\list_template_cohorts::class)]
@@ -318,18 +319,22 @@ final class hub_plain_names_test extends \advanced_testcase {
         $this->assert_escaped_once($html);
         $this->assertStringContainsString('data-name="' . self::NAME_HTML . '"', $html);
         $this->assertStringContainsString('data-scale="' . self::NAME_HTML . '"', $html);
+        $this->assertStringContainsString('>' . self::NAME_HTML . ' · ' . self::NAME_HTML . '</option>', $html);
 
-        // The default mode: the same select escaped once, and the workspace's props plain, the angle bracket and
-        // the ampersand hex-encoded in the attribute and the name whole once decoded (the canvas writes text).
+        // The default mode has nothing of the tab but the workspace, whose props are plain: the angle bracket and the
+        // ampersand hex-encoded in the attribute and the name whole once decoded (the canvas writes text).
         $workspace = (new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid'], 'classic' => 0]))
             ->export_for_template($PAGE->get_renderer('core'));
         $this->assertSame('both', $workspace['view']);
         $html = $OUTPUT->render_from_template('local_dimensions/central/structure', $workspace);
-        $this->assert_escaped_once($html);
-        $this->assertStringContainsString('>' . self::NAME_HTML . ' · ' . self::NAME_HTML . '</option>', $html);
+        $this->assertStringNotContainsString(self::NAME_HTML, $html);
         $this->assertStringNotContainsString('"shortname":"' . self::NAME . '"', $html);
         $props = json_decode($workspace['mapprops'], true);
         $this->assertSame(self::NAME, $props['framework']['shortname']);
+        // The picker's row of the same structure is plain too.
+        $picker = $this->call_service('local_dimensions_list_frameworks', ['contextid' => \context_system::instance()->id]);
+        $row = $this->item($picker['items'], 'id', $f['frameworkid']);
+        $this->assertSame([self::NAME, self::NAME], [$row['shortname'], $row['idnumber']]);
         $this->assertSame(self::NAME, $props['framework']['scale']['name']);
         $this->assertSame(self::NAME, $this->item($props['roots']['items'], 'id', $f['parentid'])['shortname']);
     }
@@ -773,12 +778,12 @@ final class hub_plain_names_test extends \advanced_testcase {
         }
 
         // The framework delete's callers pass the plain name, never one escaped already: the Structures tab its row's
-        // data attribute, the workspace's root the plain shortname of its props.
+        // data attribute, the workspace the plain shortname of its props or of the structures' list.
         $frameworks = $this->js_source('frameworks');
         $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: [^,]+,\s*name: row\.dataset\.name,/', $frameworks);
         $this->assertDoesNotMatchRegularExpression('/escapeHtml\(row\.dataset\.name\)/', $frameworks);
-        $hub = (string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/Hub.tsx');
-        $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: framework\.id,\s*name: framework\.shortname,/', $hub);
+        $hub = (string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/usestructures.tsx');
+        $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: target\.id,\s*name: target\.shortname\b/', $hub);
 
         // The shared helper escapes all five characters that change meaning in HTML.
         $escape = $this->js_source('escape');

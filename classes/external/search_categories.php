@@ -70,7 +70,7 @@ class search_categories extends external_api {
      * @param string $query Search text; empty returns the first page in tree order.
      * @param bool $includehidden Whether hidden categories the viewer may see are included.
      * @param int $limitnum Page size.
-     * @return array Keys: items (list of {id, name, frameworkcount, templatecount, hidden}), total (int).
+     * @return array Keys: items (list of {id, name, ownname, frameworkcount, templatecount, hidden}), total (int).
      */
     public static function execute(string $query = '', bool $includehidden = false, int $limitnum = 25): array {
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -97,6 +97,7 @@ class search_categories extends external_api {
             'items' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Course category id'),
                 'name' => new external_value(PARAM_TEXT, 'Nested category name, plain spelling (parents joined by " / ")'),
+                'ownname' => new external_value(PARAM_TEXT, 'The name of the category alone, plain spelling'),
                 'frameworkcount' => new external_value(PARAM_INT, 'Visible frameworks in the category'),
                 'templatecount' => new external_value(PARAM_INT, 'Visible learning plan templates in the category'),
                 'hidden' => new external_value(PARAM_BOOL, 'Whether the category is hidden'),

@@ -25,11 +25,11 @@
 namespace local_dimensions\external;
 
 use core_competency\api;
-use core_competency\competency_framework;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 
 /**
  * Web service: set a framework's visible flag (partial update preserves the scale config).
@@ -57,6 +57,7 @@ class set_framework_visibility extends external_api {
      * @param int $frameworkid The framework id.
      * @param int $visible Target visibility.
      * @return array Key: success (bool).
+     * @throws \moodle_exception framework_gone when somebody deleted the framework.
      */
     public static function execute(int $frameworkid, int $visible): array {
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -66,7 +67,7 @@ class set_framework_visibility extends external_api {
         $frameworkid = $params['frameworkid'];
         $visible = $params['visible'] ? 1 : 0;
 
-        $framework = new competency_framework($frameworkid);
+        $framework = helper::require_framework($frameworkid);
         self::validate_context($framework->get_context());
         api::require_enabled();
 

@@ -1,4 +1,12 @@
 {
+  "hubv2/Bar": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Boundary": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/ColourFields": {
     "eject": "risky",
     "wrap": "risky"
@@ -24,6 +32,10 @@
     "wrap": "risky"
   },
   "hubv2/Editor": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/EmptyHub": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -83,6 +95,14 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/PickList": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Popover": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/PositionField": {
     "eject": "risky",
     "wrap": "risky"
@@ -95,11 +115,23 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/StructureButton": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/StructurePicker": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Toolbar": {
     "eject": "risky",
     "wrap": "risky"
   },
   "hubv2/UsageWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ViewSwitch": {
     "eject": "risky",
     "wrap": "risky"
   },

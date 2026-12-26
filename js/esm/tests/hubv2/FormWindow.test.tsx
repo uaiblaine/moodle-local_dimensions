@@ -544,6 +544,16 @@ describe('a form that does not come', () => {
         expect(notifyError).toHaveBeenCalledWith(new Error('refused'));
     });
 
+    it('leaves the words to its caller, when that has better ones', async() => {
+        FakeForm.failing = true;
+        const onUnread = jest.fn(() => true);
+        render(<FormWindow labels={labels} title="Edit competency" formclass="a\form" args={{id: 4}} onSaved={onSaved}
+            onClose={onClose} onUnread={onUnread} onLostFocus={onLostFocus} />);
+        await waitFor(() => expect(onUnread).toHaveBeenCalledWith(new Error('refused')));
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(notifyError).not.toHaveBeenCalled();
+    });
+
     it('is not drawn once the window has closed', async() => {
         const {unmount} = render(<FormWindow labels={labels} title="Edit competency" formclass="a\form" args={{id: 4}}
             onSaved={onSaved} onClose={onClose} onLostFocus={onLostFocus} />);

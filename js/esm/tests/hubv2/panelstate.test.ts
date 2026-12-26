@@ -76,8 +76,8 @@ describe('the view kept on the page', () => {
     beforeEach(() => keepView(null));
 
     it('is the one kept when the tab is drawn again, and holds nothing of a lens before that', () => {
-        expect(keptView()).toEqual({folds: [], list: null, minimap: false, measure: 'courses'});
-        const kept = {folds: ['scale'], list: 'courses', minimap: true, measure: 'plans'} as const;
+        expect(keptView()).toEqual({folds: [], list: null, minimap: false, measure: 'courses', expanded: false});
+        const kept = {folds: ['scale'], list: 'courses', minimap: true, measure: 'plans', expanded: true} as const;
         keepView({...kept, folds: ['scale']});
         expect(keptView()).toEqual(kept);
     });

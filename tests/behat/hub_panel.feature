@@ -87,7 +87,8 @@ Feature: Read what is selected in the Competency hub's panel
     And the focused element is "Hide the panel" "button"
     # Another framework draws the tab again.
     When I click on "Hide the panel" "button"
-    And I set the field with xpath "//select[@data-region='framework-select']" to "Other framework"
+    And I click on "Structure: Behat framework" "button"
+    And I click on "Other framework" "button" in the "[data-region='structure-picker']" "css_element"
     And I should see "Archive Z" in the ".local-dimensions-hubv2-tree" "css_element"
     Then "Show the panel" "button" should exist
     And "aside.local-dimensions-hubv2-panel" "css_element" should not exist

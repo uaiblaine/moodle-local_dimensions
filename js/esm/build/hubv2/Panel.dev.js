@@ -680,7 +680,7 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
             lineNumber: 549,
             columnNumber: 17
           }),
-          /* @__PURE__ */ jsxDEV("span", { "data-region": "framework-visibility", children: labels[framework.visible ? "tool_lp:visible" : "tool_lp:hidden"] }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("span", { "data-region": "framework-visibility", title: framework.visible ? void 0 : labels.hubv2_fw_hiddentip, children: framework.visible ? labels["tool_lp:visible"] : labels.hubv2_fw_hidden }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
             lineNumber: 550,
             columnNumber: 17
@@ -691,12 +691,12 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
             ": "
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-            lineNumber: 552,
+            lineNumber: 554,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("bdi", { children: framework.contextname }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-            lineNumber: 553,
+            lineNumber: 555,
             columnNumber: 17
           })
         ]
@@ -711,12 +711,12 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
     ),
     /* @__PURE__ */ jsxDEV(Description, { labels, html: framework.description ?? "" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 555,
+      lineNumber: 557,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(Summary, { labels, insights, actions, summaryRef }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 556,
+      lineNumber: 558,
       columnNumber: 13
     }),
     terms.length > 0 ? /* @__PURE__ */ jsxDEV(
@@ -728,11 +728,11 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
         onToggle: () => actions.fold("levels"),
         children: /* @__PURE__ */ jsxDEV("dl", { className: "local-dimensions-hubv2-kv mb-0", children: terms.map((term, index) => /* @__PURE__ */ jsxDEV(Pair, { label: fill(labels.hubv2_fw_level, String(index + 1)), children: term }, index, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-          lineNumber: 562,
+          lineNumber: 564,
           columnNumber: 29
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-          lineNumber: 560,
+          lineNumber: 562,
           columnNumber: 21
         })
       },
@@ -740,7 +740,7 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 558,
+        lineNumber: 560,
         columnNumber: 17
       }
     ) : null,
@@ -757,7 +757,7 @@ const FrameworkBody = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 567,
+        lineNumber: 569,
         columnNumber: 13
       }
     )
@@ -808,23 +808,23 @@ const CompetencyBody = /* @__PURE__ */ __name((props) => {
             ": "
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-            lineNumber: 591,
+            lineNumber: 593,
             columnNumber: 17
           }),
           path.length === 0 ? labels.hubv2_rootlevel : path.map((name, index) => /* @__PURE__ */ jsxDEV(Fragment2, { children: [
             index > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pathsep", children: " \u203A " }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-              lineNumber: 594,
+              lineNumber: 596,
               columnNumber: 38
             }) : null,
             /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-              lineNumber: 595,
+              lineNumber: 597,
               columnNumber: 25
             })
           ] }, index, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-            lineNumber: 593,
+            lineNumber: 595,
             columnNumber: 21
           }))
         ]
@@ -833,7 +833,7 @@ const CompetencyBody = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 588,
+        lineNumber: 590,
         columnNumber: 13
       }
     ),
@@ -855,23 +855,23 @@ const CompetencyBody = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 599,
+        lineNumber: 601,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV(Completion, { labels, node, known }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 601,
+      lineNumber: 603,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(Description, { labels, html: node.description }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 602,
+      lineNumber: 604,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(Related, { labels, related, actions, nameRef }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 603,
+      lineNumber: 605,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -887,7 +887,7 @@ const CompetencyBody = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 604,
+        lineNumber: 606,
         columnNumber: 13
       }
     ),
@@ -903,45 +903,45 @@ const CompetencyBody = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 606,
+        lineNumber: 608,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV(CompanionSections, { labels, state: sections, folds, onToggle: actions.fold }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 608,
+      lineNumber: 610,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-    lineNumber: 587,
+    lineNumber: 589,
     columnNumber: 9
   });
 }, "CompetencyBody");
 const Back = /* @__PURE__ */ __name(({ labels, count, onBack }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-back", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm", "data-action": "back-to-list", onClick: onBack, children: [
   /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrow-left local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-    lineNumber: 622,
+    lineNumber: 624,
     columnNumber: 13
   }),
   /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_lens_list_back }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-    lineNumber: 623,
+    lineNumber: 625,
     columnNumber: 13
   }),
   " ",
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-count", children: count }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-    lineNumber: 624,
+    lineNumber: 626,
     columnNumber: 13
   })
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-  lineNumber: 621,
+  lineNumber: 623,
   columnNumber: 9
 }) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-  lineNumber: 620,
+  lineNumber: 622,
   columnNumber: 5
 }), "Back");
 const Panel = /* @__PURE__ */ __name((props) => {
@@ -950,32 +950,32 @@ const Panel = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("aside", { id: PANEL_ID, className: "local-dimensions-hubv2-panel", "aria-label": label, ...held, children: [
     moving ? /* @__PURE__ */ jsxDEV(MoveSection, { labels, moving, views: moveactions, run: actions.run }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 640,
+      lineNumber: 642,
       columnNumber: 23
     }) : null,
     filled ? filled.content : /* @__PURE__ */ jsxDEV(Fragment, { children: [
       back ? /* @__PURE__ */ jsxDEV(Back, { labels, ...back }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 643,
+        lineNumber: 645,
         columnNumber: 29
       }) : null,
       node ? /* @__PURE__ */ jsxDEV(CompetencyBody, { ...props, node }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 644,
+        lineNumber: 646,
         columnNumber: 29
       }) : /* @__PURE__ */ jsxDEV(FrameworkBody, { ...props }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-        lineNumber: 644,
+        lineNumber: 646,
         columnNumber: 73
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-      lineNumber: 642,
+      lineNumber: 644,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Panel.tsx",
-    lineNumber: 639,
+    lineNumber: 641,
     columnNumber: 9
   });
 }, "Panel");

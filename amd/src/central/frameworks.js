@@ -18,12 +18,10 @@
  * visibility toggle and delete. The framework list is server-rendered; every action that changes it
  * reloads the pane via reloadPane.
  *
- * The same actions are exported for the Competencies tab, whose workspace carries them on its root node
- * and whose Structures menu carries creating and importing (amd/src/central/structure.js, and the workspace
- * through js/esm/src/hubv2/amd.ts): one implementation, each export taking what the tab reads from its row
- * as arguments and telling its caller what changed through a callback, so the tab keeps reloading its pane
- * and the Competencies tab reloads its own. The workspace edits a framework in a window of its own, which draws the
- * same form and needs its "Configure scale" button wired (listenForScale).
+ * The import, the copy, the export and the deletion are exported for the Competencies tab's workspace too, which reaches them
+ * through js/esm/src/hubv2/amd.ts: one implementation, each export taking what the tab reads from its row
+ * as arguments and telling its caller what changed. The workspace edits and creates a framework in a window of its own, which
+ * draws the same form and needs its "Configure scale" button wired (listenForScale), and hides one by the same service.
  *
  * @module     local_dimensions/central/frameworks
  * @copyright  2026 Anderson Blaine
@@ -232,7 +230,7 @@ const editFramework = (id, options) => openFrameworkForm({id: id}, 'central_fram
  * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
  * @return {Promise<void>}
  */
-export const createFramework = (contextid, options) =>
+const createFramework = (contextid, options) =>
     openFrameworkForm({id: 0, contextid: Number(contextid)}, 'central_frameworks_new', options);
 
 /**
@@ -382,7 +380,7 @@ const openExportModal = async(pane, region) => {
  * @param {Boolean} visible Whether it becomes visible.
  * @return {Promise<Object>} The service's answer.
  */
-export const setVisibility = (id, visible) => Ajax.call([{
+const setVisibility = (id, visible) => Ajax.call([{
     methodname: 'local_dimensions_set_framework_visibility',
     args: {frameworkid: Number(id), visible: visible ? 1 : 0},
 }])[0];

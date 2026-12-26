@@ -15,7 +15,8 @@
 /**
  * The lens, a button of the workspace's bar that opens the menu of the lenses and of what the usage one counts.
  *
- * Off, it is called after the lens; on, after the one in force, whose icon it draws. What the menu offers is taken as it opens:
+ * Off, it is called after the lens; on, after the one in force, whose icon it draws. Its word gives way with the bar's
+ * (barfit.ts), and is its name all the same. What the menu offers is taken as it opens:
  * an answer that comes meanwhile would put a lens under a key already on its way to another. Every choice closes it, and gives
  * the focus back to the button. A measure is never disabled for want of its lens: choosing one turns the lens on with it, and
  * none is ticked while it is off.
@@ -27,6 +28,7 @@
 
 import {useEffect, useState} from 'react';
 import type {KeyboardEvent, ReactNode, RefObject} from 'react';
+import {BAR_TIP} from './barfit';
 import {lensAction, specOf} from './commands';
 import {LENSES, MEASURES} from './insights';
 import type {Lens, Measure} from './insights';
@@ -42,7 +44,7 @@ export type LensButtonProps = {
     measure: Measure,
     // The lenses offered now.
     offered: Lens[],
-    // Whether a move asks its question, over everything: the menu closes.
+    // Whether a move asks its question or the commands are open, over everything: the menu closes.
     asked: boolean,
     rtl: boolean,
     mac: boolean,
@@ -73,6 +75,7 @@ const LensButton = (props: LensButtonProps): ReactNode => {
     const {labels, lens, measure, offered, asked, rtl, mac, buttonRef, onLens, onMeasure} = props;
     const [menu, setMenu] = useState<Lens[] | null>(null);
     const on = lens !== 'none';
+    const word = on ? labels[specOf(lensAction(lens)).label] : labels.hubv2_lens;
 
     useEffect(() => {
         if (asked) {
@@ -141,15 +144,17 @@ const LensButton = (props: LensButtonProps): ReactNode => {
             <button
                 ref={buttonRef}
                 type="button"
-                className={on ? 'btn btn-sm btn-outline-secondary local-dimensions-hubv2-lensbtn local-dimensions-hubv2-lensbtn-on'
-                    : 'btn btn-sm btn-outline-secondary local-dimensions-hubv2-lensbtn'}
+                className={`${BAR_TIP} ${on ? 'local-dimensions-hubv2-lensbtn local-dimensions-hubv2-lensbtn-on'
+                    : 'local-dimensions-hubv2-lensbtn'} local-dimensions-hubv2-bartool local-dimensions-hubv2-iconbtn`}
+                data-dim-tip={word}
+                aria-label={word}
                 aria-haspopup="menu"
                 aria-expanded={menu !== null}
                 onClick={() => (menu === null ? setMenu(offered) : close(false))}
                 onKeyDown={onKeyDown}
             >
                 {on ? <i className={`fa ${specOf(lensAction(lens)).icon}`} aria-hidden="true" /> : LENS_ICON}
-                {on ? labels[specOf(lensAction(lens)).label] : labels.hubv2_lens}
+                <span className="local-dimensions-hubv2-bar-toolword">{word}</span>
                 <i className="fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron" aria-hidden="true" />
             </button>
             {menu && buttonRef.current ? (

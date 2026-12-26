@@ -302,8 +302,7 @@ const CardSub = ({data}: {data: CompetencyData}): ReactNode => {
 };
 
 /**
- * The button that opens or closes a card's children, for the pointer alone: how many there are, once that was read, and a
- * chevron, in one name.
+ * The button that opens or closes a card's children, for the pointer alone: how many there are and a chevron, in one name.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The button, or nothing on a leaf.

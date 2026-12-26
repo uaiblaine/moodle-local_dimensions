@@ -22,6 +22,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { lensOffered } from "./insights";
 import { ROOT } from "./tree";
+const contextOf = /* @__PURE__ */ __name((context, item, shownid) => ({
+  ...context,
+  node: null,
+  frameworkcanmanage: item.canmanage,
+  frameworkvisible: item.visible,
+  elsewhere: item.id !== shownid
+}), "contextOf");
 const ACTIONS = [
   {
     id: "edit",
@@ -97,6 +104,7 @@ const ACTIONS = [
     changes: true
   },
   { id: "fwedit", scope: "framework", group: 1, label: "central_frameworks_edit", icon: "fa-pen" },
+  { id: "fwlevels", scope: "framework", group: 1, label: "hubv2_column_edit", icon: "fa-i-cursor" },
   { id: "fwscale", scope: "framework", group: 1, label: "central_frameworks_configurescale", icon: "fa-scale-balanced" },
   { id: "fwhide", scope: "framework", group: 2, label: "hubv2_fw_hide", icon: "fa-eye-slash" },
   { id: "fwshow", scope: "framework", group: 2, label: "hubv2_fw_show", icon: "fa-eye" },
@@ -116,10 +124,13 @@ const ACTIONS = [
   { id: "viewoutline", scope: "workspace", group: 1, label: "hubv2_cmd_viewoutline", icon: "fa-list" },
   { id: "viewmap", scope: "workspace", group: 1, label: "hubv2_cmd_viewmap", icon: "fa-sitemap" },
   { id: "viewboth", scope: "workspace", group: 1, label: "hubv2_cmd_viewboth", icon: "fa-table-columns" },
+  { id: "expandview", scope: "workspace", group: 1, label: "hubv2_expandview", icon: "fa-expand" },
+  { id: "restoreview", scope: "workspace", group: 1, label: "hubv2_restoreview", icon: "fa-compress" },
   { id: "expandall", scope: "workspace", group: 2, label: "managecompetencies_expandall", icon: "fa-angles-down" },
   { id: "collapseall", scope: "workspace", group: 2, label: "managecompetencies_collapseall", icon: "fa-angles-up" },
   { id: "addtop", scope: "workspace", group: 3, label: "managecompetencies_addcompetency", icon: "fa-plus", changes: true },
   { id: "summary", scope: "workspace", group: 3, label: "hubv2_cmd_summary", icon: "fa-chart-simple" },
+  { id: "refresh", scope: "workspace", group: 3, label: "core:refresh", icon: "fa-rotate" },
   { id: "lensnone", scope: "workspace", group: 4, label: "hubv2_cmd_lensnone", icon: "fa-eye-slash" },
   { id: "lensusage", scope: "workspace", group: 4, label: "hubv2_cmd_lensusage", icon: "fa-chart-column" },
   { id: "lensrules", scope: "workspace", group: 4, label: "hubv2_cmd_lensrules", icon: "fa-diagram-project" },
@@ -180,6 +191,10 @@ const lensState = /* @__PURE__ */ __name((lens, context) => {
   const offered = lensOffered(lens, { current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage });
   return lens !== current && offered ? "enabled" : "hidden";
 }, "lensState");
+const coverState = /* @__PURE__ */ __name((id, context) => {
+  const offered = id === "restoreview" ? context.expanded : !context.expanded && !context.stacked;
+  return offered ? "enabled" : "hidden";
+}, "coverState");
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
   if (view) {
@@ -188,6 +203,9 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const lens = LENS_ACTIONS[spec.id];
   if (lens) {
     return lensState(lens, context);
+  }
+  if (spec.id === "expandview" || spec.id === "restoreview") {
+    return coverState(spec.id, context);
   }
   switch (spec.id) {
     case "undomove":
@@ -200,7 +218,7 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
     case "collapseall":
       return context.empty ? "hidden" : "enabled";
     case "addtop":
-      return context.frameworkcanmanage && !context.moving ? "enabled" : "hidden";
+      return context.frameworkcanmanage && !context.moving && !context.elsewhere ? "enabled" : "hidden";
     case "nextfinding":
     case "prevfinding":
       return context.findings === 0 ? "hidden" : "enabled";
@@ -218,6 +236,9 @@ const frameworkState = /* @__PURE__ */ __name((spec, context) => {
   }
   if (spec.id === "fwshow") {
     return visible ? "hidden" : "enabled";
+  }
+  if (spec.id === "fwexport" && context.elsewhere) {
+    return "hidden";
   }
   return "enabled";
 }, "frameworkState");
@@ -253,12 +274,11 @@ const menuActionsFor = /* @__PURE__ */ __name((context) => {
     return actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
   }
   return actionsFor(["framework"], context).flatMap((view) => {
-    if (view.spec.id !== "fwedit") {
-      return [view];
+    if (view.spec.id === "fwedit") {
+      return [{ ...view, spec: { ...view.spec, shortcut: specOf("edit").shortcut } }];
     }
-    const edit = { ...view, spec: { ...view.spec, shortcut: specOf("edit").shortcut } };
     const add = { spec: { ...specOf("addtop"), group: view.spec.group }, state: actionState("addtop", context) };
-    return add.state === "hidden" ? [edit] : [edit, add];
+    return view.spec.id === "fwscale" && add.state !== "hidden" ? [view, add] : [view];
   });
 }, "menuActionsFor");
 const withMod = /* @__PURE__ */ __name((key) => !!(key.ctrlKey || key.metaKey), "withMod");
@@ -338,6 +358,7 @@ export {
   actionState,
   actionsFor,
   ariaShortcut,
+  contextOf,
   isMac,
   lensAction,
   menuActionsFor,

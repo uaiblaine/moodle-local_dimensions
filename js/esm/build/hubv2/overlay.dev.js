@@ -11,7 +11,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 const coreDialogueOpen = /* @__PURE__ */ __name(() => document.querySelector(".modal.show") !== null, "coreDialogueOpen");
+const oldDialogueOpen = /* @__PURE__ */ __name(() => document.querySelector(".moodle-dialogue-base .moodle-dialogue:not(.moodle-dialogue-hidden)") !== null, "oldDialogueOpen");
 export {
-  coreDialogueOpen
+  coreDialogueOpen,
+  oldDialogueOpen
 };
 //# sourceMappingURL=overlay.dev.js.map

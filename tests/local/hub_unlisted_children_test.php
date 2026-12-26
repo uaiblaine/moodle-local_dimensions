@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(\local_dimensions\local\unlisted_categories::class)]
+#[CoversClass(\local_dimensions\local\framework_list::class)]
 #[CoversClass(\local_dimensions\helper::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\frameworks::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\structure::class)]
@@ -183,19 +184,13 @@ final class hub_unlisted_children_test extends advanced_testcase {
         $parentid = (int) $f['parent']->id;
         $both = ['Framework in child', 'Framework in parent'];
         $this->assertSame($both, $this->names(frameworks::class, $parentid, 'frameworks'), 'Control: the administrator');
-        $this->assertSame($both, $this->names(structure::class, $parentid, 'frameworks'), 'Control: the administrator');
+        $list = ['classic' => 1, 'view' => 'list'];
+        $this->assertSame($both, $this->names(structure::class, $parentid, 'frameworks', $list), 'Control: the administrator');
 
         $this->setUser($f['user']);
         $this->assertSame(['Framework in parent'], $this->names(frameworks::class, $parentid, 'frameworks'));
-        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, 'frameworks'));
-        // The hub's mode changes the views, not the list: the workspace and the classic list withhold alike.
-        foreach ([0, 1] as $classic) {
-            $this->assertSame(
-                ['Framework in parent'],
-                $this->names(structure::class, $parentid, 'frameworks', ['classic' => $classic]),
-                "classic={$classic}"
-            );
-        }
+        // The workspace, which exports no list, is test_the_workspace_tells_nothing_of_the_unlisted_child()'s.
+        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, 'frameworks', $list));
     }
 
     /**
@@ -225,6 +220,41 @@ final class hub_unlisted_children_test extends advanced_testcase {
         $this->assertSame((int) $childfw->get('id'), $mapped(), 'Control: the administrator');
         $this->setUser($f['user']);
         $this->assertSame((int) $parentfw->get('id'), $mapped());
+    }
+
+    /**
+     * The workspace's three ways to a structure withhold the unlisted child's from an unrelated viewer: the picker's rows,
+     * its total, and what the page opens when that one is asked for. The administrator is the control.
+     *
+     * @return void
+     */
+    public function test_the_workspace_tells_nothing_of_the_unlisted_child(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $f = $this->fixture();
+        $contextid = (int) context_coursecat::instance((int) $f['parent']->id)->id;
+        $childfw = \core_competency\competency_framework::get_record(['shortname' => 'Framework in child']);
+        $told = function () use ($f, $contextid, $childfw, $PAGE): array {
+            $answer = \core_external\external_api::clean_returnvalue(
+                \local_dimensions\external\list_frameworks::execute_returns(),
+                \local_dimensions\external\list_frameworks::execute($contextid, true, '', true, (int) $childfw->get('id'))
+            );
+            $names = array_column($answer['items'], 'shortname');
+            sort($names);
+            $tab = new structure([
+                'contexttype' => 'coursecat',
+                'categoryid' => (int) $f['parent']->id,
+                'locked' => 1,
+                'frameworkid' => (int) $childfw->get('id'),
+            ]);
+            $props = json_decode($tab->export_for_template($PAGE->get_renderer('core'))['mapprops'], true);
+            return [$names, $answer['total'], $props['framework']['shortname']];
+        };
+
+        $both = ['Framework in child', 'Framework in parent'];
+        $this->assertSame([$both, 2, 'Framework in child'], $told(), 'Control: the administrator');
+        $this->setUser($f['user']);
+        $this->assertSame([['Framework in parent'], 1, 'Framework in parent'], $told());
     }
 
     /**

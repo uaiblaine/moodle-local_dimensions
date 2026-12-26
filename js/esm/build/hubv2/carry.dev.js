@@ -3,12 +3,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * What the workspace keeps across a reload of its pane: the branches the viewer opened and the selection.
  *
- * An action on the framework (an edit of its name or taxonomies, its scale, its visibility, a duplicate) reloads
- * the Competencies tab's pane, so the framework select, the root node and every competency's taxonomy are the
- * server's again; the workspace is mounted afresh. Before the reload the workspace holds what the viewer had
- * opened, and the new mount takes it back when it shows the same framework, opening the same branches (as
- * many children loaded as before), selecting the same item and giving the focus back to the item acted on, which
- * the reload took away. Another framework takes nothing.
+ * An edit of the framework (its name, its taxonomies, its scale) and "Refresh" reload the Competencies tab's pane, so the
+ * bar, the root node and every competency's taxonomy are the server's again; the workspace is mounted afresh. Before the
+ * reload the workspace holds what the viewer had opened, and the new mount takes it back when it shows the same framework,
+ * opening the same branches (as many children loaded as before), selecting the same item and giving the focus back to the
+ * item acted on, which the reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
  * what is held without a DOM, and that only a mount takes it with a component that is drawn again.

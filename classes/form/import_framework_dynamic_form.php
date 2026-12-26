@@ -30,6 +30,7 @@
 namespace local_dimensions\form;
 
 use core_competency\competency_framework;
+use local_dimensions\helper;
 use local_dimensions\local\framework_csv_importer;
 use local_dimensions\local\framework_csv_serializer;
 use local_dimensions\local\unlisted_categories;
@@ -46,18 +47,11 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
      * The context the framework will be imported into (system or a course category).
      *
      * @return \context
+     * @throws \moodle_exception category_gone when the category asked for was deleted.
      */
     #[\Override]
     protected function get_context_for_dynamic_submission(): \context {
-        $contextid = $this->optional_param('contextid', 0, PARAM_INT);
-        if ($contextid > 0) {
-            try {
-                return \context::instance_by_id($contextid);
-            } catch (\moodle_exception $e) {
-                return \context_system::instance();
-            }
-        }
-        return \context_system::instance();
+        return helper::require_form_context($this->optional_param('contextid', 0, PARAM_INT));
     }
 
     /**
@@ -81,7 +75,7 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
      */
     #[\Override]
     protected function get_page_url_for_dynamic_submission(): \moodle_url {
-        return \local_dimensions\helper::hub_page_url($this->get_context_for_dynamic_submission());
+        return helper::hub_page_url($this->get_context_for_dynamic_submission());
     }
 
     /**

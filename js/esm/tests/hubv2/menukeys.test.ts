@@ -14,13 +14,13 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for a menu's keyboard, as a reducer, and its place under its anchor.
+ * Tests for a menu's keyboard, as a reducer, and its place under its anchor, and for the place of a popover.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {firstActive, menuKey, placeAtPoint, placeMenu} from '../../src/hubv2/menukeys';
+import {firstActive, menuKey, placeAtPoint, placeMenu, placePopover} from '../../src/hubv2/menukeys';
 
 const items = [
     {label: 'Edit', disabled: false},
@@ -142,5 +142,41 @@ describe('placeAtPoint', () => {
         const place = placeAtPoint({x: 100, y: 400}, {width: 220, height: 700}, view, false);
         expect(place.top).toBe(800 - 8 - 700);
         expect(place.above).toBe(false);
+    });
+});
+
+describe('placePopover', () => {
+    const view = {width: 1000, height: 800};
+    const anchor = {left: 100, top: 200, right: 300, bottom: 240};
+    const size = {width: 460, least: 400};
+
+    it('goes under its anchor, start on start, as tall as the window leaves', () => {
+        expect(placePopover(anchor, size, view, false)).toEqual({left: 100, top: 246, width: 460, maxheight: 546});
+        const right = placePopover({...anchor, left: 700, right: 900}, size, view, true);
+        expect([right.left, right.left + right.width]).toEqual([440, 900]);
+    });
+
+    it('is held in the window, and narrower where the window is', () => {
+        expect(placePopover({...anchor, left: 700, right: 900}, size, view, false).left).toBe(532);
+        expect(placePopover(anchor, size, view, true).left).toBe(8);
+        expect(placePopover(anchor, size, {width: 390, height: 800}, false)).toMatchObject({left: 8, width: 374});
+    });
+
+    it('rises over its anchor where the room under it is short, held by its top there too', () => {
+        const low = {...anchor, top: 500, bottom: 540};
+        expect(placePopover(low, size, view, false)).toMatchObject({top: 94, maxheight: 400});
+        // Control: it asks for less, and stays under.
+        expect(placePopover(low, {...size, least: 240}, view, false).top).toBe(546);
+    });
+
+    it('rises by what is missing where neither side has room, and covers no more of its anchor than that', () => {
+        // Ten pixels short: it stands four over the anchor's end.
+        const window = {width: 1000, height: 644};
+        expect(placePopover(anchor, size, window, false)).toMatchObject({top: 236, maxheight: 400});
+        expect(placePopover(anchor, {...size, least: 390}, window, false).top).toBe(246);
+    });
+
+    it('takes the window where that is shorter than the least of it', () => {
+        expect(placePopover(anchor, size, {width: 1000, height: 380}, false)).toMatchObject({top: 8, maxheight: 364});
     });
 });
