@@ -327,11 +327,11 @@ export const keepHiddenCategories = (on) => {
 };
 
 /**
- * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, the classic list, and a
- * workspace that never came or broke (the tab's region is then marked).
+ * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, and for a workspace
+ * that never came or broke (the tab's region is then marked).
  *
- * The view is the pane's: core empties a tab as it is left, and one that is come back to has no region until it is drawn, but
- * keeps its view. Covered with a class, since `d-flex` beats the hidden attribute.
+ * The tab is the pane's to say: core empties a tab as it is left, and one that is come back to has no region until it is
+ * drawn. Covered with a class, since `d-flex` beats the hidden attribute.
  */
 export const follow = () => {
     const bar = document.querySelector(SELECTORS.bar);
@@ -340,8 +340,7 @@ export const follow = () => {
         return;
     }
     const region = pane.querySelector(SELECTORS.structureRegion);
-    const covered = pane.dataset.tabContent === 'structure' && Boolean(pane.dataset.view) && pane.dataset.view !== 'list'
-        && !(region && region.dataset.stalled);
+    const covered = pane.dataset.tabContent === 'structure' && !(region && region.dataset.stalled);
     bar.classList.toggle('d-none', covered);
 };
 
@@ -437,38 +436,6 @@ const applyHiddenCats = (bar) => {
 };
 
 /**
- * Point the link to the hub's other mode at the place shown now: the Competencies pane's context and framework,
- * which this bar, the workspace's and the classic list's select change without a page load.
- *
- * Only the server-built address is rewritten, through URL, and only three parameters, each from a number or one
- * of the two context words: the link stays on the hub's own page, whatever the panes carry. The locked category
- * entry names its context itself (pagecontextid), so it takes the framework only.
- *
- * @param {HTMLAnchorElement} link The link.
- */
-const followModeLink = (link) => {
-    const pane = document.querySelector('[data-tab-content="structure"]');
-    if (!pane) {
-        return;
-    }
-    const url = new URL(link.href);
-    if (url.origin !== window.location.origin) {
-        return;
-    }
-    const frameworkid = Number(pane.dataset.frameworkid) || 0;
-    if (frameworkid > 0) {
-        url.searchParams.set('frameworkid', String(frameworkid));
-    } else {
-        url.searchParams.delete('frameworkid');
-    }
-    if (!url.searchParams.has('pagecontextid')) {
-        url.searchParams.set('contexttype', pane.dataset.contexttype === 'coursecat' ? 'coursecat' : 'system');
-        url.searchParams.set('categoryid', String(Number(pane.dataset.categoryid) || 0));
-    }
-    link.href = url.href;
-};
-
-/**
  * Initialise the shared context selector. Runs once on page load (the bar lives outside
  * the tab panes, so it is not re-rendered on tab refresh).
  */
@@ -494,12 +461,6 @@ export const init = () => {
         const refreshbtn = event.target.closest(SELECTORS.refresh);
         if (refreshbtn) {
             refresh(refreshbtn).catch(notifyError);
-            return;
-        }
-        // The browser follows the link after this; only its address is brought up to date.
-        const modelink = event.target.closest('[data-region="mode-link"]');
-        if (modelink) {
-            followModeLink(modelink);
         }
     });
 

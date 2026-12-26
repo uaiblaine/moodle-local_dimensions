@@ -6,6 +6,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed: the classic view of the Competency hub
+
+Version `2026100572`.
+
+- **The classic hub is gone**: the *Structures* tab, the *Classic* view of the Competencies tab, the links *Classic view* and
+  *Workspace view*, and the mode saved with them. The hub has two tabs, **Competencies** and **Learning plans**, for everybody. Where
+  each thing is now:
+
+  | In the classic hub | Now |
+  |---|---|
+  | The list of the structures | Under the structure's name, in the workspace's bar, with a search |
+  | *New structure* and *Import* | At the foot of that list, with *Manage scales* |
+  | A structure's *Edit*, *Toggle visibility*, *Duplicate* and *Delete* | On its row in that list, and in the row's menu |
+  | *Export* | In the menu of the structure shown, *Export to CSV*. Another one is opened first |
+  | The bar at the foot of the page, for a competency | The competency's own menu: right click, Shift+F10 or the three dots of its row |
+  | *Move to position…* and dragging | *Move to…* in that menu, and dragging in the outline |
+  | *Show taxonomy*, *Show identifiers*, *Show competency rule* | *Display options*, over the outline |
+  | The numbers of linked courses, activities and plans, and their lists | The panel at the side |
+
+- **Not in the workspace**: each structure's description in the list (the panel has that of the one shown), and exporting a structure
+  without opening it.
+- Whoever had the classic view on is told so once, in a line over the workspace, until they close it.
+- **Old addresses open the workspace**: `tab=frameworks` with the list of the structures open, `view=list` in the view last chosen;
+  `classic=1` is ignored. Opening the hub no longer writes anything.
+- **The upgrade takes the retired choices out of the saved preference** (`local_dimensions_central_display`) of whoever has them, and
+  no write brings them back. The privacy text names the mark left for the line above.
+- Under *Learning plans* nothing changes: its context line, its footer, its dialogues and a competency's card are as they were.
+- No web service, capability, setting or table was removed.
+
+### Changed: a workspace that does not start leads to core's page
+
+Version `2026100572`.
+
+- Until the workspace starts, when it breaks, and in a page without JavaScript, its place has a link to core's own *Competency
+  frameworks* page of the same context. It led to the classic list.
+- The messages of the template import and of the enrolment methods named the *Structures* tab: they name the Competencies tab, and the
+  import in its list.
+
+### Fixed: the edit of a learning plan template that somebody deleted
+
+Version `2026100572`.
+
+- *Edit details* of a template that was deleted meanwhile opened a blank form. It says that the template is no longer there, as it is
+  opened and as it is saved.
+
 ### Changed: the structure check leads to the competency
 
 Version `2026100571`.

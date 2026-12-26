@@ -63,27 +63,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The classic usage list asks for the kind that was pressed, takes the answer's word for a viewer without access, and
-     * says what the answer left out: rows past its bound, and courses whose activities were not read.
-     *
-     * @return void
-     */
-    public function test_the_usage_modal_reads_the_word_and_says_what_was_cut(): void {
-        $source = $this->source('structure');
-        $open = $this->body($source, 'openUsageModal');
-        $this->assertStringContainsString('args: {competencyid: Number(row.dataset.id), kind: labelkey},', $open);
-        $this->assertStringContainsString("noaccess: usage.summary[labelkey].access === 'none',", $open);
-        $this->assertStringContainsString('cut: await cutLines(usage, labelkey),', $open);
-
-        $this->assert_in_order($this->body($source, 'cutLines'), [
-            'if (shown < matching) {',
-            "getString('hubv2_usage_shown', 'local_dimensions', {shown, total: matching})",
-            'if (coursesread < coursestotal) {',
-            "getString('hubv2_usage_read', 'local_dimensions', {read: coursesread, total: coursestotal})",
-        ]);
-    }
-
-    /**
      * A competency whose node tells no number of activities has them counted by the service behind their list, and says
      * so when more courses are left to read. An answer for a competency no longer shown writes nothing. The answer's word
      * is read before its zeros: a viewer without access gets a dash for the courses and the activities, whose word is one,
@@ -91,7 +70,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      *
      * @return void
      */
-    public function test_the_classic_card_counts_the_activities_its_list_names(): void {
+    public function test_the_card_counts_the_activities_its_list_names(): void {
         $source = $this->source('competency_detail');
         $this->assertStringContainsString(
             "activities: node.activitycount === null ? '' : String(node.activitycount),",
@@ -120,27 +99,22 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The tab drawn again forgets the row it had, which is off the page: "Add competency" would ask for a parent that is
-     * deleted or of another structure. It keeps one that is on the page, selected by a move before init() runs, and the
-     * footer with that row's actions.
+     * The Competencies tab drawn hides the page's footer, which has a learning plan's actions and would lie over the workspace:
+     * while it is the tab shown, and not when it comes late, over the tab that the person has gone to.
      *
-     * Changes that must make it fail: keep the row over a reload of the tab; forget it whatever row it is.
+     * What it does is Jest's (pagescript.test.ts); here, that the Learning plans tab is the one that shows the footer.
      *
      * @return void
      */
-    public function test_the_tab_drawn_again_forgets_a_row_that_is_gone(): void {
-        $source = $this->source('structure');
-        $this->assert_in_order($this->body($source, 'init'), [
-            'const region = document.querySelector(SELECTORS.region);',
-            'activeRegion = region;',
-            'if (activeRow && !region.contains(activeRow)) {',
-            'activeRow = null;',
-            'if (!activeRow && region.closest(',
-            'ActionFooter.hide();',
-            'if (WORKSPACE_VIEWS.includes(view)) {',
-            "region.addEventListener('click'",
-            'const parentid = activeRow ? activeRow.dataset.id : 0;',
-        ]);
+    public function test_the_footer_is_the_learning_plans_tabs(): void {
+        $shows = [];
+        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
+            if (str_contains($this->code((string) file_get_contents($path)), 'ActionFooter.show(')) {
+                $shows[] = basename($path, '.js');
+            }
+        }
+        $this->assertSame(['plans'], $shows);
+        $this->assertStringContainsString('ActionFooter.hide();', $this->body($this->source('structure'), 'init'));
     }
 
     /**
@@ -284,10 +258,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * The hub's preferences are written through core's preference web service, never its REST route.
      *
      * core_user/repository's setUserPreference() posts to the REST route, which answers HTTP 400 when the
-     * preference's cleaning callback changes the value. The display preference's callback puts the stored mode
-     * and lens back, so in classic mode, or with a lens saved, every display write was refused and shown as a
-     * lost connection. core_user_set_user_preferences stores the cleaned value; hub_mode_test and hub_map_test
-     * write through it.
+     * preference's cleaning callback changes the value. The display preference's callback puts the stored lens
+     * back, so with a lens saved every display write was refused and shown as a lost connection.
+     * core_user_set_user_preferences stores the cleaned value; hub_map_test writes through it.
      *
      * @return void
      */
@@ -438,35 +411,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         // The token read must be one the stylesheet declares, or the flash silently never runs.
         $styles = (string) file_get_contents(__DIR__ . '/../../styles.css');
         $this->assertMatchesRegularExpression('/\n    ' . preg_quote($match[2], '/') . ': /', $styles);
-    }
-
-    /**
-     * The footer's competency rule action is offered only for a competency with child competencies.
-     *
-     * A rule is computed from the children, so the footer renders its button disabled for a
-     * competency without any, from the selected row's own flag; and the action handler opens the rule
-     * editor only under the same condition.
-     *
-     * @return void
-     */
-    public function test_rule_action_needs_child_competencies(): void {
-        $source = $this->source('structure');
-
-        $footer = $this->between(
-            $this->body($source, 'selectRow'),
-            "Templates.renderForPromise('local_dimensions/central/structure_footer_actions', {",
-            '})'
-        );
-        $this->assertMatchesRegularExpression("/\n\s*canrule: row\.dataset\.haschildren === '1',\n/", $footer);
-
-        // The footer dispatches through handleDetailAction(), where every row action is routed.
-        $dispatch = $this->body($source, 'handleDetailAction');
-        $this->assertMatchesRegularExpression(
-            "/closest\(SELECTORS\.rules\)\) \{\s*if \(activeRow\.dataset\.haschildren === '1'\) \{\s*"
-                . "showRuleConfig\(activeRow\);\s*\}\s*\}/",
-            $dispatch
-        );
-        $this->assertSame(1, substr_count($source, 'showRuleConfig(activeRow)'));
     }
 
     /**
@@ -634,13 +578,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "getString('central_frameworks_delete_confirm_one', 'local_dimensions', name)",
             "getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count})",
         ]);
-        // Neither page that lists the structure hands over the number it was drawn with.
-        $root = dirname(__DIR__, 2);
-        $this->assertStringNotContainsString('dataset.count', $source);
-        $this->assertStringNotContainsString(
-            'data-count',
-            (string) file_get_contents($root . '/templates/central/frameworks_row.mustache')
-        );
+        // The list hands over no number it was drawn with.
         $actions = $this->workspace_source('usestructures.tsx');
         $this->assertStringNotContainsString('count', $this->between($actions, 'frameworks.confirmDelete({', '})'));
     }
@@ -687,7 +625,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
 
         $deletions = [
             'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
-            'structure' => ['confirmDelete', 'DeleteCheck.check(id)'],
             'plans' => ['deleteTemplate', 'local_dimensions_template_delete_check'],
         ];
         foreach ($deletions as $module => [$function, $asked]) {
@@ -749,7 +686,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertSame([
             'Hub.tsx', 'askleave.ts', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js',
             'frameworks.js', 'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js',
-            'rule_reset.js', 'structure.js',
+            'rule_reset.js',
         ], $own);
     }
 
@@ -832,28 +769,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * A second press on what adds a competency, or a second drop, opens no second question and no second form.
+     * A second press on what adds a competency opens no second question and no second form.
      *
-     * Both ask the server for the parents' rules first. In the classic list an addition is over once its form is on the
-     * page. In the workspace the question is let go as the form's window is asked for, and from there on the window
-     * itself refuses the next press: its ref is written at once, before React has drawn anything. A move of the workspace
-     * needs no wrapper: it asks nothing before it stands in the lane (test_every_move_goes_through_the_lane()).
+     * It asks the server for the parent's rule first. The question is let go as the form's window is asked for, and from
+     * there on the window itself refuses the next press: its ref is written at once, before React has drawn anything. A
+     * move needs no wrapper: it asks nothing before it stands in the lane (test_every_move_goes_through_the_lane()).
      *
-     * Changes that must make it fail: an addition or a classic move that does not go through the wrapper; the classic form not
-     * waited for; the workspace's flag not tested, or kept after a failure; the window's ref not tested before anything
-     * is asked, not written with the window, or written after it; the window opened from anywhere but showForm().
+     * Changes that must make it fail: the flag not tested, or kept after a failure; the window's ref not tested before
+     * anything is asked, not written with the window, or written after it; the window opened from anywhere but showForm().
      *
      * @return void
      */
-    public function test_a_second_press_adds_and_moves_once(): void {
-        $structure = $this->source('structure');
-        $this->assert_in_order($this->between($structure, 'const openForm = oneAtATime(async(', "\n});"), [
-            'await RuleReset.confirmAdd(',
-            'await form.show();',
-        ]);
-        $rules = $this->source('rule_reset');
-        $this->assertStringContainsString('export const confirmMove = oneAtATime(async(', $rules);
-
+    public function test_a_second_press_adds_once(): void {
         $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
         $this->assertMatchesRegularExpression(
             '/if \(asking\.current\) \{\s*return false;\s*\}\s*const run = \{\};\s*asking\.current = run;\s*'
@@ -1002,8 +929,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * A move being written holds what would leave nobody to tell how it ended: the page, the tab drawn again, and whatever
      * opens or writes something else. A page brought back from memory lets go of it all.
      *
-     * Changes that must make it fail: do not ask before the page is left, or go on asking; draw the tab again over a move; let
-     * the framework select or the classic view's button draw it at once; run an action that waits; keep the lane of a page the
+     * Changes that must make it fail: do not ask before the page is left, or go on asking; draw the tab again over a move;
+     * run an action that waits; keep the lane of a page the
      * browser kept in memory; offer the menu or the toolbar of the competency that is on its way.
      *
      * @return void
@@ -1037,26 +964,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('moves.afterwards(() => startCreate(ROOT, null));', $hub);
         $rename = $this->between($hub, 'const saveRename = async(', "\n    };");
         $this->assertStringContainsString('await moves.whenQuiet();', $rename);
-
-        // The tab's own switches ask first, as an answer that comes late does.
-        $structure = $this->source('structure');
-        $this->assertStringContainsString(
-            'whenNothingIsOpen(() => showFramework(pane, Number(select.value) || 0).catch(refused));',
-            $structure
-        );
-        $this->assertMatchesRegularExpression(
-            '/if \(!inworkspace\) \{\s*return new Promise\(\(resolve, reject\) => \{\s*'
-                . 'whenNothingIsOpen\(\(\) => showOtherView\(next\)/',
-            $structure
-        );
-        $this->assertSame(1, substr_count($structure, 'showOtherView(next)'));
-        // One way to switch, whichever switch was pressed: the one over the classic list, or the bar's.
-        $this->assertStringContainsString("button.addEventListener('click', () => showView(button.dataset.view)", $structure);
-        // Leaving for the list is told to usePlaces(), as every other way out of the structure is.
-        $this->assertMatchesRegularExpression(
-            '/isLayout\(next\) \? tab\.showView\(next\)\s*: places\.toList\(\(\) => tab\.showView\(next\)\)/',
-            $this->between($hub, 'const switchView = (', "\n    };")
-        );
     }
 
     /**
@@ -1346,39 +1253,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The classic list refuses a move inside itself from the parent's path just read, before its question and again after it:
-     * the page may be behind, and core would accept the move and break the branch up.
-     *
-     * Changes that must make it fail: do not read the path; ask or go on before it is looked at; do not look again after a
-     * question that may have stood for long.
-     *
-     * @return void
-     */
-    public function test_the_classic_list_refuses_a_move_inside_itself(): void {
-        $rules = $this->source('rule_reset');
-        $this->assertStringContainsString('pathids: (answer.pathids || []).map(Number),', $this->body($rules, 'readParent'));
-        $this->assertMatchesRegularExpression(
-            '/if \(parentid !== id && !pathids\.includes\(id\)\) \{\s*return false;\s*\}\s*onInside\(\);.*return true;/s',
-            $this->body($rules, 'refuseInside')
-        );
-        $this->assert_in_order($this->body($rules, 'confirmMove'), [
-            'readParent(newparentid)]);',
-            'if (await refuseInside(id, newparentid, pathids, onInside)) {',
-            'return false;',
-            'if (oldname === null && newname === null) {',
-            'if (!await askSave(title, body, label)) {',
-            'const {pathids: latest} = await readParent(newparentid);',
-            'return !await refuseInside(id, newparentid, latest, onInside);',
-        ]);
-        $this->assert_in_order($this->body($this->source('structure'), 'reparentNode'), [
-            'RuleReset.confirmMove(',
-            'id,',
-            '() => reloadPane(pane).catch(notifyError)',
-            'if (!goon) {',
-        ]);
-    }
-
-    /**
      * What draws the tab again waits while a form, a name, a dialogue or a list of the bar is open.
      *
      * A save of the framework's form may be answered after its window was left, with another form open: the reload would
@@ -1490,7 +1364,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * A new structure, context or view is written down with the tab's answer and never before: a reload that fails leaves the
+     * A new structure or context is written down with the tab's answer and never before: a reload that fails leaves the
      * old content on the page, and the pane, the address and the saved place must go on naming it.
      *
      * Changes that must make it fail: write any of the three before the reload, or outside its commit; run the commit before
@@ -1513,7 +1387,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $context = $this->source('context');
         $doors = [
             [$structure, 'showFramework', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveNav(']],
-            [$structure, 'showOtherView', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveDisplay(']],
             [$context, 'showContext', ['drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(']],
         ];
         foreach ($doors as [$source, $door, $writes]) {
@@ -1524,8 +1397,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString($write, $commit);
             }
         }
-        // The classic list's select goes back to the structure on the page.
-        $this->assertStringContainsString('select.value = pane.dataset.frameworkid;', $this->body($structure, 'initListControls'));
     }
 
     /**
@@ -1557,20 +1428,19 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The page's context line is covered by the workspace's bar, told by the pane's view: core empties the tab that is left, so
-     * its region says nothing as it is come back to. It comes back when the workspace drew no bar in time, or broke. It stands
+     * The page's context line is covered by the workspace's bar, told by the pane: core empties the tab that is left, so its
+     * region says nothing as it is come back to. It comes back when the workspace drew no bar in time, or broke. It stands
      * under the tabs, which so never move.
      *
-     * Changes that must make it fail: read the region's view; ask nothing of the mark; follow no change of tab, or no drawing of
-     * the tab; wait for no bar; leave the line over the strip; not write the view in the panes as the page is drawn.
+     * Changes that must make it fail: ask the region alone; ask nothing of the mark; follow no change of tab, or no drawing of
+     * the tab; wait for no bar; leave the line over the strip.
      *
      * @return void
      */
     public function test_the_page_line_is_covered_while_the_workspace_has_a_bar(): void {
         $context = $this->source('context');
         $follow = $this->body($context, 'follow');
-        $this->assertStringContainsString("pane.dataset.view !== 'list'", $follow);
-        $this->assertStringNotContainsString('region.dataset.view', $follow);
+        $this->assertStringContainsString("pane.dataset.tabContent === 'structure'", $follow);
         $this->assertStringContainsString('!(region && region.dataset.stalled)', $follow);
         $this->assertStringContainsString("bar.classList.toggle('d-none', covered);", $follow);
         $init = $this->body($context, 'init');
@@ -1579,7 +1449,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
 
         $structure = $this->source('structure');
         $this->assert_in_order($this->body($structure, 'init'), [
-            'pane.dataset.view = view;',
             'follow();',
             'watchWorkspace(region);',
         ]);
@@ -1591,11 +1460,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('data-region="hub-bar"', $this->workspace_source('Bar.tsx'));
 
         $page = (string) file_get_contents(dirname(__DIR__, 2) . '/central.php');
-        $this->assertStringContainsString('$view = structure::resolve_view($view, ', $page);
-        $this->assertStringContainsString(
-            "\$contextbar->cover(\$activetab === 'structure' && in_array(\$view, structure::WORKSPACE_VIEWS, true));",
-            $page
-        );
+        $this->assertStringContainsString("\$contextbar->cover(\$activetab === 'structure');", $page);
     }
 
     /**
@@ -1635,39 +1500,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The chosen structure is said to a screen reader, not only drawn, and only one card says it.
+     * The question before an addition reads the parent again, stays silent without a rule, and escapes the name.
      *
-     * Changes that must make it fail: drop the attribute, or leave it on the card chosen before.
-     *
-     * @return void
-     */
-    public function test_the_chosen_structure_is_said(): void {
-        $source = $this->source('frameworks');
-
-        $this->assertStringContainsString("select: '[data-action=\"select-framework\"]',", $source);
-        $this->assert_in_order($this->body($source, 'selectFramework'), [
-            "node.querySelector(SELECTORS.select).removeAttribute('aria-current');",
-            "row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');",
-        ]);
-        // Every card has the button both lines read.
-        $card = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/frameworks_row.mustache');
-        $this->assertSame(1, substr_count($card, '<button type="button" class="local-dimensions-central-fwcard-select" '
-            . 'data-action="select-framework">'));
-    }
-
-    /**
-     * The add and move questions read the parents again, stay silent without a rule, and escape every name.
-     *
-     * core_competency\api::create_competency() and set_parent_competency() reset the rules without a word.
+     * core_competency\api::create_competency() resets the parent's rule without a word.
      *
      * @return void
      */
-    public function test_the_rule_questions_read_the_parents_again(): void {
+    public function test_the_rule_question_reads_the_parent_again(): void {
         $source = $this->source('rule_reset');
 
         $this->assert_in_order($this->body($source, 'readParent'), [
             'if (!(id > 0)) {',
-            'return {gone: false, ruled: null, pathids: []};',
+            'return {gone: false, ruled: null};',
             "methodname: 'local_dimensions_get_structure_node'",
             'const node = answer.found && answer.node ? answer.node : null;',
             'gone: node === null,',
@@ -1680,21 +1524,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
             'return askSave(',
         ]);
-        $this->assert_in_order($this->body($source, 'confirmMove'), [
-            'Promise.all([readParent(oldparentid), readParent(newparentid)]);',
-            'if (oldname === null && newname === null) {',
-            'return true;',
-            'escapeHtml(name)',
-            'escapeHtml(newparentname)',
-            "getString('hubv2_moverule_oldparent', 'local_dimensions', escapeHtml(oldname))",
-            "getString('hubv2_moverule_newparent', 'local_dimensions', escapeHtml(newname))",
-            'askSave(',
-        ]);
     }
 
     /**
-     * Adding under a parent that is gone says so, opens nothing, and reads the page's tree again, in the workspace and in
-     * the classic list: the form would offer the top level in its place.
+     * Adding under a parent that is gone says so, opens nothing, and reads the tree again: the form would offer the top level
+     * in its place.
      *
      * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was.
      *
@@ -1705,10 +1539,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             "/if \(gone\) \{\s*onGone\(\);\s*await addToast\(getString\('competency_add_parent_gone', 'local_dimensions'\)"
                 . ", \{type: 'danger'\}\);\s*return false;\s*\}\s*if \(name === null\) \{/",
             $this->body($this->source('rule_reset'), 'confirmAdd')
-        );
-        $this->assertStringContainsString(
-            'RuleReset.confirmAdd(Number(args.parentid) || 0, () => reloadPane(pane).catch(notifyError))',
-            $this->source('structure')
         );
         $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
         $this->assertStringContainsString('.confirmAdd(parent, () => dropGone(parent));', $hub);
@@ -1726,45 +1556,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 'setCount(await countCompetencies(framework.id));',
             ]);
         }
-    }
-
-    /**
-     * The classic list asks before the create form opens and before a dragged node changes its parent, and puts
-     * a node kept where it was back in its place.
-     *
-     * @return void
-     */
-    public function test_the_classic_list_asks_before_a_rule_is_reset(): void {
-        $source = $this->source('structure');
-
-        $this->assertMatchesRegularExpression(
-            '/if \(editingid === 0 && !await RuleReset\.confirmAdd\(Number\(args\.parentid\) \|\| 0, [^\n]*\)\) \{\s*return;\s*\}'
-                . '\s*const form = new ModalForm\(/',
-            $this->body($source, 'openForm')
-        );
-        $this->assert_in_order($this->body($source, 'reparentNode'), [
-            'const goon = await RuleReset.confirmMove(',
-            'Number(row.dataset.parentid),',
-            'if (!goon) {',
-            'return false;',
-            "methodname: 'core_competency_set_parent_competency'",
-        ]);
-        $this->assertSame(1, substr_count($source, "'core_competency_set_parent_competency'"));
-        $this->assertMatchesRegularExpression('/if \(!moved\) \{\s*putNodeBack\(node, home\);/', $source);
-        // A move that failed puts the row back; one that was saved asks for the tree again.
-        $this->assertMatchesRegularExpression(
-            '/\.catch\(\(error\) => \{\s*putNodeBack\(node, home\);\s*notifyError\(error\);/',
-            $source
-        );
-        $this->assert_in_order($this->body($source, 'reparentNode'), [
-            "methodname: 'core_competency_set_parent_competency'",
-            'try {',
-            'await reloadPane(pane);',
-            '} catch (error) {',
-            'notifyError(error);',
-            'await reloadPane(pane).catch(() => null);',
-            'return true;',
-        ]);
     }
 
     /**

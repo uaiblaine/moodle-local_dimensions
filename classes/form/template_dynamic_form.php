@@ -58,6 +58,23 @@ class template_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
+     * The template being edited, null when one is being created.
+     *
+     * A template that somebody deleted meanwhile is an error, never a new one: its form would come blank, and saving it would
+     * ask core for a template that is not there.
+     *
+     * @return template|null
+     * @throws \moodle_exception template_gone when the template asked for is not there.
+     */
+    private function get_template(): ?template {
+        $id = $this->get_templateid();
+        if ($id === 0) {
+            return null;
+        }
+        return template::get_record(['id' => $id]) ?: throw new \moodle_exception('template_gone', 'local_dimensions');
+    }
+
+    /**
      * Get the context id from the request.
      *
      * @return int Context id from the request (used on the create flow).
@@ -69,13 +86,15 @@ class template_dynamic_form extends \core_form\dynamic_form {
     /**
      * Submission context: the template's own context when editing, else the requested context.
      *
+     * Core asks for it first, to draw the form and to save it.
+     *
      * @return \context
-     * @throws \moodle_exception category_gone when the category asked for was deleted.
+     * @throws \moodle_exception template_gone when the template asked for was deleted, category_gone when the category was.
      */
     #[\Override]
     protected function get_context_for_dynamic_submission(): \context {
-        $id = $this->get_templateid();
-        if ($id > 0 && ($template = template::get_record(['id' => $id]))) {
+        $template = $this->get_template();
+        if ($template) {
             return $template->get_context();
         }
         return helper::require_form_context($this->get_contextid());
@@ -225,14 +244,14 @@ class template_dynamic_form extends \core_form\dynamic_form {
      */
     #[\Override]
     public function set_data_for_dynamic_submission(): void {
-        $id = $this->get_templateid();
+        $template = $this->get_template();
 
         $data = (object) [
-            'id' => $id,
+            'id' => $this->get_templateid(),
             'contextid' => $this->get_context_for_dynamic_submission()->id,
         ];
 
-        if ($id > 0 && ($template = template::get_record(['id' => $id]))) {
+        if ($template) {
             $data->shortname = $template->get('shortname');
             $data->visible = $template->get('visible');
             $data->duedate = (int) $template->get('duedate');

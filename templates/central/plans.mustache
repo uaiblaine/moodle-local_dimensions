@@ -146,9 +146,6 @@
     {{> local_dimensions/central/showhidden_toggle }}
     {{/showhiddentoggle}}
 
-    {{! Transfer toolbar, same shape as the Frameworks tab's. The button says "Export templates",
-        never "Export": the Frameworks pane is server-rendered and merely hidden once the user
-        switches tabs, so a name-based Behat click on "Export" would resolve to that hidden pane. }}
     <div class="local-dimensions-central-fwtoolbar">
         <span class="local-dimensions-central-fwcount">
             {{#str}}central_plans_listed, local_dimensions{{/str}}: <strong>{{templatecount}}</strong>

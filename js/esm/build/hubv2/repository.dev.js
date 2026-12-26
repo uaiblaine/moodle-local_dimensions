@@ -1,9 +1,7 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The only module of the canvas that talks to the server: the hub's own web services and core's
- * competency services, called with the arguments the hub's list view passes
- * (amd/src/central/structure.js).
+ * The only module of the canvas that talks to the server: the hub's own web services and core's competency services.
  *
  * @module     local_dimensions/hubv2/repository
  * @copyright  2026 Anderson Blaine

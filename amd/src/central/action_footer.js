@@ -17,8 +17,8 @@
  * Shared owner of the page-level sticky footer for the Competency hub.
  *
  * The hub is one page with dynamic tabs, and core/sticky-footer drives a single
- * footer per page, so the Frameworks, Structure and Plans tabs all drive this one
- * surface through here. The active tab calls show() with its rendered button
+ * footer per page: the Learning plans tab fills it, and the Competencies tab, which
+ * has none, hides it. The active tab calls show() with its rendered button
  * markup and a dispatch callback; a single delegated click listener routes footer
  * clicks to whichever dispatch is current. Switching tabs clears the footer (the
  * entering tab's own init re-asserts it, since dynamic tabs re-run init on every
@@ -71,7 +71,7 @@ export const show = (html, dispatch) => {
     footer.innerHTML = html;
     currentDispatch = dispatch;
     enableStickyFooter();
-    // A hide() that runs before the theme registers its sticky-footer manager (the Frameworks
+    // A hide() that runs before the theme registers its sticky-footer manager (the Competencies
     // tab's init on page load) takes core's fallback path, which adds `v-hidden`. The theme
     // manager's enable never removes it, so without this the bar slides up invisible.
     footer.classList.remove('v-hidden');

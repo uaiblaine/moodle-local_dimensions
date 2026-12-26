@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
  * Pins what the Competencies tab's three sides must agree on for the workspace views, read out of
- * their files: the server (structure::VIEWS), the tab's AMD modules and the React workspace.
+ * their files: the server (structure::WORKSPACE_VIEWS), the tab's AMD modules and the React workspace.
  *
  * Nothing runs either script under PHPUnit, so a name on one side only would pass every other gate
  * and break the page: a view the switch offers but the server refuses, a layout event the workspace
@@ -65,20 +65,23 @@ final class hub_workspace_contract_test extends \basic_testcase {
     /**
      * The view switch, the saved preference and the workspace know the same views as the server.
      *
-     * Change that must make it fail: drop 'both' from VIEWS in amd/src/central/structure.js.
+     * Change that must make it fail: drop 'both' from WORKSPACE_VIEWS in amd/src/central/structure.js.
      *
      * @return void
      */
     public function test_every_side_knows_the_same_views(): void {
-        $this->assertSame(['list', 'outline', 'map', 'both'], structure::VIEWS);
         $this->assertSame(['outline', 'map', 'both'], structure::WORKSPACE_VIEWS);
-        $this->assertSame([], array_values(array_diff(structure::WORKSPACE_VIEWS, structure::VIEWS)));
-
-        $switch = $this->source('amd/src/central/structure.js');
-        $this->assertSame(structure::VIEWS, $this->list_of($switch, 'VIEWS'));
-        $this->assertSame(structure::WORKSPACE_VIEWS, $this->list_of($switch, 'WORKSPACE_VIEWS'));
-        $this->assertSame(structure::VIEWS, $this->list_of($this->source('amd/src/central/preferences.js'), 'STRUCTURE_VIEWS'));
-        $this->assertSame(structure::WORKSPACE_VIEWS, $this->list_of($this->source('js/esm/src/hubv2/selection.ts'), 'LAYOUTS'));
+        $sides = [
+            'amd/src/central/structure.js' => 'WORKSPACE_VIEWS',
+            'amd/src/central/preferences.js' => 'STRUCTURE_VIEWS',
+            'js/esm/src/hubv2/selection.ts' => 'LAYOUTS',
+        ];
+        foreach ($sides as $file => $name) {
+            $this->assertSame(structure::WORKSPACE_VIEWS, $this->list_of($this->source($file), $name), $file);
+        }
+        // The switch has a cell for each, in that order.
+        preg_match_all("/\{view: '([a-z]+)', label: /", $this->source('js/esm/src/hubv2/ViewSwitch.tsx'), $cells);
+        $this->assertSame(structure::WORKSPACE_VIEWS, $cells[1]);
     }
 
     /**
@@ -99,6 +102,36 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("'lens' => \$lens,", $central);
         // The workspace keeps the pane's data in step, so a reload of the pane opens the lens shown last.
         $this->assertStringContainsString('pane.dataset.lens = next;', $this->source('js/esm/src/hubv2/Hub.tsx'));
+    }
+
+    /**
+     * The page notes on the tab's pane that an old address of the Structures tab was opened, in the words the workspace reads.
+     *
+     * Changes that must make it fail: name the note otherwise on one side; read it nowhere, or leave it where there is no list.
+     *
+     * @return void
+     */
+    public function test_the_page_and_the_workspace_name_the_old_tab_alike(): void {
+        $this->assertStringContainsString(
+            "['name' => 'openlist', 'value' => \$tabparam === 'frameworks' ? 1 : '']",
+            $this->source('central.php')
+        );
+        $this->assertStringContainsString('[data-openlist="1"]', $this->source('js/esm/src/hubv2/openlist.ts'));
+        $this->assertStringContainsString("const STRUCTURES_TAB = 'frameworks';", $this->source('js/esm/src/hubv2/deeplink.ts'));
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString("useAskedList(rootRef, barlayer === 'structure', ", $hub);
+        $this->assertStringContainsString('useNoList(root);', $this->source('js/esm/src/hubv2/EmptyHub.tsx'));
+    }
+
+    /**
+     * The line about the classic view is drawn for whoever the page says is still to be told.
+     *
+     * Change that must make it fail: leave the line out of the workspace, or draw it for everybody.
+     *
+     * @return void
+     */
+    public function test_the_workspace_draws_the_line_about_the_classic_view(): void {
+        $this->assertStringContainsString('told={props.classicgone}', $this->source('js/esm/src/hubv2/Hub.tsx'));
     }
 
     /**
@@ -397,14 +430,14 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * The outline's display options write the members of the preference that the classic list reads, one for each, and the
-     * rule is shown until it is turned off, as the server has it.
+     * The outline's display options write the members of the preference that the page's store and the server have, one for
+     * each, and the rule is shown until it is turned off, as the server has it.
      *
      * Change that must make it fail: name another member in DISPLAY_MEMBERS, or read a rule never chosen as turned off.
      *
      * @return void
      */
-    public function test_the_display_options_are_the_classic_lists(): void {
+    public function test_the_display_options_are_the_stores(): void {
         $rows = $this->source('js/esm/src/hubv2/outlinerows.ts');
         $this->assertStringContainsString("{idnumber: 'id', taxonomy: 'tax', rule: 'rule'};", $rows);
         $this->assertStringContainsString('rule: kept.rule !== false', $rows);
@@ -502,7 +535,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             '/\.local-dimensions-hubv2-stacked \.local-dimensions-hubv2-panes \{\s*flex-direction: column;/',
             $css
         );
-        // The control: there are such blocks in the sheet, the classic list's among them.
+        // The control: there are such blocks in the sheet.
         $blocks = preg_split('/\n(?=@media)/', $css);
         $wide = array_filter($blocks, static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)'));
         $this->assertNotEmpty($wide);

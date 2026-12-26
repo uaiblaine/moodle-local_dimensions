@@ -27,7 +27,6 @@ namespace local_dimensions\external;
 use core_competency\api;
 use core_competency\competency_framework;
 use core_external\external_api;
-use local_dimensions\helper;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -115,8 +114,8 @@ final class framework_delete_check_test extends \advanced_testcase {
         $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $elsewhere = $ccg->create_framework(['contextid' => $f['context']->id]);
         $ccg->create_competency(['competencyframeworkid' => $elsewhere->get('id')]);
-        $listed = array_column(helper::framework_rows($f['context']), 'competencycount', 'id');
-        $this->assertSame(1, (int) $listed[$f['frameworkid']], 'Control: what the page says');
+        $listed = array_column(list_frameworks::execute($f['context']->id)['items'], 'competencycount', 'id');
+        $this->assertSame(1, $listed[$f['frameworkid']], 'Control: what the page says');
 
         // After the page: one competency beside the first and one under it.
         $ccg->create_competency(['competencyframeworkid' => $f['frameworkid']]);

@@ -58,7 +58,7 @@ const show = jest.fn();
 let form: StructureForm | null = null;
 // Whether the person is on the way to another place (useplace.ts).
 let leaving = false;
-const places = {show, goTo: jest.fn(), toList: jest.fn(), leaving: () => leaving};
+const places = {show, goTo: jest.fn(), leaving: () => leaving};
 // The writes of the workspace drawn last.
 let writes: Writes | null = null;
 

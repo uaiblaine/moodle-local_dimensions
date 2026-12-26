@@ -3,7 +3,7 @@ import{useRef as x,useState as R}from"react";import{load as f,notifyError as m}f
  * for the bar's menu, the structures' list, the tree's first row and its card, and the hub that has none (EmptyHub.tsx).
  *
  * The form opens in the workspace's own window, and a new structure in the same one; the import and the question before a
- * deletion are the Structures tab's (amd/src/central/frameworks.js). Every write asks for the right again, in the context the
+ * deletion go through core's dialogues (amd/src/central/frameworks.js). Every write asks for the right again, in the context the
  * structure lives in.
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one

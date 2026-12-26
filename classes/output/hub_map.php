@@ -62,6 +62,17 @@ final class hub_map {
     public const array PANE_WIDTHS = ['outlinewidth' => [200, 560], 'panelwidth' => [280, 640]];
 
     /**
+     * @var array The members of the display preference that only the classic hub read: a name at the top, or a section with its
+     *     names. No write stores them ({@see clean_display()}) and the repair on upgrade drops them
+     *     ({@see \local_dimensions\local\legacy_repair::forget_classic_hub()}).
+     */
+    private const array RETIRED_DISPLAY = [
+        'classic',
+        'frameworksshowhidden',
+        'panels' => ['structure'],
+    ];
+
+    /**
      * Every local_dimensions string the canvas reads, handed to the page with strings_for_js().
      *
      * Kept in step with KEYS in js/esm/src/hubv2/strings.ts, which reads them in one call at mount;
@@ -88,8 +99,6 @@ final class hub_map {
         'central_usage_col_status',
         'central_usage_noactivities',
         'central_usage_noplans',
-        'central_view_classic',
-        'central_view_workspace',
         'contrast_apply',
         'contrast_apply_bg',
         'contrast_apply_text',
@@ -282,6 +291,7 @@ final class hub_map {
         'hubv2_checker_title',
         'hubv2_children',
         'hubv2_children_one',
+        'hubv2_classicgone',
         'hubv2_cmd_backfindings',
         'hubv2_cmd_check',
         'hubv2_cmd_lensnone',
@@ -651,7 +661,6 @@ final class hub_map {
         'managecompetencies_showtaxonomy',
         'managecompetencies_view',
         'managecompetencies_view_both',
-        'managecompetencies_view_list',
         'managecompetencies_view_map',
         'managecompetencies_view_outline',
         'nocompetencies',
@@ -663,7 +672,7 @@ final class hub_map {
 
     /**
      * The other components' strings the canvas reads, by component: the wording core's own
-     * competency dialogues use, so the canvas and the list view title them alike.
+     * competency dialogues use.
      *
      * Kept in step with OTHER in js/esm/src/hubv2/strings.ts (hub_map_test).
      */
@@ -772,12 +781,32 @@ final class hub_map {
     }
 
     /**
-     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the hub's
-     * mode is the stored one ({@see \local_dimensions\local\hub_mode::clean_display()}), and so are the lens and what
-     * the workspace's panes are drawn at, each unless the write carries a valid one.
+     * A stored or sent display preference without the members only the classic hub read.
+     *
+     * @param array $display The preference, decoded.
+     * @return array It, every other member as it was.
+     */
+    public static function without_retired(array $display): array {
+        foreach (self::RETIRED_DISPLAY as $section => $names) {
+            if (is_string($names)) {
+                unset($display[$names]);
+            } else if (is_array($display[$section] ?? null)) {
+                $display[$section] = array_diff_key($display[$section], array_flip($names));
+            }
+        }
+        return $display;
+    }
+
+    /**
+     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens and what
+     * the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one, and what only the
+     * classic hub read is dropped, which a page left open over the upgrade still sends.
+     *
+     * The mark that the classic view is gone (`classicgone`) is the upgrade's to make: a write takes it away by naming it
+     * false, and no write makes it or, by leaving it out, loses it.
      *
      * The hub's script writes through core_user_set_user_preferences, which stores what this returns. Core's REST
-     * route for preferences refuses a write this changes, which is every write once a mode or a lens is stored, so
+     * route for preferences refuses a write this changes, which is every write once a lens is stored, so
      * amd/src/central/preferences.js never uses it.
      *
      * The client sends each of them only in the write that follows its choice (amd/src/central/preferences.js), so a
@@ -790,12 +819,17 @@ final class hub_map {
      * @return string|null The value to store.
      */
     public static function clean_display($value, string $name): ?string {
-        $cleaned = \local_dimensions\local\hub_mode::clean_display($value, $name);
-        if ($cleaned === null) {
+        if ($value === null) {
             return null;
         }
-        $decoded = json_decode($cleaned, true);
-        $display = is_array($decoded) ? $decoded : [];
+        $decoded = json_decode((string) $value, true);
+        $display = self::without_retired(is_array($decoded) ? $decoded : []);
+        $stored = helper::get_central_prefs()['display'];
+        $closed = ($display['classicgone'] ?? null) === false;
+        unset($display['classicgone']);
+        if ($stored['classicgone'] && !$closed) {
+            $display['classicgone'] = true;
+        }
         $structure = is_array($display['structure'] ?? null) ? $display['structure'] : [];
         $kept = self::clean_panes($structure);
         if (in_array($structure['lens'] ?? null, self::LENSES, true)) {
@@ -803,7 +837,7 @@ final class hub_map {
         }
         $members = ['lens' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
         // What was never chosen is not written down as if it had been.
-        $kept += array_filter(array_intersect_key(helper::get_central_prefs()['display']['structure'], $members));
+        $kept += array_filter(array_intersect_key($stored['structure'], $members));
         $structure = array_diff_key($structure, $members) + $kept;
         if ($structure !== [] || array_key_exists('structure', $display)) {
             $display['structure'] = $structure;
@@ -812,10 +846,37 @@ final class hub_map {
     }
 
     /**
+     * Core's own page of the structures of a context: the way out of a workspace that does not start. It is drawn by the
+     * server, for the site as for a category, and asks for the right this tab asks for
+     * (competency_framework::can_read_context()).
+     *
+     * @param \context $context The context the tab resolved, never one the request names.
+     * @return \moodle_url
+     */
+    public static function core_page_url(\context $context): \moodle_url {
+        return new \moodle_url('/admin/tool/lp/competencyframeworks.php', ['pagecontextid' => $context->id]);
+    }
+
+    /**
+     * What stands in the workspace's place, for the page's frame and for the workspace's own: the way out, and what is said while
+     * it is waited for. The words go with the address, since the workspace's strings may be what is missing.
+     *
+     * @param \context $context The context the tab resolved.
+     * @return array Keys: url, label, waiting (strings).
+     */
+    public static function way_out(\context $context): array {
+        return [
+            'url' => self::core_page_url($context)->out(false),
+            'label' => get_string('competencyframeworks', 'tool_lp'),
+            'waiting' => get_string('hubv2_loading', 'local_dimensions'),
+        ];
+    }
+
+    /**
      * The canvas's props, from what the tab resolved for the selected framework, or for none.
      *
      * Without a framework the workspace draws its bar and why it is empty, and nothing else is told: the keys are
-     * framework (null), context, classic, structures and rtl. The two shapes are HubProps and EmptyProps in
+     * framework (null), context, wayout, structures and rtl. The two shapes are HubProps and EmptyProps in
      * js/esm/src/hubv2/types.ts, told apart by `framework`.
      *
      * @param competency_framework|null $framework The framework shown, null when the context lists none or waits for a
@@ -828,12 +889,13 @@ final class hub_map {
      * @param string $layout The view shown, one of structure::WORKSPACE_VIEWS; anything else is the map.
      * @param array $structures The commands not about one framework (structure::structures_commands()).
      * @param array $context Where the hub is ({@see context_facts()}).
-     * @param bool $classic Whether the hub is in classic mode, where the classic list has a view too.
+     * @param array $wayout Where to go when the workspace does not start ({@see way_out()}).
      * @param string $lens The lens to open with ({@see resolve_lens()}); anything else is none.
      * @param array $display The viewer's saved structure section (helper::get_central_prefs()); empty for none saved.
-     * @return array Keys: framework, context, classic, structures, rtl, roots, pagesize, rulesmodules, courseoutcomes,
+     * @param bool $classicgone Whether the viewer is still to be told that the classic view is gone.
+     * @return array Keys: framework, context, wayout, structures, rtl, roots, pagesize, rulesmodules, courseoutcomes,
      *     moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a plugin adds panel
-     *     sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden).
+     *     sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
      */
     public static function props(
         ?competency_framework $framework,
@@ -845,14 +907,15 @@ final class hub_map {
         string $layout,
         array $structures,
         array $context,
-        bool $classic,
+        array $wayout,
         string $lens = self::DEFAULT_LENS,
-        array $display = []
+        array $display = [],
+        bool $classicgone = false
     ): array {
         $everywhere = [
             'framework' => $framework ? self::framework_facts($framework, $competencycount, $canmanage) : null,
             'context' => $context,
-            'classic' => $classic,
+            'wayout' => $wayout,
             // Creating and importing a framework where the tab lists them, what it lists, and the scales page; nothing of
             // these for a reader but where.
             'structures' => [
@@ -896,6 +959,7 @@ final class hub_map {
                 'panel' => $panes['panelwidth'] ?? 0,
                 'panelhidden' => $panes['panelhidden'] ?? false,
             ],
+            'classicgone' => $classicgone,
         ];
     }
 
@@ -971,7 +1035,7 @@ final class hub_map {
     }
 
     /**
-     * What the root node says of the framework: the facts the Structures tab and core's framework page show.
+     * What the root node says of the framework: the facts core's framework page shows.
      *
      * Names are the plain spelling (the canvas writes text, never markup). The taxonomy terms are core's, level by
      * level as competency_framework::get_taxonomy() reads them, localised with core's strings; a level past the

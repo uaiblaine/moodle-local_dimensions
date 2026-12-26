@@ -17,107 +17,40 @@
 {{!
     @template local_dimensions/central/structure
 
-    Structure tab: the workspace, or the classic list.
+    Competencies tab: the workspace, one React mount (the bundle built from js/esm/src/hubv2/Hub.tsx) with the props
+    local_dimensions\output\hub_map builds, the view as its first layout, and nothing else. Its own bar has the context,
+    the structure and the switch of the three layouts, with or without a structure to show. The switch moves among them
+    without a reload, telling the mount by an event. Core mounts it wherever the markup lands, a pane re-rendered over AJAX
+    included.
 
-    The list: a sub-header (structure picker, item count, the view switch: Classic, Outline, Map, Both;
-    and a level-sensitive "Add competency") over a master/detail body. The left panel holds the tree toolbar, display toggles, search
-    and the lazy competency tree; a resizable divider separates it from the sticky detail panel
-    (local_dimensions/central/structure_detail_content), which is filled client-side from the
-    selected node's data attributes. The node actions live in the page's sticky footer
-    (local_dimensions/central/structure_footer_actions).
+    The mount's inner content, the workspace's empty frame with a plain link to core's own page of the structures, shows
+    until React commits, and stays when the client cannot load or runs no script.
 
-    The workspace (Outline, Map and Both): one React mount (the bundle built from
-    js/esm/src/hubv2/Hub.tsx) with the props local_dimensions\output\hub_map builds, the view as its
-    first layout, and nothing else: its own bar has the context, the structure and the switch, with or
-    without a structure to show. Core mounts it wherever the markup lands, a pane re-rendered over AJAX
-    included. The switch moves among the three layouts without a reload, telling the mount by an event;
-    only a move to or from the classic list reloads the pane. The mount's inner content, the workspace's
-    empty frame with a plain link to the classic list, shows until React commits, and stays when the
-    client cannot load.
-
-    The System / Course category context selector is rendered once at page level
-    (local_dimensions/central/contextbar), covered while the workspace is shown; this tab receives the
-    resolved context via its data attributes, and the list says so when a category is still needed.
+    The context line of the page (local_dimensions/central/contextbar) is covered while the workspace is shown.
 
     Context variables required:
-    * contexttype (string) · contextid (int) · selectedcategoryid (int) · selectedframeworkid (int) · showhidden (bool)
-    * classic (bool) · the hub's mode for the visit
-    * view (string: list, outline, map or both) · views (array) {value, label, icon, pressed} · the view switch
-    * isworkspace (bool) · mapprops (string json) · whether the workspace is drawn, and its props;
-      classicurl (string) · the classic list of the same place, for this visit
-    * hashiddenframeworks (bool)
-    * showhiddentoggle (object|null) {id, label, action, checked} · standalone "show hidden" pill
-    * rulesmodulesjson (string json) · courseoutcomesjson (string json) · moduleoutcomesjson (string json) · the classic list's
-      alone: the workspace has them in its props
-    * needscategoryselection (bool)
-    * hasframeworks (bool) · frameworks (array) {id, name, idnumber, selected, competencycount, hidden}
-    * competencies (array) {id, parentid, shortname, idnumber, indent, haschildren, canmanage, taxonomy,
-      scale, description, type, tag1, tag2, coursecount, activitycount, templatecount, rulelabel, depth,
-      ruletype, ruleoutcome, ruleconfig}
-    * hascompetencies (bool) · competencycount (int) · rootshown (int) · roottotal (int) · hasmoreroots (bool)
-    * rootmorecount (int) · rootloadmorehint (string) · canmanage (int)
-    * detailconfig (object) {linksclickable, showrelated} · flags passed to the shared detail partial
+    * contexttype (string) · selectedcategoryid (int) · selectedframeworkid (int)
+    * view (string: outline, map or both)
+    * mapprops (string json) · the workspace's props
+    * wayout (object) {url, label, waiting} · core's own page of the context's structures, and what is said meanwhile
 
     Example context (json):
     {
         "contexttype": "system",
-        "contextid": 1,
-        "classic": true,
-        "view": "list",
-        "views": [
-            {"value": "list", "label": "Classic", "icon": "fa-list", "pressed": true},
-            {"value": "outline", "label": "Outline", "icon": "fa-folder-tree", "pressed": false},
-            {"value": "map", "label": "Map", "icon": "fa-sitemap", "pressed": false},
-            {"value": "both", "label": "Both", "icon": "fa-table-columns", "pressed": false}
-        ],
-        "isworkspace": false,
-        "mapprops": "",
-        "classicurl": "https://example.com/local/dimensions/central.php?tab=structure&classic=1&view=list",
-        "detailconfig": {"linksclickable": true, "showrelated": true},
         "selectedcategoryid": 0,
         "selectedframeworkid": 5,
-        "showhidden": false,
-        "hashiddenframeworks": true,
-        "showhiddentoggle": {
-            "id": "local-dimensions-structure-showhidden",
-            "label": "Show hidden structures",
-            "action": "toggle-hidden",
-            "checked": false
-        },
-        "rulesmodulesjson": "[]",
-        "courseoutcomesjson": "[]",
-        "moduleoutcomesjson": "[]",
-        "needscategoryselection": false,
-        "hasframeworks": true,
-        "frameworks": [
-            {"id": 5, "name": "Core skills", "idnumber": "CORE", "selected": true, "competencycount": 12, "hidden": false}
-        ],
-        "competencycount": 12,
-        "rootshown": 1,
-        "roottotal": 3,
-        "hasmoreroots": true,
-        "rootmorecount": 2,
-        "rootloadmorehint": "Showing 1 of 3",
-        "canmanage": 1,
-        "hascompetencies": true,
-        "competencies": [
-            {
-                "id": 7, "parentid": 0, "shortname": "Communication", "idnumber": "COMM-01",
-                "taxonomy": "Competency", "scale": "Default competence scale",
-                "description": "Communicates clearly in writing and speech.",
-                "type": "Module", "tag1": "Year 1", "tag2": "Intermediate",
-                "bgcolor": "#2274c6", "textcolor": "#ffffff",
-                "coursecount": 3, "activitycount": 5, "templatecount": 2,
-                "depth": 0, "indent": 0, "haschildren": true, "canmanage": true,
-                "ruletype": "", "ruleoutcome": 0, "ruleconfig": "", "rulelabel": "No rule"
-            }
-        ]
+        "view": "both",
+        "mapprops": "{}",
+        "wayout": {
+            "url": "https://example.com/admin/tool/lp/competencyframeworks.php?pagecontextid=1",
+            "label": "Competency frameworks",
+            "waiting": "Loading the competency tree…"
+        }
     }
 }}
 <div class="local-dimensions-central-structure" data-region="structure"
      data-contexttype="{{contexttype}}" data-categoryid="{{selectedcategoryid}}" data-frameworkid="{{selectedframeworkid}}"
-     data-contextid="{{contextid}}" data-canmanage="{{canmanage}}" data-view="{{view}}">
-    {{#isworkspace}}
+     data-view="{{view}}">
     <div class="local-dimensions-hubv2" data-region="hubv2">
         {{#react}}
         {
@@ -126,160 +59,10 @@
         }
         <div class="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
             <div class="local-dimensions-hubv2-framebar">
-                <a class="local-dimensions-hubv2-frameway" href="{{classicurl}}">{{#str}}central_view_classic, local_dimensions{{/str}}</a>
+                <a class="local-dimensions-hubv2-frameway" href="{{wayout.url}}">{{wayout.label}}</a>
             </div>
-            <p class="local-dimensions-hubv2-frameline">{{#str}}hubv2_loading, local_dimensions{{/str}}</p>
+            <p class="local-dimensions-hubv2-frameline">{{wayout.waiting}}</p>
         </div>
         {{/react}}
     </div>
-    {{/isworkspace}}
-
-    {{^isworkspace}}
-    <script type="application/json" data-region="rules-modules">{{{rulesmodulesjson}}}</script>
-    <script type="application/json" data-region="course-outcomes">{{{courseoutcomesjson}}}</script>
-    <script type="application/json" data-region="module-outcomes">{{{moduleoutcomesjson}}}</script>
-
-    {{#needscategoryselection}}
-    <div class="alert alert-info" role="status">{{#str}}managecompetencies_selectcategory_help, local_dimensions{{/str}}</div>
-    {{/needscategoryselection}}
-
-    {{^needscategoryselection}}
-    {{#hasframeworks}}
-    {{#showhiddentoggle}}
-    {{> local_dimensions/central/showhidden_toggle }}
-    {{/showhiddentoggle}}
-
-    <div class="local-dimensions-central-structure-subheader">
-        <div class="local-dimensions-central-structure-subheader-main">
-            <div class="local-dimensions-central-structure-fwfield">
-                <label class="local-dimensions-central-structure-sublabel" for="local-dimensions-central-framework">
-                    {{#str}}central_browseframeworks_framework, local_dimensions{{/str}}
-                </label>
-                <select id="local-dimensions-central-framework" class="form-select local-dimensions-central-structure-fwselect" data-region="framework-select">
-                    {{#frameworks}}
-                    <option value="{{id}}" data-hidden="{{#hidden}}1{{/hidden}}"{{#selected}} selected{{/selected}}>{{name}}{{#idnumber}} · {{idnumber}}{{/idnumber}}{{#hidden}} · {{#str}}hidden, tool_lp{{/str}}{{/hidden}}</option>
-                    {{/frameworks}}
-                </select>
-            </div>
-            <span class="local-dimensions-central-structure-fwcount">
-                {{#str}}managecompetencies_items, local_dimensions{{/str}}: <strong>{{competencycount}}</strong>
-            </span>
-            <div class="local-dimensions-central-viewswitch" role="group" aria-label="{{#str}}managecompetencies_view, local_dimensions{{/str}}">
-                {{#views}}
-                <button type="button" class="local-dimensions-central-viewswitch-cell" data-action="switch-view" data-view="{{value}}"
-                        aria-pressed="{{#pressed}}true{{/pressed}}{{^pressed}}false{{/pressed}}">
-                    <i class="fa {{icon}}" aria-hidden="true"></i>{{label}}
-                </button>
-                {{/views}}
-            </div>
-        </div>
-        {{#canmanage}}
-        <div class="local-dimensions-central-structure-subheader-actions">
-            <button type="button" class="local-dimensions-central-plans-new" data-action="add">
-                <i class="fa fa-plus" aria-hidden="true"></i>{{#str}}managecompetencies_addcompetency, local_dimensions{{/str}}
-            </button>
-            <span class="local-dimensions-central-structure-addhint" data-region="add-hint">
-                {{#str}}managecompetencies_addhint_root, local_dimensions{{/str}}
-            </span>
-        </div>
-        {{/canmanage}}
-    </div>
-
-    {{#hascompetencies}}
-    <div class="local-dimensions-central-structure-body" data-region="structure-body">
-        <section class="local-dimensions-central-structure-tree-pane" data-region="tree-pane">
-            <div class="local-dimensions-central-plans-panel">
-                <div class="local-dimensions-central-structure-toolbar">
-                    <button type="button" class="local-dimensions-central-structure-toolaction" data-action="expand-all">
-                        <i class="fa fa-angle-double-down" aria-hidden="true"></i>{{#str}}managecompetencies_expandall, local_dimensions{{/str}}
-                    </button>
-                    <button type="button" class="local-dimensions-central-structure-toolaction" data-action="collapse-all">
-                        <i class="fa fa-angle-double-up" aria-hidden="true"></i>{{#str}}managecompetencies_collapseall, local_dimensions{{/str}}
-                    </button>
-                    <button type="button" class="local-dimensions-central-plans-gear local-dimensions-central-structure-toolgear" data-action="display-options"
-                            aria-expanded="true" aria-controls="local-dimensions-central-displayopts"
-                            title="{{#str}}managecompetencies_displayoptions, local_dimensions{{/str}}">
-                        <i class="fa fa-cog" aria-hidden="true"></i>
-                        <span class="visually-hidden">{{#str}}managecompetencies_displayoptions, local_dimensions{{/str}}</span>
-                    </button>
-                </div>
-                <div class="local-dimensions-central-structure-optgroup" id="local-dimensions-central-displayopts" data-region="display-options-panel"
-                     role="group" aria-label="{{#str}}managecompetencies_displayoptions, local_dimensions{{/str}}">
-                    <label class="local-dimensions-plans-switch">
-                        <span class="local-dimensions-plans-switch-text">{{#str}}managecompetencies_showtaxonomy, local_dimensions{{/str}}</span>
-                        <input type="checkbox" class="local-dimensions-plans-switch-input" id="local-dimensions-disp-tax" data-display-toggle="tax">
-                        <span class="local-dimensions-plans-switch-track" aria-hidden="true"><span class="local-dimensions-plans-switch-knob"></span></span>
-                    </label>
-                    <label class="local-dimensions-plans-switch">
-                        <span class="local-dimensions-plans-switch-text">{{#str}}managecompetencies_showids, local_dimensions{{/str}}</span>
-                        <input type="checkbox" class="local-dimensions-plans-switch-input" id="local-dimensions-disp-id" data-display-toggle="id">
-                        <span class="local-dimensions-plans-switch-track" aria-hidden="true"><span class="local-dimensions-plans-switch-knob"></span></span>
-                    </label>
-                    <label class="local-dimensions-plans-switch">
-                        <span class="local-dimensions-plans-switch-text">{{#str}}managecompetencies_showrule, local_dimensions{{/str}}</span>
-                        <input type="checkbox" class="local-dimensions-plans-switch-input" id="local-dimensions-disp-rule" data-display-toggle="rule" checked>
-                        <span class="local-dimensions-plans-switch-track" aria-hidden="true"><span class="local-dimensions-plans-switch-knob"></span></span>
-                    </label>
-                </div>
-                <div class="local-dimensions-central-structure-searchbox local-dimensions-central-search-wrap">
-                    <span class="local-dimensions-central-plans-search">
-                        <i class="fa fa-search" aria-hidden="true"></i>
-                        <label class="visually-hidden" for="local-dimensions-structure-search">
-                            {{#str}}managecompetencies_searchplaceholder, local_dimensions{{/str}}
-                        </label>
-                        <input type="search" id="local-dimensions-structure-search" data-region="structure-search"
-                               autocomplete="off" placeholder="{{#str}}managecompetencies_searchplaceholder, local_dimensions{{/str}}">
-                    </span>
-                    <div class="list-group local-dimensions-central-searchresults" data-region="search-results" hidden></div>
-                </div>
-                <div class="local-dimensions-central-tree local-dimensions-central-structure-treebox show-rule" data-region="competency-tree">
-                    {{#competencies}}
-                    {{> local_dimensions/central/structure_node }}
-                    {{/competencies}}
-                    {{#hasmoreroots}}
-                    <div class="local-dimensions-central-structure-loadmore-wrap">
-                        <button type="button" class="local-dimensions-central-structure-loadmore" data-region="root-loadmore"
-                                data-offset="{{rootshown}}" data-total="{{roottotal}}">
-                            <i class="fa fa-arrow-down" aria-hidden="true"></i>{{#str}}managecompetencies_loadmore, local_dimensions{{/str}}
-                            <span class="local-dimensions-central-structure-loadmore-count">+{{rootmorecount}}</span>
-                        </button>
-                        <span class="local-dimensions-central-structure-loadmore-hint">{{rootloadmorehint}}</span>
-                    </div>
-                    {{/hasmoreroots}}
-                </div>
-            </div>
-        </section>
-
-        <div class="local-dimensions-central-plans-resizer" data-region="structure-resizer"
-             role="separator" aria-orientation="vertical" tabindex="0"
-             aria-label="{{#str}}managecompetencies_resizepanels, local_dimensions{{/str}}">
-            <div class="local-dimensions-central-plans-resizer-grip" aria-hidden="true"></div>
-        </div>
-
-        <aside class="local-dimensions-central-structure-detail-pane" data-region="detail-pane">
-            <div class="local-dimensions-central-plans-detail local-dimensions-central-structure-detail">
-                <div class="local-dimensions-central-structure-detail-empty" data-region="detail-empty">
-                    <i class="fa fa-info-circle me-1" aria-hidden="true"></i>
-                    {{#str}}managecompetencies_selectdetails, local_dimensions{{/str}}
-                </div>
-                <div data-region="detail-content" hidden>
-                    {{#detailconfig}}
-                    {{> local_dimensions/central/structure_detail_content }}
-                    {{/detailconfig}}
-                </div>
-            </div>
-        </aside>
-    </div>
-    {{/hascompetencies}}
-
-    {{^hascompetencies}}
-    <div class="alert alert-info" role="status">{{#str}}nocompetencies, local_dimensions{{/str}}</div>
-    {{/hascompetencies}}
-    {{/hasframeworks}}
-
-    {{^hasframeworks}}
-    <div class="alert alert-info" role="status">{{#str}}noframeworks, local_dimensions{{/str}}</div>
-    {{/hasframeworks}}
-    {{/needscategoryselection}}
-    {{/isworkspace}}
 </div>

@@ -369,7 +369,7 @@ const writeDisplayPrefs = (prefs) => {
 
 /**
  * Apply the stored display prefs to the checkboxes and the competency list classes,
- * so the choice survives a pane reload (mirrors the Structure tab).
+ * so the choice survives a pane reload.
  *
  * @param {HTMLElement} region
  */

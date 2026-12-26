@@ -206,6 +206,80 @@ final class legacy_repair_test extends \advanced_testcase {
     }
 
     /**
+     * What only the classic hub read goes from everybody's display preference, and whoever had it on is left the mark that it is
+     * gone; every other choice stays, as does a value that is no preference of the hub's.
+     *
+     * @return void
+     */
+    public function test_the_classic_hub_is_forgotten(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $name = constants::PREF_CENTRAL_DISPLAY;
+        // The workspace's own list of structures keeps `showhidden` too.
+        $kept = ['lens' => 'rules', 'outlinewidth' => 300, 'showhidden' => true];
+        // Each: what is stored, and what is left.
+        $cases = [
+            'classic on' => [
+                ['classic' => true, 'structure' => $kept, 'panels' => ['structure' => true, 'planslist' => false]],
+                ['structure' => $kept, 'panels' => ['planslist' => false], 'classicgone' => true],
+            ],
+            'classic off' => [['classic' => false, 'structure' => $kept], ['structure' => $kept]],
+            'never classic' => [
+                ['frameworksshowhidden' => false, 'structure' => $kept, 'plansshowdisabled' => true],
+                ['structure' => $kept, 'plansshowdisabled' => true],
+            ],
+            'nothing of it' => [['structure' => $kept], ['structure' => $kept]],
+            'a view of that name' => [['structure' => ['view' => 'classic']], ['structure' => ['view' => 'classic']]],
+        ];
+        $users = [];
+        foreach ($cases as $case => [$stored]) {
+            $users[$case] = $this->getDataGenerator()->create_user();
+            set_user_preference($name, json_encode($stored), $users[$case]);
+        }
+        $broken = $this->getDataGenerator()->create_user();
+        set_user_preference($name, '{"classic":true', $broken);
+        // Another preference that holds the word.
+        set_user_preference('local_dimensions_central_nav', '{"classic":true}', $broken);
+
+        $this->assertSame(3, legacy_repair::forget_classic_hub());
+        $stored = static fn(\stdClass $user, string $preference): string =>
+            $DB->get_field('user_preferences', 'value', ['userid' => $user->id, 'name' => $preference], MUST_EXIST);
+        foreach ($cases as $case => [, $left]) {
+            $this->assertEquals($left, json_decode($stored($users[$case], $name), true), $case);
+        }
+        $this->assertSame('{"classic":true', $stored($broken, $name));
+        $this->assertSame('{"classic":true}', $stored($broken, 'local_dimensions_central_nav'));
+
+        $this->assertSame(0, legacy_repair::forget_classic_hub(), 'Once is enough');
+        $this->assertEquals($cases['classic on'][1], json_decode($stored($users['classic on'], $name), true));
+    }
+
+    /**
+     * The upgrade forgets the classic hub, and once: somebody who has closed the line that says so is not told again.
+     *
+     * @return void
+     */
+    public function test_the_upgrade_forgets_the_classic_hub_once(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $name = constants::PREF_CENTRAL_DISPLAY;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $applied = implode(',', array_diff(array_keys(legacy_repair::ONCE), ['classichub']));
+        set_config(legacy_repair::APPLIED_SETTING, $applied, 'local_dimensions');
+        set_user_preference($name, json_encode(['classic' => true]));
+
+        require_once($CFG->dirroot . '/local/dimensions/db/upgrade.php');
+        $this->assertTrue(xmldb_local_dimensions_upgrade(2026100571));
+        $this->assertTrue(helper::get_central_prefs()['display']['classicgone']);
+
+        // They close it; an old page of theirs, or a restored backup, brings the mode back; and the next upgrade comes.
+        set_user_preference($name, json_encode(['classic' => true]));
+        $this->assertTrue(xmldb_local_dimensions_upgrade(2026100572));
+        $this->assertFalse(helper::get_central_prefs()['display']['classicgone']);
+    }
+
+    /**
      * db/install.php records the once-only repairs, so they never run on a new site's data.
      *
      * Calls the install function itself: the test site was installed before any test runs.

@@ -17,9 +17,8 @@
 /**
  * Competency hub — single-surface admin built on core dynamic tabs.
  *
- * The plugin's admin surface: the Competencies tab (the workspace, whose root node carries the framework's
- * own actions) and the Learning plans tab, each acting in place through core/modal and local_dimensions web
- * services; in classic mode the Structures tab and the classic list as well (local\hub_mode).
+ * The plugin's admin surface: the Competencies tab (the workspace) and the Learning plans tab, each acting in
+ * place through dialogues and web services. The page writes nothing: what a viewer chooses is saved by its script.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -31,9 +30,7 @@ require_once($CFG->libdir . '/adminlib.php');
 
 use core_competency\api;
 use local_dimensions\helper;
-use local_dimensions\local\hub_mode;
 use local_dimensions\output\central\contextbar;
-use local_dimensions\output\dynamictabs\frameworks;
 use local_dimensions\output\dynamictabs\plans;
 use local_dimensions\output\dynamictabs\structure;
 use local_dimensions\output\hub_map;
@@ -78,28 +75,6 @@ if ($locked) {
 $PAGE->set_title(get_string('central', 'local_dimensions'));
 $PAGE->add_body_class('local-dimensions-central-page');
 
-// The hub's mode: the address's `classic` value for this visit, saved only when the request carries the
-// session key (the context bar's link); otherwise the saved choice, off by default. Display only: each tab
-// is still admitted by its own is_available() below.
-$classicparam = optional_param('classic', null, PARAM_INT);
-$sesskeyparam = optional_param('sesskey', '', PARAM_RAW);
-$classic = hub_mode::from_request($classicparam, $sesskeyparam);
-if ($classicparam !== null && $sesskeyparam !== '' && confirm_sesskey($sesskeyparam)) {
-    // Saved: the address needs neither the value nor the session key any more, so neither stays in the
-    // history, a bookmark or a link copied from the address bar. The page's own address (it is set by now,
-    // so qualified_me() would return it bare) takes back the place the link named: the tab, the context and
-    // the framework, each cleaned, so the visitor stays where the link was followed.
-    $clean = new moodle_url($PAGE->url);
-    $kept = ['tab' => PARAM_ALPHA, 'contexttype' => PARAM_ALPHA, 'categoryid' => PARAM_INT, 'frameworkid' => PARAM_INT];
-    foreach ($kept as $name => $type) {
-        $value = optional_param($name, null, $type);
-        if ($value !== null && $value !== '') {
-            $clean->param($name, $value);
-        }
-    }
-    redirect($clean);
-}
-
 // Restore the last-visited view (tab / context / selection) from the user's saved preference;
 // an explicit URL param always wins so deep-links keep working. A locked entry neither reads nor
 // writes the saved context: the category on the URL is the context, full stop.
@@ -114,13 +89,13 @@ if ($locked) {
 }
 $frameworkid = optional_param('frameworkid', $nav['frameworkid'], PARAM_INT);
 $templateid = optional_param('templateid', $nav['templateid'], PARAM_INT);
-// Outside classic mode the strip has no Structures tab: a request for it lands on Competencies.
-$activetab = hub_mode::requested_tab(optional_param('tab', $nav['tab'], PARAM_ALPHA), $classic);
+$tabparam = optional_param('tab', '', PARAM_ALPHA);
+$activetab = helper::central_tab($tabparam !== '' ? $tabparam : $nav['tab']);
 // The Competencies tab's view: the one the link names, else the viewer's saved one. The competency is the map's deep link: a key
 // the tab checks against the framework it shows.
 $view = optional_param('view', '', PARAM_ALPHA);
-// Resolved here, and written in the panes: the page's context line follows the pane's view (amd/src/central/context.js).
-$view = structure::resolve_view($view, (string) $prefs['display']['structure']['view'], $classic);
+// Resolved here, and written in the panes, from which the tab is drawn again (amd/src/central/tabs.js).
+$view = structure::resolve_view($view, (string) $prefs['display']['structure']['view']);
 $competencyid = max(0, optional_param('competencyid', 0, PARAM_INT));
 // The workspace's lens, when the link names one; without it the workspace opens the viewer's saved lens.
 $lens = optional_param('lens', '', PARAM_ALPHA);
@@ -128,14 +103,13 @@ if (!in_array($lens, hub_map::LENSES, true)) {
     $lens = '';
 }
 
-
 // Resolve the shared context once so the page-level selector and every tab agree.
 $resolved = helper::resolve_central_context($contexttype, $categoryid);
 $contexttype = $resolved['contexttype'];
 $categoryid = (int) $resolved['categoryid'];
 
 /*
- * Build the tabs the strip offers (local\hub_mode::tabs()). core/dynamic_tabs ignores the server's active flag and opens the first
+ * Build the strip's tabs, in its order. core/dynamic_tabs ignores the server's active flag and opens the first
  * enabled tab, unless the URL fragment names one; the tab_hash template below supplies that
  * fragment synchronously before core initialises, so core opens the tab the server marked active.
  * Only that tab is pre-rendered: it paints immediately while core's unconditional getContent
@@ -144,7 +118,6 @@ $categoryid = (int) $resolved['categoryid'];
 // The locked flag rides with the pane data: it widens the listing to the category's descendants
 // (as tool_lp's category pages list) on the category entry only; the site entry stays 'self'.
 $tabinstances = [
-    'frameworks' => new frameworks(['contexttype' => $contexttype, 'categoryid' => $categoryid, 'locked' => (int) $locked]),
     'structure' => new structure([
         'contexttype' => $contexttype,
         'categoryid' => $categoryid,
@@ -153,7 +126,6 @@ $tabinstances = [
         'view' => $view,
         'competencyid' => $competencyid,
         'lens' => $lens,
-        'classic' => (int) $classic,
     ]),
     'plans' => new plans([
         'contexttype' => $contexttype,
@@ -171,7 +143,7 @@ $tabinstances = [
  * require_access() and take the whole page down. Decide this before anything reads $activetab:
  * the preference seed, the fragment template and the pre-rendered pane all follow it.
  */
-$available = hub_mode::strip($tabinstances, $classic);
+$available = array_map(static fn(\core\output\dynamic_tabs\base $tab): bool => $tab->is_available(), $tabinstances);
 $activetab = helper::pick_available_tab($available, $activetab);
 if ($activetab === '') {
     throw new required_capability_exception($resolved['context'], 'moodle/competency:competencyview', 'nopermissions', '');
@@ -196,19 +168,12 @@ $PAGE->requires->js_call_amd('local_dimensions/central/preferences', 'init', [$p
 
 // The context selector is page-level (governs every tab); init it once on load.
 $contextbar = new contextbar($contexttype, $categoryid, (bool) $nav['showhiddencats'], $locked);
-// The quiet link to the other mode, on the Competencies tab of the same context and framework.
-$contextbar->set_mode_link(
-    hub_mode::switch_url($resolved['context'], $locked, $classic, $contexttype, $categoryid, (int) $frameworkid),
-    hub_mode::switch_label($classic),
-    $classic
-);
-$contextbar->cover($activetab === 'structure' && in_array($view, structure::WORKSPACE_VIEWS, true));
+$contextbar->cover($activetab === 'structure');
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
 // The page-level sticky footer is shared by every tab; init its coordinator once.
 $PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');
 
 $tablabels = [
-    'frameworks' => get_string('central_frameworks_tab', 'local_dimensions'),
     'structure' => get_string('managecompetencies_structure', 'local_dimensions'),
     'plans' => get_string('learningplans', 'local_dimensions'),
 ];
@@ -217,7 +182,6 @@ $tablabels = [
  * Core dynamic_tabs triple-stashes displayname, so the icon rides in the label, no template change.
  */
 $tabicons = [
-    'frameworks' => 'fa-sitemap',
     'structure' => 'fa-crosshairs',
     'plans' => 'fa-graduation-cap',
 ];
@@ -256,7 +220,9 @@ $tabsdata = [
         ['name' => 'view', 'value' => $view],
         ['name' => 'competencyid', 'value' => $competencyid],
         ['name' => 'lens', 'value' => $lens],
-        ['name' => 'classic', 'value' => (int) $classic],
+        // An old address of the Structures tab, which was a list of the structures, opens with that list; the workspace takes
+        // it from the pane, once (js/esm/src/hubv2/openlist.ts).
+        ['name' => 'openlist', 'value' => $tabparam === 'frameworks' ? 1 : ''],
     ],
     'tabs' => $tabs,
 ];
