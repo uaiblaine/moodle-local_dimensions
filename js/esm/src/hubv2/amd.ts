@@ -30,6 +30,8 @@
  */
 
 import {requireAsync} from '@moodle/lms/core/amd';
+import {track} from './pending';
+import type {CategoryHit} from './types';
 
 /** One web-service call for core/ajax. */
 export type AjaxRequest = {methodname: string, args: Record<string, unknown>};
@@ -106,31 +108,43 @@ export type JQueryModule = (target: Document) => {
  */
 export type PreferencesModule = {
     getDisplay: () => {structure: Record<string, unknown>},
+    getNav: () => {showhiddencats: boolean},
     isInitialised: () => boolean,
     saveDisplay: (partial: {structure: Record<string, boolean | string | number>}) => void,
 };
 
 /**
- * Local_dimensions/central/frameworks: the Structures tab's own framework actions, which the root node runs, and the
- * listeners behind the framework form's "Configure scale", which its window needs. Each write goes through a service or
- * a form that checks moodle/competency:competencymanage in the framework's context (or, to create or import, in the
+ * Local_dimensions/central/frameworks: the Structures tab's own framework actions that the workspace runs too
+ * (usestructures.tsx), and the listeners behind the framework form's "Configure scale", which its window needs. Each write goes
+ * through a service or a form that checks moodle/competency:competencymanage in the framework's context (or, to import, in the
  * context the tab lists).
  */
 export type FrameworksModule = {
     listenForScale: () => void,
-    createFramework: (contextid: number, options: {onSaved: (id: number) => void, canscalespage: boolean}) => Promise<void>,
     importFramework: (contextid: number, onImported: (id: number) => void) => Promise<void>,
-    setVisibility: (id: number, visible: boolean) => Promise<unknown>,
     duplicate: (id: number) => Promise<unknown>,
     exportFramework: (id: number) => Promise<void>,
     confirmDelete: (framework: {id: number, name: string}) => Promise<boolean>,
 };
 
-/** Local_dimensions/central/structure: the Competencies tab, which shows a framework by reloading its pane. */
+/**
+ * Local_dimensions/central/structure: the Competencies tab, which shows a framework by reloading its pane. A reload that fails
+ * rejects, with the tab, the address and the saved place as they were.
+ */
 export type StructureTabModule = {
     showFramework: (pane: HTMLElement, frameworkid: number) => Promise<void>,
+    showView: (view: 'list' | 'outline' | 'map' | 'both') => void,
     whenNothingIsOpen: (task: () => void) => void,
-    nextFramework: (deletedid: number) => number,
+};
+
+/**
+ * Local_dimensions/central/context: the page's own context line, which the workspace's bar covers and keeps in step. follow()
+ * covers it or brings it back, as the tab on the page says.
+ */
+export type ContextModule = {
+    showContext: (contexttype: 'system' | 'coursecat', category: CategoryHit | null) => Promise<void>,
+    keepHiddenCategories: (on: boolean) => void,
+    follow: () => void,
 };
 
 /** Local_dimensions/central/toast: the hub's toasts, in the page's region, which outlives the workspace. */
@@ -164,6 +178,7 @@ export interface Modules {
     'local_dimensions/central/preferences': PreferencesModule,
     'local_dimensions/central/frameworks': FrameworksModule,
     'local_dimensions/central/structure': StructureTabModule,
+    'local_dimensions/central/context': ContextModule,
     'local_dimensions/central/toast': ToastModule,
 }
 
@@ -178,13 +193,15 @@ export type ModuleName = keyof Modules;
  * fetched a second time on its own. The footer has already asked for core/first, so waiting for it
  * costs no request.
  *
+ * RequireJS answers on a timer of its own, a module already there included, so the page is pending from
+ * the call to the answer: what the caller does with the module, a choice to write down, has not begun
+ * in between, and nothing else on the page says that it will.
+ *
  * @param {string} name The module's RequireJS name, one of `Modules`.
  * @returns {Promise} Resolves with the module; rejects with RequireJS's error when it cannot load.
  */
-export const load = async<K extends ModuleName>(name: K): Promise<Modules[K]> => {
-    await requireAsync('core/first');
-    return requireAsync<Modules[K]>(name);
-};
+export const load = <K extends ModuleName>(name: K): Promise<Modules[K]> =>
+    track('load', requireAsync('core/first').then(() => requireAsync<Modules[K]>(name)));
 
 /**
  * Report a failure through the hub's own error router (a toast when offline, core's dialogue

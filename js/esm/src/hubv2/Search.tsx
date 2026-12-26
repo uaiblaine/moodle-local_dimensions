@@ -17,13 +17,15 @@
  * The tree's search: a field, and its hits in a list under it. Choosing a hit reveals it on the
  * canvas (its ancestors opened, loading as needed), selects it and centres it.
  *
+ * It stands in the workspace's bar and, where the bar has no room for it, in the popover its button opens (Bar.tsx).
+ *
  * @module     local_dimensions/hubv2/Search
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 import {useEffect, useId, useRef, useState} from 'react';
-import type {FocusEvent, KeyboardEvent, ReactNode} from 'react';
+import type {FocusEvent, KeyboardEvent, ReactNode, RefObject} from 'react';
 import {notifyError} from './amd';
 import {track} from './pending';
 import {search} from './repository';
@@ -38,7 +40,21 @@ const DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
 
 /** The search's props. */
-export type SearchProps = {labels: Labels, frameworkid: number, onChoose: (item: PathItem) => void};
+export type SearchProps = {
+    labels: Labels,
+    frameworkid: number,
+    onChoose: (item: PathItem) => void,
+    // The field, for what opens the search with the focus on it.
+    fieldRef?: RefObject<HTMLInputElement | null>,
+};
+
+/**
+ * What stands under a hit's name: its ID number and where it is, whichever there is.
+ *
+ * @param {object} item The hit.
+ * @returns {string} The words, empty for none.
+ */
+const underName = (item: PathItem): string => [item.idnumber, item.path].filter(Boolean).join(' · ');
 
 /**
  * The search.
@@ -46,7 +62,7 @@ export type SearchProps = {labels: Labels, frameworkid: number, onChoose: (item:
  * @param {object} props The props.
  * @returns {ReactNode} The field and its hits.
  */
-const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
+const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNode => {
     const [query, setQuery] = useState('');
     const [hits, setHits] = useState<{items: PathItem[], total: number} | null>(null);
     const [open, setOpen] = useState(false);
@@ -117,6 +133,23 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
     };
 
     /**
+     * Take the Escape that closes the results: what is around the search has another use for one, the picks to release or the
+     * popover to close. With no results there it is not the search's.
+     *
+     * @param {object} event The key event.
+     * @returns {void}
+     */
+    const dismiss = (event: KeyboardEvent): void => {
+        if (open && hits !== null) {
+            // A search field clears itself on it.
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        dismissed.current = true;
+        setOpen(false);
+    };
+
+    /**
      * Arrow down moves into the hits; Escape closes them.
      *
      * @param {object} event The key event.
@@ -124,8 +157,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
      */
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
-            dismissed.current = true;
-            setOpen(false);
+            dismiss(event);
         } else if (event.key === 'ArrowDown' && open && list.current) {
             event.preventDefault();
             list.current.querySelector('button')?.focus();
@@ -148,8 +180,7 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
         } else if (event.key === 'Escape') {
             // The field opens the results when it takes the focus, so they are closed after it.
             document.getElementById(fieldid)?.focus();
-            dismissed.current = true;
-            setOpen(false);
+            dismiss(event);
         }
     };
 
@@ -157,10 +188,12 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
     return (
         <div ref={box} className="local-dimensions-hubv2-search" onBlur={onBlur}>
             <label className="visually-hidden" htmlFor={fieldid}>{labels.hubv2_search}</label>
+            <i className="fa fa-magnifying-glass local-dimensions-hubv2-search-icon" aria-hidden="true" />
             <input
+                ref={fieldRef}
                 id={fieldid}
                 type="search"
-                className="form-control form-control-sm"
+                className="local-dimensions-hubv2-search-field"
                 placeholder={labels.managecompetencies_searchplaceholder}
                 value={query}
                 autoComplete="off"
@@ -194,7 +227,9 @@ const Search = ({labels, frameworkid, onChoose}: SearchProps): ReactNode => {
                                     }}
                                 >
                                     <span className="local-dimensions-hubv2-search-name">{item.shortname}</span>
-                                    {item.path ? <span className="local-dimensions-hubv2-search-path">{item.path}</span> : null}
+                                    {underName(item) ? (
+                                        <span className="local-dimensions-hubv2-search-path">{underName(item)}</span>
+                                    ) : null}
                                 </button>
                             </li>
                         ))}

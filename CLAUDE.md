@@ -372,13 +372,39 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top, and
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
-  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The Structures menu, the classic list and
-  the Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
+  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The import, the classic list and the
+  Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
   row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
-- **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), from the workspace and
-  from the Structures menu: a reload would take the form, the name or the dialogue opened since. It asks by an event the
-  workspace on the page takes and hands to `redraw.run()` (`whenfree.ts`), as the one that asked may be gone. A new layer
-  that holds input joins `layersRef`. The framework select and the switch to and from the classic list wait too, for a move.
+- **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), over a structure
+  and over an empty context alike: a reload would take the form, the name or the dialogue opened since. It asks by an
+  event the workspace on the page takes (`useredraw.ts`), as the one that asked may be gone. A new layer that holds input, or a
+  list of the bar, joins `layersRef`. The classic list's select and the switch to and from it wait too, for a move.
+- **Another structure or context goes through `usePlaces()`** (`useplace.ts`), which notes the focus for the workspace that comes
+  (`barfocus.ts`) and lets the note go on a failure. The pane, the address and the saved place are written in `reloadPane()`'s
+  `commit`, with the answer and never before: a failed reload leaves the old content, which they must go on naming.
+- **What is done to a structure goes through `useStructures()`** (`usestructures.tsx`), whichever one it is: a row of the list decides
+  by its own right and visibility (`commands.contextOf()`), never by those of the one shown. Hiding one draws nothing again: what is
+  learnt of the one shown is `learnt` in `Hub.tsx`, which the bar, the tree, the card and the panel read through `framework`. "Gone"
+  has two codes (`isGone()`), the plugin's and core's.
+- **The structures' list is as old as its reading** (`usestructurelist.ts`): only the last thing asked counts, a write made while an
+  answer is on its way has it asked again, and the next page starts from what the server would list (`structurelist.nextFrom()`),
+  not from the rows, since one hidden here stays among them.
+- **One message at a time**: `moves.notify()` tells what became of anything else than a move, in the move's own message. It carries
+  its own Undo, which no other words may borrow. The structures' list lies over its place, so the list draws it while it is open.
+- **The page's context line is covered, never removed**, while the pane's view is the workspace's (`context.js` `follow()`): core
+  empties the tab that is left, so the region says nothing of it. The line's mode link is the only one with the session key.
+- **What the workspace lists and opens is `local\framework_list`'s rule**, for the page and for the list alike: two copies would let a
+  link open what the list keeps to itself. The classic list keeps its own (`filter_by_context()`) until it goes, after S6.
+- **The bar measures itself** (`usebarfit.ts`): no width is written anywhere, since the words of two languages and a long name differ. A
+  part that joins it gives its words up at a step of `barfit.ts`, and keeps them as its name.
+- **A view's cell drawn by React carries no `data-action`**: `structure.js` binds every `switch-view` it finds, and it would act twice.
+- **A list of the bar is a `Popover`**: it keeps every key it hears, since React hands a portal's keys to the workspace, whose Escape
+  releases the picks; and what opens a window from it closes it and focuses its button first (`leaveBar()`), which is where the window
+  gives the focus back.
+- **Expanded, the workspace covers the page from its own place in it** (`useexpanded.ts`), never moved to the body, or React would draw
+  it anew. So nothing round it may have a `transform`, a `filter`, `contain` or a z-index: long form, "The workspace over the page". What
+  is drawn on the body and must be reached over it goes in `OVER` (`coverpage.ts`), and what ends on Escape in `uses` (`Hub.tsx`), or
+  its Escape takes the page as well.
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the

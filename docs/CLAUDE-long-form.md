@@ -1054,6 +1054,26 @@ web services in a native `core/modal*` instead.
 - **PHP:** `array_flip([5])` → `[5 => 0]`, so `!empty($map[5])` is **false** — test membership
   with `isset`, or build an explicit `[$id => true]` map.
 
+### The workspace over the page (S5, 2026-12-25)
+
+"Expand" lays the workspace over the window with `position: fixed`, z-index 1035, from where core's tab put it: menus, windows and core's
+dialogues are drawn on the body, so the browser's own full screen would hide them, and a React root moved to the body is another root.
+It works only while no element between the body and the workspace makes a containing block or a stacking context of its own. What was
+read for it, on the compiled sheet of a site with Boost, Boost Union 5.3 and theme_dimensions, and in their sources:
+
+- `#page-wrapper`, `#page.drawers` (`position: relative`, no z-index), `#topofscroll`, `#page-content`, `#region-main-box`, `#region-main`,
+  `.tab-content` and `.tab-pane.fade.show` have none of `transform`, `filter`, `contain`, `will-change`, `isolation` or a z-index.
+  `.fade` moves only the opacity, and is at 1 once shown.
+- Over it stand Bootstrap's dialogues (1050 and 1055), core's toasts (1051), a user tour (1040 and 1041), Boost Union's off-canvas menu
+  (1055) and the workspace's own menus and lists (1040), windows (1050). Under it the navbar (1030, and 1031 as Boost Union's menu bar),
+  the drawers (1021), the sticky footer, Boost Union's footer buttons (1000).
+- `local_a11y`, where it is installed, puts `filter: var(...)` on `#page`. The variables are empty until somebody turns a colour filter on,
+  which leaves no filter; with one on, the workspace covers `#page` and not the window. Its floating button (z-index 99990) is seen over
+  the workspace and is inert with the page.
+
+The place the workspace leaves is kept by an empty element as tall as it was, or the page would shrink and be scrolled elsewhere when it
+is back. Everything beside it is `inert`, but for what stands over it (`OVER` in `coverpage.ts`).
+
 ## Cross-DB SQL
 CI runs PostgreSQL and MariaDB. Avoid `SELECT :literal FROM t` (PG infers text);
 avoid `ORDER BY … NULLS FIRST` (use `COALESCE(col, 0)`); cast numeric columns

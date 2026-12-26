@@ -59,10 +59,12 @@ class framework_dynamic_form extends \core_form\dynamic_form {
      * Load the framework being edited, or null on create.
      *
      * @return competency_framework|null
+     * @throws \moodle_exception framework_gone when the one asked for was deleted: null would turn its edit into the
+     *     making of another, at the site.
      */
     private function get_framework(): ?competency_framework {
         $id = $this->get_frameworkid();
-        return $id ? (competency_framework::get_record(['id' => $id]) ?: null) : null;
+        return $id ? helper::require_framework($id) : null;
     }
 
     /**
@@ -89,6 +91,8 @@ class framework_dynamic_form extends \core_form\dynamic_form {
 
     /**
      * Submission context: the framework's own context on edit, else the requested context on create.
+     *
+     * Core asks for it first, to draw the form and to save it.
      *
      * @return \context
      */

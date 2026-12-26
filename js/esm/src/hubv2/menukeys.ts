@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A menu's keyboard and its place on the screen, for Menu.tsx.
+ * A menu's keyboard and its place on the screen, for Menu.tsx, and the place of a popover, for Popover.tsx.
  *
  * The keys are the APG Menu pattern's and the fleet Design System's (menu.md): Up and Down move through
  * every item and wrap, Home and End go to the ends, a printable character moves to the next label it
@@ -139,6 +139,19 @@ export const placeAtPoint = (
 };
 
 /**
+ * How far from the window's left a layer starts: its edge on the same edge of its anchor, held inside the window.
+ *
+ * @param {object} anchor The anchor's box.
+ * @param {number} width The layer's width.
+ * @param {number} view The window's width.
+ * @param {boolean} onleft Whether the edge they share is the left one.
+ * @param {number} margin How far from the window's edges the layer stays.
+ * @returns {number} The place, in viewport pixels.
+ */
+const beside = (anchor: Box, width: number, view: number, onleft: boolean, margin: number): number =>
+    Math.max(margin, Math.min(onleft ? anchor.left : anchor.right - width, view - margin - width));
+
+/**
  * Where a menu goes: under its anchor's real bottom with its end on the anchor's end (the start, right
  * to left), above the anchor when below would leave the viewport or the anchor's pane, and held inside
  * the viewport either way. The menu is drawn in a layer of its own, so the pane never clips it; the
@@ -162,8 +175,7 @@ export const placeMenu = (
     gap: number = 6,
     margin: number = 8,
 ): Placement => {
-    const wanted = rtl ? anchor.left : anchor.right - size.width;
-    const left = Math.max(margin, Math.min(wanted, view.width - margin - size.width));
+    const left = beside(anchor, size.width, view.width, rtl, margin);
     const floor = Math.min(view.height, pane ? pane.bottom : view.height) - margin;
     const ceiling = Math.max(0, pane ? pane.top : 0) + margin;
     const below = anchor.bottom + gap;
@@ -179,4 +191,50 @@ export const placeMenu = (
     const roomAbove = anchor.top - gap;
     const top = roomBelow >= roomAbove ? below : above;
     return {left, top: Math.max(margin, Math.min(top, view.height - margin - size.height)), above: roomBelow < roomAbove};
+};
+
+/** Where a popover is drawn, in viewport pixels, and how tall it may be. */
+export type PopoverPlace = {
+    left: number,
+    width: number,
+    maxheight: number,
+    // Its top, or how far its bottom is from the window's: it grows away from what it hangs from.
+    top: number | null,
+    bottom: number | null,
+};
+
+/**
+ * Where a popover goes: its start edge on its anchor's, under it where the least of it fits, else over it, and where neither
+ * side has that much room, on the window's foot, over the anchor itself. A window that is shorter still is all of it taken.
+ *
+ * The place is decided by the least the popover needs and not by what it holds: a list that comes later, or that a search
+ * shortens, moves nothing under the pointer.
+ *
+ * @param {object} anchor The anchor's box.
+ * @param {object} size The width asked for, and the least height it is of use at.
+ * @param {object} view The viewport's size.
+ * @param {boolean} rtl Whether the page is written right to left.
+ * @param {number} gap The space between the anchor and the popover.
+ * @param {number} margin How far from the viewport's edges the popover stays.
+ * @returns {object} The placement.
+ */
+export const placePopover = (
+    anchor: Box,
+    size: {width: number, least: number},
+    view: {width: number, height: number},
+    rtl: boolean,
+    gap: number = 6,
+    margin: number = 8,
+): PopoverPlace => {
+    const width = Math.min(size.width, view.width - 2 * margin);
+    const left = beside(anchor, width, view.width, !rtl, margin);
+    const below = view.height - margin - (anchor.bottom + gap);
+    const above = anchor.top - gap - margin;
+    if (below >= size.least) {
+        return {left, width, maxheight: below, top: anchor.bottom + gap, bottom: null};
+    }
+    if (above >= size.least) {
+        return {left, width, maxheight: above, top: null, bottom: view.height - anchor.top + gap};
+    }
+    return {left, width, maxheight: view.height - 2 * margin, top: null, bottom: margin};
 };

@@ -2,7 +2,7 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * Whether the panel is drawn, what fills it, and what stays while the page does: which of its sections and lists are open, and
- * what the viewer asked of the map for the visit.
+ * what the viewer asked of the map and of the workspace for the visit.
  *
  * One thing fills the panel at a time, the checker or a lens's list, and what is selected is then not described. A name pressed
  * in the list leaves a trail: the panel describes that competency, with the way back to the list. What the person selects
@@ -29,7 +29,7 @@ const withoutList = /* @__PURE__ */ __name((content) => content.filling === "che
 const panelDrawn = /* @__PURE__ */ __name(({ stacked, hidden, moving, filling, trail }) => stacked || !hidden || moving || filling !== null || trail !== null, "panelDrawn");
 const showsSelection = /* @__PURE__ */ __name((facts) => panelDrawn(facts) && facts.filling === null, "showsSelection");
 let kept = null;
-const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses" }, "keptView");
+const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses", expanded: false }, "keptView");
 const keepView = /* @__PURE__ */ __name((view) => {
   kept = view;
 }, "keepView");

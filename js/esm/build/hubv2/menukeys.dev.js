@@ -1,7 +1,7 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * A menu's keyboard and its place on the screen, for Menu.tsx.
+ * A menu's keyboard and its place on the screen, for Menu.tsx, and the place of a popover, for Popover.tsx.
  *
  * The keys are the APG Menu pattern's and the fleet Design System's (menu.md): Up and Down move through
  * every item and wrap, Home and End go to the ends, a printable character moves to the next label it
@@ -67,9 +67,9 @@ const placeAtPoint = /* @__PURE__ */ __name((point, size, view, rtl, margin = 8)
     above
   };
 }, "placeAtPoint");
+const beside = /* @__PURE__ */ __name((anchor, width, view, onleft, margin) => Math.max(margin, Math.min(onleft ? anchor.left : anchor.right - width, view - margin - width)), "beside");
 const placeMenu = /* @__PURE__ */ __name((anchor, size, view, pane, rtl, gap = 6, margin = 8) => {
-  const wanted = rtl ? anchor.left : anchor.right - size.width;
-  const left = Math.max(margin, Math.min(wanted, view.width - margin - size.width));
+  const left = beside(anchor, size.width, view.width, rtl, margin);
   const floor = Math.min(view.height, pane ? pane.bottom : view.height) - margin;
   const ceiling = Math.max(0, pane ? pane.top : 0) + margin;
   const below = anchor.bottom + gap;
@@ -85,10 +85,24 @@ const placeMenu = /* @__PURE__ */ __name((anchor, size, view, pane, rtl, gap = 6
   const top = roomBelow >= roomAbove ? below : above;
   return { left, top: Math.max(margin, Math.min(top, view.height - margin - size.height)), above: roomBelow < roomAbove };
 }, "placeMenu");
+const placePopover = /* @__PURE__ */ __name((anchor, size, view, rtl, gap = 6, margin = 8) => {
+  const width = Math.min(size.width, view.width - 2 * margin);
+  const left = beside(anchor, width, view.width, !rtl, margin);
+  const below = view.height - margin - (anchor.bottom + gap);
+  const above = anchor.top - gap - margin;
+  if (below >= size.least) {
+    return { left, width, maxheight: below, top: anchor.bottom + gap, bottom: null };
+  }
+  if (above >= size.least) {
+    return { left, width, maxheight: above, top: null, bottom: view.height - anchor.top + gap };
+  }
+  return { left, width, maxheight: view.height - 2 * margin, top: null, bottom: margin };
+}, "placePopover");
 export {
   firstActive,
   menuKey,
   placeAtPoint,
-  placeMenu
+  placeMenu,
+  placePopover
 };
 //# sourceMappingURL=menukeys.dev.js.map

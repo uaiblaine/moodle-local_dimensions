@@ -36,7 +36,7 @@ import type {NameInfo} from './keynav';
 import type {ItemMark} from './lenses';
 import {layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
-import {ROOT, isExpanded, visibleItems} from './tree';
+import {ROOT, childrenOf, isExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 import type {Framework, StructureNode} from './types';
 
@@ -88,11 +88,10 @@ export type CanvasEdge = Edge;
 /**
  * The number a competency card shows, if any.
  *
- * How many children it has, once its branch was read: until then a zero would read as "no children", and the button that opens
- * it says that there are some. A leaf has none.
+ * How many children it has. A leaf shows none: a zero would only repeat that no button opens it.
  *
  * @param {object} node The competency.
- * @param {number|null} childcount The loaded children's total, or null when the branch is not loaded.
+ * @param {number|null} childcount How many children it has, null when nobody told (tree.childrenOf()).
  * @returns {number|null} The number, or null for none.
  */
 export const cardCount = (node: StructureNode, childcount: number | null): number | null =>
@@ -322,7 +321,7 @@ export const buildGraph = (input: GraphInput): Graph => {
         }
         const node = tree.nodes[item.id];
         const key = competencyKey(item.id);
-        const branch = tree.branches[item.id];
+        const childcount = childrenOf(tree, item.id);
         const siblings = tree.branches[item.parent];
         const info: NameInfo = {
             name: node.shortname,
@@ -332,7 +331,7 @@ export const buildGraph = (input: GraphInput): Graph => {
             total: siblings ? siblings.total : 1,
             expandable: node.haschildren,
             expanded: isExpanded(tree, item.id),
-            children: branch ? branch.total : null,
+            children: childcount,
             rule: node.ruletype ? node.rulelabel : '',
             relatedto: relatedset.has(item.id) ? relatedto : null,
         };
@@ -354,7 +353,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 kind: 'competency',
                 node,
                 expanded: isExpanded(tree, item.id),
-                childcount: branch ? branch.total : null,
+                childcount,
                 depth: item.depth,
                 moving: moving === item.id,
                 ...decorated,

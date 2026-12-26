@@ -49,8 +49,9 @@ The Competency hub
 ![The hub opened from Site administration: the System and Course category switch, a course category picked, and that category's two frameworks, one selected with its actions in the bar at the foot of the page](docs/screenshots/hub-context-switch.png)
 
 **Site administration > Competencies > Competency Dimensions > Competency hub** opens the hub for anyone holding
-`moodle/competency:competencymanage` at the site (site configuration is not required). A
-*System / Course category* switch chooses the context, and the hub remembers where you were: tab,
+`moodle/competency:competencymanage` at the site (site configuration is not required). The context, the
+site or a course category, is chosen in the Competencies tab's bar and in the Learning plans tab's
+*System / Course category* switch, and the hub remembers where you were: tab,
 context, selected framework or template and display toggles persist per user, across sessions and
 devices.
 
@@ -63,12 +64,12 @@ category only. It is locked to the category: no switch, the category and its sub
 
 The hub has two tabs: **Competencies**, the workspace described below, and **Learning plans**. The
 framework's own management (edit, taxonomies, scale, visibility, duplicate, CSV export, delete) is on
-the workspace's root, and creating or importing a framework is in the **Structures** menu beside the
-framework select.
+the workspace's root, and creating or importing a framework is at the foot of the structures' list, which
+the structure's name in the workspace's bar opens.
 
-**The classic hub** is kept for one release behind the **Classic view** link at the end of the
-context bar: the **Structures** tab (the list of frameworks) comes back first in the strip, and the
-Competencies tab offers its **Classic** view (the tree and its detail pane, the default in that mode)
+**The classic hub** is kept for one release behind the **Classic view** link at the foot of that list, and at
+the end of the context line of the Learning plans tab and the classic list: the **Structures** tab (the list
+of frameworks) comes back first in the strip, and the Competencies tab offers its **Classic** view (the tree and its detail pane, the default in that mode)
 beside the workspace's three. **Workspace view** in the same place goes back. The choice is saved in
 the viewer's `local_dimensions_central_display` preference; `classic=1` or `classic=0` on the hub's
 address applies to that visit only. It changes which tabs and views are offered, never who may open
@@ -79,10 +80,25 @@ the foot of the page.
 
 ### The Competencies tab's workspace
 
-The Competencies tab has three views, switched beside the framework select: **Outline**, **Map** and
-**Both** (the default). They are one workspace over one selection, with the panel described below at
-their side; switching among them keeps the opened branches and the selection, and does not reload
-the tab.
+One bar over the workspace has the context, the structure and its menu, the search, the views and the tools.
+There are three views: **Outline**, **Map** and **Both** (the default). They are one workspace over one selection,
+with the panel described below at their side; switching among them keeps the opened branches and the selection, and
+does not reload the tab.
+
+- **The context** opens a list with a search: the site, and the course categories by name. On a category's own entry
+  it is the category's name and no button.
+- **The structure's name** opens the list of the structures, fifty at a time, each with its ID number, its size and, for
+  whoever manages it, whether it is hidden. Its search takes a name or an ID number, and Enter the first one found. Down
+  goes into the list, where Up and Down walk the rows and Left and Right a row's buttons. A hidden structure is listed
+  only to whoever manages it, once **Show hidden structures** is on; a link to one opens it for whoever reads
+  competencies there. The three dots beside the name are the structure's menu, whatever is selected in the tree.
+- **The search** finds a competency by its name or ID number, and says where it is.
+- **The tools** are the lens, the check, the commands and **Expand the workspace**, which lays the workspace over the
+  whole page until Escape or the same button gives the page back. Escape ends anything else first: a menu, a
+  dialogue, a move being picked, the picks. It lasts for the visit, from one structure to the next. Where the panes
+  stand one under the other it is not offered.
+
+In a narrow workspace the bar's words give way one after another and stay as tooltips; under 816 px it wraps.
 
 - **Outline**: the framework as a real tree (an ARIA tree view) of 36 px rows (48 px on a touch
   screen), indented by level, each with an expand chevron, the competency's colour, its name and,
@@ -105,7 +121,7 @@ left), a column per level, headed by the level's taxonomy term as the framework 
 words; a manager's pencil on a heading opens the framework's form, where the terms are edited), each
 card with its name in two lines, its ID number and a small mark when it has a rule or related competencies. A
 competency whose colour somebody chose has it as a band at the card's start, in the outline too. The button at a card's
-end opens its children and says how many there are, once they have been read. Every line from a parent to a
+end opens its children and says how many there are. Every line from a parent to a
 child is alike, and dotted lines lead to the selected competency's related ones; what a lens adds is told under
 "Lenses" below. The tree loads lazily (25 children at a time). The item's actions are the hub's
 own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
@@ -171,7 +187,9 @@ takes it off the tree. The two images stand under the colours, before any sectio
 dialogue.
 
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
-**Configure scale** opens it at the scale. A new framework and the import, in the **Structures** menu, use Moodle's dialogue.
+**Configure scale** opens it at the scale, **Level names** at the first level's. **New structure** opens it empty; the import
+uses Moodle's dialogue. A framework that somebody else deleted meanwhile is said to be gone, drawn or saved, and nothing is
+made in its place.
 
 Beside the background and text colours, in every view and in a template's form, a panel measures their contrast as you type:
 the ratio, rounded down, a verdict, what it means for who reads, and WCAG 2.2's levels AA (4.5:1) and AAA (7:1, optional).
@@ -186,15 +204,17 @@ its summary: the findings of the structure check, the competencies with a rule a
 each a button that leads there. The taxonomy term of each level and the scale, with its default value and
 the ones it counts as proficient, are folded under it.
 The root's toolbar holds **Edit structure** and **Add competency** (its row always shows the "+"), and its
-menu, besides, **Configure scale**, **Hide structure** or **Show structure**, **Duplicate**, **Export to
-CSV** and **Delete structure**. The framework's are the
-Structures tab's own dialogues and services, offered to whoever manages competencies in the
-framework's context. After an edit, the scale, the visibility or a duplicate the tab shows the same
-framework again with the branches that were open and the selection; a duplicate's copy is listed in
-the framework select. After a delete the tab shows the next framework of the select, or says there is
-none. The **Structures** menu beside the framework select holds **New structure** and **Import from
-CSV** (each then shows the new framework), **Show hidden structures** and **Manage scales** (the
-scales page, for whoever may open it); the palette offers the first two as well.
+menu, besides, **Level names**, **Configure scale**, **Hide structure** or **Show structure**, **Duplicate**, **Export to
+CSV** and **Delete structure**, offered to whoever manages competencies in the
+framework's context. After an edit the tab shows the same
+framework again with the branches that were open and the selection; hiding and showing change it where it stands,
+with a message that says what hiding does and undoes it; a duplicate's copy is listed in
+the structures' list. In that list each framework somebody manages has the same actions on its own row, but for adding and
+exporting, which are the open one's: three buttons, **Alt+Enter** to edit it and **Shift+F10** or a right click for its
+menu. After a delete the tab shows the first framework of the context, or says there is
+none. The foot of the structures' list holds **New structure** and **Import from CSV** (each then shows the
+new framework), **Show hidden structures** and **Manage scales** (the scales page, for whoever may open it);
+the palette offers the first two as well.
 
 #### Lenses and the structure check
 
@@ -257,7 +277,7 @@ and its keys and gestures do nothing; core checks the right again on every chang
 
 | Where | Key | What it does |
 |---|---|---|
-| Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency and the framework summary |
+| Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency, the framework summary, **Refresh** and **Expand the workspace** |
 | | F8, Shift+F8 | The next or the previous finding of the structure check, revealed and selected |
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
@@ -280,7 +300,7 @@ panes; a reader has no boxes, no dock and no picking keys.
 | | Shift+Up, Shift+Down | Move and pick every competency between the last one picked and the new one |
 | | Ctrl+A (Cmd+A) | Pick the competencies shown at its level under the same parent |
 | On a card of the map | Ctrl+click (Cmd+click) | Pick it, or release it |
-| Anywhere in the workspace | Escape | Release every pick |
+| Anywhere in the workspace | Escape | Release every pick; the next one gives the page back when the workspace covers it |
 
 The dock says how many are picked and offers:
 
@@ -349,8 +369,10 @@ locked to that category with its subcategories, and keeps the category rules of
 `local_unlistedcourses`. The chosen view is remembered in `local_dimensions_central_display`, and
 the address carries it: `central.php?tab=structure&frameworkid=N&view=map` opens the map
 (`view=outline`, `view=both`, `view=list` the others), and `&competencyid=M` selects and reveals
-that competency when it belongs to the framework shown (anything else is ignored). Selecting a
-competency keeps it in the address, without adding a history entry. The map moves the view without animation for a viewer who asks the system
+that competency when it belongs to the framework shown (anything else is ignored). The address always names the
+framework shown with its context (`contexttype`, `categoryid`), so a copied link opens the same framework for somebody
+who was last in another. Selecting a
+competency keeps it in the address too, without adding a history entry. The map moves the view without animation for a viewer who asks the system
 for reduced motion, and leaves its edges out of what a screen reader reads. The former address of
 the map, `local/dimensions/hubv2.php`, redirects to the map view for whoever the hub's Site
 administration entry admits.

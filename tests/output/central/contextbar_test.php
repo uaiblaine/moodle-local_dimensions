@@ -165,4 +165,30 @@ final class contextbar_test extends advanced_testcase {
         $this->assertSame(1, $selected[0]['frameworkcount']);
         $this->assertSame(0, $selected[0]['templatecount']);
     }
+
+    /**
+     * The bar is drawn covered when the page says that the workspace has one of its own, and never out of the page: the other
+     * tabs have no other, and its link to the hub's other mode carries the session key.
+     *
+     * @return void
+     */
+    public function test_a_covered_bar_is_still_in_the_page(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $renderer = $PAGE->get_renderer('core');
+        $drawn = static function (?bool $covered) use ($renderer): string {
+            $bar = new contextbar('system', 0);
+            $bar->set_mode_link(new \moodle_url('/local/dimensions/central.php', ['classic' => 1]), 'Other', false);
+            if ($covered !== null) {
+                $bar->cover($covered);
+            }
+            return $renderer->render_from_template('local_dimensions/central/contextbar', $bar->export_for_template($renderer));
+        };
+        $this->assertMatchesRegularExpression('/class="local-dimensions-central-contextbar [^"]* d-none"/', $drawn(true));
+        foreach ([null, false] as $covered) {
+            $this->assertStringNotContainsString('d-none', $drawn($covered));
+        }
+        $this->assertStringContainsString('data-region="mode-link"', $drawn(true));
+    }
 }

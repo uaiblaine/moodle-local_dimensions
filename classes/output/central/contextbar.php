@@ -69,6 +69,9 @@ class contextbar implements renderable, templatable {
     /** @var bool Whether the page is in classic mode (the link then leads to the workspace). */
     private bool $classic = false;
 
+    /** @var bool Whether the bar is covered: the workspace on the page has one of its own. */
+    private bool $covered = false;
+
     /**
      * Constructor.
      *
@@ -98,6 +101,32 @@ class contextbar implements renderable, templatable {
         $this->modeurl = $url;
         $this->modelabel = $label;
         $this->classic = $classic;
+    }
+
+    /**
+     * Cover the bar, or not: the workspace names the context in a bar of its own. It stays in the page for the tabs and the
+     * view that have none, and for the link to the other mode, which carries the session key
+     * (amd/src/central/context.js follow() keeps it in step from then on).
+     *
+     * @param bool $covered Whether it is covered as the page is drawn.
+     * @return void
+     */
+    public function cover(bool $covered): void {
+        $this->covered = $covered;
+    }
+
+    /**
+     * Whether "Show hidden categories" is offered: a hidden category is actually reachable, since the page is not locked,
+     * one exists and the viewer may see hidden categories at the site.
+     *
+     * @param bool $locked Whether the page stays in the category it was entered from.
+     * @return bool
+     */
+    public static function offers_hidden(bool $locked): bool {
+        global $DB;
+        return !$locked
+            && has_capability('moodle/category:viewhiddencategories', context_system::instance())
+            && $DB->record_exists('course_categories', ['visible' => 0]);
     }
 
     /**
@@ -164,18 +193,13 @@ class contextbar implements renderable, templatable {
             }
         }
 
-        // The "show hidden categories" toggle renders only when a hidden category is actually
-        // reachable: the page is not locked, one exists and the viewer may see hidden categories
-        // at the site (null otherwise, so the template skips it). It starts on when the user last
-        // left it on, or when the selected category is itself hidden (else that context would
-        // vanish from the picker). It reuses the shared showhidden_toggle partial.
+        // The "show hidden categories" toggle is null, so the template skips it, unless hidden ones are offered. It
+        // starts on when the user last left it on, or when the selected category is itself hidden (else that context
+        // would vanish from the picker). It reuses the shared showhidden_toggle partial.
         global $DB;
-        $hashidden = !$this->locked
-            && has_capability('moodle/category:viewhiddencategories', $systemcontext)
-            && $DB->record_exists('course_categories', ['visible' => 0]);
         $selectedhidden = $selected !== null && !empty($selected['hidden']);
         $hiddencatstoggle = null;
-        if ($hashidden) {
+        if (self::offers_hidden($this->locked)) {
             $hiddencatstoggle = [
                 'id' => 'local-dimensions-central-showhiddencats',
                 'label' => get_string('central_bar_showhiddencategories', 'local_dimensions'),
@@ -189,6 +213,7 @@ class contextbar implements renderable, templatable {
             'issystem' => $this->contexttype === 'system',
             'iscoursecat' => $this->contexttype === 'coursecat',
             'locked' => $this->locked,
+            'covered' => $this->covered,
             'lockedcategoryname' => $lockedcategoryname,
             'cansystem' => $cansystem,
             'needscategory' => $this->needscategory,

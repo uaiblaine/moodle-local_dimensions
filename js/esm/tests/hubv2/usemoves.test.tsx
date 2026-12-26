@@ -686,6 +686,41 @@ describe('a question and what else is open', () => {
     });
 });
 
+describe('a message about something else than a move', () => {
+    const notice = {undo: jest.fn(), back: jest.fn()};
+
+    it('takes the place of the move\'s, whose offer ends with it', async() => {
+        const moves = draw();
+        await act(() => moves.current.move(moveAsk(tree, 12, atTheEnd(2))));
+        expect(moves.current.undoable()).toBe(true);
+        host.said = [];
+        act(() => moves.current.notify({text: 'HIDDEN', said: 'HIDDEN', failed: false}, notice));
+        expect(moves.current.toast).toMatchObject({text: 'HIDDEN', undo: true, notice, flight: null});
+        expect([moves.current.undoable(), undoKey(), host.said]).toEqual([false, true, ['HIDDEN']]);
+        // The next move takes it away in its turn.
+        await act(() => moves.current.move(moveAsk(tree, 12, start(1, 11))));
+        expect(moves.current.toast?.notice).toBeUndefined();
+    });
+
+    it('stays, with its way back, through another write, which is no part of what it undoes', () => {
+        const moves = draw();
+        act(() => moves.current.notify({text: 'HIDDEN', said: 'HIDDEN', failed: false}, notice));
+        act(() => moves.current.wrote());
+        expect(moves.current.toast).toMatchObject({text: 'HIDDEN', undo: true});
+        act(() => moves.current.notify({text: 'SHOWN', said: 'SHOWN', failed: false}, {...notice, undo: null}));
+        expect(moves.current.toast).toMatchObject({text: 'SHOWN', undo: false});
+    });
+
+    it('lends its Undo to no other words', async() => {
+        const moves = draw();
+        act(() => moves.current.notify({text: 'HIDDEN', said: 'HIDDEN', failed: false}, notice));
+        taken = true;
+        await act(() => moves.current.run(async({free}) => free()));
+        expect(moves.current.toast).toMatchObject({text: 'HELD', undo: false});
+        expect(moves.current.toast?.notice).toBeUndefined();
+    });
+});
+
 describe('a job of its own', () => {
     it('stands in the same line, and fails to whoever asked for it', async() => {
         const moves = draw();

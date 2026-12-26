@@ -49,9 +49,10 @@ const node = (id: number, parentid: number = ROOT, extra: Partial<StructureNode>
  * @returns {object} The tree.
  */
 const sample = () => {
-    let tree = createTree({items: [node(1, ROOT, {haschildren: true}), node(2, ROOT, {haschildren: true})], total: 40});
-    tree = insertChildren(tree, 1, {items: [node(11, 1), node(12, 1, {haschildren: true, ruletype: 'all', rulelabel: 'All'})],
-        total: 30});
+    let tree = createTree({items: [node(1, ROOT, {haschildren: true, childcount: 9}),
+        node(2, ROOT, {haschildren: true, childcount: 4})], total: 40});
+    tree = insertChildren(tree, 1, {items: [node(11, 1, {childcount: 0}),
+        node(12, 1, {haschildren: true, ruletype: 'all', rulelabel: 'All'})], total: 30});
     tree = insertChildren(tree, 12, {items: [node(121, 12)], total: 1});
     return setExpanded(tree, 1, true);
 };
@@ -75,13 +76,14 @@ describe('the outline\'s rows', () => {
         ]);
     });
 
-    it('say open and closed on parents only, and a parent\'s own total once its branch is loaded', () => {
+    it('say open and closed on parents only, and how many children a parent has, from the first draw', () => {
         const rows = outlineRows(sample(), 'Framework');
         const byKey = Object.fromEntries(rows.map((row) => [row.key, row]));
         expect(byKey.f).toMatchObject({kind: 'framework', expandable: true, expanded: true, name: 'Framework', childcount: 40});
         expect(byKey.c1).toMatchObject({expandable: true, expanded: true, childcount: 30});
         expect(byKey.c12).toMatchObject({expandable: true, expanded: false, childcount: 1});
-        expect(byKey.c2).toMatchObject({expandable: true, expanded: false, childcount: null});
+        expect(byKey.c2).toMatchObject({expandable: true, expanded: false, childcount: 4});
+        // A leaf says none, never a zero.
         expect(byKey.c11).toMatchObject({expandable: false, expanded: false, childcount: null});
         expect(byKey.c12.node?.rulelabel).toBe('All');
     });
@@ -112,19 +114,19 @@ describe('what a row shows at its end', () => {
         expect(rowMeta(row('f'), 120, null, true)).toEqual([{kind: 'count', value: 120}]);
     });
 
-    it('is a loaded parent\'s child count, then its rule\'s mark, then its related competencies when any', () => {
+    it('is a parent\'s child count, loaded or not, then its rule\'s mark, then its related competencies when any', () => {
         expect(rowMeta(row('c12'), 120, 2, true)).toEqual([
             {kind: 'count', value: 1},
             {kind: 'rule', label: 'All'},
             {kind: 'related', value: 2},
         ]);
         expect(rowMeta(row('c1'), 120, null, true)).toEqual([{kind: 'count', value: 30}]);
+        expect(rowMeta(row('c2'), 120, null, true)).toEqual([{kind: 'count', value: 4}]);
     });
 
-    it('is nothing for a leaf without relations, a parent not loaded yet, or a "load more" row', () => {
+    it('is nothing for a leaf without relations, or a "load more" row', () => {
         expect(rowMeta(row('c11'), 120, null, true)).toEqual([]);
         expect(rowMeta(row('c11'), 120, 0, true)).toEqual([]);
-        expect(rowMeta(row('c2'), 120, null, true)).toEqual([]);
         expect(rowMeta(row('m1'), 120, 5, true)).toEqual([]);
     });
 

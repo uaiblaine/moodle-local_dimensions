@@ -88,6 +88,16 @@ final class search_categories_test extends advanced_testcase {
             $byid[(int) $item['id']] = $item;
         }
         $this->assertSame('Arts & Crafts', $byid[(int) $f['parent']->id]['name']);
+        // The name of the category alone goes beside the nested one, plain too, and past the declared return.
+        $told = \core_external\external_api::clean_returnvalue(
+            search_categories::execute_returns(),
+            search_categories::execute('')
+        );
+        $own = array_column($told['items'], 'ownname', 'id');
+        $this->assertSame(
+            ['Arts & Crafts', 'Pottery'],
+            [$own[(int) $f['parent']->id], $own[(int) $f['child']->id]]
+        );
         $this->assertSame(1, $byid[(int) $f['parent']->id]['frameworkcount']);
         $this->assertSame(0, $byid[(int) $f['parent']->id]['templatecount']);
         $this->assertSame(1, $byid[(int) $f['child']->id]['templatecount']);

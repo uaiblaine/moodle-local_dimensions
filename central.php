@@ -116,12 +116,11 @@ $frameworkid = optional_param('frameworkid', $nav['frameworkid'], PARAM_INT);
 $templateid = optional_param('templateid', $nav['templateid'], PARAM_INT);
 // Outside classic mode the strip has no Structures tab: a request for it lands on Competencies.
 $activetab = hub_mode::requested_tab(optional_param('tab', $nav['tab'], PARAM_ALPHA), $classic);
-// The Competencies tab's view, when the link names one; without it the tab opens the viewer's saved
-// view. The competency is the map's deep link: a key the tab checks against the framework it shows.
+// The Competencies tab's view: the one the link names, else the viewer's saved one. The competency is the map's deep link: a key
+// the tab checks against the framework it shows.
 $view = optional_param('view', '', PARAM_ALPHA);
-if (!in_array($view, structure::VIEWS, true)) {
-    $view = '';
-}
+// Resolved here, and written in the panes: the page's context line follows the pane's view (amd/src/central/context.js).
+$view = structure::resolve_view($view, (string) $prefs['display']['structure']['view'], $classic);
 $competencyid = max(0, optional_param('competencyid', 0, PARAM_INT));
 // The workspace's lens, when the link names one; without it the workspace opens the viewer's saved lens.
 $lens = optional_param('lens', '', PARAM_ALPHA);
@@ -203,6 +202,7 @@ $contextbar->set_mode_link(
     hub_mode::switch_label($classic),
     $classic
 );
+$contextbar->cover($activetab === 'structure' && in_array($view, structure::WORKSPACE_VIEWS, true));
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
 // The page-level sticky footer is shared by every tab; init its coordinator once.
 $PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');

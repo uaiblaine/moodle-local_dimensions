@@ -30,3 +30,11 @@
  * @returns {boolean} Whether one is.
  */
 export const coreDialogueOpen = (): boolean => document.querySelector('.modal.show') !== null;
+
+/**
+ * Whether one of core's older dialogues (YUI's: the file picker's, an editor's) is open. They stay in the page once closed.
+ *
+ * @returns {boolean} Whether one is.
+ */
+export const oldDialogueOpen = (): boolean =>
+    document.querySelector('.moodle-dialogue-base .moodle-dialogue:not(.moodle-dialogue-hidden)') !== null;

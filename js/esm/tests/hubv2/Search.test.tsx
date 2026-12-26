@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for when the search's results are on the page: only while the reader is in the search.
+ * Tests for when the search's results are on the page, only while the reader is in the search, and for what a result says.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -30,7 +30,7 @@ jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Prom
 jest.mock('../../src/hubv2/repository', () => ({search: jest.fn()}));
 
 const asked = search as unknown as jest.Mock;
-const HIT = {items: [{id: 5, shortname: 'Communication', path: 'Core'}], total: 1};
+const HIT = {items: [{id: 5, shortname: 'Communication', idnumber: 'COMM', path: 'Core'}], total: 1};
 const labels = new Proxy({}, {get: (target, key) => String(key)}) as unknown as Labels;
 
 /**
@@ -151,5 +151,31 @@ describe('Search', () => {
         expect(hit()).toBeNull();
         act(() => field.focus());
         expect(hit()).not.toBeNull();
+    });
+
+    it('says a result\'s ID number and its place, or whichever it has', async() => {
+        asked.mockResolvedValue({items: [HIT.items[0], {id: 6, shortname: 'Root', idnumber: 'R', path: ''},
+            {id: 7, shortname: 'Loose', idnumber: '', path: 'Core'}, {id: 8, shortname: 'Bare', idnumber: '', path: ''}],
+        total: 4});
+        typed('comm');
+        await settle();
+        expect(screen.getAllByRole('listitem').map((item) => [...item.querySelectorAll('span')].map((part) => part.textContent)))
+            .toEqual([['Communication', 'COMM · Core'], ['Root', 'R'], ['Loose', 'Core'], ['Bare']]);
+    });
+
+    it('keeps from the workspace the Escape that closes the results, and no other', async() => {
+        const heard = jest.fn();
+        document.addEventListener('keydown', heard);
+        const field = typed('comm');
+        fireEvent.keyDown(field, {key: 'Escape'});
+        expect(heard).toHaveBeenCalledTimes(1);
+        fireEvent.change(field, {target: {value: 'commu'}});
+        await settle();
+        fireEvent.keyDown(field, {key: 'Escape'});
+        expect(heard).toHaveBeenCalledTimes(1);
+        // Nothing is open now: the next one is somebody else's.
+        fireEvent.keyDown(field, {key: 'Escape'});
+        expect(heard).toHaveBeenCalledTimes(2);
+        document.removeEventListener('keydown', heard);
     });
 });

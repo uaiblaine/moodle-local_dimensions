@@ -30,14 +30,14 @@ use core_competency\competency_framework;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
 use local_dimensions\local\usage_access;
+use local_dimensions\output\central\contextbar;
 
 /**
  * What the Competencies tab hands the React workspace (js/esm/src/hubv2/Hub.tsx) in its Outline, Map and
  * Both views.
  *
- * The tab ({@see \local_dimensions\output\dynamictabs\structure}) resolves the context, the framework
- * list and the selected framework once, for both views; this class only shapes what it resolved into
- * the canvas's props, so the map can never list a framework the list would not.
+ * The tab ({@see \local_dimensions\output\dynamictabs\structure}) resolves the context and the framework to show
+ * ({@see \local_dimensions\local\framework_list}); this class only shapes what it resolved into the canvas's props.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -68,6 +68,7 @@ final class hub_map {
      * hub_map_test holds the two lists equal and every key present in both languages.
      */
     public const array STRINGS = [
+        'central_bar_showhiddencategories',
         'central_browseframeworks_framework',
         'central_frameworks_configurescale',
         'central_frameworks_duplicate',
@@ -78,6 +79,7 @@ final class hub_map {
         'central_frameworks_saved',
         'central_frameworks_scaledefault',
         'central_frameworks_scaleproficient',
+        'central_frameworks_tab',
         'central_links_nocourses',
         'central_rule_nochildren',
         'central_usage_col_activity',
@@ -86,6 +88,8 @@ final class hub_map {
         'central_usage_col_status',
         'central_usage_noactivities',
         'central_usage_noplans',
+        'central_view_classic',
+        'central_view_workspace',
         'contrast_attention',
         'contrast_excellent',
         'contrast_fail',
@@ -93,6 +97,7 @@ final class hub_map {
         'contrast_ratio',
         'custombgcolor',
         'customtextcolor',
+        'framework_gone',
         'hubv2_a11y_collapsed',
         'hubv2_a11y_controls',
         'hubv2_a11y_expanded',
@@ -105,6 +110,7 @@ final class hub_map {
         'hubv2_actionsof',
         'hubv2_appearance',
         'hubv2_appearance_contrast',
+        'hubv2_broken',
         'hubv2_bulk_appearance',
         'hubv2_bulk_appearance_commit',
         'hubv2_bulk_appearance_commit_one',
@@ -218,6 +224,13 @@ final class hub_map {
         'hubv2_commands',
         'hubv2_competencies',
         'hubv2_competencies_one',
+        'hubv2_context_button',
+        'hubv2_context_choose',
+        'hubv2_context_failed',
+        'hubv2_context_more',
+        'hubv2_context_none',
+        'hubv2_context_refused',
+        'hubv2_context_search',
         'hubv2_delete',
         'hubv2_delete_blocked_badges',
         'hubv2_delete_blocked_closing_links',
@@ -277,6 +290,7 @@ final class hub_map {
         'hubv2_editor_unread',
         'hubv2_expand',
         'hubv2_expandall_capped',
+        'hubv2_expandview',
         'hubv2_findings',
         'hubv2_findings_one',
         'hubv2_fitview',
@@ -292,14 +306,29 @@ final class hub_map {
         'hubv2_form_unanswered',
         'hubv2_form_unsaved',
         'hubv2_form_unsaved_title',
+        'hubv2_fw_button',
         'hubv2_fw_context',
+        'hubv2_fw_count',
+        'hubv2_fw_count_one',
         'hubv2_fw_delete',
+        'hubv2_fw_deleted',
         'hubv2_fw_duplicated',
         'hubv2_fw_export',
+        'hubv2_fw_failed',
+        'hubv2_fw_hidden',
+        'hubv2_fw_hiddenmatch',
+        'hubv2_fw_hiddenmatch_one',
+        'hubv2_fw_hiddentip',
         'hubv2_fw_hide',
         'hubv2_fw_level',
+        'hubv2_fw_loading',
+        'hubv2_fw_none',
+        'hubv2_fw_nowhidden',
+        'hubv2_fw_nowvisible',
+        'hubv2_fw_search',
         'hubv2_fw_show',
         'hubv2_fw_visibility',
+        'hubv2_fw_visibilityunknown',
         'hubv2_goto_findings',
         'hubv2_goto_findings_one',
         'hubv2_goto_none',
@@ -457,6 +486,7 @@ final class hub_map {
         'hubv2_reordered_up',
         'hubv2_resizeoutline',
         'hubv2_resizepanel',
+        'hubv2_restoreview',
         'hubv2_reveal_gone',
         'hubv2_rootlevel',
         'hubv2_scale',
@@ -468,6 +498,8 @@ final class hub_map {
         'hubv2_searchresults_one',
         'hubv2_sections_failed',
         'hubv2_showmore',
+        'hubv2_structures_import',
+        'hubv2_structures_scales',
         'hubv2_summary_levels',
         'hubv2_summary_title',
         'hubv2_tag1',
@@ -516,15 +548,26 @@ final class hub_map {
         'hubv2_zoomtip',
         'managecompetencies_addchild',
         'managecompetencies_addcompetency',
+        'managecompetencies_category_placeholder',
         'managecompetencies_collapseall',
+        'managecompetencies_context',
+        'managecompetencies_context_system',
         'managecompetencies_displayoptions',
         'managecompetencies_expandall',
         'managecompetencies_norule',
         'managecompetencies_searchplaceholder',
+        'managecompetencies_selectcategory_help',
+        'managecompetencies_showhiddenframeworks',
         'managecompetencies_showids',
         'managecompetencies_showrule',
         'managecompetencies_showtaxonomy',
+        'managecompetencies_view',
+        'managecompetencies_view_both',
+        'managecompetencies_view_list',
+        'managecompetencies_view_map',
+        'managecompetencies_view_outline',
         'nocompetencies',
+        'noframeworks',
         'tag1',
         'tag2',
         'type',
@@ -538,7 +581,8 @@ final class hub_map {
      */
     public const array OTHER_STRINGS = [
         'core' => [
-            'cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'opensinnewwindow', 'required', 'save', 'savechanges',
+            'cancel', 'changessaved', 'closebuttontitle', 'idnumber', 'opensinnewwindow', 'refresh', 'required', 'save',
+            'savechanges', 'show',
         ],
         'core_langconfig' => ['decsep'],
         'tool_lp' => [
@@ -680,9 +724,14 @@ final class hub_map {
     }
 
     /**
-     * The canvas's props, from what the tab resolved for the selected framework.
+     * The canvas's props, from what the tab resolved for the selected framework, or for none.
      *
-     * @param competency_framework $framework The framework shown.
+     * Without a framework the workspace draws its bar and why it is empty, and nothing else is told: the keys are
+     * framework (null), context, classic, structures and rtl. The two shapes are HubProps and EmptyProps in
+     * js/esm/src/hubv2/types.ts, told apart by `framework`.
+     *
+     * @param competency_framework|null $framework The framework shown, null when the context lists none or waits for a
+     *     category.
      * @param int $competencycount How many competencies it holds.
      * @param array $roots Its first page of root nodes (helper::structure_nodes()).
      * @param int $roottotal How many roots it has.
@@ -690,14 +739,16 @@ final class hub_map {
      * @param array|null $reveal The deep link's target ({@see reveal_target()}), or null.
      * @param string $layout The view shown, one of structure::WORKSPACE_VIEWS; anything else is the map.
      * @param array $structures The commands not about one framework (structure::structures_commands()).
+     * @param array $context Where the hub is ({@see context_facts()}).
+     * @param bool $classic Whether the hub is in classic mode, where the classic list has a view too.
      * @param string $lens The lens to open with ({@see resolve_lens()}); anything else is none.
      * @param array $display The viewer's saved structure section (helper::get_central_prefs()); empty for none saved.
-     * @return array Keys: framework, roots, pagesize, rulesmodules, courseoutcomes, moduleoutcomes, rtl, reveal,
-     *     layout, structures, lens, appearance (null for a reader), sections (whether a plugin adds panel sections),
-     *     usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden).
+     * @return array Keys: framework, context, classic, structures, rtl, roots, pagesize, rulesmodules, courseoutcomes,
+     *     moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a plugin adds panel
+     *     sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden).
      */
     public static function props(
-        competency_framework $framework,
+        ?competency_framework $framework,
         int $competencycount,
         array $roots,
         int $roottotal,
@@ -705,12 +756,33 @@ final class hub_map {
         ?array $reveal,
         string $layout,
         array $structures,
+        array $context,
+        bool $classic,
         string $lens = self::DEFAULT_LENS,
         array $display = []
     ): array {
+        $everywhere = [
+            'framework' => $framework ? self::framework_facts($framework, $competencycount, $canmanage) : null,
+            'context' => $context,
+            'classic' => $classic,
+            // Creating and importing a framework where the tab lists them, what it lists, and the scales page; nothing of
+            // these for a reader but where.
+            'structures' => [
+                'contextid' => (int) ($structures['contextid'] ?? 0),
+                'children' => !empty($structures['children']),
+                'cancreate' => !empty($structures['cancreate']),
+                'canscalespage' => !empty($structures['canscalespage']),
+                'scalesurl' => (string) ($structures['scalesurl'] ?? ''),
+            ],
+            // The page's language decides the direction the tree grows in, as it decides the page's.
+            'rtl' => right_to_left(),
+        ];
+        if (!$framework) {
+            return $everywhere;
+        }
+
         $panes = self::clean_panes($display);
-        return [
-            'framework' => self::framework_facts($framework, $competencycount, $canmanage),
+        return $everywhere + [
             'roots' => [
                 'items' => array_values($roots),
                 'total' => $roottotal,
@@ -719,18 +791,9 @@ final class hub_map {
             'rulesmodules' => $canmanage ? helper::get_competency_rule_modules() : [],
             'courseoutcomes' => helper::course_outcome_options(),
             'moduleoutcomes' => helper::module_outcome_options(),
-            // The page's language decides the direction the tree grows in, as it decides the page's.
-            'rtl' => right_to_left(),
             'reveal' => $reveal,
             // The workspace's first layout; the tab's switch tells it of every later one without a reload.
             'layout' => in_array($layout, \local_dimensions\output\dynamictabs\structure::WORKSPACE_VIEWS, true) ? $layout : 'map',
-            // Creating and importing a framework where the tab lists them, and the scales page; nothing for a reader.
-            'structures' => [
-                'contextid' => (int) ($structures['contextid'] ?? 0),
-                'cancreate' => !empty($structures['cancreate']),
-                'canscalespage' => !empty($structures['canscalespage']),
-                'scalesurl' => (string) ($structures['scalesurl'] ?? ''),
-            ],
             // The workspace's first lens; it then keeps the address, the pane and the preference in step itself.
             'lens' => in_array($lens, self::LENSES, true) ? $lens : self::DEFAULT_LENS,
             // The bulk dock's "Set appearance" choices; a reader has no dock, so none.
@@ -745,6 +808,35 @@ final class hub_map {
                 'panel' => $panes['panelwidth'] ?? 0,
                 'panelhidden' => $panes['panelhidden'] ?? false,
             ],
+        ];
+    }
+
+    /**
+     * Where the hub is, for the workspace's bar: the site or a course category, and what may be done about it.
+     *
+     * Names are the plain spelling. `name` is the category's own and `path` the nested one, its ancestors first; the site
+     * has neither, since its name in the bar is a word of the interface.
+     *
+     * @param array $resolved The tab's context (helper::resolve_central_context()).
+     * @param bool $locked Whether the hub was entered from a category's menu and stays there.
+     * @return array Keys: type ('system' or 'coursecat'), id (int, the category, 0 for none), name, path (strings),
+     *     hidden (bool), locked (bool), needscategory (bool, a category is still to be chosen), cansystem (bool, whether
+     *     the viewer may go to the site), offershidden (bool, whether hidden categories are offered).
+     */
+    public static function context_facts(array $resolved, bool $locked): array {
+        $categoryid = (int) $resolved['categoryid'];
+        $category = $categoryid > 0 ? \core_course_category::get($categoryid, IGNORE_MISSING, true) : null;
+        $locked = $locked && $categoryid > 0;
+        return [
+            'type' => (string) $resolved['contexttype'],
+            'id' => $categoryid,
+            'name' => $category ? plaintext::format($category->name, $resolved['context']) : '',
+            'path' => $category ? plaintext::from_formatted($category->get_nested_name(false, ' / ', ['escape' => false])) : '',
+            'hidden' => $category && !$category->visible,
+            'locked' => $locked,
+            'needscategory' => (bool) $resolved['needscategory'],
+            'cansystem' => helper::can_read_competency_context(\context_system::instance()),
+            'offershidden' => contextbar::offers_hidden($locked),
         ];
     }
 

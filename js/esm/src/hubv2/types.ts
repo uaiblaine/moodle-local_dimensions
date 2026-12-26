@@ -29,7 +29,7 @@ export type ScaleValue = {id: number, name: string, isdefault: boolean, proficie
  * classes/external/browse_structure.php node_structure(). Names are the plain spelling;
  * description is formatted, trusted server HTML. `activitycount` is null for a viewer some activities may be hidden
  * from, whom only the usage service tells theirs; `scalevalues` is empty when the competency uses the framework's scale,
- * and absent from an older server.
+ * and absent from an older server. `childcount` is as old as the node: a branch that is loaded has its own total.
  */
 export type StructureNode = {
     id: number,
@@ -46,6 +46,8 @@ export type StructureNode = {
     depth: number,
     indent: number,
     haschildren: boolean,
+    /** How many direct children it has; absent from an older server. */
+    childcount?: number,
     canmanage: boolean,
     ruletype: string | null,
     ruleoutcome: number,
@@ -84,8 +86,80 @@ export type Framework = {
     taxonomyfallback: string,
 };
 
-/** The commands not about one framework: creating or importing one in the tab's context, and the scales page. */
-export type Structures = {contextid: number, cancreate: boolean, canscalespage: boolean, scalesurl: string};
+/**
+ * The commands not about one framework: creating or importing one in the tab's context, and the scales page. `contextid` and
+ * `children` name what the tab lists to local_dimensions_list_frameworks.
+ */
+export type Structures = {
+    contextid: number,
+    children: boolean,
+    cancreate: boolean,
+    canscalespage: boolean,
+    scalesurl: string,
+};
+
+/**
+ * Where the hub is (hub_map::context_facts()). Names are the plain spelling: `name` is the category's own, `path` the nested
+ * one, and the site has neither. `needscategory` says that a category is still to be chosen, and `id` is then 0.
+ */
+export type HubContext = {
+    type: 'system' | 'coursecat',
+    id: number,
+    name: string,
+    path: string,
+    hidden: boolean,
+    /** Whether the hub was entered from the category's menu, and stays in it. */
+    locked: boolean,
+    needscategory: boolean,
+    /** Whether the viewer may go to the site. */
+    cansystem: boolean,
+    /** Whether the viewer is offered the hidden categories. */
+    offershidden: boolean,
+};
+
+/**
+ * A category the hub can go to (local_dimensions_search_categories). Names are the plain spelling: `ownname` is the category's
+ * own, `name` the nested one. Both counts are of what is visible.
+ */
+export type CategoryHit = {
+    id: number,
+    name: string,
+    ownname: string,
+    frameworkcount: number,
+    templatecount: number,
+    hidden: boolean,
+};
+
+/**
+ * A structure of the picker (local_dimensions_list_frameworks). `canmanage` and what it tells of a hidden one are judged in
+ * the context the structure lives in, never in the one the hub was entered from.
+ */
+export type StructureItem = {
+    id: number,
+    shortname: string,
+    idnumber: string,
+    competencycount: number,
+    visible: boolean,
+    canmanage: boolean,
+};
+
+/**
+ * What local_dimensions_list_frameworks answers. `total` is what matches, on every page. `hidden` is how many hidden ones the
+ * viewer manages here, whatever is searched for, and `hiddenmatching` how many of those match, listed or not: the open one,
+ * when it is hidden, is among them and in the items too. Both are 0 for a reader.
+ */
+export type StructurePage = {items: StructureItem[], total: number, hidden: number, hiddenmatching: number};
+
+/** What local_dimensions_list_frameworks is asked; what is left out takes the service's default. */
+export type StructureRequest = {
+    contextid: number,
+    children?: boolean,
+    query?: string,
+    showhidden?: boolean,
+    currentid?: number,
+    limitfrom?: number,
+    limitnum?: number,
+};
 
 /** The kinds of use, in the order they are shown (usage_access::KINDS). */
 export const USAGE_KINDS = ['courses', 'activities', 'templates'] as const;
@@ -213,20 +287,30 @@ export type PanelSection = {
 /** A competency the canvas reveals at mount: the deep link, checked by the server against the framework shown. */
 export type RevealTarget = {id: number, pathids: number[]};
 
-/** The component's props, built by classes/output/hub_map.php props(). */
-export type HubProps = {
+/** What the page tells whether there is a framework to show or none (classes/output/hub_map.php props()). */
+export type PlaceProps = {
+    context: HubContext,
+    /** Whether the hub is in classic mode, where the tab has the classic list too. */
+    classic: boolean,
+    structures: Structures,
+    /** Whether the page's language is written right to left: the tree then grows leftwards. */
+    rtl: boolean,
+};
+
+/** The props where the context lists no framework, or waits for a category: nothing but the place. */
+export type EmptyProps = PlaceProps & {framework: null};
+
+/** The props of the workspace over a framework. */
+export type HubProps = PlaceProps & {
     framework: Framework,
     roots: NodePage,
     pagesize: number,
     rulesmodules: {type: string, name: string}[],
     courseoutcomes: {value: number, label: string}[],
     moduleoutcomes: {value: number, label: string}[],
-    /** Whether the page's language is written right to left: the tree then grows leftwards. */
-    rtl: boolean,
     reveal: RevealTarget | null,
     /** The workspace's layout when it mounts: the tab's view (structure::VIEWS), the classic list aside. */
     layout: 'outline' | 'map' | 'both',
-    structures: Structures,
     /** The lens when it mounts (hub_map::LENSES): the address's, else the saved one, else none. */
     lens: 'none' | 'usage' | 'rules' | 'relations',
     /** The bulk dock's appearance choices (hub_map::appearance_options()); null for a reader, absent from an older page. */

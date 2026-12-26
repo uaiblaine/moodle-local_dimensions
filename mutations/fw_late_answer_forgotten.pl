@@ -1,1 +1,1 @@
-s/useEffect\(\(\) => redraw\.settle\(\), \[redraw, form, editor, moveDialog, question, bulk, usageWindow, dragged, moves\.working\]\);//m;
+s/useEffect\(\(\) => redraw\.settle\(\), \[redraw, \.\.\.open\]\);//;

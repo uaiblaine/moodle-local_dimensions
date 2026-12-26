@@ -264,8 +264,8 @@ final class structure_view_test extends advanced_testcase {
 
         $props = $data['decoded'];
         $this->assertSame(
-            ['framework', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes', 'moduleoutcomes', 'rtl', 'reveal', 'layout',
-                'structures', 'lens', 'appearance', 'sections', 'usageaccess', 'panes'],
+            ['framework', 'context', 'classic', 'structures', 'rtl', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes',
+                'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes'],
             array_keys($props)
         );
         $this->assertSame('none', $props['lens']);
@@ -286,6 +286,7 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame(
             [
                 'contextid' => \context_system::instance()->id,
+                'children' => false,
                 'cancreate' => true,
                 'canscalespage' => true,
                 'scalesurl' => (new \moodle_url('/grade/edit/scale/index.php'))->out(false),
@@ -308,9 +309,6 @@ final class structure_view_test extends advanced_testcase {
         $this->assertNotEmpty($props['moduleoutcomes']);
         $this->assertFalse($props['rtl']);
         $this->assertNull($props['reveal']);
-        // The framework select beside it lists the same frameworks the list view does.
-        $this->assertSame(['Alpha', 'Beta'], array_column($data['frameworks'], 'name'));
-        $this->assertSame([false, true], array_column($data['frameworks'], 'selected'));
     }
 
     /**
@@ -404,12 +402,17 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame([], $data['decoded']['rulesmodules']);
         $this->assertFalse($data['decoded']['roots']['items'][0]['canmanage']);
         $this->assertSame(0, $data['canmanage']);
-        // Nothing to create, import or delete, and no Structures menu: the reader sees no hidden structure either.
+        // Nothing to create, import or delete.
         $this->assertSame(
-            ['contextid' => \context_system::instance()->id, 'cancreate' => false, 'canscalespage' => false, 'scalesurl' => ''],
+            [
+                'contextid' => \context_system::instance()->id,
+                'children' => false,
+                'cancreate' => false,
+                'canscalespage' => false,
+                'scalesurl' => '',
+            ],
             $data['decoded']['structures']
         );
-        $this->assertNull($data['structuresmenu']);
     }
 
     /**
@@ -443,11 +446,13 @@ final class structure_view_test extends advanced_testcase {
 
         $locked = $this->export($pane + ['locked' => 1]);
         $this->assertSame((int) $inchild->get('id'), $locked['decoded']['framework']['id']);
-        $this->assertSame(['Framework in child', 'Framework in parent'], array_column($locked['frameworks'], 'name'));
+        $list = $this->export(['locked' => 1, 'classic' => 1, 'view' => 'list'] + $pane);
+        $this->assertSame(['Framework in child', 'Framework in parent'], array_column($list['frameworks'], 'name'));
 
         $unlocked = $this->export($pane + ['locked' => 0]);
         $this->assertSame((int) $inparent->get('id'), $unlocked['decoded']['framework']['id']);
-        $this->assertSame(['Framework in parent'], array_column($unlocked['frameworks'], 'name'));
+        $list = $this->export(['locked' => 0, 'classic' => 1, 'view' => 'list'] + $pane);
+        $this->assertSame(['Framework in parent'], array_column($list['frameworks'], 'name'));
     }
 
     /**
@@ -480,19 +485,123 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * Course-category mode without a category draws no map, whatever the view.
+     * With no framework to show the workspace is told where it is and why it is empty, and nothing else: category mode
+     * without a category, and a context that lists none.
      *
      * @return void
      */
-    public function test_category_mode_without_a_category_draws_no_map(): void {
+    public function test_a_workspace_without_a_framework_is_told_only_where_it_is(): void {
         $this->resetAfterTest();
         $this->one_framework();
+        $category = $this->getDataGenerator()->create_category(['name' => 'Arts & <b>Crafts</b>']);
+        $this->assertNotNull($this->export(['view' => 'map'])['decoded']['framework'], 'Control: the site has one');
 
-        $data = $this->export(['contexttype' => 'coursecat', 'categoryid' => 0, 'view' => 'map']);
+        $waiting = $this->export(['contexttype' => 'coursecat', 'categoryid' => 0, 'view' => 'map']);
+        $this->assertTrue($waiting['needscategoryselection']);
+        $this->assertSame(['framework', 'context', 'classic', 'structures', 'rtl'], array_keys($waiting['decoded']));
+        $this->assertNull($waiting['decoded']['framework']);
+        $this->assertSame(
+            ['type' => 'coursecat', 'id' => 0, 'name' => '', 'path' => '', 'hidden' => false, 'locked' => false,
+                'needscategory' => true, 'cansystem' => true, 'offershidden' => false],
+            $waiting['decoded']['context']
+        );
+        $this->assertFalse($waiting['decoded']['structures']['cancreate']);
 
-        $this->assertTrue($data['needscategoryselection']);
-        $this->assertFalse($data['isworkspace']);
-        $this->assertSame('', $data['mapprops']);
+        $pane = ['contexttype' => 'coursecat', 'categoryid' => (int) $category->id, 'classic' => 1, 'view' => 'map'];
+        $empty = $this->export($pane);
+        $this->assertNull($empty['decoded']['framework']);
+        $this->assertTrue($empty['decoded']['classic']);
+        $this->assertSame('Arts & Crafts', $empty['decoded']['context']['name']);
+        $this->assertTrue($empty['decoded']['structures']['cancreate']);
+        $this->assertSame(context_coursecat::instance((int) $category->id)->id, $empty['decoded']['structures']['contextid']);
+    }
+
+    /**
+     * The bar is told the category by its own name and by its path, whether it is hidden, whether the page stays in it,
+     * and where the viewer may go from there.
+     *
+     * @return void
+     */
+    public function test_the_workspace_is_told_where_it_is(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator();
+        $parent = $generator->create_category(['name' => 'Arts & Crafts']);
+        $child = $generator->create_category(['name' => 'Pottery', 'parent' => $parent->id, 'visible' => 0]);
+        $context = context_coursecat::instance((int) $child->id);
+        $generator->get_plugin_generator('core_competency')->create_framework(['contextid' => $context->id]);
+        $pane = ['contexttype' => 'coursecat', 'categoryid' => (int) $child->id, 'view' => 'both'];
+        $facts = fn(array $more): array => $this->export($more + $pane)['decoded']['context'];
+
+        $free = ['type' => 'coursecat', 'id' => (int) $child->id, 'name' => 'Pottery', 'path' => 'Arts & Crafts / Pottery',
+            'hidden' => true, 'locked' => false, 'needscategory' => false, 'cansystem' => true, 'offershidden' => true];
+        $this->assertSame($free, $facts([]));
+        // Entered from the category's menu, the page stays there: no other category is offered, and what is below is listed.
+        $this->assertSame(array_replace($free, ['locked' => true, 'offershidden' => false]), $facts(['locked' => 1]));
+        $this->assertSame([false, true], array_map(
+            fn(int $locked): bool => $this->export(['locked' => $locked] + $pane)['decoded']['structures']['children'],
+            [0, 1]
+        ));
+
+        // Somebody who reads competencies in that category alone may not go to the site.
+        $user = $generator->create_user();
+        $roleid = $generator->create_role();
+        assign_capability('moodle/competency:competencymanage', CAP_ALLOW, $roleid, $context->id);
+        role_assign($roleid, (int) $user->id, $context->id);
+        $everybody = (int) get_config('core', 'defaultuserroleid');
+        assign_capability('moodle/competency:competencyview', CAP_PREVENT, $everybody, \context_system::instance()->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($user);
+        $told = $facts([]);
+        $this->assertFalse($told['cansystem']);
+        $this->assertFalse($told['offershidden']);
+    }
+
+    /**
+     * Opening the workspace reads as much on a site with thirty structures as on one with three.
+     *
+     * @return void
+     */
+    public function test_the_workspace_reads_do_not_grow_with_the_structures(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $framework = $this->one_framework();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $pane = ['frameworkid' => (int) $framework->get('id')];
+        foreach ($pane + ['none asked for' => 0] as $frameworkid) {
+            $reads = function () use ($DB, $frameworkid): int {
+                $before = $DB->perf_get_reads();
+                $this->assertNotNull($this->export(['frameworkid' => $frameworkid])['decoded']['framework']);
+                return $DB->perf_get_reads() - $before;
+            };
+            $reads();
+            $few = $reads();
+            for ($i = 0; $i < 27; $i++) {
+                $ccg->create_framework(['shortname' => "More {$frameworkid} {$i}"]);
+            }
+            $this->assertSame($few, $reads());
+        }
+    }
+
+    /**
+     * A reader is shown a hidden structure they were led to, and opens on no hidden one by themselves; whoever manages it
+     * opens on it when there is no other.
+     *
+     * @return void
+     */
+    public function test_a_reader_opens_a_hidden_structure_by_its_address_alone(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $hidden = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['shortname' => 'Tucked', 'visible' => 0]);
+        $shown = fn(array $pane): ?string => $this->export($pane)['decoded']['framework']['shortname'] ?? null;
+        $this->assertSame('Tucked', $shown([]), 'Control: the manager');
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertNull($shown([]));
+        $this->assertSame('Tucked', $shown(['frameworkid' => (int) $hidden->get('id')]));
     }
 
     /**
@@ -613,33 +722,75 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * The Structures menu: outside classic mode a manager gets it with no framework at all, and it carries the "show
-     * hidden" toggle in place of the standalone one; in classic mode the list keeps the standalone toggle.
+     * The workspace's views export no list of the structures, whatever the mode: its bar reads them as they are asked for. The
+     * classic list has them all, the hidden ones with their toggle.
      *
      * @return void
      */
-    public function test_the_structures_menu_replaces_the_tab_outside_classic_mode(): void {
+    public function test_the_workspace_exports_no_list_of_the_structures(): void {
         $this->resetAfterTest();
-        $this->setAdminUser();
-        set_config('enabled', 1, 'core_competency');
-
-        $empty = $this->export(['frameworkid' => 0]);
-        $this->assertFalse($empty['hasframeworks']);
-        $this->assertTrue($empty['structuresmenu']['cancreate']);
-        $this->assertFalse($empty['structuresmenu']['hashidden']);
-        $this->assertSame(\context_system::instance()->id, $empty['contextid']);
-        // Control: the classic hub's empty tab has no menu; its Structures tab creates.
-        $this->assertNull($this->export(['frameworkid' => 0, 'classic' => 1])['structuresmenu']);
-
-        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
-        $ccg->create_framework(['shortname' => 'Shown']);
-        $ccg->create_framework(['shortname' => 'Tucked', 'visible' => 0]);
-        $workspace = $this->export([]);
-        $this->assertTrue($workspace['structuresmenu']['hashidden']);
-        $this->assertNull($workspace['showhiddentoggle']);
+        $this->one_framework();
+        $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_framework(['shortname' => 'Tucked', 'visible' => 0]);
         $list = $this->export(['classic' => 1, 'view' => 'list']);
-        $this->assertNull($list['structuresmenu']);
+        $this->assertSame(['Mapped', 'Tucked'], array_column($list['frameworks'], 'name'), 'Control: the classic list');
         $this->assertNotNull($list['showhiddentoggle']);
+        foreach ([0, 1] as $classic) {
+            $workspace = $this->export(['classic' => $classic, 'view' => 'both']);
+            $this->assertSame('Mapped', $workspace['decoded']['framework']['shortname']);
+            foreach (['frameworks', 'hasframeworks', 'showhiddentoggle', 'hashiddenframeworks'] as $key) {
+                $this->assertArrayNotHasKey($key, $workspace);
+            }
+            $this->assertStringNotContainsString('Tucked', $workspace['mapprops']);
+        }
+    }
+
+    /**
+     * The workspace's place on the page holds the mount and nothing else of the tab's, with a structure to show or without
+     * one, and what stands there until it starts leads to the classic list of the same place, saving nothing.
+     *
+     * @return void
+     */
+    public function test_the_workspace_is_the_whole_tab_with_a_plain_way_out(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $framework = $this->one_framework();
+        $category = $this->getDataGenerator()->create_category();
+        $renderer = $PAGE->get_renderer('core');
+        $draw = fn(array $pane): string => $renderer->render_from_template(
+            'local_dimensions/central/structure',
+            (new structure($pane))->export_for_template($renderer)
+        );
+        $way = static function (string $html): array {
+            preg_match('/<a class="local-dimensions-hubv2-frameway" href="([^"]+)"/', $html, $match);
+            parse_str((string) parse_url(html_entity_decode($match[1] ?? ''), PHP_URL_QUERY), $params);
+            return $params;
+        };
+        $place = ['contexttype' => 'coursecat', 'categoryid' => (int) $category->id];
+
+        $full = $draw(['view' => 'both', 'frameworkid' => (int) $framework->get('id')]);
+        $empty = $draw(['view' => 'map'] + $place);
+        $waiting = $draw(['view' => 'map', 'contexttype' => 'coursecat']);
+        foreach ([$full, $empty, $waiting] as $html) {
+            $this->assertStringContainsString('data-react-component', $html);
+            foreach (['framework-select', 'switch-view', 'class="alert', 'structure-subheader'] as $server) {
+                $this->assertStringNotContainsString($server, $html);
+            }
+        }
+        $this->assertStringContainsString('framework-select', $draw(['view' => 'list', 'classic' => 1]), 'Control: the list');
+
+        $everywhere = ['tab' => 'structure', 'classic' => '1', 'view' => 'list'];
+        $this->assertEquals(
+            $everywhere + ['contexttype' => 'system', 'categoryid' => '0', 'frameworkid' => (string) $framework->get('id')],
+            $way($full)
+        );
+        $this->assertEquals($everywhere + array_map('strval', $place), $way($empty));
+        $this->assertEquals($everywhere + ['contexttype' => 'coursecat', 'categoryid' => '0'], $way($waiting));
+        // The locked entry names its context by itself.
+        $this->assertEquals(
+            $everywhere + ['pagecontextid' => (string) context_coursecat::instance((int) $category->id)->id],
+            $way($draw(['view' => 'both', 'locked' => 1] + $place))
+        );
     }
 
     /**

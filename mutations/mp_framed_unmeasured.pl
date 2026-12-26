@@ -1,1 +1,1 @@
-s/(\n                                    )(minZoom=\{ZOOM\.min\})/$1fitView$1$2/;
+s/(\n\s+)(minZoom=\{ZOOM\.min\})/$1fitView$1$2/;

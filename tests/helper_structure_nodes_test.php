@@ -262,4 +262,56 @@ final class helper_structure_nodes_test extends advanced_testcase {
         $cleaned = \core_external\external_api::clean_returnvalue(external\browse_structure::node_structure(), $nodes[0]);
         $this->assertSame($nodes[0]['scalevalues'], $cleaned['scalevalues']);
     }
+
+    /**
+     * Each node says how many direct children it has, before its branch is read, and as many statements serve a page of
+     * three as serve one node; both services declare the number.
+     *
+     * @return void
+     */
+    public function test_nodes_say_how_many_children_they_have(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $cgen = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $cgen->create_framework();
+        $frameworkid = (int) $framework->get('id');
+        $roots = [];
+        foreach (['None' => 0, 'One' => 1, 'Three' => 3] as $name => $children) {
+            $root = $cgen->create_competency(['competencyframeworkid' => $frameworkid, 'shortname' => $name]);
+            $roots[$name] = $root;
+            for ($i = 0; $i < $children; $i++) {
+                $child = $cgen->create_competency(['competencyframeworkid' => $frameworkid, 'parentid' => $root->get('id')]);
+            }
+        }
+        // A grandchild is no child of the root's.
+        $cgen->create_competency(['competencyframeworkid' => $frameworkid, 'parentid' => $child->get('id')]);
+
+        $context = $framework->get_context();
+        helper::structure_nodes([$roots['None']], $framework, $context);
+        $reads = static function (array $records) use ($DB, $framework, $context): array {
+            $before = $DB->perf_get_reads();
+            $nodes = helper::structure_nodes($records, $framework, $context);
+            return [$DB->perf_get_reads() - $before, $nodes];
+        };
+        [$one] = $reads([$roots['None']]);
+        [$three, $nodes] = $reads(array_values($roots));
+        $this->assertSame($one, $three);
+        $this->assertSame(['None' => 0, 'One' => 1, 'Three' => 3], array_column($nodes, 'childcount', 'shortname'));
+        $this->assertSame(['None' => false, 'One' => true, 'Three' => true], array_column($nodes, 'haschildren', 'shortname'));
+
+        $_POST['sesskey'] = sesskey();
+        $browse = \core_external\external_api::call_external_function(
+            'local_dimensions_browse_structure',
+            ['frameworkid' => $frameworkid]
+        );
+        $single = \core_external\external_api::call_external_function(
+            'local_dimensions_get_structure_node',
+            ['competencyid' => $roots['Three']->get('id')]
+        );
+        unset($_POST['sesskey']);
+        $this->assertSame([0, 1, 3], array_column($browse['data']['items'], 'childcount'));
+        $this->assertSame(3, $single['data']['node']['childcount']);
+    }
 }

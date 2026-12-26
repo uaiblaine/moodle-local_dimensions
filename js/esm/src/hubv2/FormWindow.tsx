@@ -56,6 +56,8 @@ export type FormWindowProps = {
     onSaved: (answer: unknown) => void,
     // The person closed it, or the form could not be read.
     onClose: () => void,
+    // The form could not be read; whether the caller said why. Whatever it leaves is told in the server's words.
+    onUnread?: (error: unknown) => boolean,
     onLostFocus: () => void,
 };
 
@@ -171,7 +173,9 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             .catch((error: unknown) => {
                 if (!gone) {
                     latest.current.onClose();
-                    report(error);
+                    if (!latest.current.onUnread?.(error)) {
+                        report(error);
+                    }
                 }
             });
         return () => {
