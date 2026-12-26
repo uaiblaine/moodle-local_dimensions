@@ -17,11 +17,11 @@
 // the one Moodle ships (lib/bundles/fontawesome); MOODLE_DIR points at a Moodle 5.x checkout
 // (default ~/dev/moodle-503). Nothing is fetched from the network.
 
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launch } from '../cdp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -354,38 +354,10 @@ writeFileSync(canvas, `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:FASolid;font-weight:900;src:url('${pathToFileURL(fontfile).href}') format('woff2')}
 html,body{margin:0;padding:0;background:#000}svg{display:block}</style><body><span style="font-family:FASolid;font-weight:900">&#xf19d;</span></body>`);
 
-const port = 9300 + (process.pid % 500);
-const chromebin = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const chrome = spawn(chromebin, [
-  '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'scimg-'))}`,
-  '--no-first-run', '--hide-scrollbars', '--allow-file-access-from-files', '--window-size=1920,1080',
-], { stdio: 'ignore' });
+const browser = await launch(['--hide-scrollbars', '--allow-file-access-from-files', '--window-size=1920,1080']);
+const session = await browser.newPage();
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
-let wsurl;
-for (let i = 0; i < 50 && !wsurl; i++) {
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' });
-    wsurl = (await res.json()).webSocketDebuggerUrl;
-  } catch {
-    await sleep(200);
-  }
-}
-const sock = new WebSocket(wsurl);
-await new Promise((res) => sock.addEventListener('open', res));
-let seq = 0;
-const pending = new Map();
-sock.addEventListener('message', (e) => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) {
-    pending.get(m.id)(m);
-    pending.delete(m.id);
-  }
-});
-const send = (method, params = {}) => new Promise((res, rej) => {
-  const i = ++seq;
-  pending.set(i, (m) => (m.error ? rej(new Error(method + ': ' + JSON.stringify(m.error))) : res(m.result)));
-  sock.send(JSON.stringify({ id: i, method, params }));
-});
+const send = (method, params = {}) => browser.send(method, params, session);
 const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 // Draws one SVG with a fixed function that takes the markup as an argument, so no code is built from data.
 const draw = async (svg) => {
@@ -400,13 +372,11 @@ const draw = async (svg) => {
   });
 };
 
-await send('Page.enable');
 await send('Page.navigate', { url: pathToFileURL(canvas).href });
 await sleep(800);
 const fontok = await evaluate(`document.fonts.load('900 40px FASolid').then(f => f.length > 0)`);
 if (!fontok) {
   console.error('The glyph font did not load.');
-  chrome.kill();
   process.exit(1);
 }
 let n = 0;
@@ -420,6 +390,5 @@ for (const j of todo) {
   }
 }
 console.log(`Rendered ${n} images.`);
-sock.close();
-chrome.kill();
+await browser.close();
 process.exit(0);
