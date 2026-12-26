@@ -298,3 +298,27 @@ describe('the button in a failure\'s red box', () => {
         expect(rule(box).color).toContain('danger-ink');
     });
 });
+
+describe('what the theme\'s sheet, which comes after this one, sets with a class or a state', () => {
+    // As the theme writes them: `.fa {line-height: 1}`, `input:focus-visible` and `[tabindex]:focus-visible {outline: …}`.
+    const weight = (selector: string): number => (selector.match(/[.[]|:(?!:)/g) ?? []).length;
+
+    it('leaves the search\'s icon in the middle of its field', () => {
+        const icon = '.local-dimensions-hubv2-search .local-dimensions-hubv2-search-icon';
+        expect(rule(icon)['line-height']).toBe(rule('.local-dimensions-hubv2-search-field').height);
+        expect(rule('.local-dimensions-hubv2-search-icon')).toEqual({});
+    });
+
+    it('draws one ring round the search of a list, the box\'s', () => {
+        expect(rule('.local-dimensions-hubv2-popsearch input:focus-visible').outline).toBe('none');
+        expect(rule('.local-dimensions-hubv2-popsearch:focus-within').outline).toContain('focus-ring');
+    });
+
+    it('moves no ring that is drawn inside its box out of it, where a list would cut it', () => {
+        const inside = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*outline-offset: calc\(-1[^{}]*)\}/g)]
+            .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
+            .filter((selector) => selector.includes('hubv2') && selector.endsWith(':focus-visible'));
+        expect(inside.length).toBeGreaterThan(10);
+        expect(inside.filter((selector) => weight(selector) < 3)).toEqual([]);
+    });
+});

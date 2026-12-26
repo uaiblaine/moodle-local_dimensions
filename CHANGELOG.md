@@ -75,6 +75,15 @@ Version `2026100571`.
   tree, are clear of it.
 - Two structures hidden while a move was being written: only the last one was. What was asked for meanwhile is done in its order.
 
+### Fixed: an activity's grade override, and the bar under a theme
+
+Version `2026100571`.
+
+- **A new outcome for an activity no longer turns off *Override existing grade***, which is ticked in the activity's own settings and
+  is not shown in the hub.
+- Under a theme whose sheet sets icons and rings, the magnifier of the bar's search is in the middle of its field, the search of the
+  structures and of the categories has one ring and not two, and a ring drawn inside a row or a button stays inside it.
+
 ### Changed: one bar over the hub's workspace
 
 Version `2026100570`.
