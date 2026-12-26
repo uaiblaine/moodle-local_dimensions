@@ -10,6 +10,7 @@ built. Development sites only; written for the m503 stack (`http://localhost:850
 | `imagery/render.mjs` | Renders one picture per template, competency and new course from SVG compositions (category gradient, an abstract motif per category, a Font Awesome glyph per topic) to JPEG with headless Chrome. Output in `imagery/out/` (ignored by git). |
 | `seed_showcase.php` | Idempotent CLI seeder: builds everything in the JSON through core's competency, cohort, course and enrolment APIs and this plugin's custom-field handlers, then stores the pictures. |
 | `session.php` | Prints a session cookie for a user without a password (`--username=`, `--theme=boost`), or ends one (`--destroy=SID`). |
+| `cdp.mjs` | Starts and ends Chrome for `imagery/render.mjs`. It opens no debugging port, which could take the web port of a stack. |
 
 ## Building the showcase
 
