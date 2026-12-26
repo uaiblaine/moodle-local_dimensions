@@ -80,7 +80,6 @@ final class every_door_test extends \basic_testcase {
         'classes/form/import_templates_dynamic_form.php' => [self::TEMPLATES], // Writes nothing: the apply service does.
         'classes/form/template_dynamic_form.php' => [self::TEMPLATES, 'api::update_template($record)'],
         // Core's tab service asks is_available(), and central.php require_access(), which asks it too.
-        'classes/output/dynamictabs/frameworks.php' => ["return competency_framework::can_read_context(\$resolved['context'])"],
         'classes/output/dynamictabs/plans.php' => ["return template::can_read_context(\$resolved['context'])"],
         'classes/output/dynamictabs/structure.php' => ["return competency_framework::can_read_context(\$resolved['context'])"],
         // A task asks again, as its queuer, what the page asked.

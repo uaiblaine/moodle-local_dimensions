@@ -22,7 +22,6 @@ use local_dimensions\constants;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\customfield\lp_handler;
 use local_dimensions\helper;
-use local_dimensions\output\dynamictabs\frameworks;
 use local_dimensions\output\dynamictabs\plans;
 use local_dimensions\output\dynamictabs\structure;
 use local_dimensions\template_metadata_cache;
@@ -47,7 +46,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(\local_dimensions\helper::class)]
-#[CoversClass(\local_dimensions\output\dynamictabs\frameworks::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\structure::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\plans::class)]
 #[CoversClass(\local_dimensions\external\browse_competencies::class)]
@@ -267,65 +265,22 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * The Frameworks tab sends each framework's name and ID number plain and renders them once.
+     * The Competencies tab sends the structure and its first competencies plain, inert in the page's markup.
      *
      * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
     #[DataProvider('striptags_provider')]
-    public function test_frameworks_tab_is_plain_and_renders_once(int $striptags): void {
+    public function test_structure_tab_is_plain_and_inert(int $striptags): void {
         global $OUTPUT, $PAGE;
         $this->resetAfterTest();
         $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
-        $data = (new frameworks(['contexttype' => 'system']))->export_for_template($PAGE->get_renderer('core'));
-        $row = $this->item($data['frameworks'], 'id', $f['frameworkid']);
-        $this->assertSame(self::NAME, $row['shortname']);
-        $this->assertSame(self::NAME, $row['idnumber']);
-
-        $html = $OUTPUT->render_from_template('local_dimensions/central/frameworks', $data);
-        $this->assert_escaped_once($html);
-        $this->assertStringContainsString('data-name="' . self::NAME_HTML . '"', $html);
-    }
-
-    /**
-     * The Structure tab sends framework options and root nodes plain and renders them once.
-     *
-     * @param int $striptags The site's formatstringstriptags.
-     * @return void
-     */
-    #[DataProvider('striptags_provider')]
-    public function test_structure_tab_is_plain_and_renders_once(int $striptags): void {
-        global $OUTPUT, $PAGE;
-        $this->resetAfterTest();
-        $this->set_striptags($striptags);
-        $f = $this->create_fixture();
-
-        // The classic list (classic mode) carries the names in data attributes; the workspace's half is below.
-        $tab = new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid'], 'classic' => 1]);
-        $data = $tab->export_for_template($PAGE->get_renderer('core'));
-        $this->assertSame('list', $data['view']);
-        $option = $this->item($data['frameworks'], 'id', $f['frameworkid']);
-        $this->assertSame(self::NAME, $option['name']);
-        $this->assertSame(self::NAME, $option['idnumber']);
-        $this->assertSame(self::NAME, $data['selectedframeworkname']);
-        $this->assertSame(self::NAME, $data['selectedframeworkidnumber']);
-        $root = $this->item($data['competencies'], 'id', $f['parentid']);
-        $this->assertSame(self::NAME, $root['shortname']);
-        $this->assertSame(self::NAME, $root['scale']);
-
-        $html = $OUTPUT->render_from_template('local_dimensions/central/structure', $data);
-        $this->assert_escaped_once($html);
-        $this->assertStringContainsString('data-name="' . self::NAME_HTML . '"', $html);
-        $this->assertStringContainsString('data-scale="' . self::NAME_HTML . '"', $html);
-        $this->assertStringContainsString('>' . self::NAME_HTML . ' · ' . self::NAME_HTML . '</option>', $html);
-
-        // The default mode has nothing of the tab but the workspace, whose props are plain: the angle bracket and the
-        // ampersand hex-encoded in the attribute and the name whole once decoded (the canvas writes text).
-        $workspace = (new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid'], 'classic' => 0]))
+        // The angle bracket and the ampersand are hex-encoded in the attribute, and the name is whole once decoded (the
+        // canvas writes text).
+        $workspace = (new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid']]))
             ->export_for_template($PAGE->get_renderer('core'));
-        $this->assertSame('both', $workspace['view']);
         $html = $OUTPUT->render_from_template('local_dimensions/central/structure', $workspace);
         $this->assertStringNotContainsString(self::NAME_HTML, $html);
         $this->assertStringNotContainsString('"shortname":"' . self::NAME . '"', $html);
@@ -336,7 +291,8 @@ final class hub_plain_names_test extends \advanced_testcase {
         $row = $this->item($picker['items'], 'id', $f['frameworkid']);
         $this->assertSame([self::NAME, self::NAME], [$row['shortname'], $row['idnumber']]);
         $this->assertSame(self::NAME, $props['framework']['scale']['name']);
-        $this->assertSame(self::NAME, $this->item($props['roots']['items'], 'id', $f['parentid'])['shortname']);
+        $root = $this->item($props['roots']['items'], 'id', $f['parentid']);
+        $this->assertSame([self::NAME, self::NAME], [$root['shortname'], $root['scale']]);
     }
 
     /**
@@ -383,14 +339,13 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * The Structure tree services send node names, scale and labels plain, and their node renders once.
+     * The services of the tree send node names, scale and labels plain.
      *
      * @param int $striptags The site's formatstringstriptags.
      * @return void
      */
     #[DataProvider('striptags_provider')]
     public function test_structure_services_send_plain_nodes(int $striptags): void {
-        global $OUTPUT;
         $this->resetAfterTest();
         $this->set_striptags($striptags);
         $f = $this->create_fixture();
@@ -407,10 +362,6 @@ final class hub_plain_names_test extends \advanced_testcase {
         $single = $this->call_service('local_dimensions_get_structure_node', ['competencyid' => $f['childid']]);
         $this->assertSame(self::NAME, $single['node']['shortname']);
         $this->assertSame(self::NAME, $single['node']['type']);
-
-        $html = $OUTPUT->render_from_template('local_dimensions/central/structure_node', $node);
-        $this->assert_escaped_once($html);
-        $this->assertStringContainsString('data-tag1="' . self::NAME_HTML . '"', $html);
     }
 
     /**
@@ -742,20 +693,13 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/const name = escapeHtml\(rowEl\.querySelector\(\'\.fw-medium\'\)\.textContent\);/',
                 '/getString\(\'central_related_title\', \'local_dimensions\', escapeHtml\(opts\.competencyname\)\)/',
             ],
-            'structure' => [
-                '/const name = escapeHtml\(row\.dataset\.name \|\| \'\'\);\s*const id = Number/',
-                '/DeleteCheck\.confirmBody\(name, answer\)/',
-                '/showDeleteBlocked\(name, answer\)/',
-                '/getString\(\'competencycannotbedeleted\', \'tool_lp\', name\)/',
-                '/label \+ \' — \' \+ escapeHtml\(row\.dataset\.name \|\| \'\'\)/',
-            ],
             'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
             'plans' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],
-            // The delete's confirm is the one sink; both callers hand it the plain name (row data, the canvas's
-            // props), pinned below, so it is escaped exactly once.
+            // The delete's confirm is the one sink; its caller hands it the plain name, pinned below, so it is escaped
+            // exactly once.
             'frameworks' => ['/deleteQuestion\(escapeHtml\(name\), answer\.competencycount\)/'],
             'cohort_manager' => ['/const name = escapeHtml\(row\.querySelector\(\'th\'\)\.textContent\);/'],
             'roles_manager' => ['/getString\(\'central_roles_remove_confirm\', \'local_dimensions\', escapeHtml\(rolename\)\)/'],
@@ -777,11 +721,8 @@ final class hub_plain_names_test extends \advanced_testcase {
             }
         }
 
-        // The framework delete's callers pass the plain name, never one escaped already: the Structures tab its row's
-        // data attribute, the workspace the plain shortname of its props or of the structures' list.
-        $frameworks = $this->js_source('frameworks');
-        $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: [^,]+,\s*name: row\.dataset\.name,/', $frameworks);
-        $this->assertDoesNotMatchRegularExpression('/escapeHtml\(row\.dataset\.name\)/', $frameworks);
+        // The framework delete's caller passes the plain name, never one escaped already: the shortname of the workspace's
+        // props or of the structures' list.
         $hub = (string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/usestructures.tsx');
         $this->assertMatchesRegularExpression('/confirmDelete\(\{\s*id: target\.id,\s*name: target\.shortname\b/', $hub);
 
@@ -837,9 +778,9 @@ final class hub_plain_names_test extends \advanced_testcase {
      * A rule save sends the rule fields alone, so the competency's name is never rewritten.
      *
      * core_competency_read_competency returns the name escaped (and the description formatted);
-     * the Structure tab used to echo that record back, escaping the stored name once more on every
-     * rule save. The update service leaves an omitted field untouched, which is what the tab now
-     * relies on.
+     * a save that echoed that record back would escape the stored name once more. The update service
+     * leaves an omitted field untouched, which is what the workspace relies on: what it sends is
+     * pinned in js/esm/tests/hubv2/repository.test.ts.
      *
      * @return void
      */
@@ -870,15 +811,6 @@ final class hub_plain_names_test extends \advanced_testcase {
         $this->assertSame(self::NAME, $stored->get('shortname'));
         $this->assertSame('<p>' . self::NAME_HTML . '</p>', $stored->get('description'));
         $this->assertSame('core_competency\\competency_rule_all', $stored->get('ruletype'));
-
-        $source = $this->js_source('structure');
-        $this->assertSame(1, preg_match('/const persistRule = \(row, config\) => \{(.*?)\n\};/s', $source, $body));
-        $this->assertStringNotContainsString('core_competency_read_competency', $body[1]);
-        $this->assertMatchesRegularExpression(
-            '/competency: \{\s*id: id,\s*ruletype: config\.ruletype,\s*ruleoutcome: config\.ruleoutcome,'
-                . '\s*ruleconfig: config\.ruleconfig,\s*\}/',
-            $body[1]
-        );
     }
 
     /**

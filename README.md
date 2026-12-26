@@ -9,7 +9,7 @@ Moodle's competency frameworks and learning plans, managed from one hub and show
 something they can read at a glance. The plugin creates no database tables: everything it shows
 and edits lives in Moodle's own competency data.
 
-![The Competency hub of a course category: the competency tree of a framework with its rule chips, and the detail pane of the selected competency with its tags, counters of linked courses, activities and plans, and its referenced competencies](docs/screenshots/hub-competencies.png)
+![The Competencies tab of a course category: one bar with the category, the structure, the search and the views, the tree of the structure's competencies with their rules, the same structure as a map, and the panel that describes the selected competency](docs/screenshots/hub-competencies.png)
 
 Moodle's competency system can express a great deal: frameworks with scales and completion rules,
 competencies linked to courses and activities, plan templates synchronised with cohorts, reviewers
@@ -46,7 +46,7 @@ The Competency hub
 
 ### One hub, two entries
 
-![The hub opened from Site administration: the System and Course category switch, a course category picked, and that category's two frameworks, one selected with its actions in the bar at the foot of the page](docs/screenshots/hub-context-switch.png)
+![The hub opened from Site administration: the workspace's bar, and under it the list of the places the hub can go to, the site and the course categories, with a search](docs/screenshots/hub-context-switch.png)
 
 **Site administration > Competencies > Competency Dimensions > Competency hub** opens the hub for anyone holding
 `moodle/competency:competencymanage` at the site (site configuration is not required). The context, the
@@ -55,7 +55,7 @@ site or a course category, is chosen in the Competencies tab's bar and in the Le
 context, selected framework or template and display toggles persist per user, across sessions and
 devices.
 
-![The hub opened from a course category's More menu, which lists Competency hub beside core's Learning plan templates and Competency frameworks; the hub is locked to the category and lists its twelve frameworks](docs/screenshots/hub-category-entry.png)
+![The hub opened from a course category's More menu, which lists Competency hub beside core's Learning plan templates and Competency frameworks; the workspace's bar names the category, to which the hub is locked](docs/screenshots/hub-category-entry.png)
 
 A **course category's More menu**, beside core's *Competency frameworks* and *Learning plan
 templates*, opens the hub for a manager holding `competencymanage` or `templatemanage` in that
@@ -67,16 +67,13 @@ framework's own management (edit, taxonomies, scale, visibility, duplicate, CSV 
 the workspace's root, and creating or importing a framework is at the foot of the structures' list, which
 the structure's name in the workspace's bar opens.
 
-**The classic hub** is kept for one release behind the **Classic view** link at the foot of that list, and at
-the end of the context line of the Learning plans tab and the classic list: the **Structures** tab (the list
-of frameworks) comes back first in the strip, and the Competencies tab offers its **Classic** view (the tree and its detail pane, the default in that mode)
-beside the workspace's three. **Workspace view** in the same place goes back. The choice is saved in
-the viewer's `local_dimensions_central_display` preference; `classic=1` or `classic=0` on the hub's
-address applies to that visit only. It changes which tabs and views are offered, never who may open
-them: each tab still admits its viewers as before, and the category entry and the unlisted-category
-rules are the same in both modes. A link to `tab=frameworks` outside classic mode opens Competencies,
-and one to `view=list` the workspace. In the classic hub the selected row's actions sit in a bar at
-the foot of the page.
+The workspace needs JavaScript. Until it starts, and where it does not, its place has a link to core's own page of the
+context's competency frameworks, *Competency frameworks*, which asks for the same right; the plugin's own fields, usage and
+relations drawn are not there. When the tab cannot be read or the workspace does not start in 20 seconds, the page's context line comes
+back with *Refresh*.
+
+An old address of the classic hub, which the workspace replaced, opens the workspace: `tab=frameworks` with the structures' list
+open, `view=list` in the view last chosen. `classic=1` is ignored.
 
 ### The Competencies tab's workspace
 
@@ -141,8 +138,7 @@ core would refuse (the competency or one of its descendants is in a learning pla
 learning plan or a course, has a user's record or rating, or is a badge criterion) a dialogue lists
 the reasons, with counts that are exact only for a site-level manager (a course category's manager
 sees which reasons apply); otherwise the confirmation says that the competency and every
-descendant, their relations and their prior-learning links are deleted permanently; the list view
-deletes through the same check and dialogues.
+descendant, their relations and their prior-learning links are deleted permanently.
 
 #### The panel
 
@@ -183,7 +179,7 @@ Adding under a competency with a rule, which core would reset, asks before the w
 the form says which rules would go. If another manager moved the competency while the form was open, saving leaves it where
 it is now, unless you chose a parent yourself: then the form asks once more. It also asks once about a rule set meanwhile
 on a parent the save would reset. Adding under a competency that was deleted meanwhile opens nothing: the hub says so and
-takes it off the tree. The two images stand under the colours, before any section your site added. The classic view and the **Learning plans** tab open the same form in Moodle's own
+takes it off the tree. The two images stand under the colours, before any section your site added. The **Learning plans** tab opens the same form in Moodle's own
 dialogue.
 
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
@@ -386,8 +382,7 @@ a move, a new competency, a rename, a deletion (of one or of several, where the 
 changed is read again, and the message says so when that could not be read either.
 
 Adding a competency under a parent that has a rule asks first, because core erases that rule too. The
-outline's **Display options** (identifiers, taxonomy, the rule's icon) are the classic list's, saved in the same
-preference.
+outline's **Display options** (identifiers, taxonomy, the rule's icon) are kept with the hub's other choices.
 
 The read-only `local_dimensions_get_framework_insights` service answers, for one framework, how each
 competency is used (courses, activities, learning plan templates, learning plans), what its rule
@@ -400,12 +395,11 @@ Usage counts are exact only for a viewer who may list every use at the site and 
 any of the capabilities core's lists ask in any context (the administrator excepted); a manager of the
 framework's competencies learns which kinds of use apply, and any other reader nothing about usage.
 
-The workspace is a view of the tab, not a page: it lists exactly the frameworks the list does, in the
-same context, so it is reached from Site administration and from a course category's menu alike,
+The workspace is the tab, not a page of its own: it is reached from Site administration and from a course category's menu alike,
 locked to that category with its subcategories, and keeps the category rules of
 `local_unlistedcourses`. The chosen view is remembered in `local_dimensions_central_display`, and
 the address carries it: `central.php?tab=structure&frameworkid=N&view=map` opens the map
-(`view=outline`, `view=both`, `view=list` the others), and `&competencyid=M` selects and reveals
+(`view=outline`, `view=both` the others), and `&competencyid=M` selects and reveals
 that competency when it belongs to the framework shown (anything else is ignored). The address always names the
 framework shown with its context (`contexttype`, `categoryid`), so a copied link opens the same framework for somebody
 who was last in another. Selecting a
@@ -418,32 +412,25 @@ The workspace is a React component built into one file, `js/esm/build/bundle.js`
 **React Flow** (`@xyflow/react` 13.1.0, MIT), vendored under `js/esm/vendor/xyflow` and declared in
 `thirdpartylibs.xml`; its README says how it was built. Nothing needs to be installed on the site.
 
-### Structures (classic view)
+### Importing a structure
 
-The classic hub's Structures tab lists the frameworks: each is created and edited natively, with
-scale configuration, duplication, a visibility toggle, a delete that asks for a reason, and CSV
-import and export. Each row counts its competencies. An import with *Update the existing structure*
+**Import from CSV** is at the foot of the structures' list, and **Export to CSV** in the menu of the structure shown. An import with
+*Update the existing structure*
 writes the file over the structure of the same ID number: a description or a completion rule the file
 leaves empty is emptied, a hidden structure stays hidden, and no competency is removed. A file with a
 competency whose parent it does not have, with a row without an ID number or a short name, with an ID
 number two rows have, or with a description format Moodle does not have, and a new structure whose ID
-number the site already uses, are refused before anything is written. The same actions are on the workspace's root.
+number the site already uses, are refused before anything is written.
 
 ### Competencies and their rules
 
-The classic view of the Competencies tab shows one framework as a lazy tree with search-and-reveal and drag-and-drop
-to reorder and reparent; a competency is never moved inside itself, which core would accept, breaking its branch up. Core
-erases a parent's completion rule when a child is added under it or
-moves in or out: adding and dragging ask first when there is a rule to lose, and the competency form
-names the rules the chosen parent erases. *Show competency rule* puts each parent's completion rule beside it as a
-chip ("All children are complete", "Points required are met"); *Show taxonomy* and *Show
-identifiers* add the rest. Selecting a competency opens its detail: its label, ID number,
-tags, how many courses, activities and learning plans use it, its description and its related
-competencies.
+Core erases a parent's completion rule when a child is added under it or moves in or out: adding and moving ask first when there
+is a rule to lose, and the competency form names the rules the chosen parent erases. A competency is never moved inside itself,
+which core would accept, breaking its branch up.
 
 ![The Competency rule dialog of a domain: outcome Recommend the competency, rule Points required are met, a point value and a Required box for each child, and the total required to complete](docs/screenshots/hub-rule-editor.png)
 
-*Competency rule* edits core's completion rule in place: the outcome, then *All children are
+**Set the rule…**, in the menu of a competency that has children, edits core's completion rule in place: the outcome, then *All children are
 complete* or *Points required are met*, with points and a required flag per child and the total
 needed.
 
@@ -451,7 +438,7 @@ needed.
 
 ![The Courses and activities dialog of a competency: two linked courses, each with its outcome; one opened to its two linked activities, each with its own outcome and a Completion rule configured chip; the other linked at course level with a Create completion rule chip](docs/screenshots/hub-links.png)
 
-*Courses & activities* links a competency to courses and, inside each course, to activities,
+**Link courses and activities…**, in a competency's menu, links it to courses and, inside each course, to activities,
 without leaving the hub. Each link carries its outcome on completion (attach evidence, send for
 review, complete the competency), and a chip says whether the completion rule that will fire it is
 configured, or offers to create it. A course linked without an activity says so.
@@ -968,8 +955,8 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
 
 - **Five user preferences**: `local_dimensions_central_nav` and `local_dimensions_central_display`
   (the Competency hub's last tab, context, selection, display toggles, the Competencies tab's
-  view, lens, the widths of its panes and whether its panel is hidden, and whether the hub opens in
-  its classic view),
+  view, lens, the widths of its panes and whether its panel is hidden and, for whoever used the classic
+  view, that they are still to be told it is gone),
   `local_dimensions_learner_view` (each learner view's scope, sort and layout),
   `local_dimensions_learner_fav` (the favourite competencies, per plan) and
   `local_dimensions_learner_hero` (which headers are folded). They are kept until the user changes
@@ -985,9 +972,9 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
   plan's competencies with the owner's proficiency for five minutes and is cleared when a rating
   changes; and `returncontext`, a session cache of the plan a learner came from, which expires
   after four hours.
-- **Browser storage**, in the user's own browser only and never sent to the site: the widths of
-  the resizable panes of the Learning plans tab and of the classic list in `localStorage`
-  (`local_dimensions_plans_master_width`, `local_dimensions_structure_master_width`), and the position of the *Return to plan*
+- **Browser storage**, in the user's own browser only and never sent to the site: the width of
+  the resizable panes of the Learning plans tab in `localStorage`
+  (`local_dimensions_plans_master_width`), and the position of the *Return to plan*
   button in `sessionStorage` (`local_dimensions_fab_pos`), which the browser drops when the tab closes.
 - **Events** in the standard log for the hub's administrative decisions (cohort attach and detach,
   links, duplication, cohort roles, bulk enrolment methods, custom field changes). The log store

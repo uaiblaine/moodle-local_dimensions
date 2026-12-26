@@ -18,7 +18,7 @@
  * Modal (dynamic) form to create or edit a competency — for the Competency hub.
  *
  * Runs with no page reload, inside the workspace's window (js/esm/src/hubv2/FormWindow.tsx) or, in the
- * classic list and the Learning plans tab, inside core's dialogue (core_form/modalform); the plugin's
+ * Learning plans tab, inside core's dialogue (core_form/modalform); the plugin's
  * competency custom fields are rendered and saved by competency_handler. Rule
  * configuration is handled separately by the hub's rule_config modal.
  *

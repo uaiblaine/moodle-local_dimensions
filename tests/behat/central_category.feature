@@ -24,18 +24,17 @@ Feature: Reach the Competency hub from a course category
     And the following "local_dimensions > templates" exist:
       | shortname            | category |
       | Engineering template | ENG      |
-    # The classic hub (the Structures tab and the classic list), kept one release behind the context bar's link;
-    # the default mode on the same entry is hub_framework_root.feature's.
-    And the following "user preferences" exist:
-      | user       | preference                       | value            |
-      | catmanager | local_dimensions_central_display | {"classic":true} |
 
   Scenario: A category manager opens the hub from the category page, locked to that category
     Given I am on the "ENG" "category" page logged in as "catmanager"
     When I navigate to "Competency hub" in current page administration
-    Then I should see "Engineering framework"
+    Then I should see "Engineering framework" in the ".local-dimensions-hubv2-tree" "css_element"
     And I should not see "Elsewhere framework"
-    And "System" "button" should not exist
-    And I should see "Engineering" in the "[data-region='locked-context']" "css_element"
-    When I click on "Learning plans" "link"
+    # The workspace's bar names the category, and is no button.
+    And I should see "Engineering" in the "[data-region='bar-context']" "css_element"
+    And "Context: " "button" should not exist
+    # The other tab says it in the page's own line, which the workspace covers.
+    When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
     Then I should see "Engineering template"
+    And I should see "Engineering" in the "[data-region='locked-context']" "css_element"
+    And "System" "button" should not exist

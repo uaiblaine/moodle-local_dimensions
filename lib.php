@@ -121,8 +121,8 @@ function local_dimensions_user_preferences(): array {
     ];
     return [
         \local_dimensions\constants::PREF_CENTRAL_NAV => $definition,
-        // Its `classic` member is written by the hub's context-bar link only, and its lens only by a write that
-        // carries one: a client write keeps the stored value of either (hub_map::clean_display()).
+        // A client write keeps the stored lens and panes it does not choose, and brings nothing of the classic hub back
+        // (hub_map::clean_display()).
         \local_dimensions\constants::PREF_CENTRAL_DISPLAY => $definition + [
             'cleancallback' => [\local_dimensions\output\hub_map::class, 'clean_display'],
         ],

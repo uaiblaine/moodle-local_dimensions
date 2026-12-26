@@ -1,5 +1,8 @@
 # Field map — `FWK` · Structures (as-is)
 
+> **History.** This surface went with the classic hub in `2026100572` (stage S6 of the hub's audit). The structures are in the list
+> under their name in the workspace's bar (`js/esm/src/hubv2/StructurePicker.tsx`); the files named below are in the git history.
+
 A list of structure (competency framework) **cards** for the resolved context. The whole card is a
 selection button: choosing one marks the card and publishes its actions in the **page's sticky
 footer**. The toolbar carries the counter ("· N hidden") and **three** header actions (new / import

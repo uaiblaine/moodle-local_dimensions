@@ -78,17 +78,14 @@ final class hub_map_test extends advanced_testcase {
             // The tab's own strings for the view switch and the mount's placeholder.
             $tabkeys = [
                 'managecompetencies_view',
-                'managecompetencies_view_list',
                 'managecompetencies_view_outline',
                 'managecompetencies_view_map',
                 'managecompetencies_view_both',
                 'hubv2_loading',
-                // The foot of the structures' list and the context bar's link to the other mode.
+                // The foot of the structures' list.
                 'central_frameworks_tab',
                 'hubv2_structures_import',
                 'hubv2_structures_scales',
-                'central_view_classic',
-                'central_view_workspace',
             ];
             foreach ($tabkeys as $key) {
                 $this->assertArrayHasKey($key, $string, "lang/{$lang} lacks {$key}");
@@ -179,7 +176,7 @@ final class hub_map_test extends advanced_testcase {
 
     /**
      * A client write of the display preference keeps the stored lens unless it carries a lens of its own, so a page
-     * left open writes its other choices without taking back a lens chosen since; the stored mode is kept as before.
+     * left open writes its other choices without taking back a lens chosen since.
      *
      * Change that must make it fail: in hub_map::clean_display(), drop the branch that copies the stored lens.
      *
@@ -190,13 +187,12 @@ final class hub_map_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
         $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
-        set_user_preference($name, json_encode(['classic' => true, 'structure' => ['lens' => 'rules', 'tax' => false]]));
+        set_user_preference($name, json_encode(['structure' => ['lens' => 'rules', 'tax' => false]]));
 
-        // A stale page saves another choice: no lens in the write, the stored one stays, and so does the mode.
+        // A stale page saves another choice: no lens in the write, the stored one stays.
         $write = json_encode(['structure' => ['tax' => true, 'view' => 'map']]);
         $stale = json_decode(\core_user::clean_preference($write, $name), true);
         $this->assertSame(['tax' => true, 'view' => 'map', 'lens' => 'rules'], $stale['structure']);
-        $this->assertTrue($stale['classic']);
 
         // The control: the write that follows a choice carries the lens, and it is taken.
         $chosen = json_decode(\core_user::clean_preference(json_encode(['structure' => ['lens' => 'usage']]), $name), true);
@@ -211,6 +207,81 @@ final class hub_map_test extends advanced_testcase {
         $none = json_decode(\core_user::clean_preference(json_encode(['structure' => ['id' => true]]), $name), true);
         $this->assertSame(['id' => true], $none['structure']);
         $this->assertArrayNotHasKey('structure', json_decode(\core_user::clean_preference(json_encode([]), $name), true));
+    }
+
+    /**
+     * The hub's script saves the display through core's preference service, which stores what the callback cleans: the
+     * choices as they were sent, and nothing of the classic hub's mode.
+     *
+     * @return void
+     */
+    public function test_a_display_save_goes_through_cores_service_and_is_stored(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        $save = static function (array $display) use ($name): array {
+            $_POST['sesskey'] = sesskey();
+            $result = \core_external\external_api::call_external_function('core_user_set_user_preferences', [
+                'preferences' => [['name' => $name, 'value' => json_encode($display), 'userid' => 0]],
+            ]);
+            self::assertFalse($result['error'], 'The hub\'s own display save is accepted');
+            return json_decode((string) get_user_preferences($name), true);
+        };
+
+        $this->assertSame(['structure' => ['tax' => true]], $save(['structure' => ['tax' => true]]));
+        $this->assertSame(['structure' => ['tax' => false]], $save(['classic' => true, 'structure' => ['tax' => false]]));
+    }
+
+    /**
+     * No write brings back what the classic hub alone read, whatever is stored: a page left open over the upgrade sends all of
+     * it. The rest of the write is stored as it came.
+     *
+     * @return void
+     */
+    public function test_a_display_write_brings_nothing_of_the_classic_hub_back(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        $kept = ['structure' => ['tax' => true, 'showhidden' => true], 'panels' => ['planslist' => true],
+            'plansshowdisabled' => true];
+        $old = [
+            'classic' => true,
+            'frameworksshowhidden' => true,
+            'structure' => ['tax' => true, 'showhidden' => true],
+            'panels' => ['structure' => false, 'planslist' => true],
+            'plansshowdisabled' => true,
+        ];
+        foreach ([null, $old] as $stored) {
+            if ($stored) {
+                set_user_preference($name, json_encode($stored));
+            }
+            $this->assertEquals($kept, json_decode(\core_user::clean_preference(json_encode($old), $name), true));
+        }
+        // A section that is none is left as it came.
+        $this->assertSame(['panels' => 3], hub_map::without_retired(['classic' => true, 'panels' => 3]));
+    }
+
+    /**
+     * The mark that the classic view is gone outlives every write but the one that closes the line, and no write makes it.
+     *
+     * @return void
+     */
+    public function test_the_mark_of_the_classic_view_goes_only_when_the_line_is_closed(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        $write = static fn(array $display): array =>
+            json_decode(\core_user::clean_preference(json_encode($display), $name), true);
+
+        $this->assertSame([], $write(['classicgone' => true]), 'The upgrade alone makes it');
+
+        set_user_preference($name, json_encode(['classicgone' => true]));
+        foreach ([[], ['classicgone' => true], ['classicgone' => 0], ['classicgone' => null]] as $display) {
+            $kept = $write(['plansshowdisabled' => true] + $display);
+            $this->assertSame(['plansshowdisabled' => true, 'classicgone' => true], $kept);
+        }
+        // The control: the line is closed.
+        $this->assertSame(['plansshowdisabled' => true], $write(['plansshowdisabled' => true, 'classicgone' => false]));
     }
 
     /**
@@ -265,9 +336,9 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $panes = static fn(array $display): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false, 'none', $display)['panes'];
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [], 'none', $display)['panes'];
         $none = ['outline' => 0, 'panel' => 0, 'panelhidden' => false];
-        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['panes']);
+        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['panes']);
         $this->assertSame($none, $panes(['outlinewidth' => 20, 'panelwidth' => 'x', 'panelhidden' => 1, 'lens' => 'rules']));
         $this->assertSame(
             ['outline' => 300, 'panel' => 500, 'panelhidden' => true],
@@ -285,7 +356,7 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $words = static fn(): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['usageaccess'];
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['usageaccess'];
         $this->setUser($this->getDataGenerator()->create_user());
         $this->assertSame(['courses' => 'none', 'activities' => 'none', 'templates' => 'none'], $words());
         // The control.
@@ -326,10 +397,10 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $props = static fn(string $lens): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false, $lens);
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [], $lens);
         $this->assertSame('rules', $props('rules')['lens']);
         $this->assertSame('none', $props('everything')['lens']);
-        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['lens']);
+        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['lens']);
     }
 
     /**
@@ -346,11 +417,11 @@ final class hub_map_test extends advanced_testcase {
         require_once(__DIR__ . '/../fixtures/hook/panel_sections_listener.php');
 
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([]));
-        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['sections']);
+        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['sections']);
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([
             'local_dimensions' => __DIR__ . '/../fixtures/hook/panel_sections_hooks.php',
         ]));
-        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['sections']);
+        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['sections']);
     }
 
     /**
@@ -367,8 +438,8 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
 
-        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], false)['appearance']);
-        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures, [], false)['appearance'];
+        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['appearance']);
+        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures, [], [])['appearance'];
         $this->assertSame(['tag1', 'tag2', 'type'], array_keys($options));
         $this->assertSame(['Edit me 1', 'Edit me 2', 'Edit me 3'], $options['tag1']);
         $this->assertSame('Activities', $options['type'][0]);
@@ -424,5 +495,19 @@ final class hub_map_test extends advanced_testcase {
             $this->assertStringNotContainsString($call, $before, "hubv2.php calls {$call} before its gate");
         }
         $this->assertStringNotContainsString('local_dimensions_centralv2', $source);
+    }
+
+    /**
+     * The hub's page writes nothing: an address opens a tab, a view or a structure, and what a viewer keeps is written by the
+     * page's script alone. The classic hub's address saved its mode as it was opened.
+     *
+     * @return void
+     */
+    public function test_the_hub_page_writes_nothing_as_it_is_opened(): void {
+        $source = (string) file_get_contents(__DIR__ . '/../../central.php');
+        $this->assertStringContainsString("optional_param('tab', '', PARAM_ALPHA)", $source, 'Control: the page was read');
+        foreach (['set_user_preference', 'unset_user_preference', 'sesskey', 'redirect(', 'set_config', '$DB'] as $write) {
+            $this->assertStringNotContainsString($write, $source);
+        }
     }
 }

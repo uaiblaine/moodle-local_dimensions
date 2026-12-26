@@ -21,7 +21,6 @@ use context_coursecat;
 use context_system;
 use local_dimensions\helper;
 use local_dimensions\output\central\contextbar;
-use local_dimensions\output\dynamictabs\frameworks;
 use local_dimensions\output\dynamictabs\plans;
 use local_dimensions\output\dynamictabs\structure;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -41,7 +40,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\local\unlisted_categories::class)]
 #[CoversClass(\local_dimensions\local\framework_list::class)]
 #[CoversClass(\local_dimensions\helper::class)]
-#[CoversClass(\local_dimensions\output\dynamictabs\frameworks::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\structure::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\plans::class)]
 #[CoversClass(\local_dimensions\output\central\contextbar::class)]
@@ -116,19 +114,28 @@ final class hub_unlisted_children_test extends advanced_testcase {
     }
 
     /**
-     * The names a tab lists on the locked entry of a category, sorted.
+     * The templates the Learning plans tab lists on the locked entry of a category, sorted.
      *
-     * @param string $tabclass The tab class.
      * @param int $categoryid The category id.
-     * @param string $listkey The export key holding the list.
-     * @param array $extra Further pane data (the hub's mode, `classic`).
-     * @return array
+     * @return string[]
      */
-    private function names(string $tabclass, int $categoryid, string $listkey, array $extra = []): array {
+    private function templates(int $categoryid): array {
         global $PAGE;
-        $tab = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => 1] + $extra);
-        $data = $tab->export_for_template($PAGE->get_renderer('core'));
-        $names = array_map(static fn(array $row): string => (string) ($row['shortname'] ?? $row['name']), $data[$listkey]);
+        $tab = new plans(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => 1]);
+        $names = array_column($tab->export_for_template($PAGE->get_renderer('core'))['templates'], 'name');
+        sort($names);
+        return $names;
+    }
+
+    /**
+     * The names of the structures the workspace lists from the locked entry of a category, sorted.
+     *
+     * @param int $categoryid The category id.
+     * @return string[]
+     */
+    private function listed(int $categoryid): array {
+        $list = new framework_list(context_coursecat::instance($categoryid), true);
+        $names = array_column($list->page('', true, 0, 0, 25)['items'], 'shortname');
         sort($names);
         return $names;
     }
@@ -174,23 +181,18 @@ final class hub_unlisted_children_test extends advanced_testcase {
     }
 
     /**
-     * Frameworks and Structure leave out the unlisted child's framework for an unrelated viewer.
+     * The workspace's list leaves out the unlisted child's framework for an unrelated viewer.
      *
      * @return void
      */
-    public function test_framework_lists_withhold_the_unlisted_child(): void {
+    public function test_the_structures_list_withholds_the_unlisted_child(): void {
         $this->resetAfterTest();
         $f = $this->fixture();
         $parentid = (int) $f['parent']->id;
-        $both = ['Framework in child', 'Framework in parent'];
-        $this->assertSame($both, $this->names(frameworks::class, $parentid, 'frameworks'), 'Control: the administrator');
-        $list = ['classic' => 1, 'view' => 'list'];
-        $this->assertSame($both, $this->names(structure::class, $parentid, 'frameworks', $list), 'Control: the administrator');
+        $this->assertSame(['Framework in child', 'Framework in parent'], $this->listed($parentid), 'Control: the administrator');
 
         $this->setUser($f['user']);
-        $this->assertSame(['Framework in parent'], $this->names(frameworks::class, $parentid, 'frameworks'));
-        // The workspace, which exports no list, is test_the_workspace_tells_nothing_of_the_unlisted_child()'s.
-        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, 'frameworks', $list));
+        $this->assertSame(['Framework in parent'], $this->listed($parentid));
     }
 
     /**
@@ -269,10 +271,10 @@ final class hub_unlisted_children_test extends advanced_testcase {
         role_assign($this->getDataGenerator()->create_role(), (int) $f['user']->id, $childcontext->id);
 
         $this->setUser($f['user']);
-        $this->assertSame(
-            ['Framework in child', 'Framework in parent'],
-            $this->names(frameworks::class, (int) $f['parent']->id, 'frameworks')
-        );
+        $this->assertSame(['Framework in child', 'Framework in parent'], $this->listed((int) $f['parent']->id));
+        // Control: somebody with no role there.
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertSame(['Framework in parent'], $this->listed((int) $f['parent']->id));
     }
 
     /**
@@ -284,10 +286,10 @@ final class hub_unlisted_children_test extends advanced_testcase {
         $this->resetAfterTest();
         $f = $this->fixture();
         $parentid = (int) $f['parent']->id;
-        $this->assertSame(['Template in child', 'Template in parent'], $this->names(plans::class, $parentid, 'templates'));
+        $this->assertSame(['Template in child', 'Template in parent'], $this->templates($parentid));
 
         $this->setUser($f['reader']);
-        $this->assertSame(['Template in parent'], $this->names(plans::class, $parentid, 'templates'));
+        $this->assertSame(['Template in parent'], $this->templates($parentid));
     }
 
     /**
@@ -318,13 +320,14 @@ final class hub_unlisted_children_test extends advanced_testcase {
         $this->resetAfterTest();
         $f = $this->fixture();
         $parentid = (int) $f['parent']->id;
+        $this->setUser($f['reader']);
+        $this->assertSame(['Framework in parent'], $this->listed($parentid), 'Control: with the plugin');
         $property = new \ReflectionProperty(unlisted_categories::class, 'categoryapi');
         try {
             $property->setValue(null, 'local_dimensions\\local\\no_such_category_api');
             $this->setUser($f['reader']);
-            $frameworknames = $this->names(frameworks::class, $parentid, 'frameworks');
-            $this->assertSame(['Framework in child', 'Framework in parent'], $frameworknames);
-            $this->assertSame(['Template in child', 'Template in parent'], $this->names(plans::class, $parentid, 'templates'));
+            $this->assertSame(['Framework in child', 'Framework in parent'], $this->listed($parentid));
+            $this->assertSame(['Template in child', 'Template in parent'], $this->templates($parentid));
             $this->assertSame(2, helper::count_templates_in_subtree(context_coursecat::instance($parentid)));
         } finally {
             $property->setValue(null, unlisted_categories::CATEGORY_API);

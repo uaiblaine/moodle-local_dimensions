@@ -1,5 +1,9 @@
 # Field map — the five `dynamic_form` bodies (as-is)
 
+> Since `2026100572` the forms of a structure and its import open from the structures' list of the workspace, and a competency's form
+> from the competency's own menu or panel there: the Structures tab, the sticky footer of both tabs, `frameworks.mustache` and what is
+> said below of `structure.js` went with the classic hub. The forms are as they were.
+
 The kit maps the **shell** of every modal (`modal-shell.html`); this file maps the **bodies** of
 `core_form\dynamic_form` (the gap recorded in [`mod-scale.md`](mod-scale.md) and in the README). An
 `ls classes/form/` returns **five**, all opened as `core_form/modalform` (no page reload):
@@ -201,7 +205,7 @@ what lets the preview that follows promise that nothing has happened yet.
 **Validation (`form.php:172-191`) — server-only:** an **empty** file (`:176-179`), one the parser
 refuses, and one **with no template row** (`:187-189`, `central_plans_import_notemplaterow`). The
 parser's **own** error is carried through verbatim (`:185-186`) rather than replaced by a generic
-message, so "this looks like a competency structure file, import it from the Structures tab" survives
+message, so "This looks like a competency structure file, not a learning plan file. Import it with…" survives
 to the user instead of becoming "the file could not be read".
 
 **Design controls:** the upload, the delimiter, the encoding and the update toggle — four, exactly as

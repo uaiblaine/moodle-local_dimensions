@@ -28,7 +28,7 @@ import {listStructures} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
 import StructurePicker, {forgetPicker} from '../../src/hubv2/StructurePicker';
 import type {StructurePickerHandle} from '../../src/hubv2/StructurePicker';
-import type {StructureItem, StructurePage, StructureRequest} from '../../src/hubv2/types';
+import type {StructureItem, StructurePage, StructureRequest, Structures} from '../../src/hubv2/types';
 
 let showhidden = false;
 const saveDisplay = jest.fn();
@@ -57,7 +57,7 @@ const item = (id: number, shortname: string, extra: Partial<StructureItem> = {})
 let server: StructureItem[] = [];
 const calls = {
     onClose: jest.fn(), onChoose: jest.fn(), onAct: jest.fn(), onShown: jest.fn(), onGone: jest.fn(), onNew: jest.fn(),
-    onImport: jest.fn(), onMode: jest.fn(),
+    onImport: jest.fn(),
 };
 
 /**
@@ -97,15 +97,16 @@ const settle = async(): Promise<void> => {
  * Open the list over a structure, the first one when it is not said.
  *
  * @param {object} shown The structure shown.
+ * @param {object} rights What may be done in the place, where it is not what a manager may.
  * @returns {object} The handle the workspace has, and what takes the list away.
  */
-const open = async(shown: StructureItem = server[0]) => {
+const open = async(shown: StructureItem = server[0], rights: Partial<Structures> = {}) => {
     const handle = createRef<StructurePickerHandle>();
     if (!document.getElementById('anchor')) {
         document.body.insertAdjacentHTML('beforeend', '<button id="anchor"></button>');
     }
-    const {unmount} = render(<StructurePicker labels={labels} place="System" shown={shown} classic={false} id="list" rtl={false}
-        structures={{contextid: 1, children: false, cancreate: true, canscalespage: false, scalesurl: ''}} mac={false}
+    const {unmount} = render(<StructurePicker labels={labels} place="System" shown={shown} id="list" rtl={false}
+        structures={{contextid: 1, children: false, cancreate: true, canscalespage: false, scalesurl: '', ...rights}} mac={false}
         anchor={document.getElementById('anchor') as HTMLElement} pickerRef={handle} {...calls}
         menuOf={(one) => menuActionsFor({
             node: null, frameworkcanmanage: one.canmanage, moving: null, first: true, last: true, layout: 'both', empty: false,
@@ -231,6 +232,19 @@ describe('the foot', () => {
         expect([room() !== null, box()]).toEqual([true, null]);
         await act(async() => give(answer({contextid: 1, currentid: 5})));
         expect([room(), box() !== null]).toEqual([null, true]);
+    });
+
+    it('is not drawn where it has nothing: a reader makes nothing, sees to no scale and manages no hidden one', async() => {
+        const foot = (): Element | null => document.querySelector('.local-dimensions-hubv2-popover-foot');
+        const reader = {cancreate: false, canscalespage: false};
+        server = server.filter((one) => one.visible);
+        const {unmount} = await open(server[0], reader);
+        expect(foot()).toBeNull();
+        unmount();
+        // Control: whoever manages a hidden one below has the line that shows it.
+        server.push(item(9, 'Tucked', {visible: false}));
+        await open(server[0], reader);
+        expect(foot()).toContainElement(screen.getByRole('checkbox'));
     });
 });
 

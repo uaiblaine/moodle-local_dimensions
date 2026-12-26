@@ -17,8 +17,7 @@
  * The hub where there is no structure to show: the bar with the context alone, and under it why, with the ways on.
  *
  * Either a category is still to be chosen, or the context has no structure the viewer is shown. A person who manages there makes
- * or imports the first one here. Both offer "Refresh", for whoever waits for a colleague's, and the way to the hub's other view,
- * which is the page's own link: that one carries the session key, and stays the page's.
+ * or imports the first one here. Both offer "Refresh", for whoever waits for a colleague's.
  *
  * The tab asks this one too before it draws itself again (useredraw.ts): an open list would go with the drawing.
  *
@@ -34,9 +33,9 @@ import type {BarLayer} from './Bar';
 import {useBarFocus} from './barfocus';
 import type {BarButtons} from './barfocus';
 import FormWindow from './FormWindow';
-import {followModeLink} from './modelink';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
+import {useNoList} from './openlist';
 import {usePlaces} from './useplace';
 import {useExpandedVisit} from './useexpanded';
 import {useRedraw} from './useredraw';
@@ -49,7 +48,7 @@ import type {StructureForm} from './usestructures';
  * @param {object} props The page's props and the loaded labels.
  * @returns {ReactNode} It.
  */
-const EmptyHub = ({labels, context, classic, structures, rtl}: EmptyProps & {labels: Labels}): ReactNode => {
+const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labels}): ReactNode => {
     const root = useRef<HTMLDivElement>(null);
     const title = useRef<HTMLParagraphElement>(null);
     const contextbutton = useRef<HTMLButtonElement>(null);
@@ -72,6 +71,7 @@ const EmptyHub = ({labels, context, classic, structures, rtl}: EmptyProps & {lab
     // Whichever button asked, this is what there is of the bar now; where the category is fixed, not even that.
     useBarFocus(root, () => contextbutton.current ?? title.current);
     useExpandedVisit(root);
+    useNoList(root);
 
     /**
      * Open the form's window, or close it with null.
@@ -129,10 +129,6 @@ const EmptyHub = ({labels, context, classic, structures, rtl}: EmptyProps & {lab
                 <div className="local-dimensions-hubv2-emptyways">
                     <button type="button" className="local-dimensions-hubv2-quiet" onClick={() => show(0, {from: 'context'})}>
                         <i className="fa fa-rotate" aria-hidden="true" />{labels['core:refresh']}
-                    </button>
-                    <button type="button" className="local-dimensions-hubv2-quiet" onClick={followModeLink}>
-                        <i className={`fa ${classic ? 'fa-diagram-project' : 'fa-table-list'}`} aria-hidden="true" />
-                        {classic ? labels.central_view_workspace : labels.central_view_classic}
                     </button>
                 </div>
             </div>

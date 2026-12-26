@@ -17,8 +17,8 @@
  * The uses of a competency in words, under the panel's numbers and in the usage window: a name each, a link to its page
  * where it has one, and what tells it from another of the same name.
  *
- * A link opens another tab, as the classic list's do, and says so. The table keeps its roles written out: on a narrow page
- * the stylesheet lays its rows out as blocks, and a table that is not drawn as one loses the roles its elements imply.
+ * A link opens another tab, and says so. The table keeps its roles written out: on a narrow page the stylesheet lays its rows
+ * out as blocks, and a table that is not drawn as one loses the roles its elements imply.
  *
  * @module     local_dimensions/hubv2/UsageRows
  * @copyright  2026 Anderson Blaine

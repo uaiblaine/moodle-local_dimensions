@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Toggle a competency framework's visibility (Competency hub Frameworks tab).
+ * Toggle a competency framework's visibility (Competency hub).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine

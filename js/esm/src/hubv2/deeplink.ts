@@ -19,8 +19,8 @@
  * The address is rewritten in place (history.replaceState: selecting never adds a history entry), and
  * only its competencyid (or lens) parameter changes; the path, the other parameters and the fragment that names
  * the hub's open tab stay. What the link reveals on the next visit is decided by the server, which
- * reveals it only when the competency belongs to the framework the map shows. The list view's AMD
- * twin is amd/src/central/deeplink.js; keep the two in step.
+ * reveals it only when the competency belongs to the framework the map shows. The view and the place
+ * are written by the page's script (amd/src/central/deeplink.js), in the same way.
  *
  * @module     local_dimensions/hubv2/deeplink
  * @copyright  2026 Anderson Blaine
@@ -90,5 +90,24 @@ export const rememberLens = (lens: string): void => {
     const next = withLens(window.location.href, lens);
     if (next !== window.location.href) {
         window.history.replaceState(window.history.state, '', next);
+    }
+};
+
+/** The address parameter that names the hub's tab, the Structures tab of before in it, and what that one is now. */
+const TAB_PARAM = 'tab';
+const STRUCTURES_TAB = 'frameworks';
+const COMPETENCIES_TAB = 'structure';
+
+/**
+ * Have an old address of the Structures tab name the Competencies tab, which it opened: loaded again, it would open the list
+ * of the structures once more. Any other address stays as it is.
+ *
+ * @returns {void}
+ */
+export const forgetStructuresTab = (): void => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(TAB_PARAM) === STRUCTURES_TAB) {
+        url.searchParams.set(TAB_PARAM, COMPETENCIES_TAB);
+        window.history.replaceState(window.history.state, '', url.href);
     }
 };

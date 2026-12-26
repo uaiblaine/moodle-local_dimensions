@@ -14,11 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The switch between the workspace's views, in its bar: the tree, the map or both, and in classic mode the classic list too.
+ * The switch between the workspace's views, in its bar: the tree, the map or both.
  *
- * The Design System's segmented control as a view switch: one pressed cell of a few. It has the classes and the attributes of
- * the switch the page draws over the classic list (templates/central/structure.mustache), but none of its
- * `data-action="switch-view"`: the page's script binds every button that carries it, and a press here would act twice.
+ * The Design System's segmented control as a view switch: one pressed cell of a few.
  *
  * @module     local_dimensions/hubv2/ViewSwitch
  * @copyright  2026 Anderson Blaine
@@ -30,12 +28,8 @@ import {BAR_TIP} from './barfit';
 import type {Layout} from './selection';
 import type {Labels} from './strings';
 
-/** A view of the tab (structure::VIEWS): one of the workspace's, or the classic list. */
-export type TabView = Layout | 'list';
-
-/** Each view's cell, in the switch's order (structure::view_cells()). */
-const CELLS: {view: TabView, label: string, icon: string}[] = [
-    {view: 'list', label: 'managecompetencies_view_list', icon: 'fa-list'},
+/** Each view's cell, in the switch's order (structure::WORKSPACE_VIEWS). */
+const CELLS: {view: Layout, label: string, icon: string}[] = [
     {view: 'outline', label: 'managecompetencies_view_outline', icon: 'fa-folder-tree'},
     {view: 'map', label: 'managecompetencies_view_map', icon: 'fa-sitemap'},
     {view: 'both', label: 'managecompetencies_view_both', icon: 'fa-table-columns'},
@@ -45,9 +39,7 @@ const CELLS: {view: TabView, label: string, icon: string}[] = [
 export type ViewSwitchProps = {
     labels: Labels,
     layout: Layout,
-    // Whether the hub is in classic mode, where the classic list has a cell.
-    classic: boolean,
-    onView: (view: TabView) => void,
+    onView: (view: Layout) => void,
 };
 
 /**
@@ -56,10 +48,10 @@ export type ViewSwitchProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The switch.
  */
-const ViewSwitch = ({labels, layout, classic, onView}: ViewSwitchProps): ReactNode => (
+const ViewSwitch = ({labels, layout, onView}: ViewSwitchProps): ReactNode => (
     <div className="local-dimensions-central-viewswitch local-dimensions-hubv2-bar-views" role="group"
         aria-label={labels.managecompetencies_view}>
-        {CELLS.filter(({view}) => classic || view !== 'list').map(({view, label, icon}) => (
+        {CELLS.map(({view, label, icon}) => (
             <button
                 key={view}
                 type="button"

@@ -1,0 +1,1 @@
+s/(Promise<unknown> =>\n)    (call\('core_competency_update_competency', \{\n        competency: \{id, ruletype: config\.ruletype, .*?\n    \}\));/$1    call('core_competency_read_competency', {id}).then(() => $2);/s;

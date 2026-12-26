@@ -26,12 +26,12 @@ namespace local_dimensions\output\dynamictabs;
 
 use advanced_testcase;
 use context_coursecat;
+use local_dimensions\external\list_frameworks;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * The locked category entry lists the category and its descendants; the site entry lists one context.
  */
-#[CoversClass(\local_dimensions\output\dynamictabs\frameworks::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\structure::class)]
 #[CoversClass(\local_dimensions\output\dynamictabs\plans::class)]
 final class scope_test extends advanced_testcase {
@@ -56,47 +56,48 @@ final class scope_test extends advanced_testcase {
     }
 
     /**
-     * Export a tab for a category, locked or not, and return the names it lists.
+     * The templates the Learning plans tab lists for a category, locked or not.
      *
-     * @param string $tabclass The tab class.
      * @param int $categoryid The category id.
      * @param bool $locked Whether the pane is the locked category entry.
-     * @param string $listkey The export key holding the list.
-     * @param array $extra Further pane data.
-     * @return array Sorted names.
+     * @return string[] Sorted names.
      */
-    private function names(string $tabclass, int $categoryid, bool $locked, string $listkey, array $extra = []): array {
+    private function templates(int $categoryid, bool $locked): array {
         global $PAGE;
-        $tab = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked] + $extra);
-        $data = $tab->export_for_template($PAGE->get_renderer('core'));
-        $names = array_map(static fn(array $row): string => (string) ($row['shortname'] ?? $row['name']), $data[$listkey]);
+        $tab = new plans(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked]);
+        $names = array_column($tab->export_for_template($PAGE->get_renderer('core'))['templates'], 'name');
         sort($names);
         return $names;
     }
 
     /**
-     * Frameworks and structure list the child category's frameworks only on the locked entry.
+     * The structures the workspace lists for a category, locked or not: what the list's service answers when it is asked with
+     * what the Competencies tab tells the page of the place.
+     *
+     * @param int $categoryid The category id.
+     * @param bool $locked Whether the pane is the locked category entry.
+     * @return string[] Sorted names.
+     */
+    private function structures(int $categoryid, bool $locked): array {
+        global $PAGE;
+        $tab = new structure(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked]);
+        $told = json_decode($tab->export_for_template($PAGE->get_renderer('core'))['mapprops'], true)['structures'];
+        $names = array_column(list_frameworks::execute($told['contextid'], $told['children'])['items'], 'shortname');
+        sort($names);
+        return $names;
+    }
+
+    /**
+     * The workspace lists the child category's structures only on the locked entry.
      *
      * @return void
      */
-    public function test_frameworks_and_structure_widen_to_descendants_only_when_locked(): void {
+    public function test_structures_widen_to_descendants_only_when_locked(): void {
         $this->resetAfterTest();
-        $f = $this->fixture();
-        $parentid = (int) $f['parent']->id;
+        $parentid = (int) $this->fixture()['parent']->id;
 
-        $this->assertSame(['Framework in parent'], $this->names(frameworks::class, $parentid, false, 'frameworks'));
-        $this->assertSame(
-            ['Framework in child', 'Framework in parent'],
-            $this->names(frameworks::class, $parentid, true, 'frameworks')
-        );
-
-        // The classic list, which exports them; the workspace's rule is framework_list's (framework_list_test).
-        $list = ['classic' => 1, 'view' => 'list'];
-        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, false, 'frameworks', $list));
-        $this->assertSame(
-            ['Framework in child', 'Framework in parent'],
-            $this->names(structure::class, $parentid, true, 'frameworks', $list)
-        );
+        $this->assertSame(['Framework in parent'], $this->structures($parentid, false));
+        $this->assertSame(['Framework in child', 'Framework in parent'], $this->structures($parentid, true));
     }
 
     /**
@@ -109,10 +110,10 @@ final class scope_test extends advanced_testcase {
         $f = $this->fixture();
         $parentid = (int) $f['parent']->id;
 
-        $this->assertSame(['Template in parent'], $this->names(plans::class, $parentid, false, 'templates'));
+        $this->assertSame(['Template in parent'], $this->templates($parentid, false));
         $this->assertSame(
             ['Template in child', 'Template in parent'],
-            $this->names(plans::class, $parentid, true, 'templates')
+            $this->templates($parentid, true)
         );
     }
 
@@ -127,8 +128,8 @@ final class scope_test extends advanced_testcase {
         $f = $this->fixture();
         $childid = (int) $f['child']->id;
 
-        $this->assertSame(['Framework in child'], $this->names(frameworks::class, $childid, true, 'frameworks'));
-        $this->assertSame(['Template in child'], $this->names(plans::class, $childid, true, 'templates'));
+        $this->assertSame(['Framework in child'], $this->structures($childid, true));
+        $this->assertSame(['Template in child'], $this->templates($childid, true));
     }
 
     /**
@@ -147,7 +148,7 @@ final class scope_test extends advanced_testcase {
         $ccg->create_template(['shortname' => 'Hidden in parent', 'contextid' => $parentcontext->id, 'visible' => 0]);
         $ccg->create_template(['shortname' => 'Hidden in child', 'contextid' => $childcontext->id, 'visible' => 0]);
         $all = ['Hidden in child', 'Hidden in parent', 'Template in child', 'Template in parent'];
-        $this->assertSame($all, $this->names(plans::class, (int) $f['parent']->id, true, 'templates'), 'Control');
+        $this->assertSame($all, $this->templates((int) $f['parent']->id, true), 'Control');
 
         $user = $this->getDataGenerator()->create_user();
         $roleid = $this->getDataGenerator()->create_role();
@@ -160,7 +161,7 @@ final class scope_test extends advanced_testcase {
 
         $this->assertSame(
             ['Hidden in parent', 'Template in child', 'Template in parent'],
-            $this->names(plans::class, (int) $f['parent']->id, true, 'templates')
+            $this->templates((int) $f['parent']->id, true)
         );
     }
 }

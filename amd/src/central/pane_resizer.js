@@ -18,7 +18,7 @@
  *
  * The layout is a flex row whose master (left) pane reads its width from a custom property and
  * whose detail pane fills the rest; this module only maintains that property. Used by the
- * Structure and Learning plans tabs.
+ * Learning plans tab.
  *
  * @module     local_dimensions/central/pane_resizer
  * @copyright  2026 Anderson Blaine

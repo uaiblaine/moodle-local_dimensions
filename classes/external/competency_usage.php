@@ -40,8 +40,8 @@ use local_dimensions\local\usage_access;
 use moodle_url;
 
 /**
- * Web service: read-only usage lists for one competency, with their numbers, backing the clickable counters of the
- * classic list's detail pane and the workspace's panel.
+ * Web service: read-only usage lists for one competency, with their numbers, backing the workspace's panel and its usage
+ * window, and the number of activities on a competency's card in the Learning plans tab.
  *
  * One rule for each kind, held for the number and for the list alike. A course counts for whoever manages its
  * competencies and may still enter it as staff ({@see helper::manageable_course_constraint()}), an activity when its

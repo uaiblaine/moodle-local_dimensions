@@ -98,9 +98,9 @@ describe('the visit', () => {
         return <div ref={root} />;
     };
 
-    it('keeps the page covered from a structure to the next one or to none, and not past the classic list or another tab', () => {
+    it('keeps the page covered from a structure to the next one or to none, and not past another tab', () => {
         const kept = ['<div data-region="structure" data-view="both"></div>', '<div data-region="structure" data-view="map"></div>',
-            '<div data-region="structure" data-view="list"></div>', ''].map((next) => {
+            '<div data-region="plans"></div>', ''].map((next) => {
             keepView({...keptView(), minimap: true, expanded: true});
             const tab = document.body.appendChild(document.createElement('div'));
             tab.dataset.tabContent = 'structure';

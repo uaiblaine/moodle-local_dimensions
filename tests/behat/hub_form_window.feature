@@ -284,9 +284,15 @@ Feature: Edit a competency in the workspace's window
     And I should see "\"Leaf A2\" added." in the ".local-dimensions-hubv2-layout > [aria-live='polite']" "css_element"
 
   Scenario: The window and Moodle's own dialogue, given the same input, leave the same data, custom fields and files
+    Given the following "core_competency > templates" exist:
+      | shortname |
+      | Induction |
+    And the following "core_competency > template_competencies" exist:
+      | template  | competency |
+      | Induction | TC         |
     # Two paragraphs: the editor puts a line end between them, which the two could send differently. The time of the
     # date is given too: left alone, it is the minute each form was opened in.
-    Given I press the alt enter key
+    And I press the alt enter key
     And the field "ID number" in the "Edit competency" "dialogue" matches value "TB"
     And I expand all fieldsets
     And I set the following fields in the "Edit competency" "dialogue" to these values:
@@ -303,15 +309,11 @@ Feature: Edit a competency in the workspace's window
     And I upload "lib/tests/fixtures/gd-logo.png" file to "Card image" filemanager
     And I click on "Save changes" "button" in the "Edit competency" "dialogue"
     And "Edit competency" "dialogue" should not exist
-    # The classic view opens the same form in core_form/modalform.
-    When I click on "Structure: Behat framework" "button"
-    And I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
-    And "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
-    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
-    And I click on "Classic" "button" in the ".local-dimensions-central-viewswitch" "css_element"
-    # By its ID number: the row of the other, now "Twin", reads "Twin Competency TB", which holds "Twin C".
-    And I click on "[data-action='select'][data-idnumber='TC']" "css_element"
-    And I click on "[data-action='edit']" "css_element"
+    # The Learning plans tab opens the same form in core_form/modalform.
+    When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Induction" "button"
+    And I click on "Actions: Twin C" "button"
+    And I click on "Edit competency" "button" in the "Twin C" "list_item"
     And ".modal.show .modal-form-dialogue" "css_element" should exist
     And the field "ID number" in the "Edit competency" "dialogue" matches value "TC"
     And I expand all fieldsets

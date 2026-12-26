@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the hub that cannot be drawn, and for the hub with no structure to show.
+ * Tests for the hub with no structure to show.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -23,7 +23,6 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {noteFocus, takeFocus} from '../../src/hubv2/barfocus';
-import {Boundary} from '../../src/hubv2/Boundary';
 import EmptyHub from '../../src/hubv2/EmptyHub';
 import type {FormWindowProps} from '../../src/hubv2/FormWindow';
 import {REDRAW_EVENT} from '../../src/hubv2/selection';
@@ -86,43 +85,14 @@ beforeEach(() => {
     takeFocus();
 });
 
-describe('a workspace that breaks', () => {
-    it('says so, and has the page bring its own line back, at the first drawing and at a later one', async() => {
-        const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        const Part = ({broken}: {broken: boolean}): ReactNode => {
-            if (broken) {
-                throw new Error('no such member');
-            }
-            return <p>drawn</p>;
-        };
-        const page = (broken: boolean): ReactNode => (
-            <Tab><Boundary words="cannot be drawn"><Part broken={broken} /></Boundary></Tab>
-        );
-        const {rerender, unmount} = render(page(false));
-        await settle();
-        expect(screen.getByText('drawn')).toBeInTheDocument();
-        expect(follow).not.toHaveBeenCalled();
-        rerender(page(true));
-        await settle();
-        expect(screen.getByRole('alert')).toHaveTextContent('cannot be drawn');
-        expect(screen.getByTestId('region')).toHaveAttribute('data-stalled', '1');
-        expect(follow).toHaveBeenCalledTimes(1);
-        unmount();
-        render(page(true));
-        await settle();
-        expect(follow).toHaveBeenCalledTimes(2);
-        quiet.mockRestore();
-    });
-});
-
 describe('the hub with no structure', () => {
     const SITE = {type: 'system' as const, id: 0, name: '', path: '', hidden: false, locked: false, needscategory: false,
         cansystem: true, offershidden: false};
     const STRUCTURES = {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'};
     const hub = (extra: Partial<EmptyProps> = {}, stalled?: string): ReactNode => (
         <Tab stalled={stalled}>
-            <EmptyHub framework={null} context={SITE} classic={false} structures={STRUCTURES} rtl={false} labels={labels}
-                {...extra} />
+            <EmptyHub framework={null} context={SITE} wayout={{url: '/core', label: 'Competency frameworks', waiting: ''}}
+                structures={STRUCTURES} rtl={false} labels={labels} {...extra} />
         </Tab>
     );
     const named = (name: string): HTMLElement | null => screen.queryByRole('button', {name});
@@ -138,9 +108,13 @@ describe('the hub with no structure', () => {
         fireEvent.click(named('core:refresh') as HTMLElement);
         await settle();
         expect(showFramework).toHaveBeenCalledWith(expect.anything(), 0);
-        expect(named('central_view_classic')).toBeInTheDocument();
-        rerender(hub({classic: true}));
-        expect(named('central_view_workspace')).toBeInTheDocument();
+    });
+
+    it('forgets that the list of the structures was asked for, having none', () => {
+        render((
+            <div className="tab-pane active" data-tab-content="structure" data-openlist="1" data-testid="pane">{hub()}</div>
+        ));
+        expect(screen.getByTestId('pane')).not.toHaveAttribute('data-openlist');
     });
 
     it('makes it in the context shown and shows it', async() => {

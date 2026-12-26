@@ -1,5 +1,8 @@
 # Field map — `MOD.DETAIL` · The card is the dialog (as-is)
 
+> Since `2026100572` the Learning plans tab's competency names are its only door: the inline panel, the Competencies tab's sticky
+> footer, the chips and their templates went with the classic hub.
+
 The plugin's most unusual surface: a modal **with no header**, in which **the competency's detail
 card _is_ the dialog**. No core shell is visible — no title, no bar, no `.btn-close`, no footer. The
 `core/modal` becomes a transparent 620px container and everything the user sees is the same card the
