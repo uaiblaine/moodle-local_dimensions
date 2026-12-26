@@ -1,1 +1,1 @@
-s/confirmDelete = oneAtATime\(async\(\{id, name\}\) => \{(.*?)\n\}\);/confirmDelete = async({id, name}) => {$1\n};/s;
+s/if \(!asked \|\| !agreed \|\| asked\.deletion\.step !== \x27asks\x27\) \{/if (!asked || !agreed) {/;

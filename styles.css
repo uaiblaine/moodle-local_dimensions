@@ -11455,6 +11455,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-title:focus-visible,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-title:focus-visible,
 .local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
@@ -11542,7 +11543,9 @@ body.local-dimensions-hubv2-held {
 /* Said with aria-disabled, which keeps the focus where it is, and so not drawn by Bootstrap, which knows the attribute
    of a button and its class. */
 .local-dimensions-hubv2-window .btn[aria-disabled="true"],
-.local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover {
+.local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-question .btn[aria-disabled="true"],
+.local-dimensions-hubv2-question .btn[aria-disabled="true"]:hover {
     border-color: var(--bs-btn-disabled-border-color);
     background-color: var(--bs-btn-disabled-bg);
     color: var(--bs-btn-disabled-color);
@@ -11551,7 +11554,9 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
-.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
     background-color: transparent;
     color: var(--local-dimensions-ink-faint);
     cursor: default;
@@ -11849,8 +11854,79 @@ body.local-dimensions-hubv2-held {
     }
 }
 
+/* In a window as low as a page at 200 per cent the veil gives its room to the dialogue, which has the height of the window. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) {
+        padding-block: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) > .local-dimensions-hubv2-dialog {
+        max-height: calc(100vh - 1rem);
+    }
+}
+
+/* A question (Question.tsx): as tall as its words, a name in them wrapped wherever it has to. */
+.local-dimensions-hubv2-question {
+    max-width: 30rem;
+}
+
+/* Over a window it stands under the window's own title, which says what the question is about. */
+.local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+    position: relative;
+    top: 3.5rem;
+    max-height: calc(100vh - 9.5rem);
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-title,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body {
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body {
+    font-size: 0.875rem;
+}
+
+/* On a line of its own: beside the buttons there is room for a word or two. */
+.local-dimensions-hubv2-question .local-dimensions-hubv2-window-status {
+    flex: 1 0 100%;
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body ul {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+}
+
+.local-dimensions-hubv2-question-wait {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+}
+
+/* There a question, and the deletion of several, scroll as a whole when they do not fit: what is over the buttons would leave
+   their words no line, and at 400 per cent the buttons would be under the window's end. Over a window they begin at its top. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question,
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question > .local-dimensions-hubv2-dialog-body,
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog > .local-dimensions-hubv2-dialog-body {
+        flex: none;
+        overflow-y: visible;
+    }
+
+    .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+        top: 0;
+        max-height: calc(100vh - 1rem);
+    }
+}
+
 /* What it says of several may be more than a low window has room for beside the least of its list. */
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-body,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body,
 .local-dimensions-hubv2-bulkdialog .local-dimensions-hubv2-dialog-body {
     overflow-y: auto;
 }
@@ -11914,6 +11990,19 @@ body.local-dimensions-hubv2-held {
     gap: 0.5rem;
     padding: 0.75rem 1rem;
     border-top: 1px solid var(--local-dimensions-line);
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-dialog-foot .btn {
+        min-height: 2.75rem;
+    }
+}
+
+/* On a phone eight pixels of the veil are enough to say that there is a page behind. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-scrim {
+        padding-inline: 0.5rem;
+    }
 }
 
 /* The palette: its field, its list of labelled groups, its foot naming the keys. */

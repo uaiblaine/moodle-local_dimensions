@@ -1,1 +1,1 @@
-s/summary\.allowed\.filter\(isShown\)/summary.allowed/;
+s/checks = checks\.filter\(\(\{id\}\) => isStill\(id\)\);(\s*if \(checks\.length === 0\))/$1/;

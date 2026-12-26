@@ -23,7 +23,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
-| **R2** The rest | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
+| **R2** The rest, its part A, the confirmations, done in `2026100573` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
 tests for its rules and at least one Behat scenario by keyboard. S2 and S5 answer the `secure-by-design` questions
@@ -152,6 +152,26 @@ things is now is in the changelog.
 - The README's pictures of the Competencies tab, and `hub-plans`, still show the classic hub: `shots.json` has the six, to be taken on the demo
   site. The three of "Manage participants" and `hub-template-fields` are of dialogues that did not change.
 - The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, whose table has a row about the classic tree.
+
+**What R2's part A left.** The questions of the workspace are its own, and one window can stand over another. The rule, the links, a
+structure's scale and the import follow, each a pull request, with `useQuestion()` for what they ask.
+
+- Decided against the plan, which names "Hide it instead" alone: *See where it is used* stands beside it (W15). For a competency with none
+  below it opens the list, for a branch or a structure it turns the usage lens on and opens what holds the uses. It is offered where one of
+  the two has something to show: not for people's records or badges alone, nor for a structure that is not the one shown.
+- "Hide structure" is offered for a competency only when people have records of it, since a link can be removed and hiding takes every other
+  competency out of linking.
+- For S8: the related competencies' dialogue, its question, and the `modal:hidden` listener of `Hub.tsx` that waits for it.
+- Mended after the reviews, older than this stage: the bulk dock's deletion is checked again on the press too, and gives the focus to the
+  neighbour. What a colleague adds while the run is out, after that check, still goes: each is a call of its own, and none is checked alone.
+- For a branch or a structure the lens opens the way to the first 20 in use, looking for the place of 500 at most. The rest is marked as
+  its branches are opened, and nothing says how many those are.
+- Seen and left, older than this stage: with the tree alone at 390 px and a lens on, the legend at the page's foot covers the row the
+  keyboard walks to, and would cover the first competency in use in a long branch. `pageSight()` and the rows' scroll margin leave it out.
+- Seen and left: on a page 320 px wide in Portuguese, the button that deletes comes over an eighth of where "Try again" stood.
+- Not looked at on a site: a screen reader over an inert window, a finger, Safari, forced colours by the system, 200 % zoom.
+- The fleet's Design System (`moodle-dev`) has no file for a question (480 px, the focus on its title, the bin and the number in the button)
+  nor for a window over a window.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the

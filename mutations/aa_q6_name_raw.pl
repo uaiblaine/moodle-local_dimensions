@@ -1,1 +1,1 @@
-s/\x27tool_lp\x27, escapeHtml\(name\)/\x27tool_lp\x27, name/m;
+s/: escapeHtml\((fill\(labels\.hubv2_add_unread, nameNow\(parent\)\))\)/: $1/;

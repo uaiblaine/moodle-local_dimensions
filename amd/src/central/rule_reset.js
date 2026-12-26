@@ -14,88 +14,25 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Says which completion rules core is about to erase, before a competency is added or gets another parent.
+ * Says, in the competency's form, which completion rules core is about to erase by the parent chosen there.
  *
  * core_competency\api::create_competency() resets the rule of the parent, and set_parent_competency() those of
- * the old parent and of the new one, whatever they were, and nothing brings a rule back. The question before an
- * addition reads the parent again when asked, since another manager may have set a rule meanwhile, and asks nothing
- * when there is none. The workspace (js/esm/src/hubv2/Hub.tsx) adds through confirmAdd(), and moves by its own
- * question (js/esm/src/hubv2/moves.ts and move.ts). The competency's form says the same sentences under its parent
- * select, wherever it is drawn: keep them in step with move.ts.
+ * the old parent and of the new one, whatever they were, and nothing brings a rule back. The form says so under its parent
+ * select, wherever it is drawn: keep its sentences in step with js/esm/src/hubv2/move.ts. What the workspace asks before an
+ * addition or a move is its own (js/esm/src/hubv2/addunder.ts and moves.ts).
  *
  * @module     local_dimensions/central/rule_reset
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
-import {getString as askString} from 'core/str';
-import {escapeHtml} from 'local_dimensions/central/escape';
-import {inTime, notifyError} from 'local_dimensions/central/errors';
-import {askSave} from 'local_dimensions/central/question';
-import {add as addToast} from 'local_dimensions/central/toast';
+import {getString} from 'core/str';
+import {notifyError} from 'local_dimensions/central/errors';
 
 /** @type {Object} The form's notice (templates/central/parent_rule_notice.mustache) and the select it follows. */
 const SELECTORS = {
     notice: '[data-region="parent-rule-notice"]',
     parent: 'select[name="parentid"]',
-};
-
-/**
- * A string, asked of the server when the browser has not kept it. Like a parent, it is waited for no longer than a request: one
- * question at a time is let in, and one that never came would hold every later one.
- *
- * @param {...*} wanted What core's getString() takes.
- * @return {Promise<String>}
- */
-const getString = (...wanted) => inTime(askString(...wanted));
-
-/**
- * A parent as it is now.
- *
- * @param {Number} id The competency; 0 for the top level.
- * @return {Promise<{gone: Boolean, ruled: String|null}>} Whether the server no longer has it, and its plain name when it has
- *     a rule.
- */
-const readParent = async(id) => {
-    if (!(id > 0)) {
-        return {gone: false, ruled: null};
-    }
-    const answer = await inTime(Ajax.call([{
-        methodname: 'local_dimensions_get_structure_node',
-        args: {competencyid: id},
-    }])[0]);
-    const node = answer.found && answer.node ? answer.node : null;
-    return {
-        gone: node === null,
-        ruled: node !== null && node.ruletype ? node.shortname : null,
-    };
-};
-
-/**
- * Ask before a competency is added under a parent whose rule that resets, and say so when the parent is gone: another
- * manager deleted it, and the page still shows it.
- *
- * @param {Number} parentid The parent; 0 for the top level.
- * @param {Function} onGone Reads again what the page shows, called when the parent is gone.
- * @return {Promise<Boolean>} Whether to go on: true at once when the parent has no rule.
- */
-export const confirmAdd = async(parentid, onGone) => {
-    const {gone, ruled: name} = await readParent(parentid);
-    if (gone) {
-        onGone();
-        await addToast(getString('competency_add_parent_gone', 'local_dimensions'), {type: 'danger'});
-        return false;
-    }
-    if (name === null) {
-        return true;
-    }
-    const [title, question, label] = await Promise.all([
-        getString('addcompetency', 'tool_lp'),
-        getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name)),
-        getString('continue', 'core'),
-    ]);
-    return askSave(title, `<p>${question}</p>`, label);
 };
 
 /**

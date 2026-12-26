@@ -94,7 +94,7 @@ const Palette = /* @__PURE__ */ __name((props) => {
       onClose,
       onLostFocus,
       children: [
-        /* @__PURE__ */ jsxDEV("h2", { id: titleid, className: "visually-hidden", children: labels.hubv2_commands }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("h2", { id: titleid, className: "visually-hidden", "data-region": "title", children: labels.hubv2_commands }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
           lineNumber: 159,
           columnNumber: 13

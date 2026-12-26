@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the questions of the hub's workspace
+
+Version `2026100573`.
+
+- **Deleting a competency or a structure is one small window of the workspace**, there from the press on. It says at once that it is
+  checking, then how many competencies go, and that number is in the button: "Delete 4 competencies". Until now nothing was drawn while
+  the server was asked, and Moodle's own dialogue came after it.
+- **The number is checked again on the press.** When a colleague added one meanwhile, nothing is deleted and the window asks again with
+  what the deletion involves now. Deleting several from the dock does the same: it used to delete what was added below them unasked.
+- **What is kept has a way out.** The reasons are followed by *See where it is used*, which opens the list of the courses or templates or,
+  for a branch or a structure, turns the usage lens on and opens what holds the competencies in use, and by *Hide structure*, with its Undo,
+  where people have records of the competency. It used to be a sentence that said to hide the structure, with no way to.
+- A deletion says so: "Deleted “…”.", with how many went along. The focus goes to the next competency of the same parent, where it went to
+  the parent. After several it goes to the next one that stays.
+- *Cancel* stands at the start of a deletion's buttons from the first moment, and the button that deletes at their end, so that a press
+  on the one never falls on the other as the check is answered.
+- A deletion that the server has not answered for eight seconds can be left. The window says that the deletion goes on, and what became
+  of it, refused or made, is told in the workspace's message.
+- In a low window, as a page at 200 per cent has, the whole question scrolls, and no word or button of it is cut.
+- A competency or a structure that somebody else deleted meanwhile is said to be gone, in place of Moodle's error.
+- The questions before "Add child" erases a rule, and before a window closes over something typed, look alike and stand over their window,
+  which cannot be reached meanwhile. Their words are the same.
+- *Cancel* in the windows "Move to" and "Delete several" is outlined, as in the others, and their buttons have the same size. Under a
+  finger every button of a window is 44 px tall.
+- No web service, capability, setting or table changed.
+
+### Fixed: an answer under a question, and a parent said to be gone
+
+Version `2026100573`.
+
+- A late answer could draw the Competencies tab again under an open question, which then acted on what was no longer there. The workspace
+  waits for the question now.
+- "Add child" under a competency whose structure could no longer be read took the competency out of the tree, as if it had been deleted.
+  It says that the structure could not be read, and leaves the tree as it is.
+- A message that came over the outline's foot could lie on the row the keyboard was on. The row is brought above it.
+- A press beside a window closed it and left the keyboard's focus on nothing. It goes back to where it was.
+
 ### Removed: the classic view of the Competency hub
 
 Version `2026100572`.

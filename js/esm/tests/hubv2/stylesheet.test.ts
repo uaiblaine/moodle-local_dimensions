@@ -320,6 +320,36 @@ describe('the window of a move in a low window of the browser', () => {
     });
 });
 
+describe('a dialogue in a window as low as a page at 200 per cent', () => {
+    const P = '.local-dimensions-hubv2-';
+    const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
+    /**
+     * What the sheet sets there for a selector.
+     *
+     * @param {string} selector The end of the selector, or of a list of them.
+     * @returns {string} The declarations.
+     */
+    const there = (selector: string): string => low.split(`${selector} {`)[1]?.split('}')[0] ?? '';
+
+    it('has the whole height but half a rem of the veil at each end', () => {
+        expect(there(`${P}scrim:not(.moodle-has-zindex)`)).toContain('padding-block: 0.5rem;');
+        expect(there(`${P}scrim:not(.moodle-has-zindex) > ${P}dialog`)).toContain('max-height: calc(100vh - 1rem);');
+        // Over a window too, where it stands lower otherwise.
+        const over = there(`${P}scrim[inert] ~ ${P}scrim > ${P}question`);
+        expect([over.includes('top: 0;'), over.includes('max-height: calc(100vh - 1rem);')]).toEqual([true, true]);
+    });
+
+    it('scrolls as a whole when it warns of something, so that no word of it is cut nor its buttons out of reach', () => {
+        for (const box of ['question', 'bulkdialog']) {
+            expect(low).toContain(`${P}scrim > ${P}${box}${box === 'question' ? ',' : ' {'}`);
+            expect(low).toContain(`${P}scrim > ${P}${box} > ${P}dialog-body${box === 'question' ? ',' : ' {'}`);
+        }
+        expect(there(`${P}scrim > ${P}bulkdialog`)).toContain('overflow-y: auto;');
+        const body = there(`${P}scrim > ${P}bulkdialog > ${P}dialog-body`);
+        expect([body.includes('flex: none;'), body.includes('overflow-y: visible;')]).toEqual([true, true]);
+    });
+});
+
 describe('what the theme\'s sheet, which comes after this one, sets with a class or a state', () => {
     // As the theme writes them: `.fa {line-height: 1}`, `input:focus-visible` and `[tabindex]:focus-visible {outline: …}`.
     // A :not() weighs what is in it.

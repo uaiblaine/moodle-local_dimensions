@@ -20,8 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
-import {load} from '../../src/hubv2/amd';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import AppearanceWindow from '../../src/hubv2/AppearanceWindow';
 import type {AppearanceWindowProps} from '../../src/hubv2/AppearanceWindow';
 import {BULK_MAX} from '../../src/hubv2/bulk';
@@ -60,7 +59,6 @@ const THREE = [
     node(1, {bgcolor: '#101418', textcolor: '#ffffff', tag1: 'Core'}), node(2, {bgcolor: '#4fae86', textcolor: '#ffffff'}),
     node(3, {bgcolor: '#c98a2b'}),
 ];
-const askSave = jest.fn();
 
 /**
  * Draw the window.
@@ -129,10 +127,25 @@ const listed = (): (string | null)[] =>
  */
 const commit = (): HTMLElement => document.querySelector('.local-dimensions-hubv2-dialog-foot .btn-primary') as HTMLElement;
 
+/**
+ * The question over the window.
+ *
+ * @returns {HTMLElement|null} It, null when none is open.
+ */
+const question = (): HTMLElement | null => screen.queryByRole('dialog', {name: /^hubv2_form_(unsaved|leave)_title$/});
+
+/**
+ * Answer the question over the window, by one of its buttons.
+ *
+ * @param {string} name The button.
+ * @returns {Promise} Resolves once what follows is done.
+ */
+const answerIt = (name: string): Promise<void> => act(async() => {
+    fireEvent.click(within(question() as HTMLElement).getByRole('button', {name}));
+});
+
 beforeEach(() => {
     jest.useFakeTimers();
-    askSave.mockReset().mockResolvedValue(false);
-    (load as jest.Mock).mockResolvedValue({askSave});
 });
 afterEach(() => jest.useRealTimers());
 
@@ -244,16 +257,13 @@ describe('the window of one', () => {
     it('leads to the full form, asking first when something would be lost', async() => {
         const {onFullForm} = draw([THREE[0]], {one: true});
         fireEvent.click(screen.getByRole('button', {name: 'Full form'}));
-        expect([onFullForm.mock.calls.length, askSave.mock.calls.length]).toEqual([1, 0]);
+        expect([onFullForm.mock.calls.length, question()]).toEqual([1, null]);
         choose('Tag 1', 'o2');
-        await act(async() => {
-            fireEvent.click(screen.getByRole('button', {name: 'Full form'}));
-        });
-        expect([onFullForm.mock.calls.length, askSave.mock.calls.length]).toEqual([1, 1]);
-        askSave.mockResolvedValue(true);
-        await act(async() => {
-            fireEvent.click(screen.getByRole('button', {name: 'Full form'}));
-        });
+        fireEvent.click(screen.getByRole('button', {name: 'Full form'}));
+        await answerIt('Cancel');
+        expect([onFullForm.mock.calls.length, question()]).toEqual([1, null]);
+        fireEvent.click(screen.getByRole('button', {name: 'Full form'}));
+        await answerIt('hubv2_form_discard');
         expect(onFullForm).toHaveBeenCalledTimes(2);
     });
 });
@@ -262,13 +272,14 @@ describe('leaving it', () => {
     it('closes at once with nothing changed, and asks once when something is', async() => {
         const {onClose} = draw(THREE);
         fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
-        expect([onClose.mock.calls.length, askSave.mock.calls.length]).toEqual([1, 0]);
+        expect([onClose.mock.calls.length, question()]).toEqual([1, null]);
         choose('Tag 1', 'o2');
-        await act(async() => {
-            fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
-            fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
-        });
-        expect([onClose.mock.calls.length, askSave.mock.calls.length]).toEqual([1, 1]);
+        const box = screen.getByRole('dialog');
+        fireEvent.keyDown(box, {key: 'Escape'});
+        fireEvent.keyDown(box, {key: 'Escape'});
+        expect([onClose.mock.calls.length, screen.getAllByRole('dialog').length]).toEqual([1, 2]);
+        await answerIt('Cancel');
+        expect([onClose.mock.calls.length, screen.getAllByRole('dialog').length]).toEqual([1, 1]);
     });
 
     it('does nothing while it is written, and after that long is allowed knowing that it may still go through', async() => {
@@ -286,7 +297,7 @@ describe('leaving it', () => {
         await act(async() => {
             await jest.advanceTimersByTimeAsync(PATIENCE - 1);
         });
-        expect([onCommit.mock.calls.length, onClose.mock.calls.length, askSave.mock.calls.length]).toEqual([1, 0, 0]);
+        expect([onCommit.mock.calls.length, onClose.mock.calls.length, question()]).toEqual([1, 0, null]);
         await act(async() => {
             await jest.advanceTimersByTimeAsync(1);
         });
@@ -294,7 +305,8 @@ describe('leaving it', () => {
         await act(async() => {
             fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
         });
-        expect(askSave.mock.calls[0][0]).toBe('hubv2_form_leave_title');
+        expect(question()).toHaveAccessibleName('hubv2_form_leave_title');
+        await answerIt('hubv2_form_keepwaiting');
         // The answer comes with the window still there: what went wrong is said, and what was chosen is still in it.
         await act(async() => answer('REFUSED'));
         expect([screen.getByRole('alert').textContent, field('Tag 1').value, commit().getAttribute('aria-disabled')])

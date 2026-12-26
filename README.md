@@ -121,7 +121,7 @@ competency whose colour somebody chose has it as a band at the card's start, in 
 end opens its children and says how many there are. Every line from a parent to a
 child is alike, and dotted lines lead to the selected competency's related ones; what a lens adds is told under
 "Lenses" below. The tree loads lazily (25 children at a time). The item's actions are the hub's
-own dialogues: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
+own: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
 on the map, by click or Enter; it asks first only when core would erase the current or the new parent's
 rule), move up or down, and delete. The map is one Tab stop
 too, walked by the same keys as the outline, each node named with its level, its position among its
@@ -133,12 +133,19 @@ everything** and **Overview map**, which is hidden until it is asked for; with t
 all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
 
-Delete first asks the read-only `local_dimensions_competency_delete_check` service: when
-core would refuse (the competency or one of its descendants is in a learning plan template, a
-learning plan or a course, has a user's record or rating, or is a badge criterion) a dialogue lists
-the reasons, with counts that are exact only for a site-level manager (a course category's manager
-sees which reasons apply); otherwise the confirmation says that the competency and every
-descendant, their relations and their prior-learning links are deleted permanently.
+**Delete** opens one small window at once, and checks what the deletion involves while it is there. When core allows
+it, the window says how many competencies below go too, with their relations and their links to evidence of prior
+learning, and whether the parent's rule is erased; the number is in the button, which no Enter presses by itself. That
+is checked again on the press: when a colleague added one meanwhile, nothing is deleted and the window asks again with
+the new number. When core would refuse (the competency or one below it is in a learning plan template, a learning plan
+or a course, has a person's record or rating, or is a badge criterion) the window lists the reasons, with counts that
+are exact only for a site-level manager (a course category's manager sees which reasons apply), and what helps: **See
+where it is used** opens the list of the courses or templates or, for a branch, turns the usage lens on and opens what
+holds the competencies in use (the first twenty: the others are marked as their branches are opened), and **Hide
+structure**, where people have records, takes the whole structure out of what can be linked, with an Undo. A deletion
+has none: core cannot bring a competency back. Afterwards the focus is on the next competency of the same parent. A
+deletion the server has not answered for eight seconds can be left; what became of it is told in the workspace's
+message. **Delete structure** asks in the same way.
 
 #### The panel
 
@@ -173,13 +180,13 @@ check and for a lens's list, each with what is looked at from it, and for a move
 **Edit** and **Add competency** open Moodle's own form in a window of the workspace, with the text editor, the two
 images and every custom field, those your site added included: Moodle draws, checks and saves it. **Save changes** and
 **Cancel** stay in view while the form scrolls. Escape, the cross and **Cancel** ask before they lose something that was
-changed, and ask nothing otherwise. A value the server refuses is shown on its field, which takes the focus, and nothing
+changed, in a small window over the form, and ask nothing otherwise. A value the server refuses is shown on its field, which takes the focus, and nothing
 typed is lost. A save the server has not answered for eight seconds can be left, after a question: it may still go through.
 Adding under a competency with a rule, which core would reset, asks before the window opens; choosing another parent in
 the form says which rules would go. If another manager moved the competency while the form was open, saving leaves it where
 it is now, unless you chose a parent yourself: then the form asks once more. It also asks once about a rule set meanwhile
 on a parent the save would reset. Adding under a competency that was deleted meanwhile opens nothing: the hub says so and
-takes it off the tree. The two images stand under the colours, before any section your site added. The **Learning plans** tab opens the same form in Moodle's own
+takes it off the tree. When the structure cannot be read at that moment nothing is opened either, and nothing leaves the tree. The two images stand under the colours, before any section your site added. The **Learning plans** tab opens the same form in Moodle's own
 dialogue.
 
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
@@ -208,8 +215,10 @@ framework again with the branches that were open and the selection; hiding and s
 with a message that says what hiding does and undoes it; a duplicate's copy is listed in
 the structures' list. In that list each framework somebody manages has the same actions on its own row, but for adding and
 exporting, which are the open one's: three buttons, **Alt+Enter** to edit it and **Shift+F10** or a right click for its
-menu. After a delete the tab shows the first framework of the context, or says there is
-none. The foot of the structures' list holds **New structure** and **Import from CSV** (each then shows the
+menu. **Delete structure** says how many competencies go with it; one with a competency in use is kept, and can be
+hidden from there. When it is the one shown, **See where it is used** marks its competencies in the same way; it is not
+there when only people's records or badges keep the structure, which no lens marks. After a delete the tab shows the
+first framework of the context, or says there is none. The foot of the structures' list holds **New structure** and **Import from CSV** (each then shows the
 new framework), **Show hidden structures** and **Manage scales** (the scales page, for whoever may open it);
 the palette offers the first two as well.
 
@@ -254,7 +263,7 @@ anywhere in the workspace, say which one it is, and go on from the same place on
 Selecting anything else describes it, with **Back to the findings** over its name (and in the
 commands); the list is as it was left. Its cross and **Check** end it. **Check again** reads the
 framework afresh; the answers are also read again after any change made in the workspace. While a delete or a move waits for its
-confirmation, the competencies it touches are outlined on the map and in the outline.
+answer, the competencies it touches are outlined on the map and in the outline.
 
 What each viewer is shown: a viewer holding at the site every capability core's own usage lists ask
 (course and activity visibility, template management, plan reading), with no role on the site refusing
@@ -285,7 +294,7 @@ and its keys and gestures do nothing; core checks the right again on every chang
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
 | | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move, while nothing else was written since; with the focus on the outline, the map, the message about the move or on nothing |
-| | Delete | Delete the competency, after the usual check and confirmation |
+| | Delete | Ask whether to delete the competency: the window says what goes with it, or why it is kept |
 | On a row of the outline | F2 | Rename the competency in place |
 | | Ctrl+Enter (Cmd+Enter), Insert | Type a new sibling right below: a name and an ID number (the next one is offered when the siblings' numbers show a pattern); Enter saves and opens the next one, Escape stops |
 | | Ctrl+Shift+Enter | Type a new first child |
@@ -350,10 +359,12 @@ press, those a closed branch keeps out of sight first.
   why: core refused it, or it would erase a rule that another manager set meanwhile. A move of several has no Undo.
 - **Delete…**: asks core first, for each picked competency whose parent is not picked too, then one
   confirmation says how many can be deleted, what goes with them, and which core will refuse and why;
-  only those core allows are deleted.
+  only those core allows are deleted. That is checked again on the press, as for one: when it is something else by
+  then, nothing is deleted and the confirmation asks again. Afterwards the focus is on the next competency of the same
+  parent that stays.
 
 A competency that another manager deleted meanwhile stops none of them: it leaves the tree and the picks,
-the window says how many are gone, and the action goes on with the others.
+the window says how many are gone, and the action goes on with the others; a deletion asks again first.
 
 What was acted on is released when the action is done; what core refused, and what was picked meanwhile, stays picked.
 

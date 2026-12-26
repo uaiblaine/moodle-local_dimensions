@@ -27,8 +27,8 @@ import type {FieldEntry} from './bulk';
 import type {ReadAsk, Reading} from './moves';
 import type {MoveCall} from './movesteps';
 import type {
-    AppearanceAnswer, CategoryHit, DeleteCheck, Insights, NodePage, PathItem, StructureNode, StructurePage, StructureRequest, Usage,
-    UsageRequest,
+    AppearanceAnswer, CategoryHit, DeleteCheck, Insights, NodePage, PathItem, StructureCheck, StructureNode, StructurePage,
+    StructureRequest, Usage, UsageRequest,
 } from './types';
 
 /** A child competency as the rule dialogue lists it. */
@@ -264,6 +264,24 @@ export const setAppearance = (frameworkid: number, competencyids: number[], fiel
  */
 export const deleteCompetency = (id: number): Promise<boolean> =>
     call<boolean>('core_competency_delete_competency', {id});
+
+/**
+ * What deleting a structure would destroy, and whether core would refuse it, before anything is attempted.
+ *
+ * @param {number} frameworkid The structure.
+ * @returns {Promise} Resolves with the check.
+ */
+export const structureDeleteCheck = (frameworkid: number): Promise<StructureCheck> =>
+    call<StructureCheck>('local_dimensions_framework_delete_check', {frameworkid});
+
+/**
+ * Delete a structure with its competencies. Core answers false when it cannot be deleted (one of them is in use).
+ *
+ * @param {number} id The structure.
+ * @returns {Promise} Resolves with core's answer.
+ */
+export const deleteStructure = (id: number): Promise<boolean> =>
+    call<boolean>('core_competency_delete_competency_framework', {id});
 
 /**
  * What a move is decided from and what is drawn after it: competencies with their ancestors, and pages of children, in one

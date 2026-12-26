@@ -26,6 +26,10 @@
  * tree and the picks, and is told too: nothing is written or deleted that the tree does not have, since the window and the
  * question would not have named it.
  *
+ * What a deletion involves is read again on the press, before the first is deleted: nothing brings back what goes, and the person
+ * agreed to what the question says. When that is something else by then nothing is deleted, and the question asks again. It can be
+ * closed until then, since nothing is written.
+ *
  * One run at a time. A move stands in the lane (usemoves.ts), where the other actions wait for it. A deletion and an appearance do
  * not, so busy() tells of them: the registry then disables the dock's actions, and the tab is not drawn again under them.
  *
@@ -40,8 +44,8 @@ import {useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {notifyError} from './amd';
 import {nextPlace} from './blockplace';
-import {APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletionSummary, moveOutcome, movePlan, pickedWithin,
-    topmost} from './bulk';
+import {APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletionSummary, isSameLoss, moveOutcome, movePlan,
+    pickedWithin, topmost} from './bulk';
 import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
 import type {ActionId} from './commands';
 import {ruleNotes} from './move';
@@ -64,12 +68,17 @@ import type {Left} from './whatisleft';
 export const CHECK_BATCH = 20;
 
 /**
- * What is open over the panes: the appearance's window, of one competency or of those picked; the move's dialogue; or the
- * deletion's, with the competencies checked, what core says once it is read, and how many were found to be gone, or moved out of
- * the tree's sight.
+ * The deletion's question: the competencies checked, what core says once it is read, and how many were found to be gone, or moved
+ * out of the tree's sight; whether that is being read again, now that the person agreed, and whether it was another then.
  */
-export type BulkLayer = {kind: 'appearance', serial: number, ids: number[], one: boolean} | {kind: 'move'}
-    | {kind: 'delete', ids: number[], summary: DeletionSummary | null, gone: number, away: number};
+export type BulkDeletion = {kind: 'delete', ids: number[], summary: DeletionSummary | null, gone: number, away: number,
+    busy: boolean, changed: boolean};
+
+/**
+ * What is open over the panes: the appearance's window, of one competency or of those picked; the move's dialogue; or the
+ * deletion's.
+ */
+export type BulkLayer = {kind: 'appearance', serial: number, ids: number[], one: boolean} | {kind: 'move'} | BulkDeletion;
 
 /** A competency and what core says of deleting it. */
 type Checked = {id: number, name: string, check: DeleteCheck | null};
@@ -94,6 +103,8 @@ export type RunsHost = {
     settled: (id: ActionId) => void,
     // Mark the items a deletion being confirmed touches.
     mark: (ids: number[]) => void,
+    // Several are about to leave the tree: have it entered beside them.
+    stepAside: (ids: number[]) => void,
     // Where the focus goes from the message.
     back: () => void,
 };
@@ -113,8 +124,8 @@ export type BulkRuns = {
     // Write the appearance of what the window is open for. Resolves with what went wrong, for the window to show, or null.
     dress: (fields: FieldEntry[]) => Promise<string | null>,
     move: (place: Place, agreed: number[]) => void,
-    // Delete what the check allowed.
-    remove: (summary: DeletionSummary) => void,
+    // Delete what the question says core allows, unless that is something else by now.
+    remove: () => void,
 };
 
 /**
@@ -265,31 +276,18 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
 
     /**
      * Read what core says of deleting each topmost pick, a few a request, for as long as the dialogue waits for it. One that is
-     * gone leaves the tree and the picks, and the rest of its request is asked again, less what left the tree with it.
+     * gone leaves the tree and the picks, and the rest of its request is asked again, less what left the tree with it. One that
+     * left the tree while it was read is left out, since the question names what is in it.
      *
-     * @param {Array} ids The competencies.
-     * @returns {Promise} Resolves once told, or once the dialogue was closed.
+     * @param {object} asked The dialogue, with the competencies to ask of.
+     * @returns {Promise} Resolves with the dialogue once it is read; null once it was closed, or none is left, which is told.
      */
-    const checkDeletion = async(ids: number[]): Promise<void> => {
+    const readDeletion = async(asked: BulkDeletion): Promise<BulkDeletion | null> => {
         let checks: Checked[] = [];
-        let current: BulkLayer = {kind: 'delete', ids, summary: null, gone: 0, away: 0};
-        let [gone, away] = [0, 0];
-        /**
-         * Change the dialogue, unless it was closed.
-         *
-         * @param {object} next The dialogue.
-         * @returns {boolean} Whether it is still there.
-         */
-        const update = (next: BulkLayer): boolean => {
-            if (layerRef.current !== current) {
-                return false;
-            }
-            current = next;
-            show(next);
-            return true;
-        };
+        let current = asked;
+        let {gone, away} = asked;
         show(current);
-        let rest = ids;
+        let rest = asked.ids;
         while (rest.length > 0) {
             const batch = rest.slice(0, CHECK_BATCH);
             try {
@@ -299,7 +297,7 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
             } catch (error) {
                 const left = isRefusal(error) ? await track('bulk', look(batch)) : null;
                 if (layerRef.current !== current) {
-                    return;
+                    return null;
                 }
                 if (!left || left.gone.length === 0) {
                     throw error;
@@ -310,21 +308,44 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
                 rest = rest.filter((id) => !left.gone.includes(id) && isStill(id));
                 checks = checks.filter(({id}) => isStill(id));
                 away += others - checks.length - rest.length;
-                update({kind: 'delete', ids: [...checks.map(({id}) => id), ...rest], summary: null, gone, away});
+                if (layerRef.current === current) {
+                    current = {...current, ids: [...checks.map(({id}) => id), ...rest], gone, away};
+                    show(current);
+                }
             }
             if (layerRef.current !== current) {
-                return;
+                return null;
             }
         }
+        checks = checks.filter(({id}) => isStill(id));
         if (checks.length === 0) {
             close();
             tellFailure(goneWords(gone, away, false));
-            return;
+            return null;
         }
-        const summary = deletionSummary(labels, checks);
-        if (update({kind: 'delete', ids: checks.map(({id}) => id), summary, gone, away})) {
-            at().mark(summary.allowed);
-        }
+        return {...current, ids: checks.map(({id}) => id), summary: deletionSummary(labels, checks), busy: false};
+    };
+
+    /**
+     * Ask whether to delete, with what that involves now.
+     *
+     * @param {object} asked The dialogue.
+     * @returns {void}
+     */
+    const ask = (asked: BulkDeletion): void => {
+        show(asked);
+        at().mark(asked.summary?.allowed ?? []);
+    };
+
+    /**
+     * Close the dialogue when what a deletion involves could not be read, and tell why.
+     *
+     * @param {*} error What the request rejected with.
+     * @returns {void}
+     */
+    const unread = (error: unknown): void => {
+        close();
+        notifyError(error);
     };
 
     /**
@@ -546,28 +567,53 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
     };
 
     /**
+     * Delete what the person agreed to, unless it involves something else by now, once. One found to be gone is said with the
+     * question too, though core would have kept it.
+     *
+     * @returns {void}
+     */
+    const remove = (): void => {
+        const asked = layerRef.current;
+        if (asked?.kind !== 'delete' || asked.busy || !asked.summary || asked.summary.allowed.length === 0) {
+            return;
+        }
+        const agreed = asked.summary;
+        readDeletion({...asked, busy: true, changed: false}).then((now) => {
+            if (now?.summary && isSameLoss(agreed, now.summary) && now.gone === asked.gone) {
+                carryOut(now.summary);
+            } else if (now) {
+                ask({...now, changed: true});
+            }
+            return undefined;
+        }).catch(unread);
+    };
+
+    /**
      * Delete the picks the check allowed, one core call each, saying how far it is; one core refuses at the commit is kept and
      * named, as every one the check refused, unless it turns out to be gone. One nobody answered for ends the run and is told to be
-     * so, never as kept, since core may have deleted it; the branches are read again, and what is still there stays picked. One
-     * that left the tree after the question was drawn is left alone.
+     * so, never as kept, since core may have deleted it; the branches are read again, and what is still there stays picked.
      *
      * @param {object} summary What the check said.
      * @returns {void}
      */
-    const remove = (summary: DeletionSummary): void => {
+    const carryOut = (summary: DeletionSummary): void => {
         close();
         moves.wrote();
         run(async() => {
             // As they were: what is deleted, or may be, leaves the tree.
             const {nodes} = at().tree();
-            const allowed = summary.allowed.filter(isShown);
-            let turn = 0;
+            const {allowed} = summary;
+            let [turn, first] = [0, true];
             const {deleted, refused: kept, lost, left} = await deleteEach(allowed, (id) => {
                 turn++;
                 moves.going(fillObject(labels.hubv2_bulk_delete_progress,
                     {position: String(turn), total: String(allowed.length)}));
                 return deleteCompetency(id);
             }, (id) => {
+                if (first) {
+                    first = false;
+                    at().stepAside(allowed);
+                }
                 release(pickedWithin(at().tree(), pickedRef.current.ids, id));
                 at().commit((current) => removeNode(current, id));
             });
@@ -624,10 +670,13 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
          * @returns {void}
          */
         openDeletion: () => {
-            checkDeletion(topmost(at().tree(), pickedRef.current.ids)).catch((error: unknown) => {
-                close();
-                notifyError(error);
-            });
+            readDeletion({kind: 'delete', ids: topmost(at().tree(), pickedRef.current.ids), summary: null, gone: 0, away: 0,
+                busy: false, changed: false}).then((asked) => {
+                if (asked) {
+                    ask(asked);
+                }
+                return undefined;
+            }).catch(unread);
         },
     };
 };

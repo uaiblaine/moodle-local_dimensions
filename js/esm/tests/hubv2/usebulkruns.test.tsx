@@ -52,7 +52,12 @@ let core: FakeCore;
 // What goes wrong with a write that is no move, by the name it is asked by; and what holds one back.
 let fault: Record<string, unknown> = {};
 let gate: Promise<void> | null = null;
+// What alone is held back, everything when null; and what somebody else does as core is asked to delete one.
+let gated: string | null = null;
+let meantime: Record<number, () => void> = {};
 let asked: string[] = [];
+// Which ones core keeps, and whether the parents have a rule.
+let [kept, ruled] = [[4], false];
 
 /**
  * Ask core for something about some competencies, all of which it must have.
@@ -64,7 +69,7 @@ let asked: string[] = [];
  */
 const ask = async<T, >(what: string, ids: number[], answer: () => T): Promise<T> => {
     asked.push(`${what} ${ids.join()}`);
-    await gate;
+    await (gated === null || gated === what ? gate : null);
     if (fault[what]) {
         throw fault[what];
     }
@@ -74,14 +79,25 @@ const ask = async<T, >(what: string, ids: number[], answer: () => T): Promise<T>
     return answer();
 };
 
+/**
+ * How many competencies core has below one.
+ *
+ * @param {number} id The competency.
+ * @returns {number} How many.
+ */
+const below = (id: number): number => core.order(id).reduce((sum, child) => sum + 1 + below(child), 0);
+
 jest.mock('../../src/hubv2/repository', () => ({
     readForMove: (frameworkid: number, wanted: ReadAsk) => core.deps.read(wanted),
     sendMoves: (id: number, calls: MoveCall[]) => core.deps.send(id, calls),
     browse: async(frameworkid: number, parent: number, from: number, count: number) => core.browse(parent, from, count),
     getNodes: async(ids: number[]) => (await core.deps.read({nodes: ids, pages: []})).nodes,
-    deleteChecks: (ids: number[]) => ask('check', ids, () => ids.map((id) => ({candelete: id !== 4, descendants: 0,
-        parenthasrule: false, exact: true, templates: 0, plans: 0, courses: 1, users: 0, badges: false, blockedcompetencies: 0}))),
+    deleteChecks: (ids: number[]) => ask('check', ids, () => ids.map((id) => ({
+        candelete: !kept.includes(id), descendants: below(id), parenthasrule: ruled, exact: true,
+        templates: 0, plans: 0, courses: 1, users: 0, badges: false, blockedcompetencies: 0,
+    }))),
     deleteCompetency: (id: number) => ask('delete', [id], () => {
+        meantime[id]?.();
         if (fault[`delete ${id}`]) {
             throw fault[`delete ${id}`];
         }
@@ -112,7 +128,7 @@ const labels = {
 } as unknown as Labels;
 
 let tree: Tree;
-const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][]};
+const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][], aside: [] as unknown[]};
 
 /**
  * Mount the picks, the moves and the runs over a framework: 1 with 11 and 12, open; 2, 3, 4 and 5; and as many more as asked.
@@ -153,6 +169,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
         afterSilence: (words, read) => read().then(() => words, () => `${words} UNREAD`),
         settled: (id) => told.settled.push(id),
         mark: (ids) => told.marked.push(ids),
+        stepAside: (ids) => told.aside.push([ids, core.order(0)]),
         back: () => undefined,
     };
     const around: MovesHost = {
@@ -180,9 +197,11 @@ const pass = (): Promise<void> => act(async() => {
 /**
  * Hold back what is no move.
  *
+ * @param {string|null} what What alone is, null for everything.
  * @returns {Function} Lets it go.
  */
-const hold = (): (() => Promise<void>) => {
+const hold = (what: string | null = null): (() => Promise<void>) => {
+    gated = what;
     let open: () => void = () => undefined;
     gate = new Promise((resolve) => {
         open = resolve;
@@ -199,8 +218,9 @@ const FIELDS: FieldEntry[] = [{name: 'tag1', action: 'set', value: 'X'}];
 beforeEach(() => {
     jest.useFakeTimers();
     forget(9);
-    [fault, gate, asked] = [{}, null, []];
-    Object.assign(told, {dropped: [], settled: [], marked: []});
+    [fault, gate, asked, meantime] = [{}, null, [], {}];
+    [kept, ruled] = [[4], false];
+    Object.assign(told, {dropped: [], settled: [], marked: [], aside: []});
     (notifyError as unknown as jest.Mock).mockReset();
 });
 afterEach(() => jest.useRealTimers());
@@ -405,7 +425,7 @@ describe('the reasons asked before a deletion', () => {
         await pass();
         expect(asked).toHaveLength(2);
         const {layer} = result.current.runs;
-        expect(layer).toMatchObject({kind: 'delete', gone: 1});
+        expect(layer).toMatchObject({kind: 'delete', gone: 1, away: 1});
         expect(layer?.kind === 'delete' && layer.ids).toEqual(result.current.several.picked.ids);
         expect(layer?.kind === 'delete' && layer.ids.every((id) => tree.nodes[id])).toBe(true);
     });
@@ -439,9 +459,12 @@ describe('the reasons asked before a deletion', () => {
     });
 });
 
+/** What somebody does while the question is open, and what it says then. */
+type Meanwhile = [string, () => void, {allowed: number[], descendants?: number, parentrule?: boolean}];
+
 describe('a deletion', () => {
     /**
-     * Pick some, ask for the reasons and delete those core allows.
+     * Pick some, ask for the reasons and agree.
      *
      * @param {Array} ids The competencies.
      * @param {Function} meanwhile What happens once the dialogue is open.
@@ -453,19 +476,18 @@ describe('a deletion', () => {
         act(() => result.current.runs.openDeletion());
         await pass();
         meanwhile();
-        const {layer} = result.current.runs;
-        act(() => {
-            if (layer?.kind === 'delete' && layer.summary) {
-                result.current.runs.remove(layer.summary);
-            }
-        });
+        asked = [];
+        act(() => result.current.runs.remove());
         return result;
     };
 
     it('lets go of each as it leaves the tree, with those inside it, and says how far it is', async() => {
+        const letgo = hold('delete');
         const result = await remove([1, 11, 2, 3]);
-        expect(result.current.moves.toast).toMatchObject({text: 'DELETING 1/3', going: true});
         await pass();
+        expect(result.current.runs.layer).toBeNull();
+        expect(result.current.moves.toast).toMatchObject({text: 'DELETING 1/3', going: true});
+        await letgo();
         expect([core.order(0), result.current.several.picked.ids]).toEqual([[4, 5], []]);
         expect(result.current.moves.toast).toMatchObject({text: 'DELETED 3', failed: false});
         expect(result.current.moves.toast?.going).toBeUndefined();
@@ -473,7 +495,7 @@ describe('a deletion', () => {
 
     it('keeps one core refuses, and not one that turns out to be gone', async() => {
         const result = await remove([2, 3, 4, 5], () => {
-            core.others.remove(3);
+            meantime[2] = () => core.others.remove(3);
             fault['delete 5'] = refusal('inuse');
         });
         await pass();
@@ -483,11 +505,92 @@ describe('a deletion', () => {
         expect(told.dropped).toEqual([[3]]);
     });
 
-    it('leaves alone one that left the tree after the question, and names every one that it kept', async() => {
+    it.each<Meanwhile>([
+        ['one was added below one of them', () => core.others.add(90, 2), {allowed: [2, 3], descendants: 1}],
+        ['core keeps one of them by now', () => {
+            kept = [3];
+        }, {allowed: [2]}],
+        ['a parent has a rule by now', () => {
+            ruled = true;
+        }, {allowed: [2, 3], parentrule: true}],
+    ])('deletes nothing that the question did not name, and asks again: %s', async(name, meanwhile, summary) => {
+        const result = await remove([2, 3], meanwhile);
+        await pass();
+        expect([asked, core.order(0)]).toEqual([['check 2,3'], [1, 2, 3, 4, 5]]);
+        expect(result.current.runs.layer).toMatchObject({kind: 'delete', summary, busy: false, changed: true});
+        expect([told.settled, result.current.several.picked.ids]).toEqual([[], [2, 3]]);
+        // What the question says now is what the next press agrees to.
+        act(() => result.current.runs.remove());
+        await pass();
+        expect(asked.slice(2)).toEqual(summary.allowed.map((id) => `delete ${id}`));
+        expect(result.current.runs.layer).toBeNull();
+    });
+
+    it('goes on when only what core keeps is another by then, which the button does not count', async() => {
+        const result = await remove([2, 4], () => core.others.add(90, 4));
+        await pass();
+        expect(asked).toEqual(['check 2,4', 'delete 2']);
+        expect(result.current.moves.toast?.text).toBe('DELETED ONE KEPT C4');
+    });
+
+    it.each([3, 4])('asks again when somebody deleted one of them meanwhile, and says so: %i', async(id) => {
+        const left = [2, 3, 4].filter((other) => other !== id);
+        const result = await remove([2, 3, 4], () => core.others.remove(id));
+        await pass();
+        expect(asked).toEqual(['check 2,3,4', `check ${left.join()}`]);
+        expect(result.current.runs.layer).toMatchObject({ids: left, gone: 1, busy: false, changed: true,
+            summary: {allowed: left.filter((other) => other !== 4)}});
+        expect(told.dropped).toEqual([[id]]);
+    });
+
+    it('is given up with the question while what it involves is read again, and agreed to once', async() => {
+        const result = await remove([2, 3]);
+        await pass();
+        expect(asked).toEqual(['check 2,3', 'delete 2', 'delete 3']);
+        act(() => result.current.several.area([1, 5]));
+        act(() => result.current.runs.openDeletion());
+        await pass();
+        asked = [];
+        const letgo = hold();
+        act(() => result.current.runs.remove());
+        act(() => result.current.runs.remove());
+        expect(result.current.runs.layer).toMatchObject({busy: true, changed: false, summary: {allowed: [1, 5]}});
+        act(() => result.current.runs.close());
+        await letgo();
+        expect([asked, result.current.runs.layer, core.order(0)]).toEqual([['check 1,5'], null, [1, 4, 5]]);
+        expect(told.marked.at(-1)).toEqual([]);
+    });
+
+    it('is not made when what it involves cannot be read again', async() => {
+        const lost = new Error('HTTP 504: Gateway Timeout');
+        const result = await remove([2, 3], () => {
+            fault.check = lost;
+        });
+        await pass();
+        expect([asked, result.current.runs.layer, result.current.several.picked.ids]).toEqual([['check 2,3'], null, [2, 3]]);
+        expect(notifyError).toHaveBeenLastCalledWith(lost);
+    });
+
+    it('has the tree entered beside what goes before the first of them does, and only when one does', async() => {
+        await remove([2, 3]);
+        await pass();
+        expect(told.aside).toEqual([[[2, 3], [1, 3, 4, 5]]]);
+        told.aside = [];
+        await remove([2, 3], () => {
+            fault['delete 2'] = fault['delete 3'] = refusal('inuse');
+        });
+        await pass();
+        expect(told.aside).toEqual([]);
+    });
+
+    it('asks again without one that left the tree after the question, and names every one that it kept', async() => {
         const result = await remove([2, 3, 5], () => {
             tree = removeNode(tree, 3);
             fault['delete 5'] = refusal('inuse');
         });
+        await pass();
+        expect(result.current.runs.layer).toMatchObject({ids: [2, 5], summary: {allowed: [2, 5]}, changed: true});
+        act(() => result.current.runs.remove());
         await pass();
         expect(asked.filter((line) => line.startsWith('delete'))).toEqual(['delete 2', 'delete 5']);
         expect(result.current.moves.toast?.text).toBe('DELETED ONE KEPT C5');
@@ -509,17 +612,22 @@ describe('a deletion', () => {
 type Start = (runs: BulkRuns) => unknown;
 
 describe('one run at a time', () => {
-    it.each<[string, Start]>([
-        ['an appearance', (runs) => runs.dress(FIELDS)],
-        ['a deletion', (runs) => runs.remove({allowed: [2], descendants: 0, refused: [], parentrule: false})],
-    ])('is told of while %s is being written, and no longer once it is over', async(_, start) => {
+    it.each<[string, Start, Start]>([
+        ['an appearance', (runs) => runs.openAppearance([2], false), (runs) => runs.dress(FIELDS)],
+        ['a deletion', (runs) => runs.openDeletion(), (runs) => runs.remove()],
+    ])('is told of while %s is being written, and no longer once it is over', async(name, open, start) => {
         const result = draw();
-        act(() => result.current.runs.openAppearance([2], false));
+        act(() => result.current.several.area([2]));
+        act(() => {
+            open(result.current.runs);
+        });
+        await pass();
         expect([result.current.runs.busy(), result.current.runs.working]).toEqual([false, false]);
-        const letgo = hold();
+        const letgo = hold(name === 'a deletion' ? 'delete' : 'dress');
         act(() => {
             start(result.current.runs);
         });
+        await pass();
         expect([result.current.runs.busy(), result.current.runs.working]).toEqual([true, true]);
         await letgo();
         expect([result.current.runs.busy(), result.current.runs.working]).toEqual([false, false]);
@@ -613,13 +721,9 @@ describe('what went wrong with another move', () => {
         act(() => result.current.several.area([2, 3, 5]));
         act(() => result.current.runs.openDeletion());
         await pass();
-        const {layer} = result.current.runs;
-        const letgo = hold();
-        act(() => {
-            if (layer?.kind === 'delete' && layer.summary) {
-                result.current.runs.remove(layer.summary);
-            }
-        });
+        const letgo = hold('delete');
+        act(() => result.current.runs.remove());
+        await pass();
         plan();
         await act(async() => {
             result.current.moves.move(moveAsk(tree, 11, atTheEnd(4))).catch(notifyError);

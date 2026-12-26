@@ -551,42 +551,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * Whether a structure may be deleted is asked on the press, before the confirmation, and never read from the page.
-     *
-     * @return void
-     */
-    public function test_a_structures_deletion_is_asked_on_the_press(): void {
-        $source = $this->source('frameworks');
-        $confirm = $this->between($source, 'export const confirmDelete = oneAtATime(async(', "\n});");
-
-        $this->assert_in_order($confirm, [
-            "methodname: 'local_dimensions_framework_delete_check'",
-            'if (!answer.candelete) {',
-            "getString('central_frameworks_delete_blocked', 'local_dimensions')",
-            'return false;',
-            'deleteQuestion(escapeHtml(name), answer.competencycount)',
-            'if (!await askDelete(title, body)) {',
-            'return false;',
-            "methodname: 'core_competency_delete_competency_framework'",
-        ]);
-        $this->assertStringNotContainsString('deletable', $source);
-        // A sentence of its own for a structure with none and with one.
-        $this->assert_in_order($this->body($source, 'deleteQuestion'), [
-            'if (count === 0) {',
-            "getString('central_frameworks_delete_confirm_none', 'local_dimensions', name)",
-            'if (count === 1) {',
-            "getString('central_frameworks_delete_confirm_one', 'local_dimensions', name)",
-            "getString('central_frameworks_delete_confirm', 'local_dimensions', {name: name, count: count})",
-        ]);
-        // The list hands over no number it was drawn with.
-        $actions = $this->workspace_source('usestructures.tsx');
-        $this->assertStringNotContainsString('count', $this->between($actions, 'frameworks.confirmDelete({', '})'));
-    }
-
-    /**
      * A second press on Delete while the first is asked or carried out opens no second question, and the next one does.
      *
-     * Each deletion here asks the server before its dialogue, so the button is still within reach when the call is out.
+     * A template's deletion asks the server before its dialogue, so the button is still within reach when the call is out. The
+     * workspace's opens its window at once (DeletionQuestion.test.tsx).
      *
      * Changes that must make it fail: a deletion that does not go through the wrapper; the flag not tested, or kept
      * after a failure or on a page the browser brings back from memory, whose requests core never settles; a dialogue
@@ -623,17 +591,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->between($source, 'const askSave = (', "\n\n")
         );
 
-        $deletions = [
-            'frameworks' => ['confirmDelete', 'local_dimensions_framework_delete_check'],
-            'plans' => ['deleteTemplate', 'local_dimensions_template_delete_check'],
-        ];
-        foreach ($deletions as $module => [$function, $asked]) {
-            $source = $this->source($module);
-            $this->assert_in_order(
-                $this->between($source, "const {$function} = oneAtATime(async(", "\n});"),
-                [$asked, 'await askDelete(']
-            );
-        }
+        $this->assert_in_order(
+            $this->between($this->source('plans'), 'const deleteTemplate = oneAtATime(async(', "\n});"),
+            ['local_dimensions_template_delete_check', 'await askDelete(']
+        );
         // With plans, the template's own dialogue: the press is over when it is closed, whichever way, and carried out.
         $this->assert_in_order($this->between($this->source('plans'), 'const deleteTemplate = ', "\n});"), [
             'if (plancount > 0) {',
@@ -643,19 +604,16 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'on(ModalEvents.hidden, () => resolve(null));',
             'await remove(',
         ]);
-
-        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assert_in_order($this->between($hub, 'const remove = (node: StructureNode): void => {', "\n    };"), [
-            'askOnce(async() => {',
-            'deleteCheck(node.id)',
-            '.askDelete(',
-            '}).catch(notifyError);',
-        ]);
     }
 
     /**
      * The plugin asks through its own module alone: a question core asks through a promise of its own is never
      * answered when its dialogue does not load, nor, for a deletion, when it is closed without a button.
+     *
+     * The workspace asks nothing through core: its questions are layers of its own (Question.tsx, DeletionQuestion.tsx), which
+     * hold back the drawing of the tab, and core's are not.
+     *
+     * Change that must make it fail: a file of js/esm/src that names either module, by an import or by the loader.
      *
      * @return void
      */
@@ -671,8 +629,13 @@ final class hub_javascript_guards_test extends \basic_testcase {
         }
         $cores = [];
         $own = [];
+        $workspace = 0;
         foreach ($files as $path) {
             $source = $this->code((string) file_get_contents($path));
+            if (str_contains($path, '/js/esm/src/')) {
+                $workspace++;
+                $this->assertDoesNotMatchRegularExpression('~central/question|core/notification~', $source, basename($path));
+            }
             if (preg_match('/\b(?:save|delete)Cancel(?:Promise)?\b/', $source)) {
                 $cores[] = basename($path);
             }
@@ -682,11 +645,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         }
         $this->assertSame(['question.js'], $cores);
         // Control: the scan reads both folders, and every module that asks.
+        $this->assertGreaterThan(100, $workspace);
         sort($own);
         $this->assertSame([
-            'Hub.tsx', 'askleave.ts', 'cohort_manager.js', 'competency_links.js', 'enrol_methods.js',
-            'frameworks.js', 'participants_users.js', 'plans.js', 'related_competencies.js', 'roles_manager.js',
-            'rule_reset.js',
+            'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'participants_users.js', 'plans.js',
+            'related_competencies.js', 'roles_manager.js',
         ], $own);
     }
 
@@ -788,7 +751,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $hub
         );
         $this->assertMatchesRegularExpression(
-            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*removing\.current = null;\s*\}\s*\};\s*'
+            '/if \(event\.persisted\) \{\s*asking\.current = null;\s*\}\s*\};\s*'
                 . "window\.addEventListener\('pageshow', onShow\);/",
             $hub
         );
@@ -1013,7 +976,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         // What is on its way there counts as open.
         $this->assertStringContainsString(
-            'const taken = (): boolean => formRef.current !== null || asking.current !== null;',
+            'const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open();',
             $hub
         );
 
@@ -1054,7 +1017,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * What the moves do of it is Jest's (usemoves.test.tsx).
      *
      * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
-     * without asking; let an Undo start under a dialogue that was asked for; drop either without a word.
+     * without asking; let an Undo start under a dialogue that was asked for; drop either without a word; open a deletion's window
+     * under a question on its way, or the commands over a window.
      *
      * @return void
      */
@@ -1067,6 +1031,19 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $host
         );
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
+        // The window of a deletion opens over no question on its way.
+        $this->assertMatchesRegularExpression(
+            '/if \(!asking\.current\) \{\s*deletion\.ask\(subject\);\s*\}/',
+            $this->between($hub, 'const askDeletion = (', "\n    };")
+        );
+        $this->assertSame(1, substr_count($hub, 'deletion.ask('));
+        // Under any window the commands and the walk of the findings are no keys of the workspace's.
+        $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
+            'windows.some((layer) => layer !== null)',
+            'return;',
+            'stepToFinding(',
+            'setPalette(true);',
+        ]);
         $this->assertMatchesRegularExpression(
             '/^async\(\{live, free\}\) => \{\s*if \(!free\(\)\) \{\s*return;\s*\}/',
             $this->between($hub, 'const stepMove = (id: number, up: boolean): void => {' . "\n        moves.run(", "\n    };")
@@ -1145,10 +1122,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->workspace_source('bulk.ts')
         );
         $hub = $this->workspace_source('Hub.tsx');
+        // That a lost deletion comes here, and a refused one does not, is Jest's (DeletionQuestion.test.tsx).
         $this->assertMatchesRegularExpression(
-            '/if \(isRefusal\(error\)\) \{\s*throw error;\s*\}\s*return null;\s*\}\);\s*if \(done === null\) \{\s*'
-                . 'const words = await afterSilence\(.*?moves\.tell\(\{text: words, said: words, failed: true\}\);\s*return;/s',
-            $this->between($hub, 'const remove = (', "\n    };")
+            '/unknown: async\(\) => \{\s*const words = await afterSilence\(.*?rereadDeleted\(\[node\.parentid\]\)\);.*?'
+                . 'moves\.tell\(\{text: words, said: words, failed: true\}\);/s',
+            $this->between($hub, 'const remove = (', "\n    });")
         );
         $this->assertStringContainsString(
             "track('refresh', read()).then(() => words, () => [words, labels.hubv2_unread].join(' '));",
@@ -1182,11 +1160,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
 
     /**
      * No request of the workspace is waited for without end: core never settles some, and one inside the lane would hold every
-     * later move, edit and deletion. One of the AMD modules' questions would hold every later question, step and Undo: what
-     * they ask the server, their strings and the dialogue itself have the same limit, and the person's answer has none.
+     * later move, edit and deletion. One of the AMD modules' questions would hold every later one: the dialogue itself has the
+     * same limit, and the person's answer has none.
      *
-     * Changes that must make it fail: ask core/ajax anywhere without the limit; read a parent, or ask for a string or a
-     * dialogue, without it.
+     * Changes that must make it fail: ask core/ajax anywhere without the limit; ask for a dialogue without it.
      *
      * @return void
      */
@@ -1201,11 +1178,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         }
         $this->assertSame(['repository.ts', 'repository.ts'], $calls);
 
-        $rules = $this->source('rule_reset');
-        $this->assertSame(1, substr_count($rules, 'Ajax.call('));
-        $this->assertStringContainsString('const answer = await inTime(Ajax.call([{', $rules);
-        $this->assertStringContainsString('const getString = (...wanted) => inTime(askString(...wanted));', $rules);
-        $this->assertSame(1, substr_count($rules, 'askString('));
         $question = $this->source('question');
         $this->assertMatchesRegularExpression(
             '/const opened = open\(\(\) => resolve\(true\), \(\) => resolve\(false\)\);\s*'
@@ -1221,6 +1193,40 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * "See where it is used" of a branch and of a structure turns the lens on and opens what holds the uses, since a mark is never
+     * that of what is below. What is opened, and what the lens counts, is Jest's (whereused.test.ts); so is what stands where
+     * several were deleted (roving.test.tsx), which both panes are told of.
+     *
+     * Change that must make it fail: turn the lens on alone, for either.
+     *
+     * @return void
+     */
+    public function test_what_is_used_is_marked_where_it_is_opened(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertStringContainsString('markUses(id, use.measure);', $this->between($hub, 'const showUse = (', "\n    };"));
+        $this->assertStringContainsString(
+            '() => markUses(ROOT, counted)',
+            $this->between($hub, 'seeUse: () => {', "\n            },")
+        );
+        $this->assert_in_order($this->between($hub, 'const markUses = (', "\n    };"), [
+            'changeMeasure(measure);', 'openUses(within, measure', 'choices.current === asked', 'bringToSight(first);',
+        ]);
+        // The first of them stays in sight, though the row with the focus is far above it.
+        $this->assertStringContainsString(
+            '[centreQuietly.current, centreStill.current] = [true, true];',
+            $this->between($hub, 'const bringToSight = (', "\n    };")
+        );
+        $this->assertStringContainsString(
+            'listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {',
+            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, flow, landed]);')
+        );
+        $this->assertStringContainsString(
+            '[outlineStop, mapStop].forEach((stop) => stop.standAt(beside));',
+            $this->between($hub, 'runsHost.current = {', "\n    };")
+        );
+    }
+
+    /**
      * Whatever else the workspace writes ends the offer to undo the last move: a person who renames a competency and presses
      * Ctrl+Z means the name.
      *
@@ -1233,16 +1239,22 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $runs = $this->workspace_source('usebulkruns.ts');
         $writes = [
             'const stepMove = (' => 'sendMoves(', 'const storeRule = async(' => 'updateRule(',
-            'const remove = (' => 'deleteCompetency(', 'const saveCreate = async(' => 'createCompetency(',
+            'const saveCreate = async(' => 'createCompetency(',
             'const saveRename = async(' => 'renameCompetency(',
         ];
         foreach ($writes as $start => $write) {
             $this->assert_in_order($this->between($hub, $start, "\n    };"), ['wrote(', $write]);
         }
-        $dock = ['const dress = (' => 'setAppearance(', 'const move = (' => 'fly(', 'const remove = (' => 'deleteCompetency('];
+        $dock = ['const dress = (' => 'setAppearance(', 'const move = (' => 'fly(', 'const carryOut = (' => 'deleteCompetency('];
         foreach ($dock as $start => $write) {
             $this->assert_in_order($this->between($runs, $start, "\n    };"), ['moves.wrote(', $write]);
         }
+        // A deletion hands both over, and that this one comes first is Jest's (DeletionQuestion.test.tsx).
+        $this->assertMatchesRegularExpression(
+            '/remove: \(\) => deleteCompetency\(node\.id\),\s*wrote,/',
+            $this->between($hub, 'const remove = (', "\n    });")
+        );
+        $writes['const remove = ('] = 'deleteCompetency(';
         $this->assertStringContainsString('wrote();', $this->between($hub, 'const settled = useCallback(', '}, ['));
         $this->assertMatchesRegularExpression('/saved: \(answer\) => \{\s*wrote\(/', $hub);
         // The control: nothing the workspace writes with is missing above.
@@ -1290,16 +1302,19 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
-            '/const layers = \[editor, moveDialog, question, bulk, usageWindow, barlayer\];\s*'
+            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer\];\s*'
+                . 'const layers = \[editor, \.\.\.windows, barlayer\];\s*'
                 . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
         );
         $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
         $this->assertStringContainsString(
-            'busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || writes.busy(),',
+            'busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy()'
+                . ' || deletion.busy() || writes.busy(),',
             $listens
         );
-        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, runs.working, writes.working]', $listens);
+        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, runs.working, deletion.working, '
+            . 'writes.working]', $listens);
         // What went wrong with a move outlives the workspace it was told in.
         $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
 
@@ -1503,48 +1518,35 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The question before an addition reads the parent again, stays silent without a rule, and escapes the name.
-     *
-     * core_competency\api::create_competency() resets the parent's rule without a word.
-     *
-     * @return void
-     */
-    public function test_the_rule_question_reads_the_parent_again(): void {
-        $source = $this->source('rule_reset');
-
-        $this->assert_in_order($this->body($source, 'readParent'), [
-            'if (!(id > 0)) {',
-            'return {gone: false, ruled: null};',
-            "methodname: 'local_dimensions_get_structure_node'",
-            'const node = answer.found && answer.node ? answer.node : null;',
-            'gone: node === null,',
-            'ruled: node !== null && node.ruletype ? node.shortname : null,',
-        ]);
-        $this->assert_in_order($this->body($source, 'confirmAdd'), [
-            'await readParent(parentid);',
-            'if (name === null) {',
-            'return true;',
-            "getString('addingcompetencywillresetparentrule', 'tool_lp', escapeHtml(name))",
-            'return askSave(',
-        ]);
-    }
-
-    /**
      * Adding under a parent that is gone says so, opens nothing, and reads the tree again: the form would offer the top level
-     * in its place.
+     * in its place. Under one whose structure cannot be read nothing is opened either, and nothing leaves the tree.
      *
-     * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was.
+     * What tells the two apart, and the question about a rule, is Jest's (addunder.test.ts).
+     *
+     * Changes that must make it fail: go on when the parent is gone, as when it has no rule; leave the tree as it was, or take
+     * out of it what may only no longer be read; name a competency there without escaping it.
      *
      * @return void
      */
     public function test_nothing_is_added_under_a_parent_that_is_gone(): void {
-        $this->assertMatchesRegularExpression(
-            "/if \(gone\) \{\s*onGone\(\);\s*await addToast\(getString\('competency_add_parent_gone', 'local_dimensions'\)"
-                . ", \{type: 'danger'\}\);\s*return false;\s*\}\s*if \(name === null\) \{/",
-            $this->body($this->source('rule_reset'), 'confirmAdd')
-        );
-        $hub = $this->code((string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/hubv2/Hub.tsx'));
-        $this->assertStringContainsString('.confirmAdd(parent, () => dropGone(parent));', $hub);
+        $hub = $this->workspace_source('Hub.tsx');
+        $may = $this->between($hub, 'const mayAddUnder = async(', "\n    };");
+        $this->assert_in_order($may, [
+            'if (parent === ROOT) {',
+            'return true;',
+            'addUnder(await track(\'rule\', readPlaces(askUnder(parent))))',
+            "case 'go':",
+            'return true;',
+            "case 'ask':",
+            'return addquestion.ask({',
+            "now.kind === 'gone' ? labels.competency_add_parent_gone",
+            // The page's message is drawn as markup, and this one has a name in it.
+            'escapeHtml(fill(labels.hubv2_add_unread, nameNow(parent)))',
+            'return false;',
+        ]);
+        $this->assertSame(2, substr_count($may, 'return true;'));
+        $this->assertMatchesRegularExpression("/if \(now\.kind === 'gone'\) \{\s*dropGone\(parent\);\s*\}/", $may);
+        $this->assertSame(1, substr_count($may, 'dropGone('));
         $this->assert_in_order($this->between($hub, 'const rereadFrom = async(', "\n    };"), [
             'while (at !== ROOT) {',
             'await refreshNode(at);',
@@ -1569,10 +1571,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_the_workspace_asks_before_a_rule_is_reset(): void {
         $source = $this->code((string) file_get_contents(__DIR__ . '/../../js/esm/src/hubv2/Hub.tsx'));
 
-        $this->assertStringContainsString(
-            "parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent, ",
-            $source
-        );
         $this->assertMatchesRegularExpression(
             "/if \(!node && !await mayAddUnder\(args\.parentid\)\) \{\s*return;\s*\}\s*showForm\(\{/",
             $source

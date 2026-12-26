@@ -66,6 +66,9 @@ export type Roving = {
     activeRef: {current: string},
     inside: {current: boolean},
     focusKey: (key: string, flag?: boolean) => void,
+    // Have the pane entered at an item, and not at the selection, while the focus is elsewhere; until it comes, or something else
+    // is selected.
+    standAt: (key: string) => void,
     onFocus: (event: FocusEvent<HTMLElement>) => void,
     onBlur: (event: FocusEvent<HTMLElement>) => void,
 };
@@ -87,6 +90,7 @@ export const useRoving = (options: RovingOptions): Roving => {
     const latest = useRef(options);
     latest.current = options;
     const frame = useRef(0);
+    const entry = useRef<string | null>(null);
 
     const makeActive = useCallback((key: string): void => {
         if (activeRef.current !== key) {
@@ -94,6 +98,13 @@ export const useRoving = (options: RovingOptions): Roving => {
             setActive(key);
         }
     }, []);
+
+    const standAt = useCallback((key: string): void => {
+        if (!inside.current) {
+            entry.current = key;
+            makeActive(key);
+        }
+    }, [makeActive]);
 
     const focusKey = useCallback((key: string, flag: boolean = true): void => {
         makeActive(key);
@@ -138,11 +149,18 @@ export const useRoving = (options: RovingOptions): Roving => {
         })).catch(notifyError);
     }, [makeActive]);
 
+    useEffect(() => {
+        entry.current = null;
+    }, [selected]);
+
     // After every change of the tree, the walk or the selection: the stop follows the selection while
     // the focus is elsewhere, and the focus follows its item to the nearest survivor when it is gone.
     useEffect(() => {
         const before = previous.current;
         previous.current = order;
+        if (!inside.current && order.some((item) => item.key === entry.current)) {
+            return;
+        }
         const stop = nextStop(before, order, tree, selected, activeRef.current, inside.current);
         if (stop.refocus) {
             const focused = document.activeElement;
@@ -164,6 +182,7 @@ export const useRoving = (options: RovingOptions): Roving => {
         if (!element || !event.currentTarget.contains(element)) {
             return;
         }
+        entry.current = null;
         const came = !inside.current && !own.current && event.target === element;
         inside.current = true;
         const key = latest.current.keyOf(element);
@@ -189,5 +208,5 @@ export const useRoving = (options: RovingOptions): Roving => {
         makeActive(entryKey(current, walk, chosen));
     }, [makeActive]);
 
-    return {active, activeRef, inside, focusKey, onFocus, onBlur};
+    return {active, activeRef, inside, focusKey, standAt, onFocus, onBlur};
 };
