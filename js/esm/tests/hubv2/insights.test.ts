@@ -32,8 +32,10 @@ const ANSWER: Insights = {
         children: [{id: 7, points: 2, required: true}, {id: 8, points: 1, required: false}], canfire: true}],
     relations: [{competencyid: 7, count: 1}, {competencyid: 8, count: 1}],
     pairs: [{a: 7, b: 8}],
-    checks: [{code: 'idnumber_empty', competencyid: 7, params: []}, {code: 'unused', competencyid: 7, params: []},
-        {code: 'idnumber_empty', competencyid: 0, params: []}],
+    checks: [{code: 'idnumber_empty', competencyid: 7, params: [], branchid: 1},
+        {code: 'unused', competencyid: 7, params: [], branchid: 1},
+        {code: 'idnumber_empty', competencyid: 8, params: [], branchid: 1}],
+    branches: [{id: 1, name: 'Domain A'}],
     summary: {competencies: 3, maxdepth: 2, withrule: 1, relations: 1, findings: 3},
 };
 
@@ -47,7 +49,13 @@ describe('the index', () => {
         expect(index.ruled.get(1)).toBeUndefined();
         expect(index.relations.get(8)).toBe(1);
         expect(index.checks.get(7)?.map((check) => check.code)).toEqual(['idnumber_empty', 'unused']);
-        expect(index.checks.get(0)?.length).toBe(1);
+        expect(index.checks.get(8)?.length).toBe(1);
+        // The checker's own order and parts, worked out here once.
+        expect(index.findings.map(({code, competencyid}) => `${code} ${competencyid}`))
+            .toEqual(['unused 7', 'idnumber_empty 7', 'idnumber_empty 8']);
+        expect(index.parts.map(({code, start, count}) => [code, start, count]))
+            .toEqual([['unused', 0, 1], ['idnumber_empty', 1, 2]]);
+        expect(index.branches.get(1)).toBe('Domain A');
     });
 });
 

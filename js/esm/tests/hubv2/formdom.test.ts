@@ -153,6 +153,13 @@ describe('placeNamed', () => {
         expect(placeNamed(form, 'open', all)?.control()?.id).toBe('colour');
     });
 
+    it('gives the focus to the field and not to what stands before it in its line', () => {
+        const form = formOf('<div class="fitem" id="line"><input type="color" id="swatch"><input name="colour" id="colour"></div>');
+        const found = placeNamed(form, 'colour', all);
+        expect(found?.place.id).toBe('line');
+        expect(found?.control()?.id).toBe('colour');
+    });
+
     it('is nothing for a name the form does not have', () => {
         expect(placeNamed(formOf(html), 'appearance', all)).toBeNull();
     });

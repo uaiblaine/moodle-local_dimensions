@@ -28,8 +28,8 @@
  * With nothing selected, each number of the framework's summary leads to where it is told: the checker or a lens. They are
  * the insights the workspace reads anyway, and a zero is not drawn.
  *
- * The checker (LensPanel.tsx) or a lens's list (LensList.tsx), while open, is the panel's whole content until its close button
- * or a selection made elsewhere closes it. A competency reached from the list has the way back to it over its head.
+ * The checker (Checker.tsx), a lens's list (LensList.tsx) or the picks (PicksList.tsx) are the panel's whole content while one
+ * of them fills it (panelstate.ts). What is selected meanwhile is described with the way back over its name.
  *
  * Last come the sections other plugins add (sections.ts), folded, one each in the order received: a definition list of
  * plain rows (a tone drawn as a status label around its text, never colour alone), a muted note and one link to a page of
@@ -85,6 +85,9 @@ export type PanelActions = {
     retryInsights: () => void,
 };
 
+/** A way back over the name of what is described; the number is left out where the words have it. */
+export type BackProps = {words: string, count?: number, onBack: () => void};
+
 /** The panel's props. */
 export type PanelProps = {
     labels: Labels,
@@ -111,10 +114,10 @@ export type PanelProps = {
     nameRef: RefObject<HTMLHeadingElement | null>,
     hideRef: RefObject<HTMLButtonElement | null>,
     summaryRef: RefObject<HTMLHeadingElement | null>,
-    // What fills the panel, the checker or a lens's list, and the panel's name meanwhile.
+    // What fills the panel, the checker, a lens's list or the picks, and the panel's name meanwhile.
     filled?: {label: string, content: ReactNode} | null,
-    // The way back to the list that led to what is selected, and how many the list is about.
-    back?: {count: number, onBack: () => void} | null,
+    // The way back to what filled the panel before what is selected: its words, a number after them, and what goes back.
+    back?: BackProps | null,
     // Notes the focus in the panel, for when what has it goes.
     held?: HeldFocus,
     // The selected competency's companion sections (sections.ts); absent or idle draws nothing.
@@ -613,17 +616,17 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
 };
 
 /**
- * The way back to the list a competency was reached from.
+ * The way back to what filled the panel before the person went on to a competency.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The button.
  */
-const Back = ({labels, count, onBack}: {labels: Labels, count: number, onBack: () => void}): ReactNode => (
+const Back = ({words, count, onBack}: BackProps): ReactNode => (
     <div className="local-dimensions-hubv2-back">
         <button type="button" className="btn btn-link btn-sm" data-action="back-to-list" onClick={onBack}>
             <i className="fa fa-arrow-left local-dimensions-hubv2-chevron" aria-hidden="true" />
-            <span>{labels.hubv2_lens_list_back}</span>{' '}
-            <span className="local-dimensions-hubv2-count">{count}</span>
+            <span>{words}</span>
+            {count === undefined ? null : <>{' '}<span className="local-dimensions-hubv2-count">{count}</span></>}
         </button>
     </div>
 );
@@ -642,7 +645,7 @@ const Panel = (props: PanelProps): ReactNode => {
             {moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null}
             {filled ? filled.content : (
                 <>
-                    {back ? <Back labels={labels} {...back} /> : null}
+                    {back ? <Back {...back} /> : null}
                     {node ? <CompetencyBody {...props} node={node} /> : <FrameworkBody {...props} />}
                 </>
             )}

@@ -334,6 +334,12 @@ export type Rect = {x: number, y: number, width: number, height: number};
 export type Viewport = {x: number, y: number, zoom: number};
 
 /**
+ * The map's size, in pixels, and what of its height the page shows: from the site's bar to the window's end, or the bulk dock.
+ * All of it when not said.
+ */
+export type MapView = {width: number, height: number, from?: number, to?: number};
+
+/**
  * Whether two rectangles overlap.
  *
  * @param {object} a One.
@@ -344,68 +350,84 @@ const overlaps = (a: Rect, b: Rect): boolean =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
- * Where the room for a card begins on the map, down from its top: at the margin, or a little under a strip that reaches across
- * the whole width there (the column headings), as far as a card's ring goes.
+ * Where the room for a card begins on the map, down from its top: at the margin, from where the page shows the map, or a little
+ * under a strip that reaches across the whole width there (the column headings), as far as a card's ring goes.
  *
  * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
  * @param {object} view The canvas's size, in pixels.
  * @param {number} margin How far from the canvas's edges a card must stay, in pixels.
  * @returns {number} The place, in pixels.
  */
-const roomTop = (obstacles: Rect[], view: {width: number, height: number}, margin: number): number =>
-    Math.max(margin, ...obstacles
+const roomTop = (obstacles: Rect[], view: MapView, margin: number): number =>
+    Math.max((view.from ?? 0) + margin, ...obstacles
         .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
         .map((strip) => strip.y + strip.height + margin / 2));
 
+/** What stands on the map and how much of it is seen, for a card of a size. */
+type Room = {view: MapView, obstacles: Rect[], margin: number};
+
 /**
- * Where to centre the view so that a focused node is wholly visible and under none of the map's
- * own overlays (useframing.ts OVERLAYS: WCAG 2.4.11), or null when it already is.
+ * Whether a card, drawn with its top left corner at a point of the map, is whole, in sight and clear of what stands there.
  *
- * The node is placed at the view's centre when that spot is clear. On a short or narrow canvas the
- * centre can fall under an overlay (they sit in the bottom corners), so the node is then tried at
- * the top centre, the middle of the start edge and the top start corner, in that order; when no
- * spot is clear the top start corner is used, which keeps the node whole and as far from the
- * bottom overlays as the canvas allows.
+ * @param {object} box Its box, in pixels from the map's top left corner.
+ * @param {object} room The room.
+ * @returns {boolean} Whether it is.
+ */
+const isClear = (box: Rect, {view, obstacles, margin}: Room): boolean =>
+    box.x >= margin && box.y >= roomTop(obstacles, view, margin) && box.x + box.width <= view.width - margin
+        && box.y + box.height <= (view.to ?? view.height) - margin && !obstacles.some((obstacle) => overlaps(box, obstacle));
+
+/**
+ * Where to centre the view so that a node stands in the middle of what is seen of the map, wholly visible and under none of the
+ * map's own overlays (useframing.ts OVERLAYS).
+ *
+ * On a short or narrow map the middle can fall under an overlay (they sit in the bottom corners), so the node is then tried
+ * at the top centre, the middle of the start edge and the top start corner, in that order; when no spot is clear the top start
+ * corner is used, which keeps the node whole and as far from the bottom overlays as the map allows.
+ *
+ * @param {object} node The node's box, in flow coordinates.
+ * @param {number} zoom The zoom it is to be seen at.
+ * @param {object} view The map's size, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the map's top left corner.
+ * @param {number} margin How far from the edges the node must stay, in pixels.
+ * @returns {object} The point to centre on, in flow coordinates.
+ */
+export const middleTarget = (node: Rect, zoom: number, view: MapView, obstacles: Rect[], margin: number = 16,
+): {x: number, y: number} => {
+    const width = node.width * zoom;
+    const height = node.height * zoom;
+    const roof = roomTop(obstacles, view, margin);
+    const middlex = (view.width - width) / 2;
+    const middley = ((view.from ?? 0) + (view.to ?? view.height) - height) / 2;
+    const spots = [[middlex, middley], [middlex, roof], [margin, middley], [margin, roof]];
+    const [left, top] = spots.find(([x, y]) => isClear({x, y, width, height}, {view, obstacles, margin})) ?? [margin, roof];
+    // The flow point that sits at the view's centre when the node's corner is at (left, top).
+    return {x: node.x + (view.width / 2 - left) / zoom, y: node.y + (view.height / 2 - top) / zoom};
+};
+
+/**
+ * Where to centre the view so that a focused node can be seen whole (WCAG 2.4.11), as middleTarget() does, or null when it
+ * already is.
  *
  * @param {object} node The node's box, in flow coordinates.
  * @param {object} viewport The current viewport.
- * @param {object} view The canvas's size, in pixels.
- * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
- * @param {number} margin How far from the canvas's edges the node must stay, in pixels.
+ * @param {object} view The map's size, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the map's top left corner.
+ * @param {number} margin How far from the edges the node must stay, in pixels.
  * @returns {object|null} The point to centre on, in flow coordinates, or null.
  */
 export const panTarget = (
     node: Rect,
     viewport: Viewport,
-    view: {width: number, height: number},
+    view: MapView,
     obstacles: Rect[],
     margin: number = 16,
 ): {x: number, y: number} | null => {
     const {zoom} = viewport;
-    const width = node.width * zoom;
-    const height = node.height * zoom;
-    const roof = roomTop(obstacles, view, margin);
-    /**
-     * Whether the node, drawn with its top left corner at a point of the canvas, is whole and clear.
-     *
-     * @param {number} left The corner's x, in pixels.
-     * @param {number} top The corner's y, in pixels.
-     * @returns {boolean} Whether it is.
-     */
-    const clear = (left: number, top: number): boolean => {
-        const box = {x: left, y: top, width, height};
-        return left >= margin && top >= roof && left + width <= view.width - margin && top + height <= view.height - margin
-            && !obstacles.some((obstacle) => overlaps(box, obstacle));
+    const box = {
+        x: node.x * zoom + viewport.x, y: node.y * zoom + viewport.y, width: node.width * zoom, height: node.height * zoom,
     };
-    if (clear(node.x * zoom + viewport.x, node.y * zoom + viewport.y)) {
-        return null;
-    }
-    const middlex = (view.width - width) / 2;
-    const middley = (view.height - height) / 2;
-    const spots = [[middlex, middley], [middlex, roof], [margin, middley], [margin, roof]];
-    const [left, top] = spots.find(([x, y]) => clear(x, y)) ?? [margin, roof];
-    // The flow point that sits at the view's centre when the node's corner is at (left, top).
-    return {x: node.x + (view.width / 2 - left) / zoom, y: node.y + (view.height / 2 - top) / zoom};
+    return isClear(box, {view, obstacles, margin}) ? null : middleTarget(node, zoom, view, obstacles, margin);
 };
 
 /**
@@ -466,7 +488,7 @@ const fitAxis = (start: number, size: number, low: number, high: number, keepend
  * @param {object} parent The parent node's box, in flow coordinates.
  * @param {Array} children Its children's boxes (and its "load more" node's), in flow coordinates.
  * @param {object} viewport The current viewport.
- * @param {object} view The canvas's size, in pixels.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
  * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
  * @param {boolean} rtl Whether the tree grows right to left.
  * @param {number} margin How far from the canvas's edges the boxes must stay, in pixels.
@@ -476,13 +498,14 @@ export const branchTarget = (
     parent: Rect,
     children: Rect[],
     viewport: Viewport,
-    view: {width: number, height: number},
+    view: MapView,
     obstacles: Rect[],
     rtl: boolean = false,
     margin: number = 16,
 ): {x: number, y: number} | null => {
     const {zoom} = viewport;
     const roof = roomTop(obstacles, view, margin);
+    const floor = (view.to ?? view.height) - margin;
     /**
      * A flow box on the canvas, in pixels.
      *
@@ -504,7 +527,7 @@ export const branchTarget = (
     let box = top;
     nearest.forEach((child) => {
         const grown = union(box, child);
-        if (grown.height <= view.height - margin - roof) {
+        if (grown.height <= floor - roof) {
             box = grown;
         }
     });
@@ -512,19 +535,11 @@ export const branchTarget = (
         // The children's column is reached across even when none of them fits the height beside the parent.
         box = union(box, {...nearest[0], y: box.y, height: box.height});
     }
-    /**
-     * Whether a box on the canvas is whole and clear of the overlays.
-     *
-     * @param {object} rect The box, in pixels.
-     * @returns {boolean} Whether it is.
-     */
-    const clear = (rect: Rect): boolean => rect.x >= margin && rect.y >= roof && rect.x + rect.width <= view.width - margin
-        && rect.y + rect.height <= view.height - margin && !obstacles.some((obstacle) => overlaps(rect, obstacle));
-    if (clear(box)) {
+    if (isClear(box, {view, obstacles, margin})) {
         return null;
     }
     let dx = fitAxis(box.x, box.width, margin, view.width - margin, rtl);
-    let dy = fitAxis(box.y, box.height, roof, view.height - margin, false);
+    let dy = fitAxis(box.y, box.height, roof, floor, false);
     obstacles.forEach((obstacle) => {
         const moved = shifted(box, dx, dy);
         if (!overlaps(moved, obstacle)) {

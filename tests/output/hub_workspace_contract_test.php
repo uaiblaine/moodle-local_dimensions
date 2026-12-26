@@ -248,7 +248,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
         $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
         $this->assertStringContainsString('toast.add(labels.hubv2_reveal_gone,', $reveal[0]);
-        $this->assertStringContainsString('path.then((pathids) => reveal(id, pathids, true))', $hub);
+        $this->assertMatchesRegularExpression('/path\.then\(\(pathids\) => reveal\(id, pathids\b/', $hub);
     }
 
     /**
@@ -560,9 +560,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertSame(1, substr_count($hub, "filling.open('list'"));
         $this->assertStringContainsString('onList: filling.toggleList,', $hub);
         $this->assertStringContainsString('content: filling.content,', $hub);
-        // Every selection says whether what fills the panel led there.
+        // Every selection says how it came to be, which decides what becomes of what fills the panel.
         $this->assertSame(1, preg_match('/\n    const choose = .*?\n    \}, \[/s', $hub, $choose));
-        $this->assertStringContainsString('endFilling(led);', $choose[0]);
+        $this->assertStringContainsString('endFilling(cause);', $choose[0]);
     }
 
     /**
@@ -585,5 +585,34 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString('panelSections(', $this->source('js/esm/src/hubv2/usesections.ts'));
         // The control: the hook is what asks.
         $this->assertStringContainsString('readUsage(', $this->source('js/esm/src/hubv2/useusage.ts'));
+    }
+
+    /**
+     * The appearance window leads to the whole form at the first of its two colours: the name core gives that field's element.
+     *
+     * Changes that must make it fail: rename the custom field at one end; open the form at its beginning.
+     *
+     * @return void
+     */
+    public function test_the_whole_form_opens_at_the_colours(): void {
+        $this->assertStringContainsString(
+            "export const FORM_SECTION = 'customfield_" . \local_dimensions\constants::CFIELD_CUSTOMBGCOLOR . "';",
+            $this->source('js/esm/src/hubv2/appearance.ts')
+        );
+        $this->assertStringContainsString('openForm(whole, null, FORM_SECTION);', $this->source('js/esm/src/hubv2/Hub.tsx'));
+    }
+
+    /**
+     * The window takes no more competencies than the service does.
+     *
+     * Change that must make it fail: change the number at one end.
+     *
+     * @return void
+     */
+    public function test_the_appearance_window_has_the_services_limit(): void {
+        $this->assertStringContainsString(
+            'export const BULK_MAX = ' . \local_dimensions\external\set_competencies_appearance::MAX_COMPETENCIES . ';',
+            $this->source('js/esm/src/hubv2/bulk.ts')
+        );
     }
 }

@@ -1,1 +1,1 @@
-s/if \(refused\.length > 0 \|\| lost !== null \|\| words !== told\) \{/if (refused.length > 0) {/;
+s/if \(kept\.length > 0 \|\| lost !== null \|\| words !== told\) \{/if (kept.length > 0) {/;

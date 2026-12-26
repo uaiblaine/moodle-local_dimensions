@@ -235,14 +235,15 @@ export const nearestReadable = (colour: string, others: string[]): {colour: stri
  * changed for all of them.
  *
  * @param {Array} pairs The pairs.
+ * @param {Array} parts The colours that may be changed; both when left out.
  * @returns {Array} The suggestions, none while the pairs are readable or lack a colour.
  */
-export const suggestionsFor = (pairs: ColourPair[]): Suggestion[] => {
+export const suggestionsFor = (pairs: ColourPair[], parts: ColourPart[] = ['text', 'background']): Suggestion[] => {
     const lowest = lowestRatio(pairs);
     if (lowest === null || lowest >= MIN_CONTRAST) {
         return [];
     }
-    return (['text', 'background'] as const).flatMap((part) => {
+    return (['text', 'background'] as const).filter((part) => parts.includes(part)).flatMap((part) => {
         const shared = new Set(pairs.map((pair) => pair[part]));
         const other = part === 'text' ? 'background' : 'text';
         const found = shared.size === 1 ? nearestReadable(pairs[0][part], pairs.map((pair) => pair[other])) : null;

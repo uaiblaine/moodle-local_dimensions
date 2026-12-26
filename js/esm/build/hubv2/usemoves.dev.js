@@ -15,6 +15,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * While writes are out the browser asks before the page is left, since core keeps the calls already done. A page brought
  * back from memory lets go of the lane, as core never settles what it left behind, and reads the move that was out again.
  *
+ * What was asked for while a move is being written is carried out after it, in the order it was asked. Only one of those that
+ * open something can have the person's attention, and it is the last one: they went on to it from the others.
+ *
  * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
  * for the words (failure()) and hands them on.
  *
@@ -56,7 +59,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     let offer = null;
     let asked = null;
     let flight = null;
-    let waiting = null;
+    let waiting = [];
     let current = null;
     let shown = null;
     let serial = 0;
@@ -297,19 +300,23 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        * Do something once the lane is empty.
        *
        * @param {Function} task What to do.
+       * @param {boolean} opens Whether it opens something for the person.
        * @returns {void}
        */
-      afterwards: /* @__PURE__ */ __name((task) => {
+      afterwards: /* @__PURE__ */ __name((task, opens = true) => {
         if (!lane.busy()) {
           task();
           return;
         }
-        waiting = task;
+        const first = waiting.length === 0;
+        waiting = [...waiting.filter((other) => !opens || !other.opens), { task, opens }];
+        if (!first) {
+          return;
+        }
         lane.whenEmpty().then(() => {
-          if (waiting === task && asked === null) {
-            waiting = null;
-            task();
-          }
+          const tasks = waiting;
+          waiting = [];
+          tasks.filter((other) => asked === null || !other.opens).forEach((other) => other.task());
           return null;
         }).catch(notifyError);
       }, "afterwards"),
@@ -334,6 +341,23 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         post({ ...words, serial, undo: notice.undo !== null, flight: null, notice });
         at().say(words.said);
       }, "notify"),
+      /**
+       * Say how far a run of several is, in one message for the whole run.
+       *
+       * @param {string|null} words The words, null once it is over.
+       * @returns {void}
+       */
+      going: /* @__PURE__ */ __name((words) => {
+        if (words === null) {
+          if (shown?.going) {
+            post(null);
+          }
+          return;
+        }
+        serial += shown?.going ? 0 : 1;
+        post({ text: words, said: words, failed: false, serial, undo: false, flight: null, going: true });
+        at().say(words);
+      }, "going"),
       /**
        * What went wrong and was not closed yet.
        *
@@ -365,8 +389,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        */
       resume: /* @__PURE__ */ __name(() => {
         const lost = flight;
-        waiting = null;
+        waiting = [];
         lane.empty();
+        if (shown?.going) {
+          post(null);
+        }
         rest2();
         if (lost) {
           again2(lost);

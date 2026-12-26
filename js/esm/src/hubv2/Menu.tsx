@@ -52,8 +52,9 @@ export type MenuItem = {
     shortcut?: Shortcut,
     disabled?: boolean,
     danger?: boolean,
-    // Whether a separator comes before the item.
+    // Whether a separator comes before the item, and words drawn over it and those after it; the menu's name says them.
     separator?: boolean,
+    heading?: string,
     // An on/off choice: a press toggles it and keeps the menu open.
     checkbox?: boolean,
     checked?: boolean,
@@ -313,6 +314,9 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
                 return (
                     <Fragment key={block[0].id}>
                         {block[0].separator ? <div className="local-dimensions-hubv2-menu-sep" role="separator" /> : null}
+                        {block[0].heading ? (
+                            <div className="local-dimensions-hubv2-menu-head" aria-hidden="true">{block[0].heading}</div>
+                        ) : null}
                         {group?.heading ? (
                             <div className="local-dimensions-hubv2-menu-head" aria-hidden="true">{group.label}</div>
                         ) : null}

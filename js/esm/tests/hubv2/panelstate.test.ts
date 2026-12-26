@@ -21,21 +21,26 @@
  */
 
 import {
-    PLAIN, afterSelection, keepView, keptView, panelDrawn, showsSelection, toggleFold, withoutList,
+    PLAIN, afterPick, afterSelection, keepView, keptView, leftLast, opened, panelDrawn, putAside, showsSelection, toggleFold,
+    wentBack, withPicks, without,
 } from '../../src/hubv2/panelstate';
 import type {Content, PanelFacts} from '../../src/hubv2/panelstate';
 
 const TRAIL = {shown: 100, name: '7'};
-const CHECKER: Content = {filling: 'checker', trail: null};
-const LIST: Content = {filling: 'list', trail: TRAIL};
-/** A competency reached from the list, which the panel describes. */
-const REACHED: Content = {filling: null, trail: TRAIL};
+const CHECKER: Content = {filling: 'checker', ways: [], trail: null};
+const LIST: Content = {filling: 'list', ways: [], trail: TRAIL};
+/** A competency described with the way back to the list it was reached from, to the checker, and to both. */
+const FROM_LIST: Content = {filling: null, ways: ['list'], trail: TRAIL};
+const FROM_CHECKER: Content = {filling: null, ways: ['checker'], trail: null};
+const FROM_BOTH: Content = {filling: null, ways: ['checker', 'list'], trail: TRAIL};
+/** The list open over a checker that can be gone back to. */
+const LIST_LATER: Content = {filling: 'list', ways: ['checker'], trail: TRAIL};
 const HIDDEN: PanelFacts = {...PLAIN, stacked: false, hidden: true, moving: false};
 
 describe('a hidden panel', () => {
     it('is not drawn, but for what lives only there, and never while the panes stack', () => {
         expect(panelDrawn(HIDDEN)).toBe(false);
-        [{hidden: false}, {stacked: true}, {moving: true}, CHECKER, LIST, REACHED].forEach((fact) =>
+        [{hidden: false}, {stacked: true}, {moving: true}, CHECKER, LIST, FROM_LIST, FROM_CHECKER].forEach((fact) =>
             expect(panelDrawn({...HIDDEN, ...fact})).toBe(true));
     });
 });
@@ -48,27 +53,108 @@ describe('what is selected', () => {
             expect(showsSelection({...HIDDEN, ...fact, ...CHECKER})).toBe(false);
             expect(showsSelection({...HIDDEN, ...fact, ...LIST})).toBe(false);
         });
-        // The competency a name of the list led to is described at once, in a panel that only the trail shows.
-        expect(showsSelection({...HIDDEN, ...REACHED})).toBe(true);
-    });
-
-    it('ends the checker, a list and the way back to one, unless they led there', () => {
-        [PLAIN, CHECKER, LIST, REACHED].forEach((content) => expect(afterSelection(content, false)).toEqual(PLAIN));
-    });
-
-    it('leaves the checker open on its finding, and turns the list into the way back to it', () => {
-        expect(afterSelection(CHECKER, true)).toEqual(CHECKER);
-        expect(afterSelection(LIST, true)).toEqual(REACHED);
-        expect(afterSelection(REACHED, true)).toEqual(REACHED);
-        // A list closed while its competency was on its way does not come back.
-        expect(afterSelection(PLAIN, true)).toEqual(PLAIN);
+        // The competency a name of the list led to is described at once, in a panel that only the way back shows.
+        expect(showsSelection({...HIDDEN, ...FROM_LIST})).toBe(true);
     });
 });
 
-describe('another lens, or none', () => {
-    it('ends the list and the way back to it, never the checker', () => {
-        [LIST, REACHED].forEach((content) => expect(withoutList(content)).toEqual(PLAIN));
-        expect(withoutList(CHECKER)).toEqual(CHECKER);
+/** A row of the table: what the panel held and what happened, in words and as they are, and what it holds then. */
+type Row = [string, Content, (content: Content) => Content, Content];
+
+describe('what fills the panel, and what it can go back to', () => {
+    const table: Row[] = [
+        ['nothing, something is selected', PLAIN, (c) => afterSelection(c, 'chosen'), PLAIN],
+        ['a list closed while its competency was on its way', PLAIN, (c) => afterSelection(c, 'led'), PLAIN],
+        // The checker: one finding after another, and others looked at meanwhile.
+        ['the checker, a finding is gone to', CHECKER, (c) => afterSelection(c, 'led'), CHECKER],
+        ['the checker, a row is clicked', CHECKER, (c) => afterSelection(c, 'chosen'), FROM_CHECKER],
+        ['the checker, the one selected is deleted', CHECKER, (c) => afterSelection(c, 'followed'), CHECKER],
+        ['its way back, another row is clicked', FROM_CHECKER, (c) => afterSelection(c, 'chosen'), FROM_CHECKER],
+        ['its way back, the one selected is deleted', FROM_CHECKER, (c) => afterSelection(c, 'followed'), FROM_CHECKER],
+        ['its way back, taken', FROM_CHECKER, (c) => wentBack(c, 'checker'), CHECKER],
+        ['its way back, F8', FROM_CHECKER, (c) => opened(c, 'checker'), CHECKER],
+        ['the checker, closed', CHECKER, (c) => without(c, 'checker'), PLAIN],
+        ['its way back, closed by its button', FROM_CHECKER, (c) => without(c, 'checker'), PLAIN],
+        ['the checker, another lens', CHECKER, (c) => without(c, 'list'), CHECKER],
+        // A lens's list: a name leads away from it, and anything else ends it.
+        ['the list, a name is gone to', LIST, (c) => afterSelection(c, 'led'), FROM_LIST],
+        ['the list, a row is clicked', LIST, (c) => afterSelection(c, 'chosen'), PLAIN],
+        ['the list, the one selected is deleted', LIST, (c) => afterSelection(c, 'followed'), PLAIN],
+        ['its way back, the one described is shown in the tree', FROM_LIST, (c) => afterSelection(c, 'led'), FROM_LIST],
+        ['its way back, a row is clicked', FROM_LIST, (c) => afterSelection(c, 'chosen'), PLAIN],
+        ['its way back, taken', FROM_LIST, (c) => wentBack(c, 'list'), LIST],
+        ['the list, another lens', LIST, (c) => without(c, 'list'), PLAIN],
+        ['its way back, another lens', FROM_LIST, (c) => without(c, 'list'), PLAIN],
+        // One over the other.
+        ['the list, the checker is opened', LIST, (c) => opened(c, 'checker'), CHECKER],
+        ['the way back to the list, the checker is opened', FROM_LIST, (c) => opened(c, 'checker'), CHECKER],
+        ['the checker, a list is opened', CHECKER, (c) => opened(c, 'list'), {...LIST_LATER, trail: null}],
+        ['a list over the checker, closed', LIST_LATER, (c) => without(c, 'list'), FROM_CHECKER],
+        ['a list over the checker, a name is gone to', LIST_LATER, (c) => afterSelection(c, 'led'), FROM_BOTH],
+        ['both ways back, a row is clicked', FROM_BOTH, (c) => afterSelection(c, 'chosen'), FROM_CHECKER],
+        ['both ways back, the list\'s taken', FROM_BOTH, (c) => wentBack(c, 'list'), LIST_LATER],
+    ];
+    it.each(table)('%s', (_, held, happens, holds) => {
+        expect(happens(held)).toEqual(holds);
+    });
+
+    it('offers the way back to what was left last, and none while something fills it', () => {
+        expect([PLAIN, FROM_CHECKER, FROM_LIST, FROM_BOTH, LIST_LATER].map(leftLast))
+            .toEqual([null, 'checker', 'list', 'list', null]);
+    });
+
+    it('is the same object when what ends was not in it, which an effect that ends it counts on', () => {
+        [PLAIN, CHECKER, FROM_CHECKER].forEach((content) => expect(without(content, 'list')).toBe(content));
+    });
+});
+
+describe('the picks in the panel', () => {
+    const PICKS: Content = {filling: 'picks', ways: [], trail: null};
+    /** A competency described over them, with the way back; and the checker over them, with something selected since or not. */
+    const ASIDE: Content = {filling: null, ways: ['picks'], trail: null};
+    const CHECKER_LATER: Content = {filling: 'checker', ways: ['picks'], trail: null};
+    const chosen = (c: Content): Content => afterSelection(c, 'chosen', true);
+    const table: Row[] = [
+        ['a competency described, something is picked', PLAIN, afterPick, PICKS],
+        ['the picks, a row is selected', PICKS, chosen, ASIDE],
+        ['the picks, a name of theirs is gone to', PICKS, (c) => afterSelection(c, 'led', true), ASIDE],
+        ['the picks, the one selected is deleted', PICKS, (c) => afterSelection(c, 'followed', true), PICKS],
+        ['their way back, taken', ASIDE, (c) => wentBack(c, 'picks'), PICKS],
+        ['their way back, another pick', ASIDE, afterPick, PICKS],
+        ['their way back, another row', ASIDE, chosen, ASIDE],
+        ['their button, while they are listed', PICKS, putAside, ASIDE],
+        ['their way back, the checker is opened', ASIDE, (c) => opened(c, 'checker'), CHECKER_LATER],
+        // What a press opened stays, and they wait behind it.
+        ['the checker, something is picked', CHECKER, afterPick, CHECKER],
+        ['a list, something is picked', LIST, afterPick, LIST],
+        ['the checker over picks, closed', CHECKER, (c) => without(c, 'checker'), PICKS],
+        ['the picks, the checker is opened', PICKS, (c) => opened(c, 'checker'), CHECKER],
+        ['the picks, a list is opened', PICKS, (c) => opened(c, 'list'), {...LIST, trail: null}],
+        ['the checker over picks, a finding is gone to', CHECKER, (c) => afterSelection(c, 'led', true), CHECKER_LATER],
+        ['and then closed: what is selected, with their way back', CHECKER_LATER, (c) => without(c, 'checker'), ASIDE],
+        ['the checker over picks, a row is selected', CHECKER, chosen, {filling: null, ways: ['picks', 'checker'], trail: null}],
+        ['the checker over picks, their button', CHECKER, (c) => opened(c, 'picks'), {...FROM_CHECKER, filling: 'picks'}],
+    ];
+    it.each(table)('%s', (_, held, happens, holds) => {
+        expect(withPicks(happens(withPicks(held, true)), true)).toEqual(holds);
+    });
+
+    it('leave nothing behind with the last of them', () => {
+        [PICKS, ASIDE, {...PICKS, asked: true}].forEach((held) => expect(withPicks(held, false)).toEqual(PLAIN));
+        expect(withPicks(CHECKER_LATER, false)).toEqual(CHECKER);
+        expect(withPicks(CHECKER, false)).toBe(CHECKER);
+    });
+
+    it('open no panel that a person hid, unless they asked for them', () => {
+        [PICKS, ASIDE].forEach((held) => {
+            expect(panelDrawn({...HIDDEN, ...held})).toBe(false);
+            expect(panelDrawn({...HIDDEN, ...held, hidden: false})).toBe(true);
+            expect(panelDrawn({...HIDDEN, ...held, asked: true})).toBe(true);
+        });
+        // What is drawn for the checker's sake stays so.
+        expect(panelDrawn({...HIDDEN, filling: 'picks', ways: ['checker']})).toBe(true);
+        expect(panelDrawn({...HIDDEN, ...putAside({...PICKS, asked: true})})).toBe(false);
+        expect(showsSelection({...HIDDEN, ...PICKS, hidden: false})).toBe(false);
     });
 });
 

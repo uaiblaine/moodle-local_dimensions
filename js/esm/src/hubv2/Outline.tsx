@@ -164,6 +164,8 @@ export type OutlineProps = {
     // Whether the viewer may pick competencies for the bulk dock (a manager), and those picked.
     multiselect: boolean,
     picked: Set<number>,
+    // How many picks each closed branch holds, by the competency (multiselect.heldInside()).
+    inside: Map<number, number>,
     // The competency whose move is being written, whose row waits.
     out: Out | null,
     // The competency being dragged, whose rows are dimmed, and what a drag or a move that is out shows of its place.
@@ -172,6 +174,8 @@ export type OutlineProps = {
     // The message about the last move, which lies over the foot of the tree, and how tall it is, in pixels.
     message: ReactNode,
     room: number,
+    // How much of the tree's foot the bulk dock may lie over, in pixels, 0 while nothing is picked.
+    dock: number,
     // The legend of the lens, while no map is drawn to have it.
     legend?: ReactNode,
     // Whether a move asks its question, over everything: the display options' menu closes.
@@ -446,6 +450,27 @@ const selectionStates = (multiselect: boolean, row: OutlineRow, picked: boolean,
 };
 
 /**
+ * How many picks a row's closed branch holds, in words.
+ *
+ * @param {object} labels The labels.
+ * @param {number} inside How many.
+ * @returns {string} The words, empty for none.
+ */
+const insideWords = (labels: Labels, inside: number): string => (inside > 0 ? fillCount(labels, 'hubv2_bulk_inside', inside) : '');
+
+/**
+ * Half fill a check box, or not: the browser takes that from the element alone, and drops it as the box is pressed.
+ *
+ * @param {boolean} half Whether it is half filled.
+ * @returns {Function} What takes the box, a ref.
+ */
+export const halfFilled = (half: boolean) => (box: HTMLInputElement | null): void => {
+    if (box) {
+        box.indeterminate = half;
+    }
+};
+
+/**
  * The bulk dock's box at a row's start: a real check box named "Select <name>" on a competency row, out of the Tab
  * order (Space on the row toggles it); an empty place of its width on the framework's and a "load more" row; nothing
  * for a reader.
@@ -453,20 +478,29 @@ const selectionStates = (multiselect: boolean, row: OutlineRow, picked: boolean,
  * @param {object} props The props.
  * @returns {ReactNode} The box, its empty place, or nothing.
  */
-const PickBox = (props: {multiselect: boolean, row: OutlineRow, picked: boolean, labels: Labels, actions: OutlineActions}):
-    ReactNode => {
-    const {multiselect, row, picked, labels, actions} = props;
+const PickBox = (props: {
+    multiselect: boolean,
+    row: OutlineRow,
+    picked: boolean,
+    // Whether its closed branch holds picks: the box is half filled, and pressing it picks the branch itself.
+    holds: boolean,
+    // Whether anything can be picked now; the box's place is empty while it cannot.
+    usable: boolean,
+    labels: Labels,
+    actions: OutlineActions,
+}): ReactNode => {
+    const {multiselect, row, picked, holds, usable, labels, actions} = props;
     if (!multiselect) {
         return null;
     }
-    if (row.kind !== 'competency') {
+    if (row.kind !== 'competency' || !usable) {
         return <span className="local-dimensions-hubv2-pickwrap" aria-hidden="true" />;
     }
     return (
         // The label stops its click from also choosing the row; the box's change picks it.
         <label className="local-dimensions-hubv2-pickwrap" onClick={(event: MouseEvent) => event.stopPropagation()}>
             <input type="checkbox" className="local-dimensions-hubv2-pickbox" tabIndex={-1} checked={picked}
-                onChange={() => actions.pick(row.id)} />
+                ref={halfFilled(holds && !picked)} onChange={() => actions.pick(row.id)} />
             <span className="visually-hidden">{fill(labels.hubv2_bulk_select, row.name)}</span>
         </label>
     );
@@ -501,6 +535,10 @@ const Row = (props: {
     impact: boolean,
     multiselect: boolean,
     picked: boolean,
+    // How many picks its closed branch holds.
+    inside: number,
+    // Whether a new parent is being picked, and nothing else.
+    placing: boolean,
     // What to say of the row's move while it is being written, empty at first; null when none is.
     out: string | null,
     // Whether any row is being dragged, and what this one is to it.
@@ -508,7 +546,7 @@ const Row = (props: {
     drag: {goes: boolean, receives: boolean},
 }): ReactNode => {
     const {row, labels, count, selected, moving, related, active, rtl, pagesize, actions, display, narrow, toolsFor, menuopen, term,
-        mark, findings, findingwords, impact, multiselect, picked, out, dragging, drag} = props;
+        mark, findings, findingwords, impact, multiselect, picked, inside, placing, out, dragging, drag} = props;
     const [hovered, setHovered] = useState(false);
     // The list holds the pointer during a drag, and the row it began on may not hear that it left.
     useEffect(() => {
@@ -516,7 +554,8 @@ const Row = (props: {
             setHovered(false);
         }
     }, [dragging]);
-    const box = <PickBox multiselect={multiselect} row={row} picked={picked} labels={labels} actions={actions} />;
+    const box = <PickBox multiselect={multiselect} row={row} picked={picked} holds={inside > 0} usable={!placing} labels={labels}
+        actions={actions} />;
     // The level's indent, written on the start side, so a right-to-left page indents from the right.
     const indent = {paddingInlineStart: rowIndent(row.level, narrow)};
     const common = {
@@ -556,7 +595,8 @@ const Row = (props: {
     const {shown, said: metasaid} = meta(labels, row, count, related, display.rule, marksRule(mark));
     const node = row.node;
     const extras = displayed(labels, node, display, term);
-    const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords)]
+    const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords),
+        insideWords(labels, inside)]
         .filter((part) => part !== '').join(', ');
     const band = bandOf(node);
     const tools = toolsFor(row, hovered);
@@ -665,7 +705,7 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
         const list = listRef.current;
         const fields = list?.querySelector<HTMLElement>(EDITOR_SELECTOR);
         if (list && fields && covered > 0) {
-            bringIntoSight(list, fields, covered, true);
+            bringIntoSight(list, fields, covered, 'always');
         }
     }, [at, covered, listRef]);
 };
@@ -679,14 +719,16 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
         listRef, actions, display, narrow, toolsFor, menuOpen, editor, hints, mac, marks, findings, findingwords, impact,
-        multiselect, picked, out, dragged, cue, message, room, legend, asked,
+        multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, asked,
         landed} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
     const [options, setOptions] = useState(false);
 
     const covered = room === 0 ? 0 : room + MESSAGE_STANDS;
-    const foot = useFoot(listRef, covered);
+    // The dock lies over the list's end while the page goes on under it. The room is always there, for whoever scrolls to the end:
+    // following the page's scroll would draw every row at each frame.
+    const foot = useFoot(listRef, covered + dock);
     // The row the pointer is pressed on, until the Tab stop has gone to it.
     const pressed = useRef<string | null>(null);
 
@@ -701,7 +743,7 @@ const Outline = (props: OutlineProps): ReactNode => {
         scrolled.current = active;
         const row = list.querySelector<HTMLElement>(`[data-key="${active}"]`);
         if (row && pressed.current !== active) {
-            bringIntoSight(list, row, covered, row === document.activeElement);
+            bringIntoSight(list, row, covered, row === document.activeElement ? 'keys' : 'never');
         }
         pressed.current = null;
     }, [active, rows, listRef, covered]);
@@ -711,7 +753,7 @@ const Outline = (props: OutlineProps): ReactNode => {
         const list = listRef.current;
         const row = landed ? list?.querySelector<HTMLElement>(`[data-key="${landed.key}"]`) : null;
         if (list && row) {
-            bringIntoSight(list, row, covered, true);
+            bringIntoSight(list, row, covered, 'always');
         }
     }, [landed, covered, listRef]);
 
@@ -746,6 +788,13 @@ const Outline = (props: OutlineProps): ReactNode => {
      */
     const lineUnder = (index: number): ReactNode[] => (cue?.line?.row === index
         ? [<DropLine key="dropline" indent={rowIndent(cue.line.level, narrow)} boxed={multiselect} />] : []);
+    /**
+     * How many picks a row's closed branch holds.
+     *
+     * @param {object} row The row.
+     * @returns {number} The number.
+     */
+    const insideOf = (row: OutlineRow): number => (row.kind === 'competency' ? inside.get(row.id) ?? 0 : 0);
     const items: ReactNode[] = [];
     rows.forEach((row, index) => {
         if (editor && editor.replace && editor.key === row.key) {
@@ -776,6 +825,8 @@ const Outline = (props: OutlineProps): ReactNode => {
                 impact={row.kind !== 'more' && impact.has(row.id)}
                 multiselect={multiselect}
                 picked={row.kind === 'competency' && picked.has(row.id)}
+                inside={insideOf(row)}
+                placing={moving !== null}
                 out={row.key === outkey ? waiting : null}
                 dragging={dragging}
                 drag={dragOf(index)}
@@ -875,8 +926,10 @@ const Outline = (props: OutlineProps): ReactNode => {
             >
                 {items}
             </ul>
-            <div className="local-dimensions-hubv2-messageslot">{message}</div>
-            {legend}
+            <div className="local-dimensions-hubv2-treestand">
+                <div className="local-dimensions-hubv2-messageslot">{message}</div>
+                {legend}
+            </div>
             {loading.length > 0 ? <span className="visually-hidden" role="status">{labels.hubv2_loading}</span> : null}
             {hints.length > 0 && !empty ? (
                 <p className="local-dimensions-hubv2-ohints">

@@ -12,6 +12,9 @@ const goTo = /* @__PURE__ */ __name(async (id, pathids, host) => {
   if (pathids !== null) {
     await host.open(id, pathids);
   }
+  if (host.still?.() === false) {
+    return false;
+  }
   if (pathids === null || !host.has(id)) {
     host.gone();
     return false;

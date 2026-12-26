@@ -26,6 +26,7 @@ namespace local_dimensions\external;
 
 use context_coursecat;
 use context_system;
+use core_competency\api;
 use core_competency\competency;
 use core_competency\competency_rule_all;
 use core_competency\competency_rule_points;
@@ -1359,6 +1360,181 @@ final class get_framework_insights_test extends \advanced_testcase {
         $this->assertSame('3.9', $this->check_params($data, 'colour_contrast', $red)['ratio']);
     }
 
+    // The order of the findings, and the branch of each.
+
+    /**
+     * The competencies carrying one check code, in the answer's order.
+     *
+     * @param array $data The response data.
+     * @param string $code The check code.
+     * @return array
+     */
+    private static function in_order(array $data, string $code): array {
+        return array_values(array_map(
+            static fn(array $check): int => (int) $check['competencyid'],
+            array_filter($data['checks'], static fn(array $check): bool => $check['code'] === $code)
+        ));
+    }
+
+    /**
+     * Three first-level competencies, the last one created moved to the top, and children created after all of them.
+     *
+     * By id they are a, b, c, a1, b1, b1x, a2; in the tree c, a, a2, a1, b, b1, b1x. Nothing uses any of them.
+     *
+     * @return array Keys: frameworkid, and the competency ids under those names.
+     */
+    private function ordered_fixture(): array {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $fwid = (int) $ccg->create_framework()->get('id');
+        $ids = ['frameworkid' => $fwid];
+        foreach (['a' => '', 'b' => '', 'c' => '', 'a1' => 'a', 'b1' => 'b', 'b1x' => 'b1', 'a2' => 'a'] as $name => $parent) {
+            $ids[$name] = (int) $ccg->create_competency([
+                'competencyframeworkid' => $fwid,
+                'shortname' => "Name of $name",
+                'parentid' => $ids[$parent] ?? 0,
+            ])->get('id');
+        }
+        api::move_up_competency($ids['c']);
+        api::move_up_competency($ids['c']);
+        api::move_up_competency($ids['a2']);
+        return $ids;
+    }
+
+    /**
+     * The findings of a kind come in the order a person reads the tree in, never in the order the competencies were made.
+     *
+     * @return void
+     */
+    public function test_findings_follow_the_tree(): void {
+        $f = $this->ordered_fixture();
+        $this->assertSame(
+            [$f['c'], $f['a'], $f['a2'], $f['a1'], $f['b'], $f['b1'], $f['b1x']],
+            self::in_order($this->data($f['frameworkid']), 'unused')
+        );
+    }
+
+    /**
+     * Each finding names the first-level competency it is under, and one of that level names itself.
+     *
+     * @return void
+     */
+    public function test_each_finding_names_its_branch(): void {
+        $f = $this->ordered_fixture();
+        $this->assertSame(
+            [
+                $f['c'] => $f['c'], $f['a'] => $f['a'], $f['a2'] => $f['a'], $f['a1'] => $f['a'],
+                $f['b'] => $f['b'], $f['b1'] => $f['b'], $f['b1x'] => $f['b'],
+            ],
+            array_column($this->data($f['frameworkid'])['checks'], 'branchid', 'competencyid')
+        );
+    }
+
+    /**
+     * The branches named are those that hold a finding, in the tree's order: one with a use of its own and nothing under it is
+     * left out, and one whose only finding is further down is there.
+     *
+     * @return void
+     */
+    public function test_branches_are_those_with_a_finding(): void {
+        $f = $this->ordered_fixture();
+        $dg = $this->getDataGenerator();
+        $course = $dg->create_course();
+        foreach (['a', 'b', 'b1'] as $used) {
+            $dg->get_plugin_generator('core_competency')
+                ->create_course_competency(['courseid' => $course->id, 'competencyid' => $f[$used]]);
+        }
+        $names = [
+            ['id' => $f['c'], 'name' => 'Name of c'],
+            ['id' => $f['a'], 'name' => 'Name of a'],
+            ['id' => $f['b'], 'name' => 'Name of b'],
+        ];
+        $this->assertSame($names, $this->data($f['frameworkid'])['branches']);
+        $dg->get_plugin_generator('core_competency')
+            ->create_course_competency(['courseid' => $course->id, 'competencyid' => $f['c']]);
+        $this->assertSame(array_slice($names, 1), $this->data($f['frameworkid'])['branches']);
+    }
+
+    /**
+     * A branch's name is plain text: an ampersand comes back as it was written, and a tag, which only a direct write or an old
+     * site leaves in a name, neither comes back as markup nor fails the whole answer.
+     *
+     * @return void
+     */
+    public function test_a_branch_name_holding_markup_comes_back_as_text(): void {
+        global $DB;
+        $f = $this->ordered_fixture();
+        $DB->set_field('competency', 'shortname', 'R&D <b>and</b> 3 < 4', ['id' => $f['a']]);
+        foreach ([1, 0] as $striptags) {
+            set_config('formatstringstriptags', $striptags);
+            \core\di::reset_container();
+            $branches = array_column($this->data($f['frameworkid'])['branches'], 'name', 'id');
+            $this->assertSame('R&D and 3 < 4', $branches[$f['a']], "formatstringstriptags $striptags");
+            $this->assertSame('Name of b', $branches[$f['b']]);
+        }
+    }
+
+    /**
+     * The walk only orders. A competency whose parent is gone, with what is under it, and two that are each other's parent, are
+     * told as they were before they were out of the tree: the same checks and the same rules, each once, last and in no branch.
+     *
+     * Core leaves both: it moves a competency with no lock, so two people who move one under the other end in the loop, and a
+     * competency made while its parent is deleted has none. They are written here past it.
+     *
+     * @return void
+     */
+    public function test_a_competency_out_of_the_tree_is_told_once(): void {
+        global $DB;
+        $f = $this->ordered_fixture();
+        $this->set_rule(competency::get_record(['id' => $f['b1']]), competency_rule_all::class, competency::OUTCOME_COMPLETE, null);
+        $this->set_rule(competency::get_record(['id' => $f['a']]), competency_rule_all::class, competency::OUTCOME_COMPLETE, null);
+        $whole = $this->data($f['frameworkid']);
+        $this->assertCount(7, self::flagged($whole, 'unused'));
+        $this->assertSame([$f['b1']], self::flagged($whole, 'rule_single_child'));
+
+        // The parent of b1, which has a child, is no longer there, and a and c are each other's parent.
+        $DB->set_field('competency', 'parentid', $f['b1x'] + 1000, ['id' => $f['b1']]);
+        $DB->set_field('competency', 'parentid', $f['c'], ['id' => $f['a']]);
+        $DB->set_field('competency', 'parentid', $f['a'], ['id' => $f['c']]);
+        $broken = $this->data($f['frameworkid']);
+
+        foreach (['unused', 'rule_single_child'] as $code) {
+            $this->assertSame(self::flagged($whole, $code), self::flagged($broken, $code), $code);
+        }
+        $this->assertSame($whole['summary'], $broken['summary']);
+        $this->assertEqualsCanonicalizing(
+            array_column($whole['rules'], 'competencyid'),
+            array_column($broken['rules'], 'competencyid')
+        );
+        $order = self::in_order($broken, 'unused');
+        $this->assertSame([$f['b'], $f['b1'], $f['b1x']], array_slice($order, 0, 3));
+        $lost = [$f['b1'], $f['b1x'], $f['a'], $f['a1'], $f['a2'], $f['c']];
+        $branches = array_column($broken['checks'], 'branchid', 'competencyid');
+        $this->assertSame($f['b'], $branches[$f['b']]);
+        foreach ($lost as $id) {
+            $this->assertSame(0, $branches[$id]);
+        }
+        $this->assertSame([$f['b']], array_column($broken['branches'], 'id'));
+    }
+
+    /**
+     * What is under a competency whose parent is gone comes right after it, as in the tree, though it was made before.
+     *
+     * @return void
+     */
+    public function test_what_is_under_an_orphan_follows_it(): void {
+        global $DB;
+        $f = $this->ordered_fixture();
+        $DB->set_field('competency', 'parentid', $f['b1x'], ['id' => $f['b1']]);
+        $DB->set_field('competency', 'parentid', $f['b1x'] + 1000, ['id' => $f['b1x']]);
+        $this->assertSame(
+            [$f['c'], $f['a'], $f['a2'], $f['a1'], $f['b'], $f['b1x'], $f['b1']],
+            self::in_order($this->data($f['frameworkid']), 'unused')
+        );
+    }
+
     // Summary and cost.
 
     /**
@@ -1423,9 +1599,10 @@ final class get_framework_insights_test extends \advanced_testcase {
      * the children, a relation, a course, an activity, a template, a plan and custom colours.
      *
      * @param int $size Number of competencies.
+     * @param int $branches How many of them stand at the first level beside the parent, each with findings of its own.
      * @return int The framework id.
      */
-    private function sized_framework(int $size): int {
+    private function sized_framework(int $size, int $branches): int {
         $dg = $this->getDataGenerator();
         $ccg = $dg->get_plugin_generator('core_competency');
         $fwid = (int) $ccg->create_framework()->get('id');
@@ -1434,12 +1611,12 @@ final class get_framework_insights_test extends \advanced_testcase {
         for ($i = 1; $i < $size; $i++) {
             $children[] = (int) $ccg->create_competency([
                 'competencyframeworkid' => $fwid,
-                'parentid' => $parent->get('id'),
+                'parentid' => $i < $size - $branches ? $parent->get('id') : 0,
             ])->get('id');
         }
         $this->set_rule($parent, competency_rule_points::class, competency::OUTCOME_EVIDENCE, self::points(
             1,
-            array_map(static fn(int $id): array => [$id, 1, false], $children)
+            array_map(static fn(int $id): array => [$id, 1, false], array_slice($children, 0, $size - $branches - 1))
         ));
         $ccg->create_related_competency(['competencyid' => $children[0], 'relatedcompetencyid' => $children[1]]);
         $course = $dg->create_course();
@@ -1460,8 +1637,8 @@ final class get_framework_insights_test extends \advanced_testcase {
     }
 
     /**
-     * The number of reads does not grow with the framework: 5 and 60 competencies cost the same,
-     * each measured after a first call has warmed the capability and string caches.
+     * The number of reads does not grow with the framework, nor with the branches named: 5 competencies in two branches and 100
+     * in 41 cost the same, each measured after a first call has warmed the capability and string caches.
      *
      * @return void
      */
@@ -1471,8 +1648,8 @@ final class get_framework_insights_test extends \advanced_testcase {
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
-        $small = $this->sized_framework(5);
-        $large = $this->sized_framework(60);
+        $small = $this->sized_framework(5, 1);
+        $large = $this->sized_framework(100, 40);
 
         $reads = [];
         foreach (['small' => $small, 'large' => $large] as $label => $fwid) {
@@ -1480,8 +1657,9 @@ final class get_framework_insights_test extends \advanced_testcase {
             $before = $DB->perf_get_reads();
             $result = get_framework_insights::execute($fwid);
             $reads[$label] = $DB->perf_get_reads() - $before;
-            $this->assertSame($label === 'small' ? 5 : 60, $result['summary']['competencies']);
-            $this->assertCount($label === 'small' ? 4 : 59, self::flagged($result, 'colour_contrast'), $label);
+            $this->assertSame($label === 'small' ? 5 : 100, $result['summary']['competencies']);
+            $this->assertCount($label === 'small' ? 4 : 99, self::flagged($result, 'colour_contrast'), $label);
+            $this->assertCount($label === 'small' ? 2 : 41, $result['branches'], $label);
             $this->assertNotEmpty($result['usage'], $label);
         }
         $this->assertSame($reads['small'], $reads['large']);

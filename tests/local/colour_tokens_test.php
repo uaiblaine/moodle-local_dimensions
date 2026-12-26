@@ -163,6 +163,9 @@ final class colour_tokens_test extends \basic_testcase {
     /** @var array The line of a control, darker than a hairline (Design System D36), suffix => the fallback it carries. */
     private const CONTROL_LINE = ['control-line' => 'var(--bs-gray-500, #8f959e)'];
 
+    /** @var array The colours mixed of an edge and an ink of one tone: a lens's middle step, and a picked card's edge. */
+    private const TWO_TONES = ['lens-mid', 'picked-line'];
+
     /**
      * @var array The hub's lens grounds, class suffix => [the ground's token, the ink's]. One tone: what the usage lens counts
      *            steps from its edge to its ink, and the other two lenses paint their first step.
@@ -1132,16 +1135,17 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
-     * The lenses' middle step as a browser mixes it, from the two tokens and the share its declaration names.
+     * A colour mixed of two others as a browser mixes it, from the two tokens and the share its declaration names.
      *
+     * @param string $suffix The token, one of TWO_TONES.
      * @param string $mode One of light, dark or bs4.
      * @return string|null The colour, or null when the declaration is not such a mix.
      */
-    private function lens_mix(string $mode): ?string {
+    private function mix_of_two(string $suffix, string $mode): ?string {
         $token = preg_quote(self::PREFIX, '/') . '([a-z-]+)';
         $pattern = '/^color-mix\(in srgb, var\(' . $token . '\) (\d+)%, var\(' . $token . '\)\)$/';
         foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
-            $value = $rule['selector'] === 'body' ? $this->declarations($rule['body'])[self::PREFIX . 'lens-mid'] ?? '' : '';
+            $value = $rule['selector'] === 'body' ? $this->declarations($rule['body'])[self::PREFIX . $suffix] ?? '' : '';
             if (!preg_match($pattern, $value, $m)) {
                 continue;
             }
@@ -1178,8 +1182,8 @@ final class colour_tokens_test extends \basic_testcase {
                 return $this->family_unwrap($dark[$name]);
             }
         }
-        if ($suffix === 'lens-mid') {
-            return $this->lens_mix($mode);
+        if (in_array($suffix, self::TWO_TONES, true)) {
+            return $this->mix_of_two($suffix, $mode);
         }
         $declaration = $this->token_block()[$name] ?? null;
         if ($declaration === null) {
@@ -2019,6 +2023,36 @@ final class colour_tokens_test extends \basic_testcase {
                 $this->assertGreaterThan($off, $from, "{$mode}: {$step} is no further from a card than the step before");
                 [$before, $off] = [$ground, $from];
             }
+        }
+    }
+
+    /**
+     * A picked card is seen from far, and never taken for the current one: its edge has 3:1 against the card and against the map
+     * round it, on the light page and on the dark one, and stands 1.6:1 off the current card's.
+     *
+     * Changes that must make it fail: give the picked card the brand's own edge, which is 1.8:1 on the page; give it the current
+     * card's.
+     *
+     * @return void
+     */
+    public function test_a_picked_card_has_an_edge_that_is_seen(): void {
+        $edges = [];
+        $card = '/^\.local-dimensions-hubv2-card\.local-dimensions-hubv2-(card-picked|selected)$/';
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            if (preg_match($card, $rule['selector'], $m)) {
+                $edge = $this->declarations($rule['body'])[self::PREFIX . 'hubv2-card-edge-colour'] ?? '';
+                $edges[$m[1]] ??= preg_replace('/^var\(' . preg_quote(self::PREFIX, '/') . '([a-z-]+)\)$/', '$1', $edge);
+            }
+        }
+        $this->assertSame(['card-picked', 'selected'], array_keys($edges));
+        foreach (['light', 'dark'] as $mode) {
+            $picked = $this->resolve($edges['card-picked'], $mode);
+            foreach (['surface', 'surface-alt'] as $ground) {
+                $ratio = $this->contrast($picked, $this->resolve($ground, $mode));
+                $this->assertGreaterThanOrEqual(3.0, $ratio, "{$mode}: the edge on {$ground}");
+            }
+            $current = $this->resolve($edges['selected'], $mode);
+            $this->assertGreaterThanOrEqual(1.6, $this->contrast($picked, $current), "{$mode}: a picked card and the current one");
         }
     }
 

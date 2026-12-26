@@ -152,6 +152,8 @@ Feature: Move a competency in the tree of the Competency hub, and undo it
     And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
     And I click on "Expand all" "button"
     And I should see "Leaf C3" in the ".local-dimensions-hubv2-tree" "css_element"
+    # A box shows on its row's hover until something is picked.
+    And I hover "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf C3']]" "xpath_element"
     And I click on "Select Leaf C3" "checkbox"
     When I drag the competency row "Leaf C1" over the "middle" of the competency row "Domain B"
     Then I should see "Clear the selection to drag, or use Move under…" in the "[data-region='drag-layer']" "css_element"

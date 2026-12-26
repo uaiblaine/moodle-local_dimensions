@@ -2,10 +2,7 @@
 Feature: Read a framework through the Competency hub's lenses and check its structure
   In order to see how a competency framework is used, ruled and built
   As an administrator
-  I need lenses that answer one question in words on the map, a list of what each is about, and a checker that reveals each finding
-
-  # These scenarios need local_dimensions_get_framework_insights, which the lenses' branch does not carry:
-  # they run once the service's branch is merged with it.
+  I need lenses that answer one question in words on the map, a list of what each is about, and a checker that leads to each finding
 
   Background:
     Given the following config values are set as admin:
@@ -136,16 +133,52 @@ Feature: Read a framework through the Competency hub's lenses and check its stru
     And I should see "Unused leaf" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And I should not see "All children" in the ".local-dimensions-hubv2-canvas" "css_element"
 
-  Scenario: "Check" lists a competency with no description, and "Reveal" selects it in both panes
+  Scenario: "Check" leads to the competency of a finding in both panes, and has a way back
     When I click on "Check" "button" in the ".local-dimensions-hubv2-bar" "css_element"
-    Then I should see "No description" in the "[data-region='checker']" "css_element"
-    And I should see "Bare leaf" in the "[data-region='checker']" "css_element"
-    When I click on "Reveal" "button" in the "//li[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-finding ')][contains(., 'No description')][contains(., 'Bare leaf')]" "xpath_element"
+    Then I should see "5 findings" in the "[data-region='checker']" "css_element"
+    # A part for each kind, the first open: its findings by branch, and what mends one in the competency's own menu.
+    And I should see "Domain A · 2" in the "[data-part='unused']" "css_element"
+    And I should see "use “Link courses and activities…” in its menu" in the "[data-part='unused']" "css_element"
+    And I should not see "Bare leaf" in the "[data-part='description_empty']" "css_element"
+    When I click on "No description" "button" in the "[data-region='checker']" "css_element"
+    And I click on "//*[@data-region='checker']//*[@data-part='description_empty']//li//button[starts-with(normalize-space(.), 'Bare leaf')]" "xpath_element"
     Then the "aria-current" attribute of "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Bare leaf']]" "xpath_element" should contain "true"
     And the "aria-current" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Bare leaf,')]" "xpath_element" should contain "true"
-    # The checker stays open on the finding it revealed, marked in its list.
-    And the "aria-current" attribute of "//li[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-finding ')][contains(., 'No description')][contains(., 'Bare leaf')]" "xpath_element" should contain "true"
-    # Its close button gives the panel back.
-    And I click on "Close the check" "button" in the "[data-region='checker']" "css_element"
-    And "[data-region='checker']" "css_element" should not exist
-    And I should see "Bare leaf" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Bare leaf']]" "xpath_element"
+    # The checker stays open on it.
+    And the "aria-current" attribute of "//*[@data-region='checker']//*[@data-part='description_empty']//li//button[starts-with(normalize-space(.), 'Bare leaf')]" "xpath_element" should contain "true"
+    # Another competency is described, with the way back over its name, to where the list was left.
+    When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Unused leaf']" "xpath_element"
+    Then I should see "Unused leaf" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    When I click on "Back to the 5 findings" "button"
+    Then the focused element is "//*[@data-region='checker']//*[@data-part='description_empty']//li//button[starts-with(normalize-space(.), 'Bare leaf')]" "xpath_element"
+    # Its close button ends it: what is selected is described, and nothing leads back.
+    When I click on "Close the check" "button" in the "[data-region='checker']" "css_element"
+    Then "[data-region='checker']" "css_element" should not exist
+    And I should see "Unused leaf" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And "Back to the 5 findings" "button" should not exist
+
+  Scenario: The findings are walked and one is mended by keyboard alone
+    Given I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Unused leaf']" "xpath_element"
+    # Back from the first finding is the last one.
+    When I press Shift+F8
+    Then I should see "Finding 5 of 5: No description, Bare leaf" in the ".local-dimensions-hubv2-layout > [aria-live='polite']" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Bare leaf']]" "xpath_element"
+    When I press Shift+F10
+    And I press the enter key
+    And I set the field "Description" in the "Edit competency" "dialogue" to "Says what is expected."
+    And I click on "Save changes" "button" in the "Edit competency" "dialogue"
+    Then "Edit competency" "dialogue" should not exist
+    # The list is read again and stays open, with nothing chosen in the place of the one mended.
+    And I should see "4 findings" in the "[data-region='checker']" "css_element"
+    And "[data-part='description_empty']" "css_element" should not exist
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Bare leaf']]" "xpath_element"
+    # The walk goes on from there: after the last, the first.
+    When I press F8
+    Then I should see "Finding 1 of 4: Not used, Domain A" in the ".local-dimensions-hubv2-layout > [aria-live='polite']" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']]" "xpath_element"
+    # From the tree back to the finding, through the commands.
+    When I press the ctrl k key
+    And I type "Back to the findings"
+    And I press the enter key
+    Then the focused element is "//*[@data-region='checker']//*[@data-part='unused']//li//button[starts-with(normalize-space(.), 'Domain A')]" "xpath_element"

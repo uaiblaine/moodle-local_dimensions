@@ -26,7 +26,7 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
-import {OVERLAYS, coveredFoot, useFraming} from '../../src/hubv2/useframing';
+import {OVERLAYS, coveredFoot, measureMap, useFraming} from '../../src/hubv2/useframing';
 
 const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
 // A map of 600 by 500, with a foot of `foot` pixels whose legend covers its end half; the current card, near its foot.
@@ -303,5 +303,30 @@ describe('what covers the map\'s foot', () => {
         expect(OVERLAYS.split(', ')).toEqual(
             ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-maptools',
                 '.local-dimensions-hubv2-legend', '.react-flow__minimap']);
+    });
+});
+
+describe('what the page shows of the map', () => {
+    /**
+     * Measure the map with the window ending somewhere down it.
+     *
+     * @param {number} end Where the window ends, in pixels.
+     * @returns {object} The map's size and what of it is seen.
+     */
+    const viewTo = (end: number): unknown => {
+        Object.defineProperty(window, 'innerHeight', {value: end, configurable: true});
+        const canvas = document.createElement('div');
+        canvas.innerHTML = '<div class="react-flow"></div>';
+        return measureMap(canvas)?.view;
+    };
+    afterEach(() => Object.defineProperty(window, 'innerHeight', {value: 768, configurable: true}));
+
+    it('ends at the window\'s end, under which a card is out of sight', () => {
+        expect(viewTo(900)).toEqual({width: 600, height: 500, from: 0, to: 500});
+        expect(viewTo(320)).toEqual({width: 600, height: 500, from: 0, to: 320});
+    });
+
+    it('is the whole map where the page hardly shows it: it will be scrolled to', () => {
+        expect(viewTo(100)).toEqual({width: 600, height: 500, from: 0, to: 500});
     });
 });

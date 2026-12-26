@@ -18,6 +18,8 @@
  * A number says nothing of where it is, so the line under it names what stands before that place, and is said as it changes; it
  * also says when a number was brought back to the ends of the branch. Enter in the field moves nothing.
  *
+ * Several have the end as a choice of its own, first in the list. What their place costs is said under the field.
+ *
  * @module     local_dimensions/hubv2/PositionField
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -25,6 +27,7 @@
 
 import {useId} from 'react';
 import type {ReactNode} from 'react';
+import {END} from './placeoptions';
 import type {PlaceOption} from './placeoptions';
 import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
@@ -67,8 +70,8 @@ const lineOf = (labels: Labels, places: Places): string => {
  * @param {object} props The props.
  * @returns {ReactNode} The field, with its label.
  */
-const PositionField = (props: {labels: Labels, places: Places}): ReactNode => {
-    const {labels, places} = props;
+const PositionField = (props: {labels: Labels, places: Places, cost?: string}): ReactNode => {
+    const {labels, places, cost = ''} = props;
     const {control} = places;
     const id = useId();
     const isnumber = control?.kind === 'number';
@@ -84,7 +87,7 @@ const PositionField = (props: {labels: Labels, places: Places}): ReactNode => {
                         min={1}
                         max={control.max}
                         value={places.typed}
-                        aria-describedby={`${id}-of ${id}-line`}
+                        aria-describedby={`${id}-of ${id}-line${cost === '' ? '' : ` ${id}-cost`}`}
                         onChange={(event) => places.type(event.target.value)}
                         onBlur={places.leave}
                         onKeyDown={(event) => {
@@ -103,9 +106,12 @@ const PositionField = (props: {labels: Labels, places: Places}): ReactNode => {
                     className="form-select form-select-sm"
                     disabled={control?.kind !== 'list'}
                     aria-busy={places.reading ? true : undefined}
+                    aria-describedby={cost === '' ? undefined : `${id}-cost`}
                     value={control?.kind === 'list' ? places.number : ''}
                     onChange={(event) => places.pick(Number(event.target.value))}
                 >
+                    {control?.kind === 'list' && control.chosen === END
+                        ? <option value={END}>{labels.hubv2_moveto_end}</option> : null}
                     {control?.kind === 'list'
                         ? control.options.map((option) => (
                             <option key={option.number} value={option.number}>{optionWords(labels, option)}</option>
@@ -116,6 +122,7 @@ const PositionField = (props: {labels: Labels, places: Places}): ReactNode => {
             {isnumber ? (
                 <p id={`${id}-line`} className="local-dimensions-hubv2-placeline" aria-live="polite">{lineOf(labels, places)}</p>
             ) : null}
+            <p id={`${id}-cost`} className="local-dimensions-hubv2-placeline" role="status">{cost}</p>
         </>
     );
 };

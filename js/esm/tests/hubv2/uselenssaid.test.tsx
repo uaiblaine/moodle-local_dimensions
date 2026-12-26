@@ -30,7 +30,7 @@ import {useLensSaid} from '../../src/hubv2/uselenssaid';
 const labels = new Proxy({}, {get: (words, key) => String(key)}) as unknown as Labels;
 const say = jest.fn();
 const answer = (): InsightsState => ({status: 'ready', index: indexInsights({
-    frameworkid: 1, exact: true, usagelevel: 'exact', usage: [], rules: [], relations: [], pairs: [], checks: [],
+    frameworkid: 1, exact: true, usagelevel: 'exact', usage: [], rules: [], relations: [], pairs: [], checks: [], branches: [],
     summary: {competencies: 1, maxdepth: 1, withrule: 0, relations: 0, findings: 0},
 })});
 

@@ -12,28 +12,36 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
-
 /**
  * The bulk dock: the count of the competencies picked and the actions over them (the fleet Design System's data
  * report, "Bulk dock", D133 to D135).
  *
  * Drawn by the workspace after its panes while something is picked, and only for a manager (the registry's `bulk`
  * scope); sticky 12 px above the viewport's bottom while the panes scroll, never fixed. Its count comes first, in a
- * polite live region, saying how many picks sit in closed branches when some do; then the actions as core's buttons,
+ * polite live region, saying how many picks sit in closed branches when some do, with the button that lists them in the panel,
+ * always drawn, so that it never goes from under the focus; then the actions as core's buttons,
  * the main one the only solid fill, "Clear selection", and the destructive one last, outlined. It takes no focus
- * when it appears and follows the panes in the Tab order. An action needing more input opens a dialogue
- * (BulkDialogs.tsx); the dock never grows fields.
+ * when it appears and follows the panes in the Tab order. An action needing more input opens a dialogue; the dock never
+ * grows fields.
+ *
+ * Where the actions have no room on one line they are two, the main one and "More", whose menu has the others in the same order
+ * (usedockfit.ts): four buttons one under the other would cover a phone's page.
+ *
+ * While an action is being written the others say that they do nothing, and keep the focus.
  *
  * @module     local_dimensions/hubv2/Dock
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useRef} from 'react';
+import {useRef, useState} from 'react';
 import type {MouseEvent, ReactNode} from 'react';
 import type {ActionId, ActionView} from './commands';
 import {dockCount} from './bulk';
+import Menu from './Menu';
+import type {MenuItem} from './Menu';
 import type {Labels} from './strings';
+import {useDockFit} from './usedockfit';
 import {useRoom} from './useroom';
 
 /** The dock's props. */
@@ -44,11 +52,20 @@ export type DockProps = {
     hidden: number,
     // The bulk actions the registry offers, in its order.
     actions: ActionView[],
-    onRun: (id: ActionId, button: HTMLButtonElement) => void,
+    onRun: (id: ActionId) => void,
     onClear: () => void,
+    // Whether the panel lists the picks now, by its id, and the button that lists them there or stops.
+    listed: boolean,
+    panelid: string,
+    onList: () => void,
+    rtl: boolean,
+    mac: boolean,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom?: (height: number) => void,
 };
+
+/** The item of the menu that lets go of the picks, which is no action of the registry. */
+const CLEAR = 'clear';
 
 /**
  * A bulk action's button classes: the first one the solid main action, a destructive one outlined in danger, the
@@ -72,9 +89,13 @@ const buttonClass = (view: ActionView, index: number): string => {
  * @returns {ReactNode} The dock.
  */
 const Bar = (props: DockProps): ReactNode => {
-    const {labels, count, hidden, actions, onRun, onClear, onRoom} = props;
+    const {labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, rtl, mac, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
+    const row = useRef<HTMLDivElement>(null);
+    const more = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
     useRoom(box, onRoom);
+    const narrow = useDockFit(row);
     const plain = actions.filter((view) => !view.spec.danger);
     const danger = actions.filter((view) => view.spec.danger);
     /**
@@ -90,23 +111,86 @@ const Bar = (props: DockProps): ReactNode => {
             type="button"
             className={buttonClass(view, index)}
             aria-haspopup="dialog"
-            disabled={view.state === 'disabled'}
-            onClick={(event: MouseEvent<HTMLButtonElement>) => onRun(view.spec.id, event.currentTarget)}
+            aria-disabled={view.state === 'disabled' ? true : undefined}
+            onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                if (view.state !== 'disabled') {
+                    // WebKit gives a pressed button no focus, which is where what it opens gives it back.
+                    event.currentTarget.focus();
+                    onRun(view.spec.id);
+                }
+            }}
         >
             <i className={`fa ${view.spec.icon} me-1`} aria-hidden="true" />{labels[view.spec.label]}
         </button>
     );
+    /**
+     * An action as the menu has it.
+     *
+     * @param {object} view The action.
+     * @returns {object} The item.
+     */
+    const item = (view: ActionView): MenuItem => ({
+        id: view.spec.id, label: labels[view.spec.label], icon: view.spec.icon, disabled: view.state === 'disabled',
+        danger: view.spec.danger, separator: view.spec.danger,
+    });
     return (
         <div ref={box} className="local-dimensions-hubv2-dock" role="region" aria-label={labels.hubv2_bulk_dock}
             data-region="bulk-dock">
-            <span className="local-dimensions-hubv2-dockcount" aria-live="polite">
-                {dockCount(labels, count, hidden)}
-            </span>
-            <div className="local-dimensions-hubv2-dockactions">
-                {plain.map(button)}
-                <button type="button" className="btn btn-outline-secondary" onClick={onClear}>{labels.hubv2_bulk_clear}</button>
-                {danger.map((view) => button(view, plain.length))}
+            <div className="local-dimensions-hubv2-docksay">
+                <span className="local-dimensions-hubv2-dockcount" aria-live="polite">
+                    {dockCount(labels, count, hidden)}
+                </span>
+                <button type="button" className="local-dimensions-hubv2-iconbtn local-dimensions-tip" data-action="list-picks"
+                    aria-label={labels.hubv2_bulk_list} data-dim-tip={labels.hubv2_bulk_list} aria-expanded={listed}
+                    aria-controls={listed ? panelid : undefined} onClick={onList}>
+                    <i className="fa fa-list-ul" aria-hidden="true" />
+                </button>
             </div>
+            <div ref={row} className="local-dimensions-hubv2-dockactions">
+                {narrow ? (
+                    <>
+                        {plain.slice(0, 1).map(button)}
+                        <button ref={more} type="button" className="btn btn-outline-secondary" aria-haspopup="menu"
+                            aria-expanded={open} onClick={() => setOpen(!open)}>
+                            {labels.hubv2_bulk_others}<i className="fa fa-chevron-down ms-1" aria-hidden="true" />
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        {plain.map(button)}
+                        <button type="button" className="btn btn-outline-secondary" onClick={onClear}>
+                            {labels.hubv2_bulk_clear}
+                        </button>
+                        {danger.map((view) => button(view, plain.length))}
+                    </>
+                )}
+            </div>
+            {narrow && open && more.current ? (
+                <Menu
+                    label={labels.hubv2_bulk_dock}
+                    items={[...plain.slice(1).map(item), {id: CLEAR, label: labels.hubv2_bulk_clear, icon: 'fa-xmark'},
+                        ...danger.map(item)]}
+                    anchor={more.current}
+                    pane={null}
+                    rtl={rtl}
+                    mac={mac}
+                    onRun={(id) => {
+                        setOpen(false);
+                        more.current?.focus();
+                        if (id === CLEAR) {
+                            onClear();
+                        } else {
+                            onRun(id as ActionId);
+                        }
+                    }}
+                    onClose={(outside) => {
+                        setOpen(false);
+                        if (!outside) {
+                            more.current?.focus();
+                        }
+                    }}
+                />
+            ) : null}
         </div>
     );
 };

@@ -1,0 +1,584 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * What the bulk dock does to the competencies picked, and the appearance of one: the window or the dialogue of each action, its
+ * run, and how it ends.
+ *
+ * What was acted on is let go of and nothing else, since more may have been picked meanwhile: after a move the ones moved, those
+ * that were there already and every pick inside them, as they were when it began; after a deletion each as it leaves the tree. An
+ * appearance moves and deletes nothing, so its picks stay, for the next field.
+ *
+ * A set that core refuses because one of it is gone is not refused for good: what is left is read again (whatisleft.ts), what is
+ * gone leaves the tree and the picks and is told, and the rest goes on. Nothing is said to be gone while nothing of the structure
+ * can be read.
+ *
+ * One run at a time. A move stands in the lane (usemoves.ts), where the other actions wait for it. A deletion and an appearance do
+ * not, so busy() tells of them: the registry then disables the dock's actions, and the tab is not drawn again under them.
+ *
+ * A late answer closes only the window that asked for it, and is told where the person is.
+ *
+ * @module     local_dimensions/hubv2/usebulkruns
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useRef, useState} from 'react';
+import type {RefObject} from 'react';
+import {notifyError} from './amd';
+import {nextPlace} from './blockplace';
+import {APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletionSummary, moveOutcome, movePlan, pickedWithin,
+    topmost} from './bulk';
+import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
+import type {ActionId} from './commands';
+import {ruleNotes} from './move';
+import {isRefusal, moveAsk, reasonOf} from './moves';
+import type {Flight, MoveOutcome} from './moves';
+import type {Place} from './movesteps';
+import {track} from './pending';
+import {browse, deleteChecks, deleteCompetency, getNodes, setAppearance} from './repository';
+import {fill, fillCount, fillObject} from './strings';
+import type {Labels} from './strings';
+import {ROOT, removeNode, replaceNode, settleMove} from './tree';
+import type {Tree} from './tree';
+import type {DeleteCheck} from './types';
+import type {Bulk} from './usebulk';
+import type {Moves} from './usemoves';
+import {whatIsLeft} from './whatisleft';
+import type {Left} from './whatisleft';
+
+/** How many competencies one request asks core's refusal reasons of. */
+export const CHECK_BATCH = 20;
+
+/**
+ * What is open over the panes: the appearance's window, of one competency or of those picked; the move's dialogue; or the
+ * deletion's, with the competencies checked, what core says once it is read, and how many were found to be gone.
+ */
+export type BulkLayer = {kind: 'appearance', serial: number, ids: number[], one: boolean} | {kind: 'move'}
+    | {kind: 'delete', ids: number[], summary: DeletionSummary | null, gone: number};
+
+/** What the runs need of the workspace, read when it is needed. */
+export type RunsHost = {
+    tree: () => Tree,
+    commit: (update: (current: Tree) => Tree) => void,
+    // A competency's name as it is known now.
+    nameOf: (id: number) => string,
+    announce: (message: string) => void,
+    // Describe the framework when what was selected is there no more.
+    deselect: () => void,
+    // Take out of the tree what the server no longer has, and read again the branches it was in.
+    drop: (ids: number[]) => void,
+    // Read again the branches competencies were deleted from; rejects when they cannot be read.
+    reread: (parents: number[]) => Promise<void>,
+    // Read again what a write nobody answered may have changed, and give the words, with that it could not be read when so.
+    afterSilence: (words: string, read: () => Promise<void>) => Promise<string>,
+    // Something was written that changes what the insights say.
+    settled: (id: ActionId) => void,
+    // Mark the items a deletion being confirmed touches.
+    mark: (ids: number[]) => void,
+    // Where the focus goes from the message.
+    back: () => void,
+};
+
+/** The runs of a workspace. */
+export type BulkRuns = {
+    layer: BulkLayer | null,
+    // Open the appearance's window or the move's dialogue; ask for core's reasons and open the deletion's.
+    openAppearance: (ids: number[], one: boolean) => void,
+    openMove: () => void,
+    openDeletion: () => void,
+    // Close what is open without acting.
+    close: () => void,
+    // Whether an appearance or a deletion is being written, as last drawn; busy() is the answer of this moment.
+    working: boolean,
+    busy: () => boolean,
+    // Write the appearance of what the window is open for. Resolves with what went wrong, for the window to show, or null.
+    dress: (fields: FieldEntry[]) => Promise<string | null>,
+    move: (place: Place, agreed: number[]) => void,
+    // Delete what the check allowed.
+    remove: (summary: DeletionSummary) => void,
+};
+
+/**
+ * The runs.
+ *
+ * @param {object} labels The labels.
+ * @param {number} frameworkid The structure.
+ * @param {object} several The picks.
+ * @param {object} moves The moves.
+ * @param {object} host What they need; set before anything is pressed.
+ * @returns {object} The runs.
+ */
+export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, moves: Moves, host: RefObject<RunsHost | null>):
+    BulkRuns => {
+    const [layer, setLayer] = useState<BulkLayer | null>(null);
+    const layerRef = useRef<BulkLayer | null>(null);
+    const [working, setWorking] = useState(false);
+    const out = useRef(0);
+    // Another number for another window: what one is open for changes when some of it is gone.
+    const serial = useRef(0);
+    const {pickedRef, release} = several;
+
+    /**
+     * The workspace.
+     *
+     * @returns {object} What it lends.
+     */
+    const at = (): RunsHost => host.current as RunsHost;
+
+    /**
+     * Change what is open; the ref is what an answer reads.
+     *
+     * @param {object|null} next What is open, null for nothing.
+     * @returns {void}
+     */
+    const show = (next: BulkLayer | null): void => {
+        layerRef.current = next;
+        setLayer(next);
+    };
+
+    /**
+     * Close what is open without acting.
+     *
+     * @returns {void}
+     */
+    const close = (): void => {
+        show(null);
+        at().mark([]);
+    };
+
+    /**
+     * Write something that the dock's other actions wait for the end of.
+     *
+     * @param {Function} work Writes and tells it.
+     * @returns {Promise} Its outcome.
+     */
+    const run = async<T, >(work: () => Promise<T>): Promise<T> => {
+        out.current++;
+        setWorking(true);
+        try {
+            return await track('bulk', work());
+        } finally {
+            out.current--;
+            setWorking(out.current > 0);
+        }
+    };
+
+    /**
+     * Whether the structure's first page has anything.
+     *
+     * @returns {Promise} Resolves with whether it has; rejects when it cannot be read.
+     */
+    const anything = async(): Promise<boolean> => (await browse(frameworkid, ROOT, 0, 1)).total > 0;
+
+    /**
+     * Read some competencies again, after core refused something about them all.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with what is left, null when that is not known.
+     */
+    const look = (ids: number[]): Promise<Left> => whatIsLeft(ids, getNodes, anything).catch(() => null);
+
+    /**
+     * Let go of what is gone.
+     *
+     * @param {Array} gone The competencies.
+     * @returns {void}
+     */
+    const forget = (gone: number[]): void => {
+        if (gone.length > 0) {
+            release(gone);
+            at().drop(gone);
+        }
+    };
+
+    /**
+     * Tell what went wrong, or what is not known, in the message, which stays until it is closed.
+     *
+     * @param {string} words The words.
+     * @param {object|null} lost The move to read again.
+     * @returns {void}
+     */
+    const tellFailure = (words: string, lost: Flight | null = null): void =>
+        moves.tell({text: words, said: words, failed: true}, lost);
+
+    /**
+     * Tell how something ended well, in the message.
+     *
+     * @param {string} words The words.
+     * @returns {void}
+     */
+    const tellDone = (words: string): void =>
+        moves.notify({text: words, said: words, failed: false}, {undo: null, back: at().back});
+
+    /**
+     * Read what core says of deleting each topmost pick, a few a request, for as long as the dialogue waits for it. One that is
+     * gone leaves the tree and the picks, and the rest of its request is asked again.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves once told, or once the dialogue was closed.
+     */
+    const checkDeletion = async(ids: number[]): Promise<void> => {
+        const checks: {id: number, name: string, check: DeleteCheck | null}[] = [];
+        let current: BulkLayer = {kind: 'delete', ids, summary: null, gone: 0};
+        let gone = 0;
+        /**
+         * Change the dialogue, unless it was closed.
+         *
+         * @param {object} next The dialogue.
+         * @returns {boolean} Whether it is still there.
+         */
+        const update = (next: BulkLayer): boolean => {
+            if (layerRef.current !== current) {
+                return false;
+            }
+            current = next;
+            show(next);
+            return true;
+        };
+        show(current);
+        let rest = ids;
+        while (rest.length > 0) {
+            const batch = rest.slice(0, CHECK_BATCH);
+            try {
+                const answers = await track('bulk', deleteChecks(batch));
+                batch.forEach((id, index) => checks.push({id, name: at().nameOf(id), check: answers[index] ?? null}));
+                rest = rest.slice(batch.length);
+            } catch (error) {
+                const left = isRefusal(error) ? await track('bulk', look(batch)) : null;
+                if (layerRef.current !== current) {
+                    return;
+                }
+                if (!left || left.gone.length === 0) {
+                    throw error;
+                }
+                gone += left.gone.length;
+                rest = rest.filter((id) => !left.gone.includes(id));
+                update({kind: 'delete', ids: [...checks.map(({id}) => id), ...rest], summary: null, gone});
+                forget(left.gone);
+            }
+            if (layerRef.current !== current) {
+                return;
+            }
+        }
+        if (checks.length === 0) {
+            close();
+            tellFailure(labels.hubv2_bulk_gone_all);
+            return;
+        }
+        const summary = deletionSummary(labels, checks);
+        if (update({kind: 'delete', ids: checks.map(({id}) => id), summary, gone})) {
+            at().mark(summary.allowed);
+        }
+    };
+
+    /**
+     * Put what the server says of some competencies' appearance on those the tree has.
+     *
+     * @param {Array} answers Each competency's values.
+     * @returns {void}
+     */
+    const putAppearance = (answers: {id: number, fields: {name: string, value: string}[]}[]): void => {
+        const names = APPEARANCE_FIELDS as readonly string[];
+        at().commit((current) => answers.reduce((next, item) => {
+            const known = next.nodes[item.id];
+            if (!known) {
+                return next;
+            }
+            const fresh = {...known};
+            item.fields.filter((field) => names.includes(field.name)).forEach((field) => {
+                fresh[field.name as AppearanceName] = field.value;
+            });
+            return replaceNode(next, fresh);
+        }, current));
+    };
+
+    /**
+     * What is told of an appearance that core refused, after what is left was read again: that some are gone, or core's own words.
+     * With none left the window closes, and it is told in the message.
+     *
+     * @param {Array} ids The competencies.
+     * @param {boolean} one Whether it is the appearance of one, from its menu.
+     * @param {string} words Core's words.
+     * @param {Function} isopen Whether the window that asked is still open.
+     * @returns {Promise} Resolves with the words for the window, null when it was closed here.
+     */
+    const refused = async(ids: number[], one: boolean, words: string, isopen: () => boolean): Promise<string | null> => {
+        const left = await look(ids);
+        if (!left) {
+            return words;
+        }
+        // As they are now: somebody may have changed them, which is what a second try writes over.
+        at().commit((current) => left.fresh.reduce((next, node) =>
+            (next.nodes[node.id]?.parentid === node.parentid ? replaceNode(next, node) : next), current));
+        if (left.gone.length === 0) {
+            return words;
+        }
+        const name = at().nameOf(ids[0]);
+        const asked = layerRef.current;
+        if (isopen() && asked?.kind === 'appearance') {
+            show(left.fresh.length > 0 ? {...asked, ids: left.fresh.map(({id}) => id)} : null);
+        }
+        forget(left.gone);
+        if (left.fresh.length > 0) {
+            return [fillCount(labels, 'hubv2_bulk_gone', left.gone.length), labels.hubv2_bulk_gone_retry].join(' ');
+        }
+        tellFailure(one ? fill(labels.hubv2_move_gone, name) : labels.hubv2_bulk_gone_all);
+        return null;
+    };
+
+    /**
+     * Write the appearance of what the window is open for, all or nothing.
+     *
+     * @param {Array} fields The fields changed.
+     * @returns {Promise} Resolves with what went wrong in words, for the window; null once applied, or once told in the message.
+     */
+    const dress = (fields: FieldEntry[]): Promise<string | null> => run(async() => {
+        const asked = layerRef.current;
+        if (asked?.kind !== 'appearance') {
+            return null;
+        }
+        const {ids, one} = asked;
+        const name = at().nameOf(ids[0]);
+        /**
+         * Whether the window that asked is still open.
+         *
+         * @returns {boolean} Whether it is.
+         */
+        const isopen = (): boolean => layerRef.current?.kind === 'appearance' && layerRef.current.serial === asked.serial;
+        moves.wrote();
+        try {
+            const answer = await setAppearance(frameworkid, ids, fields);
+            putAppearance(answer.competencies);
+            if (isopen()) {
+                show(null);
+            }
+            const done = one && answer.changed.length > 0
+                ? fill(labels.hubv2_appearance_saved, name) : appearanceOutcome(labels, answer.changed.length);
+            tellDone(done);
+            at().settled(one ? 'appearance' : 'bulkappearance');
+            return null;
+        } catch (error) {
+            const said = reasonOf(error) || labels.hubv2_bulk_appearance_unknown;
+            const words = isRefusal(error) ? await refused(ids, one, said, isopen)
+                : await at().afterSilence(labels.hubv2_bulk_appearance_unknown, async() => {
+                    const left = await whatIsLeft(ids, getNodes, () => Promise.resolve(false));
+                    at().commit((current) => (left?.fresh ?? []).reduce((next, node) =>
+                        (next.nodes[node.id] ? replaceNode(next, node) : next), current));
+                });
+            if (words !== null && !isopen()) {
+                tellFailure(words);
+                return null;
+            }
+            return words;
+        }
+    });
+
+    /**
+     * Why one of a run's moves stopped it, in words. One nobody knows the end of has none (moveOutcome()).
+     *
+     * @param {number} id The competency.
+     * @param {object} outcome How it ended.
+     * @param {number} target The new parent.
+     * @param {Function} nameOf A competency's name, also of one that has left the tree.
+     * @returns {string|null} The words; null when it is under the new parent, and the run goes on.
+     */
+    const stopWords = (id: number, outcome: MoveOutcome, target: number, nameOf: (id: number) => string): string | null => {
+        const elsewhere = fill(labels.hubv2_move_elsewhere, nameOf(id));
+        switch (outcome.kind) {
+            case 'moved':
+            case 'same':
+                return null;
+            case 'partly':
+                return outcome.at.parent === target ? null : outcome.reason || elsewhere;
+            case 'ask':
+                return ruleNotes(labels, outcome.rules).join(' ');
+            case 'inside':
+                return labels.hubv2_moveinvalid;
+            case 'gone':
+                return fill(labels.hubv2_move_gone, nameOf(outcome.what === 'parent' ? target : id));
+            case 'lost':
+                return fill(labels.hubv2_move_lost, nameOf(id));
+            case 'not':
+            case 'unknown':
+                return outcome.reason;
+            default:
+                return elsewhere;
+        }
+    };
+
+    /**
+     * Move every topmost pick to one place, as a block in the tree's order, saying how far it is. Each is a move of its own, read
+     * again just before it is written: a rule somebody set meanwhile, a parent that is now inside the competency, or a competency
+     * that is elsewhere stops the run, as core's refusal does. The tree follows each; what did not move stays picked. A run that
+     * stopped is told in the message, where a move nobody knows the end of can be read again.
+     *
+     * @param {object} place The place.
+     * @param {Array} agreed The parents whose rule the dialogue named.
+     * @returns {void}
+     */
+    const move = (place: Place, agreed: number[]): void => {
+        close();
+        const {parent} = place;
+        const {ids} = pickedRef.current;
+        // At the end those that are there already stay; at a place they would break the block.
+        const plan = place.position === 'last' ? movePlan(at().tree(), ids, parent)
+            : {move: topmost(at().tree(), ids), skipped: []};
+        // What goes with each, as it was when the run began: a competency that moved is known without what is under it.
+        const acted = new Map([...plan.move, ...plan.skipped].map((id) => [id, pickedWithin(at().tree(), ids, id)]));
+        // The reading after one of them may find that another is gone, which takes it out of the tree before its turn.
+        const names = new Map(plan.move.map((id) => [id, at().nameOf(id)]));
+        /**
+         * A competency's name.
+         *
+         * @param {number} id The competency.
+         * @returns {string} The name.
+         */
+        const nameOf = (id: number): string => names.get(id) ?? at().nameOf(id);
+        moves.wrote(plan.move);
+        moves.run(async({fly, live, mark}) => {
+            const result: MoveResult = {moved: 0, skipped: plan.skipped.length, along: 0, astray: 0, refused: null, left: 0};
+            let stopped: number | null = null;
+            let lost: Flight | null = null;
+            let before: number | null = null;
+            for (let index = 0; index < plan.move.length && stopped === null; index++) {
+                const id = plan.move[index];
+                moves.going(fillObject(labels.hubv2_bulk_move_progress, {
+                    position: String(index + 1),
+                    total: String(plan.move.length),
+                }));
+                const spot = nextPlace(place, before, index);
+                mark(id, spot);
+                const outcome = await fly(moveAsk(at().tree(), id, spot, agreed));
+                if (!live()) {
+                    return;
+                }
+                const reason = stopWords(id, outcome, parent, nameOf);
+                if ('placed' in outcome && outcome.placed) {
+                    const {placed} = outcome;
+                    at().commit((current) => settleMove(current, placed));
+                } else if (outcome.kind === 'gone' && outcome.remove.length > 0) {
+                    at().drop(outcome.remove.slice(0, 1));
+                }
+                if (reason === null) {
+                    result.moved++;
+                    result.along += (acted.get(id)?.length ?? 1) - 1;
+                    result.astray += outcome.kind === 'partly' ? 1 : 0;
+                    before = id;
+                } else {
+                    stopped = index;
+                    lost = outcome.kind === 'unknown' ? outcome.flight : null;
+                    result.refused = {name: nameOf(id), reason: lost ? null : reason};
+                    result.left = plan.move.length - index - 1;
+                }
+            }
+            at().deselect();
+            const done = [...plan.skipped, ...(stopped === null ? plan.move : plan.move.slice(0, stopped))];
+            release(done.flatMap((id) => acted.get(id) ?? []));
+            if (result.moved > 0) {
+                at().settled('bulkmove');
+            }
+            const words = moveOutcome(labels, result);
+            if (result.refused || result.astray > 0) {
+                tellFailure(words, lost);
+            } else {
+                tellDone(words);
+            }
+        }).catch(notifyError).finally(() => moves.going(null));
+    };
+
+    /**
+     * Delete the picks the check allowed, one core call each, saying how far it is; one core refuses at the commit is kept and
+     * named, as every one the check refused, unless it turns out to be gone. One nobody answered for ends the run and is told to be
+     * so, never as kept, since core may have deleted it; the branches are read again, and what is still there stays picked.
+     *
+     * @param {object} summary What the check said.
+     * @returns {void}
+     */
+    const remove = (summary: DeletionSummary): void => {
+        close();
+        moves.wrote();
+        run(async() => {
+            // As they were: what is deleted, or may be, leaves the tree.
+            const {nodes} = at().tree();
+            let turn = 0;
+            const {deleted, refused: kept, lost, left} = await deleteEach(summary.allowed, (id) => {
+                turn++;
+                moves.going(fillObject(labels.hubv2_bulk_delete_progress,
+                    {position: String(turn), total: String(summary.allowed.length)}));
+                return deleteCompetency(id);
+            }, (id) => {
+                release(pickedWithin(at().tree(), pickedRef.current.ids, id));
+                at().commit((current) => removeNode(current, id));
+            });
+            const missing = kept.length > 0 ? (await look(kept))?.gone ?? [] : [];
+            forget(missing);
+            const refusals = kept.filter((id) => !missing.includes(id));
+            const tried = lost === null ? deleted : [...deleted, lost];
+            const parents = [...new Set(tried.map((id) => nodes[id]?.parentid ?? ROOT))];
+            const told = deleteOutcome(labels, {
+                deleted: deleted.length, gone: missing.length, left: left.length,
+                kept: [...summary.refused.map((item) => item.name), ...refusals.map((id) => nodes[id]?.shortname ?? '')],
+                lost: lost === null ? null : nodes[lost]?.shortname ?? '',
+            });
+            const words = await at().afterSilence(told, () => at().reread(parents));
+            if (tried.length > 0) {
+                at().settled('bulkdelete');
+            }
+            if (kept.length > 0 || lost !== null || words !== told) {
+                tellFailure(words);
+            } else {
+                tellDone(words);
+            }
+        }).catch(notifyError).finally(() => moves.going(null));
+    };
+
+    return {
+        layer, close, working, dress, move, remove,
+        /**
+         * Whether an appearance or a deletion is being written.
+         *
+         * @returns {boolean} Whether one is.
+         */
+        busy: () => out.current > 0,
+        /**
+         * Open the appearance's window.
+         *
+         * @param {Array} ids The competencies.
+         * @param {boolean} one Whether it is of one, from its menu.
+         * @returns {void}
+         */
+        openAppearance: (ids, one) => {
+            serial.current++;
+            show({kind: 'appearance', serial: serial.current, ids, one});
+        },
+        /**
+         * Open the move's dialogue.
+         *
+         * @returns {void}
+         */
+        openMove: () => show({kind: 'move'}),
+        /**
+         * Ask for core's reasons, and open the deletion's dialogue meanwhile.
+         *
+         * @returns {void}
+         */
+        openDeletion: () => {
+            checkDeletion(topmost(at().tree(), pickedRef.current.ids)).catch((error: unknown) => {
+                close();
+                notifyError(error);
+            });
+        },
+    };
+};

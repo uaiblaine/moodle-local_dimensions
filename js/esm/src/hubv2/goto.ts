@@ -32,6 +32,8 @@ export type GoHost = {
     select: (id: number) => void,
     // Say that there is no such competency any more.
     gone: () => void,
+    // Whether it is still wanted once it has been read: the person may have gone elsewhere meanwhile. It is, when not said.
+    still?: () => boolean,
 };
 
 /**
@@ -40,11 +42,14 @@ export type GoHost = {
  * @param {number} id The competency.
  * @param {Array|null} pathids Its ancestors, root first, null when the server knows of none by that id.
  * @param {object} host What it needs of the workspace.
- * @returns {Promise} Resolves with whether it was there.
+ * @returns {Promise} Resolves with whether it was gone to.
  */
 export const goTo = async(id: number, pathids: number[] | null, host: GoHost): Promise<boolean> => {
     if (pathids !== null) {
         await host.open(id, pathids);
+    }
+    if (host.still?.() === false) {
+        return false;
     }
     if (pathids === null || !host.has(id)) {
         host.gone();

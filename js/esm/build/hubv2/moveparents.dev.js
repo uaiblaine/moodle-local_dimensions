@@ -9,9 +9,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * framework is the root, standing for the top level. The competency being moved is drawn and cannot be
  * chosen, and it never opens, so none of its descendants is ever offered (core would make the move a
  * cycle; the canvas refuses before asking). Its current parent is marked, and can be chosen: another
- * position under it is a move too. The bulk dock moves several competencies at once, to the end of their new
- * parent: each of them is closed and cannot be chosen, and a parent is marked current, and refused, only when it is
- * every one's parent already (a competency already under the chosen parent is skipped, bulk.movePlan).
+ * position under it is a move too. The bulk dock moves several competencies at once, as a block: each of them is
+ * closed and cannot be chosen, and a parent is marked current only when it is every one's parent already.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -50,10 +49,10 @@ const parentChoices = /* @__PURE__ */ __name((tree, open, moving, topname) => {
     }
     const current = row.id === currentparent;
     const allowed = subjects.every((id) => canMoveUnder(tree, row.id, id));
-    return { ...row, current, disabled: current && subjects.length > 1 || !allowed };
+    return { ...row, current, disabled: !allowed };
   });
 }, "parentChoices");
-const hitSelectable = /* @__PURE__ */ __name((item, moving, currentparent) => subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id)) && (subjectsOf(moving).length < 2 || item.id !== currentparent), "hitSelectable");
+const hitSelectable = /* @__PURE__ */ __name((item, moving) => subjectsOf(moving).every((id) => item.id !== id && !item.pathids.includes(id)), "hitSelectable");
 export {
   canMoveUnder,
   hitSelectable,

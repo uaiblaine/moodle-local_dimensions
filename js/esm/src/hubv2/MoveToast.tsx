@@ -52,14 +52,19 @@ export type MoveToastProps = {
 };
 
 /**
- * The class of the message: what went wrong and what became of a structure are read whole.
+ * The class of the message: what went wrong and what became of something else than a move are read whole, over the buttons, or
+ * beside the cross when that is all there is.
  *
  * @param {object} toast The message.
  * @returns {string} The classes.
  */
-const classOf = ({failed, notice}: Toast): string => (failed || notice
-    ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
-    : 'local-dimensions-hubv2-movetoast');
+const classOf = ({failed, notice, undo}: Toast): string => {
+    if (!failed && !notice) {
+        return 'local-dimensions-hubv2-movetoast';
+    }
+    return failed || undo ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
+        : 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told';
+};
 
 /**
  * The message.
@@ -74,7 +79,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
     latest.current = onClose;
     const [pointed, setPointed] = useState(false);
     const [focused, setFocused] = useState(false);
-    const kept = toast.failed || pointed || focused;
+    const kept = toast.failed || toast.going || pointed || focused;
     const tail = toast.tail ?? '';
 
     useEffect(() => {
@@ -130,10 +135,13 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
                     {labels.hubv2_move_readagain}
                 </button>
             ) : null}
-            <button type="button" className="local-dimensions-hubv2-movetoast-close" aria-label={labels['core:closebuttontitle']}
-                onClick={() => onClose(true)}>
-                <i className="fa fa-xmark" aria-hidden="true" />
-            </button>
+            {/* What is under way stays told: it is the only sign of it. */}
+            {toast.going ? null : (
+                <button type="button" className="local-dimensions-hubv2-movetoast-close"
+                    aria-label={labels['core:closebuttontitle']} onClick={() => onClose(true)}>
+                    <i className="fa fa-xmark" aria-hidden="true" />
+                </button>
+            )}
         </div>
     );
 };

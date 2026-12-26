@@ -34,7 +34,7 @@ import type {Labels} from './strings';
 export const ZOOM = {min: 0.2, max: 1.5};
 
 /** A tool of the toolbar. */
-export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'expandall' | 'collapseall';
+export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall';
 
 /** One button. */
 export type Tool = {
@@ -56,6 +56,8 @@ export type ToolFacts = {
     percent: number,
     // Whether the overview map is drawn.
     minimap: boolean,
+    // Picking by area: whether it is on, and whether it can be used now; absent for a reader, and where only a finger points.
+    area?: {on: boolean, usable: boolean} | null,
     // Whether the tree is not drawn beside the map.
     alone: boolean,
     // The registry's decision on the two actions on the whole tree.
@@ -71,7 +73,7 @@ export type ToolFacts = {
  * @returns {Array} The groups.
  */
 export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
-    const {percent, minimap, alone, expand, collapse} = facts;
+    const {percent, minimap, area, alone, expand, collapse} = facts;
     const whole: Tool[] = ([
         {id: 'expandall', icon: 'fa-angles-down', name: labels.managecompetencies_expandall, state: expand},
         {id: 'collapseall', icon: 'fa-angles-up', name: labels.managecompetencies_collapseall, state: collapse},
@@ -89,6 +91,8 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
         {id: 'fit', icon: 'fa-maximize', name: labels.hubv2_fitview, tip: labels.hubv2_fitview, disabled: false},
         {id: 'minimap', icon: 'fa-map', name: labels.hubv2_minimap, tip: labels.hubv2_minimap, disabled: false,
             pressed: minimap},
+        ...(area ? [{id: 'pickarea' as const, icon: 'fa-object-group', name: labels.hubv2_area, tip: labels.hubv2_area,
+            disabled: !area.usable, pressed: area.on}] : []),
     ];
     return [zoom, view, whole].filter((group) => group.length > 0);
 };

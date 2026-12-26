@@ -288,7 +288,7 @@ describe('a drag and "Move to…"', () => {
         .filter((choice) => choice.current || !choice.disabled).flatMap((choice) => {
             const ids = open.branches[choice.id]?.ids ?? [];
             const children = {items: ids.map((id) => ({id, name: `C${id}`})), total: ids.length};
-            const control = positionControl(choice.id, children, source, ids.indexOf(source));
+            const control = positionControl(choice.id, children, [source], ids.includes(source) ? [ids.indexOf(source)] : []);
             return control.kind !== 'list' ? [] : control.options
                 .filter((option) => !(choice.current && option.number === control.chosen)).map((option) => option.place);
         });

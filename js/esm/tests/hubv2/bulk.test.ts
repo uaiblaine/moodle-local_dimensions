@@ -23,7 +23,7 @@
 
 import {
     APPEARANCE_FIELDS, appearanceOutcome, appearancePayload, deleteEach, deleteOutcome, dockCount, deletionSummary, moveOutcome,
-    movePlan, preview, targetAllowed, topmost, treeOrder,
+    movePlan, pickedWithin, preview, topmost, treeOrder,
 } from '../../src/hubv2/bulk';
 import type {AppearanceName, Choice} from '../../src/hubv2/bulk';
 import {actionState, actionsFor} from '../../src/hubv2/commands';
@@ -31,7 +31,7 @@ import type {ActionContext} from '../../src/hubv2/commands';
 import {contrastRatio, normalise, ratioText} from '../../src/hubv2/contrast';
 import {navOrder} from '../../src/hubv2/keynav';
 import {hitSelectable, parentChoices} from '../../src/hubv2/moveparents';
-import {NONE, extend, keepOnly, pickLevel, prune, toggle} from '../../src/hubv2/multiselect';
+import {NONE, extend, pickLevel, prune, toggle} from '../../src/hubv2/multiselect';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {DeleteCheck, StructureNode} from '../../src/hubv2/types';
@@ -72,6 +72,9 @@ const labels: Labels = {
     'hubv2_bulk_appearance_none': 'nothing changed',
     'hubv2_bulk_move_done': 'moved {$a}',
     'hubv2_bulk_move_done_one': 'moved one',
+    'hubv2_bulk_move_went': 'went {$a}',
+    'hubv2_bulk_move_astray_one': 'one astray',
+    'hubv2_bulk_gone': 'gone {$a}',
     'hubv2_bulk_move_skipped': 'skipped {$a}',
     'hubv2_bulk_move_skipped_one': 'skipped one',
     'hubv2_bulk_move_refused': '{$a->name} refused: {$a->reason}',
@@ -145,11 +148,6 @@ describe('the multi-selection', () => {
         const picked = toggle(NONE, 111);
         expect(prune(picked, setExpanded(sample(), 11, false))).toBe(picked);
     });
-
-    it('keeps only what failed, and clears to nothing', () => {
-        expect(keepOnly(toggle(toggle(NONE, 11), 12), [12, 99])).toEqual({ids: [12], anchor: null, base: [12]});
-        expect(NONE.ids).toEqual([]);
-    });
 });
 
 /**
@@ -181,6 +179,13 @@ describe('the dock\'s availability', () => {
 });
 
 describe('the topmost picks', () => {
+    it('each take with them those picked inside them, and no other', () => {
+        const tree = sample();
+        expect(pickedWithin(tree, [3, 111, 11, 12], 11)).toEqual([111, 11]);
+        expect(pickedWithin(tree, [3, 111, 12], 1)).toEqual([111, 12]);
+        expect(pickedWithin(tree, [3, 111], 2)).toEqual([]);
+    });
+
     it('drops a pick whose ancestor is picked, in the tree\'s order, closed branches included', () => {
         expect(treeOrder(sample())).toEqual([1, 11, 111, 12, 2, 21, 3]);
         expect(topmost(sample(), [111, 3, 11, 21])).toEqual([11, 21, 3]);
@@ -192,14 +197,7 @@ describe('the topmost picks', () => {
         expect(movePlan(sample(), [3, 12, 11, 111], ROOT)).toEqual({move: [11, 12], skipped: [3]});
     });
 
-    it('refuses a target inside any subject\'s subtree, and accepts the top level', () => {
-        expect(targetAllowed(sample(), [11, 3], 111)).toBe(false);
-        expect(targetAllowed(sample(), [11, 3], 11)).toBe(false);
-        expect(targetAllowed(sample(), [11, 3], 12)).toBe(true);
-        expect(targetAllowed(sample(), [11, 3], ROOT)).toBe(true);
-    });
-
-    it('marks the move picker\'s rows for several subjects: none of theirs selectable, a shared parent refused', () => {
+    it('marks the move picker\'s rows for several subjects: none of theirs selectable, a shared parent taken', () => {
         /**
          * The picker's rows, with 1 and 2 opened in it.
          *
@@ -208,17 +206,17 @@ describe('the topmost picks', () => {
          */
         const flags = (subjects: number[]) => parentChoices(sample(), [1, 2], subjects, 'Top')
             .map((row) => [row.key, row.disabled, row.current]);
-        // 11 and 12 share parent 1: it is refused as their current parent; 11 itself too.
+        // 11 and 12 share parent 1, where they can be given another place; neither goes under itself.
         expect(flags([11, 12])).toEqual([
-            ['f', false, false], ['c1', true, true], ['c11', true, false], ['c12', true, false], ['c2', false, false],
+            ['f', false, false], ['c1', false, true], ['c11', true, false], ['c12', true, false], ['c2', false, false],
             ['c21', false, false], ['c3', false, false],
         ]);
         // 11 and 3 have different parents: both parents may be chosen (the one already there is skipped).
         expect(flags([11, 3]).filter(([key]) => key === 'f' || key === 'c1')).toEqual([['f', false, false], ['c1', false, false]]);
         const hit = {id: 111, shortname: 'C111', idnumber: '', path: '', pathids: [1, 11]};
-        expect(hitSelectable(hit, [11, 3], null)).toBe(false);
-        expect(hitSelectable({...hit, id: 21, pathids: [2]}, [11, 3], null)).toBe(true);
-        expect(hitSelectable({...hit, id: 1, pathids: []}, [11, 12], 1)).toBe(false);
+        expect(hitSelectable(hit, [11, 3])).toBe(false);
+        expect(hitSelectable({...hit, id: 21, pathids: [2]}, [11, 3])).toBe(true);
+        expect(hitSelectable({...hit, id: 1, pathids: []}, [11, 12])).toBe(true);
     });
 });
 
@@ -291,6 +289,9 @@ const check = (extra: Partial<DeleteCheck> = {}): DeleteCheck => ({
     badges: false, blockedcompetencies: 0, ...extra,
 });
 
+/** A move of several none of which is told of but by its number. */
+const MOVED = {along: 0, astray: 0};
+
 describe('the delete confirmation and the outcomes', () => {
     it('sorts the checks into what core deletes and what it refuses, with why; an unread check is refused', () => {
         const summary = deletionSummary(labels, [
@@ -325,15 +326,26 @@ describe('the delete confirmation and the outcomes', () => {
     });
 
     it('says what a move did, what it skipped, which one core refused and what was not tried', () => {
-        expect(moveOutcome(labels, {moved: 3, skipped: 0, refused: null, left: 0})).toBe('moved 3');
-        expect(moveOutcome(labels, {moved: 1, skipped: 2, refused: {name: 'X', reason: 'No.'}, left: 1}))
+        expect(moveOutcome(labels, {...MOVED, moved: 3, skipped: 0, refused: null, left: 0})).toBe('moved 3');
+        expect(moveOutcome(labels, {...MOVED, moved: 1, skipped: 2, refused: {name: 'X', reason: 'No.'}, left: 1}))
             .toBe('moved one skipped 2 X refused: No. left one');
     });
 
     it('never says that one was not moved when nobody knows, nor gives an empty reason', () => {
-        expect(moveOutcome(labels, {moved: 0, skipped: 0, refused: {name: 'X', reason: null}, left: 1}))
+        expect(moveOutcome(labels, {...MOVED, moved: 0, skipped: 0, refused: {name: 'X', reason: null}, left: 1}))
             .toBe('moved 0 nobody knows of X left one');
-        expect(moveOutcome(labels, {moved: 0, skipped: 0, refused: {name: 'X', reason: ''}, left: 0})).toBe('moved 0 X stayed');
+        expect(moveOutcome(labels, {...MOVED, moved: 0, skipped: 0, refused: {name: 'X', reason: ''}, left: 0}))
+            .toBe('moved 0 X stayed');
+    });
+
+    it('counts the picks that went with those that moved, and says how many are not where they were asked', () => {
+        expect(moveOutcome(labels, {moved: 1, skipped: 0, along: 4, astray: 0, refused: null, left: 0})).toBe('moved one went 4');
+        expect(moveOutcome(labels, {moved: 3, skipped: 0, along: 0, astray: 1, refused: null, left: 0}))
+            .toBe('moved 3 one astray');
+    });
+
+    it('says how many a delete found to be gone, and not that they were kept', () => {
+        expect(deleteOutcome(labels, {deleted: 1, kept: [], gone: 2, lost: null, left: 0})).toBe('deleted one gone 2');
     });
 
     it('counts the picks, and says how many sit in closed branches when some do', () => {
@@ -344,13 +356,13 @@ describe('the delete confirmation and the outcomes', () => {
     });
 
     it('says what a delete did and which were kept', () => {
-        expect(deleteOutcome(labels, {deleted: 2, kept: [], lost: null, left: 0})).toBe('deleted 2');
-        expect(deleteOutcome(labels, {deleted: 1, kept: ['B', 'D'], lost: null, left: 0})).toBe('deleted one kept B, D');
+        expect(deleteOutcome(labels, {deleted: 2, kept: [], gone: 0, lost: null, left: 0})).toBe('deleted 2');
+        expect(deleteOutcome(labels, {deleted: 1, kept: ['B', 'D'], gone: 0, lost: null, left: 0})).toBe('deleted one kept B, D');
     });
 
     it('says of the one nobody answered for that it is not known, and never that it was kept', () => {
-        expect(deleteOutcome(labels, {deleted: 0, kept: [], lost: 'A', left: 0})).toBe('deleted 0 nobody knows of A');
-        expect(deleteOutcome(labels, {deleted: 1, kept: ['B'], lost: 'A', left: 2}))
+        expect(deleteOutcome(labels, {deleted: 0, kept: [], gone: 0, lost: 'A', left: 0})).toBe('deleted 0 nobody knows of A');
+        expect(deleteOutcome(labels, {deleted: 1, kept: ['B'], gone: 0, lost: 'A', left: 2}))
             .toBe('deleted one kept B nobody knows of A left 2');
     });
 });

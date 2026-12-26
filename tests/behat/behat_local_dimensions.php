@@ -573,6 +573,27 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Draws a rectangle on the workspace's map with the mouse, from the middle of a card to the middle of another.
+     *
+     * With picking by area on, a press on a card draws as one on the empty map does.
+     *
+     * @When I draw a rectangle on the map from the card :first to the card :second
+     * @param string $first The name on the card it begins at.
+     * @param string $second The name on the card it ends at.
+     * @return void
+     */
+    public function i_draw_a_rectangle_on_the_map(string $first, string $second): void {
+        $cards = array_map(function (string $name) {
+            return $this->get_webdriver_element_from_node_element($this->find('xpath', "//div[contains(concat(' ', "
+                . "normalize-space(@class), ' '), ' react-flow__node ')][starts-with(@aria-label, "
+                . behat_context_helper::escape("{$name},") . ')]'));
+        }, [$first, $second]);
+        $driver = $this->getSession()->getDriver()->getWebDriver();
+        // In two moves: the first shows that it is no click.
+        $driver->action()->clickAndHold($cards[0])->moveByOffset(12, 12)->moveToElement($cards[1])->release()->perform();
+    }
+
+    /**
      * Presses Shift+F10, the keyboard's way to a context menu; core's step for a named key has no F keys.
      *
      * @When I press Shift+F10
@@ -580,6 +601,17 @@ class behat_local_dimensions extends behat_base {
      */
     public function i_press_shift_f10(): void {
         behat_base::type_keys($this->getSession(), [behat_keys::SHIFT, behat_keys::F10]);
+    }
+
+    /**
+     * Presses F8 or Shift+F8, which walk the checker's findings; core's step for a named key has no F keys.
+     *
+     * @When /^I press (?P<shift_string>Shift\+)?F8$/
+     * @param string|null $shift Whether Shift is held, as the step wrote it.
+     * @return void
+     */
+    public function i_press_f8(?string $shift = null): void {
+        behat_base::type_keys($this->getSession(), (string) $shift === '' ? [behat_keys::F8] : [behat_keys::SHIFT, behat_keys::F8]);
     }
 
     /**

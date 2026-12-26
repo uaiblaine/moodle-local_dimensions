@@ -14,14 +14,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * What scrolls the outline's list, and bringing one of its rows into sight: the list itself, or the page where the panes stand
- * one under the other and the list is as tall as its rows.
+ * one under the other and the list is as tall as its rows. And what of the page is in sight: under the site's own bar and over
+ * the window's end, or the bulk dock that stands over it. The panes are taller than that while the page's header is over them.
  *
  * @module     local_dimensions/hubv2/scroller
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {scrollToShow} from './outlinerows';
+import {pageShift, scrollToShow} from './outlinerows';
 
 /**
  * What scrolls when the page does.
@@ -47,6 +48,72 @@ export const scrollerOf = (list: HTMLElement): Element => {
     return pageScroller();
 };
 
+/** What stands over the page at its head and at its foot, and over the tree at its own. */
+const SITE_BAR = '.navbar.fixed-top';
+const DOCK = '.local-dimensions-hubv2-dock';
+const STAND = '.local-dimensions-hubv2-treestand';
+
+/**
+ * The part of the window where the page can be seen.
+ *
+ * @param {HTMLElement} inside An element of the workspace, whose dock it is.
+ * @returns {object} Where it begins and ends, in pixels from the window's top.
+ */
+export const pageSight = (inside: HTMLElement): {top: number, bottom: number} => {
+    const workspace = inside.closest('.local-dimensions-hubv2-layout');
+    // Expanded, the workspace lies over the site's bar.
+    const bar = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? null : document.querySelector(SITE_BAR);
+    const dock = workspace?.querySelector(DOCK);
+    return {
+        top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0),
+        bottom: Math.min(window.innerHeight, dock?.getBoundingClientRect().top ?? window.innerHeight),
+    };
+};
+
+/** How far from the edges of the window, or of what stands there, a row stays, in pixels. */
+const SIGHT_MARGIN = 4;
+
+/** Whether the page may scroll for a row: never; for the person who walks by keyboard, whose focus is on it; or for anybody. */
+export type PageScroll = 'never' | 'keys' | 'always';
+
+/**
+ * Bring a row that its list shows into the part of the window where the page can be seen: by the list as far as it goes, and
+ * then by the page. With a mouse the page stays, or what the person presses next would be elsewhere.
+ *
+ * @param {HTMLElement} list The list.
+ * @param {HTMLElement} row The row.
+ * @param {number} covered How much of the list's foot is covered, in pixels; what covers it goes up with the window's end.
+ * @param {string} page Whether the page may scroll for it.
+ * @returns {void}
+ */
+const intoWindow = (list: HTMLElement, row: HTMLElement, covered: number, page: PageScroll): void => {
+    const sight = pageSight(list);
+    const stand = list.parentElement?.querySelector(STAND);
+    /**
+     * How far the row is from what is in sight.
+     *
+     * @returns {number} The distance, in pixels, 0 when it is in it.
+     */
+    const away = (): number => {
+        const {top, bottom} = row.getBoundingClientRect();
+        // A legend goes up with the dock, over the rows; without one nothing of them is covered there.
+        const legend = stand?.getBoundingClientRect();
+        const end = Math.min(sight.bottom - SIGHT_MARGIN, list.getBoundingClientRect().bottom,
+            legend && legend.height > 0 ? legend.top : Infinity) - covered;
+        return pageShift(top, bottom, sight.top + SIGHT_MARGIN, end);
+    };
+    const first = away();
+    if (first === 0) {
+        return;
+    }
+    list.scrollTop += first;
+    const left = away();
+    if (left !== 0 && (page === 'always' || (page === 'keys' && row.matches(':focus-visible')))) {
+        // At once: core's pages scroll smoothly, and the map is placed by where the page is.
+        window.scrollBy({top: left, behavior: 'instant'});
+    }
+};
+
 /**
  * Bring a row into sight, above what lies over the list's foot.
  *
@@ -54,15 +121,37 @@ export const scrollerOf = (list: HTMLElement): Element => {
  * @param {HTMLElement} row The row.
  * @param {number} covered How much of the list's foot is covered, in pixels; the stylesheet gives the rows the same as a scroll
  *     margin, for the page.
- * @param {boolean} page Whether the page may scroll for it where the list does not.
+ * @param {string} page Whether the page may scroll for it. Where the panes stand one under the other nothing else shows it, so
+ *     there it does for whoever has the focus on it.
  * @returns {void}
  */
-export const bringIntoSight = (list: HTMLElement, row: HTMLElement, covered: number, page: boolean): void => {
+export const bringIntoSight = (list: HTMLElement, row: HTMLElement, covered: number, page: PageScroll): void => {
     if (list.scrollHeight > list.clientHeight) {
         // The list is positioned (styles.css), so a row's offsetTop is measured from the list's top.
         const next = scrollToShow(row.offsetTop, row.offsetHeight, list.scrollTop, list.clientHeight - covered);
         list.scrollTop = next ?? list.scrollTop;
-    } else if (page) {
-        row.scrollIntoView?.({block: 'nearest'});
+    } else if (list.closest('.local-dimensions-hubv2-stacked')) {
+        if (page !== 'never') {
+            row.scrollIntoView?.({block: 'nearest'});
+        }
+        return;
     }
+    intoWindow(list, row, covered, page);
+};
+
+/**
+ * Bring something into sight in the part of the workspace that scrolls round it, by the least. The page stays: where it is what
+ * scrolls, what the person is at would leave the window for it.
+ *
+ * @param {HTMLElement} element The element.
+ * @returns {void}
+ */
+export const showInPart = (element: HTMLElement): void => {
+    const part = scrollerOf(element);
+    if (part === pageScroller()) {
+        return;
+    }
+    const [sight, room, box] = [pageSight(element), part.getBoundingClientRect(), element.getBoundingClientRect()];
+    part.scrollTop += pageShift(box.top, box.bottom, Math.max(room.top, sight.top) + SIGHT_MARGIN,
+        Math.min(room.bottom, sight.bottom) - SIGHT_MARGIN);
 };

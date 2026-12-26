@@ -88,8 +88,8 @@ const draw = (props: Partial<OutlineProps> = {}) => {
         active: 'c1', loading: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
         display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
         hints: [], mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
-        impact: new Set(), multiselect: true, picked: new Set(), out: null, dragged: null, cue: null,
-        message: null, room: 0, asked: false, landed: null,
+        impact: new Set(), multiselect: true, picked: new Set(), inside: new Map(), out: null, dragged: null, cue: null,
+        message: null, room: 0, dock: 0, asked: false, landed: null,
     };
     const {container, rerender} = render(<Outline {...given} {...props} />);
     return {actions, container, again: (next: Partial<OutlineProps>) => rerender(<Outline {...given} {...next} />)};
@@ -296,16 +296,23 @@ describe('the message about a move', () => {
         expect(foot).toBe('calc(0.5rem + 56px)');
     });
 
+    it('leaves the tree\'s end free of the dock as well, which is no part of how near the foot a row is brought', () => {
+        draw({message: <button type="button">Undo</button>, room: 44, dock: 80});
+        const {style} = screen.getByRole('tree').parentElement as HTMLElement;
+        expect(['treefoot', 'treecover'].map((name) => style.getPropertyValue(`--local-dimensions-hubv2-${name}`)))
+            .toEqual(['calc(0.5rem + 136px)', 'calc(0.5rem + 56px)']);
+    });
+
     it('stays between the tree and the legend of a lens, which the keys follow', () => {
         draw({message: <button type="button">Undo</button>, legend: <div>Legend</div>, hints: [{shortcut: {key: 'F2'},
             label: 'Rename'}]});
-        const slot = screen.getByRole('tree').nextElementSibling;
-        expect([slot?.textContent, slot?.nextElementSibling?.textContent]).toEqual(['Undo', 'Legend']);
-        expect(slot?.nextElementSibling?.nextElementSibling?.textContent).toContain('Rename');
+        const stand = screen.getByRole('tree').nextElementSibling;
+        expect([...stand?.children ?? []].map((part) => part.textContent)).toEqual(['Undo', 'Legend']);
+        expect(stand?.nextElementSibling?.textContent).toContain('Rename');
     });
 
     /**
-     * Give every element the same sizes.
+     * Give every element the same sizes, and place the list 100 px down the window with its rows in it.
      *
      * @param {object} sizes The sizes.
      * @returns {Function} Takes them away.
@@ -313,7 +320,19 @@ describe('the message about a move', () => {
     const sized = (sizes: Record<string, number>): (() => void) => {
         const spies = Object.entries(sizes).map(([name, size]) =>
             jest.spyOn(HTMLElement.prototype, name as 'offsetTop', 'get').mockReturnValue(size));
-        return () => spies.forEach((spy) => spy.mockRestore());
+        const rects = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+        rects.mockImplementation(() => {
+            const element = rects.mock.contexts.at(-1) as HTMLElement;
+            const list = element.closest('[role="tree"]');
+            if (!list) {
+                // What stands at the tree's foot has no height while no legend is there.
+                return {top: 0, bottom: 0, height: 0} as DOMRect;
+            }
+            const [top, height] = element === list ? [100, sizes.clientHeight]
+                : [100 + sizes.offsetTop - list.scrollTop, sizes.offsetHeight];
+            return {top, bottom: top + height} as DOMRect;
+        });
+        return () => [...spies, rects].forEach((spy) => spy.mockRestore());
     };
 
     it.each([
@@ -341,9 +360,10 @@ describe('the message about a move', () => {
         restore();
     });
 
-    it('scrolls the page for the row that has the focus where the list does not scroll, and for no other', () => {
+    it('scrolls the page for the row that has the focus where the panes stack, and for no other', () => {
         const shown = jest.fn();
         HTMLElement.prototype.scrollIntoView = shown;
+        document.body.className = 'local-dimensions-hubv2-stacked';
         const {again} = draw({active: 'none'});
         // Selected on the map or by a search.
         again({active: 'c11'});
@@ -352,6 +372,7 @@ describe('the message about a move', () => {
         again({active: 'c12'});
         expect(shown).toHaveBeenCalledWith({block: 'nearest'});
         expect(shown.mock.instances[0]).toBe(row('c12'));
+        document.body.className = '';
         Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
     });
 
@@ -372,5 +393,30 @@ describe('the message about a move', () => {
         expect(screen.queryByRole('menu')).not.toBeNull();
         again({asked: true});
         expect(screen.queryByRole('menu')).toBeNull();
+    });
+});
+
+describe('a branch that holds picks', () => {
+    const box = (key: string): HTMLInputElement | null => row(key).querySelector('input');
+
+    it('has its box half filled and says how many, and is no pick itself', () => {
+        const {again, actions} = draw({inside: new Map([[1, 2]])});
+        expect([box('c1')?.indeterminate, box('c1')?.checked]).toEqual([true, false]);
+        expect(row('c1')).toHaveAttribute('aria-selected', 'false');
+        expect(document.getElementById(row('c1').getAttribute('aria-describedby') ?? '')).toHaveTextContent(/hubv2_bulk_inside$/);
+        expect(box('c11')?.indeterminate).toBe(false);
+        // Pressing it picks the branch, which fills it whole.
+        fireEvent.click(box('c1') as HTMLInputElement);
+        expect(actions.pick).toHaveBeenCalledWith(1);
+        again({inside: new Map([[1, 2]]), picked: new Set([1])});
+        expect([box('c1')?.indeterminate, box('c1')?.checked]).toEqual([false, true]);
+        again({inside: new Map([[1, 2]])});
+        expect(box('c1')?.indeterminate).toBe(true);
+    });
+
+    it('has no box while a new parent is being picked, and keeps its room', () => {
+        draw({moving: 11, picked: new Set([12])});
+        expect(document.querySelectorAll('.local-dimensions-hubv2-tree input')).toHaveLength(0);
+        expect(parts(row('c12'))[0]).toBe('pickwrap');
     });
 });

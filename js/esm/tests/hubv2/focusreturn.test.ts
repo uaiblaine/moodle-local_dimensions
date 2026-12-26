@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {drawnPane, focusPlace, focusReturn, mayTakeFocus} from '../../src/hubv2/focusreturn';
+import {drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from '../../src/hubv2/focusreturn';
 
 const both = {outline: true, map: true};
 const maponly = {outline: false, map: true};
@@ -92,5 +92,21 @@ describe('an answer that comes later', () => {
         expect(from('page')).toEqual(['elsewhere', false]);
         // A tree that is not the workspace's own.
         expect(from('other')).toEqual(['elsewhere', false]);
+    });
+});
+
+describe('the person who asked for something', () => {
+    const [asked, other] = [document.createElement('button'), document.createElement('button')];
+    beforeEach(() => document.body.append(asked, other));
+
+    it('is still there while the focus is where it was, or on nothing', () => {
+        [asked, document.body, null].forEach((now) => expect(stayedPut(asked, now)).toBe(true));
+        expect(stayedPut(asked, other)).toBe(false);
+        expect(stayedPut(null, other)).toBe(false);
+    });
+
+    it('went nowhere when a layer that closed took what had the focus with it', () => {
+        asked.remove();
+        expect(stayedPut(asked, other)).toBe(true);
     });
 });
