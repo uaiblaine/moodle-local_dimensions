@@ -96,8 +96,8 @@ could put the rule back.
 - For S6, too: while a move is being written only the last action asked for is carried out after it, so two structures hidden in that
   moment would be one.
 - For S7: "?" and its button; the bar on a phone, which wraps to two lines, or three in classic mode, where the board has another one;
-  the skeleton, in place of the frame that waits. A structure's name of some 95 characters is cut on two lines, and a finger has no
-  tooltip to read the rest.
+  the skeleton, in place of the frame that waits. A long structure's name is whole in the list, on up to four lines, and cut on the
+  bar's own button, where a finger has no tooltip to read the rest: the panel has it.
 - For R2: the import, still in Moodle's dialogue, from the bar's list and from an empty context.
 - For S7, S8 and S9, which add tools: the bar's words give way by its own width (`barfit.ts`), so another tool costs every step 34 px;
   at 816 px the bar still held one line with "Expand", in both modes. In a workspace about 1000 px wide the search's own hint is cut.
@@ -105,8 +105,8 @@ could put the rule back.
   page without a site; `docs/CLAUDE-long-form.md` says what would trap it.
 - Told to the owner with the pull request: hidden structures are listed only to whoever manages them (C8 of the design), and "Refresh"
   is in the commands, since F5 now shows what the bar shows (C12).
-- Seen and left: a template's form opens blank when somebody else deleted it, though core refuses its save; a creation or an import in
-  a category deleted meanwhile falls to the site; the search stops at 25 results without saying so.
+- Seen and left: a template's form opens blank when somebody else deleted it, though core refuses its save; the search stops at 25
+  results without saying so; outside the bar a tooltip still stays after a press of the mouse, until the focus goes elsewhere.
 - The fleet's Design System (`moodle-dev`) has to follow in `container-picker.md` and `segmented-control.md`.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
