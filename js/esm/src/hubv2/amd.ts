@@ -59,18 +59,6 @@ export type ChangeCheckerModule = {
     resetFormDirtyState: (form: HTMLElement) => void,
 };
 
-/** A competency's rule as the rule dialogue reads and returns it. */
-export type RuleConfig = {ruletype: string, ruleoutcome: number, ruleconfig: string};
-
-/** Local_dimensions/central/rule_config. */
-export type RuleConfigModule = {
-    show: (
-        competency: {id: number, ruletype: string, ruleoutcome: number, ruleconfig: string},
-        children: {id: number, shortname: string}[],
-        rulesModules: {type: string, name: string}[],
-    ) => Promise<RuleConfig | null>,
-};
-
 /** Local_dimensions/central/competency_links. */
 export type LinksModule = {
     open: (opts: {
@@ -151,7 +139,6 @@ export interface Modules {
     'jquery': JQueryModule,
     'core_form/changechecker': ChangeCheckerModule,
     'core_form/dynamicform': DynamicFormModule,
-    'local_dimensions/central/rule_config': RuleConfigModule,
     'local_dimensions/central/competency_links': LinksModule,
     'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,

@@ -73,8 +73,8 @@ const MEANINGS: Record<CheckCode, string> = {
 };
 
 /**
- * The action of the registry that fixes each kind, which the list names and the competency's own menu holds: the rule dialogue
- * for a rule, a child for a rule that has none, since that dialogue has nothing to offer there, the competency's form for what
+ * The action of the registry that fixes each kind, which the list names and the competency's own menu holds: the rule's window
+ * for a rule, a child for a rule that has none, since that window has nothing to offer there, the competency's form for what
  * the form edits, the appearance's own window for colours, the courses and activities dialogue for an unused competency.
  */
 const FIXES: Record<CheckCode, ActionId> = {

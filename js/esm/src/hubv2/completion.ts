@@ -19,7 +19,8 @@
  *
  * The rule is read from the framework's insights once they are there, since they know which children still exist, and
  * from the competency's own configuration before. A competency without a rule is not said to be assessed by hand: what a
- * course or an activity does on its completion can still complete it.
+ * course or an activity does on its completion can still complete it. Nor is one said to be completed by a rule that gives a value
+ * which is not proficient.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -28,9 +29,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {fillCount} from './strings';
+import {readRule} from './rulefacts';
+import {weakDefault} from './scalefacts';
+import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
-import type {InsightRule, StructureNode} from './types';
+import type {InsightRule, ScaleValue, StructureNode} from './types';
 
 /** What the panel says. */
 export type Completion = {
@@ -56,51 +59,18 @@ const OUTCOME_LABELS: Record<string, string> = {
 type Rule = Pick<InsightRule, 'type' | 'outcome' | 'required' | 'available' | 'requiredchildren'>;
 
 /**
- * A whole number of a configuration, or 0.
- *
- * @param {*} value The value.
- * @returns {number} The number.
- */
-const whole = (value: unknown): number => {
-    const number = Number(value);
-    return Number.isFinite(number) ? Math.trunc(number) : 0;
-};
-
-/**
- * The points a points rule's configuration names (core's competency_rule_points): what it asks, what its children give
- * and how many of them are required; none for one that does not read.
- *
- * @param {string|null} config The configuration, JSON.
- * @returns {object} The numbers.
- */
-const pointsOf = (config: string | null): Pick<Rule, 'required' | 'available' | 'requiredchildren'> => {
-    let read: {base?: {points?: unknown} | null, competencies?: unknown} | null = null;
-    try {
-        read = JSON.parse(config || 'null');
-    } catch {
-        // Nothing to say of it: the rule is still named.
-    }
-    const listed = Array.isArray(read?.competencies) ? read.competencies : [];
-    const children = listed.filter((child) => typeof child === 'object' && child !== null);
-    return {
-        required: whole(read?.base?.points),
-        available: children.reduce((sum, child) => sum + whole(child.points), 0),
-        requiredchildren: children.filter((child) => whole(child.required) !== 0).length,
-    };
-};
-
-/**
  * A competency's rule read from its own configuration.
  *
  * @param {object} node The competency.
  * @returns {object} The rule.
  */
 const ownRule = (node: StructureNode): Rule => {
-    const name = (node.ruletype ?? '').split('\\').pop() ?? '';
-    // The names the insights give core's two rules: "all" and "points".
-    const type = name.replace(/^competency_rule_(?=(?:all|points)$)/, '');
-    const none = {required: 0, available: 0, requiredchildren: 0};
-    return {type, outcome: OUTCOMES[node.ruleoutcome] ?? '', ...(type === 'points' ? pointsOf(node.ruleconfig) : none)};
+    const {type, outcome, needed, listed} = readRule(node);
+    return {
+        type, outcome: OUTCOMES[outcome] ?? '', required: needed,
+        available: listed.reduce((sum, child) => sum + child.points, 0),
+        requiredchildren: listed.filter((child) => child.required).length,
+    };
 };
 
 /**
@@ -109,14 +79,16 @@ const ownRule = (node: StructureNode): Rule => {
  * @param {object} labels The labels.
  * @param {object} node The competency.
  * @param {object|null} known Its rule in the framework's insights, null while they are not read.
+ * @param {Array} values The values of its scale.
  * @returns {object} What to say.
  */
-export const completionOf = (labels: Labels, node: StructureNode, known: InsightRule | null): Completion => {
+export const completionOf = (labels: Labels, node: StructureNode, known: InsightRule | null, values: ScaleValue[]): Completion => {
     if (!node.ruletype) {
         return {main: labels.managecompetencies_norule, more: node.haschildren ? [labels.hubv2_done_norule] : [], never: false};
     }
     const rule: Rule = known ?? ownRule(node);
-    const outcome = labels[OUTCOME_LABELS[rule.outcome] ?? ''] ?? '';
+    const weak = rule.outcome === 'complete' ? weakDefault(values) : null;
+    const outcome = weak === null ? labels[OUTCOME_LABELS[rule.outcome] ?? ''] ?? '' : fill(labels.hubv2_rule_notproficient, weak);
     const never = known !== null && !known.canfire;
     if (rule.type === 'points') {
         return {

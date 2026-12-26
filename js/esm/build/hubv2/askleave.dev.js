@@ -6,13 +6,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * It is the window's own: core's dialogues with a form have none. It is drawn over the window that asks, which draws it beside
  * itself and stays what is open.
  *
+ * Whether to stop waiting is asked only while there is something to wait for. Once the save was answered the question goes and a
+ * yes to it counts no more, or the window would go with an answer nobody saw.
+ *
  * @module     local_dimensions/hubv2/askleave
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useRef } from "react";
 import { useQuestion } from "./usequestion";
 const useAskToLeave = /* @__PURE__ */ __name((labels) => {
-  const { ask, layer } = useQuestion(labels);
+  const { ask, drop, open, layer } = useQuestion(labels);
+  const waiting = useRef(null);
   return {
     /**
      * Ask.
@@ -20,16 +25,38 @@ const useAskToLeave = /* @__PURE__ */ __name((labels) => {
      * @param {boolean} unanswered Whether a save is out that nobody answered.
      * @returns {Promise} Resolves with whether to leave.
      */
-    ask: /* @__PURE__ */ __name((unanswered) => ask(unanswered ? {
-      title: labels.hubv2_form_leave_title,
-      body: labels.hubv2_form_leave,
-      yes: labels.hubv2_form_leave_button,
-      no: labels.hubv2_form_keepwaiting
-    } : {
-      title: labels.hubv2_form_unsaved_title,
-      body: labels.hubv2_form_unsaved,
-      yes: labels.hubv2_form_discard
-    }), "ask"),
+    ask: /* @__PURE__ */ __name(async (unanswered) => {
+      if (!unanswered) {
+        return ask({
+          title: labels.hubv2_form_unsaved_title,
+          body: labels.hubv2_form_unsaved,
+          yes: labels.hubv2_form_discard
+        });
+      }
+      const answer = ask({
+        title: labels.hubv2_form_leave_title,
+        body: labels.hubv2_form_leave,
+        yes: labels.hubv2_form_leave_button,
+        no: labels.hubv2_form_keepwaiting
+      });
+      waiting.current = answer;
+      return await answer && waiting.current === answer;
+    }, "ask"),
+    /**
+     * Take the question whether to stop waiting away.
+     *
+     * @returns {Promise} Resolves with whether it was still open.
+     */
+    answered: /* @__PURE__ */ __name(async () => {
+      const answer = waiting.current;
+      waiting.current = null;
+      if (!answer || !open()) {
+        return false;
+      }
+      drop();
+      await answer;
+      return true;
+    }, "answered"),
     layer
   };
 }, "useAskToLeave");

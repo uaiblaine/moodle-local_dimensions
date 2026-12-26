@@ -38,6 +38,7 @@ const labels: Labels = Object.fromEntries([
     ['hubv2_done_evidence', 'Evidence.'],
     ['hubv2_done_complete', 'Completes.'],
     ['hubv2_done_recommend', 'Asks.'],
+    ['hubv2_rule_notproficient', '{$a} completes nothing.'],
 ]);
 
 /**
@@ -64,35 +65,48 @@ const known: InsightRule = {
 
 describe('how a competency is completed', () => {
     it('says that there is no rule, and with children that they do not count', () => {
-        expect(completionOf(labels, node(), null)).toEqual({main: 'No rule', more: [], never: false});
-        expect(completionOf(labels, node({haschildren: true}), null).more)
+        expect(completionOf(labels, node(), null, [])).toEqual({main: 'No rule', more: [], never: false});
+        expect(completionOf(labels, node({haschildren: true}), null, []).more)
             .toEqual(['Completing its children does not complete it.']);
     });
 
     it('names what each rule asks, and each outcome', () => {
         const all = node({ruletype: 'core_competency\\competency_rule_all'});
-        expect([0, 1, 2, 3].map((ruleoutcome) => completionOf(labels, {...all, ruleoutcome}, null).more[0]))
+        expect([0, 1, 2, 3].map((ruleoutcome) => completionOf(labels, {...all, ruleoutcome}, null, []).more[0]))
             .toEqual(['Nothing.', 'Evidence.', 'Completes.', 'Asks.']);
-        expect(completionOf(labels, all, null).main).toBe('Complete every child competency');
-        const points = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 2, ruleconfig: config}), null);
+        expect(completionOf(labels, all, null, []).main).toBe('Complete every child competency');
+        const points = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 2, ruleconfig: config}), null, []);
         expect(points.main).toBe('Reach 5 points in its children');
         expect(points.more).toEqual(['Its children give up to 7 points.', '1 child is required.', 'Completes.']);
         const other = node({ruletype: 'local_x\\competency_rule_other', rulelabel: 'Another rule'});
-        expect(completionOf(labels, other, null)).toEqual({main: 'Another rule', more: ['Nothing.'], never: false});
+        expect(completionOf(labels, other, null, [])).toEqual({main: 'Another rule', more: ['Nothing.'], never: false});
+    });
+
+    it('does not say that a rule completes it when the value it gives is not proficient', () => {
+        const scale = [{id: 1, name: 'Not yet', isdefault: true, proficient: false}, {id: 2, name: 'Done', isdefault: false,
+            proficient: true}];
+        const all = {ruletype: 'core_competency\\competency_rule_all'};
+        const said = [1, 2, 3].map((ruleoutcome) => completionOf(labels, node({...all, ruleoutcome}), null, scale).more[0]);
+        expect(said).toEqual(['Evidence.', 'Not yet completes nothing.', 'Asks.']);
+        const rule: InsightRule = {...known, type: 'all', outcome: 'complete', canfire: true};
+        expect(completionOf(labels, node({...all, ruleoutcome: 2}), rule, scale).more).toEqual(['Not yet completes nothing.']);
+        // The control: the same scale with a default value that is.
+        const good = scale.map((value) => ({...value, isdefault: value.proficient}));
+        expect(completionOf(labels, node({...all, ruleoutcome: 2}), rule, good).more).toEqual(['Completes.']);
     });
 
     it('takes the framework\'s insights over the configuration, which does not know of a child that is gone', () => {
-        const said = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 2, ruleconfig: config}), known);
+        const said = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 2, ruleconfig: config}), known, []);
         expect(said.more[0]).toBe('Its children give up to 4 points.');
         expect(said.never).toBe(true);
         // The control: nothing says never while the insights are not read.
-        expect(completionOf(labels, node({ruletype: POINTS, ruleconfig: config}), null).never).toBe(false);
+        expect(completionOf(labels, node({ruletype: POINTS, ruleconfig: config}), null, []).never).toBe(false);
     });
 
     it.each(['', 'not json', '[]', '{"base":null,"competencies":{}}', '{"base":{"points":"x"},"competencies":[null,3]}'])(
         'survives a configuration that does not read: %s',
         (ruleconfig) => {
-            const said = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 1, ruleconfig}), null);
+            const said = completionOf(labels, node({ruletype: POINTS, ruleoutcome: 1, ruleconfig}), null, []);
             expect(said.main).toBe('Reach 0 points in its children');
             expect(said.more).toEqual(['Its children give up to 0 points.', 'Evidence.']);
         }

@@ -1,1 +1,1 @@
-s/deletion\.layer, addquestion\.layer\];/deletion.layer];/;
+s/deletion\.layer, addquestion\.layer, /deletion.layer, /;

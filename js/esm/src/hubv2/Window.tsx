@@ -45,6 +45,10 @@ export type WindowProps = {
     onDismiss: () => void,
     // Where the focus goes on close when the element that had it is gone.
     onLostFocus: () => void,
+    // What it warns of, right over the footer: it stays in sight however far the body is scrolled.
+    warning?: ReactNode,
+    // The id of what it warns of, for the button it is about to be described by.
+    warningid?: string,
     // The footer's buttons.
     foot: ReactNode,
     children: ReactNode,
@@ -56,7 +60,8 @@ export type WindowProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The window.
  */
-const Window = ({labels, title, busy, fits = false, onDismiss, onLostFocus, foot, children}: WindowProps): ReactNode => {
+const Window = (props: WindowProps): ReactNode => {
+    const {labels, title, busy, fits = false, onDismiss, onLostFocus, warning, warningid, foot, children} = props;
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
     return (
@@ -73,6 +78,12 @@ const Window = ({labels, title, busy, fits = false, onDismiss, onLostFocus, foot
                 </button>
             </div>
             <div className="local-dimensions-hubv2-window-body">{children}</div>
+            {warning ? (
+                <div className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss">
+                    <i className="fa fa-triangle-exclamation" aria-hidden="true" />
+                    <p id={warningid} className="mb-0">{warning}</p>
+                </div>
+            ) : null}
             <div className="local-dimensions-hubv2-dialog-foot">{foot}</div>
             {/* Core's toasts go to the last region of the page: this one, while the page's own is inert behind the
                 window (core/local/toast/wrapper). */}

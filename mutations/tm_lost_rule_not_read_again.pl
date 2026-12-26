@@ -1,1 +1,1 @@
-s/await refreshNode\(node\.id\)\.catch\(\(\) => null\);//;
+s/await look\(asked\.id\)\.catch\(\(\): Look => \(\{kind: 'unread'\}\)\);/{kind: 'unread'} as Look;/;
