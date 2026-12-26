@@ -46,3 +46,42 @@ Feature: Manage a learning plan template's competencies in the Competency hub
     And I click on "Add competency" "button"
     Then I should see "Add selected"
     And I should see "Alpha competency"
+
+  Scenario: A competency's card says a dash, never a zero, to who has no access to its courses and activities
+    Given the following "categories" exist:
+      | name        | idnumber |
+      | Engineering | ENG      |
+    And the following "users" exist:
+      | username | firstname | lastname |
+      | reader   | Rea       | Der      |
+    And the following "roles" exist:
+      | name            | shortname      |
+      | Template reader | templatereader |
+    And the following "role capabilities" exist:
+      | role           | moodle/competency:templateview |
+      | templatereader | allow                          |
+    And the following "role assigns" exist:
+      | user   | role           | contextlevel | reference |
+      | reader | templatereader | Category     | ENG       |
+    And the following "local_dimensions > templates" exist:
+      | shortname     | category |
+      | Workshop plan | ENG      |
+    And the following "core_competency > template_competencies" exist:
+      | template      | competency |
+      | Workshop plan | AC1        |
+      | Workshop plan | BC2        |
+    And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Workshop plan" "button"
+    When I click on "Alpha competency" "button"
+    Then I should see "-" in the "[data-region='detail-activities']" "css_element"
+    And I should see "-" in the "[data-region='detail-courses']" "css_element"
+    # Not by its name: the dialogue's own header, which is not shown, has a "Close" too.
+    And I click on "[data-action='close-related-modal']" "css_element"
+    And ".modal.show" "css_element" should not exist
+    # The next one is not asked about: the word is the viewer's.
+    And I click on "Beta competency" "button"
+    # The first card is still in the page, hidden.
+    And I should see "Beta competency" in the ".modal.show [data-region='detail-title']" "css_element"
+    And I should see "-" in the ".modal.show [data-region='detail-activities']" "css_element"
+    And I should see "-" in the ".modal.show [data-region='detail-courses']" "css_element"

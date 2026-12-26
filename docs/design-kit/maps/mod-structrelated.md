@@ -1,5 +1,8 @@
 # Field map — `MOD.STRUCTREL` · Related-competency peek modal (as-is)
 
+> Since `2026100572` the Learning plans tab's competency names are its only door: the inline panel, the chips and the partial's two
+> flags went with the classic hub.
+
 Modal opened by **clicking a related-competency chip** in the Competencies tab's detail panel. It shows
 the **same detail card** as the inline panel (the shared partial `structure_detail_content`),
 wrapped to fill the dialog with **its own** close button. It is read-only: the metric counters

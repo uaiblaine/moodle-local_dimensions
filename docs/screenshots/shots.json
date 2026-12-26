@@ -11,7 +11,7 @@
     "name": "hub-competencies",
     "user": "admin",
     "theme": "boost",
-    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
     "caption": "The competency hub: a framework's tree with its rules, and the selected competency's links and counters",
     "camp": true,
     "actions": [
@@ -30,7 +30,7 @@
     "name": "hub-several",
     "user": "admin",
     "theme": "boost",
-    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
     "caption": "Several competencies picked: their boxes filled in the tree and on the map, the panel's list and the dock",
     "actions": [
       {
@@ -63,7 +63,7 @@
     "name": "hub-check",
     "user": "admin",
     "theme": "boost",
-    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&classic=0&view=both&competencyid=86",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
     "caption": "The structure check: a part for each kind of finding, and each finding a button that goes to its competency",
     "actions": [
       {
@@ -85,6 +85,99 @@
     "viewport": "1440x1000",
     "clip": "[data-region=\"structure\"]",
     "pad": 16
+  },
+  {
+    "name": "hub-context-switch",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=system&view=both",
+    "caption": "The hub opened from Site administration, with the list of the places it can go to",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-tree [data-key]"
+      },
+      {
+        "click": "button[data-region=\"bar-context\"]"
+      },
+      {
+        "wait-for": "[data-region=\"context-picker\"] [role=\"row\"]"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
+    "name": "hub-category-entry",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/course/index.php?categoryid=8",
+    "caption": "The hub opened from a course category's More menu, locked to that category",
+    "actions": [
+      {
+        "click": ".secondary-navigation [data-region=\"morebutton\"] > a"
+      },
+      {
+        "click": ".secondary-navigation [data-region=\"moredropdown\"] a[href*=\"/local/dimensions/central.php\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-tree [data-key]"
+      },
+      {
+        "click": ".secondary-navigation [data-region=\"morebutton\"] > a"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
+    "name": "hub-rule-editor",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=88",
+    "caption": "The rule of a domain, edited in place: the points of each child and the total required",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c88\"]"
+      },
+      {
+        "click": ".local-dimensions-hubv2-tree [data-key=\"c88\"] button[aria-label^=\"Actions of\"]"
+      },
+      {
+        "click": "[role=\"menu\"] button:has(.fa-diagram-project)"
+      },
+      {
+        "wait-for": ".modal.show [data-region=\"rule-config\"]"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
+    "name": "hub-links",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "The courses and activities a competency is linked to, each with its outcome",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": ".local-dimensions-hubv2-tree [data-key=\"c86\"] button[aria-label^=\"Actions of\"]"
+      },
+      {
+        "click": "[role=\"menu\"] button:has(.fa-link)"
+      },
+      {
+        "wait-for": ".modal.show [data-region=\"competency-links\"]"
+      },
+      {
+        "wait": 800
+      }
+    ]
   },
   {
     "name": "tracker",

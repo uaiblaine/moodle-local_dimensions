@@ -2,7 +2,7 @@
 Feature: Manage a competency framework from the root of the Competency hub's workspace
   In order to manage a framework where its competencies are
   As a manager of competencies
-  I need the framework's own actions on the workspace's root, and the classic hub behind a link
+  I need the framework's own actions on the workspace's root
 
   Background:
     Given the following config values are set as admin:
@@ -94,24 +94,6 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Then I should see "Fresh framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And "Structure: Fresh framework" "button" should exist
 
-  Scenario: The tab strip has no Structures tab by default, and has it after "Classic view", which is remembered
-    Given I log in as "admin"
-    When I visit "/local/dimensions/central.php"
-    Then "Structures" "link" should not exist in the "#dynamictabs-tabs" "css_element"
-    And ".local-dimensions-central-viewswitch [data-view='list']" "css_element" should not exist
-    And the "aria-pressed" attribute of ".local-dimensions-central-viewswitch [data-view='both']" "css_element" should contain "true"
-    When I click on "Structure: Behat framework" "button"
-    And I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
-    Then "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
-    And ".local-dimensions-central-viewswitch [data-view='list']" "css_element" should exist
-    And I should see "Workspace view" in the "[data-region='contextbar']" "css_element"
-    When I visit "/local/dimensions/central.php"
-    Then "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
-    When I click on "Workspace view" "link" in the "[data-region='contextbar']" "css_element"
-    Then "Structures" "link" should not exist in the "#dynamictabs-tabs" "css_element"
-    And I click on "Structure: Behat framework" "button"
-    And "Classic view" "button" should exist in the "[data-region='structure-picker']" "css_element"
-
   Scenario: The map heads each level with its number and term, and offers the level names once
     Given the following "core_competency > competencies" exist:
       | shortname | idnumber | competencyframework | parent |
@@ -143,9 +125,8 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And "Actions of Engineering framework" "button" should not exist
     And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
     And "Add competency" "button" should not exist
-    # Nothing to create, import or reveal: the list's foot has the way to the classic view alone.
+    # Nothing to create, import or reveal in the list either.
     And I click on "Structure: Engineering framework" "button"
-    And "Classic view" "button" should exist in the "[data-region='structure-picker']" "css_element"
     And "New structure" "button" should not exist in the "[data-region='structure-picker']" "css_element"
     And "Import from CSV" "button" should not exist in the "[data-region='structure-picker']" "css_element"
 

@@ -19,6 +19,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/ClassicGone": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/ColourFields": {
     "eject": "risky",
     "wrap": "risky"

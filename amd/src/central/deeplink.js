@@ -45,13 +45,3 @@ export const setUrlParams = (params) => {
         window.history.replaceState(window.history.state, '', url.href);
     }
 };
-
-/**
- * The competency the current address names, as a positive integer, or 0.
- *
- * @return {Number}
- */
-export const urlCompetencyId = () => {
-    const value = new URL(window.location.href).searchParams.get('competencyid') || '';
-    return /^[1-9]\d{0,9}$/.test(value) ? Number(value) : 0;
-};

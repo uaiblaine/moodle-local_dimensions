@@ -1,5 +1,8 @@
 # Field map — `PLN` · Learning plans tab (as-is)
 
+> Since `2026100572` this tab is the only one with a sticky footer, and the Structures tab, the Competencies tab's tree and their
+> templates, named below beside this tab's own, went with the classic hub.
+
 Master-detail: a white card on the left (options gear, client-side search, "New template",
 multi-competency filter and the template rows) and, on the right, the selected template's panel —
 **a gradient header that wears the template's own colours**, a status badge, three count pills, a

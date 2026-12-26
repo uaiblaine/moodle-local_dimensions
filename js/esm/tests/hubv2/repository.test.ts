@@ -23,6 +23,7 @@ import {load} from '../../src/hubv2/amd';
 import {isRefusal} from '../../src/hubv2/moves';
 import {
     PATIENCE, browse, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
+    updateRule,
 } from '../../src/hubv2/repository';
 
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
@@ -61,6 +62,17 @@ describe('a move\'s requests', () => {
         const refused = {errorcode: 'nopermissions', message: 'No.'};
         call.mockReturnValue([Promise.reject(refused)]);
         await expect(sendMoves(5, [{kind: 'up'}])).rejects.toBe(refused);
+    });
+
+    // Core cleans the whole record it is sent: a name read back in its escaped spelling would be stored escaped.
+    it('saves a rule with the id and the rule\'s fields alone, never the record it came with', async() => {
+        call.mockReturnValue([Promise.resolve(true)]);
+        const config = {ruletype: 'core_competency\\competency_rule_all', ruleoutcome: 2, ruleconfig: null};
+        const record = {...config, id: 4, shortname: 'Read &amp; write', description: '<p>Read &amp; write</p>'};
+        await updateRule(7, record);
+        expect(call.mock.calls).toEqual([[[
+            {methodname: 'core_competency_update_competency', args: {competency: {id: 7, ...config}}},
+        ]]]);
     });
 
     const asked: [string, () => Promise<unknown>][] = [

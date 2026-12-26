@@ -1,5 +1,8 @@
 # Field map — `MOD.RELATED` · Related competencies modal (as-is)
 
+> Since `2026100572` it opens from the competency's own menu in the workspace, *Relate to other competencies…*: the Competencies tab's
+> sticky footer, the detail panel's chips, their templates and what is said below of `structure.js` went with the classic hub.
+
 Modal opened by the **⇄ Related competencies** button in the Competencies tab's **sticky footer**. It
 lists a competency's current relations, removes them one at a time, and adds new ones through the
 **same tree browser** as the "Browse structures" modal (a shared partial), **minus** the structure

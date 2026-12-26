@@ -17,27 +17,13 @@
 {{!
     @template local_dimensions/central/structure_detail_content
 
-    Shared body of the competency detail card: a brand gradient header (title, taxonomy
-    badge and rule/label/id/scale/tag chips) over a body with the linked courses/activities/
-    plans metric cards, the description and, inline only, the referenced-competency chips.
-    All values are placeholders filled client-side by local_dimensions/central/competency_detail,
-    from the selected node's data attributes (Structure tab pane) or from the
-    local_dimensions_get_structure_node web service (the detail modal).
-
-    The same partial dresses both surfaces so they stay visually identical; two flags tune it:
-    * linksclickable (bool) · metric values are clickable buttons that open the usage modal
-      (inline detail pane) versus plain, non-interactive numbers (modal, to avoid a modal
-      over a modal). When false the metric label ids and button aria wiring are dropped so
-      the two surfaces never collide on duplicate ids.
-    * showrelated (bool) · render the referenced-competencies section (inline only).
-
-    Context variables required:
-    * linksclickable (bool) · showrelated (bool)
+    The competency's card of the hub's dialogue (local_dimensions/central/structure_related_modal): a brand gradient header
+    (title, taxonomy badge and rule/label/id/scale/tag chips) over a body with the numbers of linked courses, activities and
+    plans and the description. Every value is a placeholder that local_dimensions/central/competency_detail fills from the
+    local_dimensions_get_structure_node web service.
 
     Example context (json):
     {
-        "linksclickable": true,
-        "showrelated": true
     }
 }}
 <div class="local-dimensions-central-plans-detail-header local-dimensions-central-structure-detail-header">
@@ -74,53 +60,19 @@
 <div class="local-dimensions-central-plans-detail-body">
     <div class="local-dimensions-central-structure-metrics">
         <div class="local-dimensions-central-structure-metric">
-            <div class="local-dimensions-central-structure-metric-label"{{#linksclickable}} id="local-dimensions-structure-metric-courses-label"{{/linksclickable}}>{{#str}}managecompetencies_linkedcourses, local_dimensions{{/str}}</div>
-            {{#linksclickable}}
-            <button type="button" class="local-dimensions-central-structure-metric-value"
-                    id="local-dimensions-structure-metric-courses-value"
-                    aria-labelledby="local-dimensions-structure-metric-courses-label local-dimensions-structure-metric-courses-value"
-                    data-action="show-usage" data-usage="courses" data-region="detail-courses"></button>
-            {{/linksclickable}}
-            {{^linksclickable}}
+            <div class="local-dimensions-central-structure-metric-label">{{#str}}managecompetencies_linkedcourses, local_dimensions{{/str}}</div>
             <div class="local-dimensions-central-structure-metric-value" data-region="detail-courses"></div>
-            {{/linksclickable}}
         </div>
         <div class="local-dimensions-central-structure-metric">
-            <div class="local-dimensions-central-structure-metric-label"{{#linksclickable}} id="local-dimensions-structure-metric-activities-label"{{/linksclickable}}>{{#str}}managecompetencies_linkedactivities, local_dimensions{{/str}}</div>
-            {{#linksclickable}}
-            <button type="button" class="local-dimensions-central-structure-metric-value"
-                    id="local-dimensions-structure-metric-activities-value"
-                    aria-labelledby="local-dimensions-structure-metric-activities-label local-dimensions-structure-metric-activities-value"
-                    data-action="show-usage" data-usage="activities" data-region="detail-activities"></button>
-            {{/linksclickable}}
-            {{^linksclickable}}
+            <div class="local-dimensions-central-structure-metric-label">{{#str}}managecompetencies_linkedactivities, local_dimensions{{/str}}</div>
             <div class="local-dimensions-central-structure-metric-value" data-region="detail-activities"></div>
-            {{/linksclickable}}
         </div>
         <div class="local-dimensions-central-structure-metric">
-            <div class="local-dimensions-central-structure-metric-label"{{#linksclickable}} id="local-dimensions-structure-metric-plans-label"{{/linksclickable}}>{{#str}}central_structure_linkedplans, local_dimensions{{/str}}</div>
-            {{#linksclickable}}
-            <button type="button" class="local-dimensions-central-structure-metric-value"
-                    id="local-dimensions-structure-metric-plans-value"
-                    aria-labelledby="local-dimensions-structure-metric-plans-label local-dimensions-structure-metric-plans-value"
-                    data-action="show-usage" data-usage="templates" data-region="detail-plans"></button>
-            {{/linksclickable}}
-            {{^linksclickable}}
+            <div class="local-dimensions-central-structure-metric-label">{{#str}}central_structure_linkedplans, local_dimensions{{/str}}</div>
             <div class="local-dimensions-central-structure-metric-value" data-region="detail-plans"></div>
-            {{/linksclickable}}
         </div>
     </div>
     <div class="local-dimensions-central-structure-descwrap" data-region="detail-description-wrap" hidden>
         <div class="local-dimensions-central-plans-description" data-region="detail-description"></div>
     </div>
-    {{#showrelated}}
-    <div class="local-dimensions-central-structure-related" data-region="detail-related" hidden>
-        <div class="local-dimensions-central-structure-related-head">
-            <span class="local-dimensions-central-structure-related-icon" aria-hidden="true"><i class="fa fa-exchange"></i></span>
-            <h3 class="local-dimensions-central-structure-related-title">{{#str}}central_related_referenced, local_dimensions{{/str}}</h3>
-            <span class="local-dimensions-central-structure-related-count" data-region="detail-related-count">0</span>
-        </div>
-        <div class="local-dimensions-central-structure-related-list" data-region="detail-related-list"></div>
-    </div>
-    {{/showrelated}}
 </div>

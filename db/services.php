@@ -101,7 +101,7 @@ $functions = [
         'readonlysession' => true,
     ],
 
-    // Competency hub Structure tab — read-only usage lists behind the detail counters.
+    // Competency hub: where a competency is used, for the workspace's panel and a competency's card.
     'local_dimensions_competency_usage' => [
         'classname' => 'local_dimensions\external\competency_usage',
         'methodname' => 'execute',
@@ -394,7 +394,7 @@ $functions = [
         'ajax' => true,
     ],
 
-    // Competency hub Frameworks tab.
+    // Competency hub: what is done to a structure.
     'local_dimensions_set_framework_visibility' => [
         'classname' => 'local_dimensions\external\set_framework_visibility',
         'methodname' => 'execute',

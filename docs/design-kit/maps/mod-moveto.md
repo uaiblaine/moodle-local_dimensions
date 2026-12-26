@@ -1,5 +1,7 @@
 # Field map — `MOD.MOVETO` · Move to position (as-is)
 
+> Since `2026100572` the Learning plans tab is its only caller: the Competencies tab moves through the workspace's "Move to…".
+
 A reordering modal: a numbered `<select>` with **one option per position**, each annotated with the
 competency currently occupying that slot. Saving moves. It is the **keyboard alternative to
 dragging** — the grip is pointer-only — and the practical path when the list is too long to drag.

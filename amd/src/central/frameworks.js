@@ -14,14 +14,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Frameworks tab (labelled "Structures"): create/edit modal, CSV import and export, duplicate,
- * visibility toggle and delete. The framework list is server-rendered; every action that changes it
- * reloads the pane via reloadPane.
+ * What is done to a competency framework ("structure") through core's dialogues: the CSV import and export, the copy and the
+ * deletion, and the "Configure scale" button of its form.
  *
- * The import, the copy, the export and the deletion are exported for the Competencies tab's workspace too, which reaches them
- * through js/esm/src/hubv2/amd.ts: one implementation, each export taking what the tab reads from its row
- * as arguments and telling its caller what changed. The workspace edits and creates a framework in a window of its own, which
- * draws the same form and needs its "Configure scale" button wired (listenForScale), and hides one by the same service.
+ * The Competencies tab's workspace runs them (js/esm/src/hubv2/usestructures.tsx, through amd.ts), and draws again what each
+ * changed. It edits and creates a framework in a window of its own, whose form needs its "Configure scale" button wired
+ * (listenForScale).
  *
  * @module     local_dimensions/central/frameworks
  * @copyright  2026 Anderson Blaine
@@ -29,40 +27,20 @@
  */
 
 import Ajax from 'core/ajax';
-import Modal from 'core/modal';
-import ModalEvents from 'core/modal_events';
 import ModalForm from 'core_form/modalform';
 import Notification from 'core/notification';
 import {notifyError} from 'local_dimensions/central/errors';
-import Templates from 'core/templates';
 import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
-import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
+import {add as addToast} from 'local_dimensions/central/toast';
 import {makeSpinner, triggerDownload} from 'local_dimensions/central/download';
-import {reloadPane} from 'local_dimensions/central/tabs';
 import {open as openScaleConfig} from 'local_dimensions/central/framework_scaleconfig';
-import * as ActionFooter from 'local_dimensions/central/action_footer';
-import * as Preferences from 'local_dimensions/central/preferences';
 
-const FORM_CLASS = 'local_dimensions\\form\\framework_dynamic_form';
 const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_framework_dynamic_form';
-
-const SELECTORS = {
-    region: '[data-region="frameworks"]',
-    row: '[data-framework]',
-    select: '[data-action="select-framework"]',
-};
 
 /** @type {Boolean} Whether the document-level scale-config delegation is wired (once per page). */
 let scaleconfigwired = false;
-
-/** @type {HTMLElement|null} The selected framework row, whose actions the footer drives. */
-let activeFrameworkRow = null;
-/** @type {HTMLElement|null} The tab region, captured at init for the footer dispatch. */
-let activeRegion = null;
-/** @type {HTMLElement|null} The tab pane, captured at init for the footer dispatch. */
-let activePane = null;
 
 /**
  * The scale fields of the framework form an element is in.
@@ -113,8 +91,7 @@ const openScaleConfigForForm = (fields) => {
 
 /**
  * Set up document-level delegation for the framework form's scale-config button (once per page).
- * The dynamic form renders inside a modalform, or the workspace's window, whose JS lifecycle does not run our init, so
- * the button is handled from the document, whenever the form body renders.
+ * The form is drawn in the workspace's window whenever it is asked for, so the button is handled from the document.
  *
  * @return {void}
  */
@@ -123,8 +100,7 @@ export const listenForScale = () => {
         return;
     }
     scaleconfigwired = true;
-    // Capture phase: fires on the way down from the document, before anything inside the modalform
-    // can stop the click from propagating — so the handler runs regardless of the modal's internals.
+    // Capture phase: fires on the way down from the document, before anything inside the window can stop the click.
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-action="configure-scale"]');
         if (button) {
@@ -145,93 +121,6 @@ export const listenForScale = () => {
         }
     });
 };
-
-/**
- * Inject the "Open scales page" shortcut into the framework form modal footer, left of the
- * Save/Cancel buttons — same footer-link pattern as the participants modal. Only shown when the
- * user can reach the scales admin page.
- *
- * @param {ModalForm} form The modal form (after its LOADED event).
- * @param {Boolean} canscalespage Whether the viewer may open the scales page (the server's gate).
- * @return {Promise<void>}
- */
-const injectScalesLink = async(form, canscalespage) => {
-    if (!form.modal || !canscalespage) {
-        return;
-    }
-    const root = form.modal.getRoot()[0];
-    const footer = root.querySelector('.modal-footer');
-    if (!footer || footer.querySelector('.local-dimensions-modal-footer-links')) {
-        return;
-    }
-    const label = await getString('central_frameworks_openscales', 'local_dimensions');
-    const group = document.createElement('div');
-    group.className = 'local-dimensions-modal-footer-links';
-    const link = document.createElement('a');
-    link.href = M.cfg.wwwroot + '/grade/edit/scale/index.php';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.className = 'btn btn-link p-0';
-    const icon = document.createElement('i');
-    icon.className = 'fa fa-external-link me-1';
-    icon.setAttribute('aria-hidden', 'true');
-    link.appendChild(icon);
-    link.appendChild(document.createTextNode(label));
-    group.appendChild(link);
-    // First child so margin-right:auto pushes the form's Save/Cancel to the right.
-    footer.insertBefore(group, footer.firstChild);
-};
-
-/**
- * Open the framework create/edit modal, wiring the scale-config control.
- *
- * @param {Object} args The dynamic form args ({id} for edit, {id: 0, contextid} for create).
- * @param {String} titlekey The modal title lang key.
- * @param {Object} options What the caller adds.
- * @param {Function} options.onSaved Called with the saved framework's id once the form is saved.
- * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
- * @return {Promise<void>}
- */
-const openFrameworkForm = async(args, titlekey, {onSaved, canscalespage}) => {
-    listenForScale();
-    const form = new ModalForm({
-        formClass: FORM_CLASS,
-        args: args,
-        modalConfig: {title: await getString(titlekey, 'local_dimensions')},
-    });
-    form.addEventListener(form.events.FORM_SUBMITTED, (event) => {
-        getString('central_frameworks_saved', 'local_dimensions').then(addToast).catch(notifyError);
-        const saved = event.detail && event.detail.frameworkid ? Number(event.detail.frameworkid) : Number(args.id || 0);
-        onSaved(saved);
-    });
-    form.addEventListener(form.events.LOADED, () => {
-        injectScalesLink(form, canscalespage).catch(notifyError);
-    });
-    form.show();
-};
-
-/**
- * Open the edit modal for a framework (it carries the taxonomies and the scale).
- *
- * @param {Number} id The framework id.
- * @param {Object} options What the caller adds.
- * @param {Function} options.onSaved Called with the framework's id once the form is saved.
- * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
- * @return {Promise<void>}
- */
-const editFramework = (id, options) => openFrameworkForm({id: id}, 'central_frameworks_edit', options);
-
-/**
- * Open the create modal for a new framework in a context.
- *
- * @param {Number} contextid The context the framework is created in (the tab's).
- * @param {Object} options What the caller adds.
- * @param {Function} options.onSaved Called with the new framework's id once it is created.
- * @param {Boolean} options.canscalespage Whether the footer offers the scales page.
- * @return {Promise<void>}
- */
-const createFramework = (contextid, options) =>
-    openFrameworkForm({id: 0, contextid: Number(contextid)}, 'central_frameworks_new', options);
 
 /**
  * Show a processing banner inside the import modal body while the CSV is imported in-request.
@@ -311,91 +200,6 @@ export const exportFramework = async(frameworkid) => {
 };
 
 /**
- * Fetch the selected framework's CSV and download it, with a loader.
- *
- * @param {Modal} modal The export modal.
- * @return {Promise<void>}
- */
-const downloadFramework = async(modal) => {
-    const body = modal.getBody()[0];
-    const select = body.querySelector('[data-region="export-select"]');
-    const button = body.querySelector('[data-action="download"]');
-    const loader = body.querySelector('[data-region="export-loader"]');
-    const frameworkid = Number(select.value);
-    if (!frameworkid) {
-        return;
-    }
-    // Only this spinner is removed afterwards: the loader's visually hidden label is what it announces.
-    const spinner = makeSpinner();
-    button.disabled = true;
-    loader.hidden = false;
-    loader.append(spinner);
-    try {
-        await exportFramework(frameworkid);
-    } catch (error) {
-        notifyError(error);
-    } finally {
-        button.disabled = false;
-        loader.hidden = true;
-        spinner.remove();
-    }
-};
-
-/**
- * Open the export modal: pick a framework from the current context and download its CSV.
- *
- * @param {HTMLElement} pane The tab pane (unused; kept for a consistent handler signature).
- * @param {HTMLElement} region The frameworks region (its rows list the frameworks to export).
- * @return {Promise<void>}
- */
-const openExportModal = async(pane, region) => {
-    const [title, body] = await Promise.all([
-        getString('central_frameworks_export_title', 'local_dimensions'),
-        Templates.render('local_dimensions/central/frameworks_export', {}),
-    ]);
-    const modal = await Modal.create({title: title, body: body});
-    modal.getRoot().addClass('local-dimensions-modal');
-    modal.setRemoveOnClose(true);
-    modal.getRoot().on(ModalEvents.shown, () => {
-        addToastRegion(modal.getBody()[0]).catch(notifyError);
-        const select = modal.getBody()[0].querySelector('[data-region="export-select"]');
-        region.querySelectorAll(SELECTORS.row).forEach((row) => {
-            const option = document.createElement('option');
-            option.value = row.dataset.frameworkid;
-            option.textContent = row.dataset.name;
-            select.append(option);
-        });
-    });
-    modal.getRoot().on('click', '[data-action="download"]', (event) => {
-        event.preventDefault();
-        downloadFramework(modal).catch(notifyError);
-    });
-    modal.show();
-};
-
-/**
- * Set a framework's visibility through the plugin's service (core checks competencymanage in its context).
- *
- * @param {Number} id The framework id.
- * @param {Boolean} visible Whether it becomes visible.
- * @return {Promise<Object>} The service's answer.
- */
-const setVisibility = (id, visible) => Ajax.call([{
-    methodname: 'local_dimensions_set_framework_visibility',
-    args: {frameworkid: Number(id), visible: visible ? 1 : 0},
-}])[0];
-
-/**
- * Toggle a framework's visibility, then refresh the pane.
- *
- * @param {HTMLElement} pane The tab pane.
- * @param {HTMLElement} row The framework row.
- * @return {Promise<void>}
- */
-const toggleVisibility = (pane, row) =>
-    setVisibility(Number(row.dataset.framework), row.dataset.visible !== '1').then(() => reloadPane(pane));
-
-/**
  * Duplicate a framework through core's service.
  *
  * @param {Number} id The framework id.
@@ -403,15 +207,6 @@ const toggleVisibility = (pane, row) =>
  */
 export const duplicate = (id) =>
     Ajax.call([{methodname: 'core_competency_duplicate_competency_framework', args: {id: Number(id)}}])[0];
-
-/**
- * Duplicate a framework, then refresh the pane.
- *
- * @param {HTMLElement} pane The tab pane.
- * @param {Number} id The framework id.
- * @return {Promise<void>}
- */
-const duplicateFramework = (pane, id) => duplicate(id).then(() => reloadPane(pane));
 
 /**
  * The question before a structure is deleted.
@@ -468,137 +263,3 @@ export const confirmDelete = oneAtATime(async({id, name}) => {
     }
     return true;
 });
-
-/**
- * Delete a framework after a cascade confirm, or explain why it is blocked, then refresh the pane.
- *
- * @param {HTMLElement} pane The tab pane.
- * @param {HTMLElement} row The framework row.
- * @return {Promise<void>}
- */
-const deleteFramework = async(pane, row) => {
-    const deleted = await confirmDelete({
-        id: Number(row.dataset.framework),
-        name: row.dataset.name,
-    });
-    if (deleted) {
-        await reloadPane(pane);
-    }
-};
-
-/**
- * Route a sticky-footer [data-action] click to the selected framework's handler. Operates on
- * the module-level selected row, so it works from the page footer (outside the tab region).
- *
- * @param {HTMLElement} target The clicked [data-action] element.
- * @return {void}
- */
-const dispatchFrameworksAction = (target) => {
-    // Ignore footer clicks once this tab is no longer active (guards a lingering footer during
-    // a slow tab switch).
-    if (!activeFrameworkRow || !activeRegion || !activeRegion.closest('.tab-pane.active')) {
-        return;
-    }
-    const row = activeFrameworkRow;
-    const id = Number(row.dataset.framework);
-    const action = target.dataset.action;
-    if (action === 'edit') {
-        const pane = activePane;
-        editFramework(id, {
-            onSaved: () => reloadPane(pane).catch(notifyError),
-            canscalespage: activeRegion.dataset.canscalespage === '1',
-        }).catch(notifyError);
-    } else if (action === 'visibility') {
-        toggleVisibility(activePane, row).catch(notifyError);
-    } else if (action === 'duplicate') {
-        duplicateFramework(activePane, id).catch(notifyError);
-    } else if (action === 'delete') {
-        deleteFramework(activePane, row).catch(notifyError);
-    }
-};
-
-/**
- * Select a framework row and mirror its management actions into the shared sticky footer.
- * Managers only; the async render is guarded so a rapid re-select cannot leave the footer
- * bound to a stale row.
- *
- * @param {HTMLElement} region The tab region.
- * @param {HTMLElement} row The clicked [data-framework] row.
- * @return {void}
- */
-const selectFramework = (region, row) => {
-    activeFrameworkRow = row;
-    region.querySelectorAll(SELECTORS.row).forEach((node) => {
-        node.classList.remove('active');
-        node.querySelector(SELECTORS.select).removeAttribute('aria-current');
-    });
-    row.classList.add('active');
-    // Said, not only drawn: on the card's button, which is what the reader is on.
-    row.querySelector(SELECTORS.select).setAttribute('aria-current', 'true');
-    if (region.dataset.canmanage !== '1') {
-        ActionFooter.hide();
-        return;
-    }
-    Templates.renderForPromise('local_dimensions/central/frameworks_footer_actions', {
-        canmanage: true,
-        visible: row.dataset.visible === '1',
-    }).then(({html}) => {
-        if (row.classList.contains('active') && region.closest('.tab-pane.active')) {
-            ActionFooter.show(html, dispatchFrameworksAction);
-        }
-        return null;
-    }).catch(Notification.exception);
-};
-
-/**
- * Initialise the Frameworks tab. Re-runs after each tab refresh.
- *
- * @return {void}
- */
-export const init = () => {
-    const region = document.querySelector(SELECTORS.region);
-    if (!region) {
-        return;
-    }
-    const pane = region.closest('[data-tab-content]');
-    activeRegion = region;
-    activePane = pane;
-    // Reset the shared sticky footer on entry, but only when this tab is active: init re-runs
-    // from an async tab load, so a late/out-of-order load for a tab the user left must not wipe
-    // its footer. selectFramework re-shows it when a row is chosen.
-    if (region.closest('.tab-pane.active')) {
-        ActionFooter.hide();
-    }
-    listenForScale();
-
-    region.addEventListener('click', (event) => {
-        if (event.target.closest('[data-action="new"]')) {
-            createFramework(region.dataset.contextid, {
-                onSaved: () => reloadPane(pane).catch(notifyError),
-                canscalespage: region.dataset.canscalespage === '1',
-            }).catch(notifyError);
-            return;
-        }
-        if (event.target.closest('[data-action="import"]')) {
-            importFramework(region.dataset.contextid, () => reloadPane(pane).catch(notifyError)).catch(notifyError);
-            return;
-        }
-        if (event.target.closest('[data-action="export"]')) {
-            openExportModal(pane, region).catch(notifyError);
-            return;
-        }
-        const row = event.target.closest(SELECTORS.row);
-        if (row) {
-            selectFramework(region, row);
-        }
-    });
-
-    const toggleHidden = region.querySelector('[data-action="toggle-hidden"]');
-    if (toggleHidden && pane) {
-        toggleHidden.addEventListener('change', () => {
-            pane.dataset.showhidden = toggleHidden.checked ? '1' : '0';
-            Preferences.saveDisplay({frameworksshowhidden: toggleHidden.checked});
-            reloadPane(pane).catch(notifyError);
-        });
-    }
-};

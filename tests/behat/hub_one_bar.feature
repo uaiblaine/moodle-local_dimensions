@@ -119,6 +119,59 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Export to CSV')]" "xpath_element" should exist
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Add competency')]" "xpath_element" should exist
 
+  Scenario: Deleting a structure from its menu names how many competencies go now, and asks again once the question was closed
+    Given I log in as "admin"
+    And I visit "/local/dimensions/central.php"
+    And I click on "Structure: Behat framework" "button"
+    And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
+    # Added after the list was read: the question counts it all the same.
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | Archive Y | AY       | BF2                 |
+    And I press the down key
+    And I press the down key
+    And I press Shift+F10
+    When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
+    Then I should see "all 2 of its competencies" in the "Delete" "dialogue"
+    # Closed without either of its buttons, which core's own promise does not report.
+    And I press the escape key
+    And "Delete" "dialogue" should not exist
+    And I click on "Structure: Behat framework" "button"
+    And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
+    And I press the down key
+    And I press the down key
+    And I press Shift+F10
+    When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
+    And I click on "Delete" "button" in the "Delete" "dialogue"
+    Then I should see "Structure deleted."
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I reload the page
+    And I click on "Structure: Behat framework" "button"
+    # Said by the server: until the list is read it has the open one alone.
+    And I type "Other"
+    And I should see "No structure matches in System." in the "[data-region='structure-picker']" "css_element"
+
+  Scenario: A structure with a competency in use is not deleted, and says why
+    Given the following "courses" exist:
+      | fullname | shortname |
+      | Course 1 | C1        |
+    And the following "core_competency > course_competencies" exist:
+      | course | competency |
+      | C1     | AZ         |
+    And I log in as "admin"
+    And I visit "/local/dimensions/central.php"
+    And I click on "Structure: Behat framework" "button"
+    And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
+    And I press the down key
+    And I press the down key
+    And I press Shift+F10
+    When I click on "//*[@role='menu'][@aria-label='Actions of Other framework']//button[@role='menuitem'][starts-with(normalize-space(.), 'Delete structure')]" "xpath_element"
+    Then I should see "This structure can't be deleted: one or more of its competencies are in use"
+    And "Delete" "dialogue" should not exist
+    When I reload the page
+    And I click on "Structure: Behat framework" "button"
+    Then I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
+
   Scenario: A structure is hidden from its row, which stays, and the message undoes it
     Given I log in as "admin"
     And I visit "/local/dimensions/central.php"
@@ -318,18 +371,43 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I press the enter key
     And I should see "Leaf A1" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
 
-  Scenario: The classic view is at the foot of the structures' list, and its workspace views have the bar too
+  Scenario: An old address of the classic hub opens the workspace, with the structures' list open
     Given I log in as "admin"
-    And I visit "/local/dimensions/central.php"
-    And I click on "Structure: Behat framework" "button"
-    When I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
-    Then "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
-    And "[data-region='contextbar']" "css_element" should be visible
-    And "[data-region='hub-bar']" "css_element" should not exist
-    When I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
-    Then I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
-    And "[data-region='contextbar']" "css_element" should not be visible
-    When I click on "Classic" "button" in the "[data-region='hub-bar']" "css_element"
-    Then I should see "Domain A" in the "[data-region='competency-tree']" "css_element"
-    And "[data-region='contextbar']" "css_element" should be visible
-    And "[data-region='hub-bar']" "css_element" should not exist
+    When I visit "/local/dimensions/central.php?tab=frameworks&classic=1&view=list"
+    Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I should see "Other framework" in the "[data-region='structure-picker']" "css_element"
+    And "Structures" "link" should not exist in the "#dynamictabs-tabs" "css_element"
+    And "(//*[@id='dynamictabs-tabs']//a)[2]" "xpath_element" should exist
+    And "(//*[@id='dynamictabs-tabs']//a)[3]" "xpath_element" should not exist
+    And I should not see "Classic view"
+    And I should not see "The classic view is gone"
+
+  Scenario: An address that ends in the Structures tab of before opens one tab, the one used last
+    Given the following "user preferences" exist:
+      | user  | preference                   | value           |
+      | admin | local_dimensions_central_nav | {"tab":"plans"} |
+    And I log in as "admin"
+    When I visit "/local/dimensions/central.php#frameworks"
+    Then "//*[@id='dynamictabs-tabs']//a[@id='plans-tab' and contains(@class, 'active')]" "xpath_element" should exist
+    And "//*[@id='dynamictabs-tabs']//a[@id='structure-tab' and contains(@class, 'active')]" "xpath_element" should not exist
+    And I should not see "Domain A"
+    When I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+
+  Scenario: Whoever had the classic view is told once where its things are now
+    Given the following "user preferences" exist:
+      | user  | preference                       | value                |
+      | admin | local_dimensions_central_display | {"classicgone":true} |
+    And I log in as "admin"
+    When I visit "/local/dimensions/central.php"
+    Then I should see "The classic view is gone." in the "[data-region='classic-gone']" "css_element"
+    When I click on "Close" "button" in the "[data-region='classic-gone']" "css_element"
+    Then "[data-region='classic-gone']" "css_element" should not exist
+    And the focused element is "Structure: Behat framework" "button"
+    # Another view is a later write of the same preference, which keeps what the first one took away.
+    And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should not see "Connection lost"
+    When I visit "/local/dimensions/central.php"
+    Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And the "aria-pressed" attribute of ".local-dimensions-central-viewswitch [data-view='outline']" "css_element" should contain "true"
+    And "[data-region='classic-gone']" "css_element" should not exist

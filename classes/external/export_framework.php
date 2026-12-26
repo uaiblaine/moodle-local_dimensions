@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Export a competency framework (+ the plugin custom fields) as CSV (Competency hub Frameworks tab).
+ * Export a competency framework (+ the plugin custom fields) as CSV (Competency hub).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine

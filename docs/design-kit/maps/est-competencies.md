@@ -1,5 +1,8 @@
 # Field map — `EST` · Competencies (as-is)
 
+> **History.** This surface went with the classic hub in `2026100572` (stage S6 of the hub's audit). The tab is the workspace
+> (`js/esm/src/hubv2`); of what is below, only the detail card stays, in the dialogue of `mod-structrelated.md`.
+
 Master-detail: a subheader (framework select + counter + a level-sensitive "Add competency")
 over two panels. The left panel is a white card with a **toolbar** (expand/collapse + gear),
 **display options** in a collapsible panel, **search** and the lazy tree. A **resizer** resizes

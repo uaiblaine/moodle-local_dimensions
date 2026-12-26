@@ -59,8 +59,6 @@ export type Places = {
     // Show a structure; 0 lets the server choose the first one.
     show: (frameworkid: number, options?: ShowOptions) => void,
     goTo: (choice: ContextChoice) => void,
-    // Leave for the classic list, as `draw` does. Rejects when it could not be drawn.
-    toList: (draw: () => Promise<void>) => Promise<void>,
     // Whether the person has gone elsewhere, or is on the way there, as of this moment.
     leaving: () => boolean,
 };
@@ -189,16 +187,6 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
     return {
         show,
         goTo,
-        /**
-         * Leave for the classic list.
-         *
-         * @param {Function} draw Draws it.
-         * @returns {Promise} Resolves once it is drawn.
-         */
-        toList: (draw) => {
-            const over = ask();
-            return draw().finally(over);
-        },
         /**
          * Whether the person has gone elsewhere: the workspace is gone, or another place was asked for.
          *

@@ -20,6 +20,7 @@ use local_dimensions\constants;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\customfield\lp_handler;
 use local_dimensions\helper;
+use local_dimensions\output\hub_map;
 use local_dimensions\reportbuilder\datasource\learning_plans;
 
 /**
@@ -70,6 +71,7 @@ class legacy_repair {
         'shortnames' => 'rename_legacy_shortnames',
         'enrollmentfilter' => 'sync_enrollmentfilter_options',
         'rbtemplateextras' => 'move_template_customfield_report_elements',
+        'classichub' => 'forget_classic_hub',
     ];
 
     /**
@@ -235,6 +237,50 @@ class legacy_repair {
             }
         }
 
+        return $changed;
+    }
+
+    /**
+     * Take what only the classic hub read out of everybody's display preference: a preference is exported as it is stored, and
+     * its description names none of that any more.
+     *
+     * Whoever had the classic view on is left a mark, `classicgone`, by which the workspace says once where its things are now;
+     * closing that line takes the mark away (hub_map::clean_display()). A value that is no preference of the hub's is left
+     * alone. The rows are found by the preference's name, which core indexes, and rewritten through core, whose caches of a
+     * person's preferences follow.
+     *
+     * @return int The number of preferences rewritten.
+     */
+    public static function forget_classic_hub(): int {
+        global $DB;
+
+        $rows = $DB->get_recordset_select(
+            'user_preferences',
+            'name = :name AND (' . $DB->sql_like('value', ':classic') . ' OR ' . $DB->sql_like('value', ':showhidden') . ')',
+            [
+                'name' => constants::PREF_CENTRAL_DISPLAY,
+                'classic' => '%"classic"%',
+                'showhidden' => '%"frameworksshowhidden"%',
+            ],
+            'id',
+            'id, userid, value'
+        );
+        $changed = 0;
+        foreach ($rows as $row) {
+            $stored = json_decode((string) $row->value, true);
+            if (!is_array($stored)) {
+                continue;
+            }
+            $display = hub_map::without_retired($stored);
+            if (!empty($stored['classic'])) {
+                $display['classicgone'] = true;
+            }
+            if ($display !== $stored) {
+                set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode($display), (int) $row->userid);
+                $changed++;
+            }
+        }
+        $rows->close();
         return $changed;
     }
 

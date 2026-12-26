@@ -111,7 +111,7 @@ export type OutlineActions = {
     pick: (id: number) => void,
 };
 
-/** The display options' words, the classic list's own. */
+/** The display options' words. */
 const DISPLAY_LABELS: Record<DisplayOption, keyof Labels> = {
     idnumber: 'managecompetencies_showids',
     taxonomy: 'managecompetencies_showtaxonomy',
@@ -283,7 +283,7 @@ const meta = (labels: Labels, row: OutlineRow, count: number, related: number | 
 };
 
 /**
- * What a row shows after its name besides its meta: the classic list's display options, the ID number
+ * What a row shows after its name besides its meta: the display options, the ID number
  * and the taxonomy, each shown short and said in words. The taxonomy is the level's term as the map's column
  * heading says it (columns.levelTerm()), so both panes name a level alike.
  *

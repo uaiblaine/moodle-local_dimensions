@@ -380,7 +380,7 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
      * is aria-hidden. A d-* display utility is display !important and comes after Bootstrap's own
      * hidden-attribute rule, so the hidden attribute stops working.
      *
-     * Change that must make it fail: put class="d-inline-flex" back on the frameworks export loader,
+     * Change that must make it fail: put class="d-inline-flex" on the learning plans' export loader,
      * or drop its role or its label.
      *
      * @return void
@@ -416,7 +416,7 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 }
             }
         }
-        $this->assertGreaterThanOrEqual(2, $found, 'The plans and frameworks export loaders were not found.');
+        $this->assertGreaterThanOrEqual(1, $found, 'The learning plans\' export loader was not found.');
         $this->assertSame(
             [],
             $offenders,
@@ -671,7 +671,7 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 }
             }
         }
-        $this->assertGreaterThanOrEqual(10, $checked, 'The rows were not found, so nothing was checked.');
+        $this->assertGreaterThanOrEqual(9, $checked, 'The rows were not found, so nothing was checked.');
 
         $this->assertSame('18rem', $css['.local-dimensions-participants-filters']['width'] ?? null);
     }
@@ -707,11 +707,6 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
         $this->assertSame('45%', $structure['max-width'] ?? null);
         $this->assertSame('anywhere', $structure['overflow-wrap'] ?? null);
         $this->assertArrayNotHasKey('white-space', $structure);
-
-        $narrow = array_filter($this->rules(), fn(array $rule): bool => $rule['nested']
-            && $rule['selector'] === '.local-dimensions-central-structure-fwselect'
-            && ($this->declarations($rule['body'])['min-width'] ?? null) === '0');
-        $this->assertCount(1, $narrow, 'On a phone the structure select has no width of its own to keep.');
     }
 
     /**

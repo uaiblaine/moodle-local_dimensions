@@ -1,5 +1,8 @@
 # Field map — `MOD.USAGE` · Where the competency is used (as-is)
 
+> **History.** This dialogue went with the classic hub in `2026100572` (stage S6 of the hub's audit). The lists are the workspace's
+> (`PanelUsage.tsx`, `UsageWindow.tsx`), over the same web service.
+
 A modal opened by **one of the three counters** on the Competencies tab's detail card — Linked courses,
 Linked activities or Linked learning plans. It shows, in a **striped table with column headers**,
 where that competency appears. It is the simplest modal in the kit and the easiest to describe
