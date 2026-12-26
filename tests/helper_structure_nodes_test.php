@@ -314,4 +314,52 @@ final class helper_structure_nodes_test extends advanced_testcase {
         $this->assertSame([0, 1, 3], array_column($browse['data']['items'], 'childcount'));
         $this->assertSame(3, $single['data']['node']['childcount']);
     }
+
+    /**
+     * A node's number of learning plan templates costs the same whether they live in two categories or in eight.
+     *
+     * @return void
+     */
+    public function test_the_reads_do_not_grow_with_the_categories(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework();
+        $competencies = [];
+        foreach ([2, 8] as $size) {
+            $competency = $ccg->create_competency(['competencyframeworkid' => $framework->get('id')]);
+            for ($i = 0; $i < $size; $i++) {
+                $contextid = \context_coursecat::instance($dg->create_category()->id)->id;
+                $template = $ccg->create_template(['contextid' => $contextid]);
+                $ccg->create_template_competency([
+                    'templateid' => $template->get('id'),
+                    'competencyid' => $competency->get('id'),
+                ]);
+            }
+            $competencies[$size] = $competency;
+        }
+        // Somebody whom each category is asked about, unlike the administrator.
+        $reader = $dg->create_user();
+        $roleid = $dg->create_role();
+        foreach (['competencyview', 'templateview'] as $capability) {
+            assign_capability('moodle/competency:' . $capability, CAP_ALLOW, $roleid, \context_system::instance()->id);
+        }
+        role_assign($roleid, $reader->id, \context_system::instance()->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($reader);
+
+        $reads = [];
+        foreach ($competencies as $size => $competency) {
+            $read = static fn(): array => helper::structure_nodes([$competency], $framework, $framework->get_context());
+            $read();
+            \context_helper::reset_caches();
+            $framework->get_context();
+            $before = $DB->perf_get_reads();
+            $this->assertSame($size, $read()[0]['templatecount']);
+            $reads[] = $DB->perf_get_reads() - $before;
+        }
+        $this->assertSame($reads[0], $reads[1]);
+    }
 }

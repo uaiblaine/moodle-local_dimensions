@@ -87,7 +87,6 @@ export type StructurePickerProps = {
     place: string,
     // The structure shown.
     shown: StructureItem,
-    classic: boolean,
     id: string,
     anchor: HTMLElement,
     rtl: boolean,
@@ -106,8 +105,6 @@ export type StructurePickerProps = {
     onGone: () => void,
     onNew: () => void,
     onImport: () => void,
-    // The hub's other view.
-    onMode: () => void,
 };
 
 /** A row, with its structure. */
@@ -117,7 +114,7 @@ type Row = PickRow & {item: StructureItem};
 type RowMenu = {row: string, item: StructureItem, anchor: HTMLElement, at?: {x: number, y: number}};
 
 /** What stands at the list's foot. */
-type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'classic' | 'onNew' | 'onImport' | 'onMode'> & {
+type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'onNew' | 'onImport'> & {
     // How many hidden ones the person manages here, null until it is known; whether they are listed, and what changes it.
     hidden: number | null,
     withhidden: boolean,
@@ -130,7 +127,7 @@ type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'classic' 
  * @param {object} props The props.
  * @returns {ReactNode} The foot.
  */
-const Foot = ({labels, structures, classic, hidden, withhidden, onHidden, onNew, onImport, onMode}: FootProps): ReactNode => (
+const Foot = ({labels, structures, hidden, withhidden, onHidden, onNew, onImport}: FootProps): ReactNode => (
     <>
         {/* Its room is kept until the answer says whether there are any, or the list would rise with it in a short window. */}
         {hidden === null && structures.cancreate ? <div className="local-dimensions-hubv2-poproom" /> : null}
@@ -152,19 +149,26 @@ const Foot = ({labels, structures, classic, hidden, withhidden, onHidden, onNew,
                 </button>
             </div>
         ) : null}
-        <div className="local-dimensions-hubv2-popline">
-            {structures.canscalespage ? (
+        {structures.canscalespage ? (
+            <div className="local-dimensions-hubv2-popline">
                 <a className="local-dimensions-hubv2-quiet" href={structures.scalesurl}>
                     <i className="fa fa-scale-balanced" aria-hidden="true" />{labels.hubv2_structures_scales}
                 </a>
-            ) : null}
-            <button type="button" className="local-dimensions-hubv2-quiet" onClick={onMode}>
-                <i className={`fa ${classic ? 'fa-diagram-project' : 'fa-table-list'}`} aria-hidden="true" />
-                {classic ? labels.central_view_workspace : labels.central_view_classic}
-            </button>
-        </div>
+            </div>
+        ) : null}
     </>
 );
+
+/**
+ * The foot, or nothing: a reader has nothing there, and no line is drawn over nothing.
+ *
+ * @param {object} props The foot's props.
+ * @returns {ReactNode} It.
+ */
+const footOf = (props: FootProps): ReactNode => {
+    const {structures, hidden} = props;
+    return structures.cancreate || structures.canscalespage || (hidden ?? 0) > 0 ? <Foot {...props} /> : null;
+};
 
 /** What stands under the rows. */
 type UnderProps = {
@@ -214,7 +218,7 @@ const UnderRows = ({labels, place, failed, loading, none, unlisted, onRetry, onH
  */
 const StructurePicker = (props: StructurePickerProps): ReactNode => {
     const {labels, structures, place, shown, id, anchor, rtl, mac, pickerRef, message, onClose, onChoose, menuOf, onAct, onShown,
-        onGone, classic, onNew, onImport, onMode} = props;
+        onGone, onNew, onImport} = props;
     const {contextid} = structures;
     const [before] = useState(() => (kept?.contextid === contextid ? kept : {contextid, text: '', row: ''}));
     const field = useRef<HTMLInputElement>(null);
@@ -471,8 +475,8 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
     return (
         <Popover label={labels.central_frameworks_tab} region="structure-picker" id={id} anchor={anchor} width={LIST_WIDTH}
             listroom={LIST_ROOM} initialFocus={field} rtl={rtl} head={head} onClose={onClose}
-            foot={<Foot labels={labels} structures={structures} classic={classic} hidden={found?.hidden ?? null}
-                withhidden={withhidden === true} onHidden={read.showHidden} onNew={onNew} onImport={onImport} onMode={onMode} />}>
+            foot={footOf({labels, structures, hidden: found?.hidden ?? null, withhidden: withhidden === true,
+                onHidden: read.showHidden, onNew, onImport})}>
             <div {...heldfocus} style={{[COVERED_PROPERTY]: `${covered}px`} as CSSProperties}>
                 <div className="visually-hidden" aria-live="polite">{said}</div>
                 {rows.length > 0 ? (

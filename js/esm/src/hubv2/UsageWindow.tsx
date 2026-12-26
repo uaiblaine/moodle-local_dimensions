@@ -55,7 +55,7 @@ const DEBOUNCE_MS = 300;
 /** How long the page is held as busy after it, for the request to be made, in milliseconds. */
 const SETTLE_MS = 50;
 
-/** What each kind says when nothing uses the competency, as the classic list does. */
+/** What each kind says when nothing uses the competency. */
 const EMPTY: Record<UsageKind, string> = {
     courses: 'central_links_nocourses',
     activities: 'central_usage_noactivities',
@@ -515,7 +515,8 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
             initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}
             held={held}>
             <div className="local-dimensions-hubv2-dialog-head">
-                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title">
+                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"
+                    data-region="title">
                     {fill(labels.hubv2_usage_title, competency.shortname)}
                 </h2>
                 <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}

@@ -669,8 +669,8 @@ final class preference_queries_test extends \basic_testcase {
      * prefers-reduced-motion, so a literal behavior: 'smooth' is refused; in styles.css
      * scroll-behavior: smooth may only appear inside a prefers-reduced-motion: no-preference block.
      *
-     * Change that must make it fail: write the scroll in central/structure.js's revealNode() as
-     * behavior: 'smooth' again.
+     * Change that must make it fail: write a scroll of any module of amd/src as
+     * behavior: 'smooth'.
      *
      * @return void
      */

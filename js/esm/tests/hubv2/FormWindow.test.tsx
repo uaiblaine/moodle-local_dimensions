@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import FormWindow, {statusOf} from '../../src/hubv2/FormWindow';
 import {load, notifyError} from '../../src/hubv2/amd';
@@ -117,7 +117,6 @@ const checker = {
     },
 };
 
-const askSave = jest.fn();
 const addToast = jest.fn();
 const onSaved = jest.fn();
 const onClose = jest.fn();
@@ -170,17 +169,32 @@ const box = (): HTMLElement => screen.getByRole('dialog', {name: 'Edit competenc
  */
 const save = (): HTMLElement => screen.getByRole('button', {name: 'core:savechanges'});
 
+/**
+ * The question over the window.
+ *
+ * @returns {HTMLElement|null} It, null when none is open.
+ */
+const question = (): HTMLElement | null => screen.queryByRole('dialog', {name: /^hubv2_form_(unsaved|leave)_title$/});
+
+/**
+ * Answer the question over the window, by one of its buttons.
+ *
+ * @param {string} name The button.
+ * @returns {Promise} Resolves once what follows is done.
+ */
+const answer = (name: string): Promise<void> => act(async() => {
+    fireEvent.click(within(question() as HTMLElement).getByRole('button', {name}));
+});
+
 beforeEach(() => {
     document.body.innerHTML = '';
     FakeForm.failing = false;
     FakeForm.html = FORM;
     FakeForm.last = undefined as unknown as FakeForm;
-    askSave.mockResolvedValue(false);
     addToast.mockResolvedValue(undefined);
     const modules: Record<string, unknown> = {
         'core_form/dynamicform': FakeForm,
         'core_form/changechecker': checker,
-        'local_dimensions/central/question': {askSave},
         'local_dimensions/central/toast': {add: addToast},
     };
     (load as jest.Mock).mockImplementation((name: string) => Promise.resolve(modules[name]));
@@ -333,7 +347,7 @@ describe('closing', () => {
         fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));
         expect(onClose).toHaveBeenCalledTimes(3);
         expect(FakeForm.last.forgotten).toBe(3);
-        expect(askSave).not.toHaveBeenCalled();
+        expect(question()).toBeNull();
     });
 
     it('asks first when something was typed, by each of the three, and stays when the answer is no', async() => {
@@ -344,29 +358,54 @@ describe('closing', () => {
             () => fireEvent.click(screen.getByRole('button', {name: 'core:closebuttontitle'})),
             () => fireEvent.click(screen.getByRole('button', {name: 'core:cancel'})),
         ];
-        for (const [index, way] of ways.entries()) {
+        for (const way of ways) {
             way();
-            await act(async() => undefined);
-            expect(askSave).toHaveBeenCalledTimes(index + 1);
+            expect(question()).toHaveTextContent('hubv2_form_unsaved');
+            await answer('core:cancel');
+            expect(question()).toBeNull();
         }
         expect(onClose).not.toHaveBeenCalled();
         expect(FakeForm.last.forgotten).toBe(0);
 
-        askSave.mockResolvedValue(true);
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        await answer('hubv2_form_discard');
+        expect(onClose).toHaveBeenCalledTimes(1);
         expect(FakeForm.last.forgotten).toBe(1);
     });
 
-    it('asks once while the question is open', async() => {
-        await open();
+    it('asks over the form, which is out of reach meanwhile and has the focus back, with the page still held', async() => {
+        const {close} = await open();
         type();
-        askSave.mockReturnValue(new Promise(() => undefined));
+        const field = document.getElementById('shortname') as HTMLElement;
+        field.focus();
+        fireEvent.keyDown(field, {key: 'Escape'});
+        const title = screen.getByRole('heading', {name: 'hubv2_form_unsaved_title'});
+        expect(document.activeElement).toBe(title);
+        expect(box().parentElement).toHaveAttribute('inert');
+        // Its keys are its own: the form's window would have an Escape asked again, and a Tab go to its own Save.
+        fireEvent.keyDown(title, {key: 'Tab', shiftKey: true});
+        expect(document.activeElement).toBe(screen.getByRole('button', {name: 'hubv2_form_discard'}));
+        await act(async() => {
+            fireEvent.keyDown(document.activeElement as HTMLElement, {key: 'Escape'});
+        });
+        expect([question(), document.activeElement, onClose.mock.calls.length]).toEqual([null, field, 0]);
+        expect(box().parentElement).not.toHaveAttribute('inert');
+        expect(document.getElementById('page-wrapper')).toHaveAttribute('inert');
+        expect(document.body).toHaveClass('local-dimensions-hubv2-held');
+        close();
+        expect(document.getElementById('page-wrapper')).not.toHaveAttribute('inert');
+        expect(document.body).not.toHaveClass('local-dimensions-hubv2-held');
+    });
+
+    it('lets go of the page whichever goes first, when the window goes with its question', async() => {
+        const {close} = await open();
+        type();
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledTimes(1);
+        expect(question()).not.toBeNull();
+        await act(async() => close());
+        expect([question(), onClose.mock.calls.length]).toEqual([null, 0]);
+        expect(document.getElementById('page-wrapper')).not.toHaveAttribute('inert');
+        expect(document.activeElement).toBe(document.getElementById('opener'));
     });
 
     it('leaves an Escape a control inside has used, and a press on the veil, alone', async() => {
@@ -396,7 +435,7 @@ describe('a save nobody answers', () => {
             jest.advanceTimersByTime(PATIENCE - 1);
         });
         fireEvent.keyDown(box(), {key: 'Escape'});
-        expect(askSave).not.toHaveBeenCalled();
+        expect(question()).toBeNull();
         act(() => {
             jest.advanceTimersByTime(1);
         });
@@ -410,13 +449,12 @@ describe('a save nobody answers', () => {
         expect(save()).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('button', {name: 'core:cancel'})).not.toHaveAttribute('aria-disabled');
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledWith('hubv2_form_leave_title', '<p>hubv2_form_leave</p>', 'hubv2_form_leave_button',
-            'hubv2_form_keepwaiting');
-        expect(onClose).not.toHaveBeenCalled();
-        askSave.mockResolvedValue(true);
+        expect(question()).toHaveAccessibleDescription('hubv2_form_leave');
+        await answer('hubv2_form_keepwaiting');
+        expect([question(), onClose.mock.calls.length]).toEqual([null, 0]);
         fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));
-        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        await answer('hubv2_form_leave_button');
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('still tells its owner when it goes through after the window closed', async() => {
@@ -471,7 +509,7 @@ describe('saving', () => {
             FakeForm.last.trigger(EVENTS.FORM_SUBMITTED, {competencyid: 7});
         });
         expect(onSaved).toHaveBeenCalledWith({competencyid: 7});
-        expect(askSave).not.toHaveBeenCalled();
+        expect(question()).toBeNull();
     });
 
     it('puts the focus on the field the server refused, open to be saved again, and still knows it was changed', async() => {
@@ -487,8 +525,8 @@ describe('saving', () => {
         // Leaving the page asks too: core reads it on the form.
         expect(FakeForm.last.container.querySelector('form')?.dataset.formDirty).toBe('true');
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledTimes(1);
+        expect(question()).not.toBeNull();
+        await answer('core:cancel');
         expect(onClose).not.toHaveBeenCalled();
         fireEvent.click(save());
         expect(FakeForm.last.sent).toBe(2);
@@ -511,8 +549,7 @@ describe('saving', () => {
         expect(FakeForm.last.enabled).toBe(1);
         expect(save()).not.toHaveAttribute('aria-disabled');
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledTimes(1);
+        expect(question()).not.toBeNull();
     });
 });
 
@@ -530,8 +567,7 @@ describe('a button of the form that draws it again', () => {
         expect(document.activeElement).toBe(more());
         expect(save()).not.toHaveAttribute('aria-disabled');
         fireEvent.keyDown(box(), {key: 'Escape'});
-        await act(async() => undefined);
-        expect(askSave).toHaveBeenCalledTimes(1);
+        expect(question()).not.toBeNull();
     });
 });
 

@@ -37,7 +37,7 @@ import {notifyError} from './amd';
 import {KEEP_ALL, PART_FIELDS, changesOf, chosenValue, inOrder, measuredOf, nowOf, optionsOfOne, orderOf, valueOf,
     writesOver} from './appearancechoice';
 import type {Choices, SelectName} from './appearancechoice';
-import {askToLeave} from './askleave';
+import {useAskToLeave} from './askleave';
 import {BULK_MAX, FIELD_LABELS, PREVIEW_NAMES} from './bulk';
 import type {AppearanceName, Choice, FieldEntry} from './bulk';
 import {forPicker, readField} from './ColourFields';
@@ -359,6 +359,7 @@ const AppearanceWindow = (props: AppearanceWindowProps): ReactNode => {
     const [phase, setPhase] = useState<Phase>('ready');
     const [refusal, setRefusal] = useState('');
     const asking = useRef(false);
+    const question = useAskToLeave(labels);
     const patience = useRef(0);
     const backgroundfield = useRef<HTMLInputElement>(null);
     const textfield = useRef<HTMLInputElement>(null);
@@ -458,7 +459,7 @@ const AppearanceWindow = (props: AppearanceWindowProps): ReactNode => {
             go();
         } else if (answer !== 'stay') {
             asking.current = true;
-            askToLeave(labels, answer === 'askunanswered').then((leave) => (leave ? go() : undefined)).finally(() => {
+            question.ask(answer === 'askunanswered').then((leave) => (leave ? go() : undefined)).finally(() => {
                 asking.current = false;
             }).catch(notifyError);
         }
@@ -534,7 +535,7 @@ const AppearanceWindow = (props: AppearanceWindowProps): ReactNode => {
     const lacking = new Set(unmeasured.map((other) => other.id));
     const title = node ? fill(labels.hubv2_appearance_title, node.shortname)
         : fillCount(labels, 'hubv2_bulk_appearance_title', nodes.length);
-    return (
+    const frame = (
         <Window labels={labels} title={title} busy={phase === 'saving'} fits onDismiss={() => leaveFor(onClose)}
             onLostFocus={onLostFocus} foot={(
                 <Foot labels={labels} phase={phase} ready={ready}
@@ -567,6 +568,7 @@ const AppearanceWindow = (props: AppearanceWindowProps): ReactNode => {
             <p className="local-dimensions-hubv2-lookimages">{labels.hubv2_appearance_images}</p>
         </Window>
     );
+    return <>{frame}{question.layer}</>;
 };
 
 export default AppearanceWindow;

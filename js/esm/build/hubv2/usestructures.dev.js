@@ -5,9 +5,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * What is done to a structure, any of those the person manages, and to the structures of a context: the one way to each,
  * for the bar's menu, the structures' list, the tree's first row and its card, and the hub that has none (EmptyHub.tsx).
  *
- * The form opens in the workspace's own window, and a new structure in the same one; the import and the question before a
- * deletion are the Structures tab's (amd/src/central/frameworks.js). Every write asks for the right again, in the context the
- * structure lives in.
+ * The form opens in the workspace's own window, and a new structure in the same one, and a deletion in its question
+ * (usedeletion.ts); the import goes through core's dialogue (amd/src/central/frameworks.js). Every write asks for the right again,
+ * in the context the structure lives in.
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
@@ -26,15 +26,14 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useRef, useState } from "react";
 import { load, notifyError } from "./amd";
+import { helpsToHide, involvedOfStructure } from "./deletion";
 import { escapeHtml } from "./html";
-import { isRefusal } from "./moves";
+import { isGone, isRefusal } from "./moves";
 import { track } from "./pending";
-import { setFrameworkVisibility } from "./repository";
+import { deleteStructure, setFrameworkVisibility, structureDeleteCheck } from "./repository";
 import { fill } from "./strings";
 const FRAMEWORK_FORM_CLASS = "local_dimensions\\form\\framework_dynamic_form";
-const GONE = ["framework_gone", "invalidrecord"];
 const SECTIONS = { fwlevels: "taxonomies[1]", fwscale: "scaleid" };
-const isGone = /* @__PURE__ */ __name((error) => isRefusal(error) && GONE.includes(String(error.errorcode)), "isGone");
 const useWrites = /* @__PURE__ */ __name(() => {
   const [working, setWorking] = useState(false);
   const last = useRef(null);
@@ -101,7 +100,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           await notifyError(error);
           await reread();
         } else {
-          await tellUnknown(target);
+          await tellUnknown(target, fill(latest.current.labels.hubv2_fw_visibilityunknown, target.shortname));
         }
         return;
       }
@@ -115,10 +114,13 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       );
     }, "write");
     const reread = /* @__PURE__ */ __name(async () => latest.current.places.leaving() ? void 0 : latest.current.over?.reread(), "reread");
-    const tellUnknown = /* @__PURE__ */ __name(async (target) => {
-      const { labels } = latest.current;
-      const lost = fill(labels.hubv2_fw_visibilityunknown, target.shortname);
-      tell(target, await reread().then(() => lost, () => `${lost} ${labels.hubv2_unread}`), true, null);
+    const tellUnknown = /* @__PURE__ */ __name(async (target, lost) => {
+      const { labels, places } = latest.current;
+      const wasleaving = places.leaving();
+      const words = await reread().then(() => lost, () => `${lost} ${labels.hubv2_unread}`);
+      if (wasleaving || !latest.current.places.leaving()) {
+        tell(target, words, true, null);
+      }
     }, "tellUnknown");
     const setVisibility = /* @__PURE__ */ __name((target, visible, undoing = false) => {
       latest.current.over?.writes.queue(() => write(target, visible, undoing));
@@ -148,7 +150,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-external-link me-1", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-                lineNumber: 313,
+                lineNumber: 312,
                 columnNumber: 25
               }),
               labels.central_frameworks_openscales
@@ -158,7 +160,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-            lineNumber: 311,
+            lineNumber: 310,
             columnNumber: 21
           }
         ) : void 0,
@@ -199,18 +201,76 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         }, "saved")
       });
     }, "openForm");
-    const remove = /* @__PURE__ */ __name(async (target) => {
-      const frameworks = await load("local_dimensions/central/frameworks");
-      if (!await frameworks.confirmDelete({ id: target.id, name: target.shortname })) {
-        return;
-      }
-      const { labels, places, over } = latest.current;
-      say(labels.hubv2_fw_deleted);
-      if (over && over.shownid === target.id && !places.leaving()) {
-        places.show(0, { from: "structure", led: true });
-      } else {
-        over?.relist();
-      }
+    const remove = /* @__PURE__ */ __name((target) => {
+      const { id, shortname: name, visible } = target;
+      latest.current.over?.askDeletion({
+        kind: "structure",
+        name,
+        /**
+         * Read whether core would delete it, and how many competencies it has.
+         *
+         * @returns {Promise} Resolves with what it involves.
+         */
+        check: /* @__PURE__ */ __name(() => structureDeleteCheck(id).then(involvedOfStructure), "check"),
+        /**
+         * Delete it.
+         *
+         * @returns {Promise} Resolves with core's answer.
+         */
+        remove: /* @__PURE__ */ __name(() => deleteStructure(id), "remove"),
+        /**
+         * Say that core is about to be asked.
+         *
+         * @returns {void}
+         */
+        wrote: /* @__PURE__ */ __name(() => latest.current.over?.wrote(), "wrote"),
+        /**
+         * Hiding it, and the lens over the one shown: another one's competencies are nowhere on the page.
+         *
+         * @param {object|null} involved What the server says of it.
+         * @returns {object} The ways out.
+         */
+        ways: /* @__PURE__ */ __name((involved) => {
+          const { over } = latest.current;
+          return {
+            hide: helpsToHide("structure", involved, visible) ? () => setVisibility(target, false) : null,
+            see: over && over.shownid === id && involved?.candelete === false ? over.markUse : null
+          };
+        }, "ways"),
+        /**
+         * Say so, and show another in its place, or read the list again.
+         *
+         * @returns {void}
+         */
+        done: /* @__PURE__ */ __name(() => {
+          const { labels, places, over } = latest.current;
+          say(labels.hubv2_fw_deleted);
+          if (over && over.shownid === id && !places.leaving()) {
+            places.show(0, { from: "structure", led: true });
+          } else {
+            over?.relist();
+          }
+        }, "done"),
+        /**
+         * Say that somebody else deleted it.
+         *
+         * @returns {void}
+         */
+        gone: /* @__PURE__ */ __name(() => tellGone(target), "gone"),
+        /**
+         * Say that nobody answered.
+         *
+         * @returns {Promise} Resolves once told.
+         */
+        unknown: /* @__PURE__ */ __name(() => tellUnknown(target, fill(latest.current.labels.hubv2_delete_unknown, name)), "unknown"),
+        /**
+         * Tell why it was not deleted.
+         *
+         * @param {string} words The words.
+         * @returns {void}
+         */
+        tell: /* @__PURE__ */ __name((words) => tell(target, words, true, null), "tell")
+      });
     }, "remove");
     const others = /* @__PURE__ */ __name(async (id, target) => {
       const frameworks = await load("local_dimensions/central/frameworks");
@@ -226,8 +286,6 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         await frameworks.duplicate(target.id);
         say(labels.hubv2_fw_duplicated);
         over?.relist();
-      } else if (id === "fwdelete" && target) {
-        await remove(target);
       }
     }, "others");
     return (id, target, from) => {
@@ -235,16 +293,21 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         setVisibility(target, id === "fwshow");
         return;
       }
+      if (id === "fwdelete") {
+        if (target) {
+          remove(target);
+        }
+        return;
+      }
       const forms = id === "fwnew" || (id === "fwedit" || id in SECTIONS) && target !== null;
       const work = forms ? openForm(id === "fwnew" ? null : target, SECTIONS[id], from) : others(id, target);
-      (id === "fwdelete" ? work : track("framework", work)).catch((error) => target && isGone(error) ? tellGone(target) : notifyError(error)).catch(notifyError);
+      track("framework", work).catch((error) => target && isGone(error) ? tellGone(target) : notifyError(error)).catch(notifyError);
     };
   });
   return run;
 }, "useStructures");
 export {
   FRAMEWORK_FORM_CLASS,
-  isGone,
   useStructures,
   useWrites
 };

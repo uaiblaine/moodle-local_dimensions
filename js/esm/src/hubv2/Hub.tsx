@@ -33,9 +33,8 @@
  * opened (local_dimensions_browse_structure), and a node is refreshed from the server after every
  * change. Nothing is persisted: the map's layout is recomputed from the tree on every change
  * (layout.ts), and nodes cannot be dragged. Every action reuses the hub's own dialogues and core's
- * competency services, called as the list view (amd/src/central/structure.js) calls them. The selected
- * competency is kept in the address (deeplink.ts), and a competency the link named is revealed at
- * mount when the server found it in this framework (props.reveal).
+ * competency services. The selected competency is kept in the address (deeplink.ts), and a competency the link
+ * named is revealed at mount when the server found it in this framework (props.reveal).
  *
  * Commands, not gestures: every action is in the action registry (commands.ts) and runs through one
  * function here (runAction), whether an item's toolbar (Toolbar.tsx, on hover and on the selected item), its
@@ -95,6 +94,7 @@ import {placeInBar, useBarFocus} from './barfocus';
 import type {BarButtons, BarPlace} from './barfocus';
 import {Boundary, Frame} from './Boundary';
 import {FORM_SECTION} from './appearance';
+import {addUnder, askUnder} from './addunder';
 import AppearanceWindow from './AppearanceWindow';
 import {DeleteDialog} from './BulkDialogs';
 import {topmost, treeOrder} from './bulk';
@@ -114,6 +114,7 @@ import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
 import LensList from './LensList';
 import Checker from './Checker';
+import ClassicGone from './ClassicGone';
 import {CheckButton} from './LensPanel';
 import MapFoot from './MapFoot';
 import {ZOOM} from './toolgroups';
@@ -164,7 +165,9 @@ import {UNMEASURED, WHOLE_TOOLBAR, rowTools} from './outlinewidth';
 import type {RowRoom, RowTools} from './outlinewidth';
 import type {CanvasEdge, CanvasNode, Graph} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
-import {blockedBody, confirmBody} from './deletion';
+import {doneWords, helpsToHide, involvedOf, seeUseOf} from './deletion';
+import type {SeeUse} from './deletion';
+import DeletionQuestion from './DeletionQuestion';
 import {escapeHtml} from './html';
 import {motionDuration} from './motion';
 import {createdWords} from './move';
@@ -182,7 +185,6 @@ import type {Cause} from './panelstate';
 import PicksList from './PicksList';
 import {coreDialogueOpen, oldDialogueOpen} from './overlay';
 import {boxesAsRows, listAsTable} from './panelwidth';
-import {followModeLink} from './modelink';
 import {track} from './pending';
 import {
     allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
@@ -198,13 +200,14 @@ import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren, isExpanded,
-    isWithin, missingBranches, removeNode, replaceNode, setExpanded, settleMove,
+    isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
-import type {DeleteCheck, EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
+import type {EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useAskedList} from './openlist';
 import {useAnnouncer} from './useannouncer';
 import {useArea} from './usearea';
 import {useBulk} from './usebulk';
@@ -222,6 +225,9 @@ import {useMoves} from './usemoves';
 import type {MovesHost, Out, Question} from './usemoves';
 import {usePanes} from './usepanes';
 import {usePlaces} from './useplace';
+import {useDeletion} from './usedeletion';
+import type {DeletionSubject} from './usedeletion';
+import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
 import {useSections} from './usesections';
 import {useStructures, useWrites} from './usestructures';
@@ -231,7 +237,6 @@ import type {DragHost, Dragged} from './usetreedrag';
 import {useUsage} from './useusage';
 import {useZoom} from './usezoom';
 import ViewSwitch from './ViewSwitch';
-import type {TabView} from './ViewSwitch';
 import {viewportFeed} from './viewportfeed';
 
 /**
@@ -249,7 +254,7 @@ const cueFor = (rows: OutlineRow[], dragged: Dragged | null, out: Out | null): C
     return out && out.place ? cueOf(rows, out.place) : null;
 };
 
-/** The competency's form, which the classic list opens too, in core's dialogue. */
+/** The competency's form. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 
 /** The jQuery event, namespaced, through which the canvas hears a dialogue close. */
@@ -438,8 +443,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const [messageroom, setMessageroom] = useState(0);
     const [dockroom, setDockroom] = useState(0);
     const [footroom, setFootroom] = useState(0);
-    // The competency a confirmed deletion is removing: its panel lists are not asked for again.
-    const removing = useRef<number | null>(null);
     // Whether something is on its way to its dialogue or in it (askOnce).
     const asking = useRef<object | null>(null);
     // The parents whose first page is on its way, and those whose next page is: a repeated key asks once.
@@ -588,6 +591,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const runsHost = useRef<RunsHost | null>(null);
     const runs = useBulkRuns(labels, framework.id, several, moves, runsHost);
     const {layer: bulk} = runs;
+    // The deletion of one competency or of a structure (usedeletion.ts), and the question before a new competency erases a rule.
+    const deletion = useDeletion(labels);
+    const addquestion = useQuestion(labels, () => restoreFocus());
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -603,7 +609,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
-    const layers = [editor, moveDialog, question, bulk, usageWindow, barlayer];
+    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer];
+    const layers = [editor, ...windows, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
     useRedraw({
@@ -612,7 +619,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          *
          * @returns {boolean} Whether it is.
          */
-        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || writes.busy(),
+        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || deletion.busy() || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -627,7 +634,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working, runs.working, writes.working]);
+    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -1525,15 +1532,39 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Whether a competency may be added under a parent: core resets the parent's rule, so one that has a rule
-     * now is asked about first. One that is gone is said to be, and leaves the tree: core's form would offer the top
-     * level in its place.
+     * Whether a competency may be added under a parent, read again just before (addunder.ts): core resets the parent's rule, so one
+     * that has a rule now is asked about first. One that is gone is said to be, and leaves the tree; of a structure that cannot be
+     * read nothing is said to be gone.
      *
      * @param {number} parent The parent, ROOT for the top level.
      * @returns {Promise} Resolves with whether to go on.
      */
-    const mayAddUnder = async(parent: number): Promise<boolean> =>
-        parent === ROOT || (await load('local_dimensions/central/rule_reset')).confirmAdd(parent, () => dropGone(parent));
+    const mayAddUnder = async(parent: number): Promise<boolean> => {
+        if (parent === ROOT) {
+            return true;
+        }
+        const now = addUnder(await track('rule', readPlaces(askUnder(parent))));
+        switch (now.kind) {
+            case 'go':
+                return true;
+            case 'ask':
+                return addquestion.ask({
+                    title: labels['tool_lp:addcompetency'],
+                    body: fill(labels['tool_lp:addingcompetencywillresetparentrule'], now.name),
+                    yes: labels['core:continue'],
+                });
+            default: {
+                // Core draws it as markup.
+                const words = now.kind === 'gone' ? labels.competency_add_parent_gone
+                    : escapeHtml(fill(labels.hubv2_add_unread, nameNow(parent)));
+                if (now.kind === 'gone') {
+                    dropGone(parent);
+                }
+                await (await load('local_dimensions/central/toast')).add(words, {type: 'danger'});
+                return false;
+            }
+        }
+    };
 
     /**
      * Show a competency the form created: its parent's children read again, the count, and itself revealed. The parent
@@ -1797,88 +1828,140 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Delete a competency: ask the server first, say why when core would refuse it, and otherwise name
-     * what will be destroyed before asking for the confirmation.
+     * Show where a competency that core keeps is used: in the window that lists it, or by the lens that marks its branch.
+     *
+     * @param {number} id The competency.
+     * @param {object} use What shows it.
+     * @returns {void}
+     */
+    const showUse = (id: number, use: SeeUse): void => {
+        if (use.by === 'lens') {
+            changeMeasure(use.measure);
+            return;
+        }
+        if (selectedRef.current !== id) {
+            // The window is of the competency selected, and a selection closes the one that was open.
+            choose(id);
+        }
+        setUsageWindow(use.kind);
+    };
+
+    /**
+     * Give the focus to what stands beside a competency that is about to leave the tree, when it is on that one or on one below it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const stepAside = (id: number): void => {
+        const beside = itemKey(neighbourOf(treeRef.current, id));
+        const pane = [{stop: outlineStop, box: listRef.current}, {stop: mapStop, box: canvasRef.current}]
+            .find(({box}) => box?.contains(document.activeElement));
+        const on = pane ? competencyOf(pane.stop.activeRef.current) : null;
+        if (pane && on !== null && isWithin(treeRef.current, on, id)) {
+            pane.stop.focusKey(beside);
+        }
+    };
+
+    /**
+     * Ask whether to delete something, unless another question is on its way: that one would open over this one.
+     *
+     * @param {object} subject What is deleted.
+     * @returns {void}
+     */
+    const askDeletion = (subject: DeletionSubject): void => {
+        if (!asking.current) {
+            deletion.ask(subject);
+        }
+    };
+
+    /**
+     * Ask whether to delete a competency with what is below it, and delete it (usedeletion.ts).
      *
      * @param {object} node The competency.
      * @returns {void}
      */
-    const remove = (node: StructureNode): void => {
-        askOnce(async() => {
-            const notification = await load('core/notification');
-            const dialogue = await load('local_dimensions/central/question');
-            // Set before any dialogue opens: the dialogue reports its closing before its promise settles, and
-            // that closing would otherwise ask for the lists of a competency that is going away.
-            removing.current = node.id;
-            /**
-             * Tell why core would refuse the deletion.
-             *
-             * @param {object} check The server's answer.
-             * @returns {Promise} Resolves when the dialogue closes.
-             */
-            const showBlocked = async(check: DeleteCheck): Promise<void> => {
-                removing.current = null;
-                await notification.alert(labels.hubv2_delete_blocked_title, blockedBody(labels, node.shortname, check));
+    const remove = (node: StructureNode): void => askDeletion({
+        kind: 'competency',
+        name: node.shortname,
+        /**
+         * Read what core says of it, and how many are below it.
+         *
+         * @returns {Promise} Resolves with what it involves.
+         */
+        check: () => deleteCheck(node.id).then(involvedOf),
+        /**
+         * Delete it.
+         *
+         * @returns {Promise} Resolves with core's answer.
+         */
+        remove: () => deleteCompetency(node.id),
+        wrote,
+        /**
+         * Mark it in the tree and on the map, with what of its branch is there.
+         *
+         * @param {boolean} on Whether to.
+         * @returns {void}
+         */
+        mark: (on) => setImpact(on ? deleteImpact(treeRef.current, node.id) : NO_IMPACT),
+        /**
+         * Hiding the structure shown, and what shows where the competency is used.
+         *
+         * @param {object|null} involved What the server says of it.
+         * @returns {object} The ways out.
+         */
+        ways: (involved) => {
+            const use = seeUseOf(involved, offeredKinds(usage.state.access), side.view.measure);
+            return {
+                hide: helpsToHide('competency', involved, framework.visible) ? () => runStructure('fwhide', framework, null) : null,
+                see: use ? () => showUse(node.id, use) : null,
             };
-            const check = await track('refresh', deleteCheck(node.id)).catch((error: unknown) => {
-                removing.current = null;
-                throw error;
-            });
-            if (!check.candelete) {
-                await showBlocked(check);
-                return;
-            }
-            setImpact(deleteImpact(treeRef.current, node.id));
-            const confirmed = await dialogue
-                .askDelete(labels.hubv2_delete, confirmBody(labels, node.shortname, check))
-                .catch((error: unknown) => {
-                    removing.current = null;
-                    throw error;
-                })
-                .finally(() => setImpact(NO_IMPACT));
-            if (!confirmed) {
-                removing.current = null;
-                return;
-            }
-            wrote();
-            await track('refresh', (async() => {
-                const done = await deleteCompetency(node.id).catch((error: unknown) => {
-                    removing.current = null;
-                    if (isRefusal(error)) {
-                        throw error;
-                    }
-                    return null;
-                });
-                if (done === null) {
-                    const words = await afterSilence(fill(labels.hubv2_delete_unknown, node.shortname), () =>
-                        rereadDeleted([node.parentid]));
-                    settled('delete');
-                    moves.tell({text: words, said: words, failed: true});
-                    return;
-                }
-                if (done === false) {
-                    // Something changed since the check: ask again for the reasons.
-                    const again = await deleteCheck(node.id).catch(() => null);
-                    if (again && !again.candelete) {
-                        await showBlocked(again);
-                    } else {
-                        removing.current = null;
-                        await notification.alert(
-                            null,
-                            fill(labels['tool_lp:competencycannotbedeleted'], escapeHtml(node.shortname))
-                        );
-                    }
-                    return;
-                }
-                commit((current) => removeNode(current, node.id));
-                choose(null, 'followed');
-                await reloadBranch(node.parentid);
-                await refreshParent(node.parentid);
-                setCount(await countCompetencies(framework.id));
-                settled('delete');
-            })());
-        }).catch(notifyError);
-    };
+        },
+        /**
+         * Take it out of the tree, whose focus goes to its neighbour, tell it, and read again what it was in.
+         *
+         * @param {object} involved What went.
+         * @returns {Promise} Resolves once read.
+         */
+        done: async(involved) => {
+            stepAside(node.id);
+            commit((current) => removeNode(current, node.id));
+            deselectGone();
+            const words = doneWords(labels, node.shortname, involved.below);
+            moves.notify({text: words, said: words, failed: false}, {undo: null, back: focusStop});
+            settled('delete');
+            await rereadParent(node.parentid);
+            setCount(await countCompetencies(framework.id));
+        },
+        /**
+         * Take it out of the tree, and say that it is not there any more.
+         *
+         * @returns {void}
+         */
+        gone: () => {
+            stepAside(node.id);
+            dropGone(node.id);
+            const words = fill(labels.hubv2_move_gone, node.shortname);
+            moves.tell({text: words, said: words, failed: true});
+        },
+        /**
+         * Say that nobody answered, once what it was in was read again.
+         *
+         * @returns {Promise} Resolves once told.
+         */
+        unknown: async() => {
+            const words = await afterSilence(fill(labels.hubv2_delete_unknown, node.shortname), () =>
+                rereadDeleted([node.parentid]));
+            settled('delete');
+            moves.tell({text: words, said: words, failed: true});
+        },
+        /**
+         * Tell why it was not deleted.
+         *
+         * @param {string} words The words.
+         * @returns {void}
+         */
+        tell: (words) => moves.tell({text: words, said: words, failed: true}),
+    });
 
     /**
      * Read a parent's children and its own fields again after competencies left or joined it.
@@ -2295,18 +2378,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * Switch the tab's view, so that the tab, the address and the saved preference follow
      * (amd/src/central/structure.js showView()); without the page's script, the workspace's layout alone.
      *
-     * @param {string} next The view: one of the workspace's, or the classic list.
+     * @param {string} next The view.
      * @returns {void}
      */
-    const switchView = (next: TabView): void => {
-        track('view', load('local_dimensions/central/structure')).then((tab) => (isLayout(next) ? tab.showView(next)
-            : places.toList(() => tab.showView(next)))).catch((error: unknown) => {
-            if (isLayout(next)) {
-                setLayout(next);
-                return null;
-            }
-            return notifyError(error);
-        });
+    const switchView = (next: Layout): void => {
+        track('view', load('local_dimensions/central/structure')).then((tab) => tab.showView(next)).catch(() => setLayout(next));
     };
 
     /**
@@ -2721,6 +2797,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     }
                 },
             }),
+            askDeletion,
+            /**
+             * Turn the usage lens on, counting what it counted last.
+             *
+             * @returns {void}
+             */
+            markUse: () => changeMeasure(side.view.measure),
         },
     });
 
@@ -3225,7 +3308,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         const command = shortcutAction(event, 'map');
-        if (palette || movedid !== null || bulk !== null || usageWindow !== null) {
+        if (palette || windows.some((layer) => layer !== null)) {
             return;
         }
         const barmenu = barMenuButton();
@@ -3289,7 +3372,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @returns {boolean} Whether one is.
      */
-    const taken = (): boolean => formRef.current !== null || asking.current !== null;
+    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open();
 
     /**
      * Whether something is open over the panes, core's own dialogues included.
@@ -3331,6 +3414,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     useExpandedVisit(rootRef);
+    useAskedList(rootRef, barlayer === 'structure', () => setBarlayer('structure'));
     useExpanded(rootRef, expanded, {
         uses: escapes,
         /**
@@ -3581,7 +3665,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Turn one of the outline's display options on or off, kept where the classic list keeps it.
+     * Turn one of the outline's display options on or off, kept with the hub's other choices.
      *
      * @param {string} option The option.
      * @returns {void}
@@ -3823,7 +3907,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         },
     };
 
-    // The outline's display options are the classic list's, read where it keeps them.
+    // The outline's display options, from the page's store.
     useEffect(() => {
         load('local_dimensions/central/preferences')
             .then((preferences) => {
@@ -3863,7 +3947,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             if (event.persisted) {
                 // The moves let go of theirs in their own listener (usemoves.ts).
                 asking.current = null;
-                removing.current = null;
             }
         };
         window.addEventListener('pageshow', onShow);
@@ -3902,12 +3985,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         load('jquery')
             .then(($) => {
                 /**
-                 * Read the selected competency's lists again, unless it is being deleted.
+                 * Read the selected competency's lists again.
                  *
                  * @returns {void}
                  */
                 const onHidden = (): void => {
-                    if (selectedRef.current !== null && selectedRef.current !== removing.current) {
+                    if (selectedRef.current !== null) {
                         loadSelection(selectedRef.current);
                     }
                     // The related competencies' dialogue writes as it goes: its closing ends the change.
@@ -4704,7 +4787,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     structures={props.structures}
                     place={contextName(labels, props.context)}
                     shown={{...framework, competencycount: count}}
-                    classic={props.classic}
                     id={pickerid}
                     anchor={namebutton.current}
                     rtl={rtl}
@@ -4722,7 +4804,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     }}
                     onNew={() => runFromBar('fwnew', 'structure')}
                     onImport={() => runFromBar('fwimport', 'structure')}
-                    onMode={followModeLink}
                 />
             ) : null}
         </>
@@ -4944,6 +5025,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         onLostFocus={() => (bulk.one ? giveFocusBack({kind: 'layer'}, itemKey(bulk.ids[0])) : restoreFocus())}
                     />
                 ) : null}
+                {deletion.layer ? (
+                    <DeletionQuestion
+                        key={deletion.layer.serial}
+                        labels={labels}
+                        layer={deletion.layer}
+                        onAgain={deletion.again}
+                        onAgree={deletion.agree}
+                        onDismiss={deletion.dismiss}
+                        onLeaveFor={deletion.leaveFor}
+                        onLostFocus={restoreFocus}
+                    />
+                ) : null}
+                {addquestion.layer}
                 {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}
@@ -5329,9 +5423,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     />
                 )}
             >
-                <ViewSwitch labels={labels} layout={layout} classic={props.classic} onView={switchView} />
+                <ViewSwitch labels={labels} layout={layout} onView={switchView} />
                 {tools()}
             </Bar>
+            <ClassicGone labels={labels} told={props.classicgone} canmanage={framework.canmanage}
+                onClosed={() => namebutton.current?.focus()} />
             <div className="local-dimensions-hubv2-body">
                 <div className="local-dimensions-hubv2-main">
                     <div
@@ -5552,19 +5648,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
 /**
  * The hub: the strings first, read in one call from the page's own cache, and meanwhile the frame the page drew.
  *
+ * Core draws the tab again as the page opens. When this script comes after that, core mounts the first drawing all the same, on a
+ * node that is no longer in the page, and never unmounts it: a workspace nobody sees that answered to the page's keys and events
+ * for the one in sight. Such a one stays the frame, which hears nothing.
+ *
  * @param {object} props The page's props.
  * @returns {ReactNode} The workspace over the framework, or the hub with none.
  */
 const Hub = (props: HubProps | EmptyProps): ReactNode => {
     const [labels, setLabels] = useState<Labels | null>(null);
+    const frame = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        if (frame.current?.isConnected) {
+            track('strings', loadLabels()).then(setLabels).catch(notifyError);
+        }
     }, []);
     if (!labels) {
-        return <Frame busy />;
+        return <Frame wayout={props.wayout} place={frame} busy />;
     }
     return (
-        <Boundary words={labels.hubv2_broken}>
+        <Boundary words={labels.hubv2_broken} wayout={props.wayout}>
             {props.framework === null ? <EmptyHub {...props} labels={labels} /> : (
                 <ReactFlowProvider>
                     <Workspace {...props} labels={labels} />

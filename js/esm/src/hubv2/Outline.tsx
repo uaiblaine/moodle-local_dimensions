@@ -111,7 +111,7 @@ export type OutlineActions = {
     pick: (id: number) => void,
 };
 
-/** The display options' words, the classic list's own. */
+/** The display options' words. */
 const DISPLAY_LABELS: Record<DisplayOption, keyof Labels> = {
     idnumber: 'managecompetencies_showids',
     taxonomy: 'managecompetencies_showtaxonomy',
@@ -283,7 +283,7 @@ const meta = (labels: Labels, row: OutlineRow, count: number, related: number | 
 };
 
 /**
- * What a row shows after its name besides its meta: the classic list's display options, the ID number
+ * What a row shows after its name besides its meta: the display options, the ID number
  * and the taxonomy, each shown short and said in words. The taxonomy is the level's term as the map's column
  * heading says it (columns.levelTerm()), so both panes name a level alike.
  *
@@ -729,6 +729,8 @@ const Outline = (props: OutlineProps): ReactNode => {
     // The dock lies over the list's end while the page goes on under it. The room is always there, for whoever scrolls to the end:
     // following the page's scroll would draw every row at each frame.
     const foot = useFoot(listRef, covered + dock);
+    // Whether that room is there yet: until it is, a list whose rows fit has nowhere to scroll a row to.
+    const roomy = foot >= covered + dock;
     // The row the pointer is pressed on, until the Tab stop has gone to it.
     const pressed = useRef<string | null>(null);
 
@@ -752,10 +754,20 @@ const Outline = (props: OutlineProps): ReactNode => {
     useEffect(() => {
         const list = listRef.current;
         const row = landed ? list?.querySelector<HTMLElement>(`[data-key="${landed.key}"]`) : null;
-        if (list && row) {
+        if (list && row && roomy) {
             bringIntoSight(list, row, covered, 'always');
         }
-    }, [landed, covered, listRef]);
+    }, [landed, covered, roomy, listRef]);
+
+    // The row the keyboard is on stays in sight as a message comes over the tree's foot: after a question it did not move. Under a
+    // mouse all stays, or the next press would be on another row.
+    useEffect(() => {
+        const list = listRef.current;
+        const row = list?.querySelector<HTMLElement>('[role="treeitem"]:focus-visible');
+        if (list && row && covered > 0 && roomy) {
+            bringIntoSight(list, row, covered, 'keys');
+        }
+    }, [covered, roomy, listRef]);
 
     useEditorInSight(listRef, editor, covered);
 

@@ -17,13 +17,13 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S3** The tree moves, done in `2026100568` | Row order and width; a row's count drawn whole or not at all (a narrow row can still cut "24" to "2"); what a row of a 200 px tree shows, where S1 left it "More" alone; "Rule" back in the display options; drag and drop; "Position" in "Move to…"; undo (point 8; U1, U10) | drag on the map; dragging several at once | Tier 2 with Behat. Core's move services only, none of the plugin's |
 | **S4** The map, done in `2026100569` | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
-| **S6** Several, and the checker: part A done in `2026100571`; part B is O24, the classic view | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
+| **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
 | **S7** Other widths and states | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
-| **R2** The rest | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
+| **R2** The rest, its part A, the confirmations, done in `2026100573` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
 tests for its rules and at least one Behat scenario by keyboard. S2 and S5 answer the `secure-by-design` questions
@@ -132,6 +132,43 @@ boards do not show, and what is still open:
   `shots.json` and not taken yet.
 - The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, `node-card.md`, `canvas-toolbar.md`, `contrast-panel.md`,
   `docked-panel.md` and in the dock's own file, whose narrow step has one row.
+- For S7, seen on a site at 1366 by 768: when the check, or a press on the panel's button, opens the panel, the map gets narrower and
+  the chosen card can end under the legend or past the map's edge. It is brought into sight when it is chosen, not when the map changes.
+
+**What S6's part B left.** The classic view is gone: the Structures tab, the classic list, the mode and its preference. Where each of its
+things is now is in the changelog.
+
+- Let go, and told to the owner with the pull request: exporting a structure that is not the one shown (F9 of `parity.md`, two presses
+  away, and one condition of `commands.ts` if it is wanted), each structure's description in the list (F1), and the display options
+  on the map (S17).
+- The way out of a workspace that does not start, or of a page without JavaScript, is core's own page of the context's frameworks. Its
+  list is core's: it does not know `local_unlistedcourses`, and is already in the category's More menu for the same people.
+- `structure.showhidden` stays among the stored choices: the workspace's own list of structures keeps "Show hidden structures" there.
+- "The classic view is gone", and the mark `classicgone` that asks for it, can go once every site has passed this version: with them the
+  line (`ClassicGone.tsx`), its string, and the repair `classichub`.
+- An old bookmark that ends in `#frameworks`, with no `tab=`, opens the tab last used, Competencies with the list closed or Learning plans:
+  the server never sees that part, and the page takes it for no tab (`tab_hash.mustache`).
+- For R2: a competency's card in the Learning plans tab is the last thing drawn by `competency_detail.js`; it could be the panel's.
+- The README's pictures of the Competencies tab, and `hub-plans`, still show the classic hub: `shots.json` has the six, to be taken on the demo
+  site. The three of "Manage participants" and `hub-template-fields` are of dialogues that did not change.
+- The fleet's Design System (`moodle-dev`) has to follow in `tree-row.md`, whose table has a row about the classic tree.
+
+**What R2's part A left.** The questions of the workspace are its own, and one window can stand over another. The rule, the links, a
+structure's scale and the import follow, each a pull request, with `useQuestion()` for what they ask.
+
+- Decided against the plan, which names "Hide it instead" alone: *See where it is used* stands beside it (W15). For a competency with none
+  below it opens the list, for a branch or a structure it turns the usage lens on. It is offered where one of the two has something to show:
+  not for people's records or badges alone, nor for a structure that is not the one shown.
+- "Hide structure" is offered for a competency only when people have records of it, since a link can be removed and hiding takes every other
+  competency out of linking.
+- For S8: the related competencies' dialogue, its question, and the `modal:hidden` listener of `Hub.tsx` that waits for it.
+- For the next change of the bulk dock: its deletion has no second check of its number, and gives the focus to an ancestor and not to the
+  neighbour.
+- Seen and left: when the check answers, *Cancel* moves aside and the button that deletes takes its place, so a press at that very moment
+  could land on it. A guard of time would refuse a quick press meant for it as well.
+- Not looked at on a site: a screen reader over an inert window, a finger, Safari, forced colours by the system, 200 % zoom.
+- The fleet's Design System (`moodle-dev`) has no file for a question (480 px, the focus on its title, the bin and the number in the button)
+  nor for a window over a window.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the

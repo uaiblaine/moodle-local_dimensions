@@ -12,28 +12,33 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
-
 /**
- * Tests for the deletion dialogues' HTML.
+ * Tests for the words of a deletion, what core refuses and why, and the ways out of it.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {blockedBody, confirmBody} from '../../src/hubv2/deletion';
+import {
+    blockedReasons, commitWords, doneWords, helpsToHide, involvedOf, involvedOfStructure, isSameDeletion, lossWords, refusalOf,
+    seeUseOf,
+} from '../../src/hubv2/deletion';
+import type {Involved} from '../../src/hubv2/deletion';
 import type {Labels} from '../../src/hubv2/strings';
 import type {DeleteCheck} from '../../src/hubv2/types';
 
 const labels: Labels = {
+    'hubv2_delete': 'DELETE',
     'hubv2_delete_blocked_badges': 'BADGE.',
+    'hubv2_delete_blocked_changed': 'CHANGED.',
     'hubv2_delete_blocked_closing_links': 'LINKS.',
     'hubv2_delete_blocked_closing_users': 'RECORDS.',
     'hubv2_delete_blocked_courses': 'COURSES {$a}.',
     'hubv2_delete_blocked_courses_one': 'COURSE 1.',
     'hubv2_delete_blocked_courses_some': 'COURSES SOME.',
-    'hubv2_delete_blocked_intro': 'INTRO {$a}.',
-    'hubv2_delete_blocked_intro_tree': 'TREE {$a->name} {$a->count}.',
-    'hubv2_delete_blocked_intro_tree_one': 'TREE1 {$a->name}.',
+    'hubv2_delete_blocked_intro': 'IT:',
+    'hubv2_delete_blocked_intro_tree': 'IT OR ONE OF {$a}:',
+    'hubv2_delete_blocked_intro_tree_one': 'IT OR THE ONE:',
     'hubv2_delete_blocked_plans': 'PLANS {$a}.',
     'hubv2_delete_blocked_plans_one': 'PLAN 1.',
     'hubv2_delete_blocked_plans_some': 'PLANS SOME.',
@@ -43,88 +48,112 @@ const labels: Labels = {
     'hubv2_delete_blocked_users': 'USERS {$a}.',
     'hubv2_delete_blocked_users_one': 'USER 1.',
     'hubv2_delete_blocked_users_some': 'USERS SOME.',
-    'hubv2_delete_confirm_leaf': 'LEAF {$a}.',
-    'hubv2_delete_confirm_tree': 'MANY {$a->name} {$a->count} {$a->total}.',
-    'hubv2_delete_confirm_tree_one': 'ONE {$a->name}.',
-    'hubv2_delete_parentrule': 'RULE.',
+    'hubv2_delete_commit': 'DELETE {$a}',
+    'hubv2_delete_confirm_leaf': 'LEAF.',
+    'hubv2_delete_confirm_tree': 'MANY {$a}.',
+    'hubv2_delete_confirm_tree_one': 'ONE.',
+    'hubv2_delete_done': '{$a} GONE.',
+    'hubv2_delete_done_tree': '{$a->name} AND {$a->count} GONE.',
+    'hubv2_delete_done_tree_one': '{$a} AND ONE GONE.',
+    'hubv2_fw_delete': 'DELETE STRUCTURE',
+    'hubv2_fw_delete_blocked': 'IN USE.',
+    'hubv2_fw_delete_empty': 'EMPTY.',
+    'hubv2_fw_delete_with': 'WITH {$a}.',
+    'hubv2_fw_delete_with_one': 'WITH ONE.',
 };
 
 const check = (over: Partial<DeleteCheck> = {}): DeleteCheck => ({
     candelete: true, descendants: 0, parenthasrule: false, exact: true, templates: 0, plans: 0, courses: 0, users: 0, badges: false,
     blockedcompetencies: 0, ...over,
 });
+const kept = (over: Partial<DeleteCheck> = {}): Involved => involvedOf(check({candelete: false, ...over}));
+const EVERY = {templates: 2, plans: 3, courses: 4, users: 5, badges: true};
 
-describe('confirmBody', () => {
-    it('words a leaf plainly', () => {
-        expect(confirmBody(labels, 'Leaf', check())).toBe('<p>LEAF Leaf.</p>');
+describe('what is lost', () => {
+    it('is worded for none, one and several, of a competency and of a structure', () => {
+        const words = (['competency', 'structure'] as const)
+            .map((kind) => [0, 1, 3].map((below) => lossWords(labels, kind, below)));
+        expect(words).toEqual([['LEAF.', 'ONE.', 'MANY 3.'], ['EMPTY.', 'WITH ONE.', 'WITH 3.']]);
     });
 
-    it('tells a leaf too that the parent rule is reset', () => {
-        expect(confirmBody(labels, 'Leaf', check({parenthasrule: true}))).toBe('<p>LEAF Leaf.</p><p>RULE.</p>');
-    });
-
-    it('counts the children and the whole subtree, in the plural', () => {
-        expect(confirmBody(labels, 'Root', check({descendants: 3}))).toBe('<p>MANY Root 3 4.</p>');
-    });
-
-    it('uses the singular for one child', () => {
-        expect(confirmBody(labels, 'Root', check({descendants: 1}))).toBe('<p>ONE Root.</p>');
-    });
-
-    it('adds the rule sentence only when the parent has a rule', () => {
-        expect(confirmBody(labels, 'Root', check({descendants: 2, parenthasrule: true}))).toContain('<p>RULE.</p>');
-        expect(confirmBody(labels, 'Root', check({descendants: 2}))).not.toContain('RULE.');
-    });
-
-    it('escapes the name', () => {
-        const html = confirmBody(labels, '<b>&"', check());
-        expect(html).toContain('&lt;b&gt;&amp;&quot;');
-        expect(html).not.toContain('<b>');
+    it('is counted in the button with the one named, and named alone when it goes alone', () => {
+        expect([0, 1, 3].map((below) => commitWords(labels, 'competency', below))).toEqual(['DELETE', 'DELETE 2', 'DELETE 4']);
+        expect(commitWords(labels, 'structure', 3)).toBe('DELETE STRUCTURE');
+        expect([0, 1, 3].map((below) => doneWords(labels, 'A & <b>', below)))
+            .toEqual(['A & <b> GONE.', 'A & <b> AND ONE GONE.', 'A & <b> AND 3 GONE.']);
     });
 });
 
-describe('blockedBody', () => {
-    it('says nothing but the intro when no count is set', () => {
-        expect(blockedBody(labels, 'X', check({candelete: false}))).toBe('<p>INTRO X.</p>');
+describe('what a deletion involves', () => {
+    it('is another once another number goes, a rule is erased or core refuses it, and not for any other change', () => {
+        const asked = involvedOf(check({descendants: 3}));
+        const others = [{descendants: 4}, {descendants: 3, parenthasrule: true}, {descendants: 3, candelete: false},
+            {descendants: 3, exact: false}].map((over) => isSameDeletion(asked, involvedOf(check(over))));
+        expect(others).toEqual([false, false, false, true]);
+        const structure = (competencycount: number): Involved => involvedOfStructure({candelete: true, competencycount});
+        expect([isSameDeletion(structure(3), structure(3)), isSameDeletion(structure(3), structure(4))]).toEqual([true, false]);
+    });
+});
+
+describe('why core keeps it', () => {
+    it('is one reason per kind of use, counted, or without a number for who may not know it', () => {
+        expect(blockedReasons(labels, check(EVERY)))
+            .toEqual(['TEMPLATES 2.', 'PLANS 3.', 'COURSES 4.', 'USERS 5.', 'BADGE.']);
+        expect(blockedReasons(labels, check({templates: 1, plans: 1, courses: 1, users: 1})))
+            .toEqual(['TEMPLATE 1.', 'PLAN 1.', 'COURSE 1.', 'USER 1.']);
+        expect(blockedReasons(labels, check({...EVERY, exact: false})))
+            .toEqual(['TEMPLATES SOME.', 'PLANS SOME.', 'COURSES SOME.', 'USERS SOME.', 'BADGE.']);
+        expect(blockedReasons(labels, check())).toEqual([]);
     });
 
-    it('advises on links only when a link blocks, and on records only when a user has one', () => {
-        expect(blockedBody(labels, 'X', check({courses: 2}))).toBe('<p>INTRO X.</p><ul><li>COURSES 2.</li></ul><p>LINKS.</p>');
-        expect(blockedBody(labels, 'X', check({users: 1}))).toBe('<p>INTRO X.</p><ul><li>USER 1.</li></ul><p>RECORDS.</p>');
-        expect(blockedBody(labels, 'X', check({badges: true}))).toContain('<p>LINKS.</p>');
+    it('says what is counted, and what to do about a link and about a record', () => {
+        const refusal = (over: Partial<DeleteCheck>) => refusalOf(labels, 'competency', kept(over));
+        expect(refusal({courses: 2})).toEqual({lead: 'IT:', reasons: ['COURSES 2.'], advice: ['LINKS.']});
+        expect(refusal({users: 1, descendants: 1})).toEqual({lead: 'IT OR THE ONE:', reasons: ['USER 1.'], advice: ['RECORDS.']});
+        expect(refusal({badges: true, users: 2, descendants: 4}))
+            .toEqual({lead: 'IT OR ONE OF 4:', reasons: ['USERS 2.', 'BADGE.'], advice: ['LINKS.', 'RECORDS.']});
     });
 
-    it('lists one item per reason, in order, singular and plural', () => {
-        const html = blockedBody(labels, 'X', check({
-            candelete: false, templates: 1, plans: 2, courses: 1, users: 5, badges: true,
-        }));
-        expect(html).toBe(
-            '<p>INTRO X.</p><ul><li>TEMPLATE 1.</li><li>PLANS 2.</li><li>COURSE 1.</li><li>USERS 5.</li>' +
-            '<li>BADGE.</li></ul><p>LINKS.</p><p>RECORDS.</p>'
-        );
+    it('is that something changed when core refused what the check allows, or has no reason for', () => {
+        const changed = {lead: 'CHANGED.', reasons: [], advice: []};
+        expect([involvedOf(check()), kept(), null].map((involved) => refusalOf(labels, 'competency', involved)))
+            .toEqual([changed, changed, changed]);
+        expect(refusalOf(labels, 'structure', involvedOfStructure({candelete: true, competencycount: 2}))).toEqual(changed);
+        expect(refusalOf(labels, 'structure', involvedOfStructure({candelete: false, competencycount: 2})).lead).toBe('IN USE.');
+    });
+});
+
+describe('the ways out of a refusal', () => {
+    const structure = (candelete: boolean): Involved => involvedOfStructure({candelete, competencycount: 2});
+
+    it.each<[string, Parameters<typeof helpsToHide>, boolean]>([
+        ['a competency with links alone', ['competency', kept({courses: 2, plans: 1}), true], false],
+        ['one that people have records of', ['competency', kept({users: 1}), true], true],
+        ['the same in a hidden structure', ['competency', kept({users: 1}), false], false],
+        ['one that core would delete', ['competency', involvedOf(check({users: 1})), true], false],
+        ['one nothing is known of', ['competency', null, true], false],
+        ['a structure in use', ['structure', structure(false), true], true],
+        ['a hidden structure in use', ['structure', structure(false), false], false],
+        ['a structure core would delete', ['structure', structure(true), true], false],
+    ])('hiding the structure is offered only where it helps: %s', (name, asked, offered) => {
+        expect(helpsToHide(...asked)).toBe(offered);
     });
 
-    it('uses the count-less reasons when the counts are not exact, and the counted ones when they are', () => {
-        const over = {candelete: false, templates: 1, plans: 1, courses: 1, users: 1};
-        expect(blockedBody(labels, 'X', check({...over, exact: false}))).toBe(
-            '<p>INTRO X.</p><ul><li>TEMPLATES SOME.</li><li>PLANS SOME.</li><li>COURSES SOME.</li><li>USERS SOME.</li></ul>' +
-            '<p>LINKS.</p><p>RECORDS.</p>'
-        );
-        expect(blockedBody(labels, 'X', check({...over, templates: 3, exact: true}))).toContain('<li>TEMPLATES 3.</li>');
+    it('where it is used is shown by the window for one alone, on a kind that has something and the viewer is told of', () => {
+        const all = ['courses', 'activities', 'templates'] as const;
+        expect(seeUseOf(kept({courses: 1, templates: 1}), [...all], 'plans')).toEqual({by: 'window', kind: 'courses'});
+        expect(seeUseOf(kept({templates: 1}), [...all], 'plans')).toEqual({by: 'window', kind: 'templates'});
+        // The window lists neither plans, nor people, nor badges; and says nothing to who has no access to the kind.
+        expect(seeUseOf(kept({plans: 1, users: 1, badges: true}), [...all], 'plans')).toBeNull();
+        expect(seeUseOf(kept({courses: 1}), ['templates'], 'courses')).toBeNull();
     });
 
-    it('uses the singular for one user', () => {
-        expect(blockedBody(labels, 'X', check({users: 1}))).toContain('<li>USER 1.</li>');
-    });
-
-    it('names the children in the introduction', () => {
-        expect(blockedBody(labels, 'X', check({descendants: 4, plans: 1}))).toContain('<p>TREE X 4.</p>');
-        expect(blockedBody(labels, 'X', check({descendants: 1, plans: 1}))).toContain('<p>TREE1 X.</p>');
-    });
-
-    it('escapes the name', () => {
-        const html = blockedBody(labels, '<b>&"', check({descendants: 2}));
-        expect(html).toContain('&lt;b&gt;&amp;&quot;');
-        expect(html).not.toContain('<b>');
+    it('and by the lens for a branch, on what it counts already when that is a reason', () => {
+        const branch = kept({descendants: 2, courses: 1, plans: 1});
+        expect(seeUseOf(branch, [], 'plans')).toEqual({by: 'lens', measure: 'plans'});
+        expect(seeUseOf(branch, [], 'modules')).toEqual({by: 'lens', measure: 'courses'});
+        expect(seeUseOf(kept({descendants: 2, users: 1}), [], 'courses')).toBeNull();
+        expect([seeUseOf(involvedOf(check({courses: 1})), ['courses'], 'courses'), seeUseOf(null, ['courses'], 'courses')])
+            .toEqual([null, null]);
     });
 });

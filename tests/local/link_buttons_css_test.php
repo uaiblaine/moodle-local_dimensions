@@ -56,8 +56,6 @@ final class link_buttons_css_test extends \advanced_testcase {
             [
                 'local-dimensions-central-chip-remove' => self::PAGE . ' .local-dimensions-central-chip-remove',
                 'local-dimensions-central-plan-drag' => self::PAGE . ' .local-dimensions-central-plan-drag',
-                'local-dimensions-central-structure-node-toggle' => self::PAGE
-                    . ' .local-dimensions-central-structure-node-toggle',
                 // An action drawn with text-decoration-none (an !important utility) has no underline already.
                 'text-decoration-none' => 'text-decoration-none',
             ],
@@ -66,7 +64,6 @@ final class link_buttons_css_test extends \advanced_testcase {
                 'central/related_competencies' => '.modal .local-dimensions-central-related .btn-link',
                 'central/competency_tree_browser' => '.modal .local-dimensions-cb-scroll .btn-link',
                 'central/enrol_methods' => self::PAGE . ' .local-dimensions-enrol .btn-link',
-                'central/frameworks.js' => '.modal .local-dimensions-modal-footer-links .btn-link',
                 'central/participants_manager' => '.modal .local-dimensions-modal-footer-links .btn-link',
                 'js/esm/src/hubv2/' => self::PAGE . ' .local-dimensions-hubv2 .btn-link',
             ],
@@ -193,7 +190,7 @@ final class link_buttons_css_test extends \advanced_testcase {
                 "{$selector} outweighs the hover."
             );
         }
-        $this->assertSame(5, $page, 'Precondition: the five selectors under #page.');
+        $this->assertSame(4, $page, 'Precondition: the four selectors under #page.');
         $this->assertSame(4, $modal, 'Precondition: the four selectors of a dialogue.');
     }
 

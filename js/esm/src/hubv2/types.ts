@@ -213,6 +213,9 @@ export type DeleteCheck = {
     blockedcompetencies: number,
 };
 
+/** What deleting a structure involves (local_dimensions_framework_delete_check). */
+export type StructureCheck = {candelete: boolean, competencycount: number};
+
 /**
  * How much usage the viewer is told (get_framework_insights::USAGE_*): counts, presence (0 or 1 per kind), or
  * nothing.
@@ -292,11 +295,14 @@ export type PanelSection = {
 /** A competency the canvas reveals at mount: the deep link, checked by the server against the framework shown. */
 export type RevealTarget = {id: number, pathids: number[]};
 
+/** What stands in the workspace's place: a link, and what is said while the workspace is waited for. */
+export type WayOut = {url: string, label: string, waiting: string};
+
 /** What the page tells whether there is a framework to show or none (classes/output/hub_map.php props()). */
 export type PlaceProps = {
     context: HubContext,
-    /** Whether the hub is in classic mode, where the tab has the classic list too. */
-    classic: boolean,
+    /** Where to go when the workspace does not start: core's own page of the structures (hub_map::way_out()). */
+    wayout: WayOut,
     structures: Structures,
     /** Whether the page's language is written right to left: the tree then grows leftwards. */
     rtl: boolean,
@@ -314,7 +320,7 @@ export type HubProps = PlaceProps & {
     courseoutcomes: {value: number, label: string}[],
     moduleoutcomes: {value: number, label: string}[],
     reveal: RevealTarget | null,
-    /** The workspace's layout when it mounts: the tab's view (structure::VIEWS), the classic list aside. */
+    /** The workspace's layout when it mounts: the tab's view (structure::WORKSPACE_VIEWS). */
     layout: 'outline' | 'map' | 'both',
     /** The lens when it mounts (hub_map::LENSES): the address's, else the saved one, else none. */
     lens: 'none' | 'usage' | 'rules' | 'relations',
@@ -326,4 +332,6 @@ export type HubProps = PlaceProps & {
     usageaccess: UsageAccess,
     /** What the panes were saved at, for the first paint: 0 for a width nobody chose (hub_map::PANE_WIDTHS). */
     panes: {outline: number, panel: number, panelhidden: boolean},
+    /** Whether the viewer is still to be told that the classic view is gone (legacy_repair::forget_classic_hub()). */
+    classicgone: boolean,
 };

@@ -1,9 +1,7 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The only module of the canvas that talks to the server: the hub's own web services and core's
- * competency services, called with the arguments the hub's list view passes
- * (amd/src/central/structure.js).
+ * The only module of the canvas that talks to the server: the hub's own web services and core's competency services.
  *
  * @module     local_dimensions/hubv2/repository
  * @copyright  2026 Anderson Blaine
@@ -59,6 +57,8 @@ const deleteCheck = /* @__PURE__ */ __name((competencyid) => call("local_dimensi
 const deleteChecks = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_competency_delete_check", args: { competencyid } }))).then((answers) => answers), "deleteChecks");
 const setAppearance = /* @__PURE__ */ __name((frameworkid, competencyids, fields) => call("local_dimensions_set_competencies_appearance", { frameworkid, competencyids, fields }), "setAppearance");
 const deleteCompetency = /* @__PURE__ */ __name((id) => call("core_competency_delete_competency", { id }), "deleteCompetency");
+const structureDeleteCheck = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_framework_delete_check", { frameworkid }), "structureDeleteCheck");
+const deleteStructure = /* @__PURE__ */ __name((id) => call("core_competency_delete_competency_framework", { id }), "deleteStructure");
 const readForMove = /* @__PURE__ */ __name(async (frameworkid, ask) => {
   const answers = await callMany([
     ...ask.nodes.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } })),
@@ -94,6 +94,7 @@ export {
   deleteCheck,
   deleteChecks,
   deleteCompetency,
+  deleteStructure,
   getNode,
   getNodes,
   insights,
@@ -108,6 +109,7 @@ export {
   sendMoves,
   setAppearance,
   setFrameworkVisibility,
+  structureDeleteCheck,
   updateRule
 };
 //# sourceMappingURL=repository.dev.js.map

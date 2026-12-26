@@ -6,6 +6,104 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the questions of the hub's workspace
+
+Version `2026100573`.
+
+- **Deleting a competency or a structure is one small window of the workspace**, there from the press on. It says at once that it is
+  checking, then how many competencies go, and that number is in the button: "Delete 4 competencies". Until now nothing was drawn while
+  the server was asked, and Moodle's own dialogue came after it.
+- **The number is checked again on the press.** When a colleague added one meanwhile, nothing is deleted and the window asks again with
+  what the deletion involves now.
+- **What is kept has a way out.** The reasons are followed by *See where it is used*, which opens the list of the courses or templates, or
+  marks the branch with the usage lens, and by *Hide structure*, with its Undo, where people have records of the competency. It used to be
+  a sentence that said to hide the structure, with no way to.
+- A deletion says so: "Deleted “…”.", with how many went along. The focus goes to the next competency of the same parent, where it went to
+  the parent.
+- A deletion that the server has not answered for eight seconds can be left. What became of it, refused or made, is told in the
+  workspace's message.
+- A competency or a structure that somebody else deleted meanwhile is said to be gone, in place of Moodle's error.
+- The questions before "Add child" erases a rule, and before a window closes over something typed, look alike and stand over their window,
+  which cannot be reached meanwhile. Their words are the same.
+- *Cancel* in the windows "Move to" and "Delete several" is outlined, as in the others, and their buttons have the same size. Under a
+  finger every button of a window is 44 px tall.
+- No web service, capability, setting or table changed.
+
+### Fixed: an answer under a question, and a parent said to be gone
+
+Version `2026100573`.
+
+- A late answer could draw the Competencies tab again under an open question, which then acted on what was no longer there. The workspace
+  waits for the question now.
+- "Add child" under a competency whose structure could no longer be read took the competency out of the tree, as if it had been deleted.
+  It says that the structure could not be read, and leaves the tree as it is.
+- A message that came over the outline's foot could lie on the row the keyboard was on. The row is brought above it.
+- A press beside a window closed it and left the keyboard's focus on nothing. It goes back to where it was.
+
+### Removed: the classic view of the Competency hub
+
+Version `2026100572`.
+
+- **The classic hub is gone**: the *Structures* tab, the *Classic* view of the Competencies tab, the links *Classic view* and
+  *Workspace view*, and the mode saved with them. The hub has two tabs, **Competencies** and **Learning plans**, for everybody. Where
+  each thing is now:
+
+  | In the classic hub | Now |
+  |---|---|
+  | The list of the structures | Under the structure's name, in the workspace's bar, with a search |
+  | *New structure* and *Import* | At the foot of that list, with *Manage scales* |
+  | A structure's *Edit*, *Toggle visibility*, *Duplicate* and *Delete* | On its row in that list, and in the row's menu |
+  | *Export* | In the menu of the structure shown, *Export to CSV*. Another one is opened first |
+  | The bar at the foot of the page, for a competency | The competency's own menu: right click, Shift+F10 or the three dots of its row |
+  | *Move to position…* and dragging | *Move to…* in that menu, and dragging in the outline |
+  | *Show taxonomy*, *Show identifiers*, *Show competency rule* | *Display options*, over the outline |
+  | The numbers of linked courses, activities and plans, and their lists | The panel at the side |
+
+- **Not in the workspace**: each structure's description in the list (the panel has that of the one shown), and exporting a structure
+  without opening it.
+- Whoever had the classic view on is told so once, in a line over the workspace, until they close it. A reader of the structure shown
+  is not sent to a competency's menu, which they do not have.
+- **Old addresses open the workspace**: `tab=frameworks` with the list of the structures open, `view=list` in the view last chosen;
+  `classic=1` is ignored. One that ends in `#frameworks`, as the classic hub wrote it, opens the tab last used. The server writes
+  nothing as the hub is opened.
+- **The upgrade takes the retired choices out of the saved preference** (`local_dimensions_central_display`) of whoever has them, and
+  no write brings them back. The privacy text names the mark left for the line above.
+- Under *Learning plans* nothing changes: its context line, its footer, its dialogues and a competency's card are as they were.
+- No web service, capability, setting or table was removed.
+
+### Changed: a workspace that does not start leads to core's page
+
+Version `2026100572`.
+
+- Until the workspace starts, when it breaks, and in a page without JavaScript, its place has a link to core's own *Competency
+  frameworks* page of the same context. It led to the classic list.
+- A Competencies tab that could not be read, as it is come back to with the connection lost, brings the page's context line back after
+  20 seconds, with its *Refresh*, which draws it. It stayed blank until the page was loaded again or the other tab was opened. The
+  footer with the plan's actions no longer stays over it, and *Refresh* gives the focus to what it drew.
+- The messages of the template import and of the enrolment methods named the *Structures* tab: they name the Competencies tab, and the
+  import in its list.
+- A box picked with the mouse no longer keeps core's thick ring round it.
+- **On a slow opening a second workspace, that nobody saw, stayed alive in the page.** Core draws the tab again as the page opens;
+  when the workspace's script came after that, the first drawing was started all the same, out of the page, and for good. It
+  answered for the one in sight: another structure was shown while a name was being typed, and what was typed was lost.
+
+### Fixed: two tabs of the hub open at once
+
+Version `2026100572`.
+
+- An address whose fragment was not the tab the page was drawn for could open both tabs, one under the other, and neither could be
+  pressed: `#frameworks` or any anchor of the page with *Learning plans* used last, a tab the viewer may not open, and, when the page's
+  scripts came in another order, `#structure` or `#plans`. One tab is open: the fragment's when it names one the viewer may open, else
+  the one the page was drawn for.
+- *Learning plans* opened directly counted the structures of the context in place of its templates.
+
+### Fixed: the edit of a learning plan template that somebody deleted
+
+Version `2026100572`.
+
+- *Edit details* of a template that was deleted meanwhile opened a blank form. It says that the template is no longer there, as it is
+  opened and as it is saved.
+
 ### Changed: the structure check leads to the competency
 
 Version `2026100571`.

@@ -552,7 +552,8 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
             rises initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose}
             onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
-                <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title">
+                <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title"
+                    data-region="title">
                     {titleOf(labels, subjects)}
                 </h2>
                 <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
@@ -679,12 +680,14 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
             <RuleNote labels={labels} id={`${id}-note`} rules={places.rules} />
             <div className="local-dimensions-hubv2-dialog-foot">
                 {canpick ? (
-                    <button type="button" className="btn btn-sm btn-outline-secondary me-auto" onClick={onPick}>
+                    <button type="button" className="btn btn-outline-secondary me-auto" onClick={onPick}>
                         {labels.hubv2_moveto_pick}
                     </button>
                 ) : null}
-                <button type="button" className="btn btn-sm btn-secondary" onClick={onClose}>{labels['core:cancel']}</button>
-                <button type="button" className="btn btn-sm btn-primary" disabled={place === null}
+                <button type="button" className="btn btn-outline-secondary" onClick={onClose}>
+                    {labels['core:cancel']}
+                </button>
+                <button type="button" className="btn btn-primary" disabled={place === null}
                     onClick={() => {
                         if (place) {
                             onCommit(place, places.rules.map((rule) => rule.id));

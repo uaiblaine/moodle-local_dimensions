@@ -54,7 +54,8 @@ const Frame = (props: {title: string, onClose: () => void, onLostFocus: () => vo
         <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-bulkdialog"
             initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
-                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title">{title}</h2>
+                <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"
+                    data-region="title">{title}</h2>
                 <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
                     onClick={onClose}>
                     <i className="fa fa-xmark" aria-hidden="true" />
@@ -129,14 +130,15 @@ export const DeleteDialog = (props: DeleteDialogProps): ReactNode => {
     ) : null;
     const foot = (
         <>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={onClose}>{labels['core:cancel']}</button>
-            <button type="button" className="btn btn-sm btn-danger" disabled={allowed === 0 || busy}
+            <button type="button" className="btn btn-outline-secondary" onClick={onClose}>{labels['core:cancel']}</button>
+            <button type="button" className="btn btn-danger" disabled={allowed === 0 || busy}
                 onClick={() => {
                     if (!busy) {
                         setBusy(true);
                         onCommit();
                     }
                 }}>
+                <i className="fa fa-trash me-2" aria-hidden="true" />
                 {fillCount(labels, 'hubv2_bulk_delete_commit', allowed)}
             </button>
         </>

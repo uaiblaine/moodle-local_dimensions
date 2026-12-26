@@ -6508,25 +6508,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     color: var(--local-dimensions-ink-strong);
 }
 
-/* Competency hub — Structure tree display options. Each node can show a
-   taxonomy / identifier / rule badge; visibility is toggled by show-* classes on
-   the tree container so lazily-fetched children inherit the current choice. */
-.local-dimensions-central-structure .local-dimensions-central-tax,
-.local-dimensions-central-structure .local-dimensions-central-id,
-.local-dimensions-central-structure .local-dimensions-central-rulebadge {
-    display: none;
-    font-weight: 400;
-}
-
-.local-dimensions-central-tree.show-tax .local-dimensions-central-tax,
-.local-dimensions-central-tree.show-id .local-dimensions-central-id,
-.local-dimensions-central-tree.show-rule .local-dimensions-central-rulebadge {
-    display: inline-block;
-}
-
-
-/* Structure tree row states: selected (JS toggles .active on the selected row), hover and
-   keyboard focus. Uses the plugin colour tokens, so both colour modes work. */
+/* The states of a row of the Learning plans tab's list: selected (JS toggles .active on it), hover and
+   keyboard focus. */
 .local-dimensions-central-row {
     border-left: 3px solid transparent;
     border-radius: 0.25rem;
@@ -6547,10 +6530,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     outline-offset: -2px;
 }
 
-/* Frameworks (Structures) tab — single-column card list. Each structure is a
-   rounded card: a big navigation button (name + id + description) that opens the structure
-   in the Competencies tab, a competency-count pill, and an actions (kebab) menu. Rows for
-   hidden structures are dimmed. Mirrors the design tokens of the Plans/Structure tabs. */
+/* The Learning plans tab's line of commands: the number of templates, then Import, Export and New. */
 .local-dimensions-central-fwtoolbar {
     display: flex;
     align-items: center;
@@ -6571,10 +6551,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     color: var(--local-dimensions-ink);
 }
 
-.local-dimensions-central-fwexcluded {
-    color: var(--local-dimensions-ink-muted);
-}
-
 .local-dimensions-central-fwactions {
     display: flex;
     align-items: center;
@@ -6582,7 +6558,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     flex-wrap: wrap;
 }
 
-/* Outline action button (Import / Export) beside the primary "New structure". */
+/* Outline action button (Import / Export) beside the primary one. */
 .local-dimensions-central-btn-outline {
     display: inline-flex;
     align-items: center;
@@ -6609,167 +6585,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 .local-dimensions-central-btn-outline:focus-visible {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
-}
-
-.local-dimensions-central-fwlist {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.local-dimensions-central-fwcard {
-    background: var(--local-dimensions-surface);
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 16px;
-    box-shadow: 0 1px 3px var(--local-dimensions-shadow);
-    transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
-}
-
-.local-dimensions-central-fwcard:hover {
-    background: var(--local-dimensions-surface-alt);
-}
-
-/* Selected card (JS toggles .active on click): drives the shared page sticky-footer actions.
-   Kept after :hover so the selection wins when a selected card is also hovered. */
-.local-dimensions-central-fwcard.active {
-    border-color: var(--local-dimensions-accent);
-    background: var(--local-dimensions-brand-tint);
-    box-shadow: 0 0 0 1px var(--local-dimensions-accent);
-}
-
-/* The whole card is one select button: content column on the left, count pill on the right. */
-.local-dimensions-central-fwcard-select {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    width: 100%;
-    padding: 18px 20px;
-    border: 0;
-    border-radius: 16px;
-    background: transparent;
-    text-align: left;
-    color: inherit;
-    cursor: pointer;
-}
-
-.local-dimensions-central-fwcard-select:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-.local-dimensions-central-fwcard-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.local-dimensions-central-fwcard-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-fwcard-name {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--local-dimensions-ink);
-    letter-spacing: -0.01em;
-}
-
-.local-dimensions-central-fwcard-idnumber {
-    font-family: Menlo, ui-monospace, monospace;
-    font-size: 11.5px;
-    color: var(--local-dimensions-ink-muted);
-    background: var(--local-dimensions-surface-inset);
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 6px;
-    padding: 1px 8px;
-}
-
-.local-dimensions-central-fwcard-hidden {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--local-dimensions-ink-muted);
-    background: var(--local-dimensions-surface-inset);
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 999px;
-    padding: 2px 10px;
-}
-
-.local-dimensions-central-fwcard-desc {
-    display: block;
-    max-width: 100%;
-    font-size: 13.5px;
-    color: var(--local-dimensions-ink-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.local-dimensions-central-fwcard-count {
-    flex: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    font-size: 13.5px;
-    color: var(--local-dimensions-ink-muted);
-    background: var(--local-dimensions-brand-tint);
-    border: 1px solid var(--local-dimensions-brand-edge);
-    border-radius: 999px;
-    padding: 6px 14px;
-    white-space: nowrap;
-}
-
-.local-dimensions-central-fwcard-count strong {
-    font-weight: 700;
-    color: var(--local-dimensions-brand-ink);
-    font-size: 15px;
-}
-
-/* Search box + its results dropdown. The results overlay the top of the tree (absolute) so
-   selecting a hit does not shift the layout; the revealed node appears right below. */
-.local-dimensions-central-search-wrap {
-    position: relative;
-}
-
-.local-dimensions-central-searchresults {
-    position: absolute;
-    right: 0.5rem;
-    left: 0.5rem;
-    z-index: 5;
-    max-height: 40vh;
-    overflow-y: auto;
-    box-shadow: 0 0.5rem 1rem var(--local-dimensions-shadow);
-}
-
-/* Structure tab — two-panel master/detail (mirrors the Plans tab). The tree
-   (master) starts at 430px and is adjustable (persisted in --local-dimensions-structure-master-width);
-   the detail flexes to fill the rest. The detail pane is position: sticky so it stays in view
-   while the tree scrolls the page; the panes align to the top and the 22px divider stretches. */
-.local-dimensions-central-structure-body {
-    display: flex;
-    align-items: flex-start;
-    gap: 0;
-}
-
-.local-dimensions-central-structure-tree-pane {
-    flex: none;
-    width: var(--local-dimensions-structure-master-width, 430px);
-}
-
-.local-dimensions-central-structure-detail-pane {
-    flex: 1 1 0;
-    position: sticky;
-    /* Clear Boost's fixed top navbar (61px) plus a small gap, so the sticky detail is not
-       hidden behind it. */
-    top: 80px;
-    align-self: flex-start;
 }
 
 /* Learning plans tab — two-panel master/detail. The panels align to the top and
@@ -6807,20 +6622,15 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 .local-dimensions-central-plans-list-pane,
-.local-dimensions-central-plans-detail-pane,
-.local-dimensions-central-structure-tree-pane,
-.local-dimensions-central-structure-detail-pane {
+.local-dimensions-central-plans-detail-pane {
     min-height: 0;
 }
 
-.local-dimensions-central-structure-body.resizing,
 .local-dimensions-central-plans-body.resizing {
     cursor: col-resize;
     user-select: none;
 }
 
-.local-dimensions-central-structure-tree-pane,
-.local-dimensions-central-structure-detail-pane,
 .local-dimensions-central-plans-list-pane,
 .local-dimensions-central-plans-detail-pane {
     min-width: 0;
@@ -6830,7 +6640,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
    collapsible container (local_dimensions/collapsible_description). The hero's
    30vh default is too tall for these compact metadata areas, so cap the
    collapsed height lower; the toggle still reveals the full body on demand. */
-.local-dimensions-central-structure-detail-pane [data-region='detail-description'] .local-dimensions-collapsible,
 .local-dimensions-central-plans-description .local-dimensions-collapsible {
     --local-dimensions-collapsible-max-vh: 7rem;
 }
@@ -6843,13 +6652,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     overflow-y: auto;
 }
 
-.local-dimensions-central-structure-detail-pane [data-region='detail-description']
-.local-dimensions-collapsible.is-expanded .local-dimensions-collapsible-content {
-    max-height: calc(60vh * 0.4);
-    overflow-y: auto;
-}
-
-/* Plans + Structure divider: a 22px hit area whose grip is pinned to the middle of the viewport
+/* The Learning plans tab's divider: a 22px hit area whose grip is pinned to the middle of the viewport
    (position: sticky) so it stays reachable however far the panels scroll. The ::before is a
    full-height guide line that only paints on hover/focus. touch-action: none keeps a touch drag
    on the divider from being taken over as a page pan, which would cancel the pointer mid-resize. */
@@ -7674,7 +7477,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     outline-color: var(--local-dimensions-on-brand-fill);
 }
 
-/* Standalone "show hidden rows" pill toggle, shared by all three hub tabs (partial
+/* Standalone "show hidden rows" toggle, of the Learning plans tab and the context line (partial
    local_dimensions/central/showhidden_toggle). Unlike the space-between display-option
    switches above, the toggle sits first with the label to its right; it reuses the
    local-dimensions-plans-switch-* track/knob mechanics. */
@@ -7689,33 +7492,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 /* ============================================
-      STRUCTURE TAB — tree + detail
+      THE VIEW SWITCH, AND A COMPETENCY'S CARD
       ============================================ */
-
-/* Sub-header: structure picker + item count on the left, level-sensitive add on the right. */
-.local-dimensions-central-structure-subheader {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 22px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-structure-subheader-main {
-    display: flex;
-    align-items: flex-end;
-    gap: 16px;
-    flex-wrap: wrap;
-    min-width: 0;
-}
-
-.local-dimensions-central-structure-fwfield {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-}
 
 /* The item of a row that holds a select: Moodle draws a select as wide as its longest option, and a flex item is
    never narrower than its content unless it says so. */
@@ -7723,44 +7501,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     min-width: 0;
 }
 
-.local-dimensions-central-structure-sublabel {
-    margin: 0;
-    font-size: 13px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-/* Framework picker: a form-select (keeps its chevron) sized to the design. */
-.local-dimensions-central-structure-fwselect {
-    min-width: 250px;
-    padding: 10px 14px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 10px;
-    font-size: 14.5px;
-    color: var(--local-dimensions-ink);
-}
-
-@media (width <= 575.98px) {
-    .local-dimensions-central-structure-fwselect {
-        min-width: 0;
-    }
-}
-
-.local-dimensions-central-structure-fwselect:hover {
-    border-color: var(--local-dimensions-accent);
-}
-
-.local-dimensions-central-structure-fwcount {
-    padding-bottom: 11px;
-    font-size: 14px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-structure-fwcount strong {
-    font-weight: 700;
-    color: var(--local-dimensions-ink);
-}
-
-/* The view switch (Classic, Outline, Map, Both): the Design System's segmented control, as a view switch (aria-pressed). */
+/* The view switch (Outline, Map, Both): the Design System's segmented control, as a view switch (aria-pressed). */
 .local-dimensions-central-viewswitch {
     display: inline-flex;
     flex-wrap: wrap;
@@ -7801,202 +7542,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     .local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell {
         height: 2.25rem;
     }
-}
-
-.local-dimensions-central-structure-subheader-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 7px;
-}
-
-.local-dimensions-central-structure-addhint {
-    font-size: 13px;
-    color: var(--local-dimensions-ink-muted);
-    text-align: right;
-}
-
-/* Tree panel toolbar (Expand all / Collapse all + gear). */
-.local-dimensions-central-structure-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    padding: 15px 20px;
-    border-bottom: 1px solid var(--local-dimensions-line);
-}
-
-.local-dimensions-central-structure-toolaction {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--local-dimensions-accent);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.local-dimensions-central-structure-toolaction:hover {
-    color: var(--local-dimensions-accent-hover);
-}
-
-.local-dimensions-central-structure-toolgear {
-    margin-left: auto;
-}
-
-/* Gear-collapsed display-options group. */
-.local-dimensions-central-structure-optgroup {
-    display: flex;
-    flex-direction: column;
-    gap: 13px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--local-dimensions-line);
-}
-
-/* Search box (relative, so the results dropdown overlays the tree); the reused search field
-   stretches to the full panel width here. */
-.local-dimensions-central-structure-searchbox {
-    padding: 16px 20px 14px;
-}
-
-.local-dimensions-central-structure-searchbox .local-dimensions-central-plans-search {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    flex: none;
-}
-
-/* The tree grows with its content; the page scrolls and the detail stays sticky. */
-.local-dimensions-central-structure-treebox {
-    padding: 4px 12px 14px;
-}
-
-/* Tree node row: the row line carries the selection border + hover/selected background; the
-   grip is a fixed left column (order:-1) and the inner content indents by depth. */
-.local-dimensions-central-structure-node-row {
-    align-items: center;
-    gap: 6px;
-    padding: 7px 10px;
-    border-left: 2px solid transparent;
-    transition: background 0.12s ease;
-}
-
-.local-dimensions-central-structure-node-row:hover {
-    background: var(--local-dimensions-surface-alt);
-}
-
-.local-dimensions-central-node-active > .local-dimensions-central-structure-node-row {
-    border-left-color: var(--local-dimensions-accent);
-    background: var(--local-dimensions-brand-tint);
-}
-
-/* Grip, chevron/bullet and the name are each a flex box with their glyph/text centred, and the
-   row + inner containers centre their children — so the controls line up with the name's
-   vertical centre (a node whose chips wrap onto a second line centres against the full row). */
-.local-dimensions-central-structure-node-row .local-dimensions-central-plan-drag {
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-}
-
-.local-dimensions-central-structure-node-inner {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.local-dimensions-central-structure-node-toggle {
-    flex: none;
-    width: 17px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--local-dimensions-ink-muted);
-    line-height: 1;
-}
-
-.local-dimensions-central-structure-node-bullet {
-    flex: none;
-    width: 17px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--local-dimensions-ink-muted);
-    font-size: 16px;
-    line-height: 1;
-}
-
-/* Node select button (name + chips): reset from .btn and laid out as a wrapping row. */
-.local-dimensions-central-structure-node-select {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-}
-
-.local-dimensions-central-structure-node-select:hover {
-    background: transparent;
-}
-
-.local-dimensions-central-structure-node-select:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-dimensions-central-structure-node-select .local-dimensions-central-row-name {
-    font-size: 14.5px;
-    font-weight: 500;
-    line-height: 22px;
-    color: var(--local-dimensions-accent);
-}
-
-.local-dimensions-central-structure-node-select.active .local-dimensions-central-row-name {
-    font-weight: 700;
-    color: var(--local-dimensions-accent-hover);
-}
-
-/* Node metadata chips (taxonomy / idnumber / rule) — toggled by the show-* classes. */
-.local-dimensions-central-structure-node-tax {
-    padding: 1px 8px;
-    border-radius: 6px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 12px;
-}
-
-.local-dimensions-central-structure-node-id {
-    padding: 1px 7px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 6px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-family: Menlo, ui-monospace, monospace;
-    font-size: 11px;
-}
-
-.local-dimensions-central-structure-node-rule {
-    padding: 2px 10px;
-    border: 1px solid var(--local-dimensions-info-edge);
-    border-radius: 999px;
-    background: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
-    font-size: 11.5px;
-    font-weight: 600;
-    white-space: nowrap;
 }
 
 /* Detail header: white text on the reused brand gradient (Plans header fallback). */
@@ -8051,123 +7596,18 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 
 .local-dimensions-central-structure-metric-value {
     margin-top: 4px;
-    padding: 0;
-    border: 0;
-    background: transparent;
     color: var(--local-dimensions-accent);
     font-size: 30px;
     font-weight: 700;
     line-height: 1.1;
 }
 
-/* Only the inline pane's counters are clickable (they open the usage modal). The
-   referenced-competency modal renders the same counters as plain, static numbers. */
-button.local-dimensions-central-structure-metric-value {
-    cursor: pointer;
-}
-
-button.local-dimensions-central-structure-metric-value:hover {
-    text-decoration: underline;
-}
-
-button.local-dimensions-central-structure-metric-value:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
 .local-dimensions-central-structure-descwrap {
     margin-top: 22px;
 }
 
-/* Empty state (before a node is selected). */
-.local-dimensions-central-structure-detail-empty {
-    padding: 40px 30px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-/* Referenced competencies: a bordered-top section under the description listing the
-   selected competency's related competencies (core competency relations) as chips.
-   Each chip opens the referenced competency in a modal reusing the detail visual. */
-.local-dimensions-central-structure-related {
-    margin-top: 24px;
-    padding-top: 22px;
-    border-top: 1px solid var(--local-dimensions-line);
-}
-
-.local-dimensions-central-structure-related-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 14px;
-}
-
-.local-dimensions-central-structure-related-icon {
-    display: inline-flex;
-    color: var(--local-dimensions-accent);
-}
-
-.local-dimensions-central-structure-related-title {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--local-dimensions-ink);
-}
-
-.local-dimensions-central-structure-related-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 22px;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 12.5px;
-    font-weight: 700;
-}
-
-.local-dimensions-central-structure-related-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 9px;
-}
-
-.local-dimensions-central-structure-related-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border: 1px solid var(--local-dimensions-brand-edge);
-    border-radius: 999px;
-    background: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-brand-ink);
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.local-dimensions-central-structure-related-chip:hover,
-.local-dimensions-central-structure-related-chip:focus {
-    background: var(--local-dimensions-brand-edge);
-    border-color: var(--local-dimensions-ink-muted);
-    color: var(--local-dimensions-ink);
-}
-
-.local-dimensions-central-structure-related-chip:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-dimensions-central-structure-related-chip i {
-    font-size: 12px;
-    opacity: 0.7;
-}
-
-/* Referenced-competency modal: the detail card fills the dialog. The core modal header is
-   hidden — the card carries its own gradient header and a close button — so the visual
-   matches the inline detail pane exactly. */
+/* The dialogue that describes a competency: its card fills the dialog. The core modal header is
+   hidden, since the card carries its own gradient header and a close button. */
 .local-dimensions-related-modal .modal-dialog {
     max-width: 620px;
 
@@ -8226,59 +7666,6 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
     outline-offset: 2px;
 }
 
-/* Per-level "load more": a solid accent button with a "+N" count of the next page, and a
-   "Showing N of T" hint beside it. Rendered server-side for roots and in JS for children. */
-.local-dimensions-central-structure-loadmore-wrap {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 4px 10px 8px;
-}
-
-.local-dimensions-central-structure-loadmore {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    padding: 9px 16px;
-    border: 1px solid var(--local-dimensions-brand-fill);
-    border-radius: 10px;
-    background: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 1px 2px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-central-structure-loadmore:hover {
-    filter: brightness(0.9);
-}
-
-.local-dimensions-central-structure-loadmore:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-dimensions-central-structure-loadmore-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 7px;
-    border-radius: 999px;
-    background: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-brand-ink);
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.local-dimensions-central-structure-loadmore-hint {
-    font-size: 12.5px;
-    color: var(--local-dimensions-ink-muted);
-}
-
 /* Plan rows own their display here (no .d-flex utility in the markup — its !important
    would force !important onto the visibility rules below, which Moodle's stylelint
    forbids). Disabled (hidden) templates stay in the DOM; the show-disabled toggle
@@ -8299,7 +7686,7 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
 }
 
 /* The plan idnumber and due date sit inline on each list row, hidden by default and
-   revealed by the selector's display-options toggles (mirrors the tree show-* toggles). */
+   revealed by the selector's display-options toggles. */
 .local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-plan-id,
 .local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-plan-duedate {
     display: none;
@@ -8339,7 +7726,7 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
 }
 
 /* Optional per-competency metadata on the plan detail (taxonomy / idnumber / path),
-   toggled by show-* classes on the list — same pattern as the Structure tree. */
+   toggled by show-* classes on the list. */
 .local-dimensions-central-plans .local-dimensions-central-tax,
 .local-dimensions-central-plans .local-dimensions-central-id,
 .local-dimensions-central-plans .local-dimensions-central-path {
@@ -8377,7 +7764,6 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
 }
 
 .local-dimensions-central-plans [data-region='competency-items'] > li:hover .local-dimensions-central-plan-drag,
-.local-dimensions-central-node > .d-flex:hover .local-dimensions-central-plan-drag,
 .local-dimensions-central-plan-drag:focus-visible {
     opacity: 1;
 }
@@ -8395,37 +7781,15 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
     border-radius: 0.25rem;
 }
 
-/* Level-aware drop hints on the Structure tree: hovering a row's middle makes the
-   dragged competency its child; hovering the tree whitespace returns it to root. */
-.local-dimensions-central-drop-target {
-    outline: 2px dashed var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-    border-radius: 0.25rem;
-    background-color: var(--local-dimensions-brand-tint);
-}
-
-.local-dimensions-central-tree.local-dimensions-central-drop-root {
-    outline: 2px dashed var(--local-dimensions-focus-ring);
-    outline-offset: -4px;
-}
-
 @media (max-width: 991.98px) {
     /* Stack the master-detail layouts into one content-height column and drop the divider. */
-    .local-dimensions-central-structure-body,
     .local-dimensions-central-plans-body {
         flex-direction: column;
     }
 
-    .local-dimensions-central-structure-tree-pane,
-    .local-dimensions-central-structure-detail-pane,
     .local-dimensions-central-plans-list-pane,
     .local-dimensions-central-plans-detail-pane {
         width: 100%;
-    }
-
-    /* Unstick the detail when stacked (it sits below the tree, not beside it). */
-    .local-dimensions-central-structure-detail-pane {
-        position: static;
     }
 
     .local-dimensions-central-plans-resizer {
@@ -8519,33 +7883,6 @@ button.local-dimensions-central-structure-metric-value:focus-visible {
 
 .local-dimensions-delete-template-missing:not(:empty) {
     margin-top: 0.75rem;
-}
-
-
-/* ============================================
-      COMPETENCY USAGE MODAL (CENTRAL HUB)
-      ============================================ */
-
-/*
- * Read-only usage lists (linked courses / activities / learning plans) opened from
- * the Structure-tab counters. Rendered at body level (core/modal), outside
- * .local-dimensions-manage. Striped tables mirroring the Manage participants grid,
- * with a touch more cell padding for breathing room; the new-tab glyph sits small
- * and quiet beside the course/activity name.
- */
-.local-dimensions-central-usage .table {
-    margin-bottom: 0;
-}
-
-.local-dimensions-central-usage .table th,
-.local-dimensions-central-usage .table td {
-    padding: 0.625rem 0.75rem;
-    vertical-align: middle;
-}
-
-.local-dimensions-central-usage a .fa-external-link {
-    font-size: 0.75em;
-    opacity: 0.75;
 }
 
 
@@ -8766,7 +8103,7 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 /*
- * The hub's three tabs get an icon (in the label, built in central.php) and a flat accent
+ * The hub's two tabs get an icon (in the label, built in central.php) and a flat accent
  * indicator on the active tab, scoped to the hub page so the restyle never leaks to the many other
  * core dynamic_tabs consumers site-wide. The accent sits only on the 2px underline, the focus ring
  * takes the plugin's focus-ring token, and the text takes the ink tokens, which resolve to core's
@@ -9290,6 +8627,30 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 
 .local-dimensions-hubv2-frameway {
     font-size: 0.875rem;
+}
+
+/* The line that says, once, that the classic view is gone (ClassicGone.tsx): between the bar and what it is about. */
+.local-dimensions-hubv2-gone {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--local-dimensions-info-edge);
+    background-color: var(--local-dimensions-info-tint);
+    color: var(--local-dimensions-info-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-gone p {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.local-dimensions-hubv2-gone .local-dimensions-hubv2-iconbtn {
+    flex: none;
+    color: inherit;
 }
 
 /*
@@ -12094,6 +11455,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-title:focus-visible,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-title:focus-visible,
 .local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
@@ -12181,7 +11543,9 @@ body.local-dimensions-hubv2-held {
 /* Said with aria-disabled, which keeps the focus where it is, and so not drawn by Bootstrap, which knows the attribute
    of a button and its class. */
 .local-dimensions-hubv2-window .btn[aria-disabled="true"],
-.local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover {
+.local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-question .btn[aria-disabled="true"],
+.local-dimensions-hubv2-question .btn[aria-disabled="true"]:hover {
     border-color: var(--bs-btn-disabled-border-color);
     background-color: var(--bs-btn-disabled-bg);
     color: var(--bs-btn-disabled-color);
@@ -12190,7 +11554,9 @@ body.local-dimensions-hubv2-held {
 }
 
 .local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
-.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
+.local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
     background-color: transparent;
     color: var(--local-dimensions-ink-faint);
     cursor: default;
@@ -12488,8 +11854,48 @@ body.local-dimensions-hubv2-held {
     }
 }
 
+/* A question (Question.tsx): as tall as its words, a name in them wrapped wherever it has to. */
+.local-dimensions-hubv2-question {
+    max-width: 30rem;
+}
+
+/* Over a window it stands under the window's own title, which says what the question is about. */
+.local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+    position: relative;
+    top: 3.5rem;
+    max-height: calc(100vh - 9.5rem);
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-title,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body {
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body {
+    font-size: 0.875rem;
+}
+
+/* On a line of its own: beside the buttons there is room for a word or two. */
+.local-dimensions-hubv2-question .local-dimensions-hubv2-window-status {
+    flex: 1 0 100%;
+}
+
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body ul {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+}
+
+.local-dimensions-hubv2-question-wait {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+}
+
 /* What it says of several may be more than a low window has room for beside the least of its list. */
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-body,
+.local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-body,
 .local-dimensions-hubv2-bulkdialog .local-dimensions-hubv2-dialog-body {
     overflow-y: auto;
 }
@@ -12553,6 +11959,19 @@ body.local-dimensions-hubv2-held {
     gap: 0.5rem;
     padding: 0.75rem 1rem;
     border-top: 1px solid var(--local-dimensions-line);
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-dialog-foot .btn {
+        min-height: 2.75rem;
+    }
+}
+
+/* On a phone eight pixels of the veil are enough to say that there is a page behind. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-scrim {
+        padding-inline: 0.5rem;
+    }
 }
 
 /* The palette: its field, its list of labelled groups, its foot naming the keys. */
@@ -13444,6 +12863,11 @@ body.local-dimensions-hubv2-held {
     accent-color: var(--local-dimensions-brand-fill);
 }
 
+/* A press of the mouse leaves the focus on the box, and core's thick ring with it: the row says already that it is picked. */
+:root .local-dimensions-hubv2-pickbox:focus:not(:focus-visible) {
+    box-shadow: none;
+}
+
 .local-dimensions-hubv2-cardpick {
     position: absolute;
     top: -0.625rem;
@@ -13830,19 +13254,6 @@ body.local-dimensions-hubv2-held {
     font-weight: 600;
 }
 
-/* The context bar's quiet link to the hub's other mode. */
-.local-dimensions-central-contextbar .local-dimensions-central-modelink {
-    font-size: 0.875rem;
-    color: var(--local-dimensions-ink-muted);
-    text-decoration: none;
-}
-
-.local-dimensions-central-contextbar .local-dimensions-central-modelink:hover,
-.local-dimensions-central-contextbar .local-dimensions-central-modelink:focus-visible {
-    color: var(--local-dimensions-ink);
-    text-decoration: underline;
-}
-
 /* ============================================
    PLAN OVERVIEW: JOURNEY
    The third view of the overview (local_dimensions/plan_journey): the plan's evidence by month, newest
@@ -14078,7 +13489,7 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 }
 
 /* Link buttons: the actions the hub and the central pages draw as a link that stands on its own (a `.btn-link`, a
-   chip's remove, a drag handle, a tree's chevron; design system D175). Neither state is underlined: the pointer
+   chip's remove, a drag handle; design system D175). Neither state is underlined: the pointer
    changes the ink to the link's hover colour and the focus ring marks the keyboard. A link inside running text is
    not one of them and keeps core's underline, so every selector names the plugin's own region or class.
    Weight: core's dark mode underlines a `.btn-link` of #region-main at (1,8,1) (`button.btn-link` at (1,7,1)) and
@@ -14090,7 +13501,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
    weights. */
 #page-wrapper #page .local-dimensions-central-chip-remove,
 #page-wrapper #page .local-dimensions-central-plan-drag,
-#page-wrapper #page .local-dimensions-central-structure-node-toggle,
 #page-wrapper #page .local-dimensions-enrol .btn-link,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link,
 .modal .local-dimensions-central-links .btn-link,
@@ -14104,8 +13514,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-central-chip-remove:focus,
 #page-wrapper #page .local-dimensions-central-plan-drag:hover,
 #page-wrapper #page .local-dimensions-central-plan-drag:focus,
-#page-wrapper #page .local-dimensions-central-structure-node-toggle:hover,
-#page-wrapper #page .local-dimensions-central-structure-node-toggle:focus,
 #page-wrapper #page .local-dimensions-enrol .btn-link:hover,
 #page-wrapper #page .local-dimensions-enrol .btn-link:focus,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,

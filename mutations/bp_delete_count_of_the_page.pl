@@ -1,1 +1,1 @@
-s/deleteQuestion\(escapeHtml\(name\), answer\.competencycount\)/deleteQuestion(escapeHtml(name), count)/;
+s/if \(!isSameDeletion\(agreed, now\)\) \{/if (false as boolean) {/;

@@ -32,7 +32,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
-import {askToLeave} from './askleave';
+import {useAskToLeave} from './askleave';
 import {hostForm} from './formhost';
 import type {FormHost} from './formhost';
 import {closing} from './formphase';
@@ -123,6 +123,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     const place = useRef<HTMLDivElement>(null);
     const hosted = useRef<FormHost | null>(null);
     const asking = useRef(false);
+    const question = useAskToLeave(labels);
     const [phase, setPhase] = useState<Phase>('loading');
     const before = useRef<Phase>('loading');
     const [status, setStatus] = useState('');
@@ -205,7 +206,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     const ask = async(unanswered: boolean): Promise<void> => {
         asking.current = true;
         try {
-            if (await askToLeave(labels, unanswered)) {
+            if (await question.ask(unanswered)) {
                 leave();
             }
         } finally {
@@ -231,7 +232,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
     // Said and not done with `disabled`: a button disabled under the focus would drop it on the page's body.
     const saving = phase === 'saving' ? true : undefined;
     const sent = phase === 'saving' || phase === 'unanswered';
-    return (
+    const frame = (
         <Window labels={labels} title={title} busy={phase === 'saving'} onDismiss={dismiss} onLostFocus={onLostFocus}
             foot={(
                 <>
@@ -266,6 +267,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             <div ref={place} className="modal-form-dialogue" />
         </Window>
     );
+    return <>{frame}{question.layer}</>;
 };
 
 export default FormWindow;

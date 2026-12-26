@@ -122,6 +122,12 @@ const ancestors = /* @__PURE__ */ __name((tree, id) => {
   return chain;
 }, "ancestors");
 const isWithin = /* @__PURE__ */ __name((tree, id, ancestorid) => id === ancestorid || ancestors(tree, id).includes(ancestorid), "isWithin");
+const neighbourOf = /* @__PURE__ */ __name((tree, id) => {
+  const parent = tree.nodes[id]?.parentid ?? ROOT;
+  const siblings = tree.branches[parent]?.ids ?? [];
+  const at = siblings.indexOf(id);
+  return at < 0 ? parent : siblings[at + 1] ?? siblings[at - 1] ?? parent;
+}, "neighbourOf");
 const missingBranches = /* @__PURE__ */ __name((tree, pathids) => [ROOT, ...pathids].filter((id) => !hasBranch(tree, id)), "missingBranches");
 const expandPath = /* @__PURE__ */ __name((tree, pathids) => pathids.reduce((current, id) => setExpanded(current, id, true), tree), "expandPath");
 const branchHas = /* @__PURE__ */ __name((tree, parentid, id) => tree.branches[parentid]?.ids.includes(id) ?? false, "branchHas");
@@ -160,6 +166,7 @@ export {
   isExpanded,
   isWithin,
   missingBranches,
+  neighbourOf,
   removeNode,
   replaceNode,
   setExpanded,

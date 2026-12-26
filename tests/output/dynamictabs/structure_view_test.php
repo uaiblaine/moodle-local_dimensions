@@ -15,8 +15,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the Competencies tab's views: which one shows, what the switch offers, and what the
- * workspace (Outline, Map, Both) receives.
+ * Tests for the Competencies tab: which of the workspace's views shows, what the workspace receives, and the way out of one
+ * that does not start.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -33,9 +33,8 @@ use local_dimensions\output\hub_map;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * The classic list or the workspace in one of its three layouts: the URL's view, else the saved one,
- * else the list; and the workspace lists exactly what the list lists, because both come from the one
- * resolution the tab makes.
+ * The workspace in one of its three layouts, the URL's view, else the saved one, else Both, over the one structure the
+ * tab resolves.
  */
 #[CoversClass(structure::class)]
 #[CoversClass(hub_map::class)]
@@ -44,13 +43,13 @@ final class structure_view_test extends advanced_testcase {
      * Export the tab as the current user.
      *
      * @param array $data The pane data.
-     * @return array The template context, with the map's props decoded under 'decoded' (null without a map).
+     * @return array The template context, with the workspace's props decoded under 'decoded'.
      */
     private function export(array $data): array {
         global $PAGE;
         $tab = new structure($data + ['contexttype' => 'system', 'categoryid' => 0, 'locked' => 0]);
         $context = $tab->export_for_template($PAGE->get_renderer('core'));
-        $context['decoded'] = $context['mapprops'] === '' ? null : json_decode($context['mapprops'], true);
+        $context['decoded'] = json_decode($context['mapprops'], true);
         return $context;
     }
 
@@ -79,142 +78,69 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * In classic mode the pane's view beats the saved one, which beats the classic list; anything else counts as none.
+     * The pane's view beats the saved one, which beats Both; the classic list's of before counts as none, as a mistyped one does.
      *
      * @return void
      */
-    public function test_resolve_view_in_classic_mode_orders_the_url_the_saved_view_and_the_list(): void {
-        $this->assertSame(['list', 'outline', 'map', 'both'], structure::VIEWS);
-        foreach (structure::VIEWS as $view) {
-            $this->assertSame($view, structure::resolve_view($view, 'list', true));
-            $this->assertSame($view, structure::resolve_view('', $view, true));
-            $this->assertSame($view, structure::resolve_view('garbage', $view, true));
-        }
-        $this->assertSame('list', structure::resolve_view('list', 'both', true));
-        $this->assertSame('outline', structure::resolve_view('outline', 'map', true));
-        $this->assertSame('list', structure::resolve_view('', '', true));
-        // An unknown value is no value: the saved view, else the list.
-        $this->assertSame('map', structure::resolve_view('canvas', 'map', true));
-        $this->assertSame('list', structure::resolve_view('canvas', 'garbage', true));
-        $this->assertSame('list', structure::resolve_view('MAP', '', true));
-        $this->assertSame('list', structure::resolve_view('Both', 'OUTLINE', true));
-        $this->assertSame('list', structure::resolve_view('classic', '', true));
-    }
-
-    /**
-     * Outside classic mode the default is Both, and the classic list is no view: a link or a saved choice naming it
-     * counts as none, as a mistyped one does.
-     *
-     * @return void
-     */
-    public function test_resolve_view_outside_classic_mode_never_opens_the_list(): void {
+    public function test_resolve_view_orders_the_url_the_saved_view_and_both(): void {
         $this->assertSame('both', structure::DEFAULT_VIEW);
-        $this->assertSame('both', structure::resolve_view('', '', false));
         $this->assertSame('both', structure::resolve_view('', ''));
         foreach (structure::WORKSPACE_VIEWS as $view) {
-            $this->assertSame($view, structure::resolve_view($view, '', false));
-            $this->assertSame($view, structure::resolve_view('', $view, false));
+            $this->assertSame($view, structure::resolve_view($view, 'map'));
+            $this->assertSame($view, structure::resolve_view('', $view));
+            foreach (['list', 'canvas', 'MAP', 'classic'] as $none) {
+                $this->assertSame($view, structure::resolve_view($none, $view), $none);
+                $this->assertSame($view, structure::resolve_view($view, $none), $none);
+                $this->assertSame('both', structure::resolve_view($none, $none), $none);
+            }
         }
-        $this->assertSame('both', structure::resolve_view('list', '', false));
-        $this->assertSame('both', structure::resolve_view('', 'list', false));
-        $this->assertSame('both', structure::resolve_view('list', 'list', false));
-        // The saved choice still beats the default, as it does for a mistyped link.
-        $this->assertSame('map', structure::resolve_view('list', 'map', false));
-        $this->assertSame('outline', structure::resolve_view('canvas', 'outline', false));
     }
 
     /**
-     * The switch offers the four views in order in classic mode, the one shown pressed, each with its label and icon.
-     *
-     * @return void
-     */
-    public function test_the_switch_offers_every_view_and_presses_the_one_shown(): void {
-        $cells = structure::view_cells('both', true);
-        $this->assertSame(structure::VIEWS, array_column($cells, 'value'));
-        $this->assertSame([false, false, false, true], array_column($cells, 'pressed'));
-        $this->assertSame(['Classic', 'Outline', 'Map', 'Both'], array_column($cells, 'label'));
-        $this->assertSame(['fa-list', 'fa-folder-tree', 'fa-sitemap', 'fa-table-columns'], array_column($cells, 'icon'));
-        $this->assertSame([true, false, false, false], array_column(structure::view_cells('list', true), 'pressed'));
-        // A value that is no view presses none.
-        $this->assertSame([false, false, false, false], array_column(structure::view_cells('bogus', true), 'pressed'));
-    }
-
-    /**
-     * Outside classic mode the switch has no Classic cell.
-     *
-     * @return void
-     */
-    public function test_the_switch_has_no_classic_cell_outside_classic_mode(): void {
-        $cells = structure::view_cells('both', false);
-        $this->assertSame(['outline', 'map', 'both'], array_column($cells, 'value'));
-        $this->assertSame(['Outline', 'Map', 'Both'], array_column($cells, 'label'));
-        $this->assertSame([false, false, true], array_column($cells, 'pressed'));
-    }
-
-    /**
-     * Through the tab in classic mode: the URL's view wins over the saved one, the saved one over the list.
-     *
-     * @return void
-     */
-    public function test_the_tab_shows_the_url_view_then_the_saved_view_then_the_list(): void {
-        $this->resetAfterTest();
-        $framework = $this->one_framework();
-        $frameworkid = (int) $framework->get('id');
-        $classic = ['frameworkid' => $frameworkid, 'classic' => 1];
-
-        $default = $this->export($classic);
-        $this->assertSame('list', $default['view']);
-        $this->assertFalse($default['isworkspace']);
-        $this->assertSame('', $default['mapprops']);
-        $this->assertSame([true, false, false, false], array_column($default['views'], 'pressed'));
-
-        $this->save_view('map');
-        $saved = $this->export($classic);
-        $this->assertSame('map', $saved['view']);
-        $this->assertTrue($saved['isworkspace']);
-        $this->assertSame('map', $saved['decoded']['layout']);
-        $this->assertSame([false, false, true, false], array_column($saved['views'], 'pressed'));
-
-        $this->assertSame('list', $this->export($classic + ['view' => 'list'])['view']);
-        $this->assertSame('map', $this->export($classic + ['view' => 'bogus'])['view']);
-
-        $this->save_view('<script>');
-        $this->assertSame('list', $this->export($classic + ['view' => 'bogus'])['view']);
-        $this->assertSame('map', $this->export($classic + ['view' => 'map'])['view']);
-    }
-
-    /**
-     * Through the tab outside classic mode (the default): Both with nothing saved, the saved view beats it, and a
-     * link or a saved choice naming the classic list opens the workspace; the switch has no Classic cell.
+     * Through the tab: Both with nothing saved, the saved view beats it and the address's beats both; a link or a saved choice
+     * that names the classic list opens the workspace, and so does whoever had the classic hub's mode on, or an address that
+     * asks for it.
      *
      * @return void
      */
     public function test_by_default_the_tab_opens_the_workspace_in_both(): void {
         $this->resetAfterTest();
-        $frameworkid = (int) $this->one_framework()->get('id');
+        $pane = ['frameworkid' => (int) $this->one_framework()->get('id')];
 
-        $default = $this->export(['frameworkid' => $frameworkid]);
-        $this->assertFalse($default['classic']);
-        $this->assertSame('both', $default['view']);
-        $this->assertTrue($default['isworkspace']);
-        $this->assertSame('both', $default['decoded']['layout']);
-        $this->assertSame(['outline', 'map', 'both'], array_column($default['views'], 'value'));
-
-        $this->assertSame('both', $this->export(['frameworkid' => $frameworkid, 'view' => 'list'])['view']);
+        $this->assertSame('both', $this->export($pane)['view']);
+        $this->assertSame('both', $this->export($pane)['decoded']['layout']);
+        $this->assertSame('both', $this->export($pane + ['view' => 'list'])['view']);
         $this->save_view('list');
-        $this->assertSame('both', $this->export(['frameworkid' => $frameworkid])['view']);
+        $this->assertSame('both', $this->export($pane)['view']);
         $this->save_view('outline');
-        $this->assertSame('outline', $this->export(['frameworkid' => $frameworkid, 'view' => 'list'])['view']);
+        $this->assertSame('outline', $this->export($pane + ['view' => 'list'])['view']);
+        $this->assertSame('map', $this->export($pane + ['view' => 'map'])['view']);
 
-        // The pane's mode beats the saved one, either way.
         set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['classic' => true]));
-        $this->assertTrue($this->export(['frameworkid' => $frameworkid])['classic']);
-        $this->assertSame('list', $this->export(['frameworkid' => $frameworkid])['view']);
-        $this->assertSame('both', $this->export(['frameworkid' => $frameworkid, 'classic' => '0'])['view']);
+        foreach ([[], ['classic' => 1], ['classic' => '1', 'view' => 'list']] as $asked) {
+            $old = $this->export($pane + $asked);
+            $this->assertSame('both', $old['view']);
+            $this->assertSame($pane['frameworkid'], $old['decoded']['framework']['id']);
+        }
     }
 
     /**
-     * Outline, Map and Both are one workspace with the view as its first layout; the list draws none.
+     * The workspace is told that the classic view is gone where the upgrade left the mark, and to nobody else.
+     *
+     * @return void
+     */
+    public function test_the_workspace_is_told_that_the_classic_view_is_gone(): void {
+        $this->resetAfterTest();
+        $this->one_framework();
+        $this->assertFalse($this->export([])['decoded']['classicgone']);
+        set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['classicgone' => true]));
+        $this->assertTrue($this->export([])['decoded']['classicgone']);
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertFalse($this->export([])['decoded']['classicgone']);
+    }
+
+    /**
+     * Outline, Map and Both are one workspace with the view as its first layout.
      *
      * @return void
      */
@@ -225,7 +151,6 @@ final class structure_view_test extends advanced_testcase {
         foreach (structure::WORKSPACE_VIEWS as $view) {
             $data = $this->export(['frameworkid' => $frameworkid, 'view' => $view]);
             $this->assertSame($view, $data['view']);
-            $this->assertTrue($data['isworkspace'], "{$view} draws the workspace");
             $this->assertSame($view, $data['decoded']['layout']);
             $this->assertSame($frameworkid, $data['decoded']['framework']['id']);
         }
@@ -234,10 +159,6 @@ final class structure_view_test extends advanced_testcase {
         $this->assertSame('both', $this->export(['frameworkid' => $frameworkid])['decoded']['layout']);
         $this->save_view('outline');
         $this->assertSame('outline', $this->export(['frameworkid' => $frameworkid])['decoded']['layout']);
-        // The control: the list (classic mode) draws no workspace, whatever was saved.
-        $list = $this->export(['frameworkid' => $frameworkid, 'view' => 'list', 'classic' => 1]);
-        $this->assertFalse($list['isworkspace']);
-        $this->assertNull($list['decoded']);
     }
 
     /**
@@ -264,8 +185,8 @@ final class structure_view_test extends advanced_testcase {
 
         $props = $data['decoded'];
         $this->assertSame(
-            ['framework', 'context', 'classic', 'structures', 'rtl', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes',
-                'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes'],
+            ['framework', 'context', 'wayout', 'structures', 'rtl', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes',
+                'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes', 'classicgone'],
             array_keys($props)
         );
         $this->assertSame('none', $props['lens']);
@@ -362,7 +283,7 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * An unknown framework falls back to the first visible one, in the map as in the list.
+     * An unknown framework falls back to the first visible one.
      *
      * @return void
      */
@@ -378,7 +299,6 @@ final class structure_view_test extends advanced_testcase {
 
         $this->assertSame((int) $visible->get('id'), $data['decoded']['framework']['id']);
         // The map draws a framework without competencies: its panel adds the first one.
-        $this->assertTrue($data['isworkspace']);
         $this->assertSame(0, $data['decoded']['roots']['total']);
     }
 
@@ -401,7 +321,6 @@ final class structure_view_test extends advanced_testcase {
         $this->assertFalse($data['decoded']['framework']['canmanage']);
         $this->assertSame([], $data['decoded']['rulesmodules']);
         $this->assertFalse($data['decoded']['roots']['items'][0]['canmanage']);
-        $this->assertSame(0, $data['canmanage']);
         // Nothing to create, import or delete.
         $this->assertSame(
             [
@@ -416,12 +335,12 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * The locked category entry maps a framework of a descendant category, as its list lists it; the
+     * The locked category entry opens a framework of a descendant category; the
      * unlocked category mode does not, and falls back to the category's own framework.
      *
      * @return void
      */
-    public function test_the_locked_entry_maps_a_descendant_framework_as_its_list_lists_it(): void {
+    public function test_the_locked_entry_opens_a_descendant_framework(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
@@ -446,17 +365,12 @@ final class structure_view_test extends advanced_testcase {
 
         $locked = $this->export($pane + ['locked' => 1]);
         $this->assertSame((int) $inchild->get('id'), $locked['decoded']['framework']['id']);
-        $list = $this->export(['locked' => 1, 'classic' => 1, 'view' => 'list'] + $pane);
-        $this->assertSame(['Framework in child', 'Framework in parent'], array_column($list['frameworks'], 'name'));
-
         $unlocked = $this->export($pane + ['locked' => 0]);
         $this->assertSame((int) $inparent->get('id'), $unlocked['decoded']['framework']['id']);
-        $list = $this->export(['locked' => 0, 'classic' => 1, 'view' => 'list'] + $pane);
-        $this->assertSame(['Framework in parent'], array_column($list['frameworks'], 'name'));
     }
 
     /**
-     * A viewer who may not read competencies gets neither view: the tab is unavailable, the map asked
+     * A viewer who may not read competencies gets no view: the tab is unavailable, the map asked
      * for by name included, as core's dynamic-tabs service and central.php both ask it first.
      *
      * @return void
@@ -467,9 +381,8 @@ final class structure_view_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $pane = ['contexttype' => 'system', 'categoryid' => 0, 'frameworkid' => (int) $framework->get('id')];
         $this->setUser($user);
-        // Control: the authenticated user reads competencies at the site, in both views.
+        // Control: the authenticated user reads competencies at the site.
         $this->assertTrue((new structure($pane + ['view' => 'map']))->is_available());
-        $this->assertTrue((new structure($pane + ['view' => 'list']))->is_available());
 
         $roleid = $this->getDataGenerator()->create_role();
         $systemid = \context_system::instance()->id;
@@ -478,7 +391,7 @@ final class structure_view_test extends advanced_testcase {
         accesslib_clear_all_caches_for_unit_testing();
 
         $this->assertFalse((new structure($pane + ['view' => 'map']))->is_available());
-        $this->assertFalse((new structure($pane + ['view' => 'list']))->is_available());
+        $this->assertFalse((new structure($pane))->is_available());
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('nopermissiontoaccesspage', 'error'));
         (new structure($pane + ['view' => 'map']))->require_access();
@@ -497,8 +410,7 @@ final class structure_view_test extends advanced_testcase {
         $this->assertNotNull($this->export(['view' => 'map'])['decoded']['framework'], 'Control: the site has one');
 
         $waiting = $this->export(['contexttype' => 'coursecat', 'categoryid' => 0, 'view' => 'map']);
-        $this->assertTrue($waiting['needscategoryselection']);
-        $this->assertSame(['framework', 'context', 'classic', 'structures', 'rtl'], array_keys($waiting['decoded']));
+        $this->assertSame(['framework', 'context', 'wayout', 'structures', 'rtl'], array_keys($waiting['decoded']));
         $this->assertNull($waiting['decoded']['framework']);
         $this->assertSame(
             ['type' => 'coursecat', 'id' => 0, 'name' => '', 'path' => '', 'hidden' => false, 'locked' => false,
@@ -507,10 +419,9 @@ final class structure_view_test extends advanced_testcase {
         );
         $this->assertFalse($waiting['decoded']['structures']['cancreate']);
 
-        $pane = ['contexttype' => 'coursecat', 'categoryid' => (int) $category->id, 'classic' => 1, 'view' => 'map'];
+        $pane = ['contexttype' => 'coursecat', 'categoryid' => (int) $category->id, 'view' => 'map'];
         $empty = $this->export($pane);
         $this->assertNull($empty['decoded']['framework']);
-        $this->assertTrue($empty['decoded']['classic']);
         $this->assertSame('Arts & Crafts', $empty['decoded']['context']['name']);
         $this->assertTrue($empty['decoded']['structures']['cancreate']);
         $this->assertSame(context_coursecat::instance((int) $category->id)->id, $empty['decoded']['structures']['contextid']);
@@ -643,11 +554,11 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * The map hands the page the canvas's strings; the list, which does not draw it, hands none.
+     * The tab hands the page the canvas's strings.
      *
      * @return void
      */
-    public function test_only_the_map_hands_the_canvas_strings_to_the_page(): void {
+    public function test_the_tab_hands_the_canvas_strings_to_the_page(): void {
         global $PAGE;
         $this->resetAfterTest();
         $framework = $this->one_framework();
@@ -657,8 +568,7 @@ final class structure_view_test extends advanced_testcase {
             return array_map('array_keys', $property->getValue($PAGE->requires));
         };
 
-        $this->export(['frameworkid' => (int) $framework->get('id'), 'view' => 'list', 'classic' => 1]);
-        $this->assertArrayNotHasKey('hubv2_moverule_oldparent', array_flip($handed()['local_dimensions'] ?? []));
+        $this->assertArrayNotHasKey('hubv2_moverule_oldparent', array_flip($handed()['local_dimensions'] ?? []), 'Control');
 
         $this->export(['frameworkid' => (int) $framework->get('id'), 'view' => 'outline']);
         $strings = $handed();
@@ -722,8 +632,7 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
-     * The workspace's views export no list of the structures, whatever the mode: its bar reads them as they are asked for. The
-     * classic list has them all, the hidden ones with their toggle.
+     * The tab exports no list of the structures: the workspace's bar reads them as they are asked for.
      *
      * @return void
      */
@@ -732,65 +641,60 @@ final class structure_view_test extends advanced_testcase {
         $this->one_framework();
         $this->getDataGenerator()->get_plugin_generator('core_competency')
             ->create_framework(['shortname' => 'Tucked', 'visible' => 0]);
-        $list = $this->export(['classic' => 1, 'view' => 'list']);
-        $this->assertSame(['Mapped', 'Tucked'], array_column($list['frameworks'], 'name'), 'Control: the classic list');
-        $this->assertNotNull($list['showhiddentoggle']);
-        foreach ([0, 1] as $classic) {
-            $workspace = $this->export(['classic' => $classic, 'view' => 'both']);
-            $this->assertSame('Mapped', $workspace['decoded']['framework']['shortname']);
-            foreach (['frameworks', 'hasframeworks', 'showhiddentoggle', 'hashiddenframeworks'] as $key) {
-                $this->assertArrayNotHasKey($key, $workspace);
-            }
-            $this->assertStringNotContainsString('Tucked', $workspace['mapprops']);
-        }
+        $listed = \local_dimensions\external\list_frameworks::execute(\context_system::instance()->id, false, '', true);
+        $this->assertSame(['Mapped', 'Tucked'], array_column($listed['items'], 'shortname'), 'Control: there are two');
+
+        $workspace = $this->export(['view' => 'both']);
+        $this->assertSame('Mapped', $workspace['decoded']['framework']['shortname']);
+        $this->assertStringNotContainsString('Tucked', json_encode($workspace));
     }
 
     /**
      * The workspace's place on the page holds the mount and nothing else of the tab's, with a structure to show or without
-     * one, and what stands there until it starts leads to the classic list of the same place, saving nothing.
+     * one. What stands there until it starts leads to core's own page of the structures, for the context the tab resolved and
+     * never the one the request names, and the workspace is handed the same address for the frames it draws itself.
      *
      * @return void
      */
-    public function test_the_workspace_is_the_whole_tab_with_a_plain_way_out(): void {
+    public function test_the_way_out_is_cores_page(): void {
         global $PAGE;
         $this->resetAfterTest();
         $framework = $this->one_framework();
-        $category = $this->getDataGenerator()->create_category();
+        $generator = $this->getDataGenerator();
+        $category = $generator->create_category();
+        $categoryid = (int) $category->id;
         $renderer = $PAGE->get_renderer('core');
-        $draw = fn(array $pane): string => $renderer->render_from_template(
-            'local_dimensions/central/structure',
-            (new structure($pane))->export_for_template($renderer)
-        );
-        $way = static function (string $html): array {
-            preg_match('/<a class="local-dimensions-hubv2-frameway" href="([^"]+)"/', $html, $match);
-            parse_str((string) parse_url(html_entity_decode($match[1] ?? ''), PHP_URL_QUERY), $params);
-            return $params;
-        };
-        $place = ['contexttype' => 'coursecat', 'categoryid' => (int) $category->id];
-
-        $full = $draw(['view' => 'both', 'frameworkid' => (int) $framework->get('id')]);
-        $empty = $draw(['view' => 'map'] + $place);
-        $waiting = $draw(['view' => 'map', 'contexttype' => 'coursecat']);
-        foreach ([$full, $empty, $waiting] as $html) {
+        $system = (int) \context_system::instance()->id;
+        $own = (int) context_coursecat::instance($categoryid)->id;
+        $way = function (array $pane) use ($renderer): array {
+            $context = (new structure($pane))->export_for_template($renderer);
+            $html = $renderer->render_from_template('local_dimensions/central/structure', $context);
             $this->assertStringContainsString('data-react-component', $html);
             foreach (['framework-select', 'switch-view', 'class="alert', 'structure-subheader'] as $server) {
                 $this->assertStringNotContainsString($server, $html);
             }
-        }
-        $this->assertStringContainsString('framework-select', $draw(['view' => 'list', 'classic' => 1]), 'Control: the list');
+            $this->assertSame(1, preg_match('/<a class="local-dimensions-hubv2-frameway" href="([^"]+)">([^<]+)</', $html, $link));
+            $this->assertSame(1, preg_match('/<p class="local-dimensions-hubv2-frameline">([^<]+)</', $html, $said));
+            $drawn = ['url' => html_entity_decode($link[1]), 'label' => $link[2], 'waiting' => $said[1]];
+            $this->assertSame($drawn, json_decode($context['mapprops'], true)['wayout']);
+            $this->assertSame(get_string('competencyframeworks', 'tool_lp'), $drawn['label']);
+            $url = new \moodle_url($drawn['url']);
+            $this->assertStringEndsWith('/admin/tool/lp/competencyframeworks.php', $url->out_omit_querystring());
+            return array_map('intval', $url->params());
+        };
+        $place = ['contexttype' => 'coursecat', 'categoryid' => $categoryid];
 
-        $everywhere = ['tab' => 'structure', 'classic' => '1', 'view' => 'list'];
-        $this->assertEquals(
-            $everywhere + ['contexttype' => 'system', 'categoryid' => '0', 'frameworkid' => (string) $framework->get('id')],
-            $way($full)
-        );
-        $this->assertEquals($everywhere + array_map('strval', $place), $way($empty));
-        $this->assertEquals($everywhere + ['contexttype' => 'coursecat', 'categoryid' => '0'], $way($waiting));
-        // The locked entry names its context by itself.
-        $this->assertEquals(
-            $everywhere + ['pagecontextid' => (string) context_coursecat::instance((int) $category->id)->id],
-            $way($draw(['view' => 'both', 'locked' => 1] + $place))
-        );
+        $this->assertSame(['pagecontextid' => $system], $way(['view' => 'both', 'frameworkid' => (int) $framework->get('id')]));
+        $this->assertSame(['pagecontextid' => $own], $way(['view' => 'map'] + $place));
+        $this->assertSame(['pagecontextid' => $own], $way(['view' => 'both', 'locked' => 1] + $place));
+        $this->assertSame(['pagecontextid' => $system], $way(['contexttype' => 'coursecat']), 'No category chosen');
+
+        // A category that somebody else keeps to themselves is not named: whoever may not read it is led to the site's page.
+        $this->setUser($generator->create_user());
+        $this->assertSame(['pagecontextid' => $own], $way($place), 'Control: a reader of it');
+        assign_capability('moodle/competency:competencyview', CAP_PROHIBIT, (int) get_config('core', 'defaultuserroleid'), $own);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertSame(['pagecontextid' => $system], $way($place));
     }
 
     /**
@@ -841,8 +745,7 @@ final class structure_view_test extends advanced_testcase {
         $this->resetAfterTest();
         $id = (int) $this->one_framework()->get('id');
         $this->setUser($this->getDataGenerator()->create_user());
-        $asked = [['view' => 'map', 'frameworkid' => $id], ['view' => 'both', 'frameworkid' => $id], ['view' => 'map'],
-            ['view' => 'list', 'classic' => 1, 'frameworkid' => $id]];
+        $asked = [['view' => 'map', 'frameworkid' => $id], ['view' => 'both', 'frameworkid' => $id], ['view' => 'map']];
         foreach ($asked as $data) {
             $this->assertSame($id, (int) $this->export($data)['selectedframeworkid'], 'Control: while they are on');
         }

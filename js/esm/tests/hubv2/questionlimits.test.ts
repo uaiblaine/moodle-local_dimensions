@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the AMD modules a question of the workspace goes through (amd/src/central: rule_reset, question, errors): what they
- * ask the server ends by itself, or the one question let in at a time would be the last, and with it every step and Undo.
+ * Tests for the AMD modules a question of the hub goes through (amd/src/central: question, errors): core's dialogue ends its wait
+ * by itself, or the one question let in at a time would be the last.
  *
  * Jest reads TypeScript alone here, so the modules are turned from their source by the compiler and given what they import.
  *
@@ -33,20 +33,18 @@ jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()
 
 type Module = Record<string, unknown>;
 
+/** What is asked before, and what asks it. */
+type Asking = [string, () => Promise<unknown>];
+
 const never = (): Promise<never> => new Promise(() => undefined);
-const ajax = jest.fn();
-const words = jest.fn();
 const opens = jest.fn();
-const toasts = jest.fn();
 
 /** What the modules import, by its RequireJS name. */
 const core: Record<string, Module> = {
-    'core/ajax': {'__esModule': true, 'default': {call: (requests: unknown[]) => requests.map(() => ajax())}},
-    'core/str': {getString: words},
+    'core/str': {getString: jest.fn()},
     'core/notification': {'__esModule': true, 'default': {saveCancel: opens, deleteCancel: opens}},
     'core/modal_events': {'__esModule': true, 'default': {hidden: 'hidden'}},
-    'local_dimensions/central/toast': {add: toasts},
-    'local_dimensions/central/escape': {escapeHtml: (text: string) => text},
+    'local_dimensions/central/toast': {add: jest.fn()},
 };
 
 /**
@@ -69,11 +67,10 @@ const amd = (name: string): Module => {
     return core[name];
 };
 
-const {confirmAdd, confirmMove} = amd('local_dimensions/central/rule_reset') as {
-    confirmAdd: (parent: number, ongone: () => void) => Promise<boolean>,
-    confirmMove: (...args: unknown[]) => Promise<boolean>,
+const {askDelete, askSave} = amd('local_dimensions/central/question') as {
+    askDelete: (title: string, question: string) => Promise<boolean>,
+    askSave: (title: string, question: string, label: string) => Promise<boolean>,
 };
-const {askDelete} = amd('local_dimensions/central/question') as {askDelete: (title: string, question: string) => Promise<boolean>};
 
 /**
  * Follow a promise.
@@ -92,33 +89,20 @@ const follow = (work: Promise<unknown>): {end: unknown} => {
     return seen;
 };
 
-const ruled = {found: true, node: {id: 2, shortname: 'B', ruletype: 'all'}, pathids: []};
 const modal = {getRoot: () => ({on: jest.fn()}), destroy: jest.fn(), setButtonText: jest.fn()};
 
-describe('what a question asks the server', () => {
+describe('the dialogue of a question', () => {
     beforeEach(() => {
         jest.useFakeTimers();
-        ajax.mockResolvedValue(ruled);
-        words.mockResolvedValue('words');
         opens.mockResolvedValue(modal);
-        toasts.mockResolvedValue(undefined);
     });
     afterEach(() => jest.useRealTimers());
 
-    const stuck: [string, () => void, () => Promise<unknown>][] = [
-        ['the parent, before a competency is added', () => ajax.mockReturnValue(never()), () => confirmAdd(2, jest.fn())],
-        ['the parents, before one moves', () => ajax.mockReturnValue(never()), () => confirmMove(5, 'A', 1, 2, 'B', jest.fn())],
-        ['the question\'s words', () => words.mockReturnValue(never()), () => confirmAdd(2, jest.fn())],
-        ['the words for a parent that is gone', () => {
-            ajax.mockResolvedValue({found: false});
-            words.mockReturnValue(never());
-            toasts.mockImplementation((message: Promise<string>) => message);
-        }, () => confirmAdd(2, jest.fn())],
-        ['the dialogue', () => opens.mockReturnValue(never()), () => confirmAdd(2, jest.fn())],
-        ['the dialogue before a deletion', () => opens.mockReturnValue(never()), () => askDelete('T', 'Q')],
-    ];
-    it.each(stuck)('is given up as a lost request when it never comes: %s', async(what, stick, ask) => {
-        stick();
+    it.each<Asking>([
+        ['before a deletion', () => askDelete('T', 'Q')],
+        ['before anything else', () => askSave('T', 'Q', 'L')],
+    ])('is given up as a lost request when it never comes: %s', async(what, ask) => {
+        opens.mockReturnValue(never());
         const seen = follow(ask());
         await jest.advanceTimersByTimeAsync(PATIENCE - 1);
         expect(seen.end).toBe('waits');
@@ -129,7 +113,7 @@ describe('what a question asks the server', () => {
     });
 
     it('has no hold on the person, who may take as long as they want', async() => {
-        const seen = follow(confirmAdd(2, jest.fn()));
+        const seen = follow(askSave('T', 'Q', 'L'));
         await jest.advanceTimersByTimeAsync(PATIENCE * 3);
         expect(seen.end).toBe('waits');
         opens.mock.calls[0][3]();

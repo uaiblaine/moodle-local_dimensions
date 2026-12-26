@@ -25,14 +25,14 @@
 import {act, renderHook} from '@testing-library/react';
 import {notifyError} from '../../src/hubv2/amd';
 import {track} from '../../src/hubv2/pending';
-import {setFrameworkVisibility} from '../../src/hubv2/repository';
+import {deleteStructure, setFrameworkVisibility, structureDeleteCheck} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
+import type {DeletionSubject} from '../../src/hubv2/usedeletion';
 import {FRAMEWORK_FORM_CLASS, useStructures, useWrites} from '../../src/hubv2/usestructures';
 import type {RunStructure, StructureForm, Writes} from '../../src/hubv2/usestructures';
 
 const frameworks = {
     listenForScale: jest.fn(), importFramework: jest.fn(), duplicate: jest.fn(), exportFramework: jest.fn(),
-    confirmDelete: jest.fn(),
 };
 const add = jest.fn();
 jest.mock('../../src/hubv2/amd', () => ({
@@ -40,25 +40,29 @@ jest.mock('../../src/hubv2/amd', () => ({
     load: (name: string) => Promise.resolve(name.endsWith('toast') ? {add} : frameworks),
 }));
 jest.mock('../../src/hubv2/pending', () => ({track: jest.fn()}));
-jest.mock('../../src/hubv2/repository', () => ({setFrameworkVisibility: jest.fn()}));
+jest.mock('../../src/hubv2/repository', () => ({
+    setFrameworkVisibility: jest.fn(), structureDeleteCheck: jest.fn(), deleteStructure: jest.fn(),
+}));
 
 const write = setFrameworkVisibility as unknown as jest.Mock;
+const check = structureDeleteCheck as unknown as jest.Mock;
+const erase = deleteStructure as unknown as jest.Mock;
 const labels = new Proxy({
     'hubv2_fw_nowhidden': '{$a} HIDDEN', 'hubv2_fw_nowvisible': '{$a} VISIBLE', 'hubv2_fw_visibilityunknown': '{$a} UNKNOWN',
-    'hubv2_unread': 'UNREAD',
+    'hubv2_unread': 'UNREAD', 'hubv2_delete_unknown': '{$a} UNKNOWN',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
-const OPEN = {id: 5, shortname: 'Maths'};
-const OTHER = {id: 9, shortname: 'Arts'};
+const OPEN = {id: 5, shortname: 'Maths', visible: true};
+const OTHER = {id: 9, shortname: 'Arts', visible: true};
 const GONE = {errorcode: 'framework_gone', message: 'x'};
 const over = {
     shownid: OPEN.id, again: jest.fn(), wrote: jest.fn(), changed: jest.fn(), reread: jest.fn(), relist: jest.fn(), gone: jest.fn(),
-    notify: jest.fn(),
+    notify: jest.fn(), askDeletion: jest.fn(), markUse: jest.fn(),
 };
 const show = jest.fn();
 let form: StructureForm | null = null;
 // Whether the person is on the way to another place (useplace.ts).
 let leaving = false;
-const places = {show, goTo: jest.fn(), toList: jest.fn(), leaving: () => leaving};
+const places = {show, goTo: jest.fn(), leaving: () => leaving};
 // The writes of the workspace drawn last.
 let writes: Writes | null = null;
 
@@ -105,10 +109,17 @@ const settle = async(): Promise<void> => {
  */
 const told = (): unknown[] => over.notify.mock.calls.map(([id, words, undo]) => [id, words.said, words.failed, undo !== null]);
 
+/**
+ * What was asked about the deletion of a structure last (usedeletion.ts, whose window and steps are its own tests').
+ *
+ * @returns {object} What is deleted, and how.
+ */
+const deletion = (): DeletionSubject => over.askDeletion.mock.lastCall[0];
+
 beforeEach(() => {
     form = null;
     leaving = false;
-    [...Object.values(frameworks), ...Object.values(over), add, show, write, notifyError as jest.Mock]
+    [...Object.values(frameworks), ...Object.values(over), add, show, write, check, erase, notifyError as jest.Mock]
         .forEach((mock) => typeof mock === 'function' && mock.mockReset());
     [add, write, over.reread, notifyError as jest.Mock].forEach((mock) => mock.mockResolvedValue(undefined));
     frameworks.duplicate.mockResolvedValue({});
@@ -186,7 +197,7 @@ describe('an answer that comes when the person is on the way to another structur
         write.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
             answer = () => (error ? reject(error) : resolve());
         }));
-        await draw()('fwhide', {id: OPEN.id, shortname: 'R&D'}, null);
+        await draw()('fwhide', {...OPEN, shortname: 'R&D'}, null);
         expect(add).not.toHaveBeenCalled();
         leaving = true;
         await act(async() => {
@@ -200,11 +211,9 @@ describe('an answer that comes when the person is on the way to another structur
 
     it.each([false, true])('leads nowhere: a deletion, an import, a new structure (on the way: %s)', async(going) => {
         const run = draw();
-        frameworks.confirmDelete.mockImplementationOnce(async() => {
-            leaving = going;
-            return true;
-        });
         await run('fwdelete', OPEN, null);
+        leaving = going;
+        await deletion().done({candelete: true, below: 0, parentrule: false, uses: null});
         leaving = false;
         await run('fwimport', null, null);
         leaving = going;
@@ -247,7 +256,6 @@ describe('a structure that somebody else deleted', () => {
     it('is said to be gone by every action, and the list is read again', async() => {
         const run = draw();
         write.mockRejectedValue(GONE);
-        frameworks.confirmDelete.mockRejectedValue(GONE);
         frameworks.exportFramework.mockRejectedValue(GONE);
         // Core's own word for it.
         frameworks.duplicate.mockRejectedValue({errorcode: 'invalidrecord', message: 'x'});
@@ -255,6 +263,10 @@ describe('a structure that somebody else deleted', () => {
             add.mockClear();
             over.relist.mockClear();
             await run(id, OTHER, null);
+            if (id === 'fwdelete') {
+                deletion().gone();
+                await settle();
+            }
             expect([id, add.mock.calls, over.relist.mock.calls.length]).toEqual([id, [['framework_gone', {type: 'warning'}]], 1]);
         }
         await run('fwedit', OTHER, null);
@@ -342,28 +354,86 @@ describe('the form', () => {
     });
 });
 
-describe('a deletion and a copy', () => {
-    it('show the first one there is when the one shown was deleted, and read the list again for another', async() => {
+describe('a deletion', () => {
+    const KEPT = {candelete: false, below: 3, parentrule: false, uses: null};
+    const GOES = {...KEPT, candelete: true};
+
+    it('asks the server on the press, by the structure\'s number, and is carried out by core', async() => {
         const run = draw();
-        frameworks.confirmDelete.mockResolvedValueOnce(false);
-        await run('fwdelete', OPEN, null);
-        expect([show.mock.calls, add.mock.calls]).toEqual([[], []]);
-        frameworks.confirmDelete.mockResolvedValue(true);
-        await run('fwdelete', OPEN, null);
-        expect([show.mock.calls, over.relist.mock.calls]).toEqual([[[0, {from: 'structure', led: true}]], []]);
         await run('fwdelete', OTHER, null);
-        expect([show.mock.calls.length, over.relist.mock.calls.length]).toEqual([1, 1]);
-        expect(add).toHaveBeenLastCalledWith('hubv2_fw_deleted', {type: 'success'});
-        await run('fwduplicate', OTHER, null);
-        expect([frameworks.duplicate.mock.calls, over.relist.mock.calls.length, show.mock.calls.length]).toEqual([[[9]], 2, 1]);
+        expect([check.mock.calls, erase.mock.calls, (track as jest.Mock).mock.calls]).toEqual([[], [], []]);
+        check.mockResolvedValue({candelete: false, competencycount: 3});
+        erase.mockResolvedValue(true);
+        const {kind, name, check: ask, remove, wrote} = deletion();
+        expect([kind, name, await ask(), await remove()]).toEqual(['structure', 'Arts', KEPT, true]);
+        expect([check.mock.calls, erase.mock.calls]).toEqual([[[9]], [[9]]]);
+        wrote();
+        expect(over.wrote).toHaveBeenCalledTimes(1);
     });
 
-    it('leave the page idle while the question waits for its answer, and busy while a copy is made', async() => {
+    it('shows the first one there is when the one shown was deleted, and reads the list again for another', async() => {
         const run = draw();
-        frameworks.confirmDelete.mockReturnValue(new Promise(() => undefined));
+        await run('fwdelete', OPEN, null);
+        expect([show.mock.calls, add.mock.calls]).toEqual([[], []]);
+        await deletion().done(GOES);
+        expect([show.mock.calls, over.relist.mock.calls]).toEqual([[[0, {from: 'structure', led: true}]], []]);
         await run('fwdelete', OTHER, null);
-        expect([frameworks.confirmDelete.mock.calls.length, (track as jest.Mock).mock.calls]).toEqual([1, []]);
+        await deletion().done(GOES);
+        await settle();
+        expect([show.mock.calls.length, over.relist.mock.calls.length]).toEqual([1, 1]);
+        expect(add).toHaveBeenLastCalledWith('hubv2_fw_deleted', {type: 'success'});
+    });
+
+    it('offers to hide one that core keeps, with its own Undo, and the lens for the one shown', async() => {
+        const run = draw();
+        await run('fwdelete', OPEN, null);
+        expect(deletion().ways(KEPT)).toEqual({hide: expect.any(Function), see: over.markUse});
+        await run('fwdelete', OTHER, null);
+        const {hide, see} = deletion().ways(KEPT);
+        expect(see).toBeNull();
+        await act(async() => {
+            hide?.();
+            await settle();
+        });
+        expect([write.mock.calls, told()]).toEqual([[[9, false]], [[9, 'Arts HIDDEN', false, true]]]);
+        // Neither helps with one that core would delete, or that is hidden already.
+        await run('fwdelete', OPEN, null);
+        expect(deletion().ways(GOES)).toEqual({hide: null, see: null});
+        await run('fwdelete', {...OTHER, visible: false}, null);
+        expect(deletion().ways(KEPT)).toEqual({hide: null, see: null});
+    });
+
+    it('is not known to have been made when nobody answered, unless what was read again says that it is gone', async() => {
+        const run = draw();
+        await run('fwdelete', OPEN, null);
+        await deletion().unknown();
+        expect([over.reread.mock.calls.length, told()]).toEqual([1, [[5, 'Maths UNKNOWN', true, false]]]);
+        over.reread.mockImplementationOnce(async() => {
+            leaving = true;
+        });
+        await deletion().unknown();
+        await settle();
+        expect([told().length, add.mock.calls]).toEqual([1, []]);
+        // To somebody who was on the way elsewhere it is told in the page.
+        await deletion().unknown();
+        await settle();
+        expect(add.mock.calls).toEqual([['Maths UNKNOWN', {type: 'danger', autohide: false}]]);
+    });
+
+    it('tells why it was not made', async() => {
+        const run = draw();
+        await run('fwdelete', OTHER, null);
+        deletion().tell('KEPT');
+        expect(told()).toEqual([[9, 'KEPT', true, false]]);
+    });
+});
+
+describe('a copy', () => {
+    it('is told, has the list read again, and keeps the page busy while it is made', async() => {
+        const run = draw();
         await run('fwduplicate', OTHER, null);
+        expect([frameworks.duplicate.mock.calls, over.relist.mock.calls.length, show.mock.calls]).toEqual([[[9]], 1, []]);
+        expect(add).toHaveBeenLastCalledWith('hubv2_fw_duplicated', {type: 'success'});
         expect((track as jest.Mock).mock.calls.map(([name]) => name)).toEqual(['framework']);
     });
 });

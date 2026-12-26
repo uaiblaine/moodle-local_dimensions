@@ -5,8 +5,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * The two colour fields of one of the plugin's forms: a swatch and a way to clear beside each, and the contrast panel.
  *
  * The form places it itself (local\colour_fields, templates/colour_fields.mustache) and core's react_autoinit mounts it
- * wherever the form is drawn: the workspace's window, core's own dialogue in the classic list and in the Learning plans
- * tab. It is a root of its own, not part of the workspace, so it is served by its own file and not by the bundle.
+ * wherever the form is drawn: the workspace's window, and core's own dialogue in the Learning plans tab. It is a root of its own,
+ * not part of the workspace, so it is served by its own file and not by the bundle.
  *
  * The fields are core's and stay where core drew them. React draws in empty elements put beside them, reads what they
  * hold and writes in them as a person would: the focus, the value, then the events of a change. So the form's own watch

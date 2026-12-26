@@ -1,0 +1,1 @@
+s/        closed = true;\n//;

@@ -94,7 +94,7 @@ export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => 
     return rows;
 };
 
-/** The display options of the outline, which the classic list shares; each shows or leaves out one part of every row. */
+/** The display options of the outline; each shows or leaves out one part of every row. */
 export type OutlineDisplay = {idnumber: boolean, taxonomy: boolean, rule: boolean};
 
 /** One of them. */
