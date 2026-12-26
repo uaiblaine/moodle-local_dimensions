@@ -246,6 +246,7 @@ const ColourFields = /* @__PURE__ */ __name(({ background, text, labels }) => {
 var ColourFields_default = ColourFields;
 export {
   ColourFields_default as default,
+  forPicker,
   readField
 };
 //# sourceMappingURL=ColourFields.dev.js.map

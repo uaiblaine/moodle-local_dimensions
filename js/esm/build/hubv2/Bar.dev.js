@@ -94,7 +94,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 142,
+            lineNumber: 145,
             columnNumber: 13
           }
         ),
@@ -102,11 +102,11 @@ const Bar = /* @__PURE__ */ __name((props) => {
         search ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV("div", { ref: inline, className: "local-dimensions-hubv2-bar-search", children: /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, onChoose: search.onChoose, fieldRef: field }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 148,
+            lineNumber: 151,
             columnNumber: 25
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 147,
+            lineNumber: 150,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV(
@@ -123,7 +123,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               onClick: () => onLayer(layer === "search" ? null : "search"),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-                lineNumber: 161,
+                lineNumber: 164,
                 columnNumber: 25
               })
             },
@@ -131,13 +131,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-              lineNumber: 150,
+              lineNumber: 153,
               columnNumber: 21
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-          lineNumber: 146,
+          lineNumber: 149,
           columnNumber: 17
         }) : null,
         children,
@@ -159,7 +159,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               search.onChoose(item);
             } }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-              lineNumber: 170,
+              lineNumber: 173,
               columnNumber: 21
             })
           },
@@ -167,7 +167,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 167,
+            lineNumber: 170,
             columnNumber: 17
           }
         ) : null,
@@ -190,7 +190,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 177,
+            lineNumber: 180,
             columnNumber: 17
           }
         ) : null
@@ -200,7 +200,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-      lineNumber: 140,
+      lineNumber: 143,
       columnNumber: 9
     }
   );

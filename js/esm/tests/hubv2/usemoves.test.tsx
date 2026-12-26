@@ -33,7 +33,7 @@ import {createTree, insertChildren, settleMove} from '../../src/hubv2/tree';
 import type {Placed, Tree} from '../../src/hubv2/tree';
 import type {FocusPlace} from '../../src/hubv2/undo';
 import {SILENCE, useMoves} from '../../src/hubv2/usemoves';
-import type {MovesHost} from '../../src/hubv2/usemoves';
+import type {Moves, MovesHost} from '../../src/hubv2/usemoves';
 import {fakeCore} from './fakecore';
 import type {FakeCore} from './fakecore';
 
@@ -302,16 +302,40 @@ describe('one thing at a time', () => {
         expect(done).toEqual(['at once', 'second, 2']);
     });
 
+    it('what opens nothing is all done after it, in the order it was asked, beside the last that opens something', async() => {
+        const moves = draw();
+        const done: string[] = [];
+        const letgo = hold();
+        act(() => {
+            moves.current.move(moveAsk(tree, 12, atTheEnd(2)));
+        });
+        await pass();
+        moves.current.afterwards(() => done.push('hide 3'), false);
+        moves.current.afterwards(() => done.push('open A'));
+        moves.current.afterwards(() => done.push('hide 4'), false);
+        moves.current.afterwards(() => done.push('open B'));
+        moves.current.afterwards(() => done.push('show 3'), false);
+        await letgo();
+        expect(done).toEqual(['hide 3', 'hide 4', 'open B', 'show 3']);
+        // Nothing of it is left for the next move.
+        act(() => {
+            moves.current.move(moveAsk(tree, 12, atTheEnd(3)));
+        });
+        await pass();
+        expect(done).toHaveLength(4);
+    });
+
     it('lets go of what waited when the move ends in a question', async() => {
         const moves = draw({rule: true});
         const done: string[] = [];
         act(() => {
             moves.current.move(moveAsk(tree, 12, atTheEnd(2)));
             moves.current.afterwards(() => done.push('a second dialogue'));
+            moves.current.afterwards(() => done.push('a structure hidden'), false);
         });
         await pass();
         expect(moves.current.question).not.toBeNull();
-        expect(done).toEqual([]);
+        expect(done).toEqual(['a structure hidden']);
     });
 });
 
@@ -621,6 +645,111 @@ describe('what went wrong', () => {
     });
 });
 
+/** What is told after something went wrong, by its name, and what then stands in the message. */
+type Told = [string, (moves: Moves) => void, string[]];
+
+describe('what went wrong and what is told after it', () => {
+    const lost = (id: number): Flight => ({ask: moveAsk(tree, id, atTheEnd(2)), rules: [],
+        was: {parent: 1, index: 1, after: 11, before: null, total: 3}, position: 1});
+    const notice = {undo: jest.fn(), back: jest.fn()};
+
+    /**
+     * What stands in the message: the words of each, what went wrong before first.
+     *
+     * @param {object} moves The hook's result.
+     * @returns {Array} The words.
+     */
+    const lines = (moves: ReturnType<typeof draw>): string[] => {
+        const {toast} = moves.current;
+        return toast ? [...toast.standing, toast].map(({text}) => text) : [];
+    };
+
+    it.each<Told>([
+        ['how far a run is', (moves) => moves.going('1 OF 2'), ['WRONG', '1 OF 2']],
+        ['how a run ended', (moves) => {
+            moves.going('1 OF 1');
+            moves.notify({text: 'DONE', said: 'DONE', failed: false}, {...notice, undo: null});
+        }, ['WRONG', 'DONE']],
+        ['a run that ended with nothing to tell', (moves) => {
+            moves.going('1 OF 1');
+            moves.going(null);
+        }, ['WRONG']],
+        ['a clearing', (moves) => moves.notify({text: 'CLEARED', said: 'CLEARED', failed: false}, notice), ['WRONG', 'CLEARED']],
+        ['something else that went wrong', (moves) => moves.tell({text: 'ALSO', said: 'ALSO', failed: true}), ['WRONG', 'ALSO']],
+    ])('stays with its move under %s', (_, next, told) => {
+        const moves = draw();
+        const flight = lost(12);
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}, flight));
+        act(() => next(moves.current));
+        expect(lines(moves)).toEqual(told);
+        const {toast} = moves.current;
+        expect([...toast?.standing ?? [], toast][0]?.flight).toBe(flight);
+        expect(moves.current.failure()).toContain('WRONG');
+    });
+
+    it('stays under a move that ended well while it was told', async() => {
+        const moves = draw();
+        const letgo = hold();
+        act(() => {
+            moves.current.move(moveAsk(tree, 12, atTheEnd(2)));
+        });
+        await pass();
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}));
+        await letgo();
+        expect(lines(moves)).toHaveLength(2);
+        expect(moves.current.toast).toMatchObject({said: 'C12 TO C2 2/2', undo: true, failed: false, standing: [{text: 'WRONG'}]});
+        // The move's own offer ends with another write, and what went wrong does not.
+        act(() => moves.current.wrote());
+        expect(lines(moves)).toEqual(['WRONG']);
+    });
+
+    it('is left alone once the time of what is told under it is up, and goes with it when the person closes both', () => {
+        const moves = draw();
+        const flight = lost(12);
+        const clear = () => moves.current.notify({text: 'CLEARED', said: 'CLEARED', failed: false}, notice);
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}, flight));
+        act(clear);
+        act(() => moves.current.closeToast(false));
+        expect(moves.current.toast).toMatchObject({text: 'WRONG', failed: true, undo: false, flight, standing: []});
+        expect(moves.current.toast?.notice).toBeUndefined();
+        act(clear);
+        act(() => moves.current.closeToast());
+        expect(moves.current.toast).toBeNull();
+    });
+
+    it('is closed over a run, which is still told', () => {
+        const moves = draw();
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}));
+        act(() => moves.current.going('1 OF 2'));
+        act(() => moves.current.closeToast());
+        expect(lines(moves)).toEqual(['1 OF 2']);
+        expect(moves.current.failure()).toBeNull();
+    });
+
+    it('is told once when it is the same, and is read again without the others', async() => {
+        const moves = draw();
+        const [first, second] = [lost(12), lost(13)];
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}));
+        act(() => moves.current.tell({text: 'WRONG', said: 'WRONG', failed: true}));
+        act(() => moves.current.closeToast(false));
+        expect(lines(moves)).toEqual(['WRONG']);
+        act(() => moves.current.tell({text: 'FIRST', said: 'FIRST', failed: true}, first));
+        act(() => moves.current.tell({text: 'SECOND', said: 'SECOND', failed: true}, second));
+        // Another place for one of them: that one can be read no more.
+        act(() => moves.current.wrote([12]));
+        expect([...moves.current.toast?.standing ?? [], moves.current.toast].map((item) => item?.flight))
+            .toEqual([null, null, second]);
+        act(() => moves.current.again(second));
+        expect(lines(moves)).toEqual(['WRONG', 'FIRST']);
+        await pass(SETTLE_WAIT * 20);
+        expect(lines(moves)).toHaveLength(3);
+        // The next move is the person going on: it takes everything away.
+        await act(() => moves.current.move(moveAsk(tree, 11, atTheEnd(2))));
+        expect(lines(moves)).toHaveLength(1);
+        expect(moves.current.toast).toMatchObject({undo: true});
+    });
+});
+
 describe('a question and what else is open', () => {
     it('closes what was opened while the move was read, and nothing when there is no question', async() => {
         const moves = draw({rule: true});
@@ -718,6 +847,32 @@ describe('a message about something else than a move', () => {
         await act(() => moves.current.run(async({free}) => free()));
         expect(moves.current.toast).toMatchObject({text: 'HELD', undo: false});
         expect(moves.current.toast?.notice).toBeUndefined();
+    });
+});
+
+describe('how far a run of several is', () => {
+    it('is one message until it is told how it ended, and goes when nothing is', () => {
+        const moves = draw();
+        act(() => moves.current.going('1 OF 2'));
+        const {serial} = moves.current.toast ?? {};
+        act(() => moves.current.going('2 OF 2'));
+        expect(moves.current.toast).toMatchObject({text: '2 OF 2', going: true, serial, failed: false, undo: false});
+        expect(host.said).toEqual(['1 OF 2', '2 OF 2']);
+        act(() => moves.current.going(null));
+        expect(moves.current.toast).toBeNull();
+        // What was told of its end stays.
+        act(() => moves.current.going('1 OF 1'));
+        act(() => moves.current.tell({text: 'NOT', said: 'NOT', failed: true}));
+        act(() => moves.current.going(null));
+        expect(moves.current.toast).toMatchObject({text: 'NOT', failed: true});
+        expect(moves.current.toast?.going).toBeUndefined();
+    });
+
+    it('is not left standing by a page that comes back from memory, whose run nobody will hear of', () => {
+        const moves = draw();
+        act(() => moves.current.going('1 OF 2'));
+        act(() => comeBack(true));
+        expect(moves.current.toast).toBeNull();
     });
 });
 

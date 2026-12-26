@@ -238,8 +238,11 @@ export type InsightRule = {
     canfire: boolean,
 };
 
-/** One finding of the checker: its code (strings hubv2_check_<code> and _desc), the competency (0: the framework). */
-export type InsightCheck = {code: string, competencyid: number, params: {name: string, value: string}[]};
+/**
+ * One finding of the checker: its code (string hubv2_check_<code>), the competency, what fills its words, and the first-level
+ * competency it is under, itself on that level, 0 for one that is out of the tree.
+ */
+export type InsightCheck = {code: string, competencyid: number, params: {name: string, value: string}[], branchid: number};
 
 /**
  * What local_dimensions_get_framework_insights answers for one framework, field for field its
@@ -254,7 +257,9 @@ export type Insights = {
     rules: InsightRule[],
     relations: {competencyid: number, count: number}[],
     pairs: {a: number, b: number}[],
+    // The findings in the tree's order, and the names of the first-level competencies they are under.
     checks: InsightCheck[],
+    branches: {id: number, name: string}[],
     summary: {competencies: number, maxdepth: number, withrule: number, relations: number, findings: number},
 };
 

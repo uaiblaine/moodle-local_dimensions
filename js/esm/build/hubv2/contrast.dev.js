@@ -111,12 +111,12 @@ const nearestReadable = /* @__PURE__ */ __name((colour, others) => {
   }
   return best && { colour: best.colour, ratio: best.ratio };
 }, "nearestReadable");
-const suggestionsFor = /* @__PURE__ */ __name((pairs) => {
+const suggestionsFor = /* @__PURE__ */ __name((pairs, parts = ["text", "background"]) => {
   const lowest = lowestRatio(pairs);
   if (lowest === null || lowest >= MIN_CONTRAST) {
     return [];
   }
-  return ["text", "background"].flatMap((part) => {
+  return ["text", "background"].filter((part) => parts.includes(part)).flatMap((part) => {
     const shared = new Set(pairs.map((pair) => pair[part]));
     const other = part === "text" ? "background" : "text";
     const found = shared.size === 1 ? nearestReadable(pairs[0][part], pairs.map((pair) => pair[other])) : null;

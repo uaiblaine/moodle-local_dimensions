@@ -33,10 +33,11 @@
  * the competency (focusreturn.ts).
  *
  * The bulk dock opens it with several competencies, the topmost picked (bulk.topmost): its title counts them, its
- * body names the first five, none of them or their descendants can be chosen, a parent they all have is refused, and
- * once a parent is chosen it says how many already under it are skipped. They go to the end, so it has no position. Its rule
- * notes name the parents of the ones that move. It then returns the focus to the dock's button, and "Pick on the map" is not
- * offered.
+ * body names them, none of them or their descendants can be chosen, and it says how many of the picks are inside the ones that
+ * move, that such a move is not undone in one step and, at the end, how many already under the parent are skipped. They land as
+ * one block, at the end until another place is chosen; a place that takes too many of core's calls is not moved to
+ * (blockplace.ts). Its rule notes name the parents of the ones that move. It then returns the focus to the dock's button, and
+ * "Pick on the map" is not offered.
  *
  * @module     local_dimensions/hubv2/MoveDialog
  * @copyright  2026 Anderson Blaine
@@ -46,19 +47,20 @@
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 import {notifyError} from './amd';
+import {CALLS_MAX, CALLS_SLOW} from './blockplace';
 import Dialog from './Dialog';
 import {FRAMEWORK_ID, parentKey} from './graph';
 import {keyAction, navOrder} from './keynav';
 import {ruleNotes} from './move';
 import type {ErasedRule, ReadAsk, Reading} from './moves';
-import {atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
-import {movePlan, preview} from './bulk';
+import {movePlan} from './bulk';
 import {hitSelectable, parentChoices, pickerTree, sharedParent} from './moveparents';
 import type {ParentChoice} from './moveparents';
 import {rowIndent} from './outlinerows';
 import {searchable} from './paletteitems';
 import {track} from './pending';
+import PickedNames from './PickedNames';
 import PositionField from './PositionField';
 import {search} from './repository';
 import {fill, fillCount, fillObject} from './strings';
@@ -78,6 +80,9 @@ export type MoveDialogProps = {
     tree: Tree,
     // The competencies to move: one from a node's menu, the topmost picked from the bulk dock.
     subjects: StructureNode[],
+    // Of several: how many of the picks are inside them, and the ones no pane shows.
+    along?: number,
+    outofsight?: Set<number>,
     frameworkid: number,
     frameworkname: string,
     rtl: boolean,
@@ -177,7 +182,7 @@ const commitLabelOf = (
     bulk: boolean,
     currentparent: number | null,
 ): string => {
-    if (!target || (!bulk && target.id === currentparent)) {
+    if (!target || count === 0 || (!bulk && target.id === currentparent)) {
         return labels.hubv2_move;
     }
     const name = target.name || readname || '';
@@ -190,41 +195,76 @@ const commitLabelOf = (
 };
 
 /**
- * What the bulk dock's move says above the picker: the first five names, and once a parent is chosen how many
- * already under it are skipped. Nothing for one competency.
+ * What the bulk dock's move says above the picker: the names, how many move and how many of the picks go with them, and that it
+ * is not undone in one step. Nothing for one competency that takes no other pick with it.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The lines, or nothing.
  */
-const BulkLines = (props: {labels: Labels, subjects: StructureNode[], skipped: number}): ReactNode => {
-    const {labels, subjects, skipped} = props;
-    if (subjects.length < 2) {
+const BulkLines = (props: {labels: Labels, subjects: StructureNode[], along: number, outofsight?: Set<number>}): ReactNode => {
+    const {labels, subjects, along, outofsight} = props;
+    const several = subjects.length > 1;
+    if (!several && along === 0) {
         return null;
     }
-    const names = preview(subjects.map((subject) => subject.shortname));
+    const words = [
+        ...(along > 0 ? [fillCount(labels, 'hubv2_bulk_move_tomove', subjects.length),
+            fillCount(labels, 'hubv2_bulk_move_along', along)] : []),
+        ...(several ? [labels.hubv2_bulk_move_noundo] : []),
+    ];
     return (
         <>
-            <ul className="local-dimensions-hubv2-bulknames">
-                {names.shown.map((name, index) => <li key={`${index}-${name}`}>{name}</li>)}
-                {names.more > 0 ? <li>{fill(labels.hubv2_bulk_more, String(names.more))}</li> : null}
-            </ul>
-            {skipped > 0 ? (
-                <p className="local-dimensions-hubv2-dialog-label">{fillCount(labels, 'hubv2_bulk_move_skipped', skipped)}</p>
-            ) : null}
+            {several ? <PickedNames labels={labels} rows={subjects.map(({id, shortname}) =>
+                ({id, name: shortname, shown: !outofsight?.has(id)}))} /> : null}
+            <p className="local-dimensions-hubv2-bulkline">{words.join(' ')}</p>
         </>
     );
 };
 
 /**
- * What the dialogue warns of before its buttons: each rule that core erases, and that the move is then for good. Nothing
- * when none is.
+ * Whether a place takes several too many of core's calls. The end takes the fewest there are, so it is never too far.
+ *
+ * @param {object} places The choice of the position.
+ * @returns {boolean} Whether it does.
+ */
+const isTooFar = ({calls, place}: Places): boolean => calls > CALLS_MAX && place?.position !== 'last';
+
+/**
+ * What a place for several costs, once it is worth saying.
+ *
+ * @param {object} labels The labels.
+ * @param {object} places The choice of the position.
+ * @returns {string} The words, '' for nothing to say.
+ */
+const costWords = (labels: Labels, places: Places): string => {
+    if (isTooFar(places)) {
+        return fill(labels.hubv2_bulk_move_toofar, String(places.calls));
+    }
+    return places.calls > CALLS_SLOW ? labels.hubv2_bulk_move_minute : '';
+};
+
+/**
+ * Which of the subjects a chosen place would move, and which the parent already holds, which the end leaves where they are.
+ *
+ * @param {object} tree The workspace's tree.
+ * @param {Array} ids The competencies to move.
+ * @param {object|null} target The chosen parent.
+ * @param {object} places The choice of the position.
+ * @returns {object} The ones that move and the ones skipped.
+ */
+const planOf = (tree: Tree, ids: number[], target: Target | null, places: Places): {move: number[], skipped: number[]} =>
+    (ids.length > 1 && target && places.place?.position === 'last' ? movePlan(tree, ids, target.id) : {move: ids, skipped: []});
+
+/**
+ * What the dialogue warns of right over its buttons, where it is seen however far what is over it was scrolled: each rule that core
+ * erases, and that the move is then for good. Nothing when none is.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The note, or nothing.
  */
 const RuleNote = ({labels, id, rules}: {labels: Labels, id: string, rules: ErasedRule[]}): ReactNode => (rules.length === 0
     ? null : (
-        <div id={id} className="local-dimensions-hubv2-dialog-note">
+        <div id={id} className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss">
             <i className="fa fa-triangle-exclamation" aria-hidden="true" />
             <div>
                 {[...new Set([...ruleNotes(labels, rules), labels.hubv2_moverule_final])]
@@ -254,35 +294,31 @@ const openingOf = (isquestion: boolean, noteid: string): {describedby?: string, 
     (isquestion ? {describedby: noteid, tabIndex: -1} : {});
 
 /**
- * The one competency whose position is chosen, as the dialogue opens; none for several.
+ * What moves and where the tree has it, as the dialogue opens.
  *
  * @param {object} tree The workspace's tree.
  * @param {Array} subjects The competencies to move.
  * @param {object|null} asked The place asked for already.
- * @returns {object|null} The competency.
+ * @returns {object} What moves.
  */
-const moverOf = (tree: Tree, subjects: StructureNode[], asked: Place | null): Mover | null => {
-    if (subjects.length > 1) {
-        return null;
-    }
-    const [{id, parentid}] = subjects;
-    return {id, parent: parentid, index: tree.branches[parentid]?.ids.indexOf(id) ?? -1, asked};
-};
+const moverOf = (tree: Tree, subjects: StructureNode[], asked: Place | null): Mover => ({
+    ids: subjects.map(({id}) => id),
+    stands: subjects.map(({id, parentid}) => ({id, parent: parentid, index: tree.branches[parentid]?.ids.indexOf(id) ?? -1})),
+    asked,
+});
 
 /**
  * The place the button hands over.
  *
  * @param {object|null} target The chosen parent.
  * @param {object} places The choice of the position.
- * @param {number} moving How many competencies would move.
- * @param {boolean} bulk Whether several do, which go to the end.
- * @returns {object|null} The place; null while it is not known, or when nothing would change.
+ * @returns {object|null} The place; null while it is not known, when nothing would change, or when it takes several too long.
  */
-const placeToSend = (target: Target | null, places: Places, moving: number, bulk: boolean): Place | null => {
-    if (target === null || places.reading || places.same || moving === 0) {
+const placeToSend = (target: Target | null, places: Places): Place | null => {
+    if (target === null || places.reading || places.same || isTooFar(places)) {
         return null;
     }
-    return bulk ? atTheEnd(target.id) : places.place;
+    return places.place;
 };
 
 /**
@@ -324,10 +360,8 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
 
     const choices = useMemo(() => parentChoices(tree, open, ids, topname), [tree, open, ids, topname]);
     const order = useMemo(() => navOrder(pickerTree(tree, open, ids)), [tree, open, ids]);
-    // Which of the subjects a chosen parent would move, and which it already holds.
-    const plan = bulk && target ? movePlan(tree, ids, target.id) : {move: ids, skipped: []};
     // The parents the moved ones leave, each once, as a key the notes' effect can compare.
-    const leaving = [...new Set(plan.move.map((subject) => tree.nodes[subject]?.parentid ?? ROOT))].join(',');
+    const leaving = [...new Set(ids.map((subject) => tree.nodes[subject]?.parentid ?? ROOT))].join(',');
     const searching = searchable(query);
 
     useEffect(() => {
@@ -355,11 +389,40 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     // Read once, as the dialogue opens: a question that comes again opens another.
     const [mover] = useState(() => moverOf(tree, subjects, asking.place));
     const places = usePlaces(target ? target.id : null, leaving, mover, asking.rules, read);
+    const plan = planOf(tree, ids, target, places);
 
-    // The parent the tree opens on is in sight.
+    // What the person chooses among is in sight: the parent the tree opens on; for several, whose names may take the room of a low
+    // window, the list itself; and what a search found, once it has. The field last, which has the focus.
     useEffect(() => {
-        treeRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
-    }, []);
+        const list = treeRef.current;
+        if (bulk) {
+            list?.scrollIntoView?.({block: 'nearest'});
+            field.current?.scrollIntoView?.({block: 'nearest'});
+        } else {
+            list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
+        }
+    }, [bulk]);
+    useEffect(() => {
+        if (hits !== null) {
+            hitsRef.current?.firstElementChild?.scrollIntoView?.({block: 'nearest'});
+            field.current?.scrollIntoView?.({block: 'nearest'});
+        }
+    }, [hits]);
+
+    // So are the parent chosen and its position, which the note about the rules leaves less room for once it is there. The parent
+    // last: it may have the focus.
+    const chosen = `${target?.id} ${places.control?.kind} ${places.rules.length}`;
+    const seen = useRef(chosen);
+    const position = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (seen.current === chosen) {
+            return;
+        }
+        seen.current = chosen;
+        const list = treeRef.current ?? hitsRef.current;
+        position.current?.scrollIntoView?.({block: 'nearest'});
+        list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block: 'nearest'});
+    }, [chosen]);
 
     /**
      * Focus a row of the tree once it is drawn.
@@ -475,18 +538,19 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
      * @returns {void}
      */
     const chooseHit = (item: PathItem): void => {
-        if (hitSelectable(item, ids, currentparent)) {
+        if (hitSelectable(item, ids)) {
             setTarget({id: item.id, name: item.shortname});
         }
     };
 
-    const place = placeToSend(target, places, plan.move.length, bulk);
+    const place = placeToSend(target, places);
     const activekey = choices.some((choice) => choice.key === active) ? active : FRAMEWORK_ID;
 
     return (
         <Dialog labelledby={titleid} describedby={opening.describedby}
             className="local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog"
-            initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose} onLostFocus={onLostFocus}>
+            rises initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose}
+            onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title">
                     {titleOf(labels, subjects)}
@@ -497,7 +561,7 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                 </button>
             </div>
             <div className="local-dimensions-hubv2-dialog-body">
-                <BulkLines labels={labels} subjects={subjects} skipped={target ? plan.skipped.length : 0} />
+                <BulkLines labels={labels} subjects={subjects} along={props.along ?? 0} outofsight={props.outofsight} />
                 <label className="visually-hidden" htmlFor={`${id}-search`}>{labels.hubv2_moveto_search}</label>
                 <input
                     ref={field}
@@ -527,7 +591,7 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                         <ul ref={hitsRef} className="local-dimensions-hubv2-picklist" role="listbox"
                             aria-labelledby={`${id}-parent`} onKeyDown={onHitsKey}>
                             {(hits?.items ?? []).map((item, index) => {
-                                const selectable = hitSelectable(item, ids, currentparent);
+                                const selectable = hitSelectable(item, ids);
                                 return (
                                     <li
                                         key={item.id}
@@ -601,9 +665,18 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
                         ))}
                     </ul>
                 )}
-                {!bulk && target ? <PositionField labels={labels} places={places} /> : null}
-                <RuleNote labels={labels} id={`${id}-note`} rules={places.rules} />
+                {target ? (
+                    <div ref={position} className="local-dimensions-hubv2-placefield">
+                        <PositionField labels={labels} places={places} cost={costWords(labels, places)} />
+                    </div>
+                ) : null}
+                {plan.skipped.length > 0 ? (
+                    <p className="local-dimensions-hubv2-bulkline">
+                        {fillCount(labels, 'hubv2_bulk_move_skipped', plan.skipped.length)}
+                    </p>
+                ) : null}
             </div>
+            <RuleNote labels={labels} id={`${id}-note`} rules={places.rules} />
             <div className="local-dimensions-hubv2-dialog-foot">
                 {canpick ? (
                     <button type="button" className="btn btn-sm btn-outline-secondary me-auto" onClick={onPick}>

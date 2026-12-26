@@ -266,6 +266,8 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And the "inert" attribute of "#dynamictabs-tabs" "css_element" should be set
     And the "inert" attribute of "nav.navbar.fixed-top" "css_element" should be set
     # The first Escape lets go of the picks alone.
+    # A box shows on its row's hover until something is picked.
+    And I hover "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']]" "xpath_element"
     And I click on "Select Domain A" "checkbox"
     And I should see "1 selected" in the "[data-region='bulk-dock']" "css_element"
     And I press the escape key

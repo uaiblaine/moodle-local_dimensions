@@ -9,4 +9,4 @@
  * @module     local_dimensions/hubv2/escape
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const a=["layer","field","move","picks","expanded"],s=e=>a.find(o=>e[o])??null;export{s as escapeUse};
+ */const o=["layer","field","move","area","picks","expanded"],s=e=>o.find(a=>e[a])??null;export{s as escapeUse};

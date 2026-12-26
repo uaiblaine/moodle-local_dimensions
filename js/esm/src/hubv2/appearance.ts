@@ -29,6 +29,12 @@ import {fillObject} from './strings';
 import type {Labels} from './strings';
 import type {StructureNode} from './types';
 
+/**
+ * The field the whole form is opened at from the appearance window: the first of the two colours, constants::CFIELD_CUSTOMBGCOLOR
+ * as core names its field.
+ */
+export const FORM_SECTION = 'customfield_local_dimensions_custombgcolor';
+
 /** One line of the opened row: its label, its value and, for a colour, the colour. */
 export type AppearanceLine = {key: string, label: string, value: string, colour: string};
 

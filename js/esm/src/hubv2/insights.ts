@@ -29,6 +29,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {findingParts, orderFindings} from './findings';
+import type {FindingPart} from './findings';
 import type {Insights, InsightCheck, InsightRule, InsightUsage, UsageLevel} from './types';
 
 /** The lenses, in the menu's order (hub_map::LENSES). */
@@ -87,6 +89,11 @@ export type InsightsIndex = {
     relations: Map<number, number>,
     // The findings of each competency, 0 for the framework, in the answer's order.
     checks: Map<number, InsightCheck[]>,
+    // The findings in the checker's order and its parts, worked out once for an answer: there may be thousands.
+    findings: InsightCheck[],
+    parts: FindingPart[],
+    // The names of the first-level competencies with a finding, on them or under them.
+    branches: Map<number, string>,
 };
 
 /**
@@ -111,7 +118,9 @@ export const indexInsights = (answer: Insights): InsightsIndex => {
     answer.checks.forEach((check) => {
         checks.set(check.competencyid, [...(checks.get(check.competencyid) ?? []), check]);
     });
-    return {answer, usage, rules, ruled, relations, checks};
+    const findings = orderFindings(answer.checks);
+    return {answer, usage, rules, ruled, relations, checks, findings, parts: findingParts(findings),
+        branches: new Map(answer.branches.map(({id, name}) => [id, name]))};
 };
 
 /**
@@ -132,6 +141,10 @@ export type Latest = {
     current: (ticket: number) => boolean,
     // Drop every request made so far (a framework left behind).
     drop: () => void,
+    // Keep hold of the newest request, for whoever has to wait for it.
+    keep: (request: Promise<unknown>) => void,
+    // Resolves once no request is on its way, one that took another's place meanwhile included. Never rejects.
+    idle: () => Promise<void>,
 };
 
 /**
@@ -142,6 +155,7 @@ export type Latest = {
  */
 export const latest = (): Latest => {
     let last = 0;
+    let out: Promise<unknown> = Promise.resolve();
     return {
         /**
          * Start a request.
@@ -163,6 +177,27 @@ export const latest = (): Latest => {
          */
         drop: () => {
             last++;
+        },
+        /**
+         * Keep hold of the newest request.
+         *
+         * @param {Promise} request The request.
+         * @returns {void}
+         */
+        keep: (request) => {
+            out = request.catch(() => undefined);
+        },
+        /**
+         * Wait until no request is on its way.
+         *
+         * @returns {Promise} Resolves then.
+         */
+        idle: async() => {
+            let seen = null;
+            while (seen !== out) {
+                seen = out;
+                await seen;
+            }
         },
     };
 };
@@ -194,8 +229,6 @@ export type InsightFacts = {
     findings: number | null,
     // The framework's numbers, null before.
     summary: Insights['summary'] | null,
-    // The findings, none before.
-    checks: Insights['checks'],
 };
 
 /**
@@ -205,6 +238,5 @@ export type InsightFacts = {
  * @returns {object} The facts.
  */
 export const insightFacts = (index: InsightsIndex | null): InsightFacts => (index
-    ? {usagelevel: index.answer.usagelevel, findings: index.answer.checks.length, summary: index.answer.summary,
-        checks: index.answer.checks}
-    : {usagelevel: null, findings: null, summary: null, checks: []});
+    ? {usagelevel: index.answer.usagelevel, findings: index.findings.length, summary: index.answer.summary}
+    : {usagelevel: null, findings: null, summary: null});

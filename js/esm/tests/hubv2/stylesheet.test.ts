@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
@@ -83,8 +83,12 @@ describe('the map\'s foot', () => {
     });
 
     it('sticks above the bulk dock, sixteen pixels off it, and the message stands over it', () => {
-        expect(rule(`${P}mapslot`)).toMatchObject({'position': 'sticky', 'height': '0',
+        // As tall as what it holds, which the map gives back: with no height that would rise over the tree above the map.
+        expect(rule(`${P}mapslot`)).toMatchObject({'position': 'sticky', 'pointer-events': 'none',
+            'height': 'calc(1rem + var(--local-dimensions-hubv2-mapfoot))',
             'bottom': 'calc(var(--local-dimensions-hubv2-messagefoot) - 0.5rem)'});
+        expect(rule(`${P}canvas > .react-flow`)['margin-bottom']).toBe('calc(-1rem - var(--local-dimensions-hubv2-mapfoot))');
+        expect(rule(`${P}mapslot > ${P}movetoast`)['pointer-events']).toBe('auto');
         expect(rule(`${P}layout`)['--local-dimensions-hubv2-messagefoot']).toBe('0.5rem');
         expect(rule(`${P}mapslot > ${P}movetoast`).bottom).toBe('calc(1.5rem + var(--local-dimensions-hubv2-mapfoot))');
         expect(rule(`${P}mapfoot`).bottom).toBe('1rem');
@@ -141,9 +145,14 @@ describe('an outline\'s row', () => {
 
     it('takes before its name and at its end what the room for the name is counted from', () => {
         const band = px(`${P}mark`, 'width') + px(`${P}mark`, 'margin-inline-end');
-        // The margin of the box and of the chevron is one rule for the two.
-        const margin = px(`${P}orow > ${P}pickwrap`, 'margin-inline-end');
-        const start = 4 + px(`${P}pickwrap`, 'width') + margin + px(`${P}otoggle`, 'width') + margin + band;
+        // The room round the box is pressed too, and its margins give it back.
+        const [before, after] = rule(`${P}orow > ${P}pickwrap`)['margin-inline'].split(' ').map((value) => parseFloat(value) * 16);
+        const box = px(`${P}pickwrap`, 'width') + 2 * px(`${P}pickwrap`, 'padding-inline');
+        expect([box, px(`${P}pickwrap`, 'min-height'), rule(`${P}pickwrap`)['box-sizing']]).toEqual([24, 24, 'content-box']);
+        // The box is drawn where the row begins.
+        expect(before + px(`${P}pickwrap`, 'padding-inline')).toBe(0);
+        const chevron = px(`${P}otoggle`, 'width') + px(`${P}orow > ${P}otoggle`, 'margin-inline-end');
+        const start = 4 + before + box + after + chevron + band;
         expect(band).toBe(BAND_FRAME);
         expect(2 * px(`${P}tree`, 'padding') + start + px(`${P}orow`, 'padding-inline-end')).toBe(ROW_FRAME);
         expect(rule(`${P}orow`).gap).toBeUndefined();
@@ -172,7 +181,8 @@ describe('an outline\'s row', () => {
 
 describe('a row under the pointer, or with the focus', () => {
     const P = '.local-dimensions-hubv2-';
-    const ROW = `${P}tree ${P}orow`;
+    // Core takes the ring of a closed item away with a rule of three, in a sheet that comes later.
+    const ROW = `:root ${P}tree ${P}orow`;
 
     it('changes its ground to the family\'s hover, which is never the pane\'s own colour', () => {
         expect(rule(`${P}orow:hover`)).toEqual({'background-color': 'var(--local-dimensions-hover)'});
@@ -180,12 +190,32 @@ describe('a row under the pointer, or with the focus', () => {
 
     it('has one ring, its own and for the keyboard, a leaf and an open parent alike', () => {
         expect(css).toContain(`\n${ROW}:focus,\n${ROW}[aria-expanded="true"]:focus > :first-child {\n    box-shadow: none;\n}`);
-        // As heavy as the rule above, or core's, which comes after the plugin's sheet, takes the outline away.
         expect(rule(`${ROW}:focus-visible`)).toEqual(
             {'outline': 'var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring)',
                 'outline-offset': 'calc(-1 * var(--local-dimensions-focus-width))'});
-        // The current row keeps its edge.
-        expect(css).toContain(`,\n${ROW}${P}orow-selected:focus {\n    background-color: var(--local-dimensions-brand-tint);`);
+        // The current row keeps its ground and its edge.
+        expect(css).toContain(`,\n${P}tree ${P}orow${P}orow-selected:focus {\n`
+            + '    background-color: var(--local-dimensions-brand-tint);');
+    });
+});
+
+describe('the current item and a picked one', () => {
+    const P = '.local-dimensions-hubv2-';
+    const CURRENT = `${P}tree ${P}orow${P}orow-selected:focus`;
+    // One that is both looks current, whatever comes last.
+    const PICKED = `:root ${P}tree ${P}orow-picked:not(${P}orow-selected)`;
+
+    it('share no sign in the tree: a ground and a strong edge are the current one\'s', () => {
+        expect(rule(CURRENT)).toEqual({'background-color': 'var(--local-dimensions-brand-tint)',
+            'box-shadow': 'inset 0 0 0 1px var(--local-dimensions-brand-ink)'});
+        expect(rule(PICKED)).toEqual({'box-shadow': 'inset 0 0 0 1px var(--local-dimensions-brand-edge)'});
+    });
+
+    it('share none on the map, where a ground is a lens\'s', () => {
+        const edge = '--local-dimensions-hubv2-card-edge-colour';
+        expect(rule(`${P}card${P}selected`)[edge]).toBe('var(--local-dimensions-brand-ink)');
+        expect(rule(`${P}card${P}card-picked`)[edge]).toBe('var(--local-dimensions-picked-line)');
+        expect(rule(`${P}card${P}card-picked`)['background-color']).toBeUndefined();
     });
 });
 
@@ -208,7 +238,9 @@ describe('a card of the map', () => {
     });
 
     it('keeps the width of the current one\'s edge and of the ring on the screen, however far the map is', () => {
-        expect(rule(`${P}card${P}selected`)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`);
+        [`${P}card${P}selected`, `${P}card${P}card-picked`].forEach((card) =>
+            expect(rule(card)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`));
+        expect(rule(`${P}card-picked ${P}cardpick`).transform).toBe(`scale(calc(1 / ${ZOOM}))`);
         expect(rule('.local-dimensions-hubv2 .react-flow__node:focus-visible')).toEqual({
             'outline-width': `round(up, calc(var(--local-dimensions-focus-width) / ${ZOOM}), 1px)`,
             'outline-style': 'solid',
@@ -255,7 +287,7 @@ describe('the message about a move', () => {
         expect(rule(`${P}stacked ${P}orow`)['scroll-margin-block'])
             .toBe('4.5rem calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot))');
         // The dock is over everything at the window's foot, and the message above it.
-        expect(rule(`${P}messageslot`).bottom).toBe('var(--local-dimensions-hubv2-messagefoot)');
+        expect(rule(`${P}treestand`)).toMatchObject({position: 'sticky', bottom: 'var(--local-dimensions-hubv2-messagefoot)'});
         expect(parseFloat(rule(`${P}main ${P}dock`).bottom) * 16).toBe(Number((/const DOCK_STANDS = (\d+);/).exec(hub)?.[1]));
     });
 });
@@ -265,5 +297,85 @@ describe('the button in a failure\'s red box', () => {
         const box = '.local-dimensions-hubv2-insights-failed';
         expect(rule(`${box} .btn`)['--bs-btn-color']).toBe(rule(box).color);
         expect(rule(box).color).toContain('danger-ink');
+    });
+});
+
+describe('what is a colour and nothing else', () => {
+    it('keeps it in forced colours', () => {
+        const block = (/@media \(forced-colors: active\) \{\s+\.local-dimensions-hubv2-cardband,([^}]*)\}/).exec(css)?.[1] ?? '';
+        expect(block).toContain('forced-color-adjust: none');
+        ['.local-dimensions-hubv2-band', '.local-dimensions-hubv2-swatch', '.local-dimensions-colour-fill']
+            .forEach((part) => expect(block).toContain(part));
+    });
+});
+
+describe('the window of a move in a low window of the browser', () => {
+    it('begins half a rem from the top, and ends a rem from the foot', () => {
+        const P = '.local-dimensions-hubv2-';
+        const foot = parseFloat(rule(`${P}scrim`).padding.split(' ')[2]);
+        const low = css.split('@media (max-height: 43.75rem) {')[1]?.split('\n}\n')[0] ?? '';
+        const head = parseFloat((/scrim--rises \{\s+padding-top: ([\d.]+)rem/).exec(low)?.[1] ?? '');
+        const less = parseFloat((/movedialog \{\s+max-height: calc\(100vh - ([\d.]+)rem\)/).exec(low)?.[1] ?? '');
+        expect([head, less]).toEqual([0.5, 0.5 + foot]);
+    });
+});
+
+describe('what the theme\'s sheet, which comes after this one, sets with a class or a state', () => {
+    // As the theme writes them: `.fa {line-height: 1}`, `input:focus-visible` and `[tabindex]:focus-visible {outline: …}`.
+    // A :not() weighs what is in it.
+    const weight = (selector: string): number => (selector.match(/[.[]|:(?!:|not\()/g) ?? []).length;
+
+    it('leaves the search\'s icon in the middle of its field', () => {
+        const icon = '.local-dimensions-hubv2-search .local-dimensions-hubv2-search-icon';
+        expect(rule(icon)['line-height']).toBe(rule('.local-dimensions-hubv2-search-field').height);
+        expect(rule('.local-dimensions-hubv2-search-icon')).toEqual({});
+    });
+
+    it('draws one ring round the search of a list, the box\'s', () => {
+        expect(rule(':root .local-dimensions-hubv2-popsearch input').outline).toBe('none');
+        expect(rule('.local-dimensions-hubv2-popsearch:focus-within').outline).toContain('focus-ring');
+    });
+
+    it('moves no ring that is drawn inside its box out of it, where a list would cut it', () => {
+        const inside = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*outline-offset: calc\(-1[^{}]*)\}/g)]
+            .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
+            .filter((selector) => selector.includes('hubv2') && selector.endsWith(':focus-visible'));
+        expect(inside.length).toBeGreaterThan(10);
+        expect(inside.filter((selector) => weight(selector) < 3)).toEqual([]);
+        // What is an item of a tree has a rule of core's of three on it: [role="treeitem"]:not([aria-expanded="true"]):focus.
+        const items = inside.filter((selector) => (/-(orow|pick):focus-visible$/).test(selector));
+        expect(items).toHaveLength(2);
+        expect(items.filter((selector) => weight(selector) < 4)).toEqual([]);
+    });
+
+    it('takes no edge from an item of a tree that has the focus', () => {
+        const P = '.local-dimensions-hubv2-';
+        const flat = css.replace(/\/\*[^]*?\*\//g, '');
+        // Each with the focus, after the rule that takes core's shadow away, and as heavy.
+        [[`${P}orow:focus`, `${P}orow-picked:not(${P}orow-selected)`], [`${P}orow:focus`, `${P}orow${P}orow-selected:focus`],
+            [`${P}orow:focus`, `${P}orow${P}orow-into`], [`${P}pick:focus`, `${P}pick${P}pick--chosen:focus`]]
+            .forEach(([none, edge]) => {
+                const [first, then] = [none, edge].map((end) => [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+                    .filter(([, , body]) => body.includes('box-shadow'))
+                    .flatMap((found) => found[1].split(',').map((one) => ({at: found.index, one: one.trim()})))
+                    .find(({one}) => one.endsWith(end) && weight(one) >= 4));
+                expect([none, first === undefined, edge, then === undefined]).toEqual([none, false, edge, false]);
+                expect(then?.at ?? 0).toBeGreaterThan(first?.at ?? Infinity);
+            });
+    });
+
+    it('gives none of its padding or edge to a button of its own that has a rule here', () => {
+        // Every class that stands beside `btn` in the workspace's sources, and the rules it has here.
+        const sources = readdirSync(join(__dirname, '../../src/hubv2')).filter((name) => name.endsWith('.tsx'))
+            .map((name) => readFileSync(join(__dirname, '../../src/hubv2', name), 'utf8')).join('\n');
+        const beside = new Set([...sources.matchAll(/["'`]btn [^"'`]*/g)]
+            .flatMap(([classes]) => classes.match(/local-dimensions-[\w-]+/g) ?? []));
+        expect([...beside]).toEqual(expect.arrayContaining(
+            ['local-dimensions-hubv2-pickscurrent', 'local-dimensions-hubv2-bulkmore']));
+        const weak = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter(([, , body]) => (/(^|[\s;])(padding|border|text-align|font-size)[\w-]*:/).test(body))
+            .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
+            .filter((selector) => [...beside].some((name) => selector.endsWith(`.${name}`)) && weight(selector) < 2);
+        expect(weak).toEqual([]);
     });
 });

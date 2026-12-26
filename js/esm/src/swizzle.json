@@ -1,9 +1,21 @@
 {
+  "hubv2/AppearanceWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/AreaLayer": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Bar": {
     "eject": "risky",
     "wrap": "risky"
   },
   "hubv2/Boundary": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Checker": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -95,7 +107,15 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/PickedNames": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/PickList": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/PicksList": {
     "eject": "risky",
     "wrap": "risky"
   },

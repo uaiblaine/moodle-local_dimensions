@@ -22,7 +22,9 @@
  */
 
 import {navOrder} from '../../src/hubv2/keynav';
-import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows, rowIndent, rowMeta, scrollToShow} from '../../src/hubv2/outlinerows';
+import {
+    DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows, pageShift, rowIndent, rowMeta, scrollToShow,
+} from '../../src/hubv2/outlinerows';
 import type {OutlineRow} from '../../src/hubv2/outlinerows';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -177,5 +179,17 @@ describe('the inline editor\'s place', () => {
         const rows = outlineRows(sample(), 'Framework');
         expect(editorSlot(rows, 'c2', 'c21')).toBeNull();
         expect(editorSlot(rows, 'c9', null)).toBeNull();
+    });
+});
+
+describe('what the page must move by for something', () => {
+    it('is the least, up or down, and nothing for what is in sight', () => {
+        expect(pageShift(100, 136, 60, 640)).toBe(0);
+        expect(pageShift(620, 656, 60, 640)).toBe(16);
+        expect(pageShift(40, 76, 60, 640)).toBe(-20);
+    });
+
+    it('shows the head of what is taller than what is in sight', () => {
+        expect(pageShift(100, 900, 60, 640)).toBe(40);
     });
 });

@@ -1,1 +1,1 @@
-s/content\.filling === null && content\.trail\)/false)/;
+s/content\.ways\.includes\('list'\)\)/false)/;

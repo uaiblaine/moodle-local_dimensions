@@ -20,7 +20,8 @@
  *
  * It decides nothing: the cross, Escape and the caller's own Cancel all ask the caller (onDismiss), who closes it or
  * not. Its height does not follow its content, so the buttons stay where they are while a form is drawn and an editor
- * loads. The title takes the focus at the opening, and the focus goes back to the element that had it (Dialog.tsx).
+ * loads; one whose fields are all there as it opens takes theirs. The title takes the focus at the opening, and the focus goes
+ * back to the element that had it (Dialog.tsx).
  *
  * @module     local_dimensions/hubv2/Window
  * @copyright  2026 Anderson Blaine
@@ -38,6 +39,8 @@ export type WindowProps = {
     title: string,
     // Whether something is being saved: the cross then says it does nothing.
     busy: boolean,
+    // Whether it is as tall as what it holds, up to what the page lets it, for fields that are all there as it opens.
+    fits?: boolean,
     // The person wants out: Escape or the cross.
     onDismiss: () => void,
     // Where the focus goes on close when the element that had it is gone.
@@ -53,11 +56,13 @@ export type WindowProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The window.
  */
-const Window = ({labels, title, busy, onDismiss, onLostFocus, foot, children}: WindowProps): ReactNode => {
+const Window = ({labels, title, busy, fits = false, onDismiss, onLostFocus, foot, children}: WindowProps): ReactNode => {
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
     return (
-        <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-window"
+        <Dialog labelledby={`${id}-title`} className={fits
+            ? 'local-dimensions-hubv2-dialog local-dimensions-hubv2-window local-dimensions-hubv2-window--fits'
+            : 'local-dimensions-hubv2-dialog local-dimensions-hubv2-window'}
             initialFocus={heading} returnTo="opener" holds="form" onClose={onDismiss} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"

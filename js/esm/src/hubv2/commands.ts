@@ -45,13 +45,13 @@ import type {StructureItem, StructureNode, UsageLevel} from './types';
 export type ActionId =
     'edit' | 'rename' | 'addchild' | 'quicksibling' | 'quickchild'
     | 'moveto' | 'movepick' | 'moveup' | 'movedown'
-    | 'rule' | 'links' | 'relate'
+    | 'rule' | 'links' | 'appearance' | 'relate'
     | 'delete'
     | 'moveroot' | 'movecancel'
     | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
-    | 'expandall' | 'collapseall' | 'addtop' | 'summary' | 'refresh'
-    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding'
+    | 'expandall' | 'collapseall' | 'addtop' | 'pickagain' | 'summary' | 'refresh'
+    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
     | 'fwnew' | 'fwimport'
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
@@ -124,8 +124,13 @@ export type ActionContext = {
     usagelevel?: UsageLevel | null,
     // How many findings the checker has, null before the insights are read.
     findings?: number | null,
-    // How many competencies are picked for the bulk dock; none when not said.
+    // Whether the checker is open, or can be gone back to; it is neither when not said.
+    checking?: boolean,
+    // How many competencies are picked for the bulk dock, and how many the last set let go of had; none when not said.
     picked?: number,
+    lastpicked?: number,
+    // Whether an appearance or a deletion of the dock's is being written; it is not when not said.
+    running?: boolean,
     // Whether the last move can be undone now (undo.ts).
     undoable?: boolean,
 };
@@ -162,6 +167,7 @@ export const ACTIONS: ActionSpec[] = [
         shortcut: {key: 'ArrowDown', alt: true}},
     {id: 'rule', scope: 'node', group: 3, label: 'hubv2_cmd_rule', icon: 'fa-diagram-project', changes: true},
     {id: 'links', scope: 'node', group: 3, label: 'hubv2_cmd_links', icon: 'fa-link', changes: true},
+    {id: 'appearance', scope: 'node', group: 3, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
     {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes', changes: true},
     {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
@@ -185,6 +191,7 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
     {id: 'addtop', scope: 'workspace', group: 3, label: 'managecompetencies_addcompetency', icon: 'fa-plus', changes: true},
+    {id: 'pickagain', scope: 'workspace', group: 3, label: 'hubv2_cmd_pickagain', icon: 'fa-square-check'},
     {id: 'summary', scope: 'workspace', group: 3, label: 'hubv2_cmd_summary', icon: 'fa-chart-simple'},
     {id: 'refresh', scope: 'workspace', group: 3, label: 'core:refresh', icon: 'fa-rotate'},
     {id: 'lensnone', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensnone', icon: 'fa-eye-slash'},
@@ -196,6 +203,7 @@ export const ACTIONS: ActionSpec[] = [
         shortcut: {key: 'F8'}},
     {id: 'prevfinding', scope: 'workspace', group: 5, label: 'hubv2_cmd_prevfinding', icon: 'fa-arrow-up',
         shortcut: {key: 'F8', shift: true}},
+    {id: 'backfindings', scope: 'workspace', group: 5, label: 'hubv2_cmd_backfindings', icon: 'fa-arrow-left'},
     {id: 'fwnew', scope: 'structures', group: 1, label: 'central_frameworks_new', icon: 'fa-plus'},
     {id: 'fwimport', scope: 'structures', group: 1, label: 'central_frameworks_import_title', icon: 'fa-upload'},
     {id: 'bulkappearance', scope: 'bulk', group: 1, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
@@ -234,7 +242,7 @@ export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.
  * Hidden without a competency, without the right to manage it, or while a move is being picked (the
  * panel shows the move's own controls then); the inline editor's actions only while the outline is
  * drawn, picking the new parent only while the map is. Shown but disabled where the action exists and
- * cannot run now: a rule without children, up for the first, down for the last.
+ * cannot run now: a rule without children, up for the first, down for the last, an appearance while another is being written.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -255,6 +263,8 @@ const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
             return context.first ? 'disabled' : 'enabled';
         case 'movedown':
             return context.last ? 'disabled' : 'enabled';
+        case 'appearance':
+            return context.running ? 'disabled' : 'enabled';
         default:
             return 'enabled';
     }
@@ -287,9 +297,34 @@ const coverState = (id: 'expandview' | 'restoreview', context: ActionContext): A
 };
 
 /**
+ * Whether the walk of the findings is offered: the next one and the one before unless there are none, and before the insights
+ * are read, since the walk reads them first; the way back to them, from the tree or the map where the walk leaves the focus,
+ * while the person is at them.
+ *
+ * @param {string} id Which of the three.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const walkState = (id: 'nextfinding' | 'prevfinding' | 'backfindings', context: ActionContext): ActionState =>
+    ((id === 'backfindings' ? context.checking : context.findings !== 0) ? 'enabled' : 'hidden');
+
+/**
+ * Whether a manager outside the move mode is offered what the workspace changes by: adding at the top level of the framework shown,
+ * and picking again the last set let go of, while nothing is picked.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const managersState = (id: 'addtop' | 'pickagain', context: ActionContext): ActionState => {
+    const offered = id === 'addtop' ? !context.elsewhere : !context.picked && (context.lastpicked ?? 0) > 0;
+    return context.frameworkcanmanage && !context.moving && offered ? 'enabled' : 'hidden';
+};
+
+/**
  * Whether an action of the workspace is offered: a view other than the current one, a lens other than the
  * current one (usage only when the viewer is told usage), the whole page or its return, the tree's own commands when
- * there is a tree, adding at the top level for a manager outside the move mode, walking the findings unless there are none.
+ * there is a tree, adding at the top level for a manager outside the move mode, the walk of the findings.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -318,11 +353,12 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
         case 'collapseall':
             return context.empty ? 'hidden' : 'enabled';
         case 'addtop':
-            return context.frameworkcanmanage && !context.moving && !context.elsewhere ? 'enabled' : 'hidden';
+        case 'pickagain':
+            return managersState(spec.id, context);
         case 'nextfinding':
         case 'prevfinding':
-            // Before the insights are read the walk reads them first; with none found there is nowhere to go.
-            return context.findings === 0 ? 'hidden' : 'enabled';
+        case 'backfindings':
+            return walkState(spec.id, context);
         default:
             return 'enabled';
     }
@@ -375,7 +411,11 @@ export const actionState = (id: ActionId, context: ActionContext): ActionState =
     }
     if (spec.scope === 'bulk') {
         // The selection variant exists for a manager only (Design System D129), and the dock while something is picked.
-        return context.frameworkcanmanage && (context.picked ?? 0) > 0 && !context.moving ? 'enabled' : 'hidden';
+        if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || context.moving) {
+            return 'hidden';
+        }
+        // One run at a time: the next would act on what the one before is still changing.
+        return context.running ? 'disabled' : 'enabled';
     }
     if (spec.scope === 'move') {
         if (!context.moving) {
@@ -398,6 +438,17 @@ export const waitsForMoves = (id: ActionId): boolean => {
     const {scope} = specOf(id);
     return id === 'addtop' || (!['workspace', 'move'].includes(scope) && id !== 'moveup' && id !== 'movedown');
 };
+
+/** The actions on a structure that open nothing: they write, or hand over a file, and tell it. */
+const OPENS_NOTHING: ActionId[] = ['fwhide', 'fwshow', 'fwduplicate', 'fwexport'];
+
+/**
+ * Whether an action that waited for a move opens something for the person: of those asked for meanwhile only one can (usemoves.ts).
+ *
+ * @param {string} id The action.
+ * @returns {boolean} Whether it does.
+ */
+export const opensSomething = (id: ActionId): boolean => !OPENS_NOTHING.includes(id);
 
 /** An action as a place draws it. */
 export type ActionView = {spec: ActionSpec, state: ActionState};

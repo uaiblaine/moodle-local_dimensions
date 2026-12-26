@@ -32,8 +32,10 @@ const ANSWER: Insights = {
         children: [{id: 7, points: 2, required: true}, {id: 8, points: 1, required: false}], canfire: true}],
     relations: [{competencyid: 7, count: 1}, {competencyid: 8, count: 1}],
     pairs: [{a: 7, b: 8}],
-    checks: [{code: 'idnumber_empty', competencyid: 7, params: []}, {code: 'unused', competencyid: 7, params: []},
-        {code: 'idnumber_empty', competencyid: 0, params: []}],
+    checks: [{code: 'idnumber_empty', competencyid: 7, params: [], branchid: 1},
+        {code: 'unused', competencyid: 7, params: [], branchid: 1},
+        {code: 'idnumber_empty', competencyid: 8, params: [], branchid: 1}],
+    branches: [{id: 1, name: 'Domain A'}],
     summary: {competencies: 3, maxdepth: 2, withrule: 1, relations: 1, findings: 3},
 };
 
@@ -47,7 +49,13 @@ describe('the index', () => {
         expect(index.ruled.get(1)).toBeUndefined();
         expect(index.relations.get(8)).toBe(1);
         expect(index.checks.get(7)?.map((check) => check.code)).toEqual(['idnumber_empty', 'unused']);
-        expect(index.checks.get(0)?.length).toBe(1);
+        expect(index.checks.get(8)?.length).toBe(1);
+        // The checker's own order and parts, worked out here once.
+        expect(index.findings.map(({code, competencyid}) => `${code} ${competencyid}`))
+            .toEqual(['unused 7', 'idnumber_empty 7', 'idnumber_empty 8']);
+        expect(index.parts.map(({code, start, count}) => [code, start, count]))
+            .toEqual([['unused', 0, 1], ['idnumber_empty', 1, 2]]);
+        expect(index.branches.get(1)).toBe('Domain A');
     });
 });
 
@@ -92,6 +100,39 @@ describe('the newest-wins guard', () => {
         guard.drop();
         expect(guard.current(ticket)).toBe(false);
         expect(guard.current(guard.begin())).toBe(true);
+    });
+
+    it('is waited for until nothing is on its way, whoever asked, and whatever took its place', async() => {
+        const guard = latest();
+        const ends: (() => void)[] = [];
+        const ask = (): void => {
+            guard.begin();
+            guard.keep(new Promise<void>((resolve) => {
+                ends.push(resolve);
+            }));
+        };
+        let told = 0;
+        const turn = async(): Promise<void> => {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 0);
+            });
+        };
+        await guard.idle();
+        ask();
+        guard.idle().then(() => told++).catch(() => undefined);
+        await turn();
+        expect(told).toBe(0);
+        ask();
+        ends[0]();
+        await turn();
+        expect(told).toBe(0);
+        ends[1]();
+        await turn();
+        expect(told).toBe(1);
+        // One that failed is over too, and what was dropped keeps nobody waiting for more than itself.
+        guard.keep(Promise.reject(new Error('lost')));
+        guard.drop();
+        await guard.idle();
     });
 
     it('serves a store that ignores a stale answer: the shape the workspace follows', async() => {

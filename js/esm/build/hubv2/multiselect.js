@@ -1,4 +1,4 @@
-/**
+import{ancestors as d}from"./tree";/**
  * The workspace's multi-selection: the competencies a manager picked for the bulk dock, beside the one competency
  * the panel shows (selection.ts).
  *
@@ -8,9 +8,12 @@
  * listbox's Shift+arrow). The set survives opening and closing branches (it names ids, not rows) and loses the ids
  * that leave the tree (prune): a deleted competency, or one forgotten after a move.
  *
+ * One rule says who may pick (mayPick), and every way of picking asks it: the box, the keys, a click held with a key, the area
+ * and what a reload gives back.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/multiselect
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const h={ids:[],anchor:null,base:[]},m=e=>e.filter(n=>n.kind==="competency").map(n=>n.id),b=(e,n)=>{const r=e.ids.includes(n)?e.ids.filter(t=>t!==n):[...e.ids,n];return{ids:r,anchor:n,base:r}},p=(e,n,r,t)=>{const o=m(n),l=e.anchor!==null&&o.includes(e.anchor),s=l?e.anchor:r??t,c=l?e.base:e.ids,i=o.indexOf(s),a=o.indexOf(t);if(i<0||a<0)return e;const u=o.slice(Math.min(i,a),Math.max(i,a)+1);return{ids:[...c,...u.filter(d=>!c.includes(d))],anchor:s,base:c}},x=(e,n,r)=>{const t=n.find(s=>s.key===r);if(!t||t.parent===null)return e;const o=n.filter(s=>s.kind==="competency"&&s.parent===t.parent).map(s=>s.id),l=[...e.ids,...o.filter(s=>!e.ids.includes(s))];return{ids:l,anchor:e.anchor,base:l}},P=(e,n)=>{const r=e.ids.filter(o=>n.nodes[o]!==void 0);if(r.length===e.ids.length)return e;const t=e.anchor!==null&&n.nodes[e.anchor]?e.anchor:null;return{ids:r,anchor:t,base:e.base.filter(o=>n.nodes[o]!==void 0)}},y=(e,n)=>{const r=e.ids.filter(t=>n.includes(t));return{ids:r,anchor:null,base:r}},g=e=>{const n=!!(e.ctrlKey||e.metaKey);return e.altKey?null:e.key===" "&&!n&&!e.shiftKey?"toggle":e.shiftKey&&!n&&(e.key==="ArrowUp"||e.key==="ArrowDown")?e.key==="ArrowUp"?"up":"down":n&&!e.shiftKey&&e.key.toLowerCase()==="a"?"level":null};export{h as NONE,m as drawnCompetencies,p as extend,y as keepOnly,g as pickGesture,x as pickLevel,P as prune,b as toggle};
+ */const y={ids:[],anchor:null,base:[]},P=(e,n)=>e&&n===null,f=e=>e.filter(n=>n.kind==="competency").map(n=>n.id),K=(e,n)=>{const r=e.ids.includes(n)?e.ids.filter(t=>t!==n):[...e.ids,n];return{ids:r,anchor:n,base:r}},g=(e,n,r,t)=>{const s=f(n),o=e.anchor!==null&&s.includes(e.anchor),l=o?e.anchor:r??t,u=o?e.base:e.ids,i=s.indexOf(l),c=s.indexOf(t);if(i<0||c<0)return e;const a=s.slice(Math.min(i,c),Math.max(i,c)+1);return{ids:[...u,...a.filter(m=>!u.includes(m))],anchor:l,base:u}},b=(e,n)=>{const r=n.filter(s=>!e.ids.includes(s));if(r.length===0)return e;const t=[...e.ids,...r];return{ids:t,anchor:e.anchor,base:t}},v=(e,n,r)=>{const t=n.find(o=>o.key===r);if(!t||t.parent===null)return e;const s=n.filter(o=>o.kind==="competency"&&o.parent===t.parent).map(o=>o.id);return b(e,s)},h=(e,n)=>e.ids.some(r=>n.includes(r))?{ids:e.ids.filter(r=>!n.includes(r)),anchor:e.anchor!==null&&n.includes(e.anchor)?null:e.anchor,base:e.base.filter(r=>!n.includes(r))}:e,w=(e,n)=>h(e,e.ids.filter(r=>n.nodes[r]===void 0)),G=(e,n,r)=>{const t=new Map;return n.filter(s=>!r.has(s)).forEach(s=>{const o=d(e,s).filter(l=>r.has(l)).pop();o!==void 0&&t.set(o,(t.get(o)??0)+1)}),t},N=e=>{const n=!!(e.ctrlKey||e.metaKey);return e.altKey?null:e.key===" "&&!n&&!e.shiftKey?"toggle":e.shiftKey&&!n&&(e.key==="ArrowUp"||e.key==="ArrowDown")?e.key==="ArrowUp"?"up":"down":n&&!e.shiftKey&&e.key.toLowerCase()==="a"?"level":null},I=e=>e.altKey?null:e.shiftKey?"extend":e.ctrlKey||e.metaKey?"toggle":null;export{y as NONE,b as addTo,I as clickGesture,f as drawnCompetencies,g as extend,G as heldInside,P as mayPick,N as pickGesture,v as pickLevel,w as prune,h as release,K as toggle};

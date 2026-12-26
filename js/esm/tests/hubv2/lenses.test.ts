@@ -107,7 +107,9 @@ const answer = (extra: Partial<Insights> = {}): Insights => ({
         required: 0, available: 0, requiredchildren: 0, children: [], canfire: true}],
     relations: [{competencyid: 11, count: 2}, {competencyid: 21, count: 1}, {competencyid: 23, count: 1}],
     pairs: [{a: 11, b: 21}, {a: 11, b: 23}],
-    checks: [{code: 'unused', competencyid: 2, params: []}, {code: 'unused', competencyid: 23, params: []}],
+    checks: [{code: 'unused', competencyid: 2, params: [], branchid: 2},
+        {code: 'unused', competencyid: 23, params: [], branchid: 2}],
+    branches: [{id: 2, name: 'Domain B'}],
     summary: {competencies: 8, maxdepth: 2, withrule: 2, relations: 2, findings: 2},
     ...extra,
 });

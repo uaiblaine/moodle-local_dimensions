@@ -108,6 +108,12 @@ const scrollToShow = /* @__PURE__ */ __name((top, height, scrolltop, viewheight)
   }
   return null;
 }, "scrollToShow");
+const pageShift = /* @__PURE__ */ __name((top, bottom, from, to) => {
+  if (top < from || bottom - top > to - from) {
+    return top - from;
+  }
+  return Math.max(0, bottom - to);
+}, "pageShift");
 const editorSlot = /* @__PURE__ */ __name((rows, parentkey, afterkey) => {
   const anchor = afterkey ?? parentkey;
   const index = rows.findIndex((row) => row.key === anchor);
@@ -128,6 +134,7 @@ export {
   displayFrom,
   editorSlot,
   outlineRows,
+  pageShift,
   rowIndent,
   rowMeta,
   scrollToShow

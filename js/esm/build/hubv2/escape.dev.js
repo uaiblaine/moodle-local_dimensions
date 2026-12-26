@@ -12,7 +12,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-const USES = ["layer", "field", "move", "picks", "expanded"];
+const USES = ["layer", "field", "move", "area", "picks", "expanded"];
 const escapeUse = /* @__PURE__ */ __name((facts) => USES.find((use) => facts[use]) ?? null, "escapeUse");
 export {
   escapeUse

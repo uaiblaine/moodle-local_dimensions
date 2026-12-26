@@ -12,6 +12,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { contrastRatio, normalise, ratioText, verdictOf } from "./contrast";
 import { fillObject } from "./strings";
+const FORM_SECTION = "customfield_local_dimensions_custombgcolor";
 const appearanceOf = /* @__PURE__ */ __name((labels, node) => {
   const background = normalise(node.bgcolor);
   const text = normalise(node.textcolor);
@@ -38,6 +39,7 @@ const appearanceOf = /* @__PURE__ */ __name((labels, node) => {
   };
 }, "appearanceOf");
 export {
+  FORM_SECTION,
   appearanceOf
 };
 //# sourceMappingURL=appearance.dev.js.map

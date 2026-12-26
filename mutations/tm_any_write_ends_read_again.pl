@@ -1,1 +1,1 @@
-s/shown\?\.flight && placed\.includes\(shown\.flight\.ask\.id\)/shown?.flight/;
+s/item\.flight && placed\.includes\(item\.flight\.ask\.id\)/item.flight/;
