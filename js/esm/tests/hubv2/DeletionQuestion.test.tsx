@@ -39,7 +39,7 @@ const WORDS: Labels = {
     'hubv2_delete_seeuse': 'See', 'hubv2_delete_blocked_courses': 'COURSES {$a}', 'hubv2_delete_blocked_users': 'USERS {$a}',
     'hubv2_delete_confirm_tree': 'WITH {$a}', 'hubv2_delete_changed': 'CHANGED', 'hubv2_delete_parentrule': 'RULE',
     'hubv2_delete_blocked_changed': 'SOMETHING CHANGED', 'hubv2_delete_checking': 'CHECKING', 'hubv2_delete_unread': 'UNREAD',
-    'hubv2_delete_doing': 'DELETING', 'hubv2_form_unanswered': 'UNANSWERED', 'hubv2_delete_blocked_intro_tree': 'IN USE:',
+    'hubv2_delete_doing': 'DELETING', 'hubv2_delete_unanswered': 'UNANSWERED', 'hubv2_delete_blocked_intro_tree': 'IN USE:',
     'hubv2_delete_blocked_hide': 'YOU CAN HIDE IT',
 };
 const labels = new Proxy(WORDS, {get: (words, key) => words[key as string] ?? String(key)});
@@ -135,13 +135,14 @@ const hold = <T, >(request: jest.Mock): Held<T> => {
 const ask = (): Promise<void> => act(async() => deletions.ask(subject));
 
 /**
- * Press a button of the window's foot.
+ * Press a button of the window.
  *
  * @param {string} name The button.
  * @returns {Promise} Resolves once what follows is done.
  */
 const press = (name: string): Promise<void> => act(async() => {
-    fireEvent.click(buttons().find((button) => button.textContent === name) as HTMLElement);
+    fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button')
+        .find((button) => button.textContent === name) as HTMLElement);
 });
 
 /**
@@ -219,6 +220,29 @@ describe('the window', () => {
             .toEqual([null, [], [false], 'Row']);
     });
 
+    it('has the button that deletes alone at the end of its foot, and Cancel in one place before and after it comes', async() => {
+        /**
+         * The parts of the foot that are seen, from its start.
+         *
+         * @returns {Array} The buttons of each, and whether it pushes the next to the end.
+         */
+        const parts = () => [...(document.querySelector('.local-dimensions-hubv2-dialog-foot') as HTMLElement).children].slice(1)
+            .map((part) => [(part.matches('button') ? [part] : [...part.children]).map((button) => button.textContent),
+                part.classList.contains('me-auto')]);
+        const check = hold<Involved>(subject.check);
+        await ask();
+        expect(parts()).toEqual([[['Cancel'], true]]);
+        await check.fail(LOST);
+        // Pressed twice, the one that checks again must not agree either: it is not in the foot.
+        expect(parts()).toEqual([[['Cancel'], true]]);
+        await press('Try again');
+        expect(parts()).toEqual([[['Cancel'], true], [['Delete 4'], false]]);
+        subject.check.mockResolvedValue(KEPT);
+        subject.ways.mockReturnValue({hide: jest.fn(), see: jest.fn()});
+        await press('Delete 4');
+        expect(parts()).toEqual([[['Close', 'See', 'Hide'], true]]);
+    });
+
     it('opens once for two presses', async() => {
         await ask();
         await ask();
@@ -253,7 +277,7 @@ describe('the window', () => {
         const check = hold<Involved>(subject.check);
         await ask();
         await check.fail(LOST);
-        expect(seen()).toEqual([`Delete “${NAME}”?`, 'UNREAD', ['Cancel', 'Try again']]);
+        expect(seen()).toEqual([`Delete “${NAME}”?`, 'UNREADTry again', ['Cancel']]);
         screen.getByRole('button', {name: 'Try again'}).focus();
         await press('Try again');
         expect([seen(), document.activeElement]).toEqual([ASKS, screen.getByRole('heading')]);
@@ -340,7 +364,7 @@ describe('a deletion', () => {
         await ask();
         subject.check.mockRejectedValue(LOST);
         await press('Delete 4');
-        expect([seen()?.[1], subject.remove.mock.calls]).toEqual(['UNREAD', []]);
+        expect([seen()?.[1], subject.remove.mock.calls]).toEqual(['UNREADTry again', []]);
     });
 });
 
@@ -387,7 +411,7 @@ describe('a refusal', () => {
         subject.ways.mockReturnValue({hide: doing('hide'), see: doing('see')});
         for (const [name, what] of [['Hide', 'hide'], ['See', 'see']]) {
             await ask();
-            expect(seen()?.[2]).toEqual(['See', 'Hide', 'Close']);
+            expect(seen()?.[2]).toEqual(['Close', 'See', 'Hide']);
             expect(seen()?.[1]).toContain('YOU CAN HIDE IT');
             await press(name);
             expect(acts.pop()).toEqual([what, null, 'Row']);

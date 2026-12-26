@@ -102,8 +102,11 @@ export type StructuresOver = {
     notify: (id: number, words: MoveWords, undo: (() => void) | null) => void,
     // Ask whether to delete one, and delete it.
     askDeletion: (subject: DeletionSubject) => void,
-    // Mark in the tree, and on the map, which competencies of the structure shown are used.
-    markUse: () => void,
+    // Read which competencies of the structure shown are used, unless that is known.
+    readUse: () => void,
+    // What marks them in the tree and on the map, and opens what holds them; null while that is not known, or when none would be:
+    // people's records and badges keep a structure too, and nothing marks those.
+    seeUse: () => (() => void) | null,
 };
 
 /** What the actions need of where they are run. */
@@ -361,11 +364,18 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                 kind: 'structure',
                 name,
                 /**
-                 * Read whether core would delete it, and how many competencies it has.
+                 * Read whether core would delete it, and how many competencies it has. Where the one shown is used is read as well
+                 * when that keeps it, and its way out is there once it is known.
                  *
                  * @returns {Promise} Resolves with what it involves.
                  */
-                check: () => structureDeleteCheck(id).then(involvedOfStructure),
+                check: () => structureDeleteCheck(id).then((answer) => {
+                    const {over} = latest.current;
+                    if (!answer.candelete && over?.shownid === id) {
+                        over.readUse();
+                    }
+                    return involvedOfStructure(answer);
+                }),
                 /**
                  * Delete it.
                  *
@@ -388,7 +398,7 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                     const {over} = latest.current;
                     return {
                         hide: helpsToHide('structure', involved, visible) ? () => setVisibility(target, false) : null,
-                        see: over && over.shownid === id && involved?.candelete === false ? over.markUse : null,
+                        see: over && over.shownid === id && involved?.candelete === false ? over.seeUse() : null,
                     };
                 },
                 /**

@@ -31,12 +31,19 @@ const useRoving = /* @__PURE__ */ __name((options) => {
   const latest = useRef(options);
   latest.current = options;
   const frame = useRef(0);
+  const entry = useRef(null);
   const makeActive = useCallback((key) => {
     if (activeRef.current !== key) {
       activeRef.current = key;
       setActive(key);
     }
   }, []);
+  const standAt = useCallback((key) => {
+    if (!inside.current) {
+      entry.current = key;
+      makeActive(key);
+    }
+  }, [makeActive]);
   const focusKey = useCallback((key, flag = true) => {
     makeActive(key);
     window.cancelAnimationFrame(frame.current);
@@ -70,8 +77,14 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     })).catch(notifyError);
   }, [makeActive]);
   useEffect(() => {
+    entry.current = null;
+  }, [selected]);
+  useEffect(() => {
     const before = previous.current;
     previous.current = order;
+    if (!inside.current && order.some((item) => item.key === entry.current)) {
+      return;
+    }
     const stop = nextStop(before, order, tree, selected, activeRef.current, inside.current);
     if (stop.refocus) {
       const focused = document.activeElement;
@@ -90,6 +103,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     if (!element || !event.currentTarget.contains(element)) {
       return;
     }
+    entry.current = null;
     const came = !inside.current && !own.current && event.target === element;
     inside.current = true;
     const key = latest.current.keyOf(element);
@@ -112,7 +126,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     const { tree: current, order: walk, selected: chosen } = latest.current;
     makeActive(entryKey(current, walk, chosen));
   }, [makeActive]);
-  return { active, activeRef, inside, focusKey, onFocus, onBlur };
+  return { active, activeRef, inside, focusKey, standAt, onFocus, onBlur };
 }, "useRoving");
 export {
   useRoving

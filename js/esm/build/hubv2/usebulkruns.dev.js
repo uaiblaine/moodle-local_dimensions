@@ -14,6 +14,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * tree and the picks, and is told too: nothing is written or deleted that the tree does not have, since the window and the
  * question would not have named it.
  *
+ * What a deletion involves is read again on the press, before the first is deleted: nothing brings back what goes, and the person
+ * agreed to what the question says. When that is something else by then nothing is deleted, and the question asks again. It can be
+ * closed until then, since nothing is written.
+ *
  * One run at a time. A move stands in the lane (usemoves.ts), where the other actions wait for it. A deletion and an appearance do
  * not, so busy() tells of them: the registry then disables the dock's actions, and the tab is not drawn again under them.
  *
@@ -32,6 +36,7 @@ import {
   deleteEach,
   deleteOutcome,
   deletionSummary,
+  isSameLoss,
   moveOutcome,
   movePlan,
   pickedWithin,
@@ -90,20 +95,12 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     }
     return [fillCount(labels, "hubv2_bulk_gone", gone), ...away > 0 ? [fillCount(labels, "hubv2_bulk_away", away)] : []].join(" ");
   }, "goneWords");
-  const checkDeletion = /* @__PURE__ */ __name(async (ids) => {
+  const readDeletion = /* @__PURE__ */ __name(async (asked) => {
     let checks = [];
-    let current = { kind: "delete", ids, summary: null, gone: 0, away: 0 };
-    let [gone, away] = [0, 0];
-    const update = /* @__PURE__ */ __name((next) => {
-      if (layerRef.current !== current) {
-        return false;
-      }
-      current = next;
-      show(next);
-      return true;
-    }, "update");
+    let current = asked;
+    let { gone, away } = asked;
     show(current);
-    let rest = ids;
+    let rest = asked.ids;
     while (rest.length > 0) {
       const batch = rest.slice(0, CHECK_BATCH);
       try {
@@ -113,7 +110,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       } catch (error) {
         const left = isRefusal(error) ? await track("bulk", look(batch)) : null;
         if (layerRef.current !== current) {
-          return;
+          return null;
         }
         if (!left || left.gone.length === 0) {
           throw error;
@@ -124,22 +121,31 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         rest = rest.filter((id) => !left.gone.includes(id) && isStill(id));
         checks = checks.filter(({ id }) => isStill(id));
         away += others - checks.length - rest.length;
-        update({ kind: "delete", ids: [...checks.map(({ id }) => id), ...rest], summary: null, gone, away });
+        if (layerRef.current === current) {
+          current = { ...current, ids: [...checks.map(({ id }) => id), ...rest], gone, away };
+          show(current);
+        }
       }
       if (layerRef.current !== current) {
-        return;
+        return null;
       }
     }
+    checks = checks.filter(({ id }) => isStill(id));
     if (checks.length === 0) {
       close();
       tellFailure(goneWords(gone, away, false));
-      return;
+      return null;
     }
-    const summary = deletionSummary(labels, checks);
-    if (update({ kind: "delete", ids: checks.map(({ id }) => id), summary, gone, away })) {
-      at().mark(summary.allowed);
-    }
-  }, "checkDeletion");
+    return { ...current, ids: checks.map(({ id }) => id), summary: deletionSummary(labels, checks), busy: false };
+  }, "readDeletion");
+  const ask = /* @__PURE__ */ __name((asked) => {
+    show(asked);
+    at().mark(asked.summary?.allowed ?? []);
+  }, "ask");
+  const unread = /* @__PURE__ */ __name((error) => {
+    close();
+    notifyError(error);
+  }, "unread");
   const putAppearance = /* @__PURE__ */ __name((answers) => {
     const names = APPEARANCE_FIELDS;
     at().commit((current) => answers.reduce((next, item) => {
@@ -292,13 +298,28 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       }
     }).catch(notifyError).finally(() => moves.going(null));
   }, "move");
-  const remove = /* @__PURE__ */ __name((summary) => {
+  const remove = /* @__PURE__ */ __name(() => {
+    const asked = layerRef.current;
+    if (asked?.kind !== "delete" || asked.busy || !asked.summary || asked.summary.allowed.length === 0) {
+      return;
+    }
+    const agreed = asked.summary;
+    readDeletion({ ...asked, busy: true, changed: false }).then((now) => {
+      if (now?.summary && isSameLoss(agreed, now.summary) && now.gone === asked.gone) {
+        carryOut(now.summary);
+      } else if (now) {
+        ask({ ...now, changed: true });
+      }
+      return void 0;
+    }).catch(unread);
+  }, "remove");
+  const carryOut = /* @__PURE__ */ __name((summary) => {
     close();
     moves.wrote();
     run(async () => {
       const { nodes } = at().tree();
-      const allowed = summary.allowed.filter(isShown);
-      let turn = 0;
+      const { allowed } = summary;
+      let [turn, first] = [0, true];
       const { deleted, refused: kept, lost, left } = await deleteEach(allowed, (id) => {
         turn++;
         moves.going(fillObject(
@@ -307,6 +328,10 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         ));
         return deleteCompetency(id);
       }, (id) => {
+        if (first) {
+          first = false;
+          at().stepAside(allowed);
+        }
         release(pickedWithin(at().tree(), pickedRef.current.ids, id));
         at().commit((current) => removeNode(current, id));
       });
@@ -332,7 +357,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         tellDone(words);
       }
     }).catch(notifyError).finally(() => moves.going(null));
-  }, "remove");
+  }, "carryOut");
   return {
     layer,
     close,
@@ -369,10 +394,20 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
      * @returns {void}
      */
     openDeletion: /* @__PURE__ */ __name(() => {
-      checkDeletion(topmost(at().tree(), pickedRef.current.ids)).catch((error) => {
-        close();
-        notifyError(error);
-      });
+      readDeletion({
+        kind: "delete",
+        ids: topmost(at().tree(), pickedRef.current.ids),
+        summary: null,
+        gone: 0,
+        away: 0,
+        busy: false,
+        changed: false
+      }).then((asked) => {
+        if (asked) {
+          ask(asked);
+        }
+        return void 0;
+      }).catch(unread);
     }, "openDeletion")
   };
 }, "useBulkRuns");

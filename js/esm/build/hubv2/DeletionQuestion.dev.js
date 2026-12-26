@@ -50,12 +50,12 @@ const lineOf = /* @__PURE__ */ __name((labels, step, said) => {
     return labels.hubv2_delete_doing;
   }
   if (step === "unanswered") {
-    return labels.hubv2_form_unanswered;
+    return labels.hubv2_delete_unanswered;
   }
   const { title, lead, reasons, after, warnings } = said;
   return [...step === "refused" ? [`${title}.`] : [], lead, ...reasons, ...after, ...warnings].join(" ");
 }, "lineOf");
-const Foot = /* @__PURE__ */ __name(({ labels, layer, ways, line, onAgain, onAgree, onDismiss, onLeaveFor }) => {
+const Foot = /* @__PURE__ */ __name(({ labels, layer, ways, line, onAgree, onDismiss, onLeaveFor }) => {
   const { subject, deletion: { step, involved } } = layer;
   const out = isOut(step);
   const { hide, see } = ways;
@@ -63,64 +63,65 @@ const Foot = /* @__PURE__ */ __name(({ labels, layer, ways, line, onAgain, onAgr
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { className: step === "unanswered" ? "local-dimensions-hubv2-window-status" : "visually-hidden", role: "status", children: line }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 122,
+      lineNumber: 125,
       columnNumber: 13
     }),
-    see ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => onLeaveFor(see), children: labels.hubv2_delete_seeuse }, void 0, false, {
-      fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 126,
-      columnNumber: 17
-    }) : null,
-    hide ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => onLeaveFor(hide), children: labels.hubv2_fw_hide }, void 0, false, {
-      fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 131,
-      columnNumber: 17
-    }) : null,
-    /* @__PURE__ */ jsxDEV(
-      "button",
-      {
-        type: "button",
-        className: step === "refused" ? "btn btn-primary" : "btn btn-outline-secondary",
-        "aria-disabled": mayLeave(step) ? void 0 : true,
-        onClick: onDismiss,
-        children: isover ? labels["core:closebuttontitle"] : labels["core:cancel"]
-      },
-      void 0,
-      false,
-      {
+    /* @__PURE__ */ jsxDEV("div", { className: "d-flex flex-wrap gap-2 me-auto", children: [
+      /* @__PURE__ */ jsxDEV(
+        "button",
+        {
+          type: "button",
+          className: step === "refused" ? "btn btn-primary" : "btn btn-outline-secondary",
+          "aria-disabled": mayLeave(step) ? void 0 : true,
+          onClick: onDismiss,
+          children: isover ? labels["core:closebuttontitle"] : labels["core:cancel"]
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
+          lineNumber: 129,
+          columnNumber: 17
+        }
+      ),
+      see ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => onLeaveFor(see), children: labels.hubv2_delete_seeuse }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-        lineNumber: 135,
-        columnNumber: 13
-      }
-    ),
-    step === "unread" ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", onClick: onAgain, children: labels.hubv2_insights_retry }, void 0, false, {
+        lineNumber: 134,
+        columnNumber: 21
+      }) : null,
+      hide ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => onLeaveFor(hide), children: labels.hubv2_fw_hide }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
+        lineNumber: 139,
+        columnNumber: 21
+      }) : null
+    ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 140,
-      columnNumber: 17
-    }) : null,
+      lineNumber: 128,
+      columnNumber: 13
+    }),
     step === "asks" || out ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-danger", "aria-disabled": out ? true : void 0, onClick: onAgree, children: [
       out ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-        lineNumber: 144,
+        lineNumber: 146,
         columnNumber: 28
       }) : /* @__PURE__ */ jsxDEV("i", { className: "fa fa-trash me-2", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-        lineNumber: 145,
+        lineNumber: 147,
         columnNumber: 27
       }),
       commitWords(labels, subject.kind, involved?.below ?? 0)
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 143,
+      lineNumber: 145,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-    lineNumber: 121,
+    lineNumber: 124,
     columnNumber: 9
   });
 }, "Foot");
-const DeletionQuestion = /* @__PURE__ */ __name(({ onLostFocus, ...props }) => {
+const DeletionQuestion = /* @__PURE__ */ __name(({ onLostFocus, onAgain, ...props }) => {
   const { labels, layer, onDismiss } = props;
   const { step, changed, involved } = layer.deletion;
   const heading = useRef(null);
@@ -153,34 +154,39 @@ const DeletionQuestion = /* @__PURE__ */ __name(({ onLostFocus, ...props }) => {
       onLostFocus,
       foot: /* @__PURE__ */ jsxDEV(Foot, { ...props, ways, line: told }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-        lineNumber: 186,
+        lineNumber: 188,
         columnNumber: 67
       }),
       children: [
         /* @__PURE__ */ jsxDEV("p", { className: step === "checking" ? "local-dimensions-hubv2-question-wait" : "mb-0", children: [
           step === "checking" ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-            lineNumber: 188,
+            lineNumber: 190,
             columnNumber: 40
           }) : null,
           said.lead
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-          lineNumber: 187,
+          lineNumber: 189,
           columnNumber: 13
         }),
+        step === "unread" ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary align-self-start", onClick: onAgain, children: labels.hubv2_insights_retry }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
+          lineNumber: 194,
+          columnNumber: 17
+        }) : null,
         said.reasons.length > 0 ? /* @__PURE__ */ jsxDEV("ul", { children: said.reasons.map((reason) => /* @__PURE__ */ jsxDEV("li", { children: reason }, reason, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-          lineNumber: 191,
+          lineNumber: 198,
           columnNumber: 74
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-          lineNumber: 191,
+          lineNumber: 198,
           columnNumber: 40
         }) : null,
         said.after.map((sentence) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: sentence }, sentence, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-          lineNumber: 192,
+          lineNumber: 199,
           columnNumber: 43
         }))
       ]
@@ -189,7 +195,7 @@ const DeletionQuestion = /* @__PURE__ */ __name(({ onLostFocus, ...props }) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DeletionQuestion.tsx",
-      lineNumber: 185,
+      lineNumber: 187,
       columnNumber: 9
     }
   );

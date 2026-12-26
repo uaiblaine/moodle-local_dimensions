@@ -368,7 +368,16 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   and the focus is back, since what a yes opens would lose it otherwise. A new question joins `windows` in `Hub.tsx`.
 - **A deletion is one window from the press to core's answer** (`deletionsteps.ts` holds the steps, `usedeletion.ts` drives them): what it
   involves is read again on the press, since nothing brings a competency back and the number in the button is what was agreed to. A new
-  thing to delete hands over a `DeletionSubject`. The bulk dock's has no second check yet.
+  thing to delete hands over a `DeletionSubject`. The bulk dock's is a run of its own (`usebulkruns.ts`) with the same second reading:
+  `readDeletion()` before the question and on the press, `isSameLoss()` between them, and nothing written until they agree.
+- **Nothing but the button that deletes is ever drawn at the end of a deletion's foot**, and Cancel stands at its start from the first
+  step: the red one comes when an answer does, and would land under a press meant for another. "Try again" stands with its sentence.
+- **"See where it is used" by the lens opens what holds the uses** (`whereused.ts`), since a mark is a competency's own use and never that
+  of what is below: 20 at most, looked for among 500 the tree has not read. A structure has it only when a measure marks some.
+- **What goes takes the Tab stop with it unless told** (`roving.ts` `standAt()`): while the focus is outside a pane its stop is the
+  selection. The dock's deletion has both panes entered beside the last that goes, before the first leaves the tree.
+- **In a window under 30rem high** (a page at 200 %) a question and the dock's deletion scroll as a whole: head, warning and foot give no
+  room back, so a body that scrolls alone would have none.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
 - **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both

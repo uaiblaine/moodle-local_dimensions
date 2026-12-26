@@ -133,18 +133,19 @@ everything** and **Overview map**, which is hidden until it is asked for; with t
 all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
 
-**Delete** opens one small window at once, and checks what the deletion involves while it is there. When core
-allows it, the window says how many competencies below go too, with their relations and their links to evidence of
-prior learning, and whether the parent's rule is erased; the number is in the button, which no Enter presses by
-itself. That is checked again on the press: when a colleague added one meanwhile, nothing is deleted and the window
-asks again with the new number. When core would refuse (the competency or one below it is in a learning plan template,
-a learning plan or a course, has a person's record or rating, or is a badge criterion) the window lists the reasons,
-with counts that are exact only for a site-level manager (a course category's manager sees which reasons apply), and
-what helps: **See where it is used** opens the list of the courses or templates, or marks the branch with the usage
-lens, and **Hide structure**, where people have records, takes the whole structure out of what can be linked, with an
-Undo. A deletion has none: core cannot bring a competency back. Afterwards the focus is on the next competency of the
-same parent. A deletion the server has not answered for eight seconds can be left; what became of it is told in the
-workspace's message. **Delete structure** asks in the same way.
+**Delete** opens one small window at once, and checks what the deletion involves while it is there. When core allows
+it, the window says how many competencies below go too, with their relations and their links to evidence of prior
+learning, and whether the parent's rule is erased; the number is in the button, which no Enter presses by itself. That
+is checked again on the press: when a colleague added one meanwhile, nothing is deleted and the window asks again with
+the new number. When core would refuse (the competency or one below it is in a learning plan template, a learning plan
+or a course, has a person's record or rating, or is a badge criterion) the window lists the reasons, with counts that
+are exact only for a site-level manager (a course category's manager sees which reasons apply), and what helps: **See
+where it is used** opens the list of the courses or templates or, for a branch, turns the usage lens on and opens what
+holds the competencies in use (the first twenty: the others are marked as their branches are opened), and **Hide
+structure**, where people have records, takes the whole structure out of what can be linked, with an Undo. A deletion
+has none: core cannot bring a competency back. Afterwards the focus is on the next competency of the same parent. A
+deletion the server has not answered for eight seconds can be left; what became of it is told in the workspace's
+message. **Delete structure** asks in the same way.
 
 #### The panel
 
@@ -215,8 +216,9 @@ with a message that says what hiding does and undoes it; a duplicate's copy is l
 the structures' list. In that list each framework somebody manages has the same actions on its own row, but for adding and
 exporting, which are the open one's: three buttons, **Alt+Enter** to edit it and **Shift+F10** or a right click for its
 menu. **Delete structure** says how many competencies go with it; one with a competency in use is kept, and can be
-hidden from there. After a delete the tab shows the first framework of the context, or says there is
-none. The foot of the structures' list holds **New structure** and **Import from CSV** (each then shows the
+hidden from there. When it is the one shown, **See where it is used** marks its competencies in the same way; it is not
+there when only people's records or badges keep the structure, which no lens marks. After a delete the tab shows the
+first framework of the context, or says there is none. The foot of the structures' list holds **New structure** and **Import from CSV** (each then shows the
 new framework), **Show hidden structures** and **Manage scales** (the scales page, for whoever may open it);
 the palette offers the first two as well.
 
@@ -353,10 +355,12 @@ press, those a closed branch keeps out of sight first.
   why: core refused it, or it would erase a rule that another manager set meanwhile. A move of several has no Undo.
 - **Delete…**: asks core first, for each picked competency whose parent is not picked too, then one
   confirmation says how many can be deleted, what goes with them, and which core will refuse and why;
-  only those core allows are deleted.
+  only those core allows are deleted. That is checked again on the press, as for one: when it is something else by
+  then, nothing is deleted and the confirmation asks again. Afterwards the focus is on the next competency of the same
+  parent that stays.
 
 A competency that another manager deleted meanwhile stops none of them: it leaves the tree and the picks,
-the window says how many are gone, and the action goes on with the others.
+the window says how many are gone, and the action goes on with the others; a deletion asks again first.
 
 What was acted on is released when the action is done; what core refused, and what was picked meanwhile, stays picked.
 

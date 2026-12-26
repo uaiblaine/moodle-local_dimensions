@@ -238,6 +238,7 @@ import {useUsage} from './useusage';
 import {useZoom} from './usezoom';
 import ViewSwitch from './ViewSwitch';
 import {viewportFeed} from './viewportfeed';
+import {measureInUse, openUses} from './whereused';
 
 /**
  * What the outline shows of a place: the drag's while there is one, and then what its drop showed, while the move is out.
@@ -1828,6 +1829,55 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Turn the usage lens on, open what holds the uses of a branch or of the structure, and bring the first into sight, unless the
+     * person has selected something since. The focus stays where it is.
+     *
+     * @param {number} within The branch, ROOT for the structure.
+     * @param {string} measure What the lens counts.
+     * @returns {void}
+     */
+    const markUses = (within: number, measure: Measure): void => {
+        const asked = choices.current;
+        changeMeasure(measure);
+        track('uses', openUses(within, measure, {
+            /**
+             * The tree as it is now.
+             *
+             * @returns {object} The tree.
+             */
+            tree: () => treeRef.current,
+            /**
+             * The insights.
+             *
+             * @param {boolean} again Whether they are read again.
+             * @returns {Promise} Resolves with them, null when they cannot be read.
+             */
+            insights: (again) => (again ? loadInsights() : ensureInsights()).then(() => indexRef.current),
+            read: getNodes,
+            open: ensureVisible,
+            openBranch,
+        })).then((first) => {
+            if (first !== null && choices.current === asked) {
+                bringToSight(first);
+            }
+            return undefined;
+        }).catch(notifyError);
+    };
+
+    /**
+     * Bring a competency into sight in the panes that are drawn, by the least and without the focus, once they have it.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const bringToSight = (id: number): void => {
+        const key = competencyKey(id);
+        centreOn.current = key;
+        [centreQuietly.current, centreStill.current] = [true, true];
+        setLanded((current) => ({key, serial: (current?.serial ?? 0) + 1}));
+    };
+
+    /**
      * Show where a competency that core keeps is used: in the window that lists it, or by the lens that marks its branch.
      *
      * @param {number} id The competency.
@@ -1836,7 +1886,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      */
     const showUse = (id: number, use: SeeUse): void => {
         if (use.by === 'lens') {
-            changeMeasure(use.measure);
+            markUses(id, use.measure);
             return;
         }
         if (selectedRef.current !== id) {
@@ -2799,11 +2849,22 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             }),
             askDeletion,
             /**
-             * Turn the usage lens on, counting what it counted last.
+             * Read the insights unless they are read.
              *
              * @returns {void}
              */
-            markUse: () => changeMeasure(side.view.measure),
+            readUse: () => {
+                ensureInsights().catch(notifyError);
+            },
+            /**
+             * Turning the usage lens on, on what marks any.
+             *
+             * @returns {Function|null} It.
+             */
+            seeUse: () => {
+                const counted = measureInUse(insightsState.index, side.view.measure);
+                return counted ? () => markUses(ROOT, counted) : null;
+            },
         },
     });
 
@@ -3605,6 +3666,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {void}
          */
         mark: (ids) => setImpact(ids.length > 0 ? new Set(ids) : NO_IMPACT),
+        /**
+         * Have the tree and the map entered beside the last of several that are about to leave them. The focus is in the dock,
+         * which goes with them, and comes from there (usebulk.ts).
+         *
+         * @param {Array} ids The competencies, in the tree's order.
+         * @returns {void}
+         */
+        stepAside: (ids) => {
+            const beside = itemKey(neighbourOf(treeRef.current, ids[ids.length - 1], ids));
+            [outlineStop, mapStop].forEach((stop) => stop.standAt(beside));
+        },
         back: focusStop,
     };
     movesHost.current = {
@@ -4269,9 +4341,10 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         } else if (!walk && !centreQuietly.current) {
             focusItem(key, false);
         }
-        // The page may scroll for the row that has the focus, and the map is placed by what is then seen of it.
+        // The page may scroll for the row that has the focus, and the map is placed by what is then seen of it. What was brought
+        // into sight for its own sake stays there (bringToSight()): the row with the focus may be far above it.
         const row = document.activeElement?.closest<HTMLElement>(ROW_SELECTOR);
-        if (row && listRef.current?.contains(row)) {
+        if (row && listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {
             bringIntoSight(listRef.current, row, 0, 'keys');
         }
         if (panesRef.current.map) {
@@ -4289,7 +4362,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         centreQuietly.current = false;
         centreStill.current = false;
-    }, [graph, flow]);
+    }, [graph, flow, landed]);
 
     // The tab's script moves among the three layouts without reloading the pane (selection.LAYOUT_EVENT).
     useEffect(() => {
@@ -5047,11 +5120,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         gone={bulk.gone}
                         away={bulk.away}
                         summary={bulk.summary}
-                        onCommit={() => {
-                            if (bulk.summary) {
-                                runs.remove(bulk.summary);
-                            }
-                        }}
+                        busy={bulk.busy}
+                        changed={bulk.changed}
+                        onCommit={runs.remove}
                         onClose={runs.close}
                         onLostFocus={restoreFocus}
                     />

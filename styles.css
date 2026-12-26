@@ -11854,6 +11854,17 @@ body.local-dimensions-hubv2-held {
     }
 }
 
+/* In a window as low as a page at 200 per cent the veil gives its room to the dialogue, which has the height of the window. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) {
+        padding-block: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) > .local-dimensions-hubv2-dialog {
+        max-height: calc(100vh - 1rem);
+    }
+}
+
 /* A question (Question.tsx): as tall as its words, a name in them wrapped wherever it has to. */
 .local-dimensions-hubv2-question {
     max-width: 30rem;
@@ -11891,6 +11902,26 @@ body.local-dimensions-hubv2-held {
     gap: 0.5rem;
     margin: 0;
     color: var(--local-dimensions-ink-muted);
+}
+
+/* There a question, and the deletion of several, scroll as a whole when they do not fit: what is over the buttons would leave
+   their words no line, and at 400 per cent the buttons would be under the window's end. Over a window they begin at its top. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question,
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question > .local-dimensions-hubv2-dialog-body,
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog > .local-dimensions-hubv2-dialog-body {
+        flex: none;
+        overflow-y: visible;
+    }
+
+    .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+        top: 0;
+        max-height: calc(100vh - 1rem);
+    }
 }
 
 /* What it says of several may be more than a low window has room for beside the least of its list. */

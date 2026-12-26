@@ -205,6 +205,18 @@ export const deletionSummary = (labels: Labels, checks: CheckedDeletion[]): Dele
 };
 
 /**
+ * Whether deleting several involves what it did when the person was asked: the same ones, as many below them, and the rules that
+ * are erased. What core keeps is no part of it.
+ *
+ * @param {object} asked What the question said.
+ * @param {object} now What the server has now.
+ * @returns {boolean} Whether it is the same.
+ */
+export const isSameLoss = (asked: DeletionSummary, now: DeletionSummary): boolean =>
+    asked.descendants === now.descendants && asked.parentrule === now.parentrule
+        && asked.allowed.length === now.allowed.length && asked.allowed.every((id) => now.allowed.includes(id));
+
+/**
  * The dock's count: how many are picked and, when some of them sit in closed branches, how many are not shown. The
  * picks outlive a closed branch, so the count says it rather than name only what the reader sees (the Design System
  * keeps a selection to what is on screen, D131; the workspace keeps it across opening and closing, and says so).

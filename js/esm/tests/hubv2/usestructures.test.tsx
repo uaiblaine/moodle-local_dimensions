@@ -56,7 +56,7 @@ const OTHER = {id: 9, shortname: 'Arts', visible: true};
 const GONE = {errorcode: 'framework_gone', message: 'x'};
 const over = {
     shownid: OPEN.id, again: jest.fn(), wrote: jest.fn(), changed: jest.fn(), reread: jest.fn(), relist: jest.fn(), gone: jest.fn(),
-    notify: jest.fn(), askDeletion: jest.fn(), markUse: jest.fn(),
+    notify: jest.fn(), askDeletion: jest.fn(), readUse: jest.fn(), seeUse: jest.fn(),
 };
 const show = jest.fn();
 let form: StructureForm | null = null;
@@ -386,8 +386,14 @@ describe('a deletion', () => {
 
     it('offers to hide one that core keeps, with its own Undo, and the lens for the one shown', async() => {
         const run = draw();
+        const lens = jest.fn();
+        over.seeUse.mockReturnValue(lens);
         await run('fwdelete', OPEN, null);
-        expect(deletion().ways(KEPT)).toEqual({hide: expect.any(Function), see: over.markUse});
+        expect(deletion().ways(KEPT)).toEqual({hide: expect.any(Function), see: lens});
+        // Where the lens would mark none, as when only people were rated.
+        over.seeUse.mockReturnValue(null);
+        expect(deletion().ways(KEPT)).toEqual({hide: expect.any(Function), see: null});
+        over.seeUse.mockReturnValue(lens);
         await run('fwdelete', OTHER, null);
         const {hide, see} = deletion().ways(KEPT);
         expect(see).toBeNull();
@@ -401,6 +407,18 @@ describe('a deletion', () => {
         expect(deletion().ways(GOES)).toEqual({hide: null, see: null});
         await run('fwdelete', {...OTHER, visible: false}, null);
         expect(deletion().ways(KEPT)).toEqual({hide: null, see: null});
+    });
+
+    it('reads where the one shown is used when that keeps it, and only then', async() => {
+        const run = draw();
+        const read = [];
+        for (const [target, candelete] of [[OPEN, true], [OTHER, false], [OPEN, false]] as const) {
+            check.mockResolvedValue({candelete, competencycount: 3});
+            await run('fwdelete', target, null);
+            await deletion().check();
+            read.push(over.readUse.mock.calls.length);
+        }
+        expect(read).toEqual([0, 0, 1]);
     });
 
     it('is not known to have been made when nobody answered, unless what was read again says that it is gone', async() => {

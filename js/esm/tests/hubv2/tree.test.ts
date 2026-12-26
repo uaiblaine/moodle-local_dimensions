@@ -57,6 +57,10 @@ describe('what stands beside a competency', () => {
         const alone = insertChildren(tree, 12, {items: [node(121, 12)], total: 1});
         expect(neighbourOf(alone, 121)).toBe(12);
         expect(neighbourOf(createTree({items: [node(1)], total: 1}), 1)).toBe(ROOT);
+        // Of several, what stays: past the others that go, and before them when none is after.
+        const four = createTree({items: [1, 2, 3, 4].map((id) => node(id)), total: 4});
+        expect([[2, [1, 2, 3]], [4, [3, 4]], [2, [1, 2, 3, 4]]].map(([id, going]) =>
+            neighbourOf(four, id as number, going as number[]))).toEqual([4, 2, ROOT]);
         // One that left the tree meanwhile has nothing beside it: not the first of the roots.
         expect(neighbourOf(tree, 7)).toBe(ROOT);
     });

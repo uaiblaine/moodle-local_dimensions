@@ -150,7 +150,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-external-link me-1", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-                lineNumber: 312,
+                lineNumber: 315,
                 columnNumber: 25
               }),
               labels.central_frameworks_openscales
@@ -160,7 +160,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-            lineNumber: 310,
+            lineNumber: 313,
             columnNumber: 21
           }
         ) : void 0,
@@ -207,11 +207,18 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         kind: "structure",
         name,
         /**
-         * Read whether core would delete it, and how many competencies it has.
+         * Read whether core would delete it, and how many competencies it has. Where the one shown is used is read as well
+         * when that keeps it, and its way out is there once it is known.
          *
          * @returns {Promise} Resolves with what it involves.
          */
-        check: /* @__PURE__ */ __name(() => structureDeleteCheck(id).then(involvedOfStructure), "check"),
+        check: /* @__PURE__ */ __name(() => structureDeleteCheck(id).then((answer) => {
+          const { over } = latest.current;
+          if (!answer.candelete && over?.shownid === id) {
+            over.readUse();
+          }
+          return involvedOfStructure(answer);
+        }), "check"),
         /**
          * Delete it.
          *
@@ -234,7 +241,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           const { over } = latest.current;
           return {
             hide: helpsToHide("structure", involved, visible) ? () => setVisibility(target, false) : null,
-            see: over && over.shownid === id && involved?.candelete === false ? over.markUse : null
+            see: over && over.shownid === id && involved?.candelete === false ? over.seeUse() : null
           };
         }, "ways"),
         /**

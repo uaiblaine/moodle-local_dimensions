@@ -97,22 +97,25 @@ const lineOf = (labels: Labels, step: DeletionLayer['deletion']['step'], said: S
         return labels.hubv2_delete_doing;
     }
     if (step === 'unanswered') {
-        return labels.hubv2_form_unanswered;
+        return labels.hubv2_delete_unanswered;
     }
     const {title, lead, reasons, after, warnings} = said;
     return [...(step === 'refused' ? [`${title}.`] : []), lead, ...reasons, ...after, ...warnings].join(' ');
 };
 
 /** The foot's props. */
-type FootProps = Omit<DeletionQuestionProps, 'onLostFocus'> & {ways: WaysOut, line: string};
+type FootProps = Omit<DeletionQuestionProps, 'onLostFocus' | 'onAgain'> & {ways: WaysOut, line: string};
 
 /**
  * The window's buttons, and the line that says what becomes of it, which is seen when the server takes long.
  *
+ * The one that deletes stands alone at the end, and nothing else is ever drawn there: it comes when the check is answered, which
+ * may be as somebody presses Cancel. The button that checks again is no neighbour of it either: it stands with its sentence.
+ *
  * @param {object} props The props.
  * @returns {ReactNode} They.
  */
-const Foot = ({labels, layer, ways, line, onAgain, onAgree, onDismiss, onLeaveFor}: FootProps): ReactNode => {
+const Foot = ({labels, layer, ways, line, onAgree, onDismiss, onLeaveFor}: FootProps): ReactNode => {
     const {subject, deletion: {step, involved}} = layer;
     const out = isOut(step);
     const {hide, see} = ways;
@@ -122,23 +125,22 @@ const Foot = ({labels, layer, ways, line, onAgain, onAgree, onDismiss, onLeaveFo
             <span className={step === 'unanswered' ? 'local-dimensions-hubv2-window-status' : 'visually-hidden'} role="status">
                 {line}
             </span>
-            {see ? (
-                <button type="button" className="btn btn-outline-secondary" onClick={() => onLeaveFor(see)}>
-                    {labels.hubv2_delete_seeuse}
+            <div className="d-flex flex-wrap gap-2 me-auto">
+                <button type="button" className={step === 'refused' ? 'btn btn-primary' : 'btn btn-outline-secondary'}
+                    aria-disabled={mayLeave(step) ? undefined : true} onClick={onDismiss}>
+                    {isover ? labels['core:closebuttontitle'] : labels['core:cancel']}
                 </button>
-            ) : null}
-            {hide ? (
-                <button type="button" className="btn btn-outline-secondary" onClick={() => onLeaveFor(hide)}>
-                    {labels.hubv2_fw_hide}
-                </button>
-            ) : null}
-            <button type="button" className={step === 'refused' ? 'btn btn-primary' : 'btn btn-outline-secondary'}
-                aria-disabled={mayLeave(step) ? undefined : true} onClick={onDismiss}>
-                {isover ? labels['core:closebuttontitle'] : labels['core:cancel']}
-            </button>
-            {step === 'unread' ? (
-                <button type="button" className="btn btn-primary" onClick={onAgain}>{labels.hubv2_insights_retry}</button>
-            ) : null}
+                {see ? (
+                    <button type="button" className="btn btn-outline-secondary" onClick={() => onLeaveFor(see)}>
+                        {labels.hubv2_delete_seeuse}
+                    </button>
+                ) : null}
+                {hide ? (
+                    <button type="button" className="btn btn-outline-secondary" onClick={() => onLeaveFor(hide)}>
+                        {labels.hubv2_fw_hide}
+                    </button>
+                ) : null}
+            </div>
             {step === 'asks' || out ? (
                 <button type="button" className="btn btn-danger" aria-disabled={out ? true : undefined} onClick={onAgree}>
                     {out ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
@@ -156,7 +158,7 @@ const Foot = ({labels, layer, ways, line, onAgain, onAgree, onDismiss, onLeaveFo
  * @param {object} props The props.
  * @returns {ReactNode} The window.
  */
-const DeletionQuestion = ({onLostFocus, ...props}: DeletionQuestionProps): ReactNode => {
+const DeletionQuestion = ({onLostFocus, onAgain, ...props}: DeletionQuestionProps): ReactNode => {
     const {labels, layer, onDismiss} = props;
     const {step, changed, involved} = layer.deletion;
     const heading = useRef<HTMLHeadingElement>(null);
@@ -188,6 +190,11 @@ const DeletionQuestion = ({onLostFocus, ...props}: DeletionQuestionProps): React
                 {step === 'checking' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : null}
                 {said.lead}
             </p>
+            {step === 'unread' ? (
+                <button type="button" className="btn btn-outline-secondary align-self-start" onClick={onAgain}>
+                    {labels.hubv2_insights_retry}
+                </button>
+            ) : null}
             {said.reasons.length > 0 ? <ul>{said.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
             {said.after.map((sentence) => <p key={sentence} className="mb-0">{sentence}</p>)}
         </QuestionFrame>

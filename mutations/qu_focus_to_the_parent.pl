@@ -1,1 +1,1 @@
-s/siblings\[at \+ 1\] \?\? siblings\[at - 1\] \?\? parent;/parent;/;
+s/return \[\.\.\.siblings\.slice\(at \+ 1\).*\?\? parent;/return parent;/;

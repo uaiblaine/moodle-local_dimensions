@@ -14,14 +14,17 @@ Version `2026100573`.
   checking, then how many competencies go, and that number is in the button: "Delete 4 competencies". Until now nothing was drawn while
   the server was asked, and Moodle's own dialogue came after it.
 - **The number is checked again on the press.** When a colleague added one meanwhile, nothing is deleted and the window asks again with
-  what the deletion involves now.
-- **What is kept has a way out.** The reasons are followed by *See where it is used*, which opens the list of the courses or templates, or
-  marks the branch with the usage lens, and by *Hide structure*, with its Undo, where people have records of the competency. It used to be
-  a sentence that said to hide the structure, with no way to.
+  what the deletion involves now. Deleting several from the dock does the same: it used to delete what was added below them unasked.
+- **What is kept has a way out.** The reasons are followed by *See where it is used*, which opens the list of the courses or templates or,
+  for a branch or a structure, turns the usage lens on and opens what holds the competencies in use, and by *Hide structure*, with its Undo,
+  where people have records of the competency. It used to be a sentence that said to hide the structure, with no way to.
 - A deletion says so: "Deleted “…”.", with how many went along. The focus goes to the next competency of the same parent, where it went to
-  the parent.
-- A deletion that the server has not answered for eight seconds can be left. What became of it, refused or made, is told in the
-  workspace's message.
+  the parent. After several it goes to the next one that stays.
+- *Cancel* stands at the start of a deletion's buttons from the first moment, and the button that deletes at their end, so that a press
+  on the one never falls on the other as the check is answered.
+- A deletion that the server has not answered for eight seconds can be left. The window says that the deletion goes on, and what became
+  of it, refused or made, is told in the workspace's message.
+- In a low window, as a page at 200 per cent has, the whole question scrolls, and no word or button of it is cut.
 - A competency or a structure that somebody else deleted meanwhile is said to be gone, in place of Moodle's error.
 - The questions before "Add child" erases a rule, and before a window closes over something typed, look alike and stand over their window,
   which cannot be reached meanwhile. Their words are the same.

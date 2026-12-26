@@ -1193,6 +1193,40 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * "See where it is used" of a branch and of a structure turns the lens on and opens what holds the uses, since a mark is never
+     * that of what is below. What is opened, and what the lens counts, is Jest's (whereused.test.ts); so is what stands where
+     * several were deleted (roving.test.tsx), which both panes are told of.
+     *
+     * Change that must make it fail: turn the lens on alone, for either.
+     *
+     * @return void
+     */
+    public function test_what_is_used_is_marked_where_it_is_opened(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertStringContainsString('markUses(id, use.measure);', $this->between($hub, 'const showUse = (', "\n    };"));
+        $this->assertStringContainsString(
+            '() => markUses(ROOT, counted)',
+            $this->between($hub, 'seeUse: () => {', "\n            },")
+        );
+        $this->assert_in_order($this->between($hub, 'const markUses = (', "\n    };"), [
+            'changeMeasure(measure);', 'openUses(within, measure', 'choices.current === asked', 'bringToSight(first);',
+        ]);
+        // The first of them stays in sight, though the row with the focus is far above it.
+        $this->assertStringContainsString(
+            '[centreQuietly.current, centreStill.current] = [true, true];',
+            $this->between($hub, 'const bringToSight = (', "\n    };")
+        );
+        $this->assertStringContainsString(
+            'listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {',
+            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, flow, landed]);')
+        );
+        $this->assertStringContainsString(
+            '[outlineStop, mapStop].forEach((stop) => stop.standAt(beside));',
+            $this->between($hub, 'runsHost.current = {', "\n    };")
+        );
+    }
+
+    /**
      * Whatever else the workspace writes ends the offer to undo the last move: a person who renames a competency and presses
      * Ctrl+Z means the name.
      *
@@ -1211,7 +1245,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         foreach ($writes as $start => $write) {
             $this->assert_in_order($this->between($hub, $start, "\n    };"), ['wrote(', $write]);
         }
-        $dock = ['const dress = (' => 'setAppearance(', 'const move = (' => 'fly(', 'const remove = (' => 'deleteCompetency('];
+        $dock = ['const dress = (' => 'setAppearance(', 'const move = (' => 'fly(', 'const carryOut = (' => 'deleteCompetency('];
         foreach ($dock as $start => $write) {
             $this->assert_in_order($this->between($runs, $start, "\n    };"), ['moves.wrote(', $write]);
         }
