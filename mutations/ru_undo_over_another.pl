@@ -1,1 +1,1 @@
-s/found\.kind === 'read' && !isSameRule\(found\.reading\.rule, saved\)/false/;
+s/const issaved = isSameRule\(rule, saved\);/const issaved = true;/;

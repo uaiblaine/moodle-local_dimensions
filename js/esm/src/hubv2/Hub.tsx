@@ -3666,7 +3666,17 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         back: focusStop,
     };
     ruleHost.current = {
-        put: putRead,
+        /**
+         * Show a competency as it was read beside a write or an Undo. The panel, the card and the lens take the rule from the
+         * insights, which are read again with it. The write itself ends the offer to undo a move (userule.ts), and this does not.
+         *
+         * @param {object} fresh The competency.
+         * @returns {void}
+         */
+        put: (fresh) => {
+            putRead(fresh);
+            rereadAfter('rule');
+        },
         /**
          * Read a competency again after its rule was written, with what is said of the structure.
          *

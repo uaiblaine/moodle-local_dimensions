@@ -19,7 +19,8 @@ Version `2026100574`.
   an empty field counts as 0: "2-" and "1,5" are mistakes. The mouse's wheel changes no number.
 - What saving would erase, the rule or its points, is said over the buttons before it is saved. Points typed for one rule are kept while
   another is chosen.
-- **Undo** in the message puts back the rule there was, points included, as long as nobody changed it since.
+- **Undo** in the message puts back the rule there was, points included, as long as nobody changed it since. Points go back only over the
+  children they were given to: when one came or went meanwhile the rule is left as it is, and the message says why.
 - **A rule that gives a value which is not proficient is said to.** Core completes a competency by giving it the scale's default value, to
   whoever has no rating in it yet. Where that value is not proficient the competency does not count as completed, and both the window and
   the panel say so. The panel used to say "When met, it completes the competency.".
@@ -34,10 +35,14 @@ Version `2026100574`.
   until the rule is stored, and says what went wrong. One that takes over eight seconds can be left, and what became of it is told in the
   workspace's message.
 - **A child that a colleague added while the dialogue was open was left out of the rule without a word**, and a rule changed meanwhile was
-  written over. Both are read again as it is saved: the window shows what changed, keeps what was typed, and stores nothing before the next
-  press. A child the stored rule does not list, as a file can bring one, is marked as *New* as well.
+  written over. Both are read again as it is saved, and nothing is stored before the next press. The window keeps what the person
+  changed, shows in every other field what is saved now, and names what came, what went, what its fields took and what the next press would
+  replace. When what was asked for is saved already, it closes and says so. A child the stored rule does not list, as a file can bring one,
+  is marked as *New* as well.
 - Escape closed the dialogue over typed points. It asks first.
 - When nobody answered a save, the competency is read again, and the rule is said to be saved when it is there.
+- **An answer that came while *Stop waiting for the save?* was open could be lost**: closing then took the window with the refusal in it. The
+  question now goes and the answer is seen, in this window, in *Set appearance* and in the forms of a competency and of a structure.
 
 ### Changed: the questions of the hub's workspace
 

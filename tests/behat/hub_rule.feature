@@ -131,8 +131,8 @@ Feature: Set the rule of a competency in the Competency hub's workspace
     And I should see "New" in the "//tr[.//th[contains(., 'Leaf A3')]]" "xpath_element"
     And I should not see "New" in the "//tr[.//th[contains(., 'Leaf A1')]]" "xpath_element"
     And the field with xpath "//input[@type='text'][starts-with(@aria-label, 'Points given for')][contains(@aria-label, 'Leaf A1')]" matches value "4"
-    # Nothing was written: the panel behind still tells the rule there was.
-    And I should see "Complete every child competency" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
+    # Nothing was written: core emptied the rule for the child, and the panel behind says so.
+    And I should see "No rule" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
     When I set the field with xpath "//input[@type='text'][starts-with(@aria-label, 'Points given for')][contains(@aria-label, 'Leaf A3')]" to "2"
     And I click on "Save changes" "button" in the "Rule of “Domain A”" "dialogue"
     Then I should see "Rule of “Domain A” saved." in the "[data-region='move-toast']" "css_element"

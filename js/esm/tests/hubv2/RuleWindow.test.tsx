@@ -57,6 +57,10 @@ const labels = {
     'hubv2_rule_saved': '{$a} SAVED', 'hubv2_rule_undone': '{$a} UNDONE', 'hubv2_rule_notundone': '{$a} LEFT AS IT IS',
     'hubv2_rule_unknown': '{$a} UNKNOWN', 'hubv2_rule_unsaved': 'NOT READ, NOT SAVED', 'hubv2_rule_notsaved': '{$a} NOT SAVED.',
     'hubv2_rule_notsaved_changed': '{$a} NOT SAVED, CHANGED', 'hubv2_rule_notputback': '{$a} NOT PUT BACK.',
+    'hubv2_rule_changed_kept': 'KEPT', 'hubv2_rule_changed_had': 'SAVED ALREADY', 'hubv2_rule_changed_taken': 'NOW {$a}',
+    'hubv2_rule_changed_over': 'REPLACES {$a}', 'hubv2_rule_came': 'CAME: {$a}', 'hubv2_rule_came_points': 'NO POINTS: {$a}',
+    'hubv2_rule_notundone_children': '{$a} HAS OTHER CHILDREN', 'hubv2_bulk_more': 'and {$a} more',
+    'core:yes': 'Yes', 'core:no': 'No',
     'hubv2_unread': 'RELOAD', 'hubv2_insights_retry': 'Try again', 'hubv2_form_saving': 'SAVING', 'hubv2_form_ready': 'READY',
     'hubv2_form_loading': 'LOADING', 'hubv2_form_unanswered': 'UNANSWERED', 'hubv2_form_unsaved_title': 'Unsaved?',
     'hubv2_form_discard': 'Discard', 'hubv2_form_leave_title': 'Stop waiting?', 'hubv2_form_leave_button': 'Close anyway',
@@ -69,6 +73,7 @@ const MODULES = [{type: ALL, name: 'All'}, {type: POINTS, name: 'Points'}];
 const SCALE = [{id: 1, name: 'Not yet', isdefault: false, proficient: false}, {id: 2, name: 'Done', isdefault: true,
     proficient: true}];
 const FIVE = pointsRule(5, [[14, 3, 1], [15, 2, 0], [16, 2, 0]]);
+const HOUSE: RuleConfig = {ruletype: 'local_house\\competency_rule_house', ruleoutcome: 1, ruleconfig: '{"x":1}'};
 const REFUSAL = {errorcode: 'nopermissions', message: 'You may not.'};
 
 const moves = {whenQuiet: jest.fn(() => Promise.resolve()), wrote: jest.fn(), notify: jest.fn(), tell: jest.fn()};
@@ -77,6 +82,12 @@ let rules: Rules;
 
 /** What happens once a window was left, and what is told of it. */
 type Late = [string, () => void, string];
+
+/** What somebody asks for, and what happens meanwhile. */
+type Already = [string, () => void, () => void];
+
+/** A stored rule, what is changed of it, what happens meanwhile, what the fields show then and what is sent. */
+type Offered = [string, RuleConfig, () => void, () => void, (string | undefined)[], RuleConfig];
 
 /** What an Undo meets, what is told of it, and how many writes there were with the save's. */
 type Kept = [string, () => void, string[], number];
@@ -172,6 +183,17 @@ const rows = (): unknown[] => screen.queryAllByRole('rowheader').map((header) =>
     return [header.textContent, within(row).getByRole<HTMLInputElement>('textbox').value,
         within(row).getByRole<HTMLInputElement>('checkbox').checked];
 });
+
+/**
+ * What the fields over the table show: what a select shows is the browser's to say when its value is not offered.
+ *
+ * @returns {Array} The rule, what it does and the points needed, undefined for a field that is not there.
+ */
+const shown = (): (string | undefined)[] => [
+    ...['Rule', 'When it is met'].map((name) =>
+        screen.queryByRole<HTMLSelectElement>('combobox', {name})?.selectedOptions[0]?.text),
+    screen.queryByRole<HTMLInputElement>('textbox', {name: 'Points needed'})?.value,
+];
 
 /**
  * Whether "Save changes" has something to do.
@@ -285,13 +307,13 @@ describe('the window', () => {
     });
 
     it('keeps another plugin\'s rule by its own name', async() => {
-        server.state.rule = {ruletype: 'local_house\\competency_rule_house', ruleoutcome: 1, ruleconfig: '{"x":1}'};
+        server.state.rule = HOUSE;
         server.state.node = {...server.state.node, rulelabel: 'House rule'};
         await open();
         expect(screen.getByRole<HTMLSelectElement>('combobox', {name: 'Rule'}).selectedOptions[0].text).toBe('House rule');
         choose('When it is met', 'Complete');
         await press('Save changes');
-        expect(server.sent).toEqual([[5, {ruletype: 'local_house\\competency_rule_house', ruleoutcome: 2, ruleconfig: '{"x":1}'}]]);
+        expect(server.sent).toEqual([[5, {...HOUSE, ruleoutcome: 2}]]);
     });
 
     it('says over its buttons what saving takes away', async() => {
@@ -302,6 +324,31 @@ describe('the window', () => {
         expect(dialogue.querySelector('.local-dimensions-hubv2-dialog-loss')).toHaveTextContent('ERASES THE POINTS');
         choose('Rule', 'No rule');
         expect(dialogue.querySelector('.local-dimensions-hubv2-dialog-loss')).toHaveTextContent('ERASES THE RULE');
+    });
+
+    it('says a warning that a choice brings in its one line, each time and not as it opens, tied to its control', async() => {
+        server.state.node = {...server.state.node, scalevalues: [{...SCALE[0], isdefault: true}, {...SCALE[1], isdefault: false}]};
+        await open();
+        const save = screen.getByRole('button', {name: 'Save changes'});
+        /** The select that says what the rule does; it goes with the rule. */
+        const then = (): HTMLElement => screen.getByRole('combobox', {name: 'When it is met'});
+        expect([said(), save.getAttribute('aria-describedby')]).toEqual(['READY', null]);
+        expect(then()).toHaveAccessibleDescription('Not yet COMPLETES NOTHING');
+        const heard = [['When it is met', 'Evidence'], ['When it is met', 'Complete'], ['Rule', 'All'], ['Rule', 'Points'],
+            ['Rule', 'All'], ['Rule', 'No rule']].map(([field, label]) => {
+            choose(field, label);
+            return said();
+        });
+        expect(heard).toEqual(['', 'Not yet COMPLETES NOTHING', 'ERASES THE POINTS', '', 'ERASES THE POINTS', 'ERASES THE RULE']);
+        expect(save).toHaveAccessibleDescription('ERASES THE RULE');
+        choose('Rule', 'Points');
+        choose('When it is met', 'Evidence');
+        expect([then().getAttribute('aria-describedby'), save.getAttribute('aria-describedby')]).toEqual([null, null]);
+        // What is typed brings no warning, and takes none away.
+        choose('Rule', 'All');
+        choose('Rule', 'Points');
+        type('Points of Judges', '4');
+        expect(said()).toBe('');
     });
 });
 
@@ -369,8 +416,13 @@ describe('a save', () => {
         await press('Save changes');
         expect([server.sent, moves.wrote.mock.calls]).toEqual([[], []]);
         expect(rows()).toEqual([['Judges', '4', true], ['Considers', '2', false], ['CitesNew', '0', false]]);
-        expect(document.activeElement).toHaveTextContent('CHANGEDLEFT: Checks');
+        expect(document.activeElement).toHaveTextContent(/^CHANGED KEPTNO POINTS: CitesLEFT: Checks$/);
+        expect(screen.getByRole('textbox', {name: 'Points of Cites'})).toHaveAccessibleDescription('New');
+        expect(host.put.mock.calls).toEqual([[expect.objectContaining(NO_RULE)]]);
         expect(cansave()).toBe(true);
+        type('Points of Cites', 'x');
+        await press('Save changes');
+        expect(screen.getByRole('textbox', {name: 'Points of Cites'})).toHaveAccessibleDescription('NONE OR MORE New');
         type('Points of Cites', '1');
         await press('Save changes');
         expect(server.sent).toEqual([[5, pointsRule(5, [[14, 4, 1], [16, 2, 0], [17, 1, 0]])]]);
@@ -395,9 +447,95 @@ describe('a save', () => {
         server.state.rule = {ruletype: ALL, ruleoutcome: 1, ruleconfig: null};
         await press('Save changes');
         expect([server.sent, rows()[0]]).toEqual([[], ['Judges', '4', true]]);
-        expect(document.activeElement).toHaveTextContent(/^CHANGED$/);
+        expect(document.activeElement).toHaveTextContent(/^CHANGED KEPTNOW When it is met: EvidenceREPLACES Rule: All$/);
         await press('Save changes');
-        expect(server.sent).toHaveLength(1);
+        expect(server.sent).toEqual([[5, pointsRule(5, [[14, 4, 1], [15, 2, 0], [16, 2, 0]], 1)]]);
+    });
+
+    it('keeps what was changed alone, and shows in every other field what somebody stored meanwhile', async() => {
+        const theirs: [number, number, number][] = [[14, 1, 0], [15, 1, 0], [16, 4, 1]];
+        await open();
+        choose('When it is met', 'Evidence');
+        server.state.rule = pointsRule(3, theirs);
+        await press('Save changes');
+        expect([server.sent, rows()]).toEqual([[], [['Judges', '1', false], ['Checks', '1', false], ['Considers', '4', true]]]);
+        expect(shown()).toEqual(['Points', 'Evidence', '3']);
+        // Five are named, and the rest counted.
+        expect(document.activeElement).toHaveTextContent(new RegExp('^CHANGED KEPTNOW Points needed: 3; Points of Judges: 1; '
+            + 'Points of Checks: 1; Points of Considers: 4; Judges is required: No; and 1 more$'));
+        await press('Save changes');
+        expect(server.sent).toEqual([[5, pointsRule(3, theirs, 1)]]);
+    });
+
+    it('names what is stored in a field both changed, where what was typed stays', async() => {
+        await open();
+        type('Points needed', '6');
+        type('Points of Judges', '4');
+        server.state.rule = pointsRule(3, [[14, 1, 1], [15, 2, 0], [16, 2, 0]]);
+        await press('Save changes');
+        expect([shown()[2], rows()[0]]).toEqual(['6', ['Judges', '4', true]]);
+        expect(document.activeElement).toHaveTextContent(/^CHANGED KEPTREPLACES Points needed: 3; Points of Judges: 1$/);
+    });
+
+    it.each<Already>([
+        ['no rule, which core left of it when a child came', () => choose('Rule', 'No rule'), () => server.add(17, 'Cites')],
+        ['the same points', () => type('Points needed', '6'), () => {
+            server.state.rule = pointsRule(6, [[14, 3, 1], [15, 2, 0], [16, 2, 0]]);
+        }],
+        ['the same rule without points, over other children', () => choose('Rule', 'All'), () => {
+            server.add(17, 'Cites');
+            server.state.rule = {ruletype: ALL, ruleoutcome: 2, ruleconfig: null};
+        }],
+    ])('ends as saved when what it asks is there by then, and writes nothing: %s', async(name, change, meanwhile) => {
+        await open();
+        change();
+        meanwhile();
+        await press('Save changes');
+        expect([screen.queryByRole('dialog'), server.sent, moves.wrote.mock.calls, host.reread.mock.calls])
+            .toEqual([null, [], [], [[5]]]);
+        // It wrote nothing, so there is nothing of its own to take back.
+        expect([moves.notify.mock.calls[0][0].text, moves.notify.mock.calls[0][1].undo]).toEqual([`${NAME} SAVED`, null]);
+    });
+
+    it('says that nothing is left to save when what was changed is stored with other things', async() => {
+        await open();
+        choose('When it is met', 'Evidence');
+        server.state.rule = pointsRule(3, [[14, 3, 1], [15, 2, 0], [16, 2, 0]], 1);
+        await press('Save changes');
+        expect(document.activeElement).toHaveTextContent(/^CHANGED SAVED ALREADYNOW Points needed: 3$/);
+        expect(cansave()).toBe(false);
+        await press('Cancel');
+        expect([screen.queryByRole('dialog'), server.sent]).toEqual([null, []]);
+    });
+
+    it.each<Offered>([
+        ['an outcome of none that somebody mended', {...FIVE, ruleoutcome: 0}, () => type('Points of Judges', '4'), () => {
+            server.state.rule = FIVE;
+        }, ['Points', 'Complete', '5'], pointsRule(5, [[14, 4, 1], [15, 2, 0], [16, 2, 0]])],
+        ['an outcome of none whose rule core emptied', {...FIVE, ruleoutcome: 0}, () => type('Points of Judges', '4'),
+            () => server.remove(16), ['Points', 'None', '5'], pointsRule(5, [[14, 4, 1], [15, 2, 0]], 0)],
+        ['another plugin\'s rule that core emptied', HOUSE, () => choose('When it is met', 'Complete'), () => server.remove(16),
+            ['House rule', 'Complete', undefined], {...HOUSE, ruleoutcome: 2}],
+    ])('sends what its fields show: %s', async(name, stored, change, meanwhile, fields, sent) => {
+        server.state.rule = stored;
+        server.state.node = {...server.state.node, rulelabel: 'House rule'};
+        await open();
+        change();
+        meanwhile();
+        server.state.node = {...server.state.node, rulelabel: ''};
+        await press('Save changes');
+        expect([server.sent, shown()]).toEqual([[], fields]);
+        await press('Save changes');
+        expect(server.sent).toEqual([[5, sent]]);
+    });
+
+    it('has none left to choose once every child went, and does not say that what was typed was kept', async() => {
+        await open();
+        type('Points of Judges', '4');
+        [14, 15, 16].forEach((id) => server.remove(id));
+        await press('Save changes');
+        expect([shown(), cansave()]).toEqual([['No rule', undefined, undefined], false]);
+        expect(document.activeElement).toHaveTextContent(/^CHANGEDLEFT: Judges, Checks, ConsidersNOW Rule: No rule$/);
     });
 
     it('keeps what was typed after a refusal, and says it in the server\'s words', async() => {
@@ -512,11 +650,11 @@ describe('closing', () => {
     });
 
     /**
-     * Save, wait for long, and close the window over it.
+     * Save, wait for long, and wish to close the window over it.
      *
-     * @returns {Promise} Resolves with what gives the server's answer.
+     * @returns {Promise} Resolves with what gives the server's answer, while the question is open.
      */
-    const leave = async(): Promise<() => Promise<void>> => {
+    const waitLong = async(): Promise<() => Promise<void>> => {
         await open();
         type('Points of Judges', '4');
         let answer: () => void = () => undefined;
@@ -545,13 +683,36 @@ describe('closing', () => {
         expect(said()).toBe('UNANSWERED');
         await press('Cancel');
         expect(screen.getByRole('dialog', {name: 'Stop waiting?'})).toBeInTheDocument();
-        await press('Close anyway');
-        expect([screen.queryByRole('dialog'), rules.busy(), rules.open()]).toEqual([null, true, false]);
         return async() => {
             answer();
             await settle();
         };
     };
+
+    /**
+     * Close the window over a save that is out.
+     *
+     * @returns {Promise} Resolves with what gives the server's answer.
+     */
+    const leave = async(): Promise<() => Promise<void>> => {
+        const answer = await waitLong();
+        await press('Close anyway');
+        expect([screen.queryByRole('dialog'), rules.busy(), rules.open()]).toEqual([null, true, false]);
+        return answer;
+    };
+
+    it('is asked no more once the answer came: the question goes, and the window has the answer to show', async() => {
+        const answer = await waitLong();
+        server.state.refusal = REFUSAL;
+        await answer();
+        const [dialogue, ...others] = screen.getAllByRole('dialog', {hidden: true});
+        expect([others, screen.getByRole('alert').textContent, rows()[0], cansave(), told()])
+            .toEqual([[], 'You may not.', ['Judges', '4', true], true, []]);
+        expect(dialogue).toContainElement(document.activeElement as HTMLElement);
+        // It asks again, of what was typed this time.
+        await press('Cancel');
+        expect(screen.getByRole('dialog', {name: 'Unsaved?'})).toBeInTheDocument();
+    });
 
     it('is not possible while it saves, and after eight seconds is, to be told where the person is', async() => {
         const answer = await leave();
@@ -629,6 +790,7 @@ describe('the Undo', () => {
         ['a rule that is another by then', () => {
             server.state.rule = pointsRule(3, [[14, 3, 0]]);
         }, [`${NAME} LEFT AS IT IS`], 1],
+        ['one that core emptied for a child that came', () => server.add(17, 'Cites'), [`${NAME} LEFT AS IT IS`], 1],
         ['one it cannot read', () => {
             server.state.unread = LOST;
         }, [`${NAME} NOT PUT BACK. RELOAD`], 1],
@@ -645,6 +807,39 @@ describe('the Undo', () => {
         await undo(between);
         expect([told(), server.sent.length, moves.notify.mock.calls]).toEqual([words, writes, []]);
         expect(host.gone.mock.calls).toEqual(words.length === 0 ? [[5, NAME]] : []);
+    });
+
+    it.each([
+        ['came', () => server.add(17, 'Cites')], ['went', () => server.remove(15)],
+    ])('puts no points back over other children, where a rule taken away says nothing of it: one %s', async(name, meanwhile) => {
+        await open();
+        choose('Rule', 'No rule');
+        await press('Save changes');
+        host.put.mockClear();
+        meanwhile();
+        await act(async() => moves.notify.mock.calls[0][1].undo());
+        await settle();
+        expect([server.sent.length, server.state.rule, told(), moves.notify.mock.calls.length])
+            .toEqual([1, NO_RULE, [`${NAME} HAS OTHER CHILDREN`], 1]);
+        expect(host.put).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts a rule without points back over whatever children there are', async() => {
+        server.state.rule = {ruletype: ALL, ruleoutcome: 2, ruleconfig: null};
+        await open();
+        choose('Rule', 'No rule');
+        await press('Save changes');
+        server.add(17, 'Cites');
+        await act(async() => moves.notify.mock.calls[0][1].undo());
+        await settle();
+        expect([server.state.rule.ruletype, told()]).toEqual([ALL, []]);
+    });
+
+    it('shows the workspace what it found in place of what was saved', async() => {
+        await undo(() => {
+            server.state.rule = pointsRule(3, [[14, 3, 0]]);
+        });
+        expect(host.put.mock.calls).toEqual([[expect.objectContaining(pointsRule(3, [[14, 3, 0]]))]]);
     });
 
     it('is not offered for a competency that had no rule', async() => {

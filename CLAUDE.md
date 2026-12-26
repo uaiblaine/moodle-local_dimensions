@@ -370,8 +370,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A rule is written only over what its window shows** (`userule.ts`, the one caller of `updateRule()`): core has no revision for a
   competency and takes a list with a child left out, so the rule and every child are read again right before the write (`childrenOf()`),
   and one that is another by then is shown and not written over. The children are compared too: core empties a rule when one comes or
-  goes, so for a first rule nothing else tells. A write nobody answered is kept (`unanswered`): it may still come, and is the window's
-  own then. Gates: `mutations/hub_rule_window.conf`; core's facts: `core_rule_facts_test`, over the table the window is judged by.
+  goes, so for a first rule, and for the Undo of one that was taken away, nothing else tells (`rulefacts.isStillOf()`). Of a rule that
+  somebody changed, only what the person changed is kept (`carryDraft()`), and what is taken or replaced is named; a select always
+  offers what the draft holds, or it shows one choice and sends another. A write nobody answered is kept (`unanswered`): it may still
+  come, and is the window's own then. `RuleHost.put()` reads the insights again: the panel and the card take the rule from them. Gates:
+  `mutations/hub_rule_window.conf`; core's facts: `core_rule_facts_test`, over the table the window is judged by.
 - **A rule that "completes" gives the scale's default value**, to whoever has no rating yet: nothing says that it completes a competency
   before `scalefacts.weakDefault()` was asked, since a value that is not proficient does not count, in a plan or for the rule above.
 - **A number is judged from the text that was typed** (`rulefacts.numberOf()`), in a text field with `inputmode`: a number field answers
@@ -442,7 +445,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top, and
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
-  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The import and the
+  left. A window that asks whether to stop waiting awaits `question.answered()` before it shows the answer, or a yes takes both
+  away. `section` opens a form at a section or a field (`formdom.placeNamed`). The import and the
   Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
   row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
 - **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), over a structure

@@ -609,7 +609,13 @@ final class hub_map {
         'hubv2_restoreview',
         'hubv2_reveal_gone',
         'hubv2_rootlevel',
+        'hubv2_rule_came',
+        'hubv2_rule_came_points',
         'hubv2_rule_changed',
+        'hubv2_rule_changed_had',
+        'hubv2_rule_changed_kept',
+        'hubv2_rule_changed_over',
+        'hubv2_rule_changed_taken',
         'hubv2_rule_child',
         'hubv2_rule_erases',
         'hubv2_rule_erasespoints',
@@ -626,6 +632,7 @@ final class hub_map {
         'hubv2_rule_notsaved',
         'hubv2_rule_notsaved_changed',
         'hubv2_rule_notundone',
+        'hubv2_rule_notundone_children',
         'hubv2_rule_saved',
         'hubv2_rule_sum',
         'hubv2_rule_then',
@@ -727,8 +734,8 @@ final class hub_map {
      */
     public const array OTHER_STRINGS = [
         'core' => [
-            'cancel', 'changessaved', 'closebuttontitle', 'continue', 'idnumber', 'opensinnewwindow', 'refresh', 'required',
-            'save', 'savechanges', 'show',
+            'cancel', 'changessaved', 'closebuttontitle', 'continue', 'idnumber', 'no', 'opensinnewwindow', 'refresh',
+            'required', 'save', 'savechanges', 'show', 'yes',
         ],
         'core_langconfig' => ['decsep'],
         'tool_lp' => [

@@ -13298,6 +13298,13 @@ body.local-dimensions-hubv2-held {
     overflow-wrap: anywhere;
 }
 
+/* One thing to know a line. */
+.local-dimensions-hubv2-rulechanged > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
 .local-dimensions-hubv2-rulechanged:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
@@ -13433,17 +13440,21 @@ body.local-dimensions-hubv2-held {
     .form-control.local-dimensions-hubv2-ruleneeded,
     .local-dimensions-hubv2-ruletable .form-control,
     .local-dimensions-hubv2-rulefields .form-select,
+    .local-dimensions-hubv2-rulefailed .btn,
     .local-dimensions-hubv2-rulecheck {
         min-height: 2.75rem;
     }
 }
 
-/* On a phone a child is its name with its two fields under it, each with its word. */
-@media (max-width: 575.98px) {
+/* Side by side in less, core's names of a rule and of what it does would be cut. */
+@media (max-width: 767.98px) {
     .local-dimensions-hubv2-rulefields {
         grid-template-columns: minmax(0, 1fr);
     }
+}
 
+/* On a phone a child is its name with its two fields under it, each with its word. */
+@media (max-width: 575.98px) {
     .local-dimensions-hubv2-rulesum {
         flex: 1 0 100%;
     }

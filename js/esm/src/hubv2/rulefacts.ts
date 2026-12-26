@@ -23,6 +23,9 @@
  * A number is judged from the text that was typed: only an empty one is 0. What was typed for one rule is kept while another is
  * chosen, and never sent with it.
  *
+ * Over a rule that somebody changed meanwhile only what the person changed is kept: every other field takes what is stored, and
+ * what was taken and what stands against it are handed on by field, to be said (carryDraft()).
+ *
  * tests/fixtures/core_rule_cases.json holds what core takes, run against core by core_rule_facts_test.php and against faults() by
  * Jest.
  *
@@ -69,6 +72,25 @@ export type Draft = {
     needed: string,
     points: Record<number, string>,
     required: Record<number, boolean>,
+    // Another plugin's rule as the window found it, null for none: core may have emptied it since.
+    other: OtherRule | null,
+};
+
+/** Another plugin's rule: its class, the name it has, and its configuration, which nothing here reads. */
+export type OtherRule = {type: string, name: string, config: string | null};
+
+/** A field of the window: a child's has its id. */
+export type Field = {of: 'rule' | 'outcome' | 'needed'} | {of: 'points' | 'required', child: number};
+
+/** A draft over what is stored by now. */
+export type Carried = {
+    draft: Draft,
+    // The ids of the children that came, and those that went.
+    came: number[],
+    went: Child[],
+    // The fields in sight that now show what is stored, and those where what was typed stands against what somebody else stored.
+    taken: Field[],
+    over: Field[],
 };
 
 /**
@@ -160,14 +182,26 @@ export const isSameChildren = (one: Child[], other: Child[]): boolean => {
 };
 
 /**
+ * Whether a rule still says what it said over the children it was made for. One that has a configuration names them.
+ *
+ * @param {object} rule The rule.
+ * @param {Array} before The children it was made over.
+ * @param {Array} now The children there are.
+ * @returns {boolean} Whether it does.
+ */
+export const isStillOf = (rule: RuleConfig, before: Child[], now: Child[]): boolean =>
+    ruleOf(rule).ruleconfig === null || isSameChildren(before, now);
+
+/**
  * The draft a window opens with. A competency without a rule starts with what most want of one, to be completed.
  *
  * @param {object} stored The rule there is.
  * @param {Array} children The children there are.
+ * @param {string} name The name of the rule, for one of another plugin's.
  * @returns {object} The draft.
  */
-export const openDraft = (stored: RuleConfig, children: Child[]): Draft => {
-    const {needed, listed} = readRule(stored);
+export const openDraft = (stored: RuleConfig, children: Child[], name: string = ''): Draft => {
+    const {type, needed, listed} = readRule(stored);
     const given = new Map(listed.map((child) => [child.id, child]));
     return {
         rule: stored.ruletype ?? '',
@@ -175,6 +209,8 @@ export const openDraft = (stored: RuleConfig, children: Child[]): Draft => {
         needed: String(needed || 1),
         points: Object.fromEntries(children.map(({id}) => [id, String(given.get(id)?.points ?? 0)])),
         required: Object.fromEntries(children.map(({id}) => [id, given.get(id)?.required ?? false])),
+        other: stored.ruletype && !['all', 'points'].includes(type)
+            ? {type: stored.ruletype, name, config: stored.ruleconfig} : null,
     };
 };
 
@@ -192,28 +228,6 @@ export const unlisted = (stored: RuleConfig, children: Child[]): number[] => {
 };
 
 /**
- * A draft over the children there are by now: what was typed for those that stay is kept, and one that came gives nothing yet.
- *
- * @param {object} draft The draft.
- * @param {Array} before The children it was made over.
- * @param {Array} now The children there are.
- * @returns {object} The draft, the ids of those that came, and those that went.
- */
-export const carryDraft = (draft: Draft, before: Child[], now: Child[]): {draft: Draft, came: number[], went: Child[]} => {
-    const here = new Set(now.map(({id}) => id));
-    const known = new Set(before.map(({id}) => id));
-    return {
-        draft: {
-            ...draft,
-            points: Object.fromEntries(now.map(({id}) => [id, draft.points[id] ?? '0'])),
-            required: Object.fromEntries(now.map(({id}) => [id, draft.required[id] ?? false])),
-        },
-        came: now.map(({id}) => id).filter((id) => !known.has(id)),
-        went: before.filter(({id}) => !here.has(id)),
-    };
-};
-
-/**
  * The number a field holds.
  *
  * @param {string} text What was typed.
@@ -223,6 +237,114 @@ export const numberOf = (text: string): number | null => {
     const typed = text.trim();
     const number = Number(typed);
     return /^\d*$/.test(typed) && Number.isSafeInteger(number) ? number : null;
+};
+
+/**
+ * Whether two values of a field differ: two texts by the numbers they hold, or as they stand when one holds none.
+ *
+ * @param {string|number|boolean} one A value.
+ * @param {string|number|boolean} other Another.
+ * @returns {boolean} Whether they do.
+ */
+const differs = <T extends string | number | boolean>(one: T, other: T): boolean => {
+    const [a, b] = [one, other].map((value) => (typeof value === 'string' ? numberOf(value) ?? value : value));
+    return a !== b;
+};
+
+/**
+ * Whether the points of a draft were changed: those needed, or what a child gives or whether it is required.
+ *
+ * @param {object} opened The draft the window opened with.
+ * @param {object} draft The draft now.
+ * @returns {boolean} Whether they were.
+ */
+const isPointed = (opened: Draft, draft: Draft): boolean => differs(draft.needed, opened.needed)
+    || Object.keys(draft.points).map(Number).some((id) => differs(draft.points[id], opened.points[id] ?? '0')
+        || draft.required[id] !== (opened.required[id] ?? false));
+
+/**
+ * The rule a draft has over what is stored by now. The one chosen stays, and so does the one that what was changed is of; a rule
+ * that is gone takes none with it, since core empties one for a child that comes or goes. Without children there is only what is
+ * stored, or none.
+ *
+ * @param {object} opened The draft the window opened with.
+ * @param {object} draft The draft.
+ * @param {object} stored What is stored, as a draft.
+ * @param {boolean} barren Whether no child is left.
+ * @returns {string} The rule's class, '' for none.
+ */
+const carriedRule = (opened: Draft, draft: Draft, stored: Draft, barren: boolean): string => {
+    if (barren) {
+        return draft.rule === '' ? '' : stored.rule;
+    }
+    const ispoints = draft.rule === POINTS && stored.rule !== POINTS && isPointed(opened, draft);
+    return stored.rule === '' || draft.rule !== opened.rule || ispoints ? draft.rule : stored.rule;
+};
+
+/**
+ * A draft over what is stored by now: what was changed is kept, every other field shows what is stored, of what the rule there is
+ * says anything of, and a child that came gives what it gives there, or nothing yet.
+ *
+ * @param {object} opened The draft the window opened with.
+ * @param {object} draft The draft.
+ * @param {Array} before The children it was made over.
+ * @param {object} now The rule there is, as a draft (openDraft()), and the children.
+ * @returns {object} The draft, and what to say of it.
+ */
+export const carryDraft = (opened: Draft, draft: Draft, before: Child[], now: {stored: Draft, children: Child[]}): Carried => {
+    const {stored, children} = now;
+    const known = new Set(before.map(({id}) => id));
+    const here = new Set(children.map(({id}) => id));
+    const [taken, over]: [Field[], Field[]] = [[], []];
+    /**
+     * What a field holds then, noted for what is said when it is in sight.
+     *
+     * @param {object} field The field.
+     * @param {*} was What it opened with.
+     * @param {*} is What it holds.
+     * @param {*} there What is stored.
+     * @param {boolean} isseen Whether the field is in sight.
+     * @returns {*} One of the last two.
+     */
+    const pick = <T extends string | number | boolean>(field: Field, was: T, is: T, there: T, isseen: boolean): T => {
+        if (!differs(is, there)) {
+            return is;
+        }
+        const isown = differs(is, was);
+        if (isseen && (!isown || differs(there, was))) {
+            (isown ? over : taken).push(field);
+        }
+        return isown ? is : there;
+    };
+
+    const rule = carriedRule(opened, draft, stored, children.length === 0);
+    // That core emptied the rule for a child is said by the child.
+    const isemptied = stored.rule === '' && !isSameChildren(before, children);
+    if (rule !== draft.rule) {
+        taken.push({of: 'rule'});
+    } else if (rule !== stored.rule && stored.rule !== opened.rule && !isemptied) {
+        over.push({of: 'rule'});
+    }
+    const outcome = stored.rule === '' ? draft.outcome
+        : pick({of: 'outcome'}, opened.outcome, draft.outcome, stored.outcome, rule !== '');
+    const [isread, isseen] = [stored.rule === POINTS, rule === POINTS];
+    const needed = isread ? pick({of: 'needed'}, opened.needed, draft.needed, stored.needed, isseen) : draft.needed;
+    const points = Object.fromEntries(children.map(({id}) => {
+        const typed = draft.points[id] ?? '0';
+        return [id, isread ? pick({of: 'points', child: id}, opened.points[id] ?? '0', typed, stored.points[id],
+            isseen && known.has(id)) : typed];
+    }));
+    const required = Object.fromEntries(children.map(({id}) => {
+        const typed = draft.required[id] ?? false;
+        return [id, isread ? pick({of: 'required', child: id}, opened.required[id] ?? false, typed, stored.required[id],
+            isseen && known.has(id)) : typed];
+    }));
+    return {
+        draft: {rule, outcome, needed, points, required, other: draft.other ?? stored.other},
+        came: children.map(({id}) => id).filter((id) => !known.has(id)),
+        went: before.filter(({id}) => !here.has(id)),
+        taken, over,
+    };
 };
 
 /**
@@ -257,7 +379,8 @@ export const faults = (draft: Draft): Faults => {
 };
 
 /**
- * What is sent of a draft: the fields of the rule chosen and nothing of another. Another plugin's rule keeps what it has.
+ * What is sent of a draft: the fields of the rule chosen and nothing of another. Another plugin's rule keeps what it has, or had
+ * as the window found it.
  *
  * @param {object} draft The draft, without a fault.
  * @param {Array} children The children, all of which it lists, in their order.
@@ -274,9 +397,10 @@ export const configOf = (draft: Draft, children: Child[], stored: RuleConfig): R
             id, points: numberOf(draft.points[id] ?? ''), required: draft.required[id] ? 1 : 0,
         })),
     }) : null;
+    const had = draft.other?.type === draft.rule ? draft.other.config : ruleconfig;
     return {
         ruletype: draft.rule, ruleoutcome: draft.outcome,
-        ruleconfig: draft.rule !== POINTS && draft.rule === stored.ruletype ? stored.ruleconfig : ruleconfig,
+        ruleconfig: draft.rule !== POINTS && draft.rule === stored.ruletype ? stored.ruleconfig : had,
     };
 };
 
@@ -300,20 +424,8 @@ export const changesRule = (draft: Draft, children: Child[], stored: RuleConfig)
  * @param {object} draft The draft now.
  * @returns {boolean} Whether it would.
  */
-export const isEdited = (opened: Draft, draft: Draft): boolean => {
-    /**
-     * Whether two texts are another number, or one of them is none.
-     *
-     * @param {string} one A text.
-     * @param {string} other Another.
-     * @returns {boolean} Whether they are.
-     */
-    const differs = (one: string, other: string): boolean => one !== other && (numberOf(one) ?? one) !== (numberOf(other) ?? other);
-    return draft.rule !== opened.rule || (draft.rule !== '' && draft.outcome !== opened.outcome)
-        || differs(draft.needed, opened.needed)
-        || Object.keys(draft.points).map(Number).some((id) => differs(draft.points[id], opened.points[id] ?? '0')
-            || draft.required[id] !== (opened.required[id] ?? false));
-};
+export const isEdited = (opened: Draft, draft: Draft): boolean =>
+    draft.rule !== opened.rule || (draft.rule !== '' && draft.outcome !== opened.outcome) || isPointed(opened, draft);
 
 /**
  * What saving a draft takes away for good.

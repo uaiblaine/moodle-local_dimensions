@@ -11,6 +11,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A number is judged from the text that was typed: only an empty one is 0. What was typed for one rule is kept while another is
  * chosen, and never sent with it.
  *
+ * Over a rule that somebody changed meanwhile only what the person changed is kept: every other field takes what is stored, and
+ * what was taken and what stands against it are handed on by field, to be said (carryDraft()).
+ *
  * tests/fixtures/core_rule_cases.json holds what core takes, run against core by core_rule_facts_test.php and against faults() by
  * Jest.
  *
@@ -62,15 +65,17 @@ const isSameChildren = /* @__PURE__ */ __name((one, other) => {
   const ids = new Set(one.map(({ id }) => id));
   return other.length === ids.size && other.every(({ id }) => ids.has(id));
 }, "isSameChildren");
-const openDraft = /* @__PURE__ */ __name((stored, children) => {
-  const { needed, listed } = readRule(stored);
+const isStillOf = /* @__PURE__ */ __name((rule, before, now) => ruleOf(rule).ruleconfig === null || isSameChildren(before, now), "isStillOf");
+const openDraft = /* @__PURE__ */ __name((stored, children, name = "") => {
+  const { type, needed, listed } = readRule(stored);
   const given = new Map(listed.map((child) => [child.id, child]));
   return {
     rule: stored.ruletype ?? "",
     outcome: stored.ruletype ? stored.ruleoutcome : OUTCOME.complete,
     needed: String(needed || 1),
     points: Object.fromEntries(children.map(({ id }) => [id, String(given.get(id)?.points ?? 0)])),
-    required: Object.fromEntries(children.map(({ id }) => [id, given.get(id)?.required ?? false]))
+    required: Object.fromEntries(children.map(({ id }) => [id, given.get(id)?.required ?? false])),
+    other: stored.ruletype && !["all", "points"].includes(type) ? { type: stored.ruletype, name, config: stored.ruleconfig } : null
   };
 }, "openDraft");
 const unlisted = /* @__PURE__ */ __name((stored, children) => {
@@ -78,24 +83,76 @@ const unlisted = /* @__PURE__ */ __name((stored, children) => {
   const known = new Set(listed.map(({ id }) => id));
   return type === "points" ? children.map(({ id }) => id).filter((id) => !known.has(id)) : [];
 }, "unlisted");
-const carryDraft = /* @__PURE__ */ __name((draft, before, now) => {
-  const here = new Set(now.map(({ id }) => id));
-  const known = new Set(before.map(({ id }) => id));
-  return {
-    draft: {
-      ...draft,
-      points: Object.fromEntries(now.map(({ id }) => [id, draft.points[id] ?? "0"])),
-      required: Object.fromEntries(now.map(({ id }) => [id, draft.required[id] ?? false]))
-    },
-    came: now.map(({ id }) => id).filter((id) => !known.has(id)),
-    went: before.filter(({ id }) => !here.has(id))
-  };
-}, "carryDraft");
 const numberOf = /* @__PURE__ */ __name((text) => {
   const typed = text.trim();
   const number = Number(typed);
   return /^\d*$/.test(typed) && Number.isSafeInteger(number) ? number : null;
 }, "numberOf");
+const differs = /* @__PURE__ */ __name((one, other) => {
+  const [a, b] = [one, other].map((value) => typeof value === "string" ? numberOf(value) ?? value : value);
+  return a !== b;
+}, "differs");
+const isPointed = /* @__PURE__ */ __name((opened, draft) => differs(draft.needed, opened.needed) || Object.keys(draft.points).map(Number).some((id) => differs(draft.points[id], opened.points[id] ?? "0") || draft.required[id] !== (opened.required[id] ?? false)), "isPointed");
+const carriedRule = /* @__PURE__ */ __name((opened, draft, stored, barren) => {
+  if (barren) {
+    return draft.rule === "" ? "" : stored.rule;
+  }
+  const ispoints = draft.rule === POINTS && stored.rule !== POINTS && isPointed(opened, draft);
+  return stored.rule === "" || draft.rule !== opened.rule || ispoints ? draft.rule : stored.rule;
+}, "carriedRule");
+const carryDraft = /* @__PURE__ */ __name((opened, draft, before, now) => {
+  const { stored, children } = now;
+  const known = new Set(before.map(({ id }) => id));
+  const here = new Set(children.map(({ id }) => id));
+  const [taken, over] = [[], []];
+  const pick = /* @__PURE__ */ __name((field, was, is, there, isseen2) => {
+    if (!differs(is, there)) {
+      return is;
+    }
+    const isown = differs(is, was);
+    if (isseen2 && (!isown || differs(there, was))) {
+      (isown ? over : taken).push(field);
+    }
+    return isown ? is : there;
+  }, "pick");
+  const rule = carriedRule(opened, draft, stored, children.length === 0);
+  const isemptied = stored.rule === "" && !isSameChildren(before, children);
+  if (rule !== draft.rule) {
+    taken.push({ of: "rule" });
+  } else if (rule !== stored.rule && stored.rule !== opened.rule && !isemptied) {
+    over.push({ of: "rule" });
+  }
+  const outcome = stored.rule === "" ? draft.outcome : pick({ of: "outcome" }, opened.outcome, draft.outcome, stored.outcome, rule !== "");
+  const [isread, isseen] = [stored.rule === POINTS, rule === POINTS];
+  const needed = isread ? pick({ of: "needed" }, opened.needed, draft.needed, stored.needed, isseen) : draft.needed;
+  const points = Object.fromEntries(children.map(({ id }) => {
+    const typed = draft.points[id] ?? "0";
+    return [id, isread ? pick(
+      { of: "points", child: id },
+      opened.points[id] ?? "0",
+      typed,
+      stored.points[id],
+      isseen && known.has(id)
+    ) : typed];
+  }));
+  const required = Object.fromEntries(children.map(({ id }) => {
+    const typed = draft.required[id] ?? false;
+    return [id, isread ? pick(
+      { of: "required", child: id },
+      opened.required[id] ?? false,
+      typed,
+      stored.required[id],
+      isseen && known.has(id)
+    ) : typed];
+  }));
+  return {
+    draft: { rule, outcome, needed, points, required, other: draft.other ?? stored.other },
+    came: children.map(({ id }) => id).filter((id) => !known.has(id)),
+    went: before.filter(({ id }) => !here.has(id)),
+    taken,
+    over
+  };
+}, "carryDraft");
 const sumOf = /* @__PURE__ */ __name((draft) => {
   const points = Object.values(draft.points).map(numberOf);
   const needed = numberOf(draft.needed);
@@ -124,20 +181,18 @@ const configOf = /* @__PURE__ */ __name((draft, children, stored) => {
       required: draft.required[id] ? 1 : 0
     }))
   }) : null;
+  const had = draft.other?.type === draft.rule ? draft.other.config : ruleconfig;
   return {
     ruletype: draft.rule,
     ruleoutcome: draft.outcome,
-    ruleconfig: draft.rule !== POINTS && draft.rule === stored.ruletype ? stored.ruleconfig : ruleconfig
+    ruleconfig: draft.rule !== POINTS && draft.rule === stored.ruletype ? stored.ruleconfig : had
   };
 }, "configOf");
 const changesRule = /* @__PURE__ */ __name((draft, children, stored) => {
   const { needed, points } = faults(draft);
   return needed !== null || points.length > 0 || !isSameRule(configOf(draft, children, stored), stored);
 }, "changesRule");
-const isEdited = /* @__PURE__ */ __name((opened, draft) => {
-  const differs = /* @__PURE__ */ __name((one, other) => one !== other && (numberOf(one) ?? one) !== (numberOf(other) ?? other), "differs");
-  return draft.rule !== opened.rule || draft.rule !== "" && draft.outcome !== opened.outcome || differs(draft.needed, opened.needed) || Object.keys(draft.points).map(Number).some((id) => differs(draft.points[id], opened.points[id] ?? "0") || draft.required[id] !== (opened.required[id] ?? false));
-}, "isEdited");
+const isEdited = /* @__PURE__ */ __name((opened, draft) => draft.rule !== opened.rule || draft.rule !== "" && draft.outcome !== opened.outcome || isPointed(opened, draft), "isEdited");
 const erases = /* @__PURE__ */ __name((draft, stored) => {
   if (!stored.ruletype || draft.rule === stored.ruletype) {
     return null;
@@ -159,6 +214,7 @@ export {
   isEdited,
   isSameChildren,
   isSameRule,
+  isStillOf,
   numberOf,
   openDraft,
   readRule,

@@ -129,6 +129,31 @@ describe('the map\'s foot', () => {
     });
 });
 
+describe('the window of a rule', () => {
+    const P = '.local-dimensions-hubv2-';
+    /**
+     * What the sheet holds for a condition, in all its blocks.
+     *
+     * @param {string} condition The condition.
+     * @returns {string} The rules.
+     */
+    const under = (condition: string): string => css.split(`\n@media (${condition}) {\n`).slice(1)
+        .map((block) => block.slice(0, block.indexOf('\n}'))).join('\n');
+
+    it('has its two choices one under the other where a name in half the width would be cut', () => {
+        expect(rule(`${P}rulefields`)['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
+        expect(under('max-width: 767.98px')).toContain(
+            `    ${P}rulefields {\n        grid-template-columns: minmax(0, 1fr);\n    }`);
+    });
+
+    it('gives a finger 44 pixels of every control, the way on from what could not be read among them', () => {
+        const [selectors] = under('pointer: coarse').split('\n\n').filter((one) => one.includes(`${P}ruletable`));
+        [`${P}ruleneeded`, `${P}ruletable .form-control`, `${P}rulefields .form-select`, `${P}rulefailed .btn`, `${P}rulecheck`]
+            .forEach((one) => expect(selectors).toContain(one));
+        expect(selectors).toContain('min-height: 2.75rem;');
+    });
+});
+
 describe('an outline\'s row', () => {
     const P = '.local-dimensions-hubv2-';
     /**

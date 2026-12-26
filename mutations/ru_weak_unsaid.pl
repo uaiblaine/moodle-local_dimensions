@@ -1,1 +1,1 @@
-s/\{ruled && weak !== null \? <Note>/{false && weak !== null ? <Note>/;
+s/\{warning \? <Note id=/{false ? <Note id=/;

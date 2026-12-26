@@ -1,1 +1,1 @@
-s/before\.ruletype \? putBack : null/putBack/;
+s/before\.rule\.ruletype \? putBack : null/putBack/;

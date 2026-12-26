@@ -1000,7 +1000,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      *
      * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
      * without asking; let an Undo start under a dialogue that was asked for; drop either without a word; open a deletion's window,
-     * or a rule's, under a question on its way, or the commands over a window; go to a competency whose rule was saved.
+     * or a rule's, under a question on its way, or the commands over a window; go to a competency whose rule was saved; read no
+     * insights again for a rule that somebody changed.
      *
      * @return void
      */
@@ -1031,6 +1032,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->assertStringNotContainsString($takes, $rule);
         }
         $this->assertStringContainsString('putRead(fresh);', $rule);
+        // Nor does a rule found to be another as nothing was written stay unsaid: the panel, the card and the lens have it from the
+        // insights. When it is found is Jest's (RuleWindow.test.tsx).
+        $this->assertMatchesRegularExpression(
+            '/put: \(fresh\) => \{\s*putRead\(fresh\);\s*rereadAfter\(\'rule\'\);\s*\},/',
+            $rule
+        );
         // Under any window the commands and the walk of the findings are no keys of the workspace's.
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
             'windows.some((layer) => layer !== null)',

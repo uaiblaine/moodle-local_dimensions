@@ -6,6 +6,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The window (RuleWindow.tsx) opens on what the server has now, never on the tree's copy, and is written over only while that is
  * still so: core has no revision and no lock for a competency, and takes a list of children with one missing. So the rule and its
  * children are read again right before the write; when either is another by then nothing is written, and the window has it to show.
+ * When what is asked for is there already, it is saved, and by somebody else: there is nothing to take back.
  * Between that reading and the write a moment is left, which nothing here can close.
  *
  * A write nobody answered is looked for in what the server has. When it is not there it may still come, so what was sent is kept:
@@ -16,7 +17,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The window can be left once a save has been out for long. What became of it is told where the person is, and moves nobody. Each
  * window has its number, so a late answer closes no other.
  *
- * Core has no way back from a rule: the three fields there were are written again, over the rule that was saved and no other.
+ * Core has no way back from a rule: the three fields there were are written again, over the rule that was saved and no other, and
+ * points only over the children they were given to. A rule that was taken away stays none when a child comes, so the rule says
+ * nothing of it.
  *
  * @module     local_dimensions/hubv2/userule
  * @copyright  2026 Anderson Blaine
@@ -27,7 +30,7 @@ import { notifyError } from "./amd";
 import { isGone, isRefusal, reasonOf } from "./moves";
 import { track } from "./pending";
 import { childrenOf, updateRule } from "./repository";
-import { isSameChildren, isSameRule, ruleOf } from "./rulefacts";
+import { NO_RULE, isSameChildren, isSameRule, isStillOf, ruleOf } from "./rulefacts";
 import { fill } from "./strings";
 import { useWhenGone } from "./whengone";
 const useRule = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
@@ -113,12 +116,16 @@ const useRule = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
       tell(failed, labels.hubv2_unread);
       return;
     }
-    if (found.kind === "read" && !isSameRule(found.reading.rule, saved)) {
-      at().put(found.reading.node);
-      tell(fill(labels.hubv2_rule_notundone, asked.name));
-      return;
+    if (found.kind === "read") {
+      const { node, rule, children } = found.reading;
+      const issaved = isSameRule(rule, saved);
+      if (!issaved || !isStillOf(before.rule, before.children, children)) {
+        at().put(node);
+        tell(fill(issaved ? labels.hubv2_rule_notundone_children : labels.hubv2_rule_notundone, asked.name));
+        return;
+      }
     }
-    const end = found.kind === "gone" ? found : await write(asked, before);
+    const end = found.kind === "gone" ? found : await write(asked, before.rule);
     if (end.kind === "gone") {
       at().gone(asked.id, asked.name);
     } else if (end.kind === "stored") {
@@ -141,7 +148,7 @@ const useRule = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
     const putBack = /* @__PURE__ */ __name(() => {
       run(() => takeBack(asked, saved, before)).catch(notifyError);
     }, "putBack");
-    tellDone(asked, labels.hubv2_rule_saved, before.ruletype ? putBack : null);
+    tellDone(asked, labels.hubv2_rule_saved, before.rule.ruletype ? putBack : null);
     await at().reread(asked.id);
   }, "tellSaved");
   const answerWith = /* @__PURE__ */ __name((asked, end, late) => {
@@ -174,13 +181,17 @@ const useRule = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
     }
     const { reading } = found;
     const own = unanswered.current?.serial === asked.serial && isSameRule(reading.rule, unanswered.current.sent) ? unanswered.current : null;
+    if (isSameRule(reading.rule, config) && isStillOf(config, over.children, reading.children)) {
+      await tellSaved(asked, config, own?.before ?? { rule: NO_RULE, children: [] });
+      return null;
+    }
     if (!own && !isSameRule(reading.rule, over.rule) || !isSameChildren(reading.children, over.children)) {
       at().put(reading.node);
-      unanswered.current = unanswered.current && { ...unanswered.current, before: reading.rule };
+      unanswered.current = unanswered.current && { ...unanswered.current, before: reading };
       return answerWith(asked, { kind: "changed", reading }, fill(labels.hubv2_rule_notsaved_changed, asked.name));
     }
-    const before = own?.before ?? reading.rule;
-    const end = isSameRule(reading.rule, config) ? { kind: "stored" } : await write(asked, config);
+    const before = own?.before ?? reading;
+    const end = await write(asked, config);
     switch (end.kind) {
       case "stored":
         await tellSaved(asked, config, before);

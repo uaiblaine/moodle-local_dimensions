@@ -23,10 +23,10 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {
-    NO_RULE, OUTCOME, POINTS, carryDraft, changesRule, configOf, erases, faults, isEdited, isSameChildren, isSameRule, numberOf,
-    openDraft, readRule, ruleOf, sumOf, unlisted,
+    NO_RULE, OUTCOME, POINTS, carryDraft, changesRule, configOf, erases, faults, isEdited, isSameChildren, isSameRule, isStillOf,
+    numberOf, openDraft, readRule, ruleOf, sumOf, unlisted,
 } from '../../src/hubv2/rulefacts';
-import type {Draft, RuleConfig} from '../../src/hubv2/rulefacts';
+import type {Draft, Field, RuleConfig} from '../../src/hubv2/rulefacts';
 import {ALL, pointsRule} from './fakerule';
 
 /** A case of the table. */
@@ -34,6 +34,9 @@ type Case = {
     name: string, needed: number | string, children: Record<string, [number | string, number]>, core: boolean,
     window?: Record<string, string>, leftout?: string[],
 };
+
+/** What of a rule is chosen, what was changed, what is stored by then, the rule it has, and the fields told: taken, and over. */
+type Chosen = [string, Partial<Draft>, RuleConfig, string, [Field[], Field[]]];
 
 const CASES: Case[] = JSON.parse(readFileSync(join(__dirname, '../../../../tests/fixtures/core_rule_cases.json'), 'utf8'));
 const IDS: Record<string, number> = {A: 1, B: 2, C: 3, P: 9, X: 8};
@@ -125,6 +128,13 @@ describe('a stored rule', () => {
         expect([isSameRule(HOUSE, {...HOUSE}), isSameRule(HOUSE, {...HOUSE, ruleconfig: '{"x":2}'})]).toEqual([true, false]);
     });
 
+    it('says what it said while its children are the same, and without a configuration whatever they are', () => {
+        const others = CHILDREN.slice(1);
+        expect([FIVE, HOUSE, EVERY, NO_RULE, {...EVERY, ruleconfig: ''}].map((rule) =>
+            [isStillOf(rule, CHILDREN, [...CHILDREN].reverse()), isStillOf(rule, CHILDREN, others)]))
+            .toEqual([[true, false], [true, false], [true, true], [true, true], [true, true]]);
+    });
+
     it('has the same children in whatever order', () => {
         expect(isSameChildren(CHILDREN, [...CHILDREN].reverse())).toBe(true);
         expect([CHILDREN.slice(1), [...CHILDREN, {id: 4, shortname: 'D'}], [...CHILDREN.slice(1), {id: 4, shortname: 'A'}]]
@@ -135,27 +145,64 @@ describe('a stored rule', () => {
 describe('a draft', () => {
     it('of a competency without a rule starts with completing it, and gives no points', () => {
         expect(openDraft(NO_RULE, CHILDREN)).toEqual({rule: '', outcome: OUTCOME.complete, needed: '1',
-            points: {'1': '0', '2': '0', '3': '0'}, required: {'1': false, '2': false, '3': false}});
+            points: {'1': '0', '2': '0', '3': '0'}, required: {'1': false, '2': false, '3': false}, other: null});
         expect(openDraft(EVERY, CHILDREN).outcome).toBe(OUTCOME.evidence);
+        expect([openDraft(FIVE, CHILDREN), openDraft(EVERY, CHILDREN), openDraft(HOUSE, CHILDREN, 'House')].map(({other}) => other))
+            .toEqual([null, null, {type: HOUSE.ruletype, name: 'House', config: HOUSE.ruleconfig}]);
     });
 
     it('sends the fields of the rule chosen and nothing of another', () => {
         expect(configOf(draft({rule: ''}), CHILDREN, FIVE)).toEqual({ruletype: null, ruleoutcome: 0, ruleconfig: null});
         expect(configOf(draft({rule: ALL, outcome: 3}), CHILDREN, FIVE)).toEqual({ruletype: ALL, ruleoutcome: 3, ruleconfig: null});
         expect(configOf(draft({outcome: 3}), CHILDREN, FIVE)).toEqual({...FIVE, ruleoutcome: 3});
-        // Another plugin's rule keeps what it has, and only while it is the one there.
+        // Another plugin's rule keeps what it has, also once core emptied it, and nothing of it goes with another.
         const house = {...openDraft(HOUSE, CHILDREN), outcome: 3};
         expect(configOf(house, CHILDREN, HOUSE)).toEqual({...HOUSE, ruleoutcome: 3});
+        expect(configOf(house, CHILDREN, {...HOUSE, ruleconfig: '{"x":2}'}).ruleconfig).toBe('{"x":2}');
+        expect(configOf(house, CHILDREN, NO_RULE)).toEqual({...HOUSE, ruleoutcome: 3});
         expect(configOf({...house, rule: ALL}, CHILDREN, HOUSE).ruleconfig).toBeNull();
     });
 
-    it('carries the points of the children that stay, gives a new one none, and names those that went', () => {
-        const typed = draft({needed: '9', points: {'1': '7', '2': '2-', '3': '4'}});
-        const now = [{id: 3, shortname: 'C'}, {id: 1, shortname: 'A'}, {id: 4, shortname: 'D'}];
-        expect(carryDraft(typed, CHILDREN, now)).toEqual({
-            draft: {...typed, points: {'1': '7', '3': '4', '4': '0'}, required: {'1': true, '3': false, '4': false}}, came: [4],
-            went: [CHILDREN[1]],
+    it('carries what was typed over a rule that core emptied, gives a new child no points, and names those that went', () => {
+        const typed = draft({needed: '9', points: {'1': '7', '2': '2-', '3': '2'}});
+        const children = [{id: 3, shortname: 'C'}, {id: 1, shortname: 'A'}, {id: 4, shortname: 'D'}];
+        const stored = openDraft(NO_RULE, children);
+        expect(carryDraft(draft(), typed, CHILDREN, {stored, children})).toEqual({
+            draft: {...typed, points: {'1': '7', '3': '2', '4': '0'}, required: {'1': true, '3': false, '4': false}}, came: [4],
+            went: [CHILDREN[1]], taken: [], over: [],
         });
+    });
+
+    it('takes what is stored in every field that was not changed, and names what it took and what stands against it', () => {
+        const stored = openDraft(pointsRule(3, [[1, 1, 0], [2, 2, 1], [3, 2, 0]], 3), CHILDREN);
+        // '03' is what it opened with, written otherwise.
+        const typed = draft({needed: '6', points: {'1': '03', '2': '4', '3': '2'}});
+        expect(carryDraft(draft(), typed, CHILDREN, {stored, children: CHILDREN})).toEqual({
+            draft: {...stored, needed: '6', points: {'1': '1', '2': '4', '3': '2'}}, came: [], went: [],
+            taken: [{of: 'outcome'}, {of: 'points', child: 1}, {of: 'required', child: 1}, {of: 'required', child: 2}],
+            over: [{of: 'needed'}],
+        });
+        // The same text for both is nobody's loss.
+        expect(carryDraft(draft(), draft({needed: '3'}), CHILDREN, {stored, children: CHILDREN}).over).toEqual([]);
+    });
+
+    it.each<Chosen>([
+        ['untouched: the one stored', {outcome: 1}, EVERY, ALL, [[{of: 'rule'}], []]],
+        ['of what was typed: the points', {needed: '4'}, EVERY, POINTS, [[{of: 'outcome'}], [{of: 'rule'}]]],
+        ['chosen, over one that is another by now', {rule: ''}, EVERY, '', [[], [{of: 'rule'}]]],
+        ['chosen, over the one there was', {rule: ALL}, pointsRule(3, [[1, 3, 1]]), ALL, [[], []]],
+        ['of what was changed, over one that was taken away', {outcome: 1}, NO_RULE, POINTS, [[], [{of: 'rule'}]]],
+    ])('has for its rule the one %s', (name, over, now, rule, told) => {
+        const carried = carryDraft(draft(), draft(over), CHILDREN, {stored: openDraft(now, CHILDREN), children: CHILDREN});
+        expect([carried.draft.rule, [carried.taken, carried.over]]).toEqual([rule, told]);
+    });
+
+    it('has no rule but the one stored once no child is left', () => {
+        [NO_RULE, FIVE].forEach((rule) => {
+            const carried = carryDraft(draft(), draft({needed: '4'}), CHILDREN, {stored: openDraft(rule, []), children: []});
+            expect(carried.draft.rule).toBe(rule.ruletype ?? '');
+        });
+        expect(carryDraft(draft(), draft({rule: ''}), CHILDREN, {stored: openDraft(FIVE, []), children: []}).draft.rule).toBe('');
     });
 
     it('has something to save when it would store another rule, and when something is wrong with it', () => {

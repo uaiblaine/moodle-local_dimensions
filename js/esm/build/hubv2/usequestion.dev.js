@@ -56,6 +56,12 @@ const useQuestion = /* @__PURE__ */ __name((labels, onLostFocus = () => void 0) 
         setAsked(next);
       });
     }, "ask"),
+    /**
+     * Take the open one away.
+     *
+     * @returns {void}
+     */
+    drop: /* @__PURE__ */ __name(() => take(false), "drop"),
     layer: asked ? createElement(Question, { labels, asked, onAnswer: take, onLostFocus }) : null,
     /**
      * Whether one is open.

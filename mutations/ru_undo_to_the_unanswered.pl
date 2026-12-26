@@ -1,1 +1,1 @@
-s/own\?\.before \?\? reading\.rule/reading.rule/;
+s/own\?\.before \?\? reading;/reading;/;

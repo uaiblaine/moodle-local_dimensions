@@ -47,6 +47,8 @@ export type WindowProps = {
     onLostFocus: () => void,
     // What it warns of, right over the footer: it stays in sight however far the body is scrolled.
     warning?: ReactNode,
+    // The id of what it warns of, for the button it is about to be described by.
+    warningid?: string,
     // The footer's buttons.
     foot: ReactNode,
     children: ReactNode,
@@ -59,7 +61,7 @@ export type WindowProps = {
  * @returns {ReactNode} The window.
  */
 const Window = (props: WindowProps): ReactNode => {
-    const {labels, title, busy, fits = false, onDismiss, onLostFocus, warning, foot, children} = props;
+    const {labels, title, busy, fits = false, onDismiss, onLostFocus, warning, warningid, foot, children} = props;
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
     return (
@@ -79,7 +81,7 @@ const Window = (props: WindowProps): ReactNode => {
             {warning ? (
                 <div className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss">
                     <i className="fa fa-triangle-exclamation" aria-hidden="true" />
-                    <p className="mb-0">{warning}</p>
+                    <p id={warningid} className="mb-0">{warning}</p>
                 </div>
             ) : null}
             <div className="local-dimensions-hubv2-dialog-foot">{foot}</div>

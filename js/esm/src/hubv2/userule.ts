@@ -18,6 +18,7 @@
  * The window (RuleWindow.tsx) opens on what the server has now, never on the tree's copy, and is written over only while that is
  * still so: core has no revision and no lock for a competency, and takes a list of children with one missing. So the rule and its
  * children are read again right before the write; when either is another by then nothing is written, and the window has it to show.
+ * When what is asked for is there already, it is saved, and by somebody else: there is nothing to take back.
  * Between that reading and the write a moment is left, which nothing here can close.
  *
  * A write nobody answered is looked for in what the server has. When it is not there it may still come, so what was sent is kept:
@@ -28,7 +29,9 @@
  * The window can be left once a save has been out for long. What became of it is told where the person is, and moves nobody. Each
  * window has its number, so a late answer closes no other.
  *
- * Core has no way back from a rule: the three fields there were are written again, over the rule that was saved and no other.
+ * Core has no way back from a rule: the three fields there were are written again, over the rule that was saved and no other, and
+ * points only over the children they were given to. A rule that was taken away stays none when a child comes, so the rule says
+ * nothing of it.
  *
  * @module     local_dimensions/hubv2/userule
  * @copyright  2026 Anderson Blaine
@@ -41,7 +44,7 @@ import {notifyError} from './amd';
 import {isGone, isRefusal, reasonOf} from './moves';
 import {track} from './pending';
 import {childrenOf, updateRule} from './repository';
-import {isSameChildren, isSameRule, ruleOf} from './rulefacts';
+import {NO_RULE, isSameChildren, isSameRule, isStillOf, ruleOf} from './rulefacts';
 import type {Child, RuleConfig} from './rulefacts';
 import {fill} from './strings';
 import type {Labels} from './strings';
@@ -61,9 +64,12 @@ export type RuleReading = {node: StructureNode, rule: RuleConfig, children: Chil
  */
 export type SaveEnd = {kind: 'told', words: string} | {kind: 'changed', reading: RuleReading};
 
+/** The rule there was before a save, and the children it was over. */
+type Before = Pick<RuleReading, 'rule' | 'children'>;
+
 /** What it needs of the workspace, read when it is needed. */
 export type RuleHost = {
-    // Show a competency as it was just read.
+    // Show a competency as it was just read, which may not be as it was, and what is said of the structure with it.
     put: (node: StructureNode) => void,
     // Read a competency again once its rule was written, and what is said of the structure with it. Never rejects.
     reread: (id: number) => Promise<void>,
@@ -111,7 +117,7 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
     const out = useRef(0);
     const serial = useRef(0);
     // What a window sent that nobody answered, and the rule there was before it.
-    const unanswered = useRef<{serial: number, sent: RuleConfig, before: RuleConfig} | null>(null);
+    const unanswered = useRef<{serial: number, sent: RuleConfig, before: Before} | null>(null);
     const whenGone = useWhenGone(layer);
 
     /**
@@ -241,14 +247,15 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
     };
 
     /**
-     * Write the rule there was before a save, unless the one saved is not there any more.
+     * Write the rule there was before a save, unless the one saved is not there any more, or it gives points to other children
+     * than there are.
      *
      * @param {object} asked The competency.
      * @param {object} saved The rule that was saved.
      * @param {object} before The one before it.
      * @returns {Promise} Resolves once told.
      */
-    const takeBack = async(asked: RuleLayer, saved: RuleConfig, before: RuleConfig): Promise<void> => {
+    const takeBack = async(asked: RuleLayer, saved: RuleConfig, before: Before): Promise<void> => {
         await moves.whenQuiet();
         const failed = fill(labels.hubv2_rule_notputback, asked.name);
         let found: Look;
@@ -262,12 +269,16 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
             tell(failed, labels.hubv2_unread);
             return;
         }
-        if (found.kind === 'read' && !isSameRule(found.reading.rule, saved)) {
-            at().put(found.reading.node);
-            tell(fill(labels.hubv2_rule_notundone, asked.name));
-            return;
+        if (found.kind === 'read') {
+            const {node, rule, children} = found.reading;
+            const issaved = isSameRule(rule, saved);
+            if (!issaved || !isStillOf(before.rule, before.children, children)) {
+                at().put(node);
+                tell(fill(issaved ? labels.hubv2_rule_notundone_children : labels.hubv2_rule_notundone, asked.name));
+                return;
+            }
         }
-        const end = found.kind === 'gone' ? found : await write(asked, before);
+        const end = found.kind === 'gone' ? found : await write(asked, before.rule);
         if (end.kind === 'gone') {
             at().gone(asked.id, asked.name);
         } else if (end.kind === 'stored') {
@@ -301,7 +312,7 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
      * @param {object} before The one before it.
      * @returns {Promise} Resolves once the competency was read again.
      */
-    const tellSaved = async(asked: RuleLayer, saved: RuleConfig, before: RuleConfig): Promise<void> => {
+    const tellSaved = async(asked: RuleLayer, saved: RuleConfig, before: Before): Promise<void> => {
         await close(asked);
         /**
          * Put the rule there was back.
@@ -311,7 +322,7 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
         const putBack = (): void => {
             run(() => takeBack(asked, saved, before)).catch(notifyError);
         };
-        tellDone(asked, labels.hubv2_rule_saved, before.ruletype ? putBack : null);
+        tellDone(asked, labels.hubv2_rule_saved, before.rule.ruletype ? putBack : null);
         await at().reread(asked.id);
     };
 
@@ -360,14 +371,18 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
         const {reading} = found;
         const own = unanswered.current?.serial === asked.serial && isSameRule(reading.rule, unanswered.current.sent)
             ? unanswered.current : null;
+        if (isSameRule(reading.rule, config) && isStillOf(config, over.children, reading.children)) {
+            await tellSaved(asked, config, own?.before ?? {rule: NO_RULE, children: []});
+            return null;
+        }
         if ((!own && !isSameRule(reading.rule, over.rule)) || !isSameChildren(reading.children, over.children)) {
             at().put(reading.node);
             // What was sent before may still come; what an Undo would put back is what there is now.
-            unanswered.current = unanswered.current && {...unanswered.current, before: reading.rule};
+            unanswered.current = unanswered.current && {...unanswered.current, before: reading};
             return answerWith(asked, {kind: 'changed', reading}, fill(labels.hubv2_rule_notsaved_changed, asked.name));
         }
-        const before = own?.before ?? reading.rule;
-        const end: Written = isSameRule(reading.rule, config) ? {kind: 'stored'} : await write(asked, config);
+        const before = own?.before ?? reading;
+        const end = await write(asked, config);
         switch (end.kind) {
             case 'stored':
                 await tellSaved(asked, config, before);

@@ -1,1 +1,1 @@
-s/now\.children\), draft: next,/now.children), draft: openDraft(now.rule, now.children),/;
+s/opened: stored, draft: carried\.draft,/opened: stored, draft: stored,/;

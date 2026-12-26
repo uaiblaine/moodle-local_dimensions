@@ -455,8 +455,10 @@ takes the focus, and nothing is stored before *Save changes*. Closing over somet
   value is not proficient, the competency does not count as completed: the window and the panel say so.
 - Saving a rule completes nobody. Core looks at it when a child is completed, from then on.
 - **Two people at once**: the rule and the children are read again as it is saved. When a colleague changed either meanwhile, nothing is
-  stored: the window says so, marks the children that came as *New*, names those that went, and keeps what was typed for the next press.
-- After it is saved, **Undo** puts back the rule there was, points included, as long as nobody changed it since.
+  stored: the window keeps what you changed, shows in the other fields what is saved now, and names the children that came, marked as
+  *New*, those that went, and what the next press would replace. When what you asked for is saved already, there is nothing more to do.
+- After it is saved, **Undo** puts back the rule there was, points included, as long as nobody changed it since, nor the children the
+  points were given to.
 
 ### Course and activity links
 

@@ -16,8 +16,10 @@
  * "Set the rule": when the children of a competency complete it, and what happens then.
  *
  * The rule is read first, then what it does, then the points. Everything waits for "Save changes", and what was typed stays until
- * it is stored: over a refusal, over a server that does not answer, and over what somebody else changed meanwhile, which is shown
- * before it is written over. What is wrong is said on its field at the press, and the focus goes to the first; the words go as
+ * it is stored: over a refusal, over a server that does not answer, and over what somebody else changed meanwhile. That is shown
+ * before it is written over: the fields nobody touched here take it, and it is told by name, since a row may be out of sight
+ * (carryDraft()). What a select shows is always among what it offers, or the browser would show another choice than is sent.
+ * What is wrong is said on its field at the press, and the focus goes to the first; the words go as
  * the field is mended.
  *
  * The points are text fields: a number field answers nothing for a text it cannot read, which would be taken for 0, and the mouse's
@@ -25,7 +27,7 @@
  *
  * What the children give is drawn at each key, in sight in the footer however many they are, and said once a field is left. One
  * line says what the window does; it lives as long as the window, since words put in the page with the element that announces them
- * are often not read.
+ * are often not read. A warning that a choice brings is said in it too, and is what its control is described by.
  *
  * Each child's row is drawn by itself: there may be hundreds, and a key changes one.
  *
@@ -38,12 +40,13 @@ import {memo, useCallback, useEffect, useId, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {notifyError} from './amd';
 import {useAskToLeave} from './askleave';
+import {PREVIEW_NAMES} from './bulk';
 import {PATIENCE, closing} from './formphase';
 import type {Phase} from './formphase';
 import {
     OUTCOME, POINTS, carryDraft, changesRule, configOf, erases, faults, isEdited, openDraft, sumOf, unlisted,
 } from './rulefacts';
-import type {Draft, Faults, RuleConfig} from './rulefacts';
+import type {Carried, Draft, Faults, Field, RuleConfig} from './rulefacts';
 import {valuesOf, weakDefault} from './scalefacts';
 import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
@@ -57,7 +60,7 @@ export type RuleWindowProps = {
     // The competency's name.
     name: string,
     // Core's rules, by class and name.
-    modules: {type: string, name: string}[],
+    modules: Module[],
     // The values of the structure's scale.
     scale: ScaleValue[],
     // Read the rule and the children there are; null when they cannot be read.
@@ -76,15 +79,21 @@ type View = {
     draft: Draft,
     // The children the rule does not list.
     fresh: number[],
-    // What somebody changed meanwhile: those that are children no more; null when nobody did.
-    went: string[] | null,
+    // What is told of what somebody changed meanwhile, a line each; null when nobody did.
+    changed: string[] | null,
 };
+
+/** A rule and its name. */
+type Module = {type: string, name: string};
 
 /** The field a mistake is told on: the points needed, or a child's. */
 type FieldKey = 'needed' | number;
 
 /** The rows drawn while the children are on their way. */
 const SKELETON = ['rule', 'needed', 'one', 'two', 'three', 'four'];
+
+/** What a rule does that does nothing: offered only where a rule has it. */
+const NO_EFFECT = {value: OUTCOME.none, label: 'tool_lp:competencyoutcome_none'};
 
 /** What a rule does, in the order it is offered: core's word for each. */
 const EFFECTS = [
@@ -100,6 +109,14 @@ const EFFECTS = [
  * @returns {Array} The fields.
  */
 const fieldsOf = (wrong: Faults): FieldKey[] => [...(wrong.needed ? ['needed' as const] : []), ...wrong.points];
+
+/**
+ * What a control is described by.
+ *
+ * @param {Array} ids The ids of what stands in the page; false for what does not.
+ * @returns {string|undefined} Them, undefined for none.
+ */
+const described = (...ids: (string | false)[]): string | undefined => ids.filter(Boolean).join(' ') || undefined;
 
 /**
  * A child's points and whether it is required. What is wrong with them has a line of its own, under the field, which keeps its
@@ -118,7 +135,7 @@ const ChildRow = memo(({labels, id, child, name, isfresh, points, required, wron
             <th scope="row">
                 <span>{name}</span>
                 {isfresh ? (
-                    <span className="local-dimensions-hubv2-status local-dimensions-hubv2-status--info">
+                    <span id={`${id}-new`} className="local-dimensions-hubv2-status local-dimensions-hubv2-status--info">
                         {labels.hubv2_rule_new}
                     </span>
                 ) : null}
@@ -127,7 +144,8 @@ const ChildRow = memo(({labels, id, child, name, isfresh, points, required, wron
                 <span className="local-dimensions-hubv2-ruleword" aria-hidden="true">{labels['tool_lp:points']}</span>
                 <input id={id} type="text" dir="ltr" inputMode="numeric" autoComplete="off" value={points} readOnly={locked}
                     className={wrong ? 'form-control is-invalid' : 'form-control'} aria-invalid={wrong ? true : undefined}
-                    aria-label={fill(labels['tool_lp:pointsgivenfor'], name)} aria-describedby={wrong ? `${id}-wrong` : undefined}
+                    aria-label={fill(labels['tool_lp:pointsgivenfor'], name)}
+                    aria-describedby={described(wrong && `${id}-wrong`, isfresh && `${id}-new`)}
                     onChange={(event) => onPoints(child, event.target.value)} onBlur={onLeave} />
             </td>
             <td>
@@ -192,8 +210,11 @@ const sumWords = (labels: Labels, draft: Draft): string => {
  * @param {object} props The props.
  * @returns {ReactNode} The foot.
  */
-const Foot = ({labels, sumid, phase, status, draft, ready, onCancel, onCommit}: {
-    labels: Labels, sumid: string, phase: Phase, status: string,
+const Foot = ({labels, sumid, lossid, phase, status, draft, ready, onCancel, onCommit}: {
+    labels: Labels, sumid: string,
+    // What says what saving takes away, undefined for nothing.
+    lossid: string | undefined,
+    phase: Phase, status: string,
     // What to tell the sum of, null for none.
     draft: Draft | null,
     ready: boolean, onCancel: () => void, onCommit: () => void,
@@ -207,7 +228,8 @@ const Foot = ({labels, sumid, phase, status, draft, ready, onCancel, onCommit}: 
             onClick={onCancel}>
             {labels['core:cancel']}
         </button>
-        <button type="button" className="btn btn-primary" aria-disabled={ready ? undefined : true} onClick={onCommit}>
+        <button type="button" className="btn btn-primary" aria-disabled={ready ? undefined : true} aria-describedby={lossid}
+            onClick={onCommit}>
             {phase === 'saving' || phase === 'unanswered'
                 ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" /> : null}
             {labels['core:savechanges']}
@@ -216,24 +238,136 @@ const Foot = ({labels, sumid, phase, status, draft, ready, onCancel, onCommit}: 
 );
 
 /**
- * What somebody else changed meanwhile, which takes the focus as it comes.
+ * What somebody else changed meanwhile, which takes the focus as it comes: a line for each thing there is to know.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The note, nothing when nobody did.
  */
-const Changed = ({labels, id, went}: {labels: Labels, id: string, went: string[] | null}): ReactNode => (went === null ? null : (
+const Changed = ({id, lines}: {id: string, lines: string[] | null}): ReactNode => (lines === null ? null : (
     <div id={id} tabIndex={-1} className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-rulechanged"
         data-region="rule-changed">
         <i className="fa fa-triangle-exclamation" aria-hidden="true" />
         <div>
-            <p className="mb-0">{labels.hubv2_rule_changed}</p>
-            {went.length > 0 ? <p className="mb-0">{fill(labels.hubv2_rule_left, went.join(', '))}</p> : null}
+            {lines.map((line, index) => <p key={index} className="mb-0">{line}</p>)}
         </div>
     </div>
 ));
 
 /** The words of what saving takes away. */
 const LOSSES = {rule: 'hubv2_rule_erases', points: 'hubv2_rule_erasespoints'};
+
+/**
+ * The rules on offer. The one that is stored and the one the window found may be another plugin's, which is offered by the name it
+ * has; without children no other than the one stored can be set.
+ *
+ * @param {object} view What the window holds.
+ * @param {Array} modules Core's rules.
+ * @returns {Array} The rules, but none.
+ */
+const offeredRules = ({draft: {other}, reading: {node, rule: {ruletype}, children}}: View, modules: Module[]): Module[] => {
+    const barren = children.length === 0;
+    const others = [...(ruletype ? [{type: ruletype, name: node.rulelabel}] : []), ...(other && !barren ? [other] : [])];
+    return [...modules.filter(({type}) => !barren || type === ruletype), ...others.filter(({type}, index) =>
+        modules.every((module) => module.type !== type) && others.findIndex((one) => one.type === type) === index)];
+};
+
+/**
+ * What a draft gives a rule to do that does nothing, or nothing that counts, in words.
+ *
+ * @param {object} labels The labels.
+ * @param {object} view What the window holds.
+ * @param {Array} scale The values of the structure's scale.
+ * @returns {string} The words, '' for nothing to warn of.
+ */
+const effectWarning = (labels: Labels, {draft, reading: {node, children}}: View, scale: ScaleValue[]): string => {
+    if (draft.rule === '' || children.length === 0) {
+        return '';
+    }
+    const weak = draft.outcome === OUTCOME.complete ? weakDefault(valuesOf(node, scale)) : null;
+    return (draft.outcome === OUTCOME.none && labels.hubv2_rule_none)
+        || (weak === null ? '' : fill(labels.hubv2_rule_notproficient, weak));
+};
+
+/**
+ * What saving a draft takes away, in words.
+ *
+ * @param {object} labels The labels.
+ * @param {object} view What the window holds.
+ * @returns {string} The words, '' for nothing.
+ */
+const lossWarning = (labels: Labels, {draft, reading: {rule}}: View): string => {
+    const loss = erases(draft, rule);
+    return loss ? labels[LOSSES[loss]] : '';
+};
+
+/**
+ * A few of what may be many, and how many more there are.
+ *
+ * @param {object} labels The labels.
+ * @param {string} label What is said of them.
+ * @param {Array} all Them.
+ * @returns {Array} The line, none for nothing.
+ */
+const lineOf = (labels: Labels, label: string, all: string[]): string[] => {
+    const rest = all.length - PREVIEW_NAMES;
+    return all.length === 0 ? [] : [fill(label,
+        [...all.slice(0, PREVIEW_NAMES), ...(rest > 0 ? [fill(labels.hubv2_bulk_more, String(rest))] : [])].join('; '))];
+};
+
+/**
+ * What is told of what somebody changed meanwhile, by name: what came or went, what the fields took, and what a save would replace.
+ *
+ * @param {object} labels The labels.
+ * @param {object} view What the window holds by now.
+ * @param {object} carried What became of the draft.
+ * @param {Array} modules Core's rules.
+ * @returns {Array} The lines.
+ */
+const changedLines = (labels: Labels, view: View, {draft, came, went, taken, over}: Carried, modules: Module[]): string[] => {
+    const {opened: stored, reading: {children}} = view;
+    const names = new Map(children.map(({id, shortname}) => [id, shortname]));
+    /**
+     * A field with what is stored in it.
+     *
+     * @param {object} field The field.
+     * @returns {string} The words.
+     */
+    const words = (field: Field): string => {
+        switch (field.of) {
+            case 'rule':
+                return `${labels.hubv2_rule_which}: ${offeredRules(view, modules).find(({type}) => type === stored.rule)?.name
+                    ?? labels.managecompetencies_norule}`;
+            case 'outcome':
+                return `${labels.hubv2_rule_then}: ${labels[[NO_EFFECT, ...EFFECTS]
+                    .find(({value}) => value === stored.outcome)?.label ?? NO_EFFECT.label]}`;
+            case 'needed':
+                return `${labels.hubv2_rule_needed}: ${stored.needed}`;
+            case 'points':
+                return `${fill(labels['tool_lp:pointsgivenfor'], names.get(field.child) ?? '')}: ${stored.points[field.child]}`;
+            default:
+                return `${fill(labels['tool_lp:aisrequired'], names.get(field.child) ?? '')}: ${
+                    stored.required[field.child] ? labels['core:yes'] : labels['core:no']}`;
+        }
+    };
+    /**
+     * Whether a child counts for nothing as it stands.
+     *
+     * @param {number} child The child.
+     * @returns {boolean} Whether it does.
+     */
+    const ispointless = (child: number): boolean => draft.rule === POINTS && draft.points[child] === '0';
+    const kept = canSave(view) ? labels.hubv2_rule_changed_kept : labels.hubv2_rule_changed_had;
+    return [
+        // Without children nothing that was typed has a place.
+        [labels.hubv2_rule_changed, ...(children.length > 0 || canSave(view) ? [kept] : [])].join(' '),
+        ...lineOf(labels, labels.hubv2_rule_came_points, came.filter(ispointless).map((child) => names.get(child) ?? '')),
+        ...lineOf(labels, labels.hubv2_rule_came,
+            came.filter((child) => !ispointless(child)).map((child) => names.get(child) ?? '')),
+        ...(went.length > 0 ? [fill(labels.hubv2_rule_left, went.map(({shortname}) => shortname).join(', '))] : []),
+        ...lineOf(labels, labels.hubv2_rule_changed_taken, taken.map(words)),
+        ...lineOf(labels, labels.hubv2_rule_changed_over, over.map(words)),
+    ];
+};
 
 /**
  * Whether "Save changes" has anything to do.
@@ -255,10 +389,10 @@ const canSave = (view: View | null): boolean => {
  * @param {object} props The props.
  * @returns {ReactNode} The note.
  */
-const Note = ({children}: {children: ReactNode}): ReactNode => (
+const Note = ({id, children}: {id: string, children: ReactNode}): ReactNode => (
     <div className="local-dimensions-hubv2-dialog-note">
         <i className="fa fa-triangle-exclamation" aria-hidden="true" />
-        <div>{children}</div>
+        <div id={id}>{children}</div>
     </div>
 );
 
@@ -280,8 +414,8 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
     const [status, setStatus] = useState('');
     // Where the focus goes once what was found is drawn: another object for another press.
     const [aim, setAim] = useState<{id: string} | null>(null);
-    const latest = useRef({view, phase, onRead});
-    latest.current = {view, phase, onRead};
+    const latest = useRef({view, phase, scale, onRead});
+    latest.current = {view, phase, scale, onRead};
     const asking = useRef(false);
     const question = useAskToLeave(labels);
     const patience = useRef(0);
@@ -302,8 +436,8 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
                 setStatus(labels.hubv2_rule_unread);
                 return null;
             }
-            const draft = openDraft(reading.rule, reading.children);
-            setView({reading, opened: draft, draft, fresh: unlisted(reading.rule, reading.children), went: null});
+            const draft = openDraft(reading.rule, reading.children, reading.node.rulelabel);
+            setView({reading, opened: draft, draft, fresh: unlisted(reading.rule, reading.children), changed: null});
             setPhase('ready');
             setStatus(reading.children.length > 0 ? labels.hubv2_form_ready : labels.central_rule_nochildren);
             return null;
@@ -341,7 +475,13 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
         const wrong = fieldsOf(faults(draft));
         setTold((fields) => (fields.every((field) => wrong.includes(field)) ? fields
             : fields.filter((field) => wrong.includes(field))));
-    }, []);
+        const [before, after] = [now, {...now, draft}].map((one) => [effectWarning(labels, one, latest.current.scale),
+            lossWarning(labels, one)]);
+        if (before.join() !== after.join()) {
+            // What it says no more goes too, or the same words would not be said when they come again.
+            setStatus(after.filter((words) => words !== '' && !before.includes(words)).join(' '));
+        }
+    }, [labels]);
     const onPoints = useCallback((child: number, text: string): void =>
         change((draft) => ({...draft, points: {...draft.points, [child]: text}})), [change]);
     const onRequired = useCallback((child: number, on: boolean): void =>
@@ -376,13 +516,15 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
         }
         const {reading: now} = end;
         setView((before) => {
-            const {draft: typed, reading: seen, fresh} = before as View;
-            const {draft: next, came, went} = carryDraft(typed, seen.children, now.children);
+            const {opened, draft, reading: seen, fresh} = before as View;
+            const stored = openDraft(now.rule, now.children, now.node.rulelabel);
+            const carried = carryDraft(opened, draft, seen.children, {stored, children: now.children});
             const here = new Set(now.children.map((child) => child.id));
-            return {
-                reading: now, opened: openDraft(now.rule, now.children), draft: next,
-                fresh: [...fresh.filter((child) => here.has(child)), ...came], went: went.map((child) => child.shortname),
+            const next: View = {
+                reading: now, opened: stored, draft: carried.draft,
+                fresh: [...fresh.filter((child) => here.has(child)), ...carried.came], changed: null,
             };
+            return {...next, changed: changedLines(labels, next, carried, modules)};
         });
         setAim({id: `${id}-changed`});
     };
@@ -406,14 +548,15 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
         setPhase('saving');
         setStatus(labels.hubv2_form_saving);
         setRefusal('');
-        setView((now) => now && {...now, went: null});
+        setView((now) => now && {...now, changed: null});
         patience.current = window.setTimeout(() => {
             setPhase('unanswered');
             setStatus(labels.hubv2_form_unanswered);
         }, PATIENCE);
-        onSave(configOf(draft, reading.children, reading.rule), reading).then((end) => {
+        onSave(configOf(draft, reading.children, reading.rule), reading).then(async(end) => {
             window.clearTimeout(patience.current);
             if (end) {
+                await question.answered();
                 takeEnd(end);
             }
             return null;
@@ -437,15 +580,16 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
         }
     };
 
-    const loss = view ? erases(view.draft, view.reading.rule) : null;
+    const loss = view ? lossWarning(labels, view) : '';
     const frame = (
         <Window labels={labels} title={fill(labels.hubv2_rule_title, name)} busy={phase === 'saving'} fits onDismiss={dismiss}
-            onLostFocus={onLostFocus} warning={loss ? labels[LOSSES[loss]] : null} foot={(
-                <Foot labels={labels} sumid={`${id}-sum`} phase={phase} status={status} ready={ready} onCancel={dismiss}
-                    onCommit={commit} draft={view && view.reading.children.length > 0 ? view.draft : null} />
+            onLostFocus={onLostFocus} warning={loss || null} warningid={`${id}-loss`} foot={(
+                <Foot labels={labels} sumid={`${id}-sum`} lossid={loss ? `${id}-loss` : undefined} phase={phase} status={status}
+                    ready={ready} onCancel={dismiss} onCommit={commit}
+                    draft={view && view.reading.children.length > 0 ? view.draft : null} />
             )}>
             {refusal ? <div ref={refused} className="alert alert-danger" role="alert">{refusal}</div> : null}
-            <Changed labels={labels} id={`${id}-changed`} went={view?.went ?? null} />
+            <Changed id={`${id}-changed`} lines={view?.changed ?? null} />
             {failed ? (
                 <div className="local-dimensions-hubv2-rulefailed">
                     <p className="mb-0">{labels.hubv2_rule_unread}</p>
@@ -485,7 +629,7 @@ const Skeleton = (): ReactNode => (
 
 /** The props of the fields. */
 type FieldsProps = {
-    labels: Labels, id: string, view: View, modules: {type: string, name: string}[], scale: ScaleValue[], told: FieldKey[],
+    labels: Labels, id: string, view: View, modules: Module[], scale: ScaleValue[], told: FieldKey[],
     // Whether the fields look as they are while a save is out: a short one would have them all blink.
     locked: boolean, onChange: (next: (draft: Draft) => Draft) => void, onPoints: (child: number, text: string) => void,
     onRequired: (child: number, on: boolean) => void, onLeave: () => void,
@@ -547,18 +691,13 @@ const Points = ({labels, id, view, told, locked, onChange, onPoints, onRequired,
  * @returns {ReactNode} The fields.
  */
 const Fields = (props: FieldsProps): ReactNode => {
-    const {labels, id, view: {draft, reading: {node, rule: stored, children}}, modules, scale, onChange} = props;
+    const {labels, id, view, modules, scale, onChange} = props;
+    const {draft, reading: {rule: stored, children}} = view;
     const barren = children.length === 0;
-    // The rule there is may be another plugin's, which is offered by the name it has; without children no other can be set.
-    const known = modules.some(({type}) => type === stored.ruletype);
-    const offered = [
-        ...modules.filter(({type}) => !barren || type === stored.ruletype),
-        ...(stored.ruletype && !known ? [{type: stored.ruletype, name: node.rulelabel}] : []),
-    ];
-    const effects = stored.ruletype && stored.ruleoutcome === OUTCOME.none
-        ? [{value: OUTCOME.none, label: 'tool_lp:competencyoutcome_none'}, ...EFFECTS] : EFFECTS;
+    const effects = draft.outcome === OUTCOME.none || (stored.ruletype && stored.ruleoutcome === OUTCOME.none)
+        ? [NO_EFFECT, ...EFFECTS] : EFFECTS;
     const ruled = draft.rule !== '' && !barren;
-    const weak = draft.outcome === OUTCOME.complete ? weakDefault(valuesOf(node, scale)) : null;
+    const warning = effectWarning(labels, view, scale);
     return (
         <>
             <div className="local-dimensions-hubv2-rulefields">
@@ -567,13 +706,14 @@ const Fields = (props: FieldsProps): ReactNode => {
                     <select id={`${id}-rule`} className="form-select" value={draft.rule}
                         onChange={({target: {value}}) => onChange((now) => ({...now, rule: value}))}>
                         <option value="">{labels.managecompetencies_norule}</option>
-                        {offered.map(({type, name}) => <option key={type} value={type}>{name}</option>)}
+                        {offeredRules(view, modules).map(({type, name}) => <option key={type} value={type}>{name}</option>)}
                     </select>
                 </div>
                 {ruled ? (
                     <div className="local-dimensions-hubv2-lookfield">
                         <label htmlFor={`${id}-then`}>{labels.hubv2_rule_then}</label>
                         <select id={`${id}-then`} className="form-select" value={draft.outcome}
+                            aria-describedby={warning ? `${id}-effect` : undefined}
                             onChange={({target: {value}}) => onChange((now) => ({...now, outcome: Number(value)}))}>
                             {effects.map(({value, label}) => <option key={value} value={value}>{labels[label]}</option>)}
                         </select>
@@ -581,8 +721,7 @@ const Fields = (props: FieldsProps): ReactNode => {
                 ) : null}
             </div>
             {barren ? <p className="mb-0">{labels.central_rule_nochildren}</p> : null}
-            {ruled && draft.outcome === OUTCOME.none ? <Note>{labels.hubv2_rule_none}</Note> : null}
-            {ruled && weak !== null ? <Note>{fill(labels.hubv2_rule_notproficient, weak)}</Note> : null}
+            {warning ? <Note id={`${id}-effect`}>{warning}</Note> : null}
             {ruled && draft.rule === POINTS ? <Points {...props} /> : null}
             {ruled ? <p className="local-dimensions-hubv2-rulelater">{labels.hubv2_rule_later}</p> : null}
         </>
