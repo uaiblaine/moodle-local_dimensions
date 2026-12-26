@@ -17,22 +17,26 @@
 {{!
     @template local_dimensions/central/tab_hash
 
-    Names the tab core/dynamic_tabs should open, before it initialises.
+    Has the address and the strip name one tab, before core/dynamic_tabs initialises.
 
-    core/dynamic_tabs ignores the server's active flag and opens the first enabled tab,
-    unless the URL fragment names one (its openTabFromHash() reads it at init). The saved
-    tab therefore has to be in the fragment before core initialises, and an AMD module
-    cannot be relied on to run first; core's own dynamic_tabs template uses a bare script
-    tag for the same reason. Render this immediately before the core/dynamic_tabs template.
+    core/dynamic_tabs ignores the server's active flag: it opens the tab the URL fragment names, else the first
+    enabled one, and takes nothing away from the tab the server drew. Where the two differ both are left active,
+    with both panes shown, and neither can be pressed, since Bootstrap takes each for the one shown already. So:
+
+    * a fragment that names no tab the viewer may open (none, one of before such as frameworks, an anchor of the
+      page, a disabled tab) becomes the drawn tab's;
+    * one that names another tab wins over the saved one, and that tab becomes the active one here.
+
+    An AMD module cannot be relied on to run first; core's own dynamic_tabs template uses a bare script tag for the
+    same reason. Render this immediately after the core/dynamic_tabs template, whose strip it reads.
 
     history.replaceState rather than assigning location.hash: assigning would scroll to the
-    tab pane (whose id is the same shortname) and push a history entry. A fragment already
-    in the URL is left alone.
+    tab pane (whose id is the same shortname) and push a history entry.
 
-    The value is frameworks, structure or plans, allowlisted in central.php.
+    The value is structure or plans (helper::central_tab()).
 
     Context variables required for this template:
-    * activetab string Shortname of the tab to open.
+    * activetab string Shortname of the tab the server drew.
 
     Example context (json):
     {
@@ -41,9 +45,18 @@
 }}
 <script>
     (function() {
-        if (!document.location.hash) {
+        const tabs = [...document.querySelectorAll('.dynamictabs > [role="tablist"] [role="tab"]:not(.disabled)')];
+        const named = tabs.find((tab) => tab.getAttribute('href') === document.location.hash);
+        if (!named) {
             window.history.replaceState(null, '', document.location.pathname
                 + document.location.search + '#{{activetab}}');
+            return;
         }
+        tabs.forEach((tab) => {
+            tab.classList.toggle('active', tab === named);
+            const pane = document.getElementById(tab.getAttribute('aria-controls'));
+            pane.classList.toggle('active', tab === named);
+            pane.classList.toggle('show', tab === named);
+        });
     })();
 </script>

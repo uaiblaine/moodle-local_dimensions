@@ -37,8 +37,8 @@ import {keepView, keptView} from './panelstate';
 /** A tab's pane that is not the one shown. */
 const HIDDEN_PANE = '.tab-pane:not(.active)';
 
-/** The tab drawn as the workspace, with a structure or with none (templates/central/structure.mustache). */
-const WORKSPACE_REGION = '[data-region="structure"]:not([data-view="list"])';
+/** The tab as the workspace is drawn in it, with a structure or with none (templates/central/structure.mustache). */
+const WORKSPACE_REGION = '[data-region="structure"]';
 
 /** What the workspace says of itself. */
 export type ExpandedHost = {
@@ -108,8 +108,8 @@ export const useExpanded = (root: RefObject<HTMLElement | null>, expanded: boole
 };
 
 /**
- * Forget that the workspace covers the page once what comes after it is none: the classic list, or another tab. It is kept from
- * one structure to the next, by way of a context that has none.
+ * Forget that the workspace covers the page once what comes after it is none: another tab. It is kept from one structure to the
+ * next, by way of a context that has none.
  *
  * @param {object} root The workspace, or the hub with no structure.
  * @returns {void}

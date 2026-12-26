@@ -103,8 +103,7 @@ view-plan.php / view-competency.php   learner views (plan overview; competency t
 central.php                           the Competency hub, the only hub page: admin tree entry and a course
                                       category's More-menu entry (locked to the category; design in
                                       docs/superpowers/specs/2026-09-02-central-category-context-design.md);
-                                      Competencies (the workspace) and Learning plans, plus the Structures
-                                      tab and the classic list in classic mode (local\hub_mode)
+                                      Competencies (the workspace) and Learning plans; it writes nothing
 hubv2.php                             retired map address: the hub's admin gate, then a redirect to the
                                       Competencies tab's map view (output\hub_map::legacy_url())
 classes/
@@ -118,8 +117,8 @@ classes/
   customfield/         competency_handler + lp_handler (singleton create(), two areas)
   event/, external/ (one WS class per file), form/ (dynamic_form), task/, reportbuilder/
   local/               plan_access, plan_status, colour_mode (constants only),
-                       enrolment_provider*, view_events, category_lifecycle, hub_mode (the hub's
-                       workspace / classic mode: which tabs and views are offered, never access)
+                       enrolment_provider*, view_events, category_lifecycle, framework_list (what the
+                       workspace lists and opens)
   output/              renderables: learner pages and hub tabs; hub_map = the Competencies tab's
                        workspace views, Outline, Map, Both (props, its string list, the deep link)
   privacy/             preference-only provider (core_user owns preference deletion)
@@ -290,8 +289,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   what it reads just before the write, never from the tree. Core accepts a parent inside the competency and breaks the branch
   up, so that is refused from the new parent's fresh path; a rule nobody agreed to ends the move in a question, "Move to"
   filled in, whose answer is another move. The place is the one read afterwards, never computed
-  (`tests/fixtures/core_move_cases.json` holds core's facts and the copy the tests use, `fakecore.ts`). The classic list
-  refuses the same in `rule_reset.confirmMove()`.
+  (`tests/fixtures/core_move_cases.json` holds core's facts and the copy the tests use, `fakecore.ts`).
 - **An order or a parent changes only in the lane** (`lane.ts`; `moves.run()` for a job that is not one move): core's steps
   have no lock and count from the order before. `repository.sendMoves()` alone names core's three services. One thing at a
   time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and is done in the order it was asked, of
@@ -413,13 +411,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   pulls the focus back, so core's windows over it work; the veil's `moodle-has-zindex` puts them on top, and
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
-  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The import, the classic list and the
+  left. `section` opens a form at a section or a field (`formdom.placeNamed`). The import and the
   Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
   row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
 - **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), over a structure
   and over an empty context alike: a reload would take the form, the name or the dialogue opened since. It asks by an
   event the workspace on the page takes (`useredraw.ts`), as the one that asked may be gone. A new layer that holds input, or a
-  list of the bar, joins `layersRef`. The classic list's select and the switch to and from it wait too, for a move.
+  list of the bar, joins `layersRef`.
 - **Another structure or context goes through `usePlaces()`** (`useplace.ts`), which notes the focus for the workspace that comes
   (`barfocus.ts`) and lets the note go on a failure. The pane, the address and the saved place are written in `reloadPane()`'s
   `commit`, with the answer and never before: a failed reload leaves the old content, which they must go on naming. What an answer
@@ -437,12 +435,21 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **One message at a time**: `moves.notify()` tells what became of anything else than a move, in the move's own message. It carries
   its own Undo, which no other words may borrow. The structures' list lies over its place, so the list draws it while it is open.
 - **The page's context line is covered, never removed**, while the pane's view is the workspace's (`context.js` `follow()`): core
-  empties the tab that is left, so the region says nothing of it. The line's mode link is the only one with the session key.
+  empties the tab that is left, so the region says nothing of it. It is waited for from the tab, not from the workspace's script
+  (`watchWorkspace()`), since a tab that could not be read runs none.
+- **One tab is open before core starts** (`central/tab_hash.mustache`, right after the strip): core opens the fragment's tab, or the
+  first, and closes none, so the strip, the panes and the fragment have to agree first. No event tells the page which tab it opened
+  on: `context.js` `init()` reads it.
+- **The way out of a workspace that does not start is core's own page** (`hub_map::way_out()`), built from the context the tab
+  resolved, never from the request: in the page's frame (`structure.mustache`) and in every frame React draws in the workspace's
+  place (`Frame`), with its words, since the workspace's own may be what is missing.
+- **What the classic hub alone read is retired** (`hub_map::RETIRED_DISPLAY`): `clean_display()` drops it from every write and
+  `legacy_repair` took it out of what was stored. `structure.showhidden` is the workspace's own list's and stays. The mark
+  `classicgone` is made by the upgrade alone and taken away by a write that names it `false` alone. Gates: `mutations/hub_without_classic.conf`.
 - **What the workspace lists and opens is `local\framework_list`'s rule**, for the page and for the list alike: two copies would let a
-  link open what the list keeps to itself. The classic list keeps its own (`filter_by_context()`) until it goes, after S6.
+  link open what the list keeps to itself.
 - **The bar measures itself** (`usebarfit.ts`): no width is written anywhere, since the words of two languages and a long name differ. A
   part that joins it gives its words up at a step of `barfit.ts`, and keeps them as its name.
-- **A view's cell drawn by React carries no `data-action`**: `structure.js` binds every `switch-view` it finds, and it would act twice.
 - **A list of the bar is a `Popover`**: it keeps every key it hears, since React hands a portal's keys to the workspace, whose Escape
   releases the picks; and what opens a window from it closes it and focuses its button first (`leaveBar()`), which is where the window
   gives the focus back. It is held by its top and placed by the least it ever needed, so nothing of it moves with what it holds. A
@@ -451,7 +458,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it anew. So nothing round it may have a `transform`, a `filter`, `contain` or a z-index: long form, "The workspace over the page". What
   is drawn on the body and must be reached over it goes in `OVER` (`coverpage.ts`), and what ends on Escape in `USES`
   (`escape.ts`), or its Escape takes the page as well. It covers only from the tab shown, since a tab may be drawn after it was left, and it is
-  forgotten once the classic list or another tab comes (`useExpandedVisit()`).
+  forgotten once another tab comes (`useExpandedVisit()`).
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the

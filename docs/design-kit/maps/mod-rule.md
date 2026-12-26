@@ -1,5 +1,9 @@
 # Field map — `MOD.RULE` · Completion rule (as-is)
 
+> Since `2026100572` it opens from the competency's own menu in the workspace, *Set the rule…*, which saves what it answers
+> (`js/esm/src/hubv2/repository.ts`): the Competencies tab's sticky footer, `structure_footer_actions.mustache` and what is said
+> below of `structure.js` went with the classic hub.
+
 Editor for a competency's completion rule, opened from `EST-DETAIL-RULES` — the **Competency rule**
 button in the **sticky footer** of the Competencies tab. Three cascading controls: **outcome** (what
 happens on completion), **rule type** and, for the **points** rule only, a table of points per child

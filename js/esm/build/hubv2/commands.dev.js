@@ -9,10 +9,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * decision is a courtesy: every write goes through a core competency service that checks
  * moodle/competency:competencymanage in the competency's own context, whatever the client offered.
  *
- * The framework is the tree's root: its own actions (the Structures tab's, run by the same AMD functions) have
- * the `framework` scope and are offered on the root alone; creating and importing a framework, which are not
- * about the one shown, have the `structures` scope. Their forms and services check the capability again, in the
- * framework's context or in the context the tab lists.
+ * The framework is the tree's root: its own actions have the `framework` scope and are offered on the root alone;
+ * creating and importing a framework, which are not about the one shown, have the `structures` scope. Their forms
+ * and services check the capability again, in the framework's context or in the context the tab lists.
  *
  * Pure: Jest pins the availability matrix and the key map without a DOM.
  *

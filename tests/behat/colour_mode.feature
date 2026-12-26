@@ -23,36 +23,33 @@ Feature: The plugin's colours follow the host page and nothing else
     And the following "core_competency > frameworks" exist:
       | shortname       | idnumber |
       | Behat framework | BF1      |
-    # The classic hub (the Structures tab and the classic list), kept one release behind the context bar's link.
-    And the following "user preferences" exist:
-      | user       | preference                       | value            |
-      | admin      | local_dimensions_central_display | {"classic":true} |
     And I log in as "admin"
 
   Scenario: The hub stays light when the host says nothing
     When I visit "/local/dimensions/central.php"
-    And I click on "Structures" "link"
-    Then I should see "Behat framework"
+    Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
     And I remember the page background colour
-    And the ".local-dimensions-central-fwcard" element background should still match the page
+    And the ".local-dimensions-hubv2-panel" element background should still match the page
     And the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 10%)"
 
-  Scenario: The hub follows the host into dark mode and never diverges from it
+  Scenario: The hub follows the host into dark mode and never diverges from it, in both of its tabs
     When I visit "/local/dimensions/central.php"
-    And I click on "Structures" "link"
-    Then I should see "Behat framework"
+    Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
     And I remember the page background colour
     When the page colour mode is "dark"
-    Then the ".local-dimensions-central-fwcard" element background should still match the page
+    Then the ".local-dimensions-hubv2-panel" element background should still match the page
+    When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    Then I should see "Import templates"
+    And the ".local-dimensions-central-plans-panel" element background should still match the page
 
   Scenario: A hub dialogue follows the page into dark mode
     When I visit "/local/dimensions/central.php"
-    And I click on "Structures" "link"
-    Then I should see "Behat framework"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    Then I should see "Import templates"
     And I remember the page background colour
     When the page colour mode is "dark"
-    And I click on "Import" "button"
-    Then I should see "CSV file" in the "Import structure from CSV" "dialogue"
+    And I click on "Import templates" "button"
+    Then I should see "CSV file" in the "Import learning plan templates from CSV" "dialogue"
     And the ".modal.show .modal-content" element background should still match the page
 
   # The star is the control: it keeps its hue in dark mode (Design System D198). Its dark colour is the family
@@ -60,8 +57,7 @@ Feature: The plugin's colours follow the host page and nothing else
   Scenario: The plugin's own decorative tokens flip with the host
     Given the site has a host colour mode
     When I visit "/local/dimensions/central.php"
-    And I click on "Structures" "link"
-    Then I should see "Behat framework"
+    Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
     When the page colour mode is "dark"
     Then the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)"
     And the "local-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)"

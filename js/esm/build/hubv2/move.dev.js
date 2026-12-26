@@ -6,8 +6,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * core_competency\api::set_parent_competency() resets the rule of the competency's current parent
  * and of its new parent, whatever the rule was. "Move to" names each one that has a rule today, before
  * its button and as the question of a move that somebody else's door asked for, as the delete
- * confirmation names the parent's; with neither, it says nothing about rules. The classic list and the
- * competency form say the same sentences (amd/src/central/rule_reset.js): keep the two in step.
+ * confirmation names the parent's; with neither, it says nothing about rules. The competency's form says
+ * the same sentences (amd/src/central/rule_reset.js): keep the two in step.
  *
  * How it ended is said twice in one voice: a short line in the message under the tree, which has the row
  * beside it, and the whole sentence, with the name, in the live region. The place in them is the one the

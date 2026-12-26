@@ -14,11 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Shared competency detail rendering: paints a competency's detail card (gradient header,
- * chips, metric counts and description) into a detail-content container, and opens that same
- * card in a modal for any competency. Reused by the Structure tab (inline detail pane +
- * referenced-competency chips) and the Learning plans tab (clickable competency names), so
- * every surface stays visually identical.
+ * A competency's card (gradient header, chips, numbers and description) in a dialogue. The Learning plans tab opens it
+ * from its competencies' names.
  *
  * @module     local_dimensions/central/competency_detail
  * @copyright  2026 Anderson Blaine
@@ -127,7 +124,7 @@ const darkenHex = (hex, amount) => {
  * gradient the Plans tab uses), or clear them to fall back to the brand default.
  *
  * @param {HTMLElement} content The detail-content container.
- * @param {Object} data The flat detail data (row.dataset shape).
+ * @param {Object} data The flat detail data (nodeToDetailData()).
  */
 const applyHeaderColors = (content, data) => {
     const header = content.querySelector(SELECTORS.detailHeader);
@@ -151,7 +148,7 @@ const applyHeaderColors = (content, data) => {
  * Populate the header metadata chips from the detail data, hiding each empty one.
  *
  * @param {HTMLElement} content The detail-content container.
- * @param {Object} data The flat detail data (row.dataset shape).
+ * @param {Object} data The flat detail data (nodeToDetailData()).
  * @param {Function} isactive Returns whether this detail is still the shown one.
  */
 const populateDetailChips = (content, data, isactive) => {
@@ -193,8 +190,8 @@ const sayNoAccess = (content) => {
 /**
  * Write how many activities the viewer's own list holds, for a viewer whom the node tells no number: some of the linked
  * activities may be hidden from them, and only the service behind the list knows which. Asked a moment after the
- * competency is shown, so that running through the tree asks for the last one alone, and never again once the answer was
- * that the viewer has no access.
+ * competency is shown, so that a card closed at once asks nothing, and never again once the answer was that the viewer has
+ * no access.
  *
  * @param {HTMLElement} content The detail-content container.
  * @param {Number} competencyid The competency.
@@ -227,7 +224,7 @@ const countActivities = (content, competencyid, isactive) => {
                 target.textContent = coursesread < coursestotal ? `${total}+` : String(total);
             }
         } catch {
-            // The number is one line of the card: its absence is said there, and its list asks again when pressed.
+            // The number is one line of the card: its absence is said there.
             target.textContent = isactive() ? '-' : target.textContent;
         } finally {
             pending.resolve();
@@ -239,11 +236,10 @@ const countActivities = (content, competencyid, isactive) => {
  * Populate the metric counts and the collapsible description from the detail data.
  *
  * @param {HTMLElement} content The detail-content container.
- * @param {Object} data The flat detail data (row.dataset shape).
+ * @param {Object} data The flat detail data (nodeToDetailData()).
  * @param {Function} isactive Returns whether this detail is still the shown one.
- * @param {String} idscope Namespace for the collapsible-description id ('tree' or 'modal').
  */
-const populateDetailBody = (content, data, isactive, idscope) => {
+const populateDetailBody = (content, data, isactive) => {
     content.querySelector(SELECTORS.detailCourses).textContent = data.courses || '0';
     const activities = content.querySelector(SELECTORS.detailActivities);
     activities.textContent = data.activities;
@@ -260,13 +256,12 @@ const populateDetailBody = (content, data, isactive, idscope) => {
     if (description === '') {
         return;
     }
-    // The description is trusted server-rendered HTML (format_text — from the row's
-    // data-description attribute, or the get_structure_node web service for the modal) in the
-    // reusable collapsible container. The render is async, so only inject while this detail is
-    // still the shown one (guards rapid row switches / a closed modal).
+    // The description is trusted server-rendered HTML (format_text, from the get_structure_node
+    // web service) in the reusable collapsible container. The render is async, so only inject while this detail is
+    // still the shown one (guards a closed modal).
     Templates.renderForPromise('local_dimensions/collapsible_description', {
         html: description,
-        id: 'local-dimensions-structure-desc-' + idscope + '-' + data.id,
+        id: 'local-dimensions-structure-desc-modal-' + data.id,
     }).then(({html}) => {
         if (isactive()) {
             desctarget.innerHTML = html;
@@ -278,32 +273,28 @@ const populateDetailBody = (content, data, isactive, idscope) => {
 
 /**
  * Render a competency's detail (title, taxonomy, header colours, chips and body) into a
- * detail-content container. Shared by the inline pane and the competency-detail modal so the
- * two surfaces stay visually identical; the caller supplies the source data (a selected row's
- * dataset, or a get_structure_node node mapped by nodeToDetailData), an isactive guard for the
- * async chip/description renders and an id scope keeping collapsible ids unique.
+ * detail-content container. The caller supplies the source data (a get_structure_node node
+ * mapped by nodeToDetailData) and an isactive guard for the async chip/description renders.
  *
  * @param {HTMLElement} content The detail-content container.
- * @param {Object} data The flat detail data (row.dataset shape).
+ * @param {Object} data The flat detail data (nodeToDetailData()).
  * @param {Function} isactive Returns whether this detail is still the shown one.
- * @param {String} idscope Namespace for the collapsible-description id ('tree' or 'modal').
  */
-export const renderDetailInto = (content, data, isactive, idscope) => {
+const renderDetailInto = (content, data, isactive) => {
     content.querySelector(SELECTORS.detailTitle).textContent = data.name || '';
     content.querySelector(SELECTORS.detailTaxonomy).textContent = data.taxonomy || '';
     applyHeaderColors(content, data);
     populateDetailChips(content, data, isactive);
-    populateDetailBody(content, data, isactive, idscope);
+    populateDetailBody(content, data, isactive);
 };
 
 /**
- * Map a get_structure_node web-service node to the flat detail-data shape renderDetailInto
- * expects (the same keys a selected tree row exposes via its dataset).
+ * Map a get_structure_node web-service node to the flat detail-data shape renderDetailInto expects.
  *
  * @param {Object} node The web-service node.
  * @return {Object} The detail data object.
  */
-export const nodeToDetailData = (node) => ({
+const nodeToDetailData = (node) => ({
     id: String(node.id),
     name: node.shortname || '',
     taxonomy: node.taxonomy || '',
@@ -324,11 +315,8 @@ export const nodeToDetailData = (node) => ({
 });
 
 /**
- * Open a competency in a modal that reuses the detail-card visual. Fetches the competency's
- * fresh node via the shared get_structure_node web service and renders it with non-clickable
- * metric counters (so no usage modal opens over this one) and without the nested
- * referenced-competencies section. Used by the Structure tab's referenced-competency chips and
- * the Learning plans tab's clickable competency names.
+ * Describe a competency in a dialogue, from its fresh node (get_structure_node). Used by the Learning plans tab's
+ * clickable competency names.
  *
  * @param {Number} competencyid The competency id.
  * @return {Promise<void>}
@@ -342,9 +330,7 @@ export const openCompetencyDetailModal = async(competencyid) => {
         return;
     }
     const data = nodeToDetailData(response.node);
-    const {html} = await Templates.renderForPromise('local_dimensions/central/structure_related_modal', {
-        detailconfig: {linksclickable: false, showrelated: false},
-    });
+    const {html} = await Templates.renderForPromise('local_dimensions/central/structure_related_modal', {});
     const modal = await Modal.create({
         // The node's name is plain text and a modal title is HTML.
         title: escapeHtml(data.name),
@@ -360,7 +346,7 @@ export const openCompetencyDetailModal = async(competencyid) => {
         return;
     }
     // A closed modal is removed (removeOnClose); guard the async chip/description renders on that.
-    renderDetailInto(modalcontent, data, () => modalcontent.isConnected, 'modal');
+    renderDetailInto(modalcontent, data, () => modalcontent.isConnected);
     const closebtn = root[0].querySelector(SELECTORS.closeModal);
     if (closebtn) {
         closebtn.style.color = data.textcolor || '#fff';

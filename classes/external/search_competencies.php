@@ -96,7 +96,7 @@ class search_competencies extends external_api {
 
         // Readable frameworks → id => display tag (frameworks are few; filter by context readability).
         // A framework in a category local_unlistedcourses withholds from the viewer is left out, as
-        // the hub's Structure and Frameworks tabs leave it out; hidden ones stay, as they stay there.
+        // the hub's list of the structures leaves it out; hidden ones stay, as they stay there.
         $tags = [];
         $listed = unlisted_categories::filter_by_context(competency_framework::get_records([], 'shortname', 'ASC'));
         foreach ($listed as $framework) {

@@ -1,0 +1,1 @@
+s/        ActionFooter\.hide\(\);\n//;
