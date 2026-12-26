@@ -40,6 +40,9 @@ class behat_local_dimensions extends behat_base {
     /** @var string|null The page background colour remembered by the colour-mode steps. */
     protected $rememberedbackground = null;
 
+    /** @var string|null The address copied from the browser, for a later step to open. */
+    protected $copiedaddress = null;
+
     /**
      * Creates a site-wide grading scale with the given comma-separated values.
      *
@@ -577,6 +580,29 @@ class behat_local_dimensions extends behat_base {
      */
     public function i_press_shift_f10(): void {
         behat_base::type_keys($this->getSession(), [behat_keys::SHIFT, behat_keys::F10]);
+    }
+
+    /**
+     * Copies the address the browser shows, as somebody does who sends it to a colleague.
+     *
+     * @Given I copy the address of the page
+     * @return void
+     */
+    public function i_copy_the_address_of_the_page(): void {
+        $this->copiedaddress = $this->getSession()->getCurrentUrl();
+    }
+
+    /**
+     * Opens the address copied before, whoever is logged in now.
+     *
+     * @When I open the address copied
+     * @return void
+     */
+    public function i_open_the_address_copied(): void {
+        if ($this->copiedaddress === null) {
+            throw new ExpectationException('No address was copied.', $this->getSession());
+        }
+        $this->execute('behat_general::i_visit', [$this->copiedaddress]);
     }
 
     /**

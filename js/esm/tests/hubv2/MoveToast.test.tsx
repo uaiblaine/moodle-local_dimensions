@@ -137,6 +137,16 @@ describe('the message about a move', () => {
         expect(box().querySelector('p')?.textContent).toBe('Moved to A long name, position 2');
     });
 
+    it('is read whole when it is about something else than a move, as what went wrong is', () => {
+        const whole = (toast: Partial<MoveToastProps['toast']>): boolean => {
+            const {unmount} = draw(toast);
+            const found = box().classList.contains('local-dimensions-hubv2-movetoast--whole');
+            unmount();
+            return found;
+        };
+        expect([whole({}), whole({failed: true}), whole({notice: {undo: null, back: jest.fn()}})]).toEqual([false, true, true]);
+    });
+
     it('gives its room back when it goes', () => {
         const {onRoom, unmount} = draw();
         unmount();

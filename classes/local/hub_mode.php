@@ -203,6 +203,44 @@ final class hub_mode {
         int $categoryid,
         int $frameworkid
     ): \moodle_url {
+        $params = self::place_params($locked, $contexttype, $categoryid, $frameworkid);
+        $params['classic'] = $classic ? 0 : 1;
+        $params['sesskey'] = sesskey();
+        return helper::hub_page_url($locked ? $context : \context_system::instance(), $params);
+    }
+
+    /**
+     * The classic list of a place, for one visit: the way out the page has of a workspace that does not start. It carries no
+     * session key, so it saves nothing, and it names the view, or a saved one would open the workspace again.
+     *
+     * @param \context $context The page's context (the category on the locked entry, else the system).
+     * @param bool $locked Whether the page is the locked category entry, which names its context itself.
+     * @param string $contexttype The resolved context type ('system' or 'coursecat').
+     * @param int $categoryid The resolved category, 0 for none.
+     * @param int $frameworkid The framework shown, 0 for none.
+     * @return \moodle_url The link.
+     */
+    public static function visit_url(
+        \context $context,
+        bool $locked,
+        string $contexttype,
+        int $categoryid,
+        int $frameworkid
+    ): \moodle_url {
+        $params = self::place_params($locked, $contexttype, $categoryid, $frameworkid) + ['classic' => 1, 'view' => 'list'];
+        return helper::hub_page_url($locked ? $context : \context_system::instance(), $params);
+    }
+
+    /**
+     * The address of a place in the Competencies tab, without the page's own part of it.
+     *
+     * @param bool $locked Whether the page is the locked category entry, which names its context itself.
+     * @param string $contexttype The resolved context type ('system' or 'coursecat').
+     * @param int $categoryid The resolved category, 0 for none.
+     * @param int $frameworkid The framework shown, 0 for none.
+     * @return array The parameters.
+     */
+    private static function place_params(bool $locked, string $contexttype, int $categoryid, int $frameworkid): array {
         $params = ['tab' => 'structure'];
         if (!$locked) {
             $params['contexttype'] = $contexttype === 'coursecat' ? 'coursecat' : 'system';
@@ -211,9 +249,7 @@ final class hub_mode {
         if ($frameworkid > 0) {
             $params['frameworkid'] = $frameworkid;
         }
-        $params['classic'] = $classic ? 0 : 1;
-        $params['sesskey'] = sesskey();
-        return helper::hub_page_url($locked ? $context : \context_system::instance(), $params);
+        return $params;
     }
 
     /**

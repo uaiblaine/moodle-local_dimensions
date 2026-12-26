@@ -6,6 +6,65 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: one bar over the hub's workspace
+
+Version `2026100570`.
+
+- **One line has the context, the structure, the search, the views and the tools**, where there were three: the page's context
+  line, the structure select with its menu, and the workspace's own bar. It is worked out from its own width what of it is said in
+  words; on a phone it wraps. The page's context line stays for the Learning plans tab and the classic list, under the tabs, which
+  no longer move as one goes from one tab to the other.
+- **The context is a button** that opens a list with a search: the site, the category shown and the others, each by its own name with
+  its place under it (`ownname`, new in `local_dimensions_search_categories`). A category whose structures somebody may not read is
+  refused in words that say so, and nothing changes.
+- **Another structure or context gives the focus back to the button that asked for it.** When the tab cannot be read, the bar, the
+  address and the saved place stay as they were.
+- **The address names the structure with its context**, after every change. A copied link opens the same structure for somebody whose
+  own saved context is another, and F5 opens the one on the page.
+- **Expand the workspace**, at the bar's end and in the commands, lays the workspace over the whole page for the visit, from one
+  structure to the next. What is under it is out of reach of the pointer and the keys; menus, windows and Moodle's own dialogues
+  open over it. Escape gives the page back once nothing else has a use for the key.
+- A context with no structure has its first one made or imported there, with *Refresh* and *Classic view* beside. *Refresh* is in the
+  commands too, and keeps the branches that are open.
+- A card and a row say how many children they have from the first drawing. A result of the search says the ID number too.
+- A workspace that does not start in 20 seconds, or breaks, brings the page's context line back with the ways out, and what stands in
+  its place until it starts has a link to the classic list.
+- **The structure's name opens the list of the structures**, with a search by name or ID number, fifty at a time. Whoever manages one
+  edits it, hides or shows it and opens its menu on its own row, with the mouse, with the keys (*Alt+Enter*, *Shift+F10*) or with a
+  right click, without leaving the one on the page. The list opens again with the text typed and at the row visited last.
+- **A structure is hidden and shown where it stands**, with no reload. The message says what hiding does, that its competencies cannot
+  be linked to courses, learning plans or learning plan templates, and has *Undo*.
+- *Level names* is an item of a structure's menu, and opens the form at them. *Add competency* comes after what the form holds.
+- *New structure* opens in the workspace's own window, as an edit does. A duplicate no longer draws the tab again, and a deletion shows
+  the first structure of the context.
+- A structure that somebody else deleted is said to be gone by whatever is asked of it, and one that somebody else renamed or hid is
+  shown so as the list is opened.
+- The *Structures* menu is gone: *New structure*, *Import from CSV*, *Manage scales*, *Show hidden structures* and *Classic view* are at
+  the foot of the structures' list.
+
+### Changed: what the hub's workspace lists
+
+Version `2026100570`.
+
+- **A structure that is hidden is named only to whoever manages it**, in the context it lives in. A reader's structure select used to
+  list it with the others. A link to one still opens it for whoever reads competencies there, as Moodle's own pages do. Where every
+  structure is hidden, a reader is told that there is none. The classic list is as it was.
+- The new read-only `local_dimensions_list_frameworks` service lists or searches the structures of the site or of a course category,
+  50 at a time, by name or ID number, with how many competencies each holds. It tells whoever manages them how many are hidden, and
+  how many of those match a search. What *local_unlistedcourses* withholds from somebody is told neither by name nor by number.
+- Opening the workspace no longer counts the competencies of every structure one by one, nor does the classic list, and reading a
+  branch no longer looks through the competencies of the whole site.
+- Each competency says how many children it has before its branch is read (`childcount`, in `local_dimensions_browse_structure` and
+  `local_dimensions_get_structure_node`).
+
+### Fixed: the edit of a structure that somebody else had deleted
+
+- **"Edit structure" on a page left open opened an empty form, and saving it made a new structure at the site**, for whoever manages
+  competencies there. The form now says that the structure is no longer here, drawn or sent, and so do the form of a new competency in
+  such a structure and the actions that hide, export or delete it.
+- The page says that it is busy from a choice made in the workspace to its writing down, the wait for the script that writes it
+  included, where an automated test could read the page again in between and lose the choice.
+
 ### Changed: the hub's map
 
 Version `2026100569`.

@@ -1,0 +1,284 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+
+/**
+ * What is done to a structure: what is asked of the server, what is told, and who is asked to read again.
+ *
+ * @module     local_dimensions/tests/usestructures
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {act, renderHook} from '@testing-library/react';
+import {notifyError} from '../../src/hubv2/amd';
+import {setFrameworkVisibility} from '../../src/hubv2/repository';
+import type {Labels} from '../../src/hubv2/strings';
+import {FRAMEWORK_FORM_CLASS, useStructures} from '../../src/hubv2/usestructures';
+import type {RunStructure, StructureForm, StructuresOver} from '../../src/hubv2/usestructures';
+
+const frameworks = {
+    listenForScale: jest.fn(), importFramework: jest.fn(), duplicate: jest.fn(), exportFramework: jest.fn(),
+    confirmDelete: jest.fn(),
+};
+const add = jest.fn();
+jest.mock('../../src/hubv2/amd', () => ({
+    notifyError: jest.fn(() => Promise.resolve()),
+    load: (name: string) => Promise.resolve(name.endsWith('toast') ? {add} : frameworks),
+}));
+jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
+jest.mock('../../src/hubv2/repository', () => ({setFrameworkVisibility: jest.fn()}));
+
+const write = setFrameworkVisibility as unknown as jest.Mock;
+const labels = new Proxy({
+    'hubv2_fw_nowhidden': '{$a} HIDDEN', 'hubv2_fw_nowvisible': '{$a} VISIBLE', 'hubv2_fw_visibilityunknown': '{$a} UNKNOWN',
+    'hubv2_unread': 'UNREAD',
+} as Labels, {get: (words, key) => words[key as string] ?? String(key)});
+const OPEN = {id: 5, shortname: 'Maths'};
+const OTHER = {id: 9, shortname: 'Arts'};
+const GONE = {errorcode: 'framework_gone', message: 'x'};
+const over = {
+    shownid: OPEN.id, again: jest.fn(), wrote: jest.fn(), changed: jest.fn(), reread: jest.fn(), relist: jest.fn(), gone: jest.fn(),
+    notify: jest.fn(),
+};
+const show = jest.fn();
+let form: StructureForm | null = null;
+// The workspace, as long as it is on the page.
+const root: {current: HTMLElement | null} = {current: null};
+
+/**
+ * Draw the hook where a structure is shown, or in the hub that has none.
+ *
+ * @param {boolean} empty Whether there is none.
+ * @returns {Function} Runs an action, and waits for what follows.
+ */
+const draw = (empty: boolean = false) => {
+    const {result} = renderHook(() => useStructures({
+        labels, root, places: {show, goTo: jest.fn()},
+        structures: {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'},
+        openForm: (next) => {
+            form = next;
+        },
+        formOpen: () => form !== null,
+        over: empty ? undefined : over as StructuresOver,
+    }));
+    return (...asked: Parameters<RunStructure>): Promise<void> => act(async() => {
+        result.current(...asked);
+        await settle();
+    });
+};
+
+/**
+ * Let every answer arrive.
+ *
+ * @returns {Promise<void>}
+ */
+const settle = async(): Promise<void> => {
+    for (let round = 0; round < 12; round++) {
+        await Promise.resolve();
+    }
+};
+
+/**
+ * The words told in the message, with whether each can be undone.
+ *
+ * @returns {Array} What was told.
+ */
+const told = (): unknown[] => over.notify.mock.calls.map(([id, words, undo]) => [id, words.said, words.failed, undo !== null]);
+
+beforeEach(() => {
+    form = null;
+    root.current = document.body;
+    [...Object.values(frameworks), ...Object.values(over), add, show, write, notifyError as jest.Mock]
+        .forEach((mock) => typeof mock === 'function' && mock.mockReset());
+    [add, write, over.reread, notifyError as jest.Mock].forEach((mock) => mock.mockResolvedValue(undefined));
+    frameworks.duplicate.mockResolvedValue({});
+});
+
+describe('hiding a structure', () => {
+    it('is told with what undoes it, and draws nothing again', async() => {
+        const run = draw();
+        await run('fwhide', OTHER, null);
+        expect(write.mock.calls).toEqual([[9, false]]);
+        expect(over.wrote.mock.invocationCallOrder[0]).toBeLessThan(write.mock.invocationCallOrder[0]);
+        expect(over.changed.mock.calls).toEqual([[9, false]]);
+        expect(told()).toEqual([[9, 'Arts HIDDEN', false, true]]);
+        await act(async() => {
+            over.notify.mock.calls[0][2]();
+            await settle();
+        });
+        expect(write).toHaveBeenLastCalledWith(9, true);
+        // What undoes a thing is not undone in its turn: the button is the row's.
+        expect(told()[1]).toEqual([9, 'Arts VISIBLE', false, false]);
+        expect([show.mock.calls, over.again.mock.calls, over.reread.mock.calls]).toEqual([[], [], []]);
+    });
+
+    it('goes one after another', async() => {
+        let answer: () => void = () => undefined;
+        write.mockReturnValueOnce(new Promise<void>((resolve) => {
+            answer = resolve;
+        }));
+        const run = draw();
+        await run('fwhide', OTHER, null);
+        await run('fwshow', OTHER, null);
+        expect(write).toHaveBeenCalledTimes(1);
+        await act(async() => {
+            answer();
+            await settle();
+        });
+        expect(write.mock.calls).toEqual([[9, false], [9, true]]);
+        expect(over.changed).toHaveBeenLastCalledWith(9, true);
+    });
+
+    it('says a refusal in the server\'s words, and reads again', async() => {
+        const refusal = {errorcode: 'nopermissions', message: 'no'};
+        write.mockRejectedValueOnce(refusal);
+        const run = draw();
+        await run('fwhide', OTHER, null);
+        expect(notifyError).toHaveBeenCalledWith(refusal);
+        expect(over.reread).toHaveBeenCalledTimes(1);
+        expect([over.changed.mock.calls, told()]).toEqual([[], []]);
+        // The next one is no part of it.
+        await run('fwhide', OTHER, null);
+        expect(over.changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that nobody knows what a lost request did, once it was read again, or that it was not', async() => {
+        const run = draw();
+        write.mockRejectedValue(new Error('HTTP 504: Gateway Timeout'));
+        await run('fwhide', OPEN, null);
+        expect([over.reread.mock.calls.length, told()]).toEqual([1, [[5, 'Maths UNKNOWN', true, false]]]);
+        over.reread.mockRejectedValueOnce(new Error('Failed to fetch'));
+        await run('fwhide', OPEN, null);
+        expect(told()[1]).toEqual([5, 'Maths UNKNOWN UNREAD', true, false]);
+        expect([over.changed.mock.calls, (notifyError as jest.Mock).mock.calls]).toEqual([[], []]);
+    });
+});
+
+describe('a structure that somebody else deleted', () => {
+    it('is said to be gone by every action, and the list is read again', async() => {
+        const run = draw();
+        write.mockRejectedValue(GONE);
+        frameworks.confirmDelete.mockRejectedValue(GONE);
+        frameworks.exportFramework.mockRejectedValue(GONE);
+        // Core's own word for it.
+        frameworks.duplicate.mockRejectedValue({errorcode: 'invalidrecord', message: 'x'});
+        for (const id of ['fwhide', 'fwshow', 'fwdelete', 'fwexport', 'fwduplicate'] as const) {
+            add.mockClear();
+            over.relist.mockClear();
+            await run(id, OTHER, null);
+            expect([id, add.mock.calls, over.relist.mock.calls.length]).toEqual([id, [['framework_gone', {type: 'warning'}]], 1]);
+        }
+        await run('fwedit', OTHER, null);
+        add.mockClear();
+        expect(form?.unread?.(GONE)).toBe(true);
+        await settle();
+        expect(add).toHaveBeenCalledTimes(1);
+        // The control: another refusal is the window's to tell.
+        expect(form?.unread?.({errorcode: 'nopermissions', message: 'no'})).toBe(false);
+        expect([over.gone.mock.calls, (notifyError as jest.Mock).mock.calls]).toEqual([[], []]);
+    });
+
+    it('is left for another when it is the one shown', async() => {
+        const run = draw();
+        write.mockRejectedValue(GONE);
+        await run('fwhide', OPEN, null);
+        expect([over.gone.mock.calls.length, over.relist.mock.calls.length, add.mock.calls.length]).toEqual([1, 0, 0]);
+    });
+});
+
+describe('the form', () => {
+    it('opens at its beginning, at the level names or at the scale', async() => {
+        const run = draw();
+        const opened = [];
+        for (const id of ['fwedit', 'fwlevels', 'fwscale'] as const) {
+            await run(id, OTHER, 'structure');
+            opened.push([form?.formclass, form?.args, form?.section, form?.title]);
+            form = null;
+        }
+        expect(opened).toEqual([undefined, 'taxonomies[1]', 'scaleid'].map((section) =>
+            [FRAMEWORK_FORM_CLASS, {id: 9}, section, 'central_frameworks_edit']));
+        expect(frameworks.listenForScale).toHaveBeenCalledTimes(3);
+    });
+
+    it('opens no other while one is open', async() => {
+        const run = draw();
+        await run('fwedit', OTHER, null);
+        const first = form;
+        await run('fwedit', OPEN, null);
+        expect(form).toBe(first);
+    });
+
+    it('opens once for two presses, of which the second came while the modules were on their way', async() => {
+        const {result} = renderHook(() => useStructures({
+            labels, root, places: {show, goTo: jest.fn()},
+            structures: {contextid: 12, children: false, cancreate: true, canscalespage: false, scalesurl: ''},
+            openForm: (next) => {
+                opened.push(next.args);
+            },
+            formOpen: () => opened.length > 0,
+        }));
+        const opened: unknown[] = [];
+        await act(async() => {
+            result.current('fwedit', OTHER, null);
+            result.current('fwedit', OPEN, null);
+            await settle();
+        });
+        expect(opened).toEqual([{id: 9}]);
+    });
+
+    it('shows the structure shown again once saved, and draws nothing for another', async() => {
+        const run = draw();
+        await run('fwedit', OTHER, 'structure');
+        form?.saved({frameworkid: 9});
+        expect([add.mock.calls, over.again.mock.calls, show.mock.calls]).toEqual([[['central_frameworks_saved']], [], []]);
+        form = null;
+        await run('fwedit', OPEN, 'menu');
+        form?.saved({frameworkid: 5});
+        expect(over.again.mock.calls).toEqual([['menu']]);
+        // The tab has gone on to another meanwhile: it is said, and nothing is drawn.
+        root.current = null;
+        form?.saved({frameworkid: 5});
+        expect([over.again.mock.calls.length, add.mock.calls.length]).toEqual([1, 3]);
+    });
+
+    it('makes a new structure in the context listed and shows it, in the hub with none too', async() => {
+        for (const empty of [false, true]) {
+            form = null;
+            show.mockClear();
+            await draw(empty)('fwnew', null, null);
+            expect([form?.args, form?.title]).toEqual([{id: 0, contextid: 12}, 'central_frameworks_new']);
+            form?.saved({frameworkid: 31});
+            expect(show.mock.calls).toEqual([[31, {from: 'structure'}]]);
+        }
+    });
+});
+
+describe('a deletion and a copy', () => {
+    it('show the first one there is when the one shown was deleted, and read the list again for another', async() => {
+        const run = draw();
+        frameworks.confirmDelete.mockResolvedValueOnce(false);
+        await run('fwdelete', OPEN, null);
+        expect([show.mock.calls, add.mock.calls]).toEqual([[], []]);
+        frameworks.confirmDelete.mockResolvedValue(true);
+        await run('fwdelete', OPEN, null);
+        expect([show.mock.calls, over.relist.mock.calls]).toEqual([[[0, {from: 'structure'}]], []]);
+        await run('fwdelete', OTHER, null);
+        expect([show.mock.calls.length, over.relist.mock.calls.length]).toEqual([1, 1]);
+        expect(add).toHaveBeenLastCalledWith('hubv2_fw_deleted', {type: 'success'});
+        await run('fwduplicate', OTHER, null);
+        expect([frameworks.duplicate.mock.calls, over.relist.mock.calls.length, show.mock.calls.length]).toEqual([[[9]], 2, 1]);
+    });
+});

@@ -21,7 +21,6 @@ Feature: Edit a structure in the workspace's window
     And I log in as "admin"
     And I visit "/local/dimensions/central.php"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
-    And I set the field with xpath "//select[@data-region='framework-select']" to "Behat framework"
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
     # The keyboard's way to the root's row: into the tree, and to its first item.
@@ -61,7 +60,7 @@ Feature: Edit a structure in the workspace's window
     And "Edit structure" "dialogue" should not exist
     And I should see "Structure saved."
     And I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
-    And I should see "Renamed framework" in the "[data-region='framework-select']" "css_element"
+    And "Structure: Renamed framework" "button" should exist
     And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
 
   Scenario: Saving keeps the branches that were open and what was selected, and the focus on the structure
@@ -109,19 +108,27 @@ Feature: Edit a structure in the workspace's window
     And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed on the map"
     When I click on "Save changes" "button" in the "Edit structure" "dialogue"
     Then "Edit structure" "dialogue" should not exist
-    And I should see "Renamed on the map" in the "[data-region='framework-select']" "css_element"
+    And "Structure: Renamed on the map" "button" should exist
     And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][@data-id='f']" "xpath_element"
 
-  Scenario: The Structures menu, outside the workspace, keeps Moodle's own dialogue
-    When I click on "Structures" "button" in the "[data-region='structures-menu']" "css_element"
-    And I click on "New structure" "button" in the "[data-region='structures-menu']" "css_element"
+  Scenario: "New structure" opens in the same window, and the import keeps Moodle's own dialogue
+    When I click on "Structure: Behat framework" "button"
+    And I click on "New structure" "button" in the "[data-region='structure-picker']" "css_element"
+    Then ".local-dimensions-hubv2-window" "css_element" should exist
+    And ".modal.show" "css_element" should not exist
+    And "[data-region='structure-picker']" "css_element" should not exist
+    And "Open scales page" "link" should exist in the "New structure" "dialogue"
+    And I press the escape key
+    And "New structure" "dialogue" should not exist
+    And the focused element is "Structure: Behat framework" "button"
+    When I press the enter key
+    And I click on "Import from CSV" "button" in the "[data-region='structure-picker']" "css_element"
     Then ".modal.show .modal-form-dialogue" "css_element" should exist
     And ".local-dimensions-hubv2-window" "css_element" should not exist
-    And "Open scales page" "link" should exist in the "New structure" "dialogue"
 
   Scenario: A new structure that was refused still says that its scale is configured, and is saved with it
-    Given I click on "Structures" "button" in the "[data-region='structures-menu']" "css_element"
-    And I click on "New structure" "button" in the "[data-region='structures-menu']" "css_element"
+    Given I click on "Structure: Behat framework" "button"
+    And I click on "New structure" "button" in the "[data-region='structure-picker']" "css_element"
     And I set the following fields in the "New structure" "dialogue" to these values:
       | Name      | Third framework |
       | ID number | BF2             |
@@ -136,4 +143,5 @@ Feature: Edit a structure in the workspace's window
     And I set the field "ID number" in the "New structure" "dialogue" to "BF3"
     And I click on "Save changes" "button" in the "New structure" "dialogue"
     And I should see "Structure saved."
-    And I should see "Third framework" in the "[data-region='framework-select']" "css_element"
+    And "Structure: Third framework" "button" should exist
+    And the focused element is "Structure: Third framework" "button"

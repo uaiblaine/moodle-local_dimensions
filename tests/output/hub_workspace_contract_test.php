@@ -497,7 +497,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
     public function test_the_panes_stack_by_a_class(): void {
         $css = $this->source('styles.css');
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertStringContainsString("rootclasses.push('local-dimensions-hubv2-stacked')", $hub);
+        $this->assertMatchesRegularExpression("/\bside\.stacked\b[^\n]*'local-dimensions-hubv2-stacked'/", $hub);
         $this->assertMatchesRegularExpression(
             '/\.local-dimensions-hubv2-stacked \.local-dimensions-hubv2-panes \{\s*flex-direction: column;/',
             $css

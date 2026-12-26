@@ -26,11 +26,11 @@ namespace local_dimensions\external;
 
 use core_competency\api;
 use core_competency\competency;
-use core_competency\competency_framework;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 
 /**
  * Web service: the question the hub asks when Delete is pressed on a structure, before its confirmation.
@@ -60,13 +60,14 @@ class framework_delete_check extends external_api {
      *
      * @param int $frameworkid Competency framework id.
      * @return array Keys: candelete (bool), competencycount (int, those of every level).
+     * @throws \moodle_exception framework_gone when somebody deleted the framework.
      * @throws \required_capability_exception When the caller cannot manage the framework's competencies.
      */
     public static function execute(int $frameworkid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['frameworkid' => $frameworkid]);
         api::require_enabled();
 
-        $framework = competency_framework::get_record(['id' => $params['frameworkid']], MUST_EXIST);
+        $framework = helper::require_framework($params['frameworkid']);
         $context = $framework->get_context();
         self::validate_context($context);
         require_capability('moodle/competency:competencymanage', $context);

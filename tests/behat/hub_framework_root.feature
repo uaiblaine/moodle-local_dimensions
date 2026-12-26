@@ -27,7 +27,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
       | Domain A  | DA       | BF1                 |
       | Circuits  | CIRC     | ENGFW               |
 
-  Scenario: A manager renames the structure through "Edit structure" on the root, and the outline and the select follow
+  Scenario: A manager renames the structure through "Edit structure" on the root, and the outline and the bar follow
     Given I log in as "admin"
     # Wide enough for the outline to have its first width, where the row carries its whole toolbar.
     And I change window size to "1600x1000"
@@ -45,7 +45,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And I set the field "Name" in the "Edit structure" "dialogue" to "Renamed framework"
     And I click on "Save changes" "button" in the "Edit structure" "dialogue"
     Then I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
-    And I should see "Renamed framework" in the "[data-region='framework-select']" "css_element"
+    And "Structure: Renamed framework" "button" should exist
     And I should see "Renamed framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
 
   Scenario: In a narrow outline a click on the middle of the root's row selects it and opens nothing
@@ -78,11 +78,11 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Show structure')]" "xpath_element" should exist
     And "//*[@role='menu']//button[@role='menuitem'][starts-with(normalize-space(.), 'Hide structure')]" "xpath_element" should not exist
 
-  Scenario: "New structure" in the Structures menu creates a structure and the tab shows it
+  Scenario: "New structure" at the foot of the structures' list creates a structure and the tab shows it
     Given I log in as "admin"
     When I visit "/local/dimensions/central.php"
-    And I click on "Structures" "button" in the "[data-region='structures-menu']" "css_element"
-    And I click on "New structure" "button" in the "[data-region='structures-menu']" "css_element"
+    And I click on "Structure: Behat framework" "button"
+    And I click on "New structure" "button" in the "[data-region='structure-picker']" "css_element"
     And I set the field "Name" in the "New structure" "dialogue" to "Fresh framework"
     And I set the field "ID number" in the "New structure" "dialogue" to "FRESH"
     And I set the field "Scale" in the "New structure" "dialogue" to "Default competence scale"
@@ -92,7 +92,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And I click on "Save changes" "button" in the "Configure scale" "dialogue"
     And I click on "Save changes" "button" in the "New structure" "dialogue"
     Then I should see "Fresh framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
-    And I should see "Fresh framework" in the "[data-region='framework-select']" "css_element"
+    And "Structure: Fresh framework" "button" should exist
 
   Scenario: The tab strip has no Structures tab by default, and has it after "Classic view", which is remembered
     Given I log in as "admin"
@@ -100,7 +100,8 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Then "Structures" "link" should not exist in the "#dynamictabs-tabs" "css_element"
     And ".local-dimensions-central-viewswitch [data-view='list']" "css_element" should not exist
     And the "aria-pressed" attribute of ".local-dimensions-central-viewswitch [data-view='both']" "css_element" should contain "true"
-    When I click on "Classic view" "link" in the "[data-region='contextbar']" "css_element"
+    When I click on "Structure: Behat framework" "button"
+    And I click on "Classic view" "button" in the "[data-region='structure-picker']" "css_element"
     Then "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
     And ".local-dimensions-central-viewswitch [data-view='list']" "css_element" should exist
     And I should see "Workspace view" in the "[data-region='contextbar']" "css_element"
@@ -108,7 +109,8 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     Then "Structures" "link" should exist in the "#dynamictabs-tabs" "css_element"
     When I click on "Workspace view" "link" in the "[data-region='contextbar']" "css_element"
     Then "Structures" "link" should not exist in the "#dynamictabs-tabs" "css_element"
-    And I should see "Classic view" in the "[data-region='contextbar']" "css_element"
+    And I click on "Structure: Behat framework" "button"
+    And "Classic view" "button" should exist in the "[data-region='structure-picker']" "css_element"
 
   Scenario: The map heads each level with its number and term, and offers the level names once
     Given the following "core_competency > competencies" exist:
@@ -117,7 +119,7 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And I log in as "admin"
     When I visit "/local/dimensions/central.php"
     And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
-    And I click on "Expand Domain A" "button"
+    And I click on "Expand Domain A, 1 child" "button"
     # Both levels use core's term: the number tells the two headings apart.
     Then I should see "Level 1: Competency" in the ".local-dimensions-hubv2-colheads" "css_element"
     And I should see "Level 2: Competency" in the ".local-dimensions-hubv2-colheads" "css_element"
@@ -141,8 +143,11 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And "Actions of Engineering framework" "button" should not exist
     And "[role='toolbar']" "css_element" should not exist in the ".local-dimensions-hubv2-layout" "css_element"
     And "Add competency" "button" should not exist
-    # Nothing to create, import or reveal: the Structures menu is not drawn.
-    And "[data-region='structures-menu']" "css_element" should not exist
+    # Nothing to create, import or reveal: the list's foot has the way to the classic view alone.
+    And I click on "Structure: Engineering framework" "button"
+    And "Classic view" "button" should exist in the "[data-region='structure-picker']" "css_element"
+    And "New structure" "button" should not exist in the "[data-region='structure-picker']" "css_element"
+    And "Import from CSV" "button" should not exist in the "[data-region='structure-picker']" "css_element"
 
   Scenario: A category manager on the locked entry gets the workspace by default, on the category's framework
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "catmanager"

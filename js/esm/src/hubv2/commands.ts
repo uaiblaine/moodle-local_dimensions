@@ -39,7 +39,7 @@ import type {Lens} from './insights';
 import type {KeyPress} from './keynav';
 import type {Layout} from './selection';
 import {ROOT} from './tree';
-import type {StructureNode, UsageLevel} from './types';
+import type {StructureItem, StructureNode, UsageLevel} from './types';
 
 /** Every action of the workspace. */
 export type ActionId =
@@ -49,9 +49,10 @@ export type ActionId =
     | 'delete'
     | 'moveroot' | 'movecancel'
     | 'undomove'
-    | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandall' | 'collapseall' | 'addtop' | 'summary'
+    | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
+    | 'expandall' | 'collapseall' | 'addtop' | 'summary' | 'refresh'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding'
-    | 'fwedit' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
+    | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
     | 'fwnew' | 'fwimport'
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
 
@@ -59,7 +60,7 @@ export type ActionId =
  * Where an action applies: to one competency (its toolbar, its menu and the palette's first group), to
  * the move in progress (the panel's move section and the palette), to the workspace (the palette's
  * last group), to the framework on the root (its toolbar, its menu and the palette's first group), or to
- * the tab's structures as a whole (the tab's Structures menu and the palette's last group), or to the competencies
+ * the tab's structures as a whole (the foot of the structures' list and the palette's last group), or to the competencies
  * picked for the bulk dock (the dock alone).
  */
 export type Scope = 'node' | 'move' | 'workspace' | 'framework' | 'structures' | 'bulk';
@@ -105,11 +106,16 @@ export type ActionContext = {
     first: boolean,
     last: boolean,
     layout: Layout,
+    // Whether the workspace covers the page, and whether its panes stand one under the other; neither when not said.
+    expanded?: boolean,
+    stacked?: boolean,
     // Whether the framework holds no competency, and whether "Expand all" is running.
     empty: boolean,
     expanding: boolean,
     // Whether the framework is visible (Hide or Show is offered); visible when not said.
     frameworkvisible?: boolean,
+    // Whether the framework is another than the one shown: a row of the structures' list. It has no tree here to add to.
+    elsewhere?: boolean,
     // Whether the viewer may create or import a framework in the tab's context.
     cancreate?: boolean,
     // The lens shown; none when not said.
@@ -123,6 +129,19 @@ export type ActionContext = {
     // Whether the last move can be undone now (undo.ts).
     undoable?: boolean,
 };
+
+/**
+ * What the decision reads for a structure of the list: the right and the visibility are that one's own, never those of the
+ * one shown.
+ *
+ * @param {object} context What it reads for the one shown, with no competency.
+ * @param {object} item The structure.
+ * @param {number} shownid The one shown.
+ * @returns {object} What it reads.
+ */
+export const contextOf = (context: ActionContext, item: StructureItem, shownid: number): ActionContext => ({
+    ...context, node: null, frameworkcanmanage: item.canmanage, frameworkvisible: item.visible, elsewhere: item.id !== shownid,
+});
 
 /** Every action, in the menu's order. */
 export const ACTIONS: ActionSpec[] = [
@@ -147,6 +166,7 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
     {id: 'fwedit', scope: 'framework', group: 1, label: 'central_frameworks_edit', icon: 'fa-pen'},
+    {id: 'fwlevels', scope: 'framework', group: 1, label: 'hubv2_column_edit', icon: 'fa-i-cursor'},
     {id: 'fwscale', scope: 'framework', group: 1, label: 'central_frameworks_configurescale', icon: 'fa-scale-balanced'},
     {id: 'fwhide', scope: 'framework', group: 2, label: 'hubv2_fw_hide', icon: 'fa-eye-slash'},
     {id: 'fwshow', scope: 'framework', group: 2, label: 'hubv2_fw_show', icon: 'fa-eye'},
@@ -160,10 +180,13 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'viewoutline', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewoutline', icon: 'fa-list'},
     {id: 'viewmap', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewmap', icon: 'fa-sitemap'},
     {id: 'viewboth', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewboth', icon: 'fa-table-columns'},
+    {id: 'expandview', scope: 'workspace', group: 1, label: 'hubv2_expandview', icon: 'fa-expand'},
+    {id: 'restoreview', scope: 'workspace', group: 1, label: 'hubv2_restoreview', icon: 'fa-compress'},
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
     {id: 'addtop', scope: 'workspace', group: 3, label: 'managecompetencies_addcompetency', icon: 'fa-plus', changes: true},
     {id: 'summary', scope: 'workspace', group: 3, label: 'hubv2_cmd_summary', icon: 'fa-chart-simple'},
+    {id: 'refresh', scope: 'workspace', group: 3, label: 'core:refresh', icon: 'fa-rotate'},
     {id: 'lensnone', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensnone', icon: 'fa-eye-slash'},
     {id: 'lensusage', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensusage', icon: 'fa-chart-column'},
     {id: 'lensrules', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensrules', icon: 'fa-diagram-project'},
@@ -251,9 +274,22 @@ const lensState = (lens: Lens, context: ActionContext): ActionState => {
 };
 
 /**
+ * Whether covering the page is offered, or giving it back. One pane under the other gains nothing by the whole window, and one
+ * that has it still has the way back.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const coverState = (id: 'expandview' | 'restoreview', context: ActionContext): ActionState => {
+    const offered = id === 'restoreview' ? context.expanded : !context.expanded && !context.stacked;
+    return offered ? 'enabled' : 'hidden';
+};
+
+/**
  * Whether an action of the workspace is offered: a view other than the current one, a lens other than the
- * current one (usage only when the viewer is told usage), the tree's own commands when there is a tree, adding
- * at the top level for a manager outside the move mode, walking the findings unless there are none.
+ * current one (usage only when the viewer is told usage), the whole page or its return, the tree's own commands when
+ * there is a tree, adding at the top level for a manager outside the move mode, walking the findings unless there are none.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -268,6 +304,9 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
     if (lens) {
         return lensState(lens, context);
     }
+    if (spec.id === 'expandview' || spec.id === 'restoreview') {
+        return coverState(spec.id, context);
+    }
     switch (spec.id) {
         case 'undomove':
             return context.undoable ? 'enabled' : 'hidden';
@@ -279,7 +318,7 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
         case 'collapseall':
             return context.empty ? 'hidden' : 'enabled';
         case 'addtop':
-            return context.frameworkcanmanage && !context.moving ? 'enabled' : 'hidden';
+            return context.frameworkcanmanage && !context.moving && !context.elsewhere ? 'enabled' : 'hidden';
         case 'nextfinding':
         case 'prevfinding':
             // Before the insights are read the walk reads them first; with none found there is nowhere to go.
@@ -291,7 +330,8 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
 
 /**
  * Whether an action on the framework is offered: on the root alone (nothing selected), for whoever manages
- * competencies in the framework's context, outside the move mode; Hide while it is visible, Show while it is not.
+ * competencies in the framework's context, outside the move mode; Hide while it is visible, Show while it is not; the export
+ * for the one shown alone.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -307,6 +347,9 @@ const frameworkState = (spec: ActionSpec, context: ActionContext): ActionState =
     }
     if (spec.id === 'fwshow') {
         return visible ? 'hidden' : 'enabled';
+    }
+    if (spec.id === 'fwexport' && context.elsewhere) {
+        return 'hidden';
     }
     return 'enabled';
 };
@@ -372,8 +415,8 @@ export const actionsFor = (scopes: Scope[], context: ActionContext): ActionView[
         .filter((view) => view.state !== 'hidden');
 
 /**
- * The actions of an item's menu, in its order: a competency's, or on the root the framework's, with adding at the
- * top level and the key that edits, since the root's toolbar and Alt+Enter do both there.
+ * The actions of an item's menu, in its order: a competency's, or a framework's, on the root, in the bar or in the structures'
+ * list, with adding at the top level after what its form holds, and the key that edits, which is the same in all three.
  *
  * @param {object} context What the decision reads; no node is the framework.
  * @returns {Array} The actions, each with its state; none hidden.
@@ -383,12 +426,11 @@ export const menuActionsFor = (context: ActionContext): ActionView[] => {
         return actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
     }
     return actionsFor(['framework'], context).flatMap((view) => {
-        if (view.spec.id !== 'fwedit') {
-            return [view];
+        if (view.spec.id === 'fwedit') {
+            return [{...view, spec: {...view.spec, shortcut: specOf('edit').shortcut}}];
         }
-        const edit = {...view, spec: {...view.spec, shortcut: specOf('edit').shortcut}};
         const add = {spec: {...specOf('addtop'), group: view.spec.group}, state: actionState('addtop', context)};
-        return add.state === 'hidden' ? [edit] : [edit, add];
+        return view.spec.id === 'fwscale' && add.state !== 'hidden' ? [view, add] : [view];
     });
 };
 

@@ -139,6 +139,17 @@ export const isExpanded = (tree: Tree, id: number): boolean => id === ROOT || tr
 export const hasBranch = (tree: Tree, id: number): boolean => tree.branches[id] !== undefined;
 
 /**
+ * How many direct children a competency has: its branch's total once that is loaded, which counts what was added or taken away
+ * since, and before that what the competency came with.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id The competency, or ROOT.
+ * @returns {number|null} The number, null when an older server told none.
+ */
+export const childrenOf = (tree: Tree, id: number): number | null =>
+    tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null;
+
+/**
  * Open or close a competency. Closing keeps its loaded children, so opening again asks nothing.
  *
  * @param {object} tree The tree.

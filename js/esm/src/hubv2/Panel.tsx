@@ -547,7 +547,9 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
                 name={framework.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide} onHide={actions.hide}>
                 <i className={`fa ${framework.visible ? 'fa-eye' : 'fa-eye-slash'} me-1`} aria-hidden="true" />
                 <span className="visually-hidden">{labels.hubv2_fw_visibility}: </span>
-                <span data-region="framework-visibility">{labels[framework.visible ? 'tool_lp:visible' : 'tool_lp:hidden']}</span>
+                <span data-region="framework-visibility" title={framework.visible ? undefined : labels.hubv2_fw_hiddentip}>
+                    {framework.visible ? labels['tool_lp:visible'] : labels.hubv2_fw_hidden}
+                </span>
                 {' · '}
                 <span className="visually-hidden">{labels.hubv2_fw_context}: </span>
                 <bdi>{framework.contextname}</bdi>

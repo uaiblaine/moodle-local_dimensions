@@ -2,14 +2,14 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The message about the last move: where the competency is now, with "Undo", or what went wrong, with "Read again" when
- * nobody knows.
+ * The message about the last thing done: where the competency moved is now, with "Undo", or what went wrong, with "Read again"
+ * when nobody knows; a structure that was hidden or shown is told here too, and the newer message takes the older one's place.
  *
  * It lies over the foot of the tree, right after it in the page's order, so it is one Tab away; the tree is given the room it
  * takes, so that no row is out of reach behind it. It says nothing to a screen reader by itself: the workspace's live region
  * says the whole sentence, once.
  *
- * A move that went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
+ * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
  * wrong stays until it is closed.
  *
  * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
@@ -21,6 +21,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useEffect, useRef, useState } from "react";
 import { useRoom } from "./useroom";
 const TOLD = 2e4;
+const classOf = /* @__PURE__ */ __name(({ failed, notice }) => failed || notice ? "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole" : "local-dimensions-hubv2-movetoast", "classOf");
 const MoveToast = /* @__PURE__ */ __name((props) => {
   const { labels, toast, onUndo, onAgain, onClose, onRoom } = props;
   const box = useRef(null);
@@ -50,7 +51,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
     {
       ref: box,
       "data-region": "move-toast",
-      className: toast.failed ? "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--failed" : "local-dimensions-hubv2-movetoast",
+      className: classOf(toast),
       onMouseEnter: () => setPointed(true),
       onMouseLeave: () => setPointed(false),
       onFocus: () => setFocused(true),
@@ -59,33 +60,33 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
       children: [
         tail === "" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text", title: toast.said, children: toast.text }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 105,
+          lineNumber: 113,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text local-dimensions-hubv2-movetoast-split", title: toast.said, children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-movetoast-where", children: toast.text.slice(0, -tail.length).trimEnd() }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-            lineNumber: 108,
+            lineNumber: 116,
             columnNumber: 21
           }),
           " ",
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-movetoast-tail", children: tail }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-            lineNumber: 112,
+            lineNumber: 120,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 107,
+          lineNumber: 115,
           columnNumber: 17
         }),
         toast.undo ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: onUndo, children: labels.hubv2_undo }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 116,
+          lineNumber: 124,
           columnNumber: 17
         }) : null,
         toast.flight ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: onAgain, children: labels.hubv2_move_readagain }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 121,
+          lineNumber: 129,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -97,7 +98,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
             onClick: () => onClose(true),
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-              lineNumber: 127,
+              lineNumber: 135,
               columnNumber: 17
             })
           },
@@ -105,7 +106,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-            lineNumber: 125,
+            lineNumber: 133,
             columnNumber: 13
           }
         )
@@ -115,7 +116,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-      lineNumber: 95,
+      lineNumber: 105,
       columnNumber: 9
     }
   );

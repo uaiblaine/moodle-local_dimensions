@@ -52,6 +52,7 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
 }, "insertChildren");
 const isExpanded = /* @__PURE__ */ __name((tree, id) => id === ROOT || tree.expanded.includes(id), "isExpanded");
 const hasBranch = /* @__PURE__ */ __name((tree, id) => tree.branches[id] !== void 0, "hasBranch");
+const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
 const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   if (id === ROOT || isExpanded(tree, id) === open) {
     return tree;
@@ -135,6 +136,7 @@ export {
   ROOT,
   ancestors,
   branchHas,
+  childrenOf,
   createTree,
   expandPath,
   forgetBranch,

@@ -16,10 +16,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { requireAsync } from "@moodle/lms/core/amd";
-const load = /* @__PURE__ */ __name(async (name) => {
-  await requireAsync("core/first");
-  return requireAsync(name);
-}, "load");
+import { track } from "./pending";
+const load = /* @__PURE__ */ __name((name) => track("load", requireAsync("core/first").then(() => requireAsync(name))), "load");
 const notifyError = /* @__PURE__ */ __name(async (error) => {
   try {
     const errors = await load("local_dimensions/central/errors");

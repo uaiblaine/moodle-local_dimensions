@@ -28,7 +28,10 @@ import type {AjaxRequest, RuleConfig} from './amd';
 import type {FieldEntry} from './bulk';
 import type {ReadAsk, Reading} from './moves';
 import type {MoveCall} from './movesteps';
-import type {AppearanceAnswer, DeleteCheck, Insights, NodePage, PathItem, StructureNode, Usage, UsageRequest} from './types';
+import type {
+    AppearanceAnswer, CategoryHit, DeleteCheck, Insights, NodePage, PathItem, StructureNode, StructurePage, StructureRequest, Usage,
+    UsageRequest,
+} from './types';
 
 /** A child competency as the rule dialogue lists it. */
 type Child = {id: number, shortname: string};
@@ -150,6 +153,39 @@ export const insights = (frameworkid: number): Promise<Insights> =>
  */
 export const search = (frameworkid: number, query: string): Promise<{items: PathItem[], total: number}> =>
     call('local_dimensions_search_structure', {frameworkid, query, limitfrom: 0, limitnum: 25});
+
+/** How many categories one search gives; the service tells no total, so that many may be all or not. */
+export const CATEGORY_PAGE = 25;
+
+/**
+ * The course categories the viewer may go to that match a text, in tree order; the first ones for an empty text.
+ *
+ * @param {string} query The text.
+ * @param {boolean} includehidden Whether the hidden ones are among them, for whoever may see them.
+ * @returns {Promise} Resolves with the categories.
+ */
+export const searchCategories = (query: string, includehidden: boolean): Promise<CategoryHit[]> =>
+    call<{items: CategoryHit[]}>('local_dimensions_search_categories', {query, includehidden, limitnum: CATEGORY_PAGE})
+        .then((answer) => answer.items);
+
+/**
+ * A page of the structures the hub lists where it is, for the picker.
+ *
+ * @param {object} request What is asked.
+ * @returns {Promise} Resolves with the page.
+ */
+export const listStructures = (request: StructureRequest): Promise<StructurePage> =>
+    call<StructurePage>('local_dimensions_list_frameworks', request);
+
+/**
+ * Hide a structure or show it.
+ *
+ * @param {number} frameworkid The structure.
+ * @param {boolean} visible Whether it becomes visible.
+ * @returns {Promise} Resolves once it is stored; rejects with the server's refusal, or with an Error when no answer came.
+ */
+export const setFrameworkVisibility = (frameworkid: number, visible: boolean): Promise<unknown> =>
+    call('local_dimensions_set_framework_visibility', {frameworkid, visible: Number(visible)});
 
 /**
  * Where a competency is used, one kind or several in one request. An answer that fails leaves the others standing.

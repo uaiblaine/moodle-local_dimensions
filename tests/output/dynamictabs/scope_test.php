@@ -62,11 +62,12 @@ final class scope_test extends advanced_testcase {
      * @param int $categoryid The category id.
      * @param bool $locked Whether the pane is the locked category entry.
      * @param string $listkey The export key holding the list.
+     * @param array $extra Further pane data.
      * @return array Sorted names.
      */
-    private function names(string $tabclass, int $categoryid, bool $locked, string $listkey): array {
+    private function names(string $tabclass, int $categoryid, bool $locked, string $listkey, array $extra = []): array {
         global $PAGE;
-        $tab = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked]);
+        $tab = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked] + $extra);
         $data = $tab->export_for_template($PAGE->get_renderer('core'));
         $names = array_map(static fn(array $row): string => (string) ($row['shortname'] ?? $row['name']), $data[$listkey]);
         sort($names);
@@ -89,10 +90,12 @@ final class scope_test extends advanced_testcase {
             $this->names(frameworks::class, $parentid, true, 'frameworks')
         );
 
-        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, false, 'frameworks'));
+        // The classic list, which exports them; the workspace's rule is framework_list's (framework_list_test).
+        $list = ['classic' => 1, 'view' => 'list'];
+        $this->assertSame(['Framework in parent'], $this->names(structure::class, $parentid, false, 'frameworks', $list));
         $this->assertSame(
             ['Framework in child', 'Framework in parent'],
-            $this->names(structure::class, $parentid, true, 'frameworks')
+            $this->names(structure::class, $parentid, true, 'frameworks', $list)
         );
     }
 

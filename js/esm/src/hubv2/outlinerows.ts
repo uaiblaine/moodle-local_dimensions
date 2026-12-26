@@ -34,7 +34,7 @@
 
 import {FRAMEWORK_ID, competencyKey, moreKey, parentKey} from './graph';
 import {indentOf} from './outlinewidth';
-import {ROOT, isExpanded, visibleItems} from './tree';
+import {ROOT, childrenOf, isExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 import type {StructureNode} from './types';
 
@@ -53,7 +53,7 @@ export type OutlineRow = {
     expanded: boolean,
     // The name type-ahead matches; empty for a "load more" row.
     name: string,
-    // A competency's own children total once its branch is loaded, else null.
+    // How many children a parent has (tree.childrenOf()); null for one that has none, or whose number nobody told.
     childcount: number | null,
     // How many children a "load more" row stands for; 0 on other rows.
     remaining: number,
@@ -84,12 +84,11 @@ export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => 
             return;
         }
         const node = tree.nodes[item.id];
-        const branch = tree.branches[item.id];
         rows.push({
             key: competencyKey(item.id), kind: 'competency', id: item.id, parent: parentKey(item.parent), level: item.depth + 1,
             setsize: total, posinset: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1, expandable: node.haschildren,
             expanded: node.haschildren && isExpanded(tree, item.id), name: node.shortname,
-            childcount: branch ? branch.total : null, remaining: 0, node,
+            childcount: node.haschildren ? childrenOf(tree, item.id) : null, remaining: 0, node,
         });
     });
     return rows;
@@ -127,7 +126,7 @@ export const rowIndent = (level: number, narrow = false): string => `${0.25 + in
 export type MetaPart = {kind: 'count', value: number} | {kind: 'rule', label: string} | {kind: 'related', value: number};
 
 /**
- * What a row shows at its end, the last to give way first: its count (the framework's competencies, a loaded
+ * What a row shows at its end, the last to give way first: its count (the framework's competencies, a
  * parent's children), a rule's mark unless the display options leave it out, and its related competencies when they
  * are known and any. The count stands last on the row, so they are drawn in the other order (styles.css).
  *

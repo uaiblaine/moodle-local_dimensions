@@ -20,7 +20,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { FRAMEWORK_ID, competencyKey, moreKey, parentKey } from "./graph";
 import { indentOf } from "./outlinewidth";
-import { ROOT, isExpanded, visibleItems } from "./tree";
+import { ROOT, childrenOf, isExpanded, visibleItems } from "./tree";
 const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
   const rows = [{
     key: FRAMEWORK_ID,
@@ -59,7 +59,6 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
       return;
     }
     const node = tree.nodes[item.id];
-    const branch = tree.branches[item.id];
     rows.push({
       key: competencyKey(item.id),
       kind: "competency",
@@ -71,7 +70,7 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
       expandable: node.haschildren,
       expanded: node.haschildren && isExpanded(tree, item.id),
       name: node.shortname,
-      childcount: branch ? branch.total : null,
+      childcount: node.haschildren ? childrenOf(tree, item.id) : null,
       remaining: 0,
       node
     });

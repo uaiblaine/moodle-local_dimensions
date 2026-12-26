@@ -36,7 +36,7 @@ export type DragCopy = {
     name: string,
     // The band's class and its own colour, as the row has them.
     band: {className: string, style: CSSProperties | undefined},
-    // How many children go along; null while they were never read, though there are some.
+    // How many children go along; null when there are some and an older server told no number.
     children: number | null,
 };
 
@@ -81,7 +81,7 @@ export const dropWords = (labels: Labels, target: Target, nameOf: (id: number) =
  * What a copy says of the children that go along.
  *
  * @param {object} labels The labels.
- * @param {number|null} children How many, null when that was never read.
+ * @param {number|null} children How many, null when nobody told.
  * @returns {string} The words, empty for none.
  */
 const withWords = (labels: Labels, children: number | null): string => {

@@ -29,10 +29,8 @@
 
 namespace local_dimensions\form;
 
-use core\context\system as context_system;
 use core_competency\api;
 use core_competency\competency;
-use core_competency\competency_framework;
 use local_dimensions\constants;
 use local_dimensions\customfield\competency_handler;
 use local_dimensions\helper;
@@ -135,6 +133,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
      * their own framework beside another category's competency id.
      *
      * @return \context
+     * @throws \moodle_exception framework_gone when the framework a competency is added to was deleted.
      * @throws \dml_missing_record_exception When the competency being edited does not exist.
      * @throws \invalid_parameter_exception When the posted framework is not the competency's own.
      */
@@ -151,8 +150,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             }
             return $competency->get_context();
         }
-        $framework = competency_framework::get_record(['id' => $this->get_frameworkid()]);
-        return $framework ? $framework->get_context() : context_system::instance();
+        return helper::require_framework($this->get_frameworkid())->get_context();
     }
 
     /**

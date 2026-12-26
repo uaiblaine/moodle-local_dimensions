@@ -14,9 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Shared context selector for the Competency hub. Lives above the dynamic tabs and
- * governs all of them: switching System / Course category (or picking a category)
- * pushes the context onto every tab pane and refreshes the active one — no page reload.
+ * Shared context selector for the Competency hub. Lives beside the dynamic tabs, under their
+ * strip, and governs all of them: switching System / Course category (or picking a category)
+ * pushes the context onto every tab pane and refreshes the active one — no page reload. The
+ * workspace has a bar of its own, which covers this one and changes the context through it
+ * (showContext()).
  * The category picker searches on demand (category_datasource) rather than listing every
  * category of the site; the headline counter adapts to the active tab (learning plans in
  * Plans, frameworks in the other tabs) from the counts each hit and the selected option carry.
@@ -29,7 +31,7 @@
 import {notifyError} from 'local_dimensions/central/errors';
 import {getString} from 'core/str';
 import {enhance} from 'core/form-autocomplete';
-import {reloadPane} from 'local_dimensions/central/tabs';
+import {paneArgs, reloadPane} from 'local_dimensions/central/tabs';
 import * as Preferences from 'local_dimensions/central/preferences';
 import {setUrlParams} from 'local_dimensions/central/deeplink';
 import * as Categories from 'local_dimensions/central/category_datasource';
@@ -56,6 +58,9 @@ const SELECTORS = {
     hiddenCatsBlock: '[data-region="hidden-cats"]',
     hiddenCatsToggle: '[data-action="toggle-hidden-cats"]',
     activePane: '.dynamictabs .tab-pane.active',
+    structurePane: '.dynamictabs [data-tab-content="structure"]',
+    structureRegion: '[data-region="structure"]',
+    strip: '.dynamictabs > [role="tablist"]',
     pane: '.dynamictabs [data-tab-content]',
     tabToggle: '.dynamictabs a[data-bs-toggle="tab"]',
 };
@@ -184,7 +189,8 @@ const applyContextToPanes = (contexttype, categoryid) => {
             pane.dataset.competencyid = 0;
         }
     });
-    setUrlParams({competencyid: null});
+    // What the address named is of the context left behind; the Competencies tab writes the new place once it is drawn.
+    setUrlParams({competencyid: null, frameworkid: null, contexttype: null, categoryid: null});
 };
 
 /**
@@ -233,13 +239,18 @@ const refresh = async(button) => {
 };
 
 /**
- * Switch the System / Course category context.
+ * Draw the bar for a context: the switch, the picker and what goes with it.
+ *
+ * Entering the category mode resets and re-enhances the picker (its synchronous DOM reset runs before the counter reads it);
+ * leaving it just clears the now-hidden native value.
  *
  * @param {HTMLElement} bar
  * @param {String} contexttype
+ * @param {Object|null} category The category shown, as local_dimensions_search_categories gives it; null for none.
  */
-const setContext = (bar, contexttype) => {
+const drawContext = (bar, contexttype, category) => {
     bar.dataset.contexttype = contexttype;
+    bar.dataset.categoryid = category ? category.id : 0;
     bar.querySelectorAll(SELECTORS.context).forEach((button) => {
         const isactive = button.dataset.context === contexttype;
         button.classList.toggle('btn-primary', isactive);
@@ -254,24 +265,84 @@ const setContext = (bar, contexttype) => {
     if (hiddenblock) {
         hiddenblock.hidden = contexttype !== 'coursecat';
     }
-    bar.dataset.categoryid = 0;
-
-    // Context switch starts the guided category flow afresh: entering coursecat resets and
-    // re-enhances the picker (its synchronous DOM reset runs before the counter reads it);
-    // leaving it just clears the now-hidden native value.
     if (contexttype === 'coursecat') {
-        enhanceCategory(bar, true).catch(notifyError);
+        enhanceCategory(bar, true, category).catch(notifyError);
     } else {
         const select = bar.querySelector(SELECTORS.categorySelect);
         if (select) {
             select.value = '0';
         }
     }
+};
 
+/**
+ * Switch the System / Course category context.
+ *
+ * @param {HTMLElement} bar
+ * @param {String} contexttype
+ */
+const setContext = (bar, contexttype) => {
+    // A switch starts the guided category flow afresh.
+    drawContext(bar, contexttype, null);
     applyContextToPanes(contexttype, 0);
     renderCounter(bar);
     refreshActive();
     Preferences.saveNav({contexttype: contexttype, categoryid: 0, frameworkid: 0, templateid: 0});
+};
+
+/**
+ * Go to a context from the workspace's bar, which covers this one: the Competencies tab is asked for it first, and only with
+ * its answer is the new place written down, here, in every pane, in the address and in the saved preference. A context the
+ * viewer may not read there rejects, and everything stays as it was.
+ *
+ * @param {String} contexttype 'system' or 'coursecat'.
+ * @param {Object|null} category The category, as local_dimensions_search_categories gives it; null for the site.
+ * @return {Promise<void>}
+ */
+export const showContext = (contexttype, category) => {
+    const pane = document.querySelector(SELECTORS.structurePane);
+    const bar = document.querySelector(SELECTORS.bar);
+    const place = {contexttype: contexttype, categoryid: category ? Number(category.id) : 0, frameworkid: 0};
+    return reloadPane(pane, {...paneArgs(pane), ...place, competencyid: 0}, {
+        commit: () => {
+            drawContext(bar, contexttype, category);
+            applyContextToPanes(contexttype, place.categoryid);
+            renderCounter(bar);
+            Preferences.saveNav({...place, templateid: 0});
+        },
+    });
+};
+
+/**
+ * Keep whether the hidden categories are shown, as the workspace's own list was told, in this bar and in the preference.
+ *
+ * @param {Boolean} on Whether they are.
+ */
+export const keepHiddenCategories = (on) => {
+    const toggle = document.querySelector(`${SELECTORS.bar} ${SELECTORS.hiddenCatsToggle}`);
+    if (toggle) {
+        toggle.checked = on;
+    }
+    Preferences.saveNav({showhiddencats: on});
+};
+
+/**
+ * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, the classic list, and a
+ * workspace that never came or broke (the tab's region is then marked).
+ *
+ * The view is the pane's: core empties a tab as it is left, and one that is come back to has no region until it is drawn, but
+ * keeps its view. Covered with a class, since `d-flex` beats the hidden attribute.
+ */
+export const follow = () => {
+    const bar = document.querySelector(SELECTORS.bar);
+    const pane = document.querySelector(SELECTORS.activePane);
+    if (!bar || !pane) {
+        return;
+    }
+    const region = pane.querySelector(SELECTORS.structureRegion);
+    const covered = pane.dataset.tabContent === 'structure' && Boolean(pane.dataset.view) && pane.dataset.view !== 'list'
+        && !(region && region.dataset.stalled);
+    bar.classList.toggle('d-none', covered);
 };
 
 /**
@@ -303,10 +374,10 @@ const setCategory = (bar, select) => {
  *
  * @param {HTMLElement} bar
  * @param {Boolean} reset Whether to drop the current selection before enhancing.
- * @param {String|null} keepvalue On reset, the category value to restore (null resets to none).
+ * @param {Object|null} category On reset, the category to select, as local_dimensions_search_categories gives it.
  * @return {Promise<void>}
  */
-const enhanceCategory = async(bar, reset, keepvalue = null) => {
+const enhanceCategory = async(bar, reset, category = null) => {
     const wrapper = bar.querySelector(SELECTORS.categoryWrapper);
     if (!wrapper || pristineCategoryNode === null) {
         return;
@@ -320,7 +391,21 @@ const enhanceCategory = async(bar, reset, keepvalue = null) => {
         return;
     }
     if (reset) {
-        select.value = keepvalue !== null ? keepvalue : '0';
+        select.value = '0';
+        if (category) {
+            // The one the page came with may be among them already.
+            const known = Array.from(select.options).find((option) => Number(option.value) === Number(category.id));
+            const option = known || document.createElement('option');
+            option.value = category.id;
+            option.dataset.name = category.name;
+            option.dataset.frameworkcount = category.frameworkcount;
+            option.dataset.templatecount = category.templatecount;
+            option.textContent = category.name;
+            if (!known) {
+                select.append(option);
+            }
+            select.value = String(category.id);
+        }
     }
     // Match the option labels to the active tab's count before the autocomplete reads them, then
     // enhance with the search datasource: the select holds at most the selected category, and
@@ -353,7 +438,7 @@ const applyHiddenCats = (bar) => {
 
 /**
  * Point the link to the hub's other mode at the place shown now: the Competencies pane's context and framework,
- * which the context bar and the framework select change without a page load.
+ * which this bar, the workspace's and the classic list's select change without a page load.
  *
  * Only the server-built address is rewritten, through URL, and only three parameters, each from a number or one
  * of the two context words: the link stays on the hub's own page, whatever the panes carry. The locked category
@@ -393,6 +478,12 @@ export const init = () => {
         return;
     }
     bar.dataset.initialised = '1';
+
+    // Under the strip and not over it: it comes and goes with the tab, and would move the tabs under the pointer.
+    const strip = document.querySelector(SELECTORS.strip);
+    if (strip) {
+        strip.after(bar);
+    }
 
     bar.addEventListener('click', (event) => {
         const contextbtn = event.target.closest(SELECTORS.context);
@@ -435,6 +526,7 @@ export const init = () => {
     // dispatches `shown.bs.tab` natively, as core/dynamic_tabs binds it.
     document.querySelectorAll(SELECTORS.tabToggle).forEach((tabToggle) => {
         tabToggle.addEventListener('shown.bs.tab', () => {
+            follow();
             bar.dataset.activemode = activeMode();
             renderCounter(bar);
             renderOptionLabels(bar);
@@ -444,6 +536,9 @@ export const init = () => {
             }
         });
     });
+
+    // Core may have opened another tab than the page was drawn for.
+    follow();
 
     /*
      * The saved tab is not restored here: this module initialises after core/dynamic_tabs has

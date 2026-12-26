@@ -15,7 +15,7 @@
 
 /**
  * Whether the panel is drawn, what fills it, and what stays while the page does: which of its sections and lists are open, and
- * what the viewer asked of the map for the visit.
+ * what the viewer asked of the map and of the workspace for the visit.
  *
  * One thing fills the panel at a time, the checker or a lens's list, and what is selected is then not described. A name pressed
  * in the list leaves a trail: the panel describes that competency, with the way back to the list. What the person selects
@@ -105,6 +105,8 @@ export type KeptView = {
     // Whether the map draws its overview, and what the usage lens counts.
     minimap: boolean,
     measure: Measure,
+    // Whether the workspace covers the page.
+    expanded: boolean,
 };
 
 /** The view kept, null before the first workspace of the page. */
@@ -115,7 +117,8 @@ let kept: KeptView | null = null;
  *
  * @returns {object} The view.
  */
-export const keptView = (): KeptView => kept ?? {folds: [], list: null, minimap: false, measure: 'courses'};
+export const keptView = (): KeptView => kept
+    ?? {folds: [], list: null, minimap: false, measure: 'courses', expanded: false};
 
 /**
  * Keep the view for the next workspace of this page.

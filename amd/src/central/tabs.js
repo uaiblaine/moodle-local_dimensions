@@ -64,9 +64,12 @@ export const paneArgs = (pane) => {
  * @param {Object} [args] Override arguments; defaults to the pane dataset.
  * @param {Object} [options] Reload options.
  * @param {Boolean} [options.quiet] Suppress the busy cover — for the in-place, scroll-preserving reloads.
+ * @param {Function} [options.commit] Writes down the place that `args` name (the pane's dataset, the address, the saved
+ *     preference). Run once the answer is there, right before it is drawn: never by a reload that fails, which leaves the old
+ *     content on the page, nor by one that a newer reload took over.
  * @return {Promise<void>}
  */
-export const reloadPane = async(pane, args, {quiet = false} = {}) => {
+export const reloadPane = async(pane, args, {quiet = false, commit = null} = {}) => {
     const useargs = args || paneArgs(pane);
     // Capture whether keyboard focus is inside the content we are about to replace.
     const refocus = pane.contains(document.activeElement);
@@ -88,6 +91,9 @@ export const reloadPane = async(pane, args, {quiet = false} = {}) => {
         const {html, js} = await Templates.renderForPromise(response.template, JSON.parse(response.content));
         if (pane[RELOAD_GENERATION] !== generation) {
             return;
+        }
+        if (commit) {
+            commit();
         }
         await Templates.replaceNodeContents(pane, html, js + responseJs);
         if (refocus) {

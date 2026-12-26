@@ -167,6 +167,16 @@ $functions = [
         'readonlysession' => true,
     ],
 
+    'local_dimensions_list_frameworks' => [
+        'classname' => 'local_dimensions\external\list_frameworks',
+        'methodname' => 'execute',
+        'description' => 'List or search the competency frameworks the hub shows in one context, a page at a time.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:competencyview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+
     'local_dimensions_browse_competencies' => [
         'classname' => 'local_dimensions\external\browse_competencies',
         'methodname' => 'execute',
