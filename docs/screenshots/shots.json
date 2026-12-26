@@ -136,7 +136,7 @@
     "user": "admin",
     "theme": "boost",
     "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=88",
-    "caption": "The rule of a domain, edited in place: the points of each child and the total required",
+    "caption": "The rule of a domain in its window: what each child gives, whether it is required, and the points needed",
     "actions": [
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c88\"]"
@@ -148,7 +148,7 @@
         "click": "[role=\"menu\"] button:has(.fa-diagram-project)"
       },
       {
-        "wait-for": ".modal.show [data-region=\"rule-config\"]"
+        "wait-for": "[data-region=\"modal\"] .local-dimensions-hubv2-ruletable"
       },
       {
         "wait": 800

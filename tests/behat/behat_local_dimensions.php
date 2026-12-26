@@ -452,6 +452,26 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Makes the first value of a framework's scale its default one, which core's generator does not mark as proficient.
+     *
+     * A feature cannot write the configuration itself: it names the scale by its id.
+     *
+     * @Given the default scale value of framework :idnumber is not proficient
+     * @param string $idnumber The idnumber of the framework.
+     * @return void
+     */
+    public function the_default_scale_value_of_framework_is_not_proficient(string $idnumber): void {
+        $framework = \core_competency\competency_framework::get_record(['idnumber' => $idnumber], MUST_EXIST);
+        $marks = json_decode($framework->get('scaleconfiguration'), true);
+        $scale = array_shift($marks);
+        $others = array_filter($marks, static fn(array $mark): bool => (int) $mark['id'] !== 1);
+        $others = array_map(static fn(array $mark): array => ['scaledefault' => 0] + $mark, array_values($others));
+        $first = ['id' => 1, 'scaledefault' => 1, 'proficient' => 0];
+        $framework->set('scaleconfiguration', json_encode([$scale, $first, ...$others]));
+        $framework->update();
+    }
+
+    /**
      * Records a logged evidence row, carrying a note, on a user's competency.
      *
      * @Given :username has an evidence note :note on competency :idnumber

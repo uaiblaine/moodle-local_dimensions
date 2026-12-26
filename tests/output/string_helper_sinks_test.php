@@ -316,46 +316,6 @@ final class string_helper_sinks_test extends \advanced_testcase {
     }
 
     /**
-     * The rule modal's per-child labels, which rule_config.js builds with tool_lp's strings, are printed once.
-     *
-     * @return void
-     */
-    public function test_rule_config_prints_module_built_labels_once(): void {
-        global $OUTPUT;
-        $this->resetAfterTest();
-
-        $points = get_string('pointsgivenfor', 'tool_lp', self::RAW);
-        $required = get_string('aisrequired', 'tool_lp', self::RAW);
-        $html = $OUTPUT->render_from_template('local_dimensions/central/rule_config', [
-            'hasrule' => true,
-            'ispoints' => true,
-            'showerror' => false,
-            'haschildren' => true,
-            'requiredpoints' => 1,
-            'outcomes' => [],
-            'ruletypes' => [],
-            'children' => [[
-                'id' => 7,
-                'shortname' => self::RAW,
-                'points' => 1,
-                'required' => false,
-                'pointslabel' => $points,
-                'requiredlabel' => $required,
-            ]],
-        ]);
-
-        $this->assertSame(
-            s($points),
-            $this->capture('~<label class="visually-hidden" for="local-dimensions-rule-points-7">\s*([^<]*?)\s*</label>~', $html)
-        );
-        $this->assertSame(
-            s($required),
-            $this->capture('~<label class="visually-hidden" for="local-dimensions-rule-required-7">\s*([^<]*?)\s*</label>~', $html)
-        );
-        $this->assert_escaped_once($html);
-    }
-
-    /**
      * The delete modal's three sentences, which plans.js builds from an integer count, keep the first one's markup.
      *
      * The first lang string carries its own strong tags and is printed with a triple stash; the other two are

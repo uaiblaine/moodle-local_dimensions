@@ -67,7 +67,7 @@ final class lang_string_references_test extends \basic_testcase {
             'view-plan.php' => 'rating_label',
             'classes/local/category_lifecycle.php' => 'central_categorydelete_contents',
             'classes/reportbuilder/local/entities/plan.php' => 'entityname_plan',
-            'templates/central/rule_config.mustache' => 'central_rule_invalidpoints',
+            'templates/central/plans.mustache' => 'central_plans_listed',
             'amd/src/accordion.js' => 'evidence_type_manual',
             'amd/src/central/frameworks.js' => 'central_frameworks_export_done',
         ];

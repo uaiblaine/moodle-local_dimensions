@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: setting a competency's rule in the hub's workspace
+
+Version `2026100574`.
+
+- ***Set the rule…* is a window of the workspace**, open from the press on. The rule comes first, then what happens when it is met, then
+  the points: how many are needed, and a line for each child with what it gives and whether it is required. *None* of what happens when it is
+  met is offered only where it is stored, with a note that the rule then does nothing: it used to open as no rule at all, and saving
+  erased the points.
+- **What the children give is always in sight**, beside the buttons, next to what is needed: "The children give 7; 5 needed".
+- **A mistake is said on its own field**, in place of one sentence for four of them over the table, and the focus goes to the first. Only
+  an empty field counts as 0: "2-" and "1,5" are mistakes. The mouse's wheel changes no number.
+- What saving would erase, the rule or its points, is said over the buttons before it is saved. Points typed for one rule are kept while
+  another is chosen.
+- **Undo** in the message puts back the rule there was, points included, as long as nobody changed it since.
+- **A rule that gives a value which is not proficient is said to.** Core completes a competency by giving it the scale's default value, to
+  whoever has no rating in it yet. Where that value is not proficient the competency does not count as completed, and both the window and
+  the panel say so. The panel used to say "When met, it completes the competency.".
+- A structure with 300 children under one competency is read in two requests, where it took twelve.
+- No web service, capability, setting or table changed.
+
+### Fixed: points lost, and children left out of a rule
+
+Version `2026100574`.
+
+- The rule's dialogue closed before the server had answered, so a refusal or a lost connection lost every point typed. The window stays
+  until the rule is stored, and says what went wrong. One that takes over eight seconds can be left, and what became of it is told in the
+  workspace's message.
+- **A child that a colleague added while the dialogue was open was left out of the rule without a word**, and a rule changed meanwhile was
+  written over. Both are read again as it is saved: the window shows what changed, keeps what was typed, and stores nothing before the next
+  press. A child the stored rule does not list, as a file can bring one, is marked as *New* as well.
+- Escape closed the dialogue over typed points. It asks first.
+- When nobody answered a save, the competency is read again, and the rule is said to be saved when it is there.
+
 ### Changed: the questions of the hub's workspace
 
 Version `2026100573`.

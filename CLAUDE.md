@@ -127,7 +127,8 @@ templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
                      the React Flow map on it, one key map (keynav.ts), the panel that reads (Panel.tsx,
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
-                     (FormWindow.tsx), the questions (Question.tsx, DeletionQuestion.tsx); bundled into
+                     (FormWindow.tsx), a competency's rule (RuleWindow.tsx), the questions (Question.tsx,
+                     DeletionQuestion.tsx); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -359,13 +360,22 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   1.0 s, 16 queries each, on a local database). At the end those already there are skipped, at a place none.
 - **The appearance window sends only what was changed** (`appearancechoice.ts`), measures each competency as it would be saved, and
   puts its list in order only once a colour is settled. The forms and it share `ContrastPanel.tsx`; its words for several are props.
-- **What a dialogue warns of stands right over its buttons** (`-dialog-loss`), outside the part that scrolls.
+- **What a dialogue warns of stands right over its buttons** (`-dialog-loss`; `warning` of `Window.tsx`), outside the part that scrolls.
 - **A window over a window is drawn beside it, never inside it** (`dialogstack.ts`): React hands a portal's keys to the component it is
   written in, so one Escape would close both. `Dialog.tsx` makes the one under inert after the focus has left it, or the focus would fall
   on the page's body. Whoever asks draws `question.layer` beside its own window. Gates: `mutations/hub_questions.conf`.
 - **The workspace asks by `useQuestion()`** (`usequestion.ts`; `useAskToLeave()` for a window over something typed), never through core's
   dialogues: those are no layer of it, and a late drawing of the tab would go on under them. The answer comes once the question is gone
   and the focus is back, since what a yes opens would lose it otherwise. A new question joins `windows` in `Hub.tsx`.
+- **A rule is written only over what its window shows** (`userule.ts`, the one caller of `updateRule()`): core has no revision for a
+  competency and takes a list with a child left out, so the rule and every child are read again right before the write (`childrenOf()`),
+  and one that is another by then is shown and not written over. The children are compared too: core empties a rule when one comes or
+  goes, so for a first rule nothing else tells. A write nobody answered is kept (`unanswered`): it may still come, and is the window's
+  own then. Gates: `mutations/hub_rule_window.conf`; core's facts: `core_rule_facts_test`, over the table the window is judged by.
+- **A rule that "completes" gives the scale's default value**, to whoever has no rating yet: nothing says that it completes a competency
+  before `scalefacts.weakDefault()` was asked, since a value that is not proficient does not count, in a plan or for the rule above.
+- **A number is judged from the text that was typed** (`rulefacts.numberOf()`), in a text field with `inputmode`: a number field answers
+  nothing for what it cannot read, which would be taken for 0, and the mouse's wheel changes it.
 - **A deletion is one window from the press to core's answer** (`deletionsteps.ts` holds the steps, `usedeletion.ts` drives them): what it
   involves is read again on the press, since nothing brings a competency back and the number in the button is what was agreed to. A new
   thing to delete hands over a `DeletionSubject`. The bulk dock's is a run of its own (`usebulkruns.ts`) with the same second reading:

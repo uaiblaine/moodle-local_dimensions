@@ -368,25 +368,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The points rule refuses what core_competency's own validation refuses, before the save.
-     *
-     * competency_rule_points::validate_config() rejects a fractional or negative value anywhere, so
-     * a clamped sum alone lets such a config through to a server exception.
-     *
-     * @return void
-     */
-    public function test_points_rule_refuses_fractional_and_negative_points(): void {
-        $read = $this->body($this->source('rule_config'), 'readPointsConfig');
-        $this->assertStringContainsString('Number.isInteger(requiredpoints)', $read);
-        $this->assertMatchesRegularExpression(
-            '/competencies\.every\(\(comp\) => Number\.isInteger\(comp\.points\) && comp\.points >= 0\)/',
-            $read
-        );
-        $this->assertMatchesRegularExpression('/if \(!wholepoints \|\| requiredpoints < 1 \|\| total < requiredpoints\)/', $read);
-        $this->assertStringNotContainsString('Math.max(', $read);
-    }
-
-    /**
      * The hub's flash reads its colour from the plugin's warning tint, not a literal.
      *
      * A literal is the light theme's yellow on every page, dark ones included; the token follows the
@@ -976,7 +957,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         // What is on its way there counts as open.
         $this->assertStringContainsString(
-            'const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open();',
+            'const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open()'
+                . ' || rules.open();',
             $hub
         );
 
@@ -1017,8 +999,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * What the moves do of it is Jest's (usemoves.test.tsx).
      *
      * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
-     * without asking; let an Undo start under a dialogue that was asked for; drop either without a word; open a deletion's window
-     * under a question on its way, or the commands over a window.
+     * without asking; let an Undo start under a dialogue that was asked for; drop either without a word; open a deletion's window,
+     * or a rule's, under a question on its way, or the commands over a window; go to a competency whose rule was saved.
      *
      * @return void
      */
@@ -1037,6 +1019,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->between($hub, 'const askDeletion = (', "\n    };")
         );
         $this->assertSame(1, substr_count($hub, 'deletion.ask('));
+        // Nor does the one of a rule.
+        $this->assertMatchesRegularExpression(
+            '/if \(!asking\.current\) \{\s*rules\.ask\(node\);\s*\}/',
+            $this->between($hub, 'const editRule = (', "\n    };")
+        );
+        $this->assertSame(1, substr_count($hub, 'rules.ask('));
+        // What is read once a rule was written takes nobody to it: they may have gone elsewhere meanwhile.
+        $rule = $this->between($hub, 'const putRead = (', "\n    };") . $this->between($hub, 'ruleHost.current = {', "\n    };");
+        foreach (['reveal(', 'relocate(', 'refreshNode(', 'choose('] as $takes) {
+            $this->assertStringNotContainsString($takes, $rule);
+        }
+        $this->assertStringContainsString('putRead(fresh);', $rule);
         // Under any window the commands and the walk of the findings are no keys of the workspace's.
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
             'windows.some((layer) => layer !== null)',
@@ -1109,10 +1103,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * run, what may have changed is read again, and what is told goes to the message once the editor or the dialogue that asked
      * is no longer open.
      *
-     * How the dock's runs end and what is said of them is Jest's (bulk.test.ts, usebulkruns.test.tsx).
+     * How the dock's runs end and what is said of them is Jest's (bulk.test.ts, usebulkruns.test.tsx), and so is a rule's save
+     * (RuleWindow.test.tsx).
      *
      * Changes that must make it fail: take a lost deletion for a refusal, of one competency or of several; show core's words for a
-     * lost rename; read nothing again after one, or after a lost rule; give words to an editor that was closed.
+     * lost rename; read nothing again after one; give words to an editor that was closed.
      *
      * @return void
      */
@@ -1131,11 +1126,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString(
             "track('refresh', read()).then(() => words, () => [words, labels.hubv2_unread].join(' '));",
             $hub
-        );
-        $this->assertMatchesRegularExpression(
-            '/if \(!isRefusal\(error\)\) \{\s*await refreshNode\(node\.id\)\.catch\(\(\) => null\);\s*\}\s*'
-                . 'throw error;/',
-            $this->between($hub, 'const storeRule = async(', "\n    };")
         );
         $this->assertMatchesRegularExpression(
             '/^[^;]*if \(open\) \{\s*return words;\s*\}\s*moves\.tell\(\{text: words, said: words, failed: true\}\);\s*'
@@ -1238,7 +1228,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $hub = $this->workspace_source('Hub.tsx');
         $runs = $this->workspace_source('usebulkruns.ts');
         $writes = [
-            'const stepMove = (' => 'sendMoves(', 'const storeRule = async(' => 'updateRule(',
+            'const stepMove = (' => 'sendMoves(',
             'const saveCreate = async(' => 'createCompetency(',
             'const saveRename = async(' => 'renameCompetency(',
         ];
@@ -1257,8 +1247,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $writes['const remove = ('] = 'deleteCompetency(';
         $this->assertStringContainsString('wrote();', $this->between($hub, 'const settled = useCallback(', '}, ['));
         $this->assertMatchesRegularExpression('/saved: \(answer\) => \{\s*wrote\(/', $hub);
+        // The one place a rule is written, whose offer ends before the write (RuleWindow.test.tsx counts them too).
+        $rule = $this->workspace_source('userule.ts');
+        $this->assert_in_order($this->between($rule, 'const write = async(', "\n    };"), ['moves.wrote(', 'updateRule(']);
+        $this->assertSame([0, 1], [substr_count($hub, 'updateRule('), substr_count($rule, 'updateRule(')]);
         // The control: nothing the workspace writes with is missing above.
-        foreach (['updateRule', 'deleteCompetency', 'setAppearance', 'createCompetency', 'renameCompetency'] as $write) {
+        foreach (['deleteCompetency', 'setAppearance', 'createCompetency', 'renameCompetency'] as $write) {
             $this->assertSame(count(array_keys($writes, "{$write}(")), substr_count($hub, "{$write}("), $write);
             $this->assertSame(count(array_keys($dock, "{$write}(")), substr_count($runs, "{$write}("), $write);
         }
@@ -1302,7 +1296,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
-            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer\];\s*'
+            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer, rules\.layer\];\s*'
                 . 'const layers = \[editor, \.\.\.windows, barlayer\];\s*'
                 . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
@@ -1310,11 +1304,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
         $this->assertStringContainsString(
             'busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy()'
-                . ' || deletion.busy() || writes.busy(),',
+                . " || deletion.busy() || rules.busy()\n            || writes.busy(),",
             $listens
         );
         $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, runs.working, deletion.working, '
-            . 'writes.working]', $listens);
+            . 'rules.working, writes.working]', $listens);
         // What went wrong with a move outlives the workspace it was told in.
         $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
 
