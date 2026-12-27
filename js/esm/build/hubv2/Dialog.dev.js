@@ -35,7 +35,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { enter } from "./dialogstack";
 import { watchFocus } from "./layerfocus";
-import { WINDOW, markLow, useInSight } from "./visibleheight";
+import { WINDOW, markLow, useBroughtBack, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"], a[href]';
 const pageOf = /* @__PURE__ */ __name((element) => {
   let page = element;
@@ -65,6 +65,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   const place = useRef(null);
   const latest = useRef({ onLostFocus, returnTo });
   latest.current = { onLostFocus, returnTo };
+  const { ask, moved } = useBroughtBack(() => {
+    const active = document.activeElement;
+    if (box.current?.contains(active)) {
+      active?.scrollIntoView?.({ block: "nearest" });
+    }
+  });
   const tall = useRef(Infinity);
   useInSight(({ height, top }) => {
     const layer2 = veil.current;
@@ -74,9 +80,10 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     layer2.style.setProperty(WINDOW, `${height}px`);
     layer2.style.setProperty("top", `${top}px`);
     const another = markLow(layer2, height);
-    const active = document.activeElement;
-    if ((another || height < tall.current) && box.current?.contains(active)) {
-      active?.scrollIntoView?.({ block: "nearest" });
+    if ((another || height < tall.current) && box.current?.contains(document.activeElement)) {
+      ask();
+    } else {
+      moved();
     }
     tall.current = height;
   });
@@ -163,12 +170,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 214,
+        lineNumber: 221,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 211,
+      lineNumber: 218,
       columnNumber: 9
     }),
     document.body
@@ -176,13 +183,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 226,
+      lineNumber: 233,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 226,
+    lineNumber: 233,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

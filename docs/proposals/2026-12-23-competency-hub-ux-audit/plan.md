@@ -18,7 +18,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S4** The map, done in `2026100569` | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
 | **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
-| **S7** Other widths and states, done: its part 1, keys, colours and low windows, in `2026100577`; its part 2, the narrow workspace, in `2026100578`; its part 3, waiting, empty and failed, in `2026100580` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
+| **S7** Other widths and states, done: its part 1, keys, colours and low windows, in `2026100577`; its part 2, the narrow workspace, in `2026100578`; its part 3, waiting, empty and failed, in `2026100580`; what a phone's Safari showed, in `2026100581` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate, its part 1, the lines, done in `2026100579` | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat, and tier 3 for part 1, whose lines to closed branches need one more field of the insights. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
@@ -364,6 +364,20 @@ still open:
 - Not looked at: a phone, Safari, a screen reader over the frame that becomes the workspace,
   the Learning plans tab under the new cover. `hub-search-none` is in `shots.json`, to be taken on the demo site.
 - The fleet's Design System (`moodle-dev`) has to follow in `skeleton.md` (the words beside the blocks) and `empty-state.md` (a branch that failed).
+
+**What Safari on a phone showed.** The narrow workspace was used by touch in the iOS simulator (iPhone 17e, iOS 27.2) for the first time.
+
+- Mended in `2026100581`: the page's floating buttons over the way to the details (measured, so X15 holds at every width and for any theme), the
+  inline editor under the keyboard, the short message in two lines; and, as precautions, how a layer is placed and when a dialogue scrolls for the
+  keyboard. The two faults behind these last were seen once each on a site and not again: about 70 openings of the menu and 20 fields pressed on
+  the unmended code were right, with the shade that says more is below. The shade alone does not cause them.
+- Safari at times says that 100 px more are in sight than its bar of buttons over the keyboard leaves (469 and not 369 px at 390 by 699), more often right
+  after the keyboard's setting was changed: a form's buttons are then under that bar until its tick is pressed. The page cannot tell.
+- Open, for a decision: "Move to…" gives its search the focus as it opens, so a phone's keyboard covers the tree it is for; the bar's lists do not, and
+  give it to themselves on a touch screen.
+- Open, small: a button under the finger that closed a layer looks hovered until the next touch; menus show a keyboard's shortcuts on a
+  phone; the page's button for the blocks can lie over the end of the row whose name is typed.
+- Not looked at: a real phone, VoiceOver, the site itself with this version, an iPad.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the

@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the hub on a phone, as Safari showed it
+
+Version `2026100581`.
+
+- **Nothing of the page's lies over the way to the details.** Under 576 px a theme's button back to the top stood exactly on the button that
+  opens them, and looked the same; the one that opens the blocks was half behind them. What stands at the workspace's foot (the details, the
+  picked competencies, the message, the legend and the map's tools) ends short of whatever small button the page floats there, which is
+  measured, and both of the page's buttons are whole and can be pressed.
+- **A name typed in a row is in sight over the keyboard.** *Rename*, *Add* and *New sibling below*, chosen from a row's menu, left a low row's
+  field under a phone's keyboard. The row comes to the middle of what is left, and what sticks to the window's foot goes back to its place in the
+  page while a name is typed by touch. *Save* and *Cancel* end short of the page's own buttons there.
+- **Two things Safari was seen to do once, and that did not come back, are guarded against**, their cause not proven. The *Actions* of the
+  picked competencies were seen at the window's top corner until the next press: a menu, a list and a line's toolbar are now laid out only
+  where they go. A field pressed in a form was seen to stay under the form's buttons until a letter was typed: it is brought back into sight
+  once the form has been drawn shorter, and once more when the keyboard rests.
+- **A short message with "Undo" has one line** where it fits. It took two.
+
 ### Changed: what waits, is empty or fails in the hub's workspace says so where it is
 
 Version `2026100580`.

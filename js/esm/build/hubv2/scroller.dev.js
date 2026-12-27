@@ -10,6 +10,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { pageShift, scrollToShow } from "./outlinerows";
+import { inSight } from "./visibleheight";
 const pageScroller = /* @__PURE__ */ __name(() => document.scrollingElement ?? document.documentElement, "pageScroller");
 const scrollerOf = /* @__PURE__ */ __name((list) => {
   let element = list;
@@ -85,6 +86,23 @@ const bringIntoSight = /* @__PURE__ */ __name((list, row, covered, page) => {
   }
   intoWindow(list, row, covered, page);
 }, "bringIntoSight");
+const overKeyboard = /* @__PURE__ */ __name((list, element) => {
+  const [view, { height }] = [window.visualViewport, inSight()];
+  if (!view || height >= window.innerHeight) {
+    return;
+  }
+  const away = /* @__PURE__ */ __name(() => {
+    const [{ top, bottom }, sight] = [element.getBoundingClientRect(), pageSight(list)];
+    const from = view.pageTop - window.scrollY;
+    const [head, foot] = [Math.max(from, sight.top) + SIGHT_MARGIN, Math.min(from + height, sight.bottom) - SIGHT_MARGIN];
+    return pageShift(top, bottom, head, foot) === 0 ? 0 : top - Math.max(head, (head + foot - (bottom - top)) / 2);
+  }, "away");
+  list.scrollTop += away();
+  const left = away();
+  if (left !== 0) {
+    window.scrollBy({ top: left, behavior: "instant" });
+  }
+}, "overKeyboard");
 const showInPart = /* @__PURE__ */ __name((element) => {
   const part = scrollerOf(element);
   if (part === pageScroller()) {
@@ -100,6 +118,7 @@ const showInPart = /* @__PURE__ */ __name((element) => {
 }, "showInPart");
 export {
   bringIntoSight,
+  overKeyboard,
   pageScroller,
   pageSight,
   scrollerOf,
