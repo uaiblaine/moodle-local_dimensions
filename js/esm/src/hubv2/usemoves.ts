@@ -68,9 +68,10 @@ export type Out = {id: number, place: Place | null, words: string};
 
 /**
  * What a message about something else than a move does: what its "Undo" undoes, and where the focus goes from it. `may` says
- * whether that can be undone now; without it, it always can.
+ * whether that can be undone now; without it, it always can. With a `way` the button does that and says so, in place of "Undo", and
+ * the message stays until it is closed: what it leads to is told nowhere else.
  */
-export type Notice = {undo: (() => void) | null, back: () => void, may?: () => boolean};
+export type Notice = {undo: (() => void) | null, back: () => void, may?: () => boolean, way?: string};
 
 /** What went wrong and was not closed yet, while something newer is told under it; with the move to read again, if it is one. */
 export type Standing = {serial: number, text: string, said: string, flight: Flight | null};

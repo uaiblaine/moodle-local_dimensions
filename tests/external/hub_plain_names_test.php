@@ -699,7 +699,6 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(toastkey, \'local_dimensions\', escapeHtml\(row\.dataset\.shortname\)\)/',
                 '/Modal\.create\(\{title: escapeHtml\(data\.fullname\), body: html, large: true\}\)/',
             ],
-            'framework_scaleconfig' => ['/name: decodeEntities\(value\.name\),/'],
             'competency_browser' => ['/shortname: decodeEntities\(framework\.shortname\),/'],
         ];
         foreach ($sites as $module => $patterns) {
@@ -719,8 +718,8 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * Core returns the names these two modules decode already escaped: the decode is what keeps
-     * their double stashes from escaping twice.
+     * Core returns the names that competency_browser.js and repository.ts (scaleValues()) decode already escaped: the decode is
+     * what keeps a double stash, and React, from escaping them twice.
      *
      * @return void
      */

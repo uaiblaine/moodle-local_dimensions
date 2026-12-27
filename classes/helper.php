@@ -2604,6 +2604,23 @@ class helper {
     }
 
     /**
+     * Refuse to write in a context that was deleted since the request began.
+     *
+     * Asked of the database: context::instance_by_id() answers from what the request has read before. What is written in a context
+     * that is gone is shown nowhere and cannot be deleted, and keeps its ID number.
+     *
+     * @param \context $context The context that is written in.
+     * @return void
+     * @throws \moodle_exception category_gone when it is not there any more.
+     */
+    public static function require_stored_context(\context $context): void {
+        global $DB;
+        if (!$DB->record_exists('context', ['id' => $context->id])) {
+            throw new \moodle_exception('category_gone', 'local_dimensions');
+        }
+    }
+
+    /**
      * Count the competencies of each framework, in one batch.
      *
      * @param int[] $frameworkids Framework IDs, of frameworks the caller has already found readable.
@@ -3690,6 +3707,37 @@ class helper {
             }
         }
         return $hasdefault && $hasproficient;
+    }
+
+    /**
+     * A scale configuration as core's own dialogue writes and reads it: with the scale's id as text.
+     *
+     * Core's dialogue (tool_lp/scaleconfig) compares that id with a select's value by type: over a number it opens without the
+     * marks, and saves it without them. PHP reads both alike.
+     *
+     * @param string $json The scaleconfiguration JSON ([{scaleid}, {id, scaledefault, proficient}, ...]).
+     * @return string The same configuration; what does not read as one is handed back as it is.
+     */
+    public static function scaleconfig_as_core(string $json): string {
+        $config = json_decode($json);
+        if (!is_array($config) || !is_object($config[0] ?? null) || !is_int($config[0]->scaleid ?? null)) {
+            return $json;
+        }
+        $config[0]->scaleid = (string) $config[0]->scaleid;
+        return json_encode($config);
+    }
+
+    /**
+     * Whether a scale configuration is of a scale: the marks go by the values' places, which mean nothing on another one.
+     *
+     * @param string $json The scaleconfiguration JSON.
+     * @param int $scaleid The scale.
+     * @return bool
+     */
+    public static function scaleconfig_is_of(string $json, int $scaleid): bool {
+        $config = json_decode($json);
+        $named = is_array($config) && is_object($config[0] ?? null) ? $config[0]->scaleid ?? null : null;
+        return (is_int($named) || is_string($named)) && (string) $named === (string) $scaleid;
     }
 
     /**

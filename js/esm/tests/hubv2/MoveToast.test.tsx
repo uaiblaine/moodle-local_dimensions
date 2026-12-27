@@ -187,3 +187,16 @@ describe('the message about a move', () => {
         expect(onRoom).toHaveBeenLastCalledWith(0);
     });
 });
+
+describe('a message that leads somewhere', () => {
+    it('has the word of where in place of "Undo", and stays until it is closed', () => {
+        jest.useFakeTimers();
+        const {onTold, onUndo} = draw({notice: {undo: jest.fn(), back: jest.fn(), way: 'Show it'}});
+        pass(TOLD * 2);
+        expect(onTold).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', {name: 'Undo'})).toBeNull();
+        fireEvent.click(screen.getByRole('button', {name: 'Show it'}));
+        expect(onUndo).toHaveBeenCalledTimes(1);
+        jest.useRealTimers();
+    });
+});

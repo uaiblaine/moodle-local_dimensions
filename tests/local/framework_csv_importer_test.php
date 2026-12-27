@@ -734,4 +734,252 @@ final class framework_csv_importer_test extends \advanced_testcase {
         $result = (new framework_csv_importer(framework_csv_serializer::parse($csv($good)), $context, false))->import();
         $this->assertSame(3, $result['competencycount'], 'Control');
     }
+
+    /**
+     * The scale's id is stored as text on the structure and on a competency with a scale of its own: core's dialogue compares it
+     * with a select's value, and opens without the marks over a number.
+     *
+     * Change that must make it fail: write the number.
+     *
+     * @return void
+     */
+    public function test_a_scale_is_stored_as_cores_dialogue_reads_it(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $parsed = $this->parsed_with_scales('Not yet,Competent', 'Low,High');
+        $frameworkid = (new framework_csv_importer($parsed, \context_system::instance(), false))->import()['frameworkid'];
+
+        $framework = new competency_framework($frameworkid);
+        $competency = competency::get_record(['competencyframeworkid' => $frameworkid]);
+        $this->assertNotSame((int) $framework->get('scaleid'), (int) $competency->get('scaleid'), 'Premise');
+        foreach ([$framework, $competency] as $stored) {
+            $config = json_decode($stored->get('scaleconfiguration'));
+            $this->assertSame((string) (int) $stored->get('scaleid'), $config[0]->scaleid);
+            $this->assertSame(1, $config[1]->scaledefault);
+        }
+    }
+
+    /**
+     * While another import has the site's lock nothing is written, whatever structure it is of; once it is over the same import
+     * goes through, and hands the lock back.
+     *
+     * Change that must make it fail: import without asking for the lock, or keep it.
+     *
+     * @return void
+     */
+    public function test_one_import_at_a_time(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $parsed = $this->parsed_with_scales('Brand,New', '');
+        $CFG->lock_factory = \local_dimensions\held_lock_factory::class;
+        \local_dimensions\held_lock_factory::$held = ['framework_import'];
+        \local_dimensions\held_lock_factory::$taken = [];
+        \local_dimensions\held_lock_factory::$released = [];
+        $before = $this->write_counts();
+        try {
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail('Imported beside another');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_busy', $e->errorcode);
+            }
+            $this->assertSame($before, $this->write_counts());
+
+            \local_dimensions\held_lock_factory::$held = [];
+            $this->assertSame(1, (new framework_csv_importer($parsed, $context, false))->import()['competencycount'], 'Control');
+            $this->assertContains('framework_import', \local_dimensions\held_lock_factory::$taken);
+            $this->assertContains('framework_import', \local_dimensions\held_lock_factory::$released);
+
+            // An import that is refused under the lock hands it back too.
+            \local_dimensions\held_lock_factory::$released = [];
+            try {
+                (new framework_csv_importer($parsed, $context, false))->import();
+                $this->fail('Imported twice');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('central_frameworks_import_takenhere', $e->errorcode);
+            }
+            $this->assertContains('framework_import', \local_dimensions\held_lock_factory::$released);
+        } finally {
+            \local_dimensions\held_lock_factory::$held = [];
+        }
+    }
+
+    /**
+     * The ID number is asked for again once the lock is had: the import waited for may have been of the same structure, or have
+     * made the scale this one needs.
+     *
+     * Change that must make it fail: trust what the form asked before the wait.
+     *
+     * @return void
+     */
+    public function test_the_id_number_is_asked_again_under_the_lock(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $context = \context_system::instance();
+        $parsed = $this->parsed_with_scales('Brand,New', '');
+        $other = $this->parsed_with_scales('Brand,New', '');
+        $CFG->lock_factory = \local_dimensions\held_lock_factory::class;
+        \local_dimensions\held_lock_factory::$held = [];
+        $made = [];
+        \local_dimensions\held_lock_factory::$meanwhile = static function () use ($other, $context, &$made): void {
+            $made = (new framework_csv_importer($other, $context, false))->import();
+        };
+        $before = $this->write_counts();
+        try {
+            (new framework_csv_importer($parsed, $context, false))->import();
+            $this->fail('Imported over the other');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('central_frameworks_import_takenhere', $e->errorcode);
+        } finally {
+            \local_dimensions\held_lock_factory::$meanwhile = null;
+        }
+        $this->assertSame(1, $made['competencycount'], 'Premise: the other one was imported');
+        $this->assertSame([$before[0] + 1, $before[1] + 1, $before[2] + 1], $this->write_counts(), 'The other one alone');
+
+        // Control: the same file updates what the other made.
+        $result = (new framework_csv_importer($this->parsed_with_scales('Brand,New', ''), $context, true))->import();
+        $this->assertSame($made['frameworkid'], $result['frameworkid']);
+    }
+
+    /**
+     * Take a category's context away, as the end of its deletion by somebody else does. The structure that is being imported is
+     * in a transaction still open, so the deletion finds none to take with it.
+     *
+     * @param \context $context The category's context.
+     * @return void
+     */
+    private function lose_context(\context $context): void {
+        global $DB;
+        $this->assertSame(CONTEXT_COURSECAT, (int) $context->contextlevel);
+        $DB->delete_records('context', ['id' => $context->id]);
+    }
+
+    /**
+     * A category deleted while its import waits for another, or while it writes, refuses the import whole: its structure would be
+     * where nobody can open or delete it.
+     *
+     * Change that must make it fail: trust the context the request has read, before the first write or after the last.
+     *
+     * @return void
+     */
+    public function test_a_category_deleted_meanwhile_refuses_the_import(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        // The importer's transaction must be the outermost one, as it is in a request.
+        $this->preventResetByRollback();
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $dg = $this->getDataGenerator();
+        $CFG->lock_factory = \local_dimensions\held_lock_factory::class;
+        \local_dimensions\held_lock_factory::$held = [];
+        $refused = function (\context $context): void {
+            $before = $this->write_counts();
+            try {
+                (new framework_csv_importer($this->parsed_with_scales('Brand,New', ''), $context, false))->import();
+                $this->fail('Imported into a category that is gone');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('category_gone', $e->errorcode);
+            }
+            $this->assertSame($before, $this->write_counts());
+        };
+
+        $waited = \context_coursecat::instance((int) $dg->create_category()->id);
+        $created = 0;
+        $observe = static function (?\Closure $then) use (&$created): void {
+            \core\event\manager::phpunit_replace_observers([[
+                'eventname' => '\core\event\competency_framework_created',
+                'callback' => static function () use (&$created, $then): void {
+                    $created++;
+                    $then && $then();
+                },
+            ]]);
+        };
+        $observe(null);
+        \local_dimensions\held_lock_factory::$meanwhile = fn() => $this->lose_context($waited);
+        try {
+            $refused($waited);
+        } finally {
+            \local_dimensions\held_lock_factory::$meanwhile = null;
+        }
+        $this->assertSame(0, $created, 'Refused before the first write');
+
+        $written = \context_coursecat::instance((int) $dg->create_category()->id);
+        $observe(fn() => $this->lose_context($written));
+        $refused($written);
+        $this->assertSame(1, $created, 'Premise: it was deleted once the structure was written');
+
+        $observe(null);
+        $context = \context_coursecat::instance((int) $dg->create_category()->id);
+        $result = (new framework_csv_importer($this->parsed_with_scales('Brand,New', ''), $context, false))->import();
+        $made = new competency_framework($result['frameworkid']);
+        $this->assertSame((int) $context->id, (int) $made->get('contextid'), 'Control');
+    }
+
+    /**
+     * The ID number of a structure whose category was deleted under it is taken, and no more is said of it: core's
+     * get_context() throws for it, which the form would show in place of the field's error.
+     *
+     * Change that must make it fail: ask the structure for its context.
+     *
+     * @return void
+     */
+    public function test_the_id_number_of_a_structure_without_its_category_is_taken(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $context = \context_coursecat::instance((int) $dg->create_category(['name' => 'Old school'])->id);
+        $dg->get_plugin_generator('core_competency')->create_framework(['idnumber' => 'LEFT', 'contextid' => $context->id]);
+        $site = \context_system::instance();
+        $this->assertSame(
+            'central_frameworks_import_idnumbertakenin',
+            framework_csv_importer::idnumber_problem('LEFT', $site, false)['key'],
+            'Control: the category is there'
+        );
+
+        $this->lose_context($context);
+        \context_helper::reset_caches();
+        foreach ([false, true] as $updateexisting) {
+            $this->assertSame(
+                ['key' => 'central_frameworks_import_idnumbertaken', 'a' => 'LEFT'],
+                framework_csv_importer::idnumber_problem('LEFT', $site, $updateexisting)
+            );
+        }
+        $this->assertNull(framework_csv_importer::idnumber_problem('FREE', $site, false), 'Control: a free one');
+    }
+
+    /**
+     * Of many rows with the same mistake the first twenty are named, and the rest counted.
+     *
+     * Change that must make it fail: name them all.
+     *
+     * @return void
+     */
+    public function test_a_long_list_of_rows_is_cut(): void {
+        $this->resetAfterTest();
+        $parsed = $this->parsed_with_scales('Not yet,Competent', '');
+        $row = reset($parsed['competencies']);
+        $nameless = static function (int $count) use ($parsed, $row): array {
+            $rows = [];
+            for ($i = 1; $i <= $count; $i++) {
+                $rows["N$i"] = (object) (['idnumber' => "N$i", 'shortname' => ''] + (array) $row);
+            }
+            return ['competencies' => $rows] + $parsed;
+        };
+        $names = static fn(int $count): string => implode(', ', array_map(static fn(int $i): string => "N$i", range(1, $count)));
+        $said = static fn(string $rows): string => get_string('central_frameworks_import_rows_noname', 'local_dimensions', $rows);
+
+        $this->assertSame($said($names(20)), framework_csv_importer::row_problems($nameless(20)), 'Control');
+        $this->assertSame(
+            $said(get_string('central_frameworks_import_rows_more', 'local_dimensions', ['rows' => $names(20), 'more' => 3])),
+            framework_csv_importer::row_problems($nameless(23))
+        );
+    }
 }

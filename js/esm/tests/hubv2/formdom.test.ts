@@ -21,7 +21,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {asModalform, editorsIn, firstRefused, isChanged, placeNamed, quietValues} from '../../src/hubv2/formdom';
+import {
+    asModalform, clearRefusals, editorsIn, firstRefused, focusRefused, isChanged, placeNamed, quietValues, refusalIn,
+} from '../../src/hubv2/formdom';
 import type {TinyEditor} from '../../src/hubv2/formdom';
 
 /**
@@ -208,6 +210,43 @@ describe('firstRefused', () => {
     });
 });
 
+describe('focusRefused', () => {
+    const all = (): boolean => true;
+    // Core's file picker, as its template and core_renderer::render_file_picker() draw it once refused, and a text field.
+    const PICKER = '<div class="fitem has-danger"><fieldset><legend>CSV file</legend>'
+        + '<input type="button" class="fp-btn-choose" value="Choose a file..."></fieldset>'
+        + '<div class="form-control-feedback invalid-feedback" id="id_error_importfile">Already here.</div></div>';
+    const NAME = '<div class="fitem has-danger"><input id="name" aria-label="Name" aria-describedby="id_error_name">'
+        + '<div class="form-control-feedback invalid-feedback" id="id_error_name">Taken.</div></div>';
+
+    it('has the reason read after a button that says nothing of it, and takes it back as the form is sent again', () => {
+        const form = formOf(PICKER);
+        const button = form.querySelector('.fp-btn-choose') as HTMLElement;
+        expect(focusRefused(form, all)).toBe(button);
+        expect(button).toHaveFocus();
+        expect(button).toHaveAccessibleDescription('Already here.');
+        // By this attribute core would refuse to send the form.
+        expect(button).not.toHaveAttribute('aria-invalid');
+        clearRefusals(form);
+        expect(button).not.toHaveAttribute('aria-describedby');
+        const described = formOf(PICKER.replace('class="fp-', 'aria-describedby="outside" class="fp-'));
+        const other = focusRefused(described, all);
+        expect(other).toHaveAttribute('aria-describedby', 'outside id_error_importfile');
+        clearRefusals(described);
+        expect(other).toHaveAttribute('aria-describedby', 'outside');
+    });
+
+    it('leaves a control that core has described as it is, and a field with none its words', () => {
+        const form = formOf(NAME);
+        expect(focusRefused(form, all)).toHaveAttribute('aria-describedby', 'id_error_name');
+        clearRefusals(form);
+        expect(form.querySelector('#name')).toHaveAttribute('aria-describedby', 'id_error_name');
+        const words = focusRefused(formOf(PICKER), () => false);
+        expect([words?.id, words?.hasAttribute('aria-describedby')]).toEqual(['id_error_importfile', false]);
+        expect(focusRefused(formOf('<div class="fitem"><input></div>'), all)).toBeNull();
+    });
+});
+
 describe('asModalform', () => {
     it('writes every line end as CRLF, keeps the order and the repeated names, and leaves files out', () => {
         const data = new FormData();
@@ -220,5 +259,32 @@ describe('asModalform', () => {
         expect([...data.entries()]).toEqual([
             ['text', 'one\r\ntwo\r\nthree'], ['pick[]', 'a'], ['pick[]', 'b'], ['last', ''],
         ]);
+    });
+});
+
+describe('refusalIn', () => {
+    it('is the first thing the form says, as text, and nothing of it is run or fetched', () => {
+        const ran = jest.fn();
+        (window as unknown as {ran: () => void}).ran = ran;
+        const page = document.body.innerHTML;
+        expect(refusalIn('<form><div class="form-control-feedback"> </div><img src="x" onerror="ran()"><script>ran()</script>'
+            + '<div class="form-control-feedback">\n  Taken: A &amp;amp; B\n  here </div>'
+            + '<div class="form-control-feedback">Two</div></form>'))
+            .toBe('Taken: A &amp; B here');
+        expect(refusalIn('<form><div class="form-control-feedback"></div></form>')).toBe('');
+        expect([ran.mock.calls, document.body.innerHTML]).toEqual([[], page]);
+    });
+});
+
+describe('clearRefusals', () => {
+    it('takes the words and the marks of a refusal back, and leaves the values', () => {
+        const form = formOf('<div class="fitem has-danger"><input class="form-control is-invalid" value="A">'
+            + '<div class="form-control-feedback" style="display: block">Taken.</div></div>');
+        clearRefusals(form);
+        const field = form.querySelector('.fitem') as HTMLElement;
+        expect([field.className, field.querySelector('input')?.className, field.querySelector('input')?.value, field.textContent])
+            .toEqual(['fitem', 'form-control', 'A', '']);
+        expect(field.querySelector('.form-control-feedback')?.getAttribute('style')).toBe('');
+        expect(firstRefused(form)).toBeNull();
     });
 });

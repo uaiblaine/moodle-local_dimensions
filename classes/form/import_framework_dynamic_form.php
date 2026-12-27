@@ -17,10 +17,9 @@
 /**
  * Modal (dynamic) form to import a competency framework CSV into a chosen context.
  *
- * Runs inside a modal (core_form/modalform). The filepicker posts only a draft item id, so
- * process_dynamic_submission() reads the file from the user's draft area, parses it and imports
- * it synchronously into the requested context, which may be a course category (tool_lpimportcsv
- * imports into the system context only).
+ * Runs inside the workspace's window (js/esm/src/hubv2/FormWindow.tsx). The filepicker posts only a draft item id, so
+ * the file is read from the user's draft area, parsed and imported in the request into the requested context, which may be a
+ * course category (tool_lpimportcsv imports into the system context only).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -29,11 +28,9 @@
 
 namespace local_dimensions\form;
 
-use core_competency\competency_framework;
 use local_dimensions\helper;
 use local_dimensions\local\framework_csv_importer;
 use local_dimensions\local\framework_csv_serializer;
-use local_dimensions\local\unlisted_categories;
 
 /**
  * Import a competency framework CSV in a modal.
@@ -43,6 +40,9 @@ use local_dimensions\local\unlisted_categories;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class import_framework_dynamic_form extends \core_form\dynamic_form {
+    /** @var array|null The parsed file, as the validation read it. */
+    private ?array $parsed = null;
+
     /**
      * The context the framework will be imported into (system or a course category).
      *
@@ -122,6 +122,8 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
         $mform->setType('encoding', PARAM_RAW);
         $mform->setDefault('encoding', 'UTF-8');
 
+        // The box and what it costs: one block in the workspace's window.
+        $mform->addElement('html', '<div class="local-dimensions-import-update">');
         $mform->addElement(
             'advcheckbox',
             'updateexisting',
@@ -129,6 +131,14 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
         );
         $mform->setType('updateexisting', PARAM_BOOL);
         $mform->addHelpButton('updateexisting', 'central_frameworks_import_updateexisting', 'local_dimensions');
+        $mform->addElement(
+            'static',
+            'updatenote',
+            '',
+            get_string('central_frameworks_import_updatenote', 'local_dimensions')
+        );
+        $mform->hideIf('updatenote', 'updateexisting', 'notchecked');
+        $mform->addElement('html', '</div>');
     }
 
     /**
@@ -142,25 +152,33 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Read the uploaded CSV from the draft area and import it into the target context.
+     * Import the uploaded CSV into the target context.
+     *
+     * For a new structure the session is let go first: a large file takes minutes, and every other request of the person would wait
+     * for it. Whatever reads or writes the session comes before.
+     *
+     * An update keeps it, and their requests wait. Core's writes read a whole record and put every column back
+     * (persistent::update()): a competency moved while its update is not committed yet waits for the row, and then gives it back
+     * the values it had. What another person does meanwhile is core's own limit, as between any two people.
      *
      * @return array{frameworkid: int, competencycount: int}
      */
     #[\Override]
     public function process_dynamic_submission() {
         $data = $this->get_data();
-        $text = $this->read_uploaded_csv((int) $data->importfile);
-        $parsed = framework_csv_serializer::parse($text, $data->encoding, $data->delimiter);
         $importer = new framework_csv_importer(
-            $parsed,
+            $this->parse_upload((array) $data),
             $this->get_context_for_dynamic_submission(),
             !empty($data->updateexisting)
         );
+        if (empty($data->updateexisting)) {
+            \core\session\manager::write_close();
+        }
         return $importer->import();
     }
 
     /**
-     * Validate that a parseable CSV carrying a framework row was uploaded.
+     * Refuse on the file what can be known of it before the import writes anything.
      *
      * @param array $data Submitted data.
      * @param array $files Submitted files.
@@ -170,13 +188,8 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
 
-        $text = $this->read_uploaded_csv((int) ($data['importfile'] ?? 0));
-        if (trim($text) === '') {
-            $errors['importfile'] = get_string('central_frameworks_import_invalidfile', 'local_dimensions');
-            return $errors;
-        }
-        $parsed = framework_csv_serializer::parse($text, $data['encoding'] ?? 'UTF-8', $data['delimiter'] ?? 'comma');
-        if ($parsed['error'] !== '') {
+        $parsed = $this->parse_upload($data);
+        if ($parsed === null || $parsed['error'] !== '') {
             $errors['importfile'] = get_string('central_frameworks_import_invalidfile', 'local_dimensions');
         } else if (empty($parsed['framework'])) {
             $errors['importfile'] = get_string('central_frameworks_import_noframeworkrow', 'local_dimensions');
@@ -184,41 +197,33 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
             // Escaped here: the form prints an error as HTML.
             $errors['importfile'] = get_string('central_frameworks_import_rows', 'local_dimensions', s($problems));
         } else {
-            $taken = $this->taken_idnumber((string) $parsed['framework']->idnumber, !empty($data['updateexisting']));
-            if ($taken !== '') {
-                $errors['importfile'] = $taken;
+            $context = $this->get_context_for_dynamic_submission();
+            $update = !empty($data['updateexisting']);
+            $problem = framework_csv_importer::idnumber_problem((string) $parsed['framework']->idnumber, $context, $update)
+                ?? (new framework_csv_importer($parsed, $context, $update))->scale_problem();
+            if ($problem) {
+                // What the string names is the file's and other people's text.
+                $named = is_array($problem['a']) ? array_map(s(...), $problem['a']) : s($problem['a']);
+                $errors['importfile'] = get_string($problem['key'], 'local_dimensions', $named);
             }
         }
         return $errors;
     }
 
     /**
-     * What to say when the file's structure ID number is another structure's, which core refuses site-wide.
+     * The uploaded file, parsed once for the check and for the import.
      *
-     * In update mode the structure of this context with that number is the one to update, not a collision.
-     *
-     * @param string $idnumber The structure's ID number in the file.
-     * @param bool $updateexisting Whether the import updates the structure of this context.
-     * @return string The message, as HTML, or '' when the import may go on. It names the other structure's place only for
-     *     somebody who may read it there and discover its category.
+     * @param array $data The submitted values.
+     * @return array|null What framework_csv_serializer::parse() says of it, null for no file or an empty one.
      */
-    private function taken_idnumber(string $idnumber, bool $updateexisting): string {
-        // The query of competency_framework::validate_idnumber(), which has the last word at the save.
-        $taken = $idnumber === '' ? false : competency_framework::get_record(['idnumber' => $idnumber]);
-        if (!$taken) {
-            return '';
+    private function parse_upload(array $data): ?array {
+        if ($this->parsed === null) {
+            $text = $this->read_uploaded_csv((int) ($data['importfile'] ?? 0));
+            if (trim($text) !== '') {
+                $this->parsed = framework_csv_serializer::parse($text, $data['encoding'] ?? 'UTF-8', $data['delimiter'] ?? 'comma');
+            }
         }
-        $context = $taken->get_context();
-        if ($updateexisting && (int) $context->id === (int) $this->get_context_for_dynamic_submission()->id) {
-            return '';
-        }
-        if (competency_framework::can_read_context($context) && unlisted_categories::filter_by_context([$taken])) {
-            return get_string('central_frameworks_import_idnumbertakenin', 'local_dimensions', [
-                'idnumber' => s($idnumber),
-                'place' => $context->get_context_name(false),
-            ]);
-        }
-        return get_string('central_frameworks_import_idnumbertaken', 'local_dimensions', s($idnumber));
+        return $this->parsed;
     }
 
     /**

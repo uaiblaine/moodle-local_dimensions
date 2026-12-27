@@ -6,7 +6,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  *
  * The window is React's: its frame (Window.tsx), its buttons and the question before something typed is lost. The form
  * is core's, whatever fields a site has added to it: React draws one empty element for it, once, and never looks inside
- * (formhost.ts). Any class of core_form\dynamic_form can be shown; nothing here knows what it edits.
+ * (formhost.ts). Any class of core_form\dynamic_form can be shown; nothing here knows what it edits. What a form needs beside it,
+ * as the window that configures a scale, its owner draws (`beside`), and what it says while it waits may be its owner's too
+ * (`words`).
  *
  * What it is doing is said in one line that lives as long as it does: words put in the page together with the element
  * that announces them are often not read.
@@ -18,21 +20,24 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 import { useEffect, useRef, useState } from "react";
 import { load, notifyError } from "./amd";
 import { useAskToLeave } from "./askleave";
-import { firstRefused } from "./formdom";
+import { clearRefusals, focusRefused } from "./formdom";
 import { hostForm } from "./formhost";
 import { closing } from "./formphase";
+import { escapeHtml } from "./html";
+import { isRefusal, reasonOf } from "./moves";
 import { track } from "./pending";
+import { tellOnceFree } from "./untold";
 import Window from "./Window";
 const SKELETON = ["parent", "name", "idnumber", "editor", "scale", "more"];
-const statusOf = /* @__PURE__ */ __name((labels, phase, before) => {
+const statusOf = /* @__PURE__ */ __name((labels, phase, before, words) => {
   switch (phase) {
     case "loading":
     case "redrawing":
       return labels.hubv2_form_loading;
     case "saving":
-      return labels.hubv2_form_saving;
+      return words?.sending ?? labels.hubv2_form_saving;
     case "unanswered":
-      return labels.hubv2_form_unanswered;
+      return words?.waiting ?? labels.hubv2_form_unanswered;
     default:
       return before === "loading" || before === "redrawing" ? labels.hubv2_form_ready : "";
   }
@@ -40,27 +45,51 @@ const statusOf = /* @__PURE__ */ __name((labels, phase, before) => {
 const report = /* @__PURE__ */ __name((reason) => {
   notifyError(reason).catch(() => null);
 }, "report");
-const sayRefused = /* @__PURE__ */ __name((words) => {
-  load("local_dimensions/central/toast").then((toast) => toast.add(words, { type: "danger" })).catch(notifyError);
-}, "sayRefused");
+const sayLate = /* @__PURE__ */ __name((words, how = {}) => {
+  tellOnceFree(() => {
+    load("local_dimensions/central/toast").then((toast) => toast.add(escapeHtml(words), { type: "danger", ...how })).catch(notifyError);
+  });
+}, "sayLate");
+const wordsOf = /* @__PURE__ */ __name((words, ticked) => words?.ticked && ticked ? { ...words, waiting: words.ticked.waiting, leave: words.ticked.leave } : words, "wordsOf");
 const FormWindow = /* @__PURE__ */ __name((props) => {
-  const { labels, title, links, onLostFocus } = props;
+  const { labels, title, links, submit, fits, rows = SKELETON, beside, onLostFocus } = props;
   const latest = useRef(props);
   latest.current = props;
   const place = useRef(null);
   const hosted = useRef(null);
   const asking = useRef(false);
-  const question = useAskToLeave(labels);
+  const [ticked, setTicked] = useState(false);
+  const words = wordsOf(props.words, ticked);
+  const question = useAskToLeave(labels, words && { title: words.leavetitle, body: words.leave });
+  const ended = useRef(null);
+  const [host, setHost] = useState(null);
+  const [failure, setFailure] = useState("");
+  const alert = useRef(null);
   const [phase, setPhase] = useState("loading");
   const before = useRef("loading");
   const [status, setStatus] = useState("");
   useEffect(() => {
-    setStatus(statusOf(labels, phase, before.current));
+    setStatus(statusOf(labels, phase, before.current, wordsOf(latest.current.words, ticked)));
     before.current = phase;
   }, [labels, phase]);
   useEffect(() => {
+    alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [failure]);
+  useEffect(() => {
     let gone = false;
     const opening = document.activeElement;
+    let at = "loading";
+    const end = /* @__PURE__ */ __name(() => {
+      ended.current?.();
+      ended.current = null;
+    }, "end");
+    const tellFailure = /* @__PURE__ */ __name((here, late) => {
+      if (gone) {
+        sayLate(late, { autohide: false });
+      } else {
+        setFailure(here);
+      }
+    }, "tellFailure");
     const draw = /* @__PURE__ */ __name(async () => {
       const [DynamicForm, checker] = await Promise.all([load("core_form/dynamicform"), load("core_form/changechecker")]);
       if (gone || !place.current) {
@@ -77,10 +106,17 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
          */
         phase: /* @__PURE__ */ __name((next) => {
           setPhase(next);
+          if (next === "saving" && at !== "saving" && latest.current.words && place.current) {
+            const { box } = latest.current.words.ticked ?? {};
+            setFailure("");
+            setTicked(box !== void 0 && place.current.querySelector(`input[type="checkbox"][name="${box}"]:checked`) !== null);
+            clearRefusals(place.current);
+          }
+          at = next;
           if (next === "ready") {
             question.answered().then((wasopen) => {
               const form = wasopen ? place.current?.querySelector("form") : null;
-              return form && firstRefused(form)?.focus();
+              return form && focusRefused(form);
             }).catch(notifyError);
           }
         }, "phase"),
@@ -90,16 +126,47 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
          * @param {*} answer The answer.
          * @returns {void}
          */
-        saved: /* @__PURE__ */ __name((answer) => latest.current.onSaved(answer), "saved"),
-        failed: report,
+        saved: /* @__PURE__ */ __name((answer) => {
+          end();
+          latest.current.onSaved(answer, gone);
+        }, "saved"),
         /**
-         * Say that what the person stopped waiting for was not saved.
+         * Tell why a save came to nothing: the server's own words, or that nobody knows.
          *
+         * @param {*} error What the request was rejected with.
          * @returns {void}
          */
-        refusedlate: /* @__PURE__ */ __name(() => sayRefused(labels.hubv2_form_refusedlate), "refusedlate")
+        failed: /* @__PURE__ */ __name((error) => {
+          const { words: own } = latest.current;
+          end();
+          if (!own) {
+            report(error);
+          } else if (!isRefusal(error)) {
+            tellFailure(own.lost, own.lost);
+          } else {
+            tellFailure(reasonOf(error), `${own.refusedlate} ${reasonOf(error)}`);
+          }
+        }, "failed"),
+        /**
+         * Say that what the person stopped waiting for was not saved, and why when the form has words of its own.
+         *
+         * @param {string} reason What the refused form says first.
+         * @returns {void}
+         */
+        refusedlate: /* @__PURE__ */ __name((reason) => {
+          const { words: own } = latest.current;
+          end();
+          if (own) {
+            sayLate(`${own.refusedlate} ${reason}`.trim(), { autohide: false });
+          } else {
+            sayLate(labels.hubv2_form_refusedlate);
+          }
+        }, "refusedlate")
       });
       await hosted.current.drawn;
+      if (!gone) {
+        setHost(place.current);
+      }
       if (section && !gone && document.activeElement === opening) {
         hosted.current?.openAt(section);
       }
@@ -118,6 +185,9 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
     };
   }, []);
   const leave = /* @__PURE__ */ __name(() => {
+    if (hosted.current?.phase() === "unanswered") {
+      ended.current = latest.current.onLeft?.() ?? null;
+    }
     hosted.current?.forget();
     latest.current.onClose();
   }, "leave");
@@ -142,12 +212,15 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
   }, "dismiss");
   const saving = phase === "saving" ? true : void 0;
   const sent = phase === "saving" || phase === "unanswered";
+  const isshown = phase === "unanswered" || sent && words !== void 0;
   const frame = /* @__PURE__ */ jsxDEV(
     Window,
     {
       labels,
       title,
       busy: phase === "saving",
+      fits,
+      width: fits ? "medium" : void 0,
       onDismiss: dismiss,
       onLostFocus,
       foot: /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -155,7 +228,7 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV(
           "span",
           {
-            className: phase === "unanswered" ? "local-dimensions-hubv2-window-status" : "visually-hidden",
+            className: isshown ? "local-dimensions-hubv2-window-status" : "visually-hidden",
             role: "status",
             children: status
           },
@@ -163,13 +236,13 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 256,
+            lineNumber: 391,
             columnNumber: 21
           }
         ),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", "aria-disabled": saving, onClick: dismiss, children: labels["core:cancel"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 258,
+          lineNumber: 393,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -182,53 +255,58 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
             children: [
               sent ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-                lineNumber: 263,
+                lineNumber: 398,
                 columnNumber: 33
               }) : null,
-              labels["core:savechanges"]
+              submit ?? labels["core:savechanges"]
             ]
           },
           void 0,
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 261,
+            lineNumber: 396,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-        lineNumber: 254,
+        lineNumber: 389,
         columnNumber: 17
       }),
       children: [
-        phase === "loading" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: SKELETON.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: [
+        failure ? /* @__PURE__ */ jsxDEV("div", { ref: alert, className: "alert alert-danger", role: "alert", children: failure }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
+          lineNumber: 403,
+          columnNumber: 24
+        }) : null,
+        phase === "loading" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: rows.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-sklabel", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 273,
+            lineNumber: 409,
             columnNumber: 33
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 272,
+            lineNumber: 408,
             columnNumber: 29
           }),
           /* @__PURE__ */ jsxDEV("span", { className: `local-dimensions-sk-block local-dimensions-hubv2-window-skfield${row === "editor" ? " local-dimensions-hubv2-window-skfield--tall" : ""}` }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-            lineNumber: 275,
+            lineNumber: 411,
             columnNumber: 29
           })
         ] }, row, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 271,
+          lineNumber: 407,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 269,
+          lineNumber: 405,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { ref: place, className: "modal-form-dialogue" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-          lineNumber: 283,
+          lineNumber: 419,
           columnNumber: 13
         })
       ]
@@ -237,16 +315,17 @@ const FormWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-      lineNumber: 252,
+      lineNumber: 386,
       columnNumber: 9
     }
   );
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     frame,
+    host && beside ? beside(host, phase === "ready") : null,
     question.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/FormWindow.tsx",
-    lineNumber: 286,
+    lineNumber: 422,
     columnNumber: 12
   });
 }, "FormWindow");
