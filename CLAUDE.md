@@ -129,7 +129,8 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
                      (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
                      uselinks.ts), a scale's marks (ScaleWindow.tsx), the questions (Question.tsx,
-                     DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts); bundled into
+                     DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), the relations' lines on
+                     the map (usemaplines.tsx, LineTools.tsx, relationlines.ts); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -466,6 +467,24 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   and a press never pans it, nor does anything while somebody has it in their hand (`usehand.ts`). The column headings have no
   ground: the pane is clipped under them, since a ground would cover a card's toolbar. Who follows the map's view subscribes to
   `viewfeed`; React Flow takes one `onMove`.
+- **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and
+  what is told and offered back comes from the two lists, since core answers a new pair and one that was there with the same `true`. The three
+  answers are looked at one by one, and a later reading offers no Undo. Core's facts: `tests/fixtures/core_relation_cases.json`, which core
+  and `fakecore.ts` both run. The related competencies' dialogue still writes by itself, until S8's part 2 takes it out.
+- **There is one offer to undo, of the last thing done**, a move or a relation (`undo.ts`): what is written outside `moves.move()` tells its
+  end with the `stamp()` it began at, or a late answer would take the offer from what was done after it.
+- **No edge of the map hears the pointer** (`EDGE` in `graph.ts`, `pointer-events: none`), and a new kind of edge spreads `EDGE`: a line is
+  found by its place, 12 px of the screen from it (`relationlines.linesAt()`), so the map pans from anywhere and the nearest line wins.
+- **An end of a relation that is not drawn is the nearest card above it** (`relationlines.endOf()`), told by the tree, else by the current
+  one's list, else by the insights' `pathids`: a map just opened has read no branch.
+- **What the pointer marks on the map is a layer of its own** (`LineMarks.tsx`): with the edges or the cards drawn anew for it, a pointer that
+  crosses 5,000 lines takes the browser with it. Over 400 lines there are no dashes (`LINES_MAX`), which are what lines cost.
+- **What stands on the map and is asked for by a key keeps the pane it was asked from** (`LineOrigin`): the canvas is the pane last acted in as
+  soon as the focus is in it, and the tree's row would not have it back. `showMap()` comes first: stacked, the map may be under the window.
+- **A key still held presses nothing in a line's toolbar nor in its list** (`heldKey()`), and undoing in the list counts one click: the focus goes
+  to the next row as one goes, and a held Enter would undo them all.
+- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these eight:
+  `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its

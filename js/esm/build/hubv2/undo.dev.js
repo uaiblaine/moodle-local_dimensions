@@ -7,6 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * where it stood just after. An Undo is a move like any other, and it is sent only while the competency still stands where
  * that move left it; otherwise somebody moved it since, and the Undo would undo theirs.
  *
+ * A relation made or undone is given back the same way: there is one offer, and it is of the last thing done, whichever it was.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/undo
@@ -14,6 +16,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { indexIn } from "./movesteps";
+const isRelation = /* @__PURE__ */ __name((offer) => "made" in offer, "isRelation");
 const standsStill = /* @__PURE__ */ __name((then, now) => then.parent === now.parent && (then.after === now.after || then.before === now.before), "standsStill");
 const placeBack = /* @__PURE__ */ __name((was, others) => {
   const complete = Object.keys(others.at).length >= others.total;
@@ -37,6 +40,7 @@ const offerAfter = /* @__PURE__ */ __name((offer, event) => {
   return event.kind === "asked" || event.kind === "refused" && !event.undoing ? offer : null;
 }, "offerAfter");
 export {
+  isRelation,
   offerAfter,
   placeBack,
   standsStill,

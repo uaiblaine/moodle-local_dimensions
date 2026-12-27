@@ -23,15 +23,16 @@
 import {escapeUse} from '../../src/hubv2/escape';
 import type {EscapeFacts} from '../../src/hubv2/escape';
 
-const NOTHING: EscapeFacts = {layer: false, field: false, move: false, area: false, picks: false, expanded: false};
+const NOTHING: EscapeFacts = {layer: false, field: false, line: false, move: false, area: false, picks: false, expanded: false};
 
 describe('the Escape', () => {
     // Each case has its own use and every one that comes after it.
     it.each([
         ['what is open over the workspace', 'layer',
-            {layer: true, field: true, move: true, area: true, picks: true, expanded: true}],
+            {layer: true, field: true, line: true, move: true, area: true, picks: true, expanded: true}],
         ['the text field that has the focus', 'field',
-            {field: true, move: true, area: true, picks: true, expanded: true}],
+            {field: true, line: true, move: true, area: true, picks: true, expanded: true}],
+        ['the relation\'s line whose toolbar is open', 'line', {line: true, move: true, area: true, picks: true, expanded: true}],
         ['the new parent being picked', 'move', {move: true, area: true, picks: true, expanded: true}],
         ['picking by area', 'area', {area: true, picks: true, expanded: true}],
         ['the picks', 'picks', {picks: true, expanded: true}],

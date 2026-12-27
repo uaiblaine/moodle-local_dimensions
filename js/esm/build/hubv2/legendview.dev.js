@@ -96,7 +96,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
     list: listing(labels, "rules", total)
   };
 }, "rulesBody");
-const relationsBody = /* @__PURE__ */ __name((labels, index) => {
+const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
   const total = index.answer.pairs.length;
   if (total === 0) {
     return { entries: [], notice: labels.hubv2_lens_pairs_empty, list: null };
@@ -113,6 +113,15 @@ const relationsBody = /* @__PURE__ */ __name((labels, index) => {
         row: { icon: "fa-share-nodes", dashed: false }
       },
       { key: "pairs", swatch: "", line: "dashed", label: labels.hubv2_lens_pairline, count: total, row: null },
+      // How many lines that is says nothing: one may stand for several pairs.
+      ...away ? [{
+        key: "away",
+        swatch: "",
+        line: "dotted",
+        label: labels.hubv2_lens_pairaway,
+        count: null,
+        row: null
+      }] : [],
       {
         key: "unrelated",
         swatch: MARK_CLASSES.quiet,
@@ -127,11 +136,11 @@ const relationsBody = /* @__PURE__ */ __name((labels, index) => {
   };
 }, "relationsBody");
 const NOTHING = { entries: [], notice: "", list: null };
-const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure) => {
+const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure, away) => {
   if (lens === "usage") {
     return usageBody(labels, index, measure);
   }
-  return lens === "rules" ? rulesBody(labels, index) : relationsBody(labels, index);
+  return lens === "rules" ? rulesBody(labels, index) : relationsBody(labels, index, away);
 }, "bodyOf");
 const statusOf = /* @__PURE__ */ __name((state) => {
   if (state.status === "failed") {
@@ -139,7 +148,7 @@ const statusOf = /* @__PURE__ */ __name((state) => {
   }
   return state.index ? "ready" : "reading";
 }, "statusOf");
-const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure) => {
+const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = false) => {
   if (lens === "none") {
     return null;
   }
@@ -148,7 +157,7 @@ const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure) => {
   return {
     title,
     about: measured ? fill(labels.hubv2_lens_usageof, title) : "",
-    ...state.index ? bodyOf(labels, lens, state.index, measure) : NOTHING,
+    ...state.index ? bodyOf(labels, lens, state.index, measure, away) : NOTHING,
     status: statusOf(state)
   };
 }, "lensLegend");

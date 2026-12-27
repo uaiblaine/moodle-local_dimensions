@@ -1,0 +1,269 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Which relations the map draws, between which cards, and the one a press is on.
+ *
+ * At rest they are the current card's; under the lens all of the structure's. A relation whose end is not drawn leads to the
+ * nearest card above it that is, so a closed branch hides none: those that then join the same two cards are one line, which knows
+ * how many it stands for. A pair with both ends drawn is always a line of its own.
+ *
+ * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
+ * without dashes, which is what a browser takes long for.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/relationlines
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {CARD, EDGE, FRAMEWORK_ID, competencyKey} from './graph';
+import type {CanvasEdge} from './graph';
+import type {Rect} from './keynav';
+import type {Point} from './layout';
+import {curveOf, distanceTo, lanesOf} from './relationline';
+import type {Arc, Curve, Lane} from './relationline';
+
+/** Two related competencies, the lower id first, as core stores them. */
+export type Pair = [number, number];
+
+/** With more lines than this drawn they are a crowd. */
+export const LINES_MAX = 400;
+
+/** How near a line a press has to be, in pixels of the screen. */
+export const REACH = 12;
+
+/** One line: the cards it joins, one card twice for a relation inside a closed branch, and the relations it stands for. */
+export type RelationLine = {
+    key: string,
+    from: string,
+    to: string,
+    pairs: Pair[],
+    // Whether an end of them is not drawn.
+    away: boolean,
+};
+
+/** A line with its place. */
+export type PlacedLine = RelationLine & {curve: Curve};
+
+/**
+ * A pair by two ids in any order.
+ *
+ * @param {number} one A competency.
+ * @param {number} other The other.
+ * @returns {Array} The pair.
+ */
+const pairOf = (one: number, other: number): Pair => (one < other ? [one, other] : [other, one]);
+
+/** What decides which relations are drawn. */
+export type ShownFacts = {
+    // Every pair of the structure's, null while nobody read them.
+    all: Pair[] | null,
+    // Whether the lens of the relations is on.
+    lens: boolean,
+    // The current competency and what it is related to, null while that is not read.
+    current: number | null,
+    related: number[] | null,
+};
+
+/**
+ * The relations drawn. The current card's come from its own list, which is the freshest: what the structure's answer still says of
+ * it is left out once the list was read.
+ *
+ * @param {object} facts What decides.
+ * @returns {Array} The pairs, each once.
+ */
+export const pairsShown = ({all, lens, current, related}: ShownFacts): Pair[] => {
+    const own = current === null || related === null ? [] : related.filter((id) => id !== current).map((id) => pairOf(current, id));
+    if (!lens || all === null) {
+        return own;
+    }
+    return own.length > 0 || (current !== null && related !== null)
+        ? [...all.filter(([a, b]) => a !== current && b !== current), ...own] : all;
+};
+
+/** What says which card stands for a competency. */
+export type EndFacts = {
+    // The competencies drawn.
+    drawn: Set<number>,
+    // Those above one, the first level first; null when nobody told.
+    above: (id: number) => number[] | null,
+};
+
+/**
+ * The card that stands for a competency: its own, or the nearest drawn above it, or the structure's.
+ *
+ * @param {number} id The competency.
+ * @param {object} facts What says it.
+ * @returns {string} The card's key.
+ */
+export const endOf = (id: number, {drawn, above}: EndFacts): string => {
+    if (drawn.has(id)) {
+        return competencyKey(id);
+    }
+    const near = [...above(id) ?? []].reverse().find((other) => drawn.has(other));
+    return near === undefined ? FRAMEWORK_ID : competencyKey(near);
+};
+
+/**
+ * The lines of the relations drawn.
+ *
+ * @param {Array} pairs The relations.
+ * @param {object} facts What says which card stands for each end.
+ * @returns {Array} The lines, in the relations' order.
+ */
+export const relationLines = (pairs: Pair[], facts: EndFacts): RelationLine[] => {
+    const lines = new Map<string, RelationLine>();
+    const ends = new Map<number, string>();
+    /**
+     * The card of an end, worked out once.
+     *
+     * @param {number} id The competency.
+     * @returns {string} The card's key.
+     */
+    const cardOf = (id: number): string => {
+        const known = ends.get(id) ?? endOf(id, facts);
+        ends.set(id, known);
+        return known;
+    };
+    pairs.forEach((pair) => {
+        const [a, b] = pair;
+        const [from, to] = [cardOf(a), cardOf(b)];
+        const away = !facts.drawn.has(a) || !facts.drawn.has(b);
+        const key = away ? [from, to].sort().join('~') : `${a}-${b}`;
+        const line = lines.get(key);
+        if (line) {
+            line.pairs.push(pair);
+        } else {
+            lines.set(key, {key, from, to, pairs: [pair], away});
+        }
+    });
+    return [...lines.values()];
+};
+
+/**
+ * A card's box.
+ *
+ * @param {object} at Its place.
+ * @returns {object} The box.
+ */
+const boxAt = (at: Point): Rect => ({...at, ...CARD});
+
+/**
+ * The lanes of the lines between two cards of one column, column by column.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} positions The cards' places, by key.
+ * @returns {Map} The lanes, by the line's key.
+ */
+const lanesIn = (lines: RelationLine[], positions: Record<string, Point>): Map<string, Lane> => {
+    const columns = new Map<number, Arc[]>();
+    lines.forEach(({key, from, to}) => {
+        const [a, b] = [positions[from], positions[to]];
+        if (from !== to && a.x === b.x) {
+            columns.set(a.x, [...columns.get(a.x) ?? [], {key, from: a.y, to: b.y}]);
+        }
+    });
+    return new Map([...columns.values()].flatMap((arcs) => [...lanesOf(arcs)]));
+};
+
+/**
+ * The lines with their places. One whose card has no place yet is left out.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} positions The cards' places, by key.
+ * @param {boolean} rtl Whether the tree grows from right to left.
+ * @returns {Array} The lines.
+ */
+export const placeLines = (lines: RelationLine[], positions: Record<string, Point>, rtl: boolean): PlacedLine[] => {
+    const known = lines.filter(({from, to}) => positions[from] && positions[to]);
+    // The column after each: a card whose place is the next one out.
+    const columns = [...new Set(Object.values(positions).map(({x}) => x))].sort((a, b) => (rtl ? b - a : a - b));
+    const last = columns[columns.length - 1];
+    const lanes = known.length > LINES_MAX ? null : lanesIn(known, positions);
+    return known.map((line, index) => ({
+        ...line,
+        curve: curveOf(boxAt(positions[line.from]), boxAt(positions[line.to]), {
+            rtl, away: line.away,
+            followed: positions[line.from].x !== last,
+            lane: lanes ? lanes.get(line.key) ?? 0 : (index % 3) as Lane,
+        }),
+    }));
+};
+
+/**
+ * The lines a point is on, the nearest first.
+ *
+ * @param {object} point The point, in the map's own measure.
+ * @param {Array} lines The lines.
+ * @param {number} reach How far off a line still counts, in the same measure.
+ * @returns {Array} The lines' keys.
+ */
+export const linesAt = (point: Point, lines: PlacedLine[], reach: number): string[] => lines
+    .filter(({curve: {box}}) => point.x >= box.x - reach && point.x <= box.x + box.width + reach
+        && point.y >= box.y - reach && point.y <= box.y + box.height + reach)
+    .map(({key, curve}) => ({key, far: distanceTo(point, curve)}))
+    .filter(({far}) => far <= reach)
+    .sort((one, other) => one.far - other.far)
+    .map(({key}) => key);
+
+/**
+ * The lines of one competency's relations, from the top of the map down.
+ *
+ * @param {number} id The competency.
+ * @param {Array} lines The lines.
+ * @returns {Array} The lines' keys.
+ */
+export const linesOf = (id: number, lines: PlacedLine[]): string[] => lines
+    .filter(({pairs}) => pairs.some((pair) => pair.includes(id)))
+    .sort((one, other) => one.curve.middle.y - other.curve.middle.y)
+    .map(({key}) => key);
+
+/** What makes a line look other than the rest: the current competency, and the pairs whose write is out. */
+export type EdgeFacts = {current: number | null, out: ReadonlySet<string>};
+
+/**
+ * What names a pair whichever way round it is asked for.
+ *
+ * @param {number} one A competency.
+ * @param {number} other The other.
+ * @returns {string} The name.
+ */
+export const pairName = (one: number, other: number): string => pairOf(one, other).join('-');
+
+/**
+ * The lines as React Flow takes them, after the tree's.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} facts What makes one look other than the rest.
+ * @returns {Array} The edges.
+ */
+export const lineEdges = (lines: PlacedLine[], {current, out}: EdgeFacts): CanvasEdge[] => lines.map((line) => {
+    const {key, from, to, pairs, away, curve} = line;
+    // Each written whole, as the stylesheet has it.
+    const looks: [boolean, string][] = [
+        [true, 'local-dimensions-hubv2-edge-relation'],
+        [away, 'local-dimensions-hubv2-edge-relation--away'],
+        // In a crowd the current card's lines keep their look.
+        [current !== null && pairs.some((pair) => pair.includes(current)), 'local-dimensions-hubv2-edge-relation--own'],
+        [pairs.length === 1 && out.has(pairName(...pairs[0])), 'local-dimensions-hubv2-edge-relation--out'],
+    ];
+    return {
+        id: `l-${key}`, source: from, target: to, type: 'relation', data: {path: curve.path},
+        className: looks.filter(([on]) => on).map(([, look]) => look).join(' '),
+        ...EDGE,
+    };
+});

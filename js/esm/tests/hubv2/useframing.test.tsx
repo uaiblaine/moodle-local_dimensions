@@ -26,7 +26,7 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
-import {OVERLAYS, coveredFoot, measureMap, useFraming} from '../../src/hubv2/useframing';
+import {OVERLAYS, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 
 const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
 // A map of 600 by 500, with a foot of `foot` pixels whose legend covers its end half; the current card, near its foot.
@@ -302,7 +302,8 @@ describe('what covers the map\'s foot', () => {
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
             ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-maptools',
-                '.local-dimensions-hubv2-legend', '.react-flow__minimap']);
+                '.local-dimensions-hubv2-legend', '.react-flow__minimap',
+                '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast', '.local-dimensions-hubv2-linetools']);
     });
 });
 
@@ -328,5 +329,31 @@ describe('what the page shows of the map', () => {
 
     it('is the whole map where the page hardly shows it: it will be scrolled to', () => {
         expect(viewTo(100)).toEqual({width: 600, height: 500, from: 0, to: 500});
+    });
+});
+
+describe('showing the map for what is asked by a key', () => {
+    /**
+     * How far the page scrolls for a map of 500 pixels in a window of 768.
+     *
+     * @param {number} top Where the map begins.
+     * @param {boolean} narrow Whether the panes stand one under the other.
+     * @returns {number} The distance.
+     */
+    const scrolled = (top: number, narrow: boolean): number => {
+        const scrollBy = jest.fn();
+        window.scrollBy = scrollBy;
+        const canvas = document.createElement('div');
+        canvas.getBoundingClientRect = () => at(0, top, 600, 500);
+        showMap(canvas, narrow);
+        return scrollBy.mock.calls.reduce((sum, [{top: by}]) => sum + by, 0);
+    };
+
+    it('scrolls to one under the window\'s end, and to a part of one where nothing stands beside it', () => {
+        expect([scrolled(800, true), scrolled(400, true), scrolled(200, true)]).toEqual([532, 132, 0]);
+    });
+
+    it('leaves one beside the tree alone, unless the page hardly shows it', () => {
+        expect([scrolled(400, false), scrolled(700, false)]).toEqual([0, 432]);
     });
 });

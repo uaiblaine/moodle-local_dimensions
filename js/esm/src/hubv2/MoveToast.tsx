@@ -33,9 +33,8 @@
 
 import {Fragment, useEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
-import type {Flight} from './moves';
 import type {Labels} from './strings';
-import type {Standing, Toast} from './usemoves';
+import type {Lost, Standing, Toast} from './usemoves';
 import {useRoom} from './useroom';
 
 /** How long a move that went well is told, in milliseconds. */
@@ -46,8 +45,8 @@ export type MoveToastProps = {
     labels: Labels,
     toast: Toast,
     onUndo: () => void,
-    // Read a move again whose end is not known.
-    onAgain: (flight: Flight) => void,
+    // Read a move, or a relation, again whose end is not known.
+    onAgain: (flight: Lost) => void,
     // Close it, by the person; the focus may have been in it, and then has to go somewhere.
     onClose: () => void,
     // The time of what went well is up.
@@ -63,9 +62,9 @@ export type MoveToastProps = {
  * @param {object} toast The message.
  * @returns {string} The classes.
  */
-const classOf = ({failed, notice, undo, standing}: Toast): string => {
+const classOf = ({failed, notice, undo, standing, whole}: Toast): string => {
     const wrong = failed || standing.length > 0;
-    if (!wrong && !notice) {
+    if (!wrong && !notice && !whole) {
         return 'local-dimensions-hubv2-movetoast';
     }
     return wrong || undo ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
@@ -79,7 +78,7 @@ const classOf = ({failed, notice, undo, standing}: Toast): string => {
  * @returns {ReactNode} The words and the button.
  */
 const Told = ({labels, item, tail = '', onAgain}: {labels: Labels, item: Standing, tail?: string,
-    onAgain: (flight: Flight) => void}): ReactNode => {
+    onAgain: (flight: Lost) => void}): ReactNode => {
     const {text, said, flight} = item;
     return (
         <>

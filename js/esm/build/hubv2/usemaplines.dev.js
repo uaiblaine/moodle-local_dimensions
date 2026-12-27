@@ -1,0 +1,270 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+import { jsxDEV } from "react/jsx-dev-runtime";
+/**
+ * What the person does with the relations' lines on the map: presses one, walks to it by a key, follows a name, undoes the
+ * relation, opens the branches it leads to; and where the focus is after each.
+ *
+ * Which lines there are is uselines.ts's, what a write becomes userelations.ts's, and the toolbar's look LineTools.tsx's. This
+ * wires them to the workspace, which lends what it does to the tree, the selection and the focus.
+ *
+ * @module     local_dimensions/hubv2/usemaplines
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { useEffect, useRef, useState } from "react";
+import { load, notifyError } from "./amd";
+import { withinReach } from "./gestures";
+import { FRAMEWORK_ID, competencyKey } from "./graph";
+import { escapeHtml } from "./html";
+import { openEnds } from "./linebranches";
+import LineTools, { lineName } from "./LineTools";
+import { track } from "./pending";
+import { getNodes } from "./repository";
+import { fill } from "./strings";
+import { ROOT } from "./tree";
+import { useAtFoot } from "./useatfoot";
+import { useEscape } from "./useescape";
+import { showMap } from "./useframing";
+import { useLineNames } from "./uselinenames";
+import { isGround, linesUnder } from "./uselinepointer";
+import { useLines } from "./uselines";
+const tell = /* @__PURE__ */ __name((words, type) => {
+  load("local_dimensions/central/toast").then((toast) => toast.add(escapeHtml(words), { type })).catch(notifyError);
+}, "tell");
+const cardOf = /* @__PURE__ */ __name(({ pairs, from, to }, current, drawn) => current !== null && drawn.has(current) && pairs.some((pair) => pair.includes(current)) ? competencyKey(current) : [from, to].find((key) => key !== FRAMEWORK_ID) ?? FRAMEWORK_ID, "cardOf");
+const useCardAfter = /* @__PURE__ */ __name((positions, host) => {
+  const [card, setCard] = useState(null);
+  useEffect(() => {
+    if (card === null) {
+      return;
+    }
+    setCard(null);
+    if (positions[card] && host.current?.mayFocus()) {
+      host.current.focusCard(card);
+    }
+  }, [card, positions, host]);
+  return setCard;
+}, "useCardAfter");
+const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narrow }, lines, host) => {
+  const [wanted, setWanted] = useState(null);
+  useEffect(() => {
+    if (wanted === null || current === wanted.id && related.status === "loading") {
+      return;
+    }
+    setWanted(null);
+    const at = host.current;
+    if (current !== wanted.id || !at?.mayFocus()) {
+      return;
+    }
+    const keys = lines.of(wanted.id);
+    if (keys.length > 0) {
+      showMap(canvas.current, narrow);
+      lines.show(keys, { pane: wanted.pane, key: competencyKey(wanted.id) });
+    } else {
+      tell(related.status === "failed" ? labels.hubv2_related_failed : fill(labels.hubv2_line_none, at.nameOf(wanted.id)), "info");
+    }
+  });
+  return (id) => setWanted({ id, pane: host.current?.pane() ?? null });
+}, "useWalk");
+const useMapLines = /* @__PURE__ */ __name((facts, host) => {
+  const {
+    labels,
+    rtl,
+    drawnmap,
+    narrow,
+    tree,
+    drawn,
+    index,
+    lens,
+    current,
+    related,
+    positions,
+    canmanage,
+    canvas,
+    pressedat,
+    read,
+    subscribe,
+    relations,
+    uses
+  } = facts;
+  const lines = useLines({
+    tree,
+    drawn,
+    index,
+    current,
+    positions,
+    rtl,
+    lens: drawnmap && lens,
+    out: relations.out,
+    related: drawnmap && related.status === "ready" ? related.items : null
+  });
+  const { open, close, above } = lines;
+  const foot = useAtFoot(narrow, read, subscribe);
+  const askCard = useCardAfter(positions, host);
+  const walkTo = useWalk(facts, lines, host);
+  const at = /* @__PURE__ */ __name(() => host.current, "at");
+  const giveBack = /* @__PURE__ */ __name((from) => {
+    if (from === null) {
+      at().focusMap();
+    } else {
+      at().focusItem(from);
+    }
+  }, "giveBack");
+  const leave = /* @__PURE__ */ __name(() => {
+    close();
+    giveBack(open?.from ?? null);
+  }, "leave");
+  useEscape(open !== null, { uses, ends: { line: leave } });
+  const [listed, setListed] = useState([]);
+  const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
+    /**
+     * A competency as the tree or the current one's list has it.
+     *
+     * @param {number} id The competency.
+     * @returns {object|null} Its name and its ID number, null for one nobody read.
+     */
+    known: /* @__PURE__ */ __name((id) => {
+      const seen = at().tree().nodes[id] ?? related.items.find((item) => item.id === id);
+      return seen ? { name: seen.shortname, idnumber: seen.idnumber } : null;
+    }, "known"),
+    /**
+     * The first competency of the structure.
+     *
+     * @returns {number|null} It, null when nothing was read.
+     */
+    witness: /* @__PURE__ */ __name(() => at().tree().branches[ROOT]?.ids[0] ?? null, "witness"),
+    /**
+     * Say that an end is gone, and have what still draws it read again.
+     *
+     * @returns {void}
+     */
+    onGone: /* @__PURE__ */ __name(() => {
+      leave();
+      tell(labels.hubv2_reveal_gone, "warning");
+      at().gone();
+    }, "onGone")
+  });
+  const claimed = useRef(0);
+  const claims = /* @__PURE__ */ __name((serial) => {
+    const first = serial !== claimed.current;
+    claimed.current = serial;
+    return first;
+  }, "claims");
+  const [untold, setUntold] = useState(false);
+  const words = open && lineName(labels, open.line, names);
+  const waits = open !== null && words === null;
+  useEffect(() => {
+    if (waits) {
+      setUntold(true);
+    } else if (untold) {
+      setUntold(false);
+      if (words) {
+        host.current?.say(words);
+      }
+    }
+  }, [waits, untold, words, host]);
+  const had = useRef(null);
+  useEffect(() => {
+    if (had.current && open === null && document.activeElement === document.body) {
+      giveBack(had.current.from);
+    }
+    had.current = open && { from: open.from };
+  });
+  const press = /* @__PURE__ */ __name((event) => {
+    const point = { x: event.clientX, y: event.clientY };
+    const box = canvas.current;
+    if (!box || at().picking() || !isGround(event.target) || !withinReach(pressedat.current, point)) {
+      return false;
+    }
+    const under = linesUnder(box, point, read(), lines.lines);
+    if (under.length > 0) {
+      at().act();
+      lines.show(under, null);
+    } else if (open) {
+      leave();
+    }
+    return under.length > 0 || open !== null;
+  }, "press");
+  const goTo = /* @__PURE__ */ __name((id) => {
+    const path = above(id);
+    close();
+    track("reveal", (path === null ? getNodes([id]).then(([answer]) => answer.found ? answer.pathids ?? [] : null) : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
+  }, "goTo");
+  const undo = /* @__PURE__ */ __name((pair) => {
+    const [a, b] = pair[1] === at().selected() ? [pair[1], pair[0]] : pair;
+    if (open?.line.pairs.length === 1) {
+      leave();
+    }
+    relations.write({ a, b, on: false }).catch(notifyError);
+  }, "undo");
+  const openBranches = /* @__PURE__ */ __name((line) => {
+    const hung = cardOf(line, at().selected(), drawn);
+    leave();
+    track("uses", openEnds(line.pairs, { tree: at().tree, above, read: getNodes, open: at().open })).then((opened) => {
+      askCard(hung);
+      if (opened < line.pairs.length) {
+        tell(fill(labels.hubv2_line_openedsome, String(opened)), "info");
+      }
+      return void 0;
+    }).catch(notifyError);
+  }, "openBranches");
+  const toolbar = open ? /* @__PURE__ */ jsxDEV(
+    LineTools,
+    {
+      labels,
+      rtl,
+      open,
+      names,
+      canmanage,
+      out: relations.out,
+      foot,
+      positions,
+      canvas,
+      read,
+      subscribe,
+      onGo: goTo,
+      onUndo: undo,
+      onBranches: () => openBranches(open.line),
+      onNext: () => {
+        lines.next();
+        setUntold(true);
+      },
+      onList: (pairs) => setListed(pairs.flat()),
+      claims,
+      onAway: close
+    },
+    void 0,
+    false,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
+      lineNumber: 404,
+      columnNumber: 9
+    }
+  ) : null;
+  return {
+    lines: lines.lines,
+    edges: lines.edges,
+    crowded: lines.crowded,
+    open: open?.key ?? null,
+    active: lines.active,
+    above,
+    close,
+    press,
+    walkTo,
+    /**
+     * A name read for a line.
+     *
+     * @param {number} id The competency.
+     * @returns {string|null} The name, null for one that was not.
+     */
+    nameOf: /* @__PURE__ */ __name((id) => names.of(id)?.name ?? null, "nameOf"),
+    onmap: foot ? null : toolbar,
+    atfoot: foot ? toolbar : null
+  };
+}, "useMapLines");
+export {
+  cardOf,
+  useMapLines
+};
+//# sourceMappingURL=usemaplines.dev.js.map

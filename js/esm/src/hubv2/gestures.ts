@@ -31,7 +31,7 @@
 export type Press = {id: number, x: number, y: number, at: number, moving: boolean};
 
 /** How long two presses of one double click may be apart, in milliseconds. */
-const DOUBLE_TIME = 500;
+export const DOUBLE_TIME = 500;
 
 /** How far a hand that means to stay still may go, in pixels: between the two presses of a double click, and in one press. */
 const REACH = 5;

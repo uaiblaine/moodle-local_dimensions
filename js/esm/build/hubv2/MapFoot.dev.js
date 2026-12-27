@@ -38,7 +38,7 @@ const useNarrow = /* @__PURE__ */ __name((foot) => {
   return narrow;
 }, "useNarrow");
 const MapFoot = /* @__PURE__ */ __name((props) => {
-  const { labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom } = props;
+  const { labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom, over } = props;
   const box = useRef(null);
   const narrow = useNarrow(box);
   const [opened, setOpened] = useState(false);
@@ -61,28 +61,29 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("div", { ref: box, className: "local-dimensions-hubv2-mapfoot", children: [
     /* @__PURE__ */ jsxDEV(MapTools, { labels, rtl, facts: { ...facts, minimap }, read, subscribe, onRun: run }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 127,
+      lineNumber: 129,
       columnNumber: 13
     }),
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 130,
+        lineNumber: 132,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 131,
+        lineNumber: 133,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 129,
+      lineNumber: 131,
       columnNumber: 17
-    }) : null
+    }) : null,
+    over
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 126,
+    lineNumber: 128,
     columnNumber: 9
   });
 }, "MapFoot");

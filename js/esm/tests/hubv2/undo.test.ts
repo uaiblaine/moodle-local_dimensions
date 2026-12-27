@@ -20,8 +20,8 @@
  */
 
 import type {Stand} from '../../src/hubv2/movesteps';
-import {offerAfter, placeBack, standsStill, takesUndoKey} from '../../src/hubv2/undo';
-import type {FocusPlace, OfferEvent, UndoRecord} from '../../src/hubv2/undo';
+import {isRelation, offerAfter, placeBack, standsStill, takesUndoKey} from '../../src/hubv2/undo';
+import type {FocusPlace, OfferEvent, RelationUndo, UndoRecord} from '../../src/hubv2/undo';
 
 const WAS: Stand = {parent: 1, index: 1, after: 11, before: 13, total: 4};
 const RECORD: UndoRecord = {id: 12, was: WAS, at: {parent: 2, index: 0, after: null, before: 21, total: 3}};
@@ -82,6 +82,15 @@ describe('the offer', () => {
         expect(offerAfter(null, {kind: 'moved', undo: RECORD})).toBe(RECORD);
         expect(offerAfter(RECORD, {kind: 'moved', undo: OTHER})).toBe(OTHER);
         expect(offerAfter(RECORD, {kind: 'moved', undo: null})).toBeNull();
+    });
+
+    it('is of the last thing done, a move or a relation, and tells the two apart', () => {
+        const relation: RelationUndo = {a: 1, b: 2, made: true};
+        expect(offerAfter(RECORD, {kind: 'moved', undo: relation})).toBe(relation);
+        expect(offerAfter(relation, {kind: 'moved', undo: RECORD})).toBe(RECORD);
+        expect(offerAfter(relation, {kind: 'wrote'})).toBeNull();
+        expect([isRelation(relation), isRelation(RECORD)]).toEqual([true, false]);
+        expect(takesUndoKey(relation, 'map', false)).toBe(true);
     });
 
     it.each<[OfferEvent]>([[{kind: 'wrote'}], [{kind: 'redrawn'}], [{kind: 'refused', undoing: true}]])('ends with %j', (event) => {

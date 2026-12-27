@@ -73,6 +73,8 @@ export type Edge<EdgeData extends Record<string, unknown> = Record<string, unkno
     focusable?: boolean,
     deletable?: boolean,
     zIndex?: number,
+    /** How wide the band round the line that hears the pointer is; 0 draws none. */
+    interactionWidth?: number,
     /**
      * The edge's name. The library names an edge without one "Edge from <source> to <target>", and
      * writes no name at all for null: its EdgeWrapper tests `edge.ariaLabel === null`, though its own

@@ -16,9 +16,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { branchTarget } from "./keynav";
 import { fitOptions } from "./toolgroups";
 import { motionDuration } from "./motion";
+import { pageShift } from "./outlinerows";
 import { pageSight } from "./scroller";
 import { useHand } from "./usehand";
-const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap";
+const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
 const LEAST_SIGHT = 160;
@@ -28,18 +29,28 @@ const mapSight = /* @__PURE__ */ __name((canvas, box) => {
   const to = Math.min(box.height, sight.bottom - box.top);
   return to - from < LEAST_SIGHT ? { from: 0, to: box.height } : { from, to };
 }, "mapSight");
-const measureMap = /* @__PURE__ */ __name((canvas) => {
+const measureMap = /* @__PURE__ */ __name((canvas, but = null) => {
   const map = canvas?.querySelector(".react-flow");
   if (!canvas || !map) {
     return null;
   }
   const box = map.getBoundingClientRect();
-  const obstacles = [...canvas.querySelectorAll(OVERLAYS)].map((overlay) => {
+  const obstacles = [...canvas.querySelectorAll(OVERLAYS)].filter((overlay) => overlay !== but).map((overlay) => {
     const rect = overlay.getBoundingClientRect();
     return { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
   });
   return { view: { width: box.width, height: box.height, ...mapSight(canvas, box) }, obstacles };
 }, "measureMap");
+const showMap = /* @__PURE__ */ __name((canvas, narrow) => {
+  if (!canvas) {
+    return;
+  }
+  const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
+  const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+  if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
+    window.scrollBy({ top: shift, behavior: "instant" });
+  }
+}, "showMap");
 const coveredFoot = /* @__PURE__ */ __name((canvas) => {
   const foot = canvas?.querySelector(FOOT);
   if (!canvas || !foot) {
@@ -125,6 +136,7 @@ export {
   OVERLAYS,
   coveredFoot,
   measureMap,
+  showMap,
   useFraming
 };
 //# sourceMappingURL=useframing.dev.js.map

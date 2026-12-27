@@ -244,14 +244,21 @@ final class hub_workspace_contract_test extends \basic_testcase {
      */
     public function test_the_maps_tools_are_kept_clear_of_the_focused_card(): void {
         $framing = $this->source('js/esm/src/hubv2/useframing.ts');
-        $this->assertSame(1, preg_match("/export const OVERLAYS =\s+'([^']+)';/", $framing, $overlays));
+        $this->assertSame(1, preg_match("/export const OVERLAYS =\s+('[^;]+');/", $framing, $written));
+        // A long list is several strings joined.
+        $overlays = preg_replace("/'\s*\+\s*'/", '', trim($written[1], "'"));
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
+            '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast' => [
+                'MoveToast.tsx',
+                "'local-dimensions-hubv2-movetoast'",
+            ],
+            '.local-dimensions-hubv2-linetools' => ['LineTools.tsx', "'local-dimensions-hubv2-linetools'"],
         ];
-        $this->assertSame(array_keys($components), explode(', ', $overlays[1]));
+        $this->assertSame(array_keys($components), explode(', ', $overlays));
         foreach ($components as [$file, $written]) {
             $this->assertStringContainsString($written, $this->source("js/esm/src/hubv2/{$file}"), $file);
         }

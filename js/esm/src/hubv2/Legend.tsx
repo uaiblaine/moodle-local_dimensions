@@ -33,6 +33,13 @@ import {useHeldFocus} from './heldfocus';
 import type {LegendEntry, LegendView} from './legendview';
 import type {Labels} from './strings';
 
+/** A line's sign, by how it is drawn; each class written whole. */
+const SIGNLINES = {
+    solid: 'local-dimensions-hubv2-signline',
+    dashed: 'local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dashed',
+    dotted: 'local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dotted',
+};
+
 /** What the workspace hands over, wherever the legend stands. */
 export type LegendProps = {
     labels: Labels,
@@ -65,9 +72,7 @@ const Sign = ({entry, tree}: {entry: LegendEntry, tree: boolean}): ReactNode => 
     return (
         <span className="local-dimensions-hubv2-sign" aria-hidden="true">
             {entry.line ? (
-                <span className={entry.line === 'dashed'
-                    ? 'local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dashed'
-                    : 'local-dimensions-hubv2-signline'} />
+                <span className={SIGNLINES[entry.line]} />
             ) : null}
             {entry.swatch ? <span className={`local-dimensions-hubv2-swatchbox ${entry.swatch}`} /> : null}
         </span>

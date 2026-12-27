@@ -32,12 +32,14 @@ import {branchTarget} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {fitOptions} from './toolgroups';
 import {motionDuration} from './motion';
+import {pageShift} from './outlinerows';
 import {pageSight} from './scroller';
 import {useHand} from './usehand';
 
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
-    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap';
+    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, '
+    + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 
 /** The map's foot, and how far it stands off the map's own edge, in pixels. */
 const FOOT = '.local-dimensions-hubv2-mapfoot';
@@ -68,19 +70,39 @@ const mapSight = (canvas: HTMLElement, box: DOMRect): {from: number, to: number}
  * Measure the map and what stands on it.
  *
  * @param {HTMLElement|null} canvas The map's box.
+ * @param {HTMLElement|null} but What is left out of it: what asks for its own place.
  * @returns {object|null} The measures, or null while the map is not drawn.
  */
-export const measureMap = (canvas: HTMLElement | null): MapMeasure | null => {
+export const measureMap = (canvas: HTMLElement | null, but: HTMLElement | null = null): MapMeasure | null => {
     const map = canvas?.querySelector<HTMLElement>('.react-flow');
     if (!canvas || !map) {
         return null;
     }
     const box = map.getBoundingClientRect();
-    const obstacles = [...canvas.querySelectorAll<HTMLElement>(OVERLAYS)].map((overlay) => {
+    const obstacles = [...canvas.querySelectorAll<HTMLElement>(OVERLAYS)].filter((overlay) => overlay !== but).map((overlay) => {
         const rect = overlay.getBoundingClientRect();
         return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
     });
     return {view: {width: box.width, height: box.height, ...mapSight(canvas, box)}, obstacles};
+};
+
+/**
+ * Have the page show the map, by the least, for what the person asked by a key to see on it: where the panes stand one under the
+ * other the map may be wholly under the window's end. Beside the tree it is left where it is unless the page hardly shows it.
+ *
+ * @param {HTMLElement|null} canvas The map's box.
+ * @param {boolean} narrow Whether the panes stand one under the other.
+ * @returns {void}
+ */
+export const showMap = (canvas: HTMLElement | null, narrow: boolean): void => {
+    if (!canvas) {
+        return;
+    }
+    const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
+    const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+    if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
+        window.scrollBy({top: shift, behavior: 'instant'});
+    }
 };
 
 /**

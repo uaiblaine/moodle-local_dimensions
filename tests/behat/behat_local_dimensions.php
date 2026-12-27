@@ -632,6 +632,69 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Presses, with the mouse, the line of a relation on the workspace's map.
+     *
+     * A line hears no pointer: the map looks for the one nearest to a press on its ground. So the press is on the ground, at the
+     * line's middle, or at the first place along it that no card covers, once the map stands still. The two are the cards
+     * the line joins: for a competency in a closed branch, the card of the branch.
+     *
+     * @When I press the relation line between :first and :second on the map
+     * @param string $first The name on a card.
+     * @param string $second The name on the other card.
+     * @return void
+     */
+    public function i_press_the_relation_line(string $first, string $second): void {
+        global $DB;
+        $ids = array_map(static fn(string $name): int =>
+            (int) $DB->get_field('competency', 'id', ['shortname' => $name], MUST_EXIST), [$first, $second]);
+        sort($ids);
+        [$one, $other] = $ids;
+        // Of two that are drawn, or of a card that stands for what is under it, whichever way round its key has them.
+        $lines = array_map(
+            static fn(string $key): string => '.react-flow__edge[data-id="l-' . $key . '"] path',
+            ["{$one}-{$other}", "c{$one}~c{$other}", "c{$other}~c{$one}"]
+        );
+        // Where to press, counted from the middle of what the window shows of the ground, as WebDriver does.
+        $script = 'return (function(lines) {
+            const path = document.querySelector(lines);
+            const pane = document.querySelector(".local-dimensions-hubv2-canvas .react-flow__pane");
+            if (!path || !pane) {
+                return null;
+            }
+            const box = pane.getBoundingClientRect();
+            const middle = (from, to, end) => Math.floor((Math.max(0, from) + Math.min(end, to)) / 2);
+            const [x, y] = [middle(box.left, box.right, window.innerWidth), middle(box.top, box.bottom, window.innerHeight)];
+            const scale = path.getScreenCTM();
+            const places = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map((part) => {
+                const at = path.getPointAtLength(path.getTotalLength() * part);
+                return [Math.round(at.x * scale.a + scale.e), Math.round(at.y * scale.d + scale.f)];
+            });
+            const free = places.find(([left, top]) => document.elementFromPoint(left, top) === pane);
+            return free ? [free[0] - x, free[1] - y] : null;
+        })(' . json_encode(implode(', ', $lines)) . ');';
+        $last = null;
+        $place = $this->spin(
+            function () use ($script, &$last) {
+                $place = $this->evaluate_script($script);
+                $still = $place !== null && $place === $last;
+                $last = $place;
+                return $still ? $place : false;
+            },
+            [],
+            behat_base::get_reduced_timeout(),
+            new ExpectationException(
+                'No line between "' . $first . '" and "' . $second . '" can be pressed on the map.',
+                $this->getSession()
+            )
+        );
+        $ground = $this->get_webdriver_element_from_node_element(
+            $this->find('css', '.local-dimensions-hubv2-canvas .react-flow__pane')
+        );
+        $this->getSession()->getDriver()->getWebDriver()->action()
+            ->moveToElement($ground, (int) $place[0], (int) $place[1])->click()->perform();
+    }
+
+    /**
      * Presses Shift+F10, the keyboard's way to a context menu; core's step for a named key has no F keys.
      *
      * @When I press Shift+F10

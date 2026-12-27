@@ -19,6 +19,8 @@
  * where it stood just after. An Undo is a move like any other, and it is sent only while the competency still stands where
  * that move left it; otherwise somebody moved it since, and the Undo would undo theirs.
  *
+ * A relation made or undone is given back the same way: there is one offer, and it is of the last thing done, whichever it was.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/undo
@@ -31,6 +33,20 @@ import type {Siblings, Stand} from './movesteps';
 
 /** One move that can be undone: the competency, where it stood before, and where the move left it. */
 export type UndoRecord = {id: number, was: Stand, at: Stand};
+
+/** One relation that can be given back: the two, and whether it was made or undone. */
+export type RelationUndo = {a: number, b: number, made: boolean};
+
+/** What is on offer to be undone. */
+export type Offer = UndoRecord | RelationUndo;
+
+/**
+ * Whether an offer is of a relation.
+ *
+ * @param {object} offer The offer.
+ * @returns {boolean} Whether it is, and not of a move.
+ */
+export const isRelation = (offer: Offer): offer is RelationUndo => 'made' in offer;
 
 /**
  * Whether a competency stands where it stood: under the same parent, with at least one of the same neighbours. An end of
@@ -78,32 +94,32 @@ export type FocusPlace = 'tree' | 'map' | 'toast' | 'nothing' | 'field' | 'elsew
 /**
  * Whether Ctrl+Z (Cmd+Z) is the workspace's to take. Otherwise the browser keeps it.
  *
- * @param {object|null} offer The move on offer.
+ * @param {object|null} offer What is on offer.
  * @param {string} focus Where the focus is.
  * @param {boolean} layeropen Whether a dialogue, a window or a menu is open.
- * @returns {boolean} Whether to undo the move.
+ * @returns {boolean} Whether to undo it.
  */
-export const takesUndoKey = (offer: UndoRecord | null, focus: FocusPlace, layeropen: boolean): boolean =>
+export const takesUndoKey = (offer: Offer | null, focus: FocusPlace, layeropen: boolean): boolean =>
     offer !== null && !layeropen && ['tree', 'map', 'toast', 'nothing'].includes(focus);
 
 /**
- * What the offer hears of: a move that wrote, with what it can give back (null for an Undo, for a move that erased a rule and
- * for one whose end is not known); any other write of this workspace, whatever its kind; the tab drawn again or for another
- * framework; a move that ended with nothing written, and whether it was the Undo itself; a question about a rule, which
+ * What the offer hears of: a move or a relation that wrote, with what it can give back (null for an Undo, for a move that erased
+ * a rule and for one whose end is not known); any other write of this workspace, whatever its kind; the tab drawn again or for
+ * another framework; a move that ended with nothing written, and whether it was the Undo itself; a question about a rule, which
  * nobody has answered yet.
  */
-export type OfferEvent = {kind: 'moved', undo: UndoRecord | null} | {kind: 'wrote'} | {kind: 'redrawn'}
+export type OfferEvent = {kind: 'moved', undo: Offer | null} | {kind: 'wrote'} | {kind: 'redrawn'}
     | {kind: 'refused', undoing: boolean} | {kind: 'asked'};
 
 /**
- * The offer after something happened. Only the last move can be undone, and only while nothing was written since: a person
+ * The offer after something happened. Only the last thing done can be undone, and only while nothing was written since: a person
  * who renames a competency and presses Ctrl+Z means the name.
  *
  * @param {object|null} offer The offer so far.
  * @param {object} event What happened.
  * @returns {object|null} The offer now.
  */
-export const offerAfter = (offer: UndoRecord | null, event: OfferEvent): UndoRecord | null => {
+export const offerAfter = (offer: Offer | null, event: OfferEvent): Offer | null => {
     if (event.kind === 'moved') {
         return event.undo;
     }

@@ -558,6 +558,37 @@ describe('a name that is cut', () => {
     });
 });
 
+describe('the lines of the relations', () => {
+    const P = '.local-dimensions-hubv2-';
+    const PATH = '.react-flow__edge-path';
+    const CROWD = `${P}canvas--crowded ${P}edge-relation`;
+
+    it('hear no pointer, nor does any line, so that the map pans from anywhere on them', () => {
+        expect(says('.local-dimensions-hubv2 .react-flow__edge')).toMatch(/pointer-events: none/);
+        expect(css).not.toMatch(/react-flow__edge[^{]*\{[^}]*pointer-events: (?!none)/);
+    });
+
+    it('are dashes, and dots where they lead elsewhere, as wide as they are at any zoom', () => {
+        const [plain, away] = ['', '--away'].map((kind) => says(`.local-dimensions-hubv2 ${P}edge-relation${kind} ${PATH}`));
+        expect(plain).toMatch(/--local-dimensions-hubv2-px: calc\(1px \/ var\(--local-dimensions-hubv2-zoom\)\)/);
+        expect(plain).toMatch(/stroke-dasharray: calc\(7 \* var\(--local-dimensions-hubv2-px\)\)/);
+        expect(away).toMatch(/stroke-dasharray: 0 calc\(6 \* var\(--local-dimensions-hubv2-px\)\)/);
+        expect(away).toMatch(/stroke-linecap: round/);
+    });
+
+    it('have no dashes in a crowd, which is what it costs, but for the current card\'s', () => {
+        expect(says(`${CROWD} ${PATH}`)).toMatch(/stroke-dasharray: none/);
+        expect(says(`${CROWD}--own ${PATH}`)).toMatch(/stroke-dasharray: calc\(7 /);
+        // The two weigh the same.
+        expect(css.indexOf(`\n${CROWD}--own ${PATH} {`)).toBeGreaterThan(css.indexOf(`\n${CROWD} ${PATH} {`));
+    });
+
+    it('go faint together while one is marked, and a card\'s toolbar leaves its place to an open one\'s', () => {
+        expect(says(`${P}canvas[data-line] .react-flow__edges`)).toMatch(/opacity: 0\.35/);
+        expect(says(`${P}canvas[data-line-open] ${P}cardtools`)).toMatch(/visibility: hidden/);
+    });
+});
+
 describe('forced colours', () => {
     const P = '.local-dimensions-hubv2-';
     const forced = css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').slice(1)
@@ -576,6 +607,7 @@ describe('forced colours', () => {
         ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
         ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
         ['a tooltip', '.local-dimensions-tip::after', /border: 1px solid;/],
+        ['the relation\'s line that is open', `${P}linemark--on path`, /stroke: highlight/],
     ])('show %s, which a ground alone says otherwise', (_, selector, edge) => {
         expect(there.some(([name, body]) => name.endsWith(selector) && edge.test(body))).toBe(true);
     });

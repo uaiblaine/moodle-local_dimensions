@@ -1,0 +1,90 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The form and the place of the toolbar of a relation's line (lineform.ts).
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {GAP, atFoot, roomOf, toolsForm, toolsPlace} from '../../src/hubv2/lineform';
+
+describe('the form', () => {
+    // The widths were measured in Portuguese with both names cut: 486 px with undoing alone, 626 with the branches too, and 72 more
+    // for the next.
+    it.each([
+        [1046, {branches: true, next: true}, {stacked: false, icons: false}],
+        [700, {branches: true, next: true}, {stacked: true, icons: false}],
+        [588, {branches: true, next: false}, {stacked: true, icons: false}],
+        [588, {branches: false, next: true}, {stacked: false, icons: false}],
+        [390 - 26, {branches: false, next: false}, {stacked: true, icons: true}],
+        [320 - 26, {branches: true, next: false}, {stacked: true, icons: true}],
+        // The one button of several is narrower than two names.
+        [390 - 26, {several: true, branches: true, next: false}, {stacked: false, icons: true}],
+        [390 - 26, {several: true, branches: true, next: true}, {stacked: false, icons: true}],
+        [320 - 26, {several: true, branches: true, next: true}, {stacked: true, icons: true}],
+        [588, {several: true, branches: true, next: true}, {stacked: false, icons: false}],
+    ])('in %i px, holding %j, is %j', (room, holds, form) => {
+        expect(toolsForm(room, holds)).toEqual(form);
+    });
+
+    it('is never on one line in less room than that line takes', () => {
+        for (let room = 300; room < 800; room++) {
+            [[false, false, 486], [true, false, 626], [false, true, 558], [true, true, 698]].forEach(([branches, next, takes]) => {
+                const {stacked} = toolsForm(room, {branches: Boolean(branches), next: Boolean(next)});
+                expect(stacked || room >= Number(takes)).toBe(true);
+            });
+        }
+    });
+
+    it('stands at the foot on a narrow page whose map is far out, and nowhere else', () => {
+        expect([atFoot(0.74, true), atFoot(0.75, true), atFoot(0.2, false)]).toEqual([true, false, false]);
+    });
+});
+
+describe('the place', () => {
+    const room = {width: 1000, from: 0, to: 700, head: 32, foot: 640};
+    const size = {width: 400, height: 40};
+
+    it('is the line\'s middle, held in the map, under its headings and over its foot', () => {
+        expect(toolsPlace({x: 500, y: 300}, size, room)).toEqual({x: 300, y: 280});
+        expect(toolsPlace({x: 10, y: -500}, size, room)).toEqual({x: GAP, y: 32 + GAP});
+        expect(toolsPlace({x: 5000, y: 5000}, size, room)).toEqual({x: 1000 - GAP - 400, y: 640 - GAP - 40});
+    });
+
+    it('is over the foot and never over the headings, in a map too low for both', () => {
+        const low = {...room, to: 120, foot: 60};
+        expect(toolsPlace({x: 500, y: 300}, size, low).y).toBe(120 - GAP - 40);
+        expect(toolsPlace({x: 500, y: 300}, size, {...low, to: 60}).y).toBe(32 + GAP);
+    });
+
+    it('covers neither of its cards when a side of the line has the room, and is centred when none has', () => {
+        const card = {x: 200, y: 260, width: 200, height: 70};
+        expect(toolsPlace({x: 420, y: 300}, size, room, [card])).toEqual({x: 404, y: 280});
+        expect(toolsPlace({x: 180, y: 300}, {...size, width: 150}, room, [card])).toEqual({x: 46, y: 280});
+        const both = [card, {...card, x: 500, width: 400}];
+        expect(toolsPlace({x: 450, y: 300}, size, room, both)).toEqual({x: 250, y: 280});
+    });
+
+    it('is worked out from what stands on the map: the strip along its top, and whatever is at its foot', () => {
+        const strip = {x: 0, y: 0, width: 900, height: 32};
+        const measure = {view: {width: 900, height: 600, from: 10, to: 560}, obstacles: [strip,
+            {x: 16, y: 500, width: 300, height: 40}, {x: 500, y: 440, width: 380, height: 100}, {x: 0, y: 0, width: 0, height: 0}]};
+        expect(roomOf(measure)).toEqual({width: 900, from: 10, to: 560, head: 32, foot: 440});
+        expect(roomOf({view: {width: 900, height: 600}, obstacles: []}))
+            .toEqual({width: 900, from: 0, to: 600, head: 0, foot: 600});
+    });
+});

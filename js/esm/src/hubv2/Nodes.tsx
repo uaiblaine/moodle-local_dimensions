@@ -249,7 +249,8 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
                     <FindingMark count={findings} />
                 </div>
             </div>
-            <Handles target={false} />
+            {/* A relation whose end is under none of the cards drawn leads here. */}
+            <Handles />
         </div>
     );
 };

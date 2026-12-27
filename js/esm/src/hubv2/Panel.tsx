@@ -22,8 +22,8 @@
  * reader's panel differs from a manager's only in what there is to say: a viewer with no access to the uses reads so in the
  * numbers' place (PanelUsage.tsx), never a zero.
  *
- * Every related competency is listed in words, each a button that goes to it; the map draws, besides, a dotted edge to
- * those it shows. A relation is never said by the drawing alone.
+ * Every related competency is listed in words, each a button that goes to it; the map draws, besides, a line to each
+ * (relationlines.ts). A relation is never said by the drawing alone.
  *
  * With nothing selected, each number of the framework's summary leads to where it is told: the checker or a lens. They are
  * the insights the workspace reads anyway, and a zero is not drawn.

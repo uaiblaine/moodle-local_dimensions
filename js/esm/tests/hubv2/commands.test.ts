@@ -70,10 +70,13 @@ const offered = (scopes: ('node' | 'move' | 'workspace' | 'framework' | 'structu
     actionsFor(scopes, given).map((view) => view.spec.id);
 
 describe('a reader', () => {
-    it('is offered no action on a competency, in the panel, the menu or the palette', () => {
+    it('is offered no action on a competency, in the panel, the menu or the palette, but the one that only looks', () => {
         const reader = context({node: node({canmanage: false}), frameworkcanmanage: false});
-        expect(offered(['node'], reader)).toEqual([]);
-        NODE_ACTIONS.forEach((id) => expect(actionState(id, reader)).toBe('hidden'));
+        expect(offered(['node'], reader)).toEqual(['lines']);
+        NODE_ACTIONS.filter((id) => id !== 'lines').forEach((id) => expect(actionState(id, reader)).toBe('hidden'));
+        // An item of a reader's has no menu at all: the palette has it.
+        expect(menuActionsFor(reader)).toEqual([]);
+        expect(menuActionsFor(context()).map(({spec}) => spec.id)).toContain('lines');
         // Control: the same competency for a manager offers every one of them.
         expect(offered(['node'], context())).toEqual(NODE_ACTIONS);
     });
@@ -107,7 +110,7 @@ describe('a reader', () => {
     it('is offered nothing on a competency the manager of the framework does not manage', () => {
         // Each competency carries its own right, read in its own context by the server.
         const given = context({node: node({canmanage: false}), frameworkcanmanage: true});
-        expect(offered(['node'], given)).toEqual([]);
+        expect(offered(['node'], given)).toEqual(['lines']);
     });
 });
 
@@ -171,10 +174,10 @@ describe('a manager', () => {
 describe('an item\'s menu', () => {
     const ids = (given: ActionContext): ActionId[] => menuActionsFor(given).map((view) => view.spec.id);
 
-    it('holds twelve actions on a competency, the first editing and the last deleting', () => {
+    it('holds thirteen actions on a competency, the first editing and the last deleting', () => {
         expect(ids(context())).toEqual([
             'edit', 'rename', 'addchild', 'quicksibling', 'moveto', 'moveup', 'movedown', 'rule', 'links',
-            'appearance', 'relate', 'delete',
+            'appearance', 'relate', 'lines', 'delete',
         ]);
         expect(menuActionsFor(context())[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
     });
@@ -189,7 +192,7 @@ describe('an item\'s menu', () => {
 
     it('leaves the inline editor\'s actions out where the outline is not drawn', () => {
         expect(ids(context({layout: 'map'}))).toEqual([
-            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'appearance', 'relate', 'delete',
+            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'appearance', 'relate', 'lines', 'delete',
         ]);
     });
 
@@ -504,5 +507,15 @@ describe('the lenses and the checker in the registry', () => {
         // The control: a rename and a reorder change nothing the insights say.
         expect(ACTIONS.find((spec) => spec.id === 'rename')?.changes).toBeUndefined();
         expect(ACTIONS.find((spec) => spec.id === 'moveup')?.changes).toBeUndefined();
+    });
+});
+
+describe('the lines of a competency\'s relations', () => {
+    it('are offered where the map is drawn, unless it is known to have none', () => {
+        const states = (extra: Partial<ActionContext>) => actionState('lines', context(extra));
+        expect([states({layout: 'map'}), states({layout: 'both'}), states({layout: 'outline'})])
+            .toEqual(['enabled', 'enabled', 'hidden']);
+        expect([null, 2, 0].map((relations) => states({layout: 'map', relations}))).toEqual(['enabled', 'enabled', 'disabled']);
+        expect(states({layout: 'map', moving: node()})).toBe('hidden');
     });
 });

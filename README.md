@@ -119,8 +119,8 @@ words; a manager's pencil on a heading opens the framework's form, where the ter
 card with its name in two lines, its ID number and a small mark when it has a rule or related competencies. A
 competency whose colour somebody chose has it as a band at the card's start, in the outline too. The button at a card's
 end opens its children and says how many there are. Every line from a parent to a
-child is alike, and dotted lines lead to the selected competency's related ones; what a lens adds is told under
-"Lenses" below. The tree loads lazily (25 children at a time). The item's actions are the hub's
+child is alike, and dashed lines lead to the selected competency's related ones, as "Relations on the map" below tells; what a
+lens adds is told under "Lenses". The tree loads lazily (25 children at a time). The item's actions are the hub's
 own: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
 on the map, by click or Enter; it asks first only when core would erase the current or the new parent's
 rule), move up or down, and delete. The map is one Tab stop
@@ -241,8 +241,8 @@ selected, and changes neither the view nor the panel.
   same menu, which turns the lens on with it, and stays chosen for the visit.
 - **Rules**: each rule on its parent ("6 of 8 points" for a points rule, "All children"), what each child gives and
   whether it is required, the line to each child the rule counts, and a rule that can never fire.
-- **Relations**: every relation between two competencies of the framework, drawn as a dotted line when
-  both are on the map; a competency with related ones that are not says so ("1 of 2 off the map").
+- **Relations**: every relation between two competencies of the framework has a line, to closed branches too ("Relations on the
+  map" below); a competency with related ones that are not on the map says so ("1 of 2 off the map").
 
 **Its legend** stands at the map's foot, or at the outline's when no map is drawn: what each look means and how many competencies
 of the whole framework have it. On a map narrower than 400 px it is folded to its name, a button that opens it.
@@ -278,6 +278,25 @@ lists no unused competency. The rules, relations and other findings are shown to
 framework. The chosen lens is remembered in `local_dimensions_central_display` and carried by the
 address (`&lens=usage`, `rules`, `relations`).
 
+#### Relations on the map
+
+A dashed line joins two related competencies: the selected competency's, and with the **Relations** lens those of the whole
+framework. When one of the two is in a closed branch, or not loaded yet, the line is dotted and leads to the nearest card above
+it that is drawn; the relations that then join the same two cards are one line. With more than 400 lines at once they are drawn
+thin and solid, but for the selected competency's.
+
+A press on a line, or within 12 px of it, opens its toolbar: the names of the two, each a button that goes to its competency, and
+**Undo relation**. It asks nothing, since **Undo** in the message, and Ctrl+Z, give the relation back. The two cards are marked
+meanwhile and the other lines go faint. A line that stands for several relations lists them, each with its own undoing, and **Open
+the branches** takes the map to where they are. Where several lines are within reach of the press, "1 of 3" goes on to the next.
+
+By keyboard, **Relations on the map** in a competency's menu, and in the commands, opens the first of its lines: Left and Right walk
+the toolbar, Enter does what a button says, and Escape gives the focus back to the item. A reader has the lines, the names and the
+command, and undoes nothing. Relating two is done from **Relate to other competencies…** in the menu.
+
+What was related is read in the same request as the change, right before it and right after it, so an **Undo** is offered only for
+what that press did, and of a relation somebody else made or undid meanwhile it says that it was so already.
+
 #### Commands and keys of the workspace
 
 Every action is in three places that run the same thing: the item's own toolbar, the item's menu and the
@@ -287,8 +306,8 @@ the Tree view, **Link courses and activities** and **Set the rule** join it (**S
 and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
 toolbar is hidden while competencies are picked and while a move is being picked. A row whose name the
 buttons would leave no room for shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
-it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
-and its keys and gestures do nothing; core checks the right again on every change.
+it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it
+but **Relations on the map**, in the commands, and its keys and gestures do nothing; core checks the right again on every change.
 
 **Keyboard shortcuts**, the question mark in the bar, opens the list of the keys, and of what the mouse does beside them, for who is
 looking: a reader's has none that changes anything, and a Mac's has its own caps. **?** opens it too, on an item of the outline or the
@@ -302,7 +321,7 @@ map and on the bar's buttons, and so do the commands. In a bar as narrow as a ph
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
-| | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move, while nothing else was written since; with the focus on the outline, the map, the message about the move or on nothing |
+| | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move or relation, while nothing else was written since; with the focus on the outline, the map, the message about it or on nothing |
 | | Delete | Ask whether to delete the competency: the window says what goes with it, or why it is kept |
 | On a row of the outline | F2 | Rename the competency in place |
 | | Ctrl+Enter (Cmd+Enter), Insert | Type a new sibling right below: a name and an ID number (the next one is offered when the siblings' numbers show a pattern); Enter saves and opens the next one, Escape stops |
@@ -399,7 +418,7 @@ A move reads the competency, both parents and the order again just before it wri
 is found out and said instead of overwritten. While it is out the competency waits in its place, says how far it is when it
 takes more than a second, and the browser asks before the page is left. A message over the foot of the tree then says where
 it is, with **Undo**, for twenty seconds and as long as the pointer or the focus is on it; Ctrl+Z (Cmd+Z) and **Undo the last
-move** in the palette do the same until something else is written. A move that erased a rule cannot be undone.
+move or relation** in the palette do the same until something else is written. A move that erased a rule cannot be undone.
 
 A write the server never answers is given up after 90 seconds and told as what it is: not known to have been done. That goes for
 a move, a new competency, a rename, a deletion (of one or of several, where the run ends) and an appearance. What it may have
@@ -410,8 +429,8 @@ outline's **Display options** (identifiers, taxonomy, the rule's icon) are kept 
 
 The read-only `local_dimensions_get_framework_insights` service answers, for one framework, how each
 competency is used (courses, activities, learning plan templates, learning plans), what its rule
-asks and whether a learner could ever meet it, its relations (each pair of the framework once, and a
-count per competency), and what "Check
+asks and whether a learner could ever meet it, its relations (each pair of the framework once, and per
+competency a count and the competencies above it), and what "Check
 structure" finds: a rule that can never fire, a rule over a single child or with no children, an
 empty description or ID number, a competency nothing uses, custom colours under a 4.5:1 contrast. The
 findings come in the order of the tree, each with its first-level competency, whose names come with them.

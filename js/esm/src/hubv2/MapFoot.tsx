@@ -48,6 +48,8 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     facts: Omit<MapToolsProps['facts'], 'minimap'>,
     minimap: boolean,
     onMinimap: (shown: boolean) => void,
+    // What stands over the toolbar and the legend, across the map; null for nothing.
+    over?: ReactNode,
     // The legend, null without a lens.
     legend: LegendProps | null,
     // Told how tall it is, in pixels, and 0 once it is gone.
@@ -88,7 +90,7 @@ const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
  * @returns {ReactNode} The foot.
  */
 const MapFoot = (props: MapFootProps): ReactNode => {
-    const {labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom} = props;
+    const {labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom, over} = props;
     const box = useRef<HTMLDivElement>(null);
     const narrow = useNarrow(box);
     const [opened, setOpened] = useState(false);
@@ -131,6 +133,7 @@ const MapFoot = (props: MapFootProps): ReactNode => {
                     {legend ? <Legend {...legend} place="map" fold={narrow ? {folded, toggle} : null} /> : null}
                 </div>
             ) : null}
+            {over}
         </div>
     );
 };
