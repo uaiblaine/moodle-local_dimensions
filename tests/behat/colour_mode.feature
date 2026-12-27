@@ -32,7 +32,7 @@ Feature: The plugin's colours follow the host page and nothing else
     Then I should see "Behat framework"
     And I remember the page background colour
     And the ".local-dimensions-central-fwcard" element background should still match the page
-    And the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 10%)"
+    And the "local-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.1)"
 
   Scenario: The hub follows the host into dark mode and never diverges from it
     When I visit "/local/dimensions/central.php"
@@ -58,6 +58,6 @@ Feature: The plugin's colours follow the host page and nothing else
     And I click on "Structures" "link"
     Then I should see "Behat framework"
     When the page colour mode is "dark"
-    Then the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)"
-    And the "local-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)"
+    Then the "local-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.55)"
+    And the "local-dimensions-scrim" colour token should resolve to "rgba(29, 33, 37, 0.72)"
     And the "local-dimensions-favourite" colour token should resolve to "#fd7e14"
