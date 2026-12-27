@@ -13,10 +13,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * What a scale's marks mean for a rule that completes a competency.
+ * A scale's marks, which value is the default and which are proficient: how they are written, and what they mean for a rule that
+ * completes a competency.
  *
  * Core gives the scale's default value to whoever a rule completes. When that value is not proficient the competency does not count
  * as completed, in a plan or for the rule of the one above it.
+ *
+ * The marks go by the values' places, so those of one scale mean nothing on another. The scale's id is written as text, as core's
+ * own dialogue writes it: it compares it by type, and over a number it opens without the marks.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -48,3 +52,70 @@ export const weakDefault = (values: ScaleValue[]): string | null => {
     const value = values.find(({isdefault}) => isdefault);
     return value && !value.proficient ? value.name : null;
 };
+
+/** The marks put on a scale's values: the default one's id, 0 for none, and the ids of the proficient ones. */
+export type Marks = {chosen: number, proficient: number[]};
+
+/** The columns of the marks, in the order they stand. */
+export type Column = 'default' | 'proficient';
+
+/**
+ * The marks a configuration puts on a scale.
+ *
+ * @param {string} json The configuration, as core stores it.
+ * @param {number} scaleid The scale they are wanted of.
+ * @returns {object} The marks, none for what is another scale's or cannot be read.
+ */
+export const marksOf = (json: string, scaleid: number): Marks => {
+    let parts: unknown = null;
+    try {
+        parts = JSON.parse(json);
+    } catch {
+        // Empty until somebody configures the scale.
+    }
+    const [head, ...values] = (Array.isArray(parts) ? parts : []) as (Record<string, unknown> | null)[];
+    const own = String(head?.scaleid) === String(scaleid) ? values : [];
+    /**
+     * The values with a mark.
+     *
+     * @param {string} mark The mark's name.
+     * @returns {Array} Their ids.
+     */
+    const marked = (mark: string): number[] =>
+        own.filter((value) => Boolean(Number(value?.[mark]))).map((value) => Number(value?.id));
+    return {chosen: marked('scaledefault')[0] ?? 0, proficient: marked('proficient')};
+};
+
+/**
+ * The configuration to store, as core's own dialogue writes it.
+ *
+ * @param {number} scaleid The scale.
+ * @param {Array} values Its values.
+ * @param {object} marks The marks.
+ * @returns {string} The JSON.
+ */
+export const configOf = (scaleid: number, values: {id: number}[], {chosen, proficient}: Marks): string => JSON.stringify([
+    {scaleid: String(scaleid)},
+    ...values.map(({id}) => ({id, scaledefault: Number(id === chosen), proficient: Number(proficient.includes(id))})),
+]);
+
+/**
+ * The columns without a mark, which core stores no scale without.
+ *
+ * @param {object} marks The marks.
+ * @returns {Array} The columns, in the order they stand.
+ */
+export const missingMarks = ({chosen, proficient}: Marks): Column[] => [
+    ...(chosen === 0 ? ['default' as const] : []),
+    ...(proficient.length === 0 ? ['proficient' as const] : []),
+];
+
+/**
+ * Whether two sets of marks are the same.
+ *
+ * @param {object} one One.
+ * @param {object} other The other.
+ * @returns {boolean} Whether they are.
+ */
+export const isSameMarks = (one: Marks, other: Marks): boolean => one.chosen === other.chosen
+    && [...one.proficient].sort().join() === [...other.proficient].sort().join();

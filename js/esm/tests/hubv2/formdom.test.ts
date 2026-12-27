@@ -21,7 +21,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {asModalform, editorsIn, firstRefused, isChanged, placeNamed, quietValues} from '../../src/hubv2/formdom';
+import {
+    asModalform, clearRefusals, editorsIn, firstRefused, isChanged, placeNamed, quietValues, refusalIn,
+} from '../../src/hubv2/formdom';
 import type {TinyEditor} from '../../src/hubv2/formdom';
 
 /**
@@ -220,5 +222,32 @@ describe('asModalform', () => {
         expect([...data.entries()]).toEqual([
             ['text', 'one\r\ntwo\r\nthree'], ['pick[]', 'a'], ['pick[]', 'b'], ['last', ''],
         ]);
+    });
+});
+
+describe('refusalIn', () => {
+    it('is the first thing the form says, as text, and nothing of it is run or fetched', () => {
+        const ran = jest.fn();
+        (window as unknown as {ran: () => void}).ran = ran;
+        const page = document.body.innerHTML;
+        expect(refusalIn('<form><div class="form-control-feedback"> </div><img src="x" onerror="ran()"><script>ran()</script>'
+            + '<div class="form-control-feedback">\n  Taken: A &amp;amp; B\n  here </div>'
+            + '<div class="form-control-feedback">Two</div></form>'))
+            .toBe('Taken: A &amp; B here');
+        expect(refusalIn('<form><div class="form-control-feedback"></div></form>')).toBe('');
+        expect([ran.mock.calls, document.body.innerHTML]).toEqual([[], page]);
+    });
+});
+
+describe('clearRefusals', () => {
+    it('takes the words and the marks of a refusal back, and leaves the values', () => {
+        const form = formOf('<div class="fitem has-danger"><input class="form-control is-invalid" value="A">'
+            + '<div class="form-control-feedback" style="display: block">Taken.</div></div>');
+        clearRefusals(form);
+        const field = form.querySelector('.fitem') as HTMLElement;
+        expect([field.className, field.querySelector('input')?.className, field.querySelector('input')?.value, field.textContent])
+            .toEqual(['fitem', 'form-control', 'A', '']);
+        expect(field.querySelector('.form-control-feedback')?.getAttribute('style')).toBe('');
+        expect(firstRefused(form)).toBeNull();
     });
 });

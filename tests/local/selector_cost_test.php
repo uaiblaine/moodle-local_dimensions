@@ -159,7 +159,7 @@ final class selector_cost_test extends \basic_testcase {
                 $sites[basename($file->getPathname()) . ':' . $line] = substr($source, $i, 200);
             }
         }
-        $this->assertGreaterThanOrEqual(14, count($sites));
+        $this->assertGreaterThanOrEqual(13, count($sites));
         foreach ($sites as $site => $after) {
             $this->assertMatchesRegularExpression(
                 "/addClass\('local-dimensions-(related-)?modal'\)|classList\.add\('local-dimensions-modal'\)/",

@@ -165,6 +165,7 @@ $string['central_frameworks_configurescale'] = 'Configure scale';
 $string['central_frameworks_duplicate'] = 'Duplicate';
 $string['central_frameworks_edit'] = 'Edit structure';
 $string['central_frameworks_export_done'] = 'Structure exported.';
+$string['central_frameworks_import_busy'] = 'Another import is still running. Wait for it to end, then look for the structure in the list.';
 $string['central_frameworks_import_delimiter'] = 'CSV separator';
 $string['central_frameworks_import_done'] = 'Import complete: {$a->count} competencies processed.';
 $string['central_frameworks_import_emptyscale'] = 'The CSV has no scale values for the framework, so no scale can be chosen.';
@@ -177,17 +178,19 @@ $string['central_frameworks_import_noframeworkrow'] = 'The CSV has no structure 
 $string['central_frameworks_import_rows'] = 'Nothing was imported. Correct these rows of the file first. {$a}';
 $string['central_frameworks_import_rows_format'] = 'Rows whose description format is not one Moodle accepts (0, 1, 2 or 4): {$a}.';
 $string['central_frameworks_import_rows_line'] = 'row {$a}, counted from the header';
+$string['central_frameworks_import_rows_more'] = '{$a->rows} and {$a->more} more';
 $string['central_frameworks_import_rows_noidnumber'] = 'Rows without an ID number, counted from the header: {$a}.';
 $string['central_frameworks_import_rows_noname'] = 'Competencies without a short name: {$a}.';
 $string['central_frameworks_import_rows_orphans'] = 'Competencies with no way to the structure, because their parent ID number matches no other row or the rows name each other as parents: {$a}.';
 $string['central_frameworks_import_rows_repeated'] = 'ID numbers used by more than one row: {$a}.';
 $string['central_frameworks_import_scalename'] = 'Competency scale: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'The framework needs a site scale that you may not create. Ask someone who manages site scales to create a scale with these items first: {$a}';
+$string['central_frameworks_import_takenhere'] = 'This structure is already here. Tick “Update the existing structure…” to update it, or change the ID number in the file to import a copy.';
 $string['central_frameworks_import_title'] = 'Import structure from CSV';
 $string['central_frameworks_import_updateexisting'] = 'Update the existing structure with the same ID number';
 $string['central_frameworks_import_updateexisting_help'] = 'What happens when a structure with the ID number in the file already exists.
 
-* **Ticked**: the structure with that ID number in this context is updated in place. Its competencies are matched by ID number: existing ones take the values in the file, empty descriptions and rules included, new ones are added and none is removed. A hidden structure stays hidden.
+* **Ticked**: the structure with that ID number in this context is updated in place. Its competencies are matched by ID number: existing ones take the values in the file, empty descriptions and rules included, but keep the scale they have; new ones are added and none is removed; related competencies are added and none is removed. A hidden structure stays hidden.
 * **Not ticked**: a new structure is always created, so its ID number must not be in use anywhere on the site.
 
 **When to use each one**
@@ -196,6 +199,7 @@ $string['central_frameworks_import_updateexisting_help'] = 'What happens when a 
 * You want a second structure based on the first: leave it unticked and change the ID number in the structure row of the file.
 
 **Example**: with it ticked, a file whose structure row says "NURS-2026" updates the structure "NURS-2026" of this category.';
+$string['central_frameworks_import_updatenote'] = 'What the file leaves empty is erased, rules included. Competencies keep the scale they have.';
 $string['central_frameworks_importing'] = 'Importing…';
 $string['central_frameworks_items'] = 'Structures';
 $string['central_frameworks_new'] = 'New structure';
@@ -977,6 +981,14 @@ $string['hubv2_goto_rules'] = 'with a rule, in the Rules lens';
 $string['hubv2_hint_actions'] = 'Actions';
 $string['hubv2_hint_drag'] = 'Drag';
 $string['hubv2_hint_reorder'] = 'Reorder';
+$string['hubv2_import_inlist'] = 'The structure is in the list.';
+$string['hubv2_import_leave'] = 'The import goes on without this window, and may still be refused. Look for the structure in the list later.';
+$string['hubv2_import_leave_title'] = 'Stop waiting for the import?';
+$string['hubv2_import_lost'] = 'The connection was lost before the import ended. It may still be running: look for the structure in the list before you import again.';
+$string['hubv2_import_refusedlate'] = 'The import was refused and nothing was imported.';
+$string['hubv2_import_show'] = 'Show it';
+$string['hubv2_import_updated'] = 'This structure was updated.';
+$string['hubv2_import_waiting'] = 'Still importing. A large file can take minutes. You can wait, or close this window: the import goes on.';
 $string['hubv2_insights_failed'] = 'The framework\'s usage, rules and findings could not be read.';
 $string['hubv2_insights_loading'] = 'Reading the framework\'s usage, rules and relations…';
 $string['hubv2_insights_retry'] = 'Try again';
@@ -1218,6 +1230,15 @@ $string['hubv2_rule_unread'] = 'The child competencies could not be read.';
 $string['hubv2_rule_unsaved'] = 'The structure could not be read, so nothing was saved. What you typed was kept.';
 $string['hubv2_rule_which'] = 'Rule';
 $string['hubv2_scale'] = 'Scale';
+$string['hubv2_scale_choose'] = 'Choose a scale first.';
+$string['hubv2_scale_default_of'] = '{$a}: Default';
+$string['hubv2_scale_inuse'] = 'This scale is in use. Ratings already given keep the result they had.';
+$string['hubv2_scale_nodefault'] = 'Choose the default value.';
+$string['hubv2_scale_noproficient'] = 'Tick at least one proficient value.';
+$string['hubv2_scale_notproficient'] = 'The default value is not proficient: what a rule completes will not count as completed.';
+$string['hubv2_scale_proficient_of'] = '{$a}: Proficient';
+$string['hubv2_scale_title'] = 'Configure scale: {$a}';
+$string['hubv2_scale_unread'] = 'The values of the scale could not be read.';
 $string['hubv2_scale_values'] = '{$a->name}, {$a->count} values';
 $string['hubv2_scale_values_one'] = '{$a->name}, 1 value';
 $string['hubv2_search'] = 'Search the tree';

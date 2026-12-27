@@ -128,8 +128,9 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      the React Flow map on it, one key map (keynav.ts), the panel that reads (Panel.tsx,
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
                      (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
-                     uselinks.ts), the questions (Question.tsx, DeletionQuestion.tsx); bundled into
-                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+                     uselinks.ts), a scale's marks (ScaleWindow.tsx), the questions (Question.tsx,
+                     DeletionQuestion.tsx); bundled into js/esm/build/bundle.js with the vendored React Flow
+                     (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)
@@ -462,9 +463,23 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `layerfocus.ts` gives the focus back only when the layer that had it is gone. While a save is out the form stays marked
   as changed (core marks it as sent, and an expired session leaves without a word), and after `PATIENCE` the window can be
   left. A window that asks whether to stop waiting awaits `question.answered()` before it shows the answer, or a yes takes both
-  away. `section` opens a form at a section or a field (`formdom.placeNamed`). The import and the
-  Learning plans tab keep `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
+  away. `section` opens a form at a section or a field (`formdom.placeNamed`). The import is a third form of it; the
+  Learning plans tab keeps `core_form/modalform`. The form's look there (headings, one left edge, widths, the scale's
   row) is keyed on `.local-dimensions-hubv2-window-body`, never on core's classes alone.
+- **What a form needs besides itself its owner draws** (`beside` of `FormWindow.tsx`, over the window, given core's element): core draws
+  the form anew after a refusal, so fields are looked up at each press, by name, and never kept (`ScaleOfForm.tsx`).
+- **A scale's id is written as text in its configuration** (`helper::scaleconfig_as_core()`, `scalefacts.configOf()`): core's dialogue
+  compares it by type, and over a number opens without the marks and saves none. Both forms mend a stored number as they are drawn.
+- **Marks are of one scale** (`helper::scaleconfig_is_of()`): they go by the values' places, so another scale's are refused on the field,
+  where core would throw. A structure's select that ratings froze keeps its scale, whatever was posted.
+- **What an import's form asks, `import()` asks again under the site's lock `framework_import`**: the import it waited for was a
+  transaction nobody could read, and may have made the same structure or the same scale. What can be known before a write is one function
+  (`idnumber_problem()`, `scale_problem()`) that says it as plain text, and the form alone escapes.
+- **A long request lets the session go first** (`write_close()` right before `import()`), or every other request of the person would
+  wait for it. Nothing after it may write `$SESSION`.
+- **An import outlives its window and its workspace** (`importing.ts`, the page's and not a workspace's): `onLeft` counts it out and what
+  it returns counts it in, once. A late end leads nowhere (`late` in `onSaved()`), and an open list reads itself again. One that never
+  answers is given up after ten minutes, or "Importing…" would stand for good. Gates of these six: `mutations/hub_scale_and_import.conf`.
 - **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), over a structure
   and over an empty context alike: a reload would take the form, the name or the dialogue opened since. It asks by an
   event the workspace on the page takes (`useredraw.ts`), as the one that asked may be gone. A new layer that holds input, or a

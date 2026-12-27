@@ -128,6 +128,34 @@ export const firstRefused = (form: HTMLElement, drawn: (element: HTMLElement) =>
 };
 
 /**
+ * The first thing a refused form says, for whoever has no form to read it in any more.
+ *
+ * @param {string} html The form as the server drew it again. It is read in a document of its own, which runs and fetches nothing.
+ * @returns {string} The words, as plain text; '' for none.
+ */
+export const refusalIn = (html: string): string =>
+    [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.form-control-feedback')]
+        .map((words) => (words.textContent ?? '').replace(/\s+/g, ' ').trim()).find((words) => words !== '') ?? '';
+
+/**
+ * Take back what a form was refused for, as it is sent again: for the minutes that takes, the words of the time before would stand
+ * beside it.
+ *
+ * @param {HTMLElement} form The form.
+ * @returns {void}
+ */
+export const clearRefusals = (form: HTMLElement): void => {
+    form.querySelectorAll<HTMLElement>('.fitem.has-danger').forEach((field) => {
+        field.classList.remove('has-danger');
+        field.querySelectorAll('.is-invalid').forEach((control) => control.classList.remove('is-invalid'));
+        field.querySelectorAll<HTMLElement>('.form-control-feedback').forEach((words) => {
+            words.textContent = '';
+            words.style.display = '';
+        });
+    });
+};
+
+/**
  * Where a form is opened at: a section of it, or one of its fields, which stands for the place it is in. A custom field's
  * section has no name to go by, so its first field names it.
  *

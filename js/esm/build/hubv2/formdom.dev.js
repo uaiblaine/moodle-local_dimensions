@@ -43,6 +43,17 @@ const firstRefused = /* @__PURE__ */ __name((form, drawn = isDrawn) => {
   words?.setAttribute("tabindex", "-1");
   return words;
 }, "firstRefused");
+const refusalIn = /* @__PURE__ */ __name((html) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll(".form-control-feedback")].map((words) => (words.textContent ?? "").replace(/\s+/g, " ").trim()).find((words) => words !== "") ?? "", "refusalIn");
+const clearRefusals = /* @__PURE__ */ __name((form) => {
+  form.querySelectorAll(".fitem.has-danger").forEach((field) => {
+    field.classList.remove("has-danger");
+    field.querySelectorAll(".is-invalid").forEach((control) => control.classList.remove("is-invalid"));
+    field.querySelectorAll(".form-control-feedback").forEach((words) => {
+      words.textContent = "";
+      words.style.display = "";
+    });
+  });
+}, "clearRefusals");
 const placeNamed = /* @__PURE__ */ __name((form, name, drawn = isDrawn) => {
   const section = [...form.querySelectorAll("fieldset[id]")].find(({ id }) => id === `id_${name}` || id.startsWith(`id_${name}_`) && !id.slice(name.length + 4).includes("_"));
   const field = [...form.querySelectorAll("[name]")].find((element) => element.getAttribute("name") === name);
@@ -97,11 +108,13 @@ const asModalform = /* @__PURE__ */ __name((data) => {
 }, "asModalform");
 export {
   asModalform,
+  clearRefusals,
   editorsIn,
   firstRefused,
   isChanged,
   keepInView,
   placeNamed,
-  quietValues
+  quietValues,
+  refusalIn
 };
 //# sourceMappingURL=formdom.dev.js.map

@@ -41,6 +41,8 @@ export type WindowProps = {
     busy: boolean,
     // Whether it is as tall as what it holds, up to what the page lets it, for fields that are all there as it opens.
     fits?: boolean,
+    // How wide it is at most, when that is not a form's width: a small table, or a few fields.
+    width?: 'small' | 'medium',
     // The person wants out: Escape or the cross.
     onDismiss: () => void,
     // Where the focus goes on close when the element that had it is gone.
@@ -54,6 +56,9 @@ export type WindowProps = {
     children: ReactNode,
 };
 
+/** The class of each width. */
+const WIDTHS = {small: 'local-dimensions-hubv2-window--small', medium: 'local-dimensions-hubv2-window--medium'};
+
 /**
  * The window.
  *
@@ -61,13 +66,13 @@ export type WindowProps = {
  * @returns {ReactNode} The window.
  */
 const Window = (props: WindowProps): ReactNode => {
-    const {labels, title, busy, fits = false, onDismiss, onLostFocus, warning, warningid, foot, children} = props;
+    const {labels, title, busy, fits = false, width, onDismiss, onLostFocus, warning, warningid, foot, children} = props;
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
     return (
-        <Dialog labelledby={`${id}-title`} className={fits
-            ? 'local-dimensions-hubv2-dialog local-dimensions-hubv2-window local-dimensions-hubv2-window--fits'
-            : 'local-dimensions-hubv2-dialog local-dimensions-hubv2-window'}
+        <Dialog labelledby={`${id}-title`}
+            className={['local-dimensions-hubv2-dialog local-dimensions-hubv2-window',
+                ...(fits ? ['local-dimensions-hubv2-window--fits'] : []), ...(width ? [WIDTHS[width]] : [])].join(' ')}
             initialFocus={heading} returnTo="opener" holds="form" onClose={onDismiss} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"

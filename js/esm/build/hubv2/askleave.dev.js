@@ -6,6 +6,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * It is the window's own: core's dialogues with a form have none. It is drawn over the window that asks, which draws it beside
  * itself and stays what is open.
  *
+ * What is waited for may have words of its own, as an import has, which goes on for minutes.
+ *
  * Whether to stop waiting is asked only while there is something to wait for. Once the save was answered the question goes and a
  * yes to it counts no more, or the window would go with an answer nobody saw.
  *
@@ -15,7 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useRef } from "react";
 import { useQuestion } from "./usequestion";
-const useAskToLeave = /* @__PURE__ */ __name((labels) => {
+const useAskToLeave = /* @__PURE__ */ __name((labels, words) => {
   const { ask, drop, open, layer } = useQuestion(labels);
   const waiting = useRef(null);
   return {
@@ -34,8 +36,8 @@ const useAskToLeave = /* @__PURE__ */ __name((labels) => {
         });
       }
       const answer = ask({
-        title: labels.hubv2_form_leave_title,
-        body: labels.hubv2_form_leave,
+        title: words?.title ?? labels.hubv2_form_leave_title,
+        body: words?.body ?? labels.hubv2_form_leave,
         yes: labels.hubv2_form_leave_button,
         no: labels.hubv2_form_keepwaiting
       });

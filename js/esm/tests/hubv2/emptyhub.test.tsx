@@ -39,7 +39,6 @@ jest.mock('../../src/hubv2/amd', () => ({
         'local_dimensions/central/context': {follow},
         'local_dimensions/central/preferences': {getNav: () => ({showhiddencats: false})},
         'local_dimensions/central/structure': {showFramework, whenNothingIsOpen: (task: () => void) => task()},
-        'local_dimensions/central/frameworks': {listenForScale: jest.fn()},
         'local_dimensions/central/toast': {add: jest.fn().mockResolvedValue(undefined)},
     }[name] ?? {}),
 }));
@@ -122,9 +121,25 @@ describe('the hub with no structure', () => {
         fireEvent.click(named('central_frameworks_new') as HTMLElement);
         await settle();
         expect(shownform?.args).toEqual({id: 0, contextid: 12});
-        act(() => shownform?.onSaved({frameworkid: 42}));
+        act(() => shownform?.onSaved({frameworkid: 42}, false));
         await settle();
         expect(showFramework).toHaveBeenCalledWith(expect.anything(), 42);
+    });
+
+    it('imports it in the same window, and says that one goes on whose window was closed', async() => {
+        render(hub());
+        fireEvent.click(named('hubv2_structures_import') as HTMLElement);
+        await settle();
+        expect([shownform?.args, shownform?.submit]).toEqual([{contextid: 12}, 'core:import']);
+        expect(screen.queryByRole('status')).toBeNull();
+        let ended: (() => void) | undefined;
+        act(() => {
+            ended = shownform?.onLeft?.();
+            shownform?.onClose();
+        });
+        expect(screen.getByRole('status')).toHaveTextContent('central_frameworks_importing');
+        act(() => ended?.());
+        expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('holds a drawing of the tab back while its form is open', async() => {

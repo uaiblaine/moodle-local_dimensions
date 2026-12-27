@@ -16,15 +16,20 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useId, useRef } from "react";
 import Dialog from "./Dialog";
+const WIDTHS = { small: "local-dimensions-hubv2-window--small", medium: "local-dimensions-hubv2-window--medium" };
 const Window = /* @__PURE__ */ __name((props) => {
-  const { labels, title, busy, fits = false, onDismiss, onLostFocus, warning, warningid, foot, children } = props;
+  const { labels, title, busy, fits = false, width, onDismiss, onLostFocus, warning, warningid, foot, children } = props;
   const heading = useRef(null);
   const id = useId();
   return /* @__PURE__ */ jsxDEV(
     Dialog,
     {
       labelledby: `${id}-title`,
-      className: fits ? "local-dimensions-hubv2-dialog local-dimensions-hubv2-window local-dimensions-hubv2-window--fits" : "local-dimensions-hubv2-dialog local-dimensions-hubv2-window",
+      className: [
+        "local-dimensions-hubv2-dialog local-dimensions-hubv2-window",
+        ...fits ? ["local-dimensions-hubv2-window--fits"] : [],
+        ...width ? [WIDTHS[width]] : []
+      ].join(" "),
       initialFocus: heading,
       returnTo: "opener",
       holds: "form",
@@ -46,7 +51,7 @@ const Window = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-              lineNumber: 73,
+              lineNumber: 78,
               columnNumber: 17
             }
           ),
@@ -60,7 +65,7 @@ const Window = /* @__PURE__ */ __name((props) => {
               onClick: onDismiss,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-                lineNumber: 77,
+                lineNumber: 82,
                 columnNumber: 21
               })
             },
@@ -68,44 +73,44 @@ const Window = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-              lineNumber: 75,
+              lineNumber: 80,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 72,
+          lineNumber: 77,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-window-body", children }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 80,
+          lineNumber: 85,
           columnNumber: 13
         }),
         warning ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-            lineNumber: 83,
+            lineNumber: 88,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("p", { id: warningid, className: "mb-0", children: warning }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-            lineNumber: 84,
+            lineNumber: 89,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 82,
+          lineNumber: 87,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: foot }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 87,
+          lineNumber: 92,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "toast-wrapper mx-auto py-0 fixed-top", role: "status", "aria-live": "polite" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-          lineNumber: 90,
+          lineNumber: 95,
           columnNumber: 13
         })
       ]
@@ -114,7 +119,7 @@ const Window = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Window.tsx",
-      lineNumber: 68,
+      lineNumber: 73,
       columnNumber: 9
     }
   );

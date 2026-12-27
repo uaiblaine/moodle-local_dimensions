@@ -20,7 +20,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { asModalform, editorsIn, firstRefused, isChanged, keepInView, placeNamed, quietValues } from "./formdom";
+import {
+  asModalform,
+  editorsIn,
+  firstRefused,
+  isChanged,
+  keepInView,
+  placeNamed,
+  quietValues,
+  refusalIn
+} from "./formdom";
 import { PATIENCE, nextPhase, takes } from "./formphase";
 const BODY_RENDERED = "core/modal:bodyRendered";
 const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
@@ -33,6 +42,7 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   let patience;
   let stopped = false;
   let pressed = "";
+  let unread = "";
   let letgo = null;
   const happen = /* @__PURE__ */ __name((happening) => {
     phase = nextPhase(phase, happening);
@@ -108,7 +118,7 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
   });
   host.addEventListener(core.events.SERVER_VALIDATION_ERROR, () => {
     if (stopped) {
-      tell.refusedlate();
+      tell.refusedlate(unread);
       return;
     }
     onDrawn();
@@ -193,7 +203,10 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
       letgo?.();
       window.clearTimeout(patience);
       window.removeEventListener("submit", onSent);
-      core.updateForm = () => null;
+      core.updateForm = (answer) => {
+        unread = refusalIn(answer?.html ?? "");
+        return null;
+      };
     }, "stop")
   };
 }, "hostForm");

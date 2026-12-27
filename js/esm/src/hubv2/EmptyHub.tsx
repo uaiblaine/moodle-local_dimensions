@@ -33,6 +33,7 @@ import type {BarLayer} from './Bar';
 import {useBarFocus} from './barfocus';
 import type {BarButtons} from './barfocus';
 import FormWindow from './FormWindow';
+import {useImporting} from './importing';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
 import {useNoList} from './openlist';
@@ -93,6 +94,7 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
         formOpen: () => formRef.current !== null,
     });
 
+    const importing = useImporting();
     const waiting = context.needscategory;
     return (
         <div ref={root} className="local-dimensions-hubv2-layout local-dimensions-hubv2-emptyhub">
@@ -123,6 +125,12 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                         </button>
                     </div>
                 ) : null}
+                {importing ? (
+                    <p className="local-dimensions-hubv2-importing" role="status">
+                        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                        {labels.central_frameworks_importing}
+                    </p>
+                ) : null}
                 {!waiting && structures.canscalespage ? (
                     <a href={structures.scalesurl}>{labels.hubv2_structures_scales}</a>
                 ) : null}
@@ -133,13 +141,13 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                 </div>
             </div>
             {form ? (
-                <FormWindow labels={labels} title={form.title} formclass={form.formclass} args={form.args} links={form.links}
-                    onSaved={(answer) => {
+                <FormWindow {...form} labels={labels}
+                    onSaved={(answer, late) => {
                         // It may come after the person stopped waiting, with another form open.
                         if (formRef.current === form) {
                             showForm(null);
                         }
-                        form.saved(answer);
+                        form.saved(answer, late);
                     }}
                     onClose={() => showForm(null)}
                     onLostFocus={() => (contextbutton.current ?? title.current)?.focus()} />

@@ -17,9 +17,12 @@
  * What is done to a structure, any of those the person manages, and to the structures of a context: the one way to each,
  * for the bar's menu, the structures' list, the tree's first row and its card, and the hub that has none (EmptyHub.tsx).
  *
- * The form opens in the workspace's own window, and a new structure in the same one, and a deletion in its question
- * (usedeletion.ts); the import goes through core's dialogue (amd/src/central/frameworks.js). Every write asks for the right again,
- * in the context the structure lives in.
+ * The form opens in the workspace's own window, and a new structure and the import in the same one, and a deletion in its question
+ * (usedeletion.ts). Every write asks for the right again, in the context the structure lives in.
+ *
+ * An import may take minutes, and its window can be left. One that ends while it is open leads to the structure; one that ends
+ * after leads nowhere, and is told: in the page, and of the structure shown in the workspace's message, with the way to see it as
+ * it is now.
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
@@ -38,17 +41,19 @@
  */
 
 import {useRef, useState} from 'react';
-import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
 import type {BarPlace} from './barfocus';
 import type {ActionId} from './commands';
 import {helpsToHide, involvedOfStructure} from './deletion';
+import type {FormWindowProps} from './FormWindow';
 import {escapeHtml} from './html';
+import {leaveImport} from './importing';
 import type {MoveWords} from './move';
 import {isGone, isRefusal} from './moves';
 import {track} from './pending';
 import {deleteStructure, setFrameworkVisibility, structureDeleteCheck} from './repository';
-import {fill} from './strings';
+import ScaleOfForm from './ScaleOfForm';
+import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
 import type {StructureItem, Structures} from './types';
 import type {DeletionSubject} from './usedeletion';
@@ -57,18 +62,22 @@ import type {Places} from './useplace';
 /** The framework's form. */
 export const FRAMEWORK_FORM_CLASS = 'local_dimensions\\form\\framework_dynamic_form';
 
+/** The import's form. */
+export const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_framework_dynamic_form';
+
+/** What stands in the import's fields' place while they are on their way: the file, which is a tall one, and three more. */
+const IMPORT_ROWS = ['editor', 'separator', 'encoding', 'update'];
+
 /** The structure something is done to. */
 export type StructureTarget = Pick<StructureItem, 'id' | 'shortname' | 'visible'>;
 
-/** The form in the window: a new structure's, or one's, open at its beginning or at a field. */
-export type StructureForm = {
-    formclass: string,
-    title: string,
-    args: Record<string, unknown>,
-    section?: string,
-    links?: ReactNode,
-    // What is done with the server's answer. It may come after the person stopped waiting for it.
-    saved: (answer: unknown) => void,
+/**
+ * The form in the window: a new structure's, or one's, open at its beginning or at a field; or the import's. All of it but what
+ * follows is handed to the window as it is.
+ */
+export type StructureForm = Omit<FormWindowProps, 'labels' | 'onSaved' | 'onClose' | 'onUnread' | 'onLostFocus'> & {
+    // What is done with the server's answer. It may come after the person stopped waiting for it: `late` says so.
+    saved: (answer: unknown, late: boolean) => void,
     // The form could not be read; answers whether that was told here.
     unread?: (error: unknown) => boolean,
 };
@@ -98,8 +107,8 @@ export type StructuresOver = {
     relist: () => void,
     // The structure shown is there no more: say so and show another.
     gone: () => void,
-    // Say what became of one, with what undoes it.
-    notify: (id: number, words: MoveWords, undo: (() => void) | null) => void,
+    // Say what became of one, with what undoes it, or with the word of what its button does instead.
+    notify: (id: number, words: MoveWords, undo: (() => void) | null, way?: string) => void,
     // Ask whether to delete one, and delete it.
     askDeletion: (subject: DeletionSubject) => void,
     // Read which competencies of the structure shown are used, unless that is known.
@@ -294,21 +303,24 @@ export const useStructures = (host: StructuresHost): RunStructure => {
          * @returns {Promise} Resolves once the window is on its way.
          */
         const openForm = async(target: StructureTarget | null, section: string | undefined, from: BarPlace | null) => {
-            const [frameworks, toast] = await Promise.all([
-                load('local_dimensions/central/frameworks'),
-                load('local_dimensions/central/toast'),
-            ]);
-            // Another press may have opened it while the modules were on their way.
+            const toast = await load('local_dimensions/central/toast');
+            // Another press may have opened it while the module was on its way.
             if (latest.current.formOpen()) {
                 return;
             }
-            frameworks.listenForScale();
             const {labels, structures: {contextid, canscalespage, scalesurl}} = latest.current;
             latest.current.openForm({
                 formclass: FRAMEWORK_FORM_CLASS,
                 title: target ? labels.central_frameworks_edit : labels.central_frameworks_new,
                 args: target ? {id: target.id} : {id: 0, contextid},
                 section,
+                /**
+                 * What the form's "Configure scale" opens.
+                 *
+                 * @param {HTMLElement} host The element core draws the form in.
+                 * @returns {object} It.
+                 */
+                beside: (host) => <ScaleOfForm labels={labels} host={host} />,
                 links: canscalespage ? (
                     <a className="btn btn-link p-0 local-dimensions-hubv2-window-link" href={scalesurl} target="_blank"
                         rel="noopener noreferrer">
@@ -348,6 +360,77 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                         over.again(from);
                     }
                 },
+            });
+        };
+
+        /**
+         * Tell that an import ended, and show its structure to somebody who waited for it. Whoever closed the window is on
+         * something else: the structure they look at may be the one that was updated, and is not drawn again under them.
+         *
+         * @param {*} answer The server's answer.
+         * @param {boolean} late Whether the window was closed meanwhile.
+         * @returns {void}
+         */
+        const imported = (answer: unknown, late: boolean): void => {
+            const {labels, places, over} = latest.current;
+            const {frameworkid, competencycount} = (answer ?? {}) as {frameworkid?: number, competencycount?: number};
+            const made = Number(frameworkid ?? 0);
+            const done = fillObject(labels.central_frameworks_import_done, {count: String(Number(competencycount ?? 0))});
+            if (!late) {
+                say(done);
+                if (!places.leaving()) {
+                    places.show(made, {from: 'structure', led: true});
+                }
+                return;
+            }
+            if (over && over.shownid === made && !places.leaving()) {
+                const words = `${done} ${labels.hubv2_import_updated}`;
+                over.notify(made, {text: words, said: words, failed: false}, () => over.again(null), labels.hubv2_import_show);
+            } else {
+                // The hub with no structure has no list to look in.
+                say(over ? `${done} ${labels.hubv2_import_inlist}` : done, {type: 'success', autohide: false});
+            }
+        };
+
+        /**
+         * Open the import's window. One that is still out does not keep another from being asked for: the server lets one in at a
+         * time, and says so.
+         *
+         * @returns {void}
+         */
+        const openImport = (): void => {
+            /**
+             * Say that nobody knows how it ended.
+             *
+             * @returns {void}
+             */
+            const tellLost = (): void => say(latest.current.labels.hubv2_import_lost, {type: 'danger', autohide: false});
+            const {labels, structures: {contextid}} = latest.current;
+            if (latest.current.formOpen()) {
+                return;
+            }
+            latest.current.openForm({
+                formclass: IMPORT_FORM_CLASS,
+                title: labels.central_frameworks_import_title,
+                args: {contextid},
+                submit: labels['core:import'],
+                fits: true,
+                rows: IMPORT_ROWS,
+                words: {
+                    sending: labels.central_frameworks_importing,
+                    waiting: labels.hubv2_import_waiting,
+                    leavetitle: labels.hubv2_import_leave_title,
+                    leave: labels.hubv2_import_leave,
+                    lost: labels.hubv2_import_lost,
+                    refusedlate: labels.hubv2_import_refusedlate,
+                },
+                /**
+                 * Keep the list saying that it goes on.
+                 *
+                 * @returns {Function} Call it once it ended.
+                 */
+                onLeft: () => leaveImport(tellLost),
+                saved: imported,
             });
         };
 
@@ -438,19 +521,16 @@ export const useStructures = (host: StructuresHost): RunStructure => {
         };
 
         /**
-         * Do what asks core's dialogues or its services.
+         * Do what asks a service alone.
          *
          * @param {string} id The action.
          * @param {object|null} target The structure.
-         * @returns {Promise} Resolves once it is over, or its dialogue is on its way.
+         * @returns {Promise} Resolves once it is over.
          */
         const others = async(id: ActionId, target: StructureTarget | null): Promise<void> => {
             const frameworks = await load('local_dimensions/central/frameworks');
-            const {labels, structures: {contextid}, places, over} = latest.current;
-            if (id === 'fwimport') {
-                await frameworks.importFramework(contextid,
-                    (made: number) => places.leaving() || places.show(made, {from: 'structure', led: true}));
-            } else if (id === 'fwexport' && target) {
+            const {labels, over} = latest.current;
+            if (id === 'fwexport' && target) {
                 await frameworks.exportFramework(target.id);
             } else if (id === 'fwduplicate' && target) {
                 await frameworks.duplicate(target.id);
@@ -462,6 +542,10 @@ export const useStructures = (host: StructuresHost): RunStructure => {
         return (id, target, from) => {
             if ((id === 'fwhide' || id === 'fwshow') && target) {
                 setVisibility(target, id === 'fwshow');
+                return;
+            }
+            if (id === 'fwimport') {
+                openImport();
                 return;
             }
             if (id === 'fwdelete') {

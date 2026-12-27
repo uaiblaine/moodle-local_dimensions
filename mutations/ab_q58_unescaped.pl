@@ -1,1 +1,1 @@
-s/\x27idnumber\x27 => s\(\$idnumber\)/\x27idnumber\x27 => \$idnumber/;
+s/array_map\(s\(\.\.\.\), \$problem\['a'\]\)/\$problem['a']/;

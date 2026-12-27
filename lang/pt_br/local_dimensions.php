@@ -165,6 +165,7 @@ $string['central_frameworks_configurescale'] = 'Configurar escala';
 $string['central_frameworks_duplicate'] = 'Duplicar';
 $string['central_frameworks_edit'] = 'Editar estrutura';
 $string['central_frameworks_export_done'] = 'Estrutura exportada.';
+$string['central_frameworks_import_busy'] = 'Outra importação ainda está em andamento. Espere ela terminar e então procure a estrutura na lista.';
 $string['central_frameworks_import_delimiter'] = 'Separador do CSV';
 $string['central_frameworks_import_done'] = 'Importação concluída: {$a->count} competências processadas.';
 $string['central_frameworks_import_emptyscale'] = 'O CSV não traz os valores de escala da estrutura, então nenhuma escala pode ser escolhida.';
@@ -177,17 +178,19 @@ $string['central_frameworks_import_noframeworkrow'] = 'O CSV não tem a linha da
 $string['central_frameworks_import_rows'] = 'Nada foi importado. Corrija primeiro estas linhas do arquivo. {$a}';
 $string['central_frameworks_import_rows_format'] = 'Linhas cujo formato da descrição não é um dos que o Moodle aceita (0, 1, 2 ou 4): {$a}.';
 $string['central_frameworks_import_rows_line'] = 'linha {$a}, contada a partir do cabeçalho';
+$string['central_frameworks_import_rows_more'] = '{$a->rows} e mais {$a->more}';
 $string['central_frameworks_import_rows_noidnumber'] = 'Linhas sem número de identificação, contadas a partir do cabeçalho: {$a}.';
 $string['central_frameworks_import_rows_noname'] = 'Competências sem nome curto: {$a}.';
 $string['central_frameworks_import_rows_orphans'] = 'Competências sem ligação com a estrutura, porque o número de identificação do pai não corresponde a nenhuma outra linha ou as linhas se indicam como pai umas das outras: {$a}.';
 $string['central_frameworks_import_rows_repeated'] = 'Números de identificação usados por mais de uma linha: {$a}.';
 $string['central_frameworks_import_scalename'] = 'Escala de competência: {$a}';
 $string['central_frameworks_import_scalenotallowed'] = 'Esta importação precisa de uma escala do site que você não pode criar. Peça a quem gerencia as escalas do site que crie antes uma escala com estes itens: {$a}';
+$string['central_frameworks_import_takenhere'] = 'Esta estrutura já está aqui. Marque “Atualizar a estrutura existente…” para atualizá-la ou altere o número de identificação no arquivo para importar uma cópia.';
 $string['central_frameworks_import_title'] = 'Importar estrutura de CSV';
 $string['central_frameworks_import_updateexisting'] = 'Atualizar a estrutura existente com o mesmo número de identificação';
 $string['central_frameworks_import_updateexisting_help'] = 'O que acontece quando já existe uma estrutura com o número de identificação do arquivo.
 
-* **Marcada**: a estrutura com esse número de identificação neste contexto é atualizada no lugar. As competências são casadas pelo número de identificação: as existentes recebem os valores do arquivo, inclusive descrições e regras vazias, as novas são adicionadas e nenhuma é removida. Uma estrutura oculta continua oculta.
+* **Marcada**: a estrutura com esse número de identificação neste contexto é atualizada no lugar. As competências são casadas pelo número de identificação: as existentes recebem os valores do arquivo, inclusive descrições e regras vazias, mas mantêm a escala que têm; as novas são adicionadas e nenhuma é removida; competências relacionadas são adicionadas e nenhuma é removida. Uma estrutura oculta continua oculta.
 * **Desmarcada**: uma nova estrutura é sempre criada, então o número de identificação dela não pode estar em uso em nenhum lugar do site.
 
 **Quando usar cada uma**
@@ -196,6 +199,7 @@ $string['central_frameworks_import_updateexisting_help'] = 'O que acontece quand
 * Você quer uma segunda estrutura baseada na primeira: deixe desmarcada e altere o número de identificação na linha da estrutura do arquivo.
 
 **Exemplo**: com a opção marcada, um arquivo cuja linha da estrutura traz "NURS-2026" atualiza a estrutura "NURS-2026" desta categoria.';
+$string['central_frameworks_import_updatenote'] = 'O que o arquivo deixar vazio é apagado, inclusive as regras. As competências mantêm a escala que têm.';
 $string['central_frameworks_importing'] = 'Importando…';
 $string['central_frameworks_items'] = 'Estruturas';
 $string['central_frameworks_new'] = 'Nova estrutura';
@@ -977,6 +981,14 @@ $string['hubv2_goto_rules'] = 'com regra, na lente Regras';
 $string['hubv2_hint_actions'] = 'Ações';
 $string['hubv2_hint_drag'] = 'Arrastar';
 $string['hubv2_hint_reorder'] = 'Reordenar';
+$string['hubv2_import_inlist'] = 'A estrutura está na lista.';
+$string['hubv2_import_leave'] = 'A importação continua sem esta janela e ainda pode ser recusada. Procure a estrutura na lista mais tarde.';
+$string['hubv2_import_leave_title'] = 'Parar de esperar a importação?';
+$string['hubv2_import_lost'] = 'A conexão caiu antes de a importação terminar. Ela ainda pode estar em andamento: procure a estrutura na lista antes de importar de novo.';
+$string['hubv2_import_refusedlate'] = 'A importação foi recusada e nada foi importado.';
+$string['hubv2_import_show'] = 'Mostrar';
+$string['hubv2_import_updated'] = 'Esta estrutura foi atualizada.';
+$string['hubv2_import_waiting'] = 'Ainda importando. Um arquivo grande pode levar minutos. Você pode esperar ou fechar esta janela: a importação continua.';
 $string['hubv2_insights_failed'] = 'Não foi possível ler o uso, as regras e os achados da estrutura.';
 $string['hubv2_insights_loading'] = 'Lendo o uso, as regras e as relações da estrutura…';
 $string['hubv2_insights_retry'] = 'Tentar de novo';
@@ -1218,6 +1230,15 @@ $string['hubv2_rule_unread'] = 'Não foi possível ler as competências filhas.'
 $string['hubv2_rule_unsaved'] = 'Não foi possível ler a estrutura, então nada foi salvo. O que você digitou foi mantido.';
 $string['hubv2_rule_which'] = 'Regra';
 $string['hubv2_scale'] = 'Escala';
+$string['hubv2_scale_choose'] = 'Escolha uma escala primeiro.';
+$string['hubv2_scale_default_of'] = '{$a}: Padrão';
+$string['hubv2_scale_inuse'] = 'Esta escala está em uso. As avaliações já feitas mantêm o resultado que tinham.';
+$string['hubv2_scale_nodefault'] = 'Escolha o valor padrão.';
+$string['hubv2_scale_noproficient'] = 'Marque pelo menos um valor proficiente.';
+$string['hubv2_scale_notproficient'] = 'O valor padrão não é proficiente: o que uma regra concluir não contará como concluído.';
+$string['hubv2_scale_proficient_of'] = '{$a}: Proficiente';
+$string['hubv2_scale_title'] = 'Configurar escala: {$a}';
+$string['hubv2_scale_unread'] = 'Não foi possível ler os valores da escala.';
 $string['hubv2_scale_values'] = '{$a->name}, {$a->count} valores';
 $string['hubv2_scale_values_one'] = '{$a->name}, 1 valor';
 $string['hubv2_search'] = 'Buscar na árvore';

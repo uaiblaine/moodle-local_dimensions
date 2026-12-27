@@ -28,12 +28,11 @@ import {track} from '../../src/hubv2/pending';
 import {deleteStructure, setFrameworkVisibility, structureDeleteCheck} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
 import type {DeletionSubject} from '../../src/hubv2/usedeletion';
-import {FRAMEWORK_FORM_CLASS, useStructures, useWrites} from '../../src/hubv2/usestructures';
+import {OUT_FOR} from '../../src/hubv2/importing';
+import {FRAMEWORK_FORM_CLASS, IMPORT_FORM_CLASS, useStructures, useWrites} from '../../src/hubv2/usestructures';
 import type {RunStructure, StructureForm, Writes} from '../../src/hubv2/usestructures';
 
-const frameworks = {
-    listenForScale: jest.fn(), importFramework: jest.fn(), duplicate: jest.fn(), exportFramework: jest.fn(),
-};
+const frameworks = {duplicate: jest.fn(), exportFramework: jest.fn()};
 const add = jest.fn();
 jest.mock('../../src/hubv2/amd', () => ({
     notifyError: jest.fn(() => Promise.resolve()),
@@ -49,7 +48,8 @@ const check = structureDeleteCheck as unknown as jest.Mock;
 const erase = deleteStructure as unknown as jest.Mock;
 const labels = new Proxy({
     'hubv2_fw_nowhidden': '{$a} HIDDEN', 'hubv2_fw_nowvisible': '{$a} VISIBLE', 'hubv2_fw_visibilityunknown': '{$a} UNKNOWN',
-    'hubv2_unread': 'UNREAD', 'hubv2_delete_unknown': '{$a} UNKNOWN',
+    'hubv2_unread': 'UNREAD', 'hubv2_delete_unknown': '{$a} UNKNOWN', 'central_frameworks_import_done': '{$a->count} IMPORTED.',
+    'hubv2_import_inlist': 'IN THE LIST.', 'hubv2_import_updated': 'UPDATED.', 'hubv2_import_lost': 'LOST',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 const OPEN = {id: 5, shortname: 'Maths', visible: true};
 const OTHER = {id: 9, shortname: 'Arts', visible: true};
@@ -217,11 +217,12 @@ describe('an answer that comes when the person is on the way to another structur
         leaving = false;
         await run('fwimport', null, null);
         leaving = going;
-        frameworks.importFramework.mock.lastCall[1](31);
+        form?.saved({frameworkid: 31, competencycount: 3}, false);
         leaving = false;
+        form = null;
         await run('fwnew', null, null);
         leaving = going;
-        form?.saved({frameworkid: 32});
+        form?.saved({frameworkid: 32}, false);
         expect(show.mock.calls.map(([id]) => id)).toEqual(going ? [] : [0, 31, 32]);
     });
 });
@@ -298,7 +299,6 @@ describe('the form', () => {
         }
         expect(opened).toEqual([undefined, 'taxonomies[1]', 'scaleid'].map((section) =>
             [FRAMEWORK_FORM_CLASS, {id: 9}, section, 'central_frameworks_edit']));
-        expect(frameworks.listenForScale).toHaveBeenCalledTimes(3);
     });
 
     it('opens no other while one is open', async() => {
@@ -330,15 +330,15 @@ describe('the form', () => {
     it('shows the structure shown again once saved, and draws nothing for another', async() => {
         const run = draw();
         await run('fwedit', OTHER, 'structure');
-        form?.saved({frameworkid: 9});
+        form?.saved({frameworkid: 9}, false);
         expect([add.mock.calls, over.again.mock.calls, show.mock.calls]).toEqual([[['central_frameworks_saved']], [], []]);
         form = null;
         await run('fwedit', OPEN, 'menu');
-        form?.saved({frameworkid: 5});
+        form?.saved({frameworkid: 5}, false);
         expect(over.again.mock.calls).toEqual([['menu']]);
         // The person has gone on to another meanwhile: it is said, and nothing is drawn.
         leaving = true;
-        form?.saved({frameworkid: 5});
+        form?.saved({frameworkid: 5}, false);
         expect([over.again.mock.calls.length, add.mock.calls.length]).toEqual([1, 3]);
     });
 
@@ -348,7 +348,7 @@ describe('the form', () => {
             show.mockClear();
             await draw(empty)('fwnew', null, null);
             expect([form?.args, form?.title]).toEqual([{id: 0, contextid: 12}, 'central_frameworks_new']);
-            form?.saved({frameworkid: 31});
+            form?.saved({frameworkid: 31}, false);
             expect(show.mock.calls).toEqual([[31, {from: 'structure', led: true}]]);
         }
     });
@@ -453,5 +453,74 @@ describe('a copy', () => {
         expect([frameworks.duplicate.mock.calls, over.relist.mock.calls.length, show.mock.calls]).toEqual([[[9]], 1, []]);
         expect(add).toHaveBeenLastCalledWith('hubv2_fw_duplicated', {type: 'success'});
         expect((track as jest.Mock).mock.calls.map(([name]) => name)).toEqual(['framework']);
+    });
+});
+
+describe('an import', () => {
+    const LISTED = ['3 IMPORTED. IN THE LIST.', {type: 'success', autohide: false}];
+
+    it('opens in the same window as the form, with its own button and words, and one at a time', async() => {
+        const run = draw();
+        await run('fwimport', null, 'structure');
+        expect(form).toMatchObject({formclass: IMPORT_FORM_CLASS, args: {contextid: 12}, submit: 'core:import', fits: true,
+            title: 'central_frameworks_import_title', words: {lost: 'LOST', sending: 'central_frameworks_importing'}});
+        const first = form;
+        await run('fwimport', null, null);
+        expect(form).toBe(first);
+    });
+
+    it('leads to its structure while its window is open', async() => {
+        for (const empty of [false, true]) {
+            form = null;
+            [show, add].forEach((mock) => mock.mockClear());
+            await draw(empty)('fwimport', null, null);
+            form?.saved({frameworkid: 31, competencycount: 3}, false);
+            await settle();
+            expect([show.mock.calls, add.mock.calls]).toEqual(
+                [[[31, {from: 'structure', led: true}]], [['3 IMPORTED.', {type: 'success'}]]]);
+        }
+    });
+
+    it('leads nowhere once its window was closed, and is told, of a list only where there is one', async() => {
+        for (const empty of [false, true]) {
+            form = null;
+            add.mockClear();
+            await draw(empty)('fwimport', null, null);
+            form?.saved({frameworkid: 31, competencycount: 3}, true);
+            await settle();
+            expect(add.mock.calls).toEqual([empty ? ['3 IMPORTED.', LISTED[1]] : LISTED]);
+        }
+        expect([show.mock.calls, over.again.mock.calls, over.notify.mock.calls]).toEqual([[], [], []]);
+    });
+
+    it('that updated the structure shown says so then, with the way to see it, and draws nothing by itself', async() => {
+        const run = draw();
+        await run('fwimport', null, null);
+        form?.saved({frameworkid: OPEN.id, competencycount: 3}, true);
+        await settle();
+        const [id, words, see, way] = over.notify.mock.lastCall;
+        expect([id, words.text, words.failed, way]).toEqual([5, '3 IMPORTED. UPDATED.', false, 'hubv2_import_show']);
+        expect([over.again.mock.calls, show.mock.calls, add.mock.calls]).toEqual([[], [], []]);
+        see();
+        expect(over.again).toHaveBeenCalledTimes(1);
+        // The person has gone on to another: that one's message is not for it.
+        over.notify.mockClear();
+        leaving = true;
+        form?.saved({frameworkid: OPEN.id, competencycount: 3}, true);
+        await settle();
+        expect([over.notify.mock.calls, add.mock.calls]).toEqual([[], [LISTED]]);
+    });
+
+    it('that never answers is said to be lost in the end, and not when it did', async() => {
+        const run = draw();
+        await run('fwimport', null, null);
+        jest.useFakeTimers();
+        const ended = form?.onLeft?.();
+        ended?.();
+        form?.onLeft?.();
+        jest.advanceTimersByTime(OUT_FOR);
+        jest.useRealTimers();
+        await settle();
+        expect(add.mock.calls).toEqual([['LOST', {type: 'danger', autohide: false}]]);
     });
 });

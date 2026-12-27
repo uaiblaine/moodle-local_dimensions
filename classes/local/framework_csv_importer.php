@@ -45,6 +45,12 @@ use local_dimensions\scss_manager;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class framework_csv_importer {
+    /** @var int How many rows with the same mistake are named; the rest are counted. */
+    private const int NAMED_ROWS = 20;
+
+    /** @var int How long to wait for another import, in seconds. */
+    private const int LOCK_TIMEOUT = 10;
+
     /** @var array The parsed CSV (framework record, flat competencies map). */
     private $parsed;
 
@@ -83,15 +89,16 @@ class framework_csv_importer {
     }
 
     /**
-     * Import the framework and its competency tree.
+     * Import the framework and its competency tree, one import of the site at a time.
+     *
+     * The one before is a transaction still open: until it ends no reading finds its structure, nor the scale it creates. The lock
+     * is the site's and not the ID number's because two files may need the same new scale.
      *
      * @return array{frameworkid: int, competencycount: int}
-     * @throws \moodle_exception When the CSV carries no framework row or a row the import would drop, or needs a
-     *     site scale the user may not create.
+     * @throws \moodle_exception When the CSV carries no framework row or a row the import would drop, when its ID number is
+     *     another structure's, when it needs a site scale the user may not create, or when another import is still running.
      */
     public function import(): array {
-        global $DB;
-
         // The importer checks what it can check itself instead of trusting its one caller, and before it provisions anything.
         require_capability('moodle/competency:competencymanage', $this->context);
 
@@ -109,12 +116,36 @@ class framework_csv_importer {
         raise_memory_limit(MEMORY_EXTRA);
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
 
-        // Build the in-memory tree (framework children matched by parentidnumber).
-        $this->add_children($fw, '');
+        $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')->get_lock('framework_import', self::LOCK_TIMEOUT);
+        if (!$lock) {
+            throw new \moodle_exception('central_frameworks_import_busy', 'local_dimensions');
+        }
+        try {
+            return $this->import_locked($fw);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Ask again what another import may have changed, and write, under the import lock.
+     *
+     * @param \stdClass $fw The parsed framework record.
+     * @return array See import().
+     * @throws \moodle_exception See import().
+     */
+    private function import_locked(\stdClass $fw): array {
+        global $DB;
 
         /* Refuse before the import's first write: inside a caller's own transaction a rollback here
            would not undo these rows alone, it would force the caller's whole transaction to roll back. */
-        $this->assert_scales_available($fw);
+        $problem = self::idnumber_problem((string) $fw->idnumber, $this->context, $this->updateexisting) ?? $this->scale_problem();
+        if ($problem) {
+            throw new \moodle_exception($problem['key'], 'local_dimensions', '', $problem['a']);
+        }
+
+        // Build the in-memory tree (framework children matched by parentidnumber).
+        $this->add_children($fw, '');
 
         $transaction = $DB->start_delegated_transaction();
         try {
@@ -164,9 +195,44 @@ class framework_csv_importer {
         ];
         $sentences = [];
         foreach (array_filter($problems) as $key => $rows) {
-            $sentences[] = get_string($key, 'local_dimensions', implode(', ', $rows));
+            $named = implode(', ', array_slice($rows, 0, self::NAMED_ROWS));
+            $more = count($rows) - self::NAMED_ROWS;
+            $sentences[] = get_string($key, 'local_dimensions', $more > 0
+                ? get_string('central_frameworks_import_rows_more', 'local_dimensions', ['rows' => $named, 'more' => $more])
+                : $named);
         }
         return implode(' ', $sentences);
+    }
+
+    /**
+     * What to say when the file's structure ID number is another structure's, which core refuses site-wide.
+     *
+     * In update mode the structure of this context with that number is the one to update, not a collision; without it, the one
+     * thing to say of it is that it can be updated. Asked by the form and again by import(), once no other import is running.
+     *
+     * @param string $idnumber The structure's ID number in the file.
+     * @param \context $target Where it is imported.
+     * @param bool $updateexisting Whether the import updates the structure of this context.
+     * @return array{key: string, a: mixed}|null The string and what it names, as plain text; null when the import may go on. It
+     *     names the other structure's place only for somebody who may read it there and discover its category.
+     */
+    public static function idnumber_problem(string $idnumber, \context $target, bool $updateexisting): ?array {
+        // The query of competency_framework::validate_idnumber(), which has the last word at the save.
+        $taken = $idnumber === '' ? false : competency_framework::get_record(['idnumber' => $idnumber]);
+        if (!$taken) {
+            return null;
+        }
+        $context = $taken->get_context();
+        if ((int) $context->id === (int) $target->id) {
+            return $updateexisting ? null : ['key' => 'central_frameworks_import_takenhere', 'a' => null];
+        }
+        if (competency_framework::can_read_context($context) && unlisted_categories::filter_by_context([$taken])) {
+            return ['key' => 'central_frameworks_import_idnumbertakenin', 'a' => [
+                'idnumber' => $idnumber,
+                'place' => $context->get_context_name(false, false, false),
+            ]];
+        }
+        return ['key' => 'central_frameworks_import_idnumbertaken', 'a' => $idnumber];
     }
 
     /**
@@ -194,15 +260,15 @@ class framework_csv_importer {
     }
 
     /**
-     * Refuse the import up front when it needs a site scale its user may not create.
+     * What to say when the import needs a site scale its user may not create, or has none for the structure.
      *
      * Mirrors which scales upsert_framework() and create_competency() will resolve: the
-     * framework's unless it is frozen, and each new competency's own.
+     * framework's unless it is frozen, and each new competency's own. Nothing is written.
      *
-     * @param \stdClass $fw The parsed framework record with its children attached.
-     * @throws \moodle_exception When a needed scale is empty (framework) or missing and not creatable.
+     * @return array{key: string, a: mixed}|null The string and what it names, as plain text; null when the import may go on.
      */
-    private function assert_scales_available(\stdClass $fw): void {
+    public function scale_problem(): ?array {
+        $fw = $this->parsed['framework'];
         $existing = null;
         $existingidnumbers = [];
         if ($this->updateexisting) {
@@ -220,7 +286,7 @@ class framework_csv_importer {
         $needed = [];
         if (!$existing || !$existing->has_user_competencies()) {
             if ($fw->scalevalues === '') {
-                throw new \moodle_exception('central_frameworks_import_emptyscale', 'local_dimensions');
+                return ['key' => 'central_frameworks_import_emptyscale', 'a' => null];
             }
             $needed[] = $fw->scalevalues;
         }
@@ -234,14 +300,15 @@ class framework_csv_importer {
         }
 
         if (has_capability('moodle/course:managescales', \context_system::instance())) {
-            return;
+            return null;
         }
         $this->load_scale_cache();
         foreach ($needed as $scalevalues) {
             if (!isset($this->scalecache[$scalevalues])) {
-                throw new \moodle_exception('central_frameworks_import_scalenotallowed', 'local_dimensions', '', $scalevalues);
+                return ['key' => 'central_frameworks_import_scalenotallowed', 'a' => $scalevalues];
             }
         }
+        return null;
     }
 
     /**
@@ -522,6 +589,6 @@ class framework_csv_importer {
             return $config;
         }
         $decoded[0]->scaleid = $scaleid;
-        return json_encode($decoded);
+        return helper::scaleconfig_as_core(json_encode($decoded));
     }
 }

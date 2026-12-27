@@ -87,14 +87,10 @@ export type PreferencesModule = {
 };
 
 /**
- * Local_dimensions/central/frameworks: the framework actions that go through core's dialogues or its own services
- * (usestructures.tsx), and the listeners behind the framework form's "Configure scale", which its window needs. Each write goes
- * through a service or a form that checks moodle/competency:competencymanage in the framework's context (or, to import, in the
- * context the tab lists).
+ * Local_dimensions/central/frameworks: the copy of a framework and its file (usestructures.tsx). Each goes through a service that
+ * checks the right in the framework's own context.
  */
 export type FrameworksModule = {
-    listenForScale: () => void,
-    importFramework: (contextid: number, onImported: (id: number) => void) => Promise<void>,
     duplicate: (id: number) => Promise<unknown>,
     exportFramework: (id: number) => Promise<void>,
 };

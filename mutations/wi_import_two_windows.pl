@@ -1,0 +1,1 @@
+s/            if \(latest\.current\.formOpen\(\)\) \{\n                return;\n            \}\n            latest\.current\.openForm\(\{\n                formclass: IMPORT/            latest.current.openForm({\n                formclass: IMPORT/;
