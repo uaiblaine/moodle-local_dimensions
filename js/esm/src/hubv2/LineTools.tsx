@@ -65,8 +65,12 @@ export type LineToolsProps = {
     canmanage: boolean,
     // The pairs whose write is out.
     out: ReadonlySet<string>,
-    // Whether it stands at the map's foot, which places it.
+    // Whether it stands at the map's foot, which places it; and what else stands there, another value whenever that changes: on the
+    // map it is held over that.
     foot: boolean,
+    stands: string,
+    // Whether the window is a low one (toolgroups.LOW_PAGE).
+    low: boolean,
     // Where the cards are, in the map's own measure.
     positions: Record<string, Point>,
     canvas: RefObject<HTMLElement | null>,
@@ -95,22 +99,31 @@ const BESIDE = '.local-dimensions-hubv2-canvas, [data-region="line-list"], [data
 type Tool = 'a' | 'b' | 'list' | 'retry' | 'branches' | 'undo' | 'next';
 
 /**
- * How wide the map leaves the toolbar, told as it changes.
+ * How wide the map leaves the toolbar, told as it changes: at its foot, what that has, which ends short of a button of the page's.
  *
  * @param {object} canvas The map's box.
+ * @param {object} toolbar The toolbar's.
+ * @param {boolean} foot Whether it stands at the map's foot.
  * @returns {number} The width, in pixels.
  */
-const useWidth = (canvas: RefObject<HTMLElement | null>): number => {
+const useWidth = (canvas: RefObject<HTMLElement | null>, toolbar: RefObject<HTMLElement | null>, foot: boolean): number => {
     const [width, setWidth] = useState(() => (canvas.current?.clientWidth ?? 0) - 2 * GAP);
     useLayoutEffect(() => {
-        const box = canvas.current;
-        if (!box || typeof ResizeObserver === 'undefined') {
+        const box = foot ? toolbar.current?.parentElement : canvas.current;
+        if (!box) {
             return undefined;
         }
-        const observer = new ResizeObserver(() => setWidth(box.clientWidth - 2 * GAP));
-        observer.observe(box);
-        return () => observer.disconnect();
-    }, [canvas]);
+        /**
+         * Take the width.
+         *
+         * @returns {void}
+         */
+        const measure = (): void => setWidth(box.clientWidth - (foot ? 0 : 2 * GAP));
+        measure();
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        observer?.observe(box);
+        return () => observer?.disconnect();
+    }, [canvas, toolbar, foot]);
     return width;
 };
 
@@ -128,10 +141,10 @@ type Stood = {serial: number, view: Viewport, corner: Point};
  */
 const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
     {shape, width: wide, stays}: {shape: string, width: number, stays: RefObject<boolean>}): void => {
-    const {rtl, open: {line, serial, round}, foot, positions, canvas, read, subscribe} = props;
+    const {rtl, open: {line, serial, round}, foot, stands, low, positions, canvas, read, subscribe} = props;
     const stood = useRef<Stood | null>(null);
     const {width: most, height: tallest} = largestTools(wide, round.map(({pairs, away}) =>
-        ({several: pairs.length > 1, branches: away, next: true})));
+        ({several: pairs.length > 1, branches: away, next: true})), low);
     useLayoutEffect(() => {
         const element = box.current;
         if (foot || !element) {
@@ -175,7 +188,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
             stop();
             observer?.disconnect();
         };
-    }, [box, canvas, foot, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
+    }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
 };
 
 /**
@@ -412,7 +425,7 @@ const Acts = (props: Omit<LineToolsProps, 'onNext'> & {tools: Tool[], form: Tool
  * @returns {ReactNode} The toolbar.
  */
 const LineTools = (props: LineToolsProps): ReactNode => {
-    const {labels, rtl, open, names, out, foot, canvas, onGo, onNext, onPressed} = props;
+    const {labels, rtl, open, names, out, foot, low, canvas, onGo, onNext, onPressed} = props;
     const {line, serial} = open;
     const box = useRef<HTMLDivElement>(null);
     const listid = useId();
@@ -421,8 +434,8 @@ const LineTools = (props: LineToolsProps): ReactNode => {
     const [first] = line.pairs;
     const ends = several ? [null, null] : [names.of(first[0]), names.of(first[1])];
     const tools = toolsOf(props);
-    const width = useWidth(canvas);
-    const form: ToolsForm = toolsForm(width, {several, branches: tools.includes('branches'), next: tools.includes('next')});
+    const width = useWidth(canvas, box, foot);
+    const form: ToolsForm = toolsForm(width, {several, branches: tools.includes('branches'), next: tools.includes('next')}, low);
     const [chosen, choose] = useState<Tool | null>(null);
     // What takes the focus as it opens: undoing, else the first name; of several, their list.
     const main = (['list', 'undo', 'retry', 'a'] as const).find((tool) => tools.includes(tool)) as Tool;

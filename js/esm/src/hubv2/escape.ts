@@ -44,7 +44,7 @@ export type EscapeFacts = {
     move: boolean,
     // Picking by area is on.
     area: boolean,
-    // Competencies are picked for the dock.
+    // Competencies are picked for the dock, or a press picks.
     picks: boolean,
     // The workspace covers the page.
     expanded: boolean,

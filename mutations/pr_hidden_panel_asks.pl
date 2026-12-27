@@ -1,1 +1,1 @@
-s#useUsage\(props\.usageaccess, side\.describes\)#useUsage(props.usageaccess, true)#;
+s#useUsage\(props\.usageaccess, side\.describes \|\| peeks\)#useUsage(props.usageaccess, true)#;

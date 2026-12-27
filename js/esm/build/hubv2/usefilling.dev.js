@@ -7,6 +7,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The focus is asked for with the change and given once it is drawn: what takes it, a heading or the name a list was left by,
  * is not there before.
  *
+ * On a narrow workspace what fills the panel comes up in its sheet (usesheet.ts), which every way of filling it asks for here.
+ * While the sheet is down what fills the panel is lowered with it: the next finding (F8) opens nothing over the item it goes to.
+ * The focus is given to nothing outside the sheet from here, which would be behind it: the sheet does that once it is gone.
+ *
  * Where the checker and the list of the picks were left lives here and not in them, since the panel draws them anew each time they
  * are gone back to.
  *
@@ -17,14 +21,34 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FRESH_CHECK } from "./findings";
 import { NONE } from "./multiselect";
-import { PLAIN, afterPick, afterSelection, opened, putAside, wentBack, withPicks, without } from "./panelstate";
+import { PLAIN, afterPick, afterSelection, lowered, opened, putAside, wentBack, withPicks, without } from "./panelstate";
+const NO_SHEET = {
+  stacked: false,
+  open: false,
+  /**
+   * Nothing comes up.
+   *
+   * @returns {void}
+   */
+  raise: /* @__PURE__ */ __name(() => void 0, "raise"),
+  /**
+   * Nothing goes down.
+   *
+   * @returns {void}
+   */
+  over: /* @__PURE__ */ __name(() => void 0, "over")
+};
 const NO_PICKS = { picked: NONE, pickedRef: { current: NONE } };
-const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
+const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS, sheet = NO_SHEET) => {
   const { heading, summary, listbutton, lensbutton } = places;
   const { pickedRef } = picks;
   const some = picks.picked.ids.length > 0;
   const [held, setHeld] = useState(PLAIN);
-  const content = useMemo(() => withPicks(held, some), [held, some]);
+  const { stacked } = sheet;
+  const low = stacked && !sheet.open;
+  const content = useMemo(() => low ? lowered(withPicks(held, some)) : withPicks(held, some), [held, some, low]);
+  const latest = useRef({ low, sheet, content });
+  latest.current = { low, sheet, content };
   const [picktrail, setPicktrail] = useState(null);
   const [check, setCheck] = useState(FRESH_CHECK);
   const checkRef = useRef(check);
@@ -44,27 +68,46 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
   }, [content, heading, summary, listbutton, lensbutton]);
   const setContent = useCallback((update) => {
     const now = pickedRef.current.ids.length > 0;
-    setHeld((current) => update(withPicks(current, now), now));
+    const down = latest.current.low;
+    setHeld((current) => {
+      const whole = withPicks(current, now);
+      return update(down ? lowered(whole) : whole, now);
+    });
   }, [pickedRef]);
+  useEffect(() => {
+    if (low && held.filling !== null && held.filling !== "picks") {
+      setHeld(lowered);
+    }
+  }, [low, held]);
+  const listed = useRef(false);
   useEffect(() => {
     if (!some) {
       setPicktrail(null);
       setHeld((current) => withPicks(current, false));
+      if (listed.current) {
+        latest.current.sheet.over("picks", true);
+      }
     }
-  }, [some]);
+    listed.current = sheet.open && content.filling === "picks";
+  }, [some, sheet.open, content]);
   const open = useCallback((filling, options = {}) => {
     focus.current = options.quiet ? null : "heading";
     fromsummary.current = options.fromsummary === true;
     setContent((current) => opened(current, filling));
+    if (!options.quiet) {
+      latest.current.sheet.raise();
+    }
   }, [setContent]);
-  const closeList = useCallback(() => {
-    focus.current = "opener";
+  const closeList = useCallback((itself = false) => {
+    focus.current = latest.current.sheet.stacked ? null : "opener";
     setContent((current) => ({ ...without(current, "list") }));
+    latest.current.sheet.over("list", itself);
   }, [setContent]);
   const leave = useCallback((trail) => setContent((current) => ({ ...current, trail })), [setContent]);
   const back = useCallback((filling) => {
     focus.current = "pressed";
     setContent((current) => wentBack(current, filling));
+    latest.current.sheet.raise();
   }, [setContent]);
   const selected = useCallback(
     (cause) => setContent((current, now) => afterSelection(current, cause, now)),
@@ -72,6 +115,7 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
   );
   const dropList = useCallback(() => setContent((current) => without(current, "list")), [setContent]);
   const clear = useCallback(() => setHeld(PLAIN), []);
+  const describe = useCallback(() => setContent(lowered), [setContent]);
   const pickedOn = useCallback(() => setContent(afterPick), [setContent]);
   const leavePicks = useCallback((trail) => setPicktrail(trail), []);
   const togglePicks = useCallback((shows) => {
@@ -81,6 +125,7 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
     }
     focus.current = "heading";
     setContent((current) => ({ ...opened(current, "picks"), asked: true }));
+    latest.current.sheet.raise();
   }, [setContent]);
   const toggleList = useCallback(() => {
     if (content.filling === "list") {
@@ -98,9 +143,11 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
   const endCheck = useCallback(() => {
     turnCheck(() => FRESH_CHECK);
     setContent((current) => without(current, "checker"));
+    latest.current.sheet.over("checker", false);
   }, [setContent, turnCheck]);
   return {
     content,
+    insheet: stacked && sheet.open,
     open,
     toggleList,
     closeList,
@@ -109,6 +156,7 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
     selected,
     dropList,
     clear,
+    describe,
     pickedOn,
     togglePicks,
     picktrail,
@@ -119,17 +167,17 @@ const useFilling = /* @__PURE__ */ __name((places, picks = NO_PICKS) => {
     endCheck
   };
 }, "useFilling");
-const useEmptied = /* @__PURE__ */ __name(({ content, closeList, dropList }, emptied) => {
+const useEmptied = /* @__PURE__ */ __name(({ content, insheet, closeList, dropList }, emptied) => {
   useEffect(() => {
     if (!emptied) {
       return;
     }
-    if (content.filling === "list" && document.activeElement?.closest('[data-region="lens"]')) {
-      closeList();
+    if (content.filling === "list" && (insheet || document.activeElement?.closest('[data-region="lens"]'))) {
+      closeList(true);
     } else {
       dropList();
     }
-  }, [emptied, content, closeList, dropList]);
+  }, [emptied, content, insheet, closeList, dropList]);
 }, "useEmptied");
 export {
   useEmptied,

@@ -15,7 +15,7 @@
 
 /**
  * Tests for the widths the workspace takes over from the page's store, and from the browser that kept one before it, and for
- * what the panes say of what fills the panel, and give the focus as they stack.
+ * what the panes say of what fills the panel, and give the focus as the panel is hidden.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -42,15 +42,14 @@ let saved: Record<string, unknown>[];
  * @param {object} props What the panel holds.
  * @returns {null} Nothing.
  */
-const Holder = ({content = PLAIN}: {content?: Content}): ReactNode => {
-    panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: false}, layout: 'both', content,
-        moving: false, root: createRef(), panes: createRef(), fallback: createRef(), onHide: jest.fn()});
+const Holder = ({content = PLAIN, workspace = 1400, sheet = false}: {content?: Content, workspace?: number, sheet?: boolean}):
+    ReactNode => {
+    panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: false}, layout: 'both', workspace, sheet, content,
+        moving: false, panes: createRef(), fallback: createRef(), onHide: jest.fn()});
     return null;
 };
 
-/** The workspace's box, whose width a test sets, and what observes it. */
-const boxes = {width: 1400, observed: [] as (() => void)[]};
-const [rootRef, panesRef, fillingRef] = [createRef<HTMLDivElement>(), createRef<HTMLDivElement>(), createRef<HTMLHeadingElement>()];
+const [panesRef, fillingRef] = [createRef<HTMLDivElement>(), createRef<HTMLHeadingElement>()];
 
 /**
  * The panes with the parts that take the focus: the divider, and the heading of what fills the panel or the panel's name.
@@ -59,12 +58,12 @@ const [rootRef, panesRef, fillingRef] = [createRef<HTMLDivElement>(), createRef<
  * @returns {object} The parts.
  */
 const Parts = ({content, hidden = false}: {content: Content, hidden?: boolean}): ReactNode => {
-    panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: hidden}, layout: 'both', content,
-        moving: false, root: rootRef, panes: panesRef, fallback: fillingRef, onHide: jest.fn()});
+    panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: hidden}, layout: 'both', workspace: 1400, sheet: false, content,
+        moving: false, panes: panesRef, fallback: fillingRef, onHide: jest.fn()});
     return (
-        <div ref={rootRef}>
+        <div>
             <div ref={panesRef} />
-            {panes.stacked || !panes.drawn ? null
+            {!panes.drawn ? null
                 : <div ref={panes.refs.divider} tabIndex={0} role="separator" data-region="panel-divider" />}
             {panes.drawn ? null : <button ref={panes.refs.rail} type="button">Show</button>}
             {content.filling ? <h4 ref={fillingRef} tabIndex={-1}>Filled</h4>
@@ -112,44 +111,29 @@ describe('the checker and a list', () => {
     });
 });
 
+describe('a workspace too narrow for the panel at its side', () => {
+    it('has it as its sheet, whose own width decides how it is drawn, and hides nothing', () => {
+        (load as unknown as jest.Mock).mockReturnValue(new Promise(() => undefined));
+        const {rerender} = render(<Holder workspace={390} />);
+        expect([panes.stacked, panes.drawn, panes.describes]).toEqual([true, false, false]);
+        rerender(<Holder workspace={390} sheet />);
+        expect([panes.drawn, panes.describes, panes.panel.shown]).toEqual([true, true, 640]);
+        Object.defineProperty(window, 'innerWidth', {value: 390, configurable: true});
+        rerender(<Holder workspace={350} sheet />);
+        expect(panes.panel.shown).toBe(390);
+        Object.defineProperty(window, 'innerWidth', {value: 1024, configurable: true});
+    });
+});
+
 describe('the focus on the panel\'s divider', () => {
-    const sizes = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
-
     beforeEach(() => {
-        boxes.width = 1400;
-        boxes.observed = [];
-        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => boxes.width});
         window.ResizeObserver = class {
-            /**
-             * Keep what is told of a new size.
-             *
-             * @param {Function} told What to call.
-             */
-            constructor(told: () => void) {
-                boxes.observed.push(told);
-            }
-
             observe = jest.fn();
             unobserve = jest.fn();
             disconnect = jest.fn();
         } as unknown as typeof ResizeObserver;
         (load as unknown as jest.Mock).mockReturnValue(new Promise(() => undefined));
     });
-    afterEach(() => {
-        if (sizes) {
-            Object.defineProperty(HTMLElement.prototype, 'clientWidth', sizes);
-        }
-    });
-
-    it.each([['checker', 'Filled'], ['list', 'Filled'], [null, 'Name']] as const)(
-        'goes to the heading of what the panel holds as the panes stack, %s', (filling, heading) => {
-            render(<Parts content={{filling, ways: [], trail: null}} />);
-            screen.getByRole('separator').focus();
-            boxes.width = 700;
-            act(() => boxes.observed.forEach((told) => told()));
-            expect(screen.queryByRole('separator')).toBeNull();
-            expect(screen.getByText(heading)).toHaveFocus();
-        });
 
     it('goes to the rail when the panel is hidden, though only a list had shown it, and nothing is saved', () => {
         const {rerender} = render(<Parts hidden content={{filling: 'list', ways: [], trail: null}} />);

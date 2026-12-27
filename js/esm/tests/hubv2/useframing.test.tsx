@@ -15,7 +15,7 @@
 
 /**
  * Tests for how the map stands over its foot: the first view framed over what was measured, never moved under a person, and the
- * least move that uncovers the current card when the foot grows.
+ * least move that keeps the current card in sight when the foot grows or the map gets smaller.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -27,6 +27,9 @@ import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {OVERLAYS, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import type {MapMeasure} from '../../src/hubv2/useframing';
+import type {Opening} from '../../src/hubv2/openingview';
+import type {MapBack} from '../../src/hubv2/useview';
 
 const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
 // A map of 600 by 500, with a foot of `foot` pixels whose legend covers its end half; the current card, near its foot.
@@ -34,18 +37,33 @@ let foot = 40;
 let view: Viewport;
 let card: Rect | null;
 let beside: {cards: number, over: number, rtl: boolean};
+let bare: Rect | null;
 let frames: (() => void)[];
 let refit: () => void;
+let zoomed: (move: (duration: number) => Promise<unknown>) => void;
+let isWhole: (view: Viewport) => boolean;
+let place: (next: Viewport) => void;
+// The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
+let map = {width: 600, height: 500, top: 0};
+let back: MapBack | null;
+let opening: Opening | null;
+let reserve: number;
+let resized: () => void;
 const flow = {
     fitView: jest.fn(async() => {
         view = {...FRAMED};
         return true;
     }),
     setCenter: jest.fn(async() => true),
+    setViewport: jest.fn(async(next: Viewport) => {
+        view = next;
+        return true;
+    }),
     getViewport: () => view,
     getZoom: () => view.zoom,
 };
 const onView = jest.fn();
+const onStands = jest.fn();
 
 /**
  * A box on the screen.
@@ -68,8 +86,11 @@ const at = (left: number, top: number, width: number, height: number): DOMRect =
 const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, dock?: number, shows?: unknown, settled?: boolean}):
     ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
-    refit = useFraming({flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
-        current: () => card, beside: () => beside, onView});
+    ({fit: refit, zoom: zoomed, place, isWhole} = useFraming({
+        flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
+        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, beside: () => beside,
+        onView, onStands,
+    }));
     return room === 0 ? null : (
         <div ref={canvas} data-testid="canvas">
             <div className="react-flow" />
@@ -93,16 +114,32 @@ beforeEach(() => {
     card = {x: 340, y: 340, width: 200, height: 72};
     beside = {cards: 532, over: 0, rtl: false};
     frames = [];
+    map = {width: 600, height: 500, top: 0};
+    [back, opening, reserve, bare] = [null, null, 0, null];
+    window.ResizeObserver = class {
+        /**
+         * Keep what is told of a new size.
+         *
+         * @param {Function} told What to call.
+         */
+        constructor(told: () => void) {
+            resized = told;
+        }
+
+        observe = jest.fn();
+        unobserve = jest.fn();
+        disconnect = jest.fn();
+    } as unknown as typeof ResizeObserver;
     jest.clearAllMocks();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(0)));
     const rects: Record<string, () => DOMRect> = {
-        'local-dimensions-hubv2-mapfoot': () => at(16, 484 - foot, 568, foot),
-        'local-dimensions-hubv2-legend': () => at(300, 484 - foot, 284, foot),
+        'local-dimensions-hubv2-mapfoot': () => at(16, map.top + map.height - 16 - foot, 568, foot),
+        'local-dimensions-hubv2-legend': () => at(300, map.top + map.height - 16 - foot, 284, foot),
     };
     const measure = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
     measure.mockImplementation(() => {
         const {className} = measure.mock.contexts.at(-1) as HTMLElement;
-        return rects[className]?.() ?? at(0, 0, 600, 500);
+        return rects[className]?.() ?? at(0, map.top, map.width, map.height);
     });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -277,6 +314,179 @@ describe('a foot that grows while somebody has the map in their hand', () => {
     });
 });
 
+describe('a map on its way to a view', () => {
+    beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
+    afterEach(() => jest.useRealTimers());
+
+    it('gets there though the peek grows with what was selected, and what grew over the card is asked for then', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        act(() => place({...FRAMED, x: 0}));
+        foot = 88;
+        rerender(<Canvas room={40} dock={48} />);
+        act(() => {
+            jest.advanceTimersByTime(349);
+        });
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        act(() => {
+            jest.advanceTimersByTime(1);
+        });
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        expect(flow.setViewport.mock.calls.map(([next]) => next.x)).toEqual([0]);
+    });
+});
+
+describe('a map that gets smaller or larger', () => {
+    beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
+    afterEach(() => {
+        jest.useRealTimers();
+        Object.defineProperty(window, 'innerHeight', {value: 768, configurable: true});
+    });
+
+    /**
+     * Frame the map, let something happen, and give it another size.
+     *
+     * @param {object} next The size, and how far down the window it is.
+     * @param {Function} meanwhile What happens before that.
+     * @returns {Promise} Resolves once the size has rested.
+     */
+    const become = async(next: Partial<typeof map>, meanwhile: () => void = () => undefined): Promise<void> => {
+        render(<Canvas room={40} />);
+        await settle();
+        meanwhile();
+        map = {...map, ...next};
+        resized();
+        act(() => {
+            jest.advanceTimersByTime(119);
+        });
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        act(() => {
+            jest.advanceTimersByTime(1);
+        });
+    };
+
+    it('waits for the size though something comes to its foot with it, as the peek does on a page made narrow', async() => {
+        card = {x: 340, y: 100, width: 200, height: 72};
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        map = {...map, width: 420};
+        // React Flow has not heard of the size yet, and would centre by the old one.
+        rerender(<Canvas room={40} dock={116} />);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        resized();
+        act(() => {
+            jest.advanceTimersByTime(120);
+        });
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('brings back a card that was in sight, by the least and at the same zoom, once the size rests', async() => {
+        card = {x: 340, y: 100, width: 200, height: 72};
+        await become({width: 420});
+        // It stood at 350 to 550 of 600: 146 of it are out of a map of 420 with 16 round it.
+        expect(flow.setCenter.mock.calls).toEqual([[210 - FRAMED.x + 146, 250 - FRAMED.y, expect.objectContaining({zoom: 1})]]);
+        expect(flow.fitView).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves one that somebody had moved out of sight, and one that is in it still', async() => {
+        card = {x: 640, y: 100, width: 200, height: 72};
+        await become({width: 420});
+        card = {x: 40, y: 100, width: 200, height: 72};
+        await become({width: 420});
+        expect(flow.setCenter).not.toHaveBeenCalled();
+    });
+
+    it('leaves one that the page was scrolled away from, whatever changes under it', async() => {
+        // The control is a page that stands where it did.
+        card = {x: 40, y: 100, width: 200, height: 72};
+        await become({height: 180});
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        flow.setCenter.mockClear();
+        map = {width: 600, height: 500, top: 0};
+        await become({height: 480}, () => {
+            map = {...map, top: -150};
+        });
+        expect(flow.setCenter).not.toHaveBeenCalled();
+    });
+
+    it('brings back one that the window\'s own height took, as when a phone is turned', async() => {
+        card = {x: 40, y: 340, width: 200, height: 72};
+        await become({}, () => Object.defineProperty(window, 'innerHeight', {value: 390, configurable: true}));
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for whoever has the map in their hand', async() => {
+        card = {x: 340, y: 100, width: 200, height: 72};
+        await become({width: 420}, () => fireEvent.pointerDown(screen.getByTestId('canvas')));
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        fireEvent.pointerUp(window);
+        act(() => {
+            jest.advanceTimersByTime(200);
+        });
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a map that comes back', () => {
+    const stood = {x: -120, y: 30, zoom: 0.9};
+
+    it('stands where it was left, and is not framed over it', async() => {
+        back = {view: stood, stood: null, follow: false};
+        render(<Canvas room={40} />);
+        await settle();
+        expect([flow.setViewport.mock.calls, flow.fitView.mock.calls.length]).toEqual([[[stood]], 0]);
+        expect(onView).toHaveBeenLastCalledWith(stood);
+    });
+
+    it('brings what became current since into sight, by the least', async() => {
+        card = {x: 700, y: 100, width: 200, height: 72};
+        back = {view: stood, stood: null, follow: true};
+        render(<Canvas room={40} />);
+        await settle();
+        // At 510 to 690 of 600: 106 to the left, with 16 round it.
+        const [[next]] = flow.setViewport.mock.calls;
+        expect([Math.round(next.x), Math.round(next.y), next.zoom]).toEqual([-226, 30, 0.9]);
+    });
+
+    describe('smaller than it was', () => {
+        // The map of a desk, 600 wide, and the narrow page's, 364.
+        const desk: MapMeasure = {view: {width: 600, height: 500}, obstacles: [], sight: {top: 0, bottom: 768}};
+        /**
+         * Draw the narrow map where the desk's was left, the same card being current.
+         *
+         * @returns {Promise} Resolves to where it stands.
+         */
+        const drawn = async(): Promise<Viewport> => {
+            map = {width: 364, height: 500, top: 0};
+            back = {view: {x: 0, y: 0, zoom: 1}, stood: desk, follow: false};
+            render(<Canvas room={40} />);
+            await settle();
+            return flow.setViewport.mock.lastCall?.[0] as Viewport;
+        };
+
+        it('brings back, by the least, the current card that was in sight there and is not here', async() => {
+            card = {x: 380, y: 100, width: 200, height: 72};
+            // It would end at 580: 232 further than a map of 364 has room for, with 16 round it.
+            expect(await drawn()).toEqual({x: -232, y: 0, zoom: 1});
+        });
+
+        it('leaves one that somebody had moved out of sight there, and one that is in sight here', async() => {
+            card = {x: 640, y: 100, width: 200, height: 72};
+            expect(await drawn()).toEqual({x: 0, y: 0, zoom: 1});
+            card = {x: 40, y: 100, width: 200, height: 72};
+            expect(await drawn()).toEqual({x: 0, y: 0, zoom: 1});
+        });
+    });
+
+    it('was as large as it was when it went, which is told once and as it goes', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        expect(onStands).not.toHaveBeenCalled();
+        rerender(<Canvas room={0} />);
+        expect(onStands.mock.calls.map(([{view: {width, height}}]) => [width, height])).toEqual([[600, 500]]);
+    });
+});
+
 describe('the way back to the whole tree', () => {
     it('is framed over the foot as it stands now', async() => {
         render(<Canvas room={40} />);
@@ -299,6 +509,115 @@ describe('the way back to the whole tree', () => {
         expect(flow.fitView.mock.calls.map((call) => (call as unknown as [{padding: {right: string}}])[0].padding.right))
             .toEqual(['32px', '97px']);
     });
+
+    it.each([[false, {right: '64px', left: '16px'}], [true, {right: '16px', left: '64px'}]])(
+        'keeps a narrow map\'s margin and gives the lines their side of it (right to left: %s)', async(rtl, sides) => {
+            Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => 374});
+            jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']});
+            opening = {top: {x: 300, y: 100}, current: null};
+            beside = {cards: 532, over: 100, rtl};
+            render(<Canvas room={40} />);
+            await settle();
+            await act(async() => {
+                refit();
+                jest.advanceTimersByTime(350);
+            });
+            jest.useRealTimers();
+            delete (HTMLElement.prototype as {clientWidth?: number}).clientWidth;
+            expect((flow.fitView.mock.lastCall as unknown as [{padding: object}])[0].padding)
+                .toEqual({...sides, top: '40px', bottom: '56px'});
+        });
+});
+
+describe('the map of a narrow workspace', () => {
+    // A column that begins at 300, 100 down, and nothing current in it.
+    const COLUMN: Opening = {top: {x: 300, y: 100}, current: null};
+    const over = {x: -236, y: -36, zoom: 1};
+    beforeEach(() => {
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']});
+        opening = COLUMN;
+    });
+    afterEach(() => jest.useRealTimers());
+    const pass = async(ms: number): Promise<void> => act(async() => {
+        jest.advanceTimersByTime(ms);
+    });
+
+    it('opens over one column, again a frame later, and never over the whole tree', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        expect(flow.setViewport.mock.calls.map(([next]) => next)).toEqual([over, over]);
+        expect([flow.fitView.mock.calls.length, onView.mock.lastCall]).toEqual([0, [over]]);
+    });
+
+    it('is not taken from under a hand by that frame', async() => {
+        render(<Canvas room={40} />);
+        await act(async() => undefined);
+        view = {...over, x: -100};
+        await settle();
+        expect(flow.setViewport).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes to the whole tree, with room for the toolbar that leaves its card, and knows that it is there', async() => {
+        reserve = 60;
+        render(<Canvas room={40} />);
+        await settle();
+        expect(isWhole(view)).toBe(false);
+        refit();
+        await pass(350);
+        expect(bottoms()).toEqual(['116px']);
+        expect([isWhole(view), isWhole({...view, x: view.x + 1})]).toEqual([true, false]);
+        refit();
+        await pass(350);
+        expect([view, isWhole(view)]).toEqual([over, false]);
+    });
+
+    it('stays over the whole tree as its foot grows: framed again over a taller one, and moved for no card', async() => {
+        reserve = 60;
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        refit();
+        await pass(350);
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        await pass(0);
+        expect([flow.fitView.mock.calls.length, flow.setCenter.mock.calls.length]).toEqual([1, 0]);
+        reserve = 0;
+        foot = 140;
+        rerender(<Canvas room={140} />);
+        await pass(0);
+        expect(bottoms()).toEqual(['116px', '156px']);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+    });
+
+    it('uncovers a card whose toolbar was out of sight already, and leaves one that was too', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        view = {...FRAMED};
+        // With its toolbar it began over the map's top.
+        [card, bare] = [{x: 340, y: -60, width: 200, height: 472}, {x: 340, y: 340, width: 200, height: 72}];
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        expect(flow.setCenter.mock.calls).toEqual([[300 - FRAMED.x, 250 - FRAMED.y + 36, expect.objectContaining({zoom: 1})]]);
+        bare = {...bare, y: 390};
+        foot = 140;
+        rerender(<Canvas room={140} />);
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends a step of the zoom though the toolbar comes to its foot on the way', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        view = {...FRAMED};
+        rerender(<Canvas room={40} shows="moved" />);
+        const step = jest.fn(async() => true);
+        zoomed(step);
+        foot = 88;
+        rerender(<Canvas room={88} shows="moved" />);
+        await pass(199);
+        expect([step.mock.calls, flow.setCenter.mock.calls.length]).toEqual([[[150]], 0]);
+        await pass(1);
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('what covers the map\'s foot', () => {
@@ -316,7 +635,7 @@ describe('what covers the map\'s foot', () => {
 
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
-            ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-maptools',
+            ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-fartools', '.local-dimensions-hubv2-maptools',
                 '.local-dimensions-hubv2-legend', '.react-flow__minimap',
                 '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast', '.local-dimensions-hubv2-linetools']);
     });
@@ -340,6 +659,10 @@ describe('what the page shows of the map', () => {
     it('ends at the window\'s end, under which a card is out of sight', () => {
         expect(viewTo(900)).toEqual({width: 600, height: 500, from: 0, to: 500});
         expect(viewTo(320)).toEqual({width: 600, height: 500, from: 0, to: 320});
+    });
+
+    it('is what the page shows wherever a card fits in it, as in a low window', () => {
+        expect(viewTo(104)).toEqual({width: 600, height: 500, from: 0, to: 104});
     });
 
     it('is the whole map where the page hardly shows it: it will be scrolled to', () => {

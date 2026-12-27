@@ -33,9 +33,6 @@ export const GAP = 8;
 /** How much of a toolbar beside a line's middle lies over the line, in pixels: enough to be seen to belong to it. */
 const ON_LINE = 16;
 
-/** Under this zoom an item's own toolbar has no room by its card on a narrow page, and neither has a line's. */
-export const FAR = 0.75;
-
 /**
  * The room the toolbar takes on one line, in pixels, as measured in Portuguese: two cut names with undoing (486) or the button of
  * several (224), and what the way to the branches (140, 40 as an icon) and going on to the next line (72) add. Under 24 rem the way
@@ -43,6 +40,9 @@ export const FAR = 0.75;
  */
 const ROW = {pair: 496, several: 236, branches: 144, icon: 48, next: 80};
 const ICONS = 384;
+
+/** What the two names give up of their width in a low window, where a second line of the toolbar would hide the line itself. */
+const NAMES_GIVE = 96;
 
 /** How tall a toolbar of each form is at most, in pixels, as measured with a mouse. */
 const TALL = {row: 48, stacked: 92};
@@ -68,11 +68,12 @@ const rowWidth = ({several = false, branches, next}: ToolsHold, icons: boolean):
  *
  * @param {number} room How wide it may be, in pixels.
  * @param {object} holds What it holds.
+ * @param {boolean} low Whether the window is a low one (toolgroups.LOW_PAGE).
  * @returns {object} The form.
  */
-export const toolsForm = (room: number, holds: ToolsHold): ToolsForm => {
+export const toolsForm = (room: number, holds: ToolsHold, low: boolean = false): ToolsForm => {
     const icons = room < ICONS;
-    return {stacked: room < rowWidth(holds, icons), icons};
+    return {stacked: room < rowWidth(holds, icons) - (low && !holds.several ? NAMES_GIVE : 0), icons};
 };
 
 /**
@@ -80,24 +81,16 @@ export const toolsForm = (room: number, holds: ToolsHold): ToolsForm => {
  *
  * @param {number} room How wide they may be, in pixels.
  * @param {Array} all What each holds.
+ * @param {boolean} low Whether the window is a low one.
  * @returns {object} The size.
  */
-export const largestTools = (room: number, all: ToolsHold[]): Size => {
-    const stacked = all.some((holds) => toolsForm(room, holds).stacked);
+export const largestTools = (room: number, all: ToolsHold[], low: boolean = false): Size => {
+    const stacked = all.some((holds) => toolsForm(room, holds, low).stacked);
     return {
-        width: stacked ? room : Math.max(0, ...all.map((holds) => rowWidth(holds, room < ICONS))),
+        width: stacked ? room : Math.min(room, Math.max(0, ...all.map((holds) => rowWidth(holds, room < ICONS)))),
         height: stacked ? TALL.stacked : TALL.row,
     };
 };
-
-/**
- * Whether the toolbar stands at the map's foot: on a narrow page whose map is far out, where a line may be a few pixels long.
- *
- * @param {number} zoom The map's zoom.
- * @param {boolean} narrow Whether the panes stand one under the other.
- * @returns {boolean} Whether it does.
- */
-export const atFoot = (zoom: number, narrow: boolean): boolean => narrow && zoom < FAR;
 
 /** What stands on the map, for the toolbar: how far down its headings go, and where its foot begins. */
 export type ToolsRoom = {width: number, from: number, to: number, head: number, foot: number};

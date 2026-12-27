@@ -26,6 +26,7 @@ import {createRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {LegendView} from '../../src/hubv2/legendview';
 import MapFoot, {NARROW} from '../../src/hubv2/MapFoot';
+import {specOf} from '../../src/hubv2/commands';
 import type {Labels} from '../../src/hubv2/strings';
 
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({MiniMap: () => <div data-testid="minimap" />}));
@@ -34,23 +35,30 @@ const labels = new Proxy({}, {get: (words, key) => String(key)}) as unknown as L
 const VIEW: LegendView = {title: 'Rules', about: '', entries: [], notice: 'A notice', status: 'ready', list: null};
 const onRoom = jest.fn();
 const onRun = jest.fn();
+const onPress = jest.fn();
 let width = 1000;
 let resized: (() => void)[] = [];
 
 /**
  * A map with its foot, which keeps whether the overview map is drawn.
  *
- * @param {object} props Whether the map is drawn, and whether a lens is on.
+ * @param {object} props Whether the map is drawn, whether a lens is on, whether the workspace is narrow, and whether the card's
+ *     toolbar or a line's stands here.
  * @returns {ReactNode} The foot.
  */
-const Canvas = ({drawn = true, lens = true}: {drawn?: boolean, lens?: boolean}): ReactNode => {
-    const [minimap, setMinimap] = useState(false);
+const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false}:
+    {drawn?: boolean, lens?: boolean, stacked?: boolean, far?: boolean, line?: boolean,
+        overview?: boolean}): ReactNode => {
+    const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
         <div>
-            <MapFoot labels={labels} rtl={false} facts={{alone: false, expand: 'enabled', collapse: 'enabled'}}
+            <MapFoot labels={labels} rtl={false} facts={{alone: false, stacked, expand: 'enabled', collapse: 'enabled'}}
                 read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
                 onMinimap={setMinimap} onRoom={onRoom}
+                far={far ? {name: 'Resources', menuopen: false, onPress,
+                    tools: {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}} : null}
+                line={line ? <div role="toolbar" aria-label="A line" /> : null}
                 legend={lens ? {labels, view: VIEW, onList: jest.fn(), onRetry: jest.fn(), lensRef} : null} />
         </div>
     ) : null;
@@ -107,6 +115,45 @@ describe('the map\'s foot', () => {
         expect(onRoom).toHaveBeenLastCalledWith(0);
         rerender(<Canvas />);
         expect(onRoom).toHaveBeenLastCalledWith(40);
+    });
+});
+
+describe('the foot on a narrow workspace', () => {
+    it('folds the legend whatever the map\'s width, and has no overview map, though one was asked for on a wide page', () => {
+        const {rerender} = render(<Canvas stacked overview />);
+        expect([isOpen(), screen.queryByTestId('minimap')]).toEqual([false, null]);
+        fireEvent.click(title());
+        expect(isOpen()).toBe(true);
+        // It is back with the width.
+        rerender(<Canvas overview />);
+        expect(screen.getByTestId('minimap')).toBeInTheDocument();
+    });
+
+    it('has the current card\'s toolbar over the map\'s own, while the card cannot carry it', () => {
+        const {container, rerender} = render(<Canvas stacked far />);
+        const foot = container.querySelector('.local-dimensions-hubv2-mapfoot') as HTMLElement;
+        expect([...foot.children].map((part) => part.className)).toEqual(['local-dimensions-hubv2-maptools',
+            'local-dimensions-hubv2-fartools', 'local-dimensions-hubv2-mapend']);
+        fireEvent.click(screen.getByRole('button', {name: 'hubv2_edit'}));
+        expect(onPress.mock.calls.map(([action]) => action)).toEqual(['edit']);
+        rerender(<Canvas stacked />);
+        expect(foot.children).toHaveLength(2);
+    });
+});
+
+describe('the toolbar of a relation\'s line at the foot', () => {
+    it('has the place of the card\'s, between the map\'s own and the legend, and gives it back as it goes', () => {
+        const order = (): (string | null)[] => screen.getAllByRole('toolbar').map((bar) => bar.getAttribute('aria-label'));
+        const {rerender} = render(<Canvas stacked={true} far={true} />);
+        const both = order();
+        expect(both).toHaveLength(2);
+        rerender(<Canvas stacked={true} far={true} line={true} />);
+        expect(order()).toEqual([both[0], 'A line']);
+        // What comes later in the page stands higher: the legend is over it (styles.css, wrap-reverse).
+        expect(screen.getByRole('toolbar', {name: 'A line'}).compareDocumentPosition(title()))
+            .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        rerender(<Canvas stacked={true} far={true} />);
+        expect(order()).toEqual(both);
     });
 });
 

@@ -125,3 +125,47 @@ export const mayTakeFocus = (active: Element | null, workspace: Element | null):
  */
 export const stayedPut = (had: Element | null, active: Element | null): boolean =>
     active === had || active === null || active === document.body || had?.isConnected === false;
+
+/** What had the focus as something was asked for, and what was written in it, when that is a field. */
+export type AskedFrom = {had: Element | null, text: string};
+
+/**
+ * What is written in a field.
+ *
+ * @param {Element|null} element What may be one.
+ * @returns {string} It, '' for anything else.
+ */
+const textOf = (element: Element | null): string => (element as HTMLInputElement | null)?.value ?? '';
+
+/**
+ * Note where somebody asks from. Asked in a layer, that is what the layer gives the focus back to: it is noted once that is gone.
+ *
+ * @param {Element|null} active What has the focus.
+ * @returns {object} It.
+ */
+export const askedFrom = (active: Element | null): AskedFrom => ({had: active, text: textOf(active)});
+
+/**
+ * Whether the focus is on the very control something was asked from: a button of the bar, or a field nobody has typed in since.
+ * What is not there any more is no place to be at, so this answers less than stayedPut() does.
+ *
+ * @param {object} from Where it was asked from.
+ * @param {Element|null} active What has the focus now.
+ * @returns {boolean} Whether it is.
+ */
+export const stillAt = ({had, text}: AskedFrom, active: Element | null): boolean =>
+    active !== null && active === had && textOf(active) === text;
+
+/** Where a walk to a competency began: what had the focus then, and the panel's sheet when it was up, null when it was not. */
+export type WalkFrom = {had: Element | null, sheet: Element | null};
+
+/**
+ * Whether a walk that arrives may take the focus to where it leads. One that began in the sheet arrives as that goes, and what had
+ * the focus goes with it whatever the person did since: it takes a focus that is on nothing, or in the sheet still.
+ *
+ * @param {object} walk Where it began.
+ * @param {Element|null} active What has the focus now.
+ * @returns {boolean} Whether it may.
+ */
+export const mayLand = ({had, sheet}: WalkFrom, active: Element | null): boolean =>
+    (sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active));

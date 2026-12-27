@@ -14,58 +14,53 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * The map's own toolbar: zoom, fit, the overview map, and with the map alone "Expand all" and "Collapse all" (toolgroups.ts says
- * what it holds).
+ * what it holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
  *
  * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts). It hears the map's view and keeps
- * the whole per cent alone, so a pan draws nothing here again.
+ * the whole per cent alone, and whether that is the view of the whole tree, so a pan draws nothing here again.
  *
  * @module     local_dimensions/hubv2/MapTools
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Fragment, useEffect, useRef, useState} from 'react';
+import {Fragment, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 import type {Viewport} from './keynav';
 import {mapTools} from './toolgroups';
 import type {Tool, ToolFacts, ToolId} from './toolgroups';
 import type {Labels} from './strings';
 import {toolbarKey} from './toolbarkeys';
+import {useViewValue} from './useviewvalue';
 import type {ViewportFeed} from './viewportfeed';
 
 /** The toolbar's props. */
 export type MapToolsProps = {
     labels: Labels,
     rtl: boolean,
-    facts: Omit<ToolFacts, 'percent'>,
+    facts: Omit<ToolFacts, 'percent' | 'whole'>,
     // The view now, and every later one.
     read: () => Viewport,
     subscribe: ViewportFeed['subscribe'],
+    // Whether a view is that of the whole tree, where the map was last taken over it; none is when not said.
+    isWhole?: (viewport: Viewport) => boolean,
     onRun: (id: ToolId) => void,
 };
 
 /**
- * The zoom in whole per cent, told again only when it changes.
+ * The zoom in whole per cent.
  *
- * @param {Function} read The view now.
- * @param {Function} subscribe Hear every later one.
+ * @param {object} viewport The view.
  * @returns {number} The per cent.
  */
-const usePercent = (read: () => Viewport, subscribe: ViewportFeed['subscribe']): number => {
-    const [percent, setPercent] = useState(() => Math.round(read().zoom * 100));
-    useEffect(() => {
-        /**
-         * Take a view.
-         *
-         * @param {object} viewport The view.
-         * @returns {void}
-         */
-        const take = (viewport: Viewport): void => setPercent(Math.round(viewport.zoom * 100));
-        take(read());
-        return subscribe(take);
-    }, [read, subscribe]);
-    return percent;
-};
+const percentOf = (viewport: Viewport): number => Math.round(viewport.zoom * 100);
+
+/**
+ * No view is that of the whole tree, where nobody says which is.
+ *
+ * @returns {boolean} False.
+ */
+const never = (): boolean => false;
 
 /**
  * The toolbar.
@@ -73,11 +68,12 @@ const usePercent = (read: () => Viewport, subscribe: ViewportFeed['subscribe']):
  * @param {object} props The props.
  * @returns {ReactNode} The toolbar.
  */
-const MapTools = ({labels, rtl, facts, read, subscribe, onRun}: MapToolsProps): ReactNode => {
-    const percent = usePercent(read, subscribe);
+const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}: MapToolsProps): ReactNode => {
+    const percent = useViewValue(read, subscribe, percentOf);
+    const whole = useViewValue(read, subscribe, isWhole);
     const [stop, setStop] = useState<ToolId>('zoomout');
     const buttons = useRef<Partial<Record<ToolId, HTMLButtonElement | null>>>({});
-    const groups = mapTools(labels, {...facts, percent});
+    const groups = mapTools(labels, {...facts, percent, whole});
     const tools = groups.flat();
     // A tool that left with the tree's coming back leaves the stop to the first one.
     const active = Math.max(0, tools.findIndex((tool) => tool.id === stop));

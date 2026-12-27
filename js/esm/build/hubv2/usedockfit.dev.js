@@ -11,13 +11,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useLayoutEffect, useRef, useState } from "react";
-const useDockFit = /* @__PURE__ */ __name((row) => {
+const useDockFit = /* @__PURE__ */ __name((row, asked = true) => {
   const [narrow, setNarrow] = useState(false);
   const whole = useRef(0);
   useLayoutEffect(() => {
     const element = row.current;
     const box = element?.parentElement;
-    if (!element || !box) {
+    if (!asked || !element || !box) {
       return void 0;
     }
     const fit = /* @__PURE__ */ __name(() => {
@@ -33,7 +33,7 @@ const useDockFit = /* @__PURE__ */ __name((row) => {
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
     observer?.observe(box);
     return () => observer?.disconnect();
-  }, [row, narrow]);
+  }, [row, narrow, asked]);
   return narrow;
 }, "useDockFit");
 export {

@@ -1,4 +1,4 @@
-import{useState as s}from"react";import{keptOf as c}from"./pickreturn";import{ROOT as i,ancestors as d}from"./tree";/**
+import{useState as c}from"react";import{keptOf as i}from"./pickreturn";import{ROOT as b,ancestors as a}from"./tree";/**
  * What the workspace keeps across a reload of its pane: the branches the viewer opened, the selection and the picks.
  *
  * An edit of the framework (its name, its taxonomies, its scale) and "Refresh" reload the Competencies tab's pane, so the
@@ -14,4 +14,4 @@ import{useState as s}from"react";import{keptOf as c}from"./pickreturn";import{RO
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */let o=null;const x=(n,r,t,p=null,a=[])=>{const m=r.expanded.filter(e=>r.nodes[e]!==void 0).map(e=>({id:e,pathids:d(r,e)})).sort((e,l)=>e.pathids.length-l.pathids.length),u={};return Object.entries(r.branches).forEach(([e,l])=>{u[Number(e)]=l.ids.length}),{frameworkid:n,expanded:m,loaded:u,selected:t!==null&&t!==i&&r.nodes[t]?{id:t,pathids:d(r,t)}:null,pane:p,picked:c(r,a)}},C=(n,r)=>n===null||n===document.body||n!==r&&r!==null&&n.contains(r),P=n=>{o=n},b=n=>{const r=o;return o=null,r&&r.frameworkid===n?r:null},k=n=>{const[r]=s(()=>({current:b(n)}));return r};export{x as carryOf,C as focusIsFree,P as hold,b as take,k as useCarried};
+ */let t=null;const C=(e,r,l,d=null,p=[],m=!1)=>{const s=r.expanded.filter(n=>r.nodes[n]!==void 0).map(n=>({id:n,pathids:a(r,n)})).sort((n,o)=>n.pathids.length-o.pathids.length),u={};return Object.entries(r.branches).forEach(([n,o])=>{u[Number(n)]=o.ids.length}),{frameworkid:e,expanded:s,loaded:u,selected:l!==null&&l!==b&&r.nodes[l]?{id:l,pathids:a(r,l)}:null,pane:d,picked:i(r,p),several:m}},P=(e,r)=>e===null||e===document.body||e!==r&&r!==null&&e.contains(r),k=e=>{t=e},f=e=>{const r=t;return t=null,r&&r.frameworkid===e?r:null},O=e=>{const[r]=c(()=>({current:f(e)}));return r};export{C as carryOf,P as focusIsFree,k as hold,f as take,O as useCarried};

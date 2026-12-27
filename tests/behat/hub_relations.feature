@@ -128,6 +128,41 @@ Feature: See the relations between competencies on the Competency hub's map, and
     Then I should see "\"Alpha\" and \"Bravo\" are now related." in the "[data-region='move-toast']" "css_element"
     And I should see "Bravo" in the "[data-region='related']" "css_element"
 
+  Scenario: On a narrow page the map is drawn for the relations asked for in the outline, and gives its place back
+    Given I change viewport size to "375x700"
+    And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Alpha']" "xpath_element"
+    And I should see "Alpha" in the "[data-region='peek']" "css_element"
+    And ".local-dimensions-hubv2-canvas" "css_element" should not exist
+    When I press Shift+F10
+    And I click on "//*[@role='menu'][@aria-label='Actions of Alpha']//button[@role='menuitem'][starts-with(normalize-space(.), 'Relations on the map')]" "xpath_element"
+    Then the focused element is "Undo relation" "button" in the "[data-region='line-tools']" "css_element"
+    And ".local-dimensions-hubv2-tree" "css_element" should not exist
+    # Escape goes back to where it was asked.
+    When I press the escape key
+    Then the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Alpha']]" "xpath_element"
+    And ".local-dimensions-hubv2-canvas" "css_element" should not exist
+    # So does undoing, whose message is told there, and is undone there with no map.
+    When I press Shift+F10
+    And I click on "//*[@role='menu'][@aria-label='Actions of Alpha']//button[@role='menuitem'][starts-with(normalize-space(.), 'Relations on the map')]" "xpath_element"
+    And the focused element is "Undo relation" "button" in the "[data-region='line-tools']" "css_element"
+    And I press the enter key
+    Then I should see "\"Alpha\" and \"Bravo\" are no longer related." in the "[data-region='move-toast']" "css_element"
+    And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Alpha']]" "xpath_element"
+    When I click on "Undo" "button" in the "[data-region='move-toast']" "css_element"
+    Then I should see "\"Alpha\" and \"Bravo\" are now related." in the "[data-region='move-toast']" "css_element"
+    And ".local-dimensions-hubv2-canvas" "css_element" should not exist
+    # The commands have it as well, by the bar alone, whose button has the focus back as they close.
+    When I click on "View options" "button"
+    And I click on "Commands" "button" in the "//*[@role='menu'][@aria-label='View options']" "xpath_element"
+    And I type "Relations on the map"
+    And I press the enter key
+    Then the focused element is "Undo relation" "button" in the "[data-region='line-tools']" "css_element"
+    When I press the escape key
+    Then the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Alpha']]" "xpath_element"
+    And ".local-dimensions-hubv2-canvas" "css_element" should not exist
+
   Scenario: A reader sees whom a line joins and cannot undo it
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"

@@ -1,4 +1,4 @@
-import{isTextField as t}from"./gestures";/**
+import{isTextField as u}from"./gestures";/**
  * Where the focus goes when one of the workspace's layers closes (a node's menu, the palette, "Move to"),
  * so it never falls to the page's body.
  *
@@ -13,4 +13,4 @@ import{isTextField as t}from"./gestures";/**
  * @module     local_dimensions/hubv2/focusreturn
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const u=[["toast",'[data-region="move-toast"]'],["tree",".local-dimensions-hubv2-tree"],["map",".local-dimensions-hubv2-canvas"]],r='[data-region="line-list"]',i=(e,n)=>e&&n[e]?e:n.outline?"outline":n.map?"map":null,m=(e,n,l)=>{const o=i(e.kind==="item"?e.pane:n,l);return o?{kind:"item",pane:o}:{kind:"none"}},s=(e,n)=>{if(e===null||e===document.body)return"nothing";if(t(e))return"field";if(e.closest(r)!==null)return"list";const l=n?.contains(e)?u.find(([,o])=>e.closest(o)!==null):void 0;return l?l[0]:"elsewhere"},c=(e,n)=>!["field","list","elsewhere"].includes(s(e,n)),d=(e,n)=>n===e||n===null||n===document.body||e?.isConnected===!1;export{i as drawnPane,s as focusPlace,m as focusReturn,c as mayTakeFocus,d as stayedPut};
+ */const r=[["toast",'[data-region="move-toast"]'],["tree",".local-dimensions-hubv2-tree"],["map",".local-dimensions-hubv2-canvas"]],s='[data-region="line-list"]',a=(n,e)=>n&&e[n]?n:e.outline?"outline":e.map?"map":null,p=(n,e,l)=>{const o=a(n.kind==="item"?n.pane:e,l);return o?{kind:"item",pane:o}:{kind:"none"}},m=(n,e)=>{if(n===null||n===document.body)return"nothing";if(u(n))return"field";if(n.closest(s)!==null)return"list";const l=e?.contains(n)?r.find(([,o])=>n.closest(o)!==null):void 0;return l?l[0]:"elsewhere"},c=(n,e)=>!["field","list","elsewhere"].includes(m(n,e)),i=(n,e)=>e===n||e===null||e===document.body||n?.isConnected===!1,t=n=>n?.value??"",x=n=>({had:n,text:t(n)}),f=({had:n,text:e},l)=>l!==null&&l===n&&t(l)===e,y=({had:n,sheet:e},l)=>e===null?i(n,l):l===null||l===document.body||e.contains(l);export{x as askedFrom,a as drawnPane,m as focusPlace,p as focusReturn,y as mayLand,c as mayTakeFocus,i as stayedPut,f as stillAt};

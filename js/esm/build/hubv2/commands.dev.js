@@ -95,7 +95,16 @@ const ACTIONS = [
   { id: "links", scope: "node", group: 3, label: "hubv2_cmd_links", icon: "fa-link", changes: true },
   { id: "appearance", scope: "node", group: 3, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
   { id: "relate", scope: "node", group: 3, label: "hubv2_cmd_relate", icon: "fa-share-nodes", changes: true },
-  { id: "lines", scope: "node", group: 3, label: "hubv2_cmd_lines", icon: "fa-bezier-curve", maponly: true, looks: true },
+  {
+    id: "lines",
+    scope: "node",
+    group: 3,
+    label: "hubv2_cmd_lines",
+    icon: "fa-bezier-curve",
+    maponly: true,
+    looks: true,
+    drawsmap: true
+  },
   {
     id: "delete",
     scope: "node",
@@ -188,12 +197,10 @@ const LENS_ACTIONS = {
 };
 const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
+const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
-  if (!node || !(node.canmanage || spec.looks) || context.moving) {
-    return "hidden";
-  }
-  if (spec.outlineonly && context.layout === "map" || spec.maponly && context.layout === "outline") {
+  if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
     return "hidden";
   }
   switch (spec.id) {
@@ -228,7 +235,7 @@ const managersState = /* @__PURE__ */ __name((id, context) => {
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
   if (view) {
-    return view === context.layout ? "hidden" : "enabled";
+    return view === context.layout || view === "both" && context.stacked ? "hidden" : "enabled";
   }
   const lens = LENS_ACTIONS[spec.id];
   if (lens) {

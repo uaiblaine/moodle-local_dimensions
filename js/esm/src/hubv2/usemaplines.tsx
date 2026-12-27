@@ -28,7 +28,8 @@
 import {useEffect, useRef, useState} from 'react';
 import type {MouseEvent, ReactNode, RefObject} from 'react';
 import {load, notifyError} from './amd';
-import type {Pane} from './focusreturn';
+import {askedFrom, stillAt} from './focusreturn';
+import type {AskedFrom, Pane} from './focusreturn';
 import {withinReach} from './gestures';
 import {FRAMEWORK_ID, competencyKey} from './graph';
 import type {CanvasEdge} from './graph';
@@ -46,7 +47,6 @@ import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {ROOT} from './tree';
 import type {Tree} from './tree';
-import {useAtFoot} from './useatfoot';
 import {useEscape} from './useescape';
 import type {EscapeHost} from './useescape';
 import {showMap} from './useframing';
@@ -62,9 +62,18 @@ import type {ViewportFeed} from './viewportfeed';
 export type MapLinesFacts = {
     labels: Labels,
     rtl: boolean,
-    // Whether the map is drawn, and whether the panes stand one under the other.
+    // Whether the map is drawn, and whether the workspace is narrow, which shows one view at a time.
     drawnmap: boolean,
     narrow: boolean,
+    // Whether the toolbar stands at the map's foot (toolgroups.toolsAway()), and what else does, another value whenever that
+    // changes.
+    away: boolean,
+    stands: string,
+    // Whether the window is a low one (toolgroups.LOW_PAGE).
+    low: boolean,
+    // Whether each of what can have the person's attention instead does: the panel's sheet, a list of the bar, picking by pressing.
+    // An open line closes as one comes, as a press on what opened it has it do.
+    others: boolean[],
     tree: Tree,
     drawn: Set<number>,
     index: InsightsIndex | null,
@@ -90,8 +99,10 @@ export type MapLinesHost = {
     tree: () => Tree,
     selected: () => number | null,
     nameOf: (id: number) => string,
-    // Whether a new parent is being picked on the map: no line is pressed meanwhile.
+    // Whether a press on the map picks, a new parent or one of several: no line is pressed meanwhile.
     picking: () => boolean,
+    // Have a pane drawn in the place of the other, on a narrow workspace.
+    draw: (pane: Pane) => void,
     // Note the map as the pane acted in; and the one last acted in, null for none yet.
     act: () => void,
     pane: () => Pane | null,
@@ -126,6 +137,8 @@ export type MapLines = {
     // Whether one is open, as of this moment, and closing it with no word on the focus.
     active: () => boolean,
     close: () => void,
+    // Whether a press on one opens it now.
+    hears: () => boolean,
     // Take a click on the map: whether it was the lines'.
     press: (event: MouseEvent) => boolean,
     // Open the lines of a competency's relations, the first of them, once they are known.
@@ -180,37 +193,80 @@ const useCardAfter = (positions: Record<string, Point>, host: RefObject<MapLines
 };
 
 /**
- * Open a competency's lines once what it is related to was read, unless the person went on to another.
+ * Open a competency's lines once what it is related to was read, unless the person went on to another. Where the outline has the
+ * place of the map, the map is drawn only then: with no relation to show, or none that could be read, they stay where they are.
+ *
+ * Asked for in the commands, the focus is by then on what those were opened from, a button of the bar as a rule: who is still there
+ * went nowhere.
  *
  * @param {object} facts What the lines are drawn from.
  * @param {object} lines The lines.
  * @param {object} host What the workspace does.
  * @returns {Function} Asks for a competency's.
  */
-const useWalk = ({labels, current, related, canvas, narrow}: MapLinesFacts, lines: Lines, host: RefObject<MapLinesHost | null>):
-((id: number) => void) => {
+const useWalk = ({labels, current, related, canvas, narrow, drawnmap}: MapLinesFacts, lines: Lines,
+    host: RefObject<MapLinesHost | null>): ((id: number) => void) => {
     // With the pane it was asked from: the toolbar stands on the map, which is the one acted in as soon as it has the focus.
-    const [wanted, setWanted] = useState<{id: number, pane: Pane | null} | null>(null);
+    const [wanted, setWanted] = useState<{id: number, pane: Pane | null, drew?: boolean} | null>(null);
+    const from = useRef<AskedFrom>({had: null, text: ''});
+    // A layer that closed with the request has given its focus back before this. The map drawn for it makes no other request.
+    useEffect(() => {
+        if (wanted && !wanted.drew) {
+            from.current = askedFrom(document.activeElement);
+        }
+    }, [wanted]);
     useEffect(() => {
         if (wanted === null || (current === wanted.id && related.status === 'loading')) {
             return;
         }
-        setWanted(null);
         const at = host.current;
-        if (current !== wanted.id || !at?.mayFocus()) {
+        const there = at?.mayFocus() === true || stillAt(from.current, document.activeElement);
+        const goes = at !== null && current === wanted.id && there;
+        const some = related.status === 'ready' && related.items.length > 0;
+        if (goes && some && !drawnmap && !wanted.drew) {
+            setWanted({...wanted, drew: true});
+            at.draw('map');
+            return;
+        }
+        setWanted(null);
+        if (!goes || (wanted.drew && !drawnmap)) {
             return;
         }
         const keys = lines.of(wanted.id);
         if (keys.length > 0) {
             // First, since the toolbar is placed by what the page shows of the map.
             showMap(canvas.current, narrow);
-            lines.show(keys, {pane: wanted.pane, key: competencyKey(wanted.id)});
+            lines.show(keys, {pane: wanted.pane, key: competencyKey(wanted.id), drew: wanted.drew});
         } else {
             tell(related.status === 'failed' ? labels.hubv2_related_failed
                 : fill(labels.hubv2_line_none, at.nameOf(wanted.id)), 'info');
         }
     });
-    return (id) => setWanted({id, pane: host.current?.pane() ?? null});
+    return (id) => setWanted({id, pane: drawnmap ? host.current?.pane() ?? null : 'outline'});
+};
+
+/**
+ * Give an item of the outline the focus once that is drawn again in the place of the map.
+ *
+ * @param {boolean} drawnmap Whether the map is drawn.
+ * @param {object} host What the workspace does.
+ * @returns {Function} Asks for the item a line was opened from.
+ */
+const useRowAfter = (drawnmap: boolean, host: RefObject<MapLinesHost | null>): ((from: LineOrigin) => void) => {
+    const [from, setFrom] = useState<LineOrigin | null>(null);
+    useEffect(() => {
+        if (from === null) {
+            return;
+        }
+        setFrom(null);
+        if (!drawnmap && host.current?.mayFocus()) {
+            host.current.focusItem(from);
+        }
+    }, [from, drawnmap, host]);
+    return (item) => {
+        host.current?.draw('outline');
+        setFrom(item);
+    };
 };
 
 /**
@@ -221,17 +277,28 @@ const useWalk = ({labels, current, related, canvas, narrow}: MapLinesFacts, line
  * @returns {object} The lines.
  */
 export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost | null>): MapLines => {
-    const {labels, rtl, drawnmap, narrow, tree, drawn, index, lens, current, related, positions, canmanage, canvas, pressedat,
-        read, subscribe, relations, uses} = facts;
+    const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, current, related, positions,
+        canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
     // Where no map is drawn there is no line either.
     const lines = useLines({
-        tree, drawn, index, current, positions, rtl, lens: drawnmap && lens, out: relations.out,
-        related: drawnmap && related.status === 'ready' ? related.items : null,
+        drawnmap, tree, drawn, index, current, positions, rtl, lens, out: relations.out,
+        related: related.status === 'ready' ? related.items : null,
     });
-    const {open, close, above} = lines;
-    const foot = useAtFoot(narrow, read, subscribe);
+    const {open, above} = lines;
+    // Whether the person had the line closed, by whatever they did instead of it, and it did not go by itself.
+    const shut = useRef(false);
+    /**
+     * Close the line for what the person does instead.
+     *
+     * @returns {void}
+     */
+    const close = (): void => {
+        shut.current = true;
+        lines.close();
+    };
     const askCard = useCardAfter(positions, host);
     const walkTo = useWalk(facts, lines, host);
+    const goBack = useRowAfter(drawnmap, host);
 
     /**
      * What the workspace does.
@@ -241,14 +308,18 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     const at = (): MapLinesHost => host.current as MapLinesHost;
 
     /**
-     * Give the focus back once the toolbar is gone: to the item it was opened from by a key, or to the map's Tab stop.
+     * Give the focus back once the toolbar is gone: to the item it was opened from by a key, in the outline again where the map had
+     * its place for this, or to the map's Tab stop.
      *
      * @param {object|null} from Where it was opened from.
+     * @param {boolean} stays Whether the person goes on on the map.
      * @returns {void}
      */
-    const giveBack = (from: LineOrigin | null): void => {
+    const giveBack = (from: LineOrigin | null, stays: boolean = false): void => {
         if (from === null) {
             at().focusMap();
+        } else if (from.drew && narrow && !stays) {
+            goBack(from);
         } else {
             at().focusItem(from);
         }
@@ -257,13 +328,26 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     /**
      * Close the toolbar, and give the focus back.
      *
+     * @param {boolean} stays Whether the person goes on on the map.
      * @returns {void}
      */
-    const leave = (): void => {
+    const leave = (stays: boolean = false): void => {
         close();
-        giveBack(open?.from ?? null);
+        giveBack(open?.from ?? null, stays);
     };
-    useEscape(open !== null, {uses, ends: {line: leave}});
+    useEscape(open !== null, {uses, ends: {line: leave.bind(null, false)}});
+
+    // As each comes, whatever was there already, and not while it lasts: a line asked for by its name while a press picks is one
+    // the person wants, and the sheet that then comes over it is another thing.
+    const were = useRef(others);
+    const latestClose = useRef(close);
+    latestClose.current = close;
+    useEffect(() => {
+        if (others.some((is, index) => is && !were.current[index])) {
+            latestClose.current();
+        }
+        were.current = others;
+    });
 
     /**
      * The first competency of the structure.
@@ -336,13 +420,16 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         }
     }, [waits, untold, words, host]);
 
-    // A line that goes by itself takes its toolbar, and what had the focus there, with it.
+    // A line that goes takes its toolbar, and what had the focus there, with it. Who had it closed is on the map, and stays there.
     const had = useRef<{from: LineOrigin | null} | null>(null);
     useEffect(() => {
         if (had.current && open === null && document.activeElement === document.body) {
-            giveBack(had.current.from);
+            giveBack(had.current.from, shut.current);
         }
         had.current = open && {from: open.from};
+        if (open === null) {
+            shut.current = false;
+        }
     });
 
     /**
@@ -354,15 +441,15 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     const press = (event: MouseEvent): boolean => {
         const point = {x: event.clientX, y: event.clientY};
         const box = canvas.current;
-        if (!box || at().picking() || !isGround(event.target as Element) || !withinReach(pressedat.current, point)) {
+        if (!box || !isGround(event.target as Element) || !withinReach(pressedat.current, point)) {
             return false;
         }
-        const under = linesUnder(box, point, read(), lines.lines);
+        const under = at().picking() ? [] : linesUnder(box, point, read(), lines.lines);
         if (under.length > 0) {
             at().act();
             lines.show(under, null);
         } else if (open) {
-            leave();
+            leave(true);
         }
         return under.length > 0 || open !== null;
     };
@@ -407,7 +494,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             return;
         }
         const hung = cardOf(line, at().selected(), drawn);
-        leave();
+        leave(true);
         track('uses', openEnds(line.pairs, {tree: at().tree, above, witness, read: getNodes, open: at().open}))
             .then(({opened, gone, unread}) => {
                 askCard(hung);
@@ -431,7 +518,9 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             names={names}
             canmanage={canmanage}
             out={relations.out}
-            foot={foot}
+            foot={away}
+            stands={stands}
+            low={low}
             positions={positions}
             canvas={canvas}
             read={read}
@@ -459,6 +548,12 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
          * @returns {string|null} The name, null for one that was not.
          */
         nameOf: (id) => names.of(id)?.name ?? null,
-        onmap: foot ? null : toolbar, atfoot: foot ? toolbar : null,
+        /**
+         * Whether a press on a line opens it.
+         *
+         * @returns {boolean} Whether it does.
+         */
+        hears: () => !at().picking(),
+        onmap: away ? null : toolbar, atfoot: away ? toolbar : null,
     };
 };

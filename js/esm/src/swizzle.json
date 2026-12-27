@@ -11,6 +11,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/BarMenu": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Boundary": {
     "eject": "risky",
     "wrap": "risky"
@@ -147,7 +151,15 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/PanelSheet": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/PanelUsage": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Peek": {
     "eject": "risky",
     "wrap": "risky"
   },

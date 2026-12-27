@@ -15,7 +15,7 @@
 
 /**
  * Tests for the bulk dock: the room it takes at the window's foot, which the message about a move and the rows stay clear of, its
- * two forms, and what its actions do while one is being written.
+ * forms, the line of a narrow workspace among them, and what its actions do while one is being written.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -31,7 +31,7 @@ import type {DockProps} from '../../src/hubv2/Dock';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 
-const labels = Object.fromEntries(KEYS.map((key) => [key, key])) as unknown as Labels;
+const labels = Object.fromEntries([...KEYS, 'core:actions'].map((key) => [key, key])) as unknown as Labels;
 
 /**
  * The dock's actions, as the registry has them.
@@ -133,6 +133,50 @@ describe('the bulk dock', () => {
         fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
         expect([document.activeElement, screen.queryByRole('menu')]).toEqual([more, null]);
         narrow();
+    });
+
+    describe('on a narrow workspace', () => {
+        const calls = {onRun: jest.fn(), onClear: jest.fn(), onList: jest.fn()};
+        const names = (): (string | null)[] =>
+            screen.getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'));
+        beforeEach(() => Object.values(calls).forEach((call) => call.mockClear()));
+
+        it('is one line whatever its room, with every action in the menu of its one button', () => {
+            const restore = sized(4000);
+            render(<Dock {...given} {...calls} actions={actions} stacked mode />);
+            expect(names()).toEqual(['hubv2_bulk_list', 'core:actions']);
+            const button = screen.getByRole('button', {name: 'core:actions'});
+            expect(button.className).toContain('btn-primary');
+            fireEvent.click(button);
+            expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(
+                ['hubv2_bulk_appearance', 'hubv2_bulk_move', 'hubv2_bulk_clear', 'hubv2_bulk_delete']);
+            fireEvent.click(screen.getByRole('menuitem', {name: 'hubv2_bulk_appearance'}));
+            expect([calls.onRun.mock.calls, document.activeElement]).toEqual([[['bulkappearance']], button]);
+            restore();
+        });
+
+        it('says how to pick while nothing is picked, in the region that counts them then, with the way out', () => {
+            const {container, rerender} = render(<Dock {...given} {...calls} count={0} actions={[]} stacked mode />);
+            const live = container.querySelector('[aria-live]');
+            expect(live).toHaveTextContent('hubv2_several_none');
+            expect(names()).toEqual(['hubv2_several_done']);
+            fireEvent.click(screen.getByRole('button', {name: 'hubv2_several_done'}));
+            expect(calls.onClear).toHaveBeenCalledTimes(1);
+            rerender(<Dock {...given} {...calls} count={2} actions={actions} stacked mode />);
+            expect(container.querySelector('[aria-live]')).toBe(live);
+            expect(live).toHaveTextContent('hubv2_bulk_selected');
+            // Control: with no press that picks there is nothing to say of it.
+            rerender(<Dock {...given} {...calls} count={0} actions={[]} stacked mode={false} />);
+            expect(screen.queryByRole('region')).toBeNull();
+        });
+
+        it('closes its menu as the last pick goes by itself, with its button', () => {
+            const {rerender} = render(<Dock {...given} {...calls} actions={actions} stacked mode />);
+            fireEvent.click(screen.getByRole('button', {name: 'core:actions'}));
+            expect(menuopen).toBe(true);
+            rerender(<Dock {...given} {...calls} count={0} actions={[]} stacked mode />);
+            expect([menuopen, screen.queryByRole('menu')]).toEqual([false, null]);
+        });
     });
 
     describe('changing its form', () => {

@@ -6,6 +6,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A group with nothing to offer is left out, and nobody draws a separator for it. What acts on the tree is here only while the
  * tree, whose head has the same buttons, is not drawn.
  *
+ * On a narrow workspace it is three buttons a finger can press, and the area's where there is a mouse: a pinch alone would shut out
+ * who has one finger. What else a wide one has is in the view options, or has no room there.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/toolgroups
@@ -14,8 +17,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { fill } from "./strings";
 const ZOOM = { min: 0.2, max: 1.5 };
+const TOOLS_ZOOM = 0.75;
+const LOW_PAGE = "(max-height: 30rem)";
+const farRoom = /* @__PURE__ */ __name((comes, low) => comes && !low ? 60 : 0, "farRoom");
+const toolsAway = /* @__PURE__ */ __name((zoom, stacked) => stacked && zoom < TOOLS_ZOOM, "toolsAway");
+const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse) => toolsAway(zoom, stacked) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
 const mapTools = /* @__PURE__ */ __name((labels, facts) => {
-  const { percent, minimap, area, alone, expand, collapse } = facts;
+  const { percent, minimap, area, alone, stacked, whole: framed, expand, collapse } = facts;
   const whole = [
     { id: "expandall", icon: "fa-angles-down", name: labels.managecompetencies_expandall, state: expand },
     { id: "collapseall", icon: "fa-angles-up", name: labels.managecompetencies_collapseall, state: collapse }
@@ -43,6 +51,22 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
       disabled: percent >= ZOOM.max * 100
     }
   ];
+  const picks = area ? [{
+    id: "pickarea",
+    icon: "fa-object-group",
+    name: labels.hubv2_area,
+    tip: labels.hubv2_area,
+    disabled: !area.usable,
+    pressed: area.on
+  }] : [];
+  if (stacked) {
+    const name = framed ? labels.hubv2_fitback : labels.hubv2_fitview;
+    return [[
+      ...zoom.filter(({ id }) => id !== "percent"),
+      { id: "fit", icon: framed ? "fa-crosshairs" : "fa-maximize", name, tip: name, disabled: false },
+      ...picks
+    ]];
+  }
   const view = [
     { id: "fit", icon: "fa-maximize", name: labels.hubv2_fitview, tip: labels.hubv2_fitview, disabled: false },
     {
@@ -53,31 +77,31 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
       disabled: false,
       pressed: minimap
     },
-    ...area ? [{
-      id: "pickarea",
-      icon: "fa-object-group",
-      name: labels.hubv2_area,
-      tip: labels.hubv2_area,
-      disabled: !area.usable,
-      pressed: area.on
-    }] : []
+    ...picks
   ];
   return [zoom, view, whole].filter((group) => group.length > 0);
 }, "mapTools");
 const SIDE = 32;
 const LINE_SIDE = 8;
-const fitOptions = /* @__PURE__ */ __name((foot, beside = null) => {
-  const zoom = beside ? Math.max(0, Math.min(1, (beside.width - SIDE - LINE_SIDE) / Math.max(1, beside.cards + beside.over))) : 0;
-  const end = `${Math.max(SIDE, Math.ceil((beside?.over ?? 0) * zoom) + LINE_SIDE)}px`;
-  const start = `${SIDE}px`;
+const HEADS = 24;
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE) => {
+  const { width, cards, over, rtl } = beside ?? { width: 0, cards: 0, over: 0, rtl: false };
+  const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
+  const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px`;
+  const start = `${margin}px`;
   return {
-    padding: { top: "56px", right: beside?.rtl ? start : end, bottom: `${foot + SIDE}px`, left: beside?.rtl ? end : start },
+    padding: { top: `${margin + HEADS}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start },
     maxZoom: 1
   };
 }, "fitOptions");
 export {
+  LOW_PAGE,
+  TOOLS_ZOOM,
   ZOOM,
+  farRoom,
   fitOptions,
-  mapTools
+  mapTools,
+  toolbarRoom,
+  toolsAway
 };
 //# sourceMappingURL=toolgroups.dev.js.map

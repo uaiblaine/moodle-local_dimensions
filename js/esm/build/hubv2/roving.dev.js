@@ -8,7 +8,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * repeated faster than React renders still walks one item a press: the next press reads the stop
  * (activeRef), not the element the browser last focused. An item not drawn yet (a page just loaded,
  * a node React Flow places a frame later) is focused on the next frames, under Moodle's pending
- * counter so that Behat waits for it. Where the stop goes after a change is selection.nextStop().
+ * counter so that Behat waits for it; not once the focus has gone elsewhere meanwhile, as to the toolbar of a line that
+ * opened on the map. Where the stop goes after a change is selection.nextStop().
  *
  * @module     local_dimensions/hubv2/roving
  * @copyright  2026 Anderson Blaine
@@ -16,6 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FRAMEWORK_ID } from "./graph";
+import { stayedPut } from "./focusreturn";
 import { entryKey } from "./keynav";
 import { notifyError } from "./amd";
 import { track } from "./pending";
@@ -64,10 +66,11 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     if (attempt()) {
       return;
     }
+    const had = document.activeElement;
     track("focus", new Promise((resolve) => {
       let frames = 0;
       const retry = /* @__PURE__ */ __name(() => {
-        if (attempt() || ++frames >= FRAMES) {
+        if (!stayedPut(had, document.activeElement) || attempt() || ++frames >= FRAMES) {
           resolve();
           return;
         }

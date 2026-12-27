@@ -86,6 +86,8 @@ export type ActionSpec = {
     maponly?: boolean,
     // It reads and changes nothing, so whoever may see the competency has it. A reader's items have no menu: the palette has it.
     looks?: boolean,
+    // On a narrow workspace, which draws one view, it is offered in the outline too, and has the map drawn itself.
+    drawsmap?: boolean,
     // Left out of the item's menu: its key, the palette or "Move to" reaches it.
     offmenu?: boolean,
     // Whether, once done, it can change what the framework's insights say (usage, rules, relations, findings):
@@ -108,7 +110,7 @@ export type ActionContext = {
     first: boolean,
     last: boolean,
     layout: Layout,
-    // Whether the workspace covers the page, and whether its panes stand one under the other; neither when not said.
+    // Whether the workspace covers the page, and whether it is too narrow for its panes side by side; neither when not said.
     expanded?: boolean,
     stacked?: boolean,
     // Whether the framework holds no competency, and whether "Expand all" is running.
@@ -131,6 +133,8 @@ export type ActionContext = {
     // How many competencies are picked for the bulk dock, and how many the last set let go of had; none when not said.
     picked?: number,
     lastpicked?: number,
+    // Whether a press picks (usebulk.ts); it does not when not said.
+    several?: boolean,
     // Whether an appearance or a deletion of the dock's is being written; it is not when not said.
     running?: boolean,
     // How many competencies the one acted on is related to, null or not said before that is read.
@@ -173,7 +177,8 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'links', scope: 'node', group: 3, label: 'hubv2_cmd_links', icon: 'fa-link', changes: true},
     {id: 'appearance', scope: 'node', group: 3, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
     {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes', changes: true},
-    {id: 'lines', scope: 'node', group: 3, label: 'hubv2_cmd_lines', icon: 'fa-bezier-curve', maponly: true, looks: true},
+    {id: 'lines', scope: 'node', group: 3, label: 'hubv2_cmd_lines', icon: 'fa-bezier-curve', maponly: true, looks: true,
+        drawsmap: true},
     {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
     {id: 'fwedit', scope: 'framework', group: 1, label: 'central_frameworks_edit', icon: 'fa-pen'},
@@ -254,11 +259,22 @@ export const lensAction = (lens: Lens): ActionId =>
 export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.id === id) as ActionSpec;
 
 /**
+ * Whether an action is for a view that is not drawn.
+ *
+ * @param {object} spec The action.
+ * @param {object} context What the decision reads.
+ * @returns {boolean} Whether it is.
+ */
+const isElsewhere = ({outlineonly, maponly, drawsmap}: ActionSpec, {layout, stacked}: ActionContext): boolean =>
+    (outlineonly && layout === 'map') || (maponly && layout === 'outline' && !(drawsmap && stacked)) || false;
+
+/**
  * Whether an action acting on one competency is offered, and whether now.
  *
  * Hidden without a competency, without the right to manage it unless the action only looks, or while a move is being picked
  * (the panel shows the move's own controls then); the inline editor's actions only while the outline is
- * drawn, picking the new parent and the relations' lines only while the map is. Shown but disabled where the action exists and
+ * drawn, picking the new parent and the relations' lines only while the map is, or, of the lines, where the one view of a narrow
+ * workspace can be the map. Shown but disabled where the action exists and
  * cannot run now: a rule without children, up for the first, down for the last, an appearance while another is being written,
  * the lines of a competency known to have no relation.
  *
@@ -268,10 +284,7 @@ export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.
  */
 const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const {node} = context;
-    if (!node || !(node.canmanage || spec.looks) || context.moving) {
-        return 'hidden';
-    }
-    if ((spec.outlineonly && context.layout === 'map') || (spec.maponly && context.layout === 'outline')) {
+    if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
         return 'hidden';
     }
     switch (spec.id) {
@@ -353,7 +366,8 @@ const managersState = (id: 'addtop' | 'pickagain', context: ActionContext): Acti
 const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const view = VIEW_ACTIONS[spec.id];
     if (view) {
-        return view === context.layout ? 'hidden' : 'enabled';
+        // A narrow workspace shows one pane at a time.
+        return view === context.layout || (view === 'both' && context.stacked) ? 'hidden' : 'enabled';
     }
     const lens = LENS_ACTIONS[spec.id];
     if (lens) {

@@ -19,7 +19,7 @@ let closed = false;
 const forgetClosed = /* @__PURE__ */ __name(() => {
   closed = false;
 }, "forgetClosed");
-const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, onClosed }) => {
+const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, touch, onClosed }) => {
   const [shown, setShown] = useState(() => told && !closed);
   if (!shown) {
     return null;
@@ -30,15 +30,16 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, onClosed 
     onClosed();
     load("local_dimensions/central/preferences").then((preferences) => preferences.saveDisplay({ classicgone: false })).catch(notifyError);
   }, "close");
+  const managed = touch ? labels.hubv2_classicgone_touch : labels.hubv2_classicgone;
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-gone", "data-region": "classic-gone", children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-      lineNumber: 83,
+      lineNumber: 86,
       columnNumber: 13
     }),
-    /* @__PURE__ */ jsxDEV("p", { role: "status", children: canmanage ? labels.hubv2_classicgone : labels.hubv2_classicgone_reader }, void 0, false, {
+    /* @__PURE__ */ jsxDEV("p", { role: "status", children: canmanage ? managed : labels.hubv2_classicgone_reader }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-      lineNumber: 84,
+      lineNumber: 87,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -51,7 +52,7 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, onClosed 
         onClick: close,
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-          lineNumber: 87,
+          lineNumber: 90,
           columnNumber: 17
         })
       },
@@ -59,13 +60,13 @@ const ClassicGone = /* @__PURE__ */ __name(({ labels, told, canmanage, onClosed 
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-        lineNumber: 85,
+        lineNumber: 88,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ClassicGone.tsx",
-    lineNumber: 82,
+    lineNumber: 85,
     columnNumber: 9
   });
 }, "ClassicGone");

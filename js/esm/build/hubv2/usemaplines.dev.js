@@ -14,6 +14,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useEffect, useRef, useState } from "react";
 import { load, notifyError } from "./amd";
+import { askedFrom, stillAt } from "./focusreturn";
 import { withinReach } from "./gestures";
 import { FRAMEWORK_ID, competencyKey } from "./graph";
 import { escapeHtml } from "./html";
@@ -23,7 +24,6 @@ import { track } from "./pending";
 import { getNodes } from "./repository";
 import { fill, fillCount } from "./strings";
 import { ROOT } from "./tree";
-import { useAtFoot } from "./useatfoot";
 import { useEscape } from "./useescape";
 import { showMap } from "./useframing";
 import { useLineNames } from "./uselinenames";
@@ -47,33 +47,67 @@ const useCardAfter = /* @__PURE__ */ __name((positions, host) => {
   }, [card, positions, host]);
   return setCard;
 }, "useCardAfter");
-const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narrow }, lines, host) => {
+const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narrow, drawnmap }, lines, host) => {
   const [wanted, setWanted] = useState(null);
+  const from = useRef({ had: null, text: "" });
+  useEffect(() => {
+    if (wanted && !wanted.drew) {
+      from.current = askedFrom(document.activeElement);
+    }
+  }, [wanted]);
   useEffect(() => {
     if (wanted === null || current === wanted.id && related.status === "loading") {
       return;
     }
-    setWanted(null);
     const at = host.current;
-    if (current !== wanted.id || !at?.mayFocus()) {
+    const there = at?.mayFocus() === true || stillAt(from.current, document.activeElement);
+    const goes = at !== null && current === wanted.id && there;
+    const some = related.status === "ready" && related.items.length > 0;
+    if (goes && some && !drawnmap && !wanted.drew) {
+      setWanted({ ...wanted, drew: true });
+      at.draw("map");
+      return;
+    }
+    setWanted(null);
+    if (!goes || wanted.drew && !drawnmap) {
       return;
     }
     const keys = lines.of(wanted.id);
     if (keys.length > 0) {
       showMap(canvas.current, narrow);
-      lines.show(keys, { pane: wanted.pane, key: competencyKey(wanted.id) });
+      lines.show(keys, { pane: wanted.pane, key: competencyKey(wanted.id), drew: wanted.drew });
     } else {
       tell(related.status === "failed" ? labels.hubv2_related_failed : fill(labels.hubv2_line_none, at.nameOf(wanted.id)), "info");
     }
   });
-  return (id) => setWanted({ id, pane: host.current?.pane() ?? null });
+  return (id) => setWanted({ id, pane: drawnmap ? host.current?.pane() ?? null : "outline" });
 }, "useWalk");
+const useRowAfter = /* @__PURE__ */ __name((drawnmap, host) => {
+  const [from, setFrom] = useState(null);
+  useEffect(() => {
+    if (from === null) {
+      return;
+    }
+    setFrom(null);
+    if (!drawnmap && host.current?.mayFocus()) {
+      host.current.focusItem(from);
+    }
+  }, [from, drawnmap, host]);
+  return (item) => {
+    host.current?.draw("outline");
+    setFrom(item);
+  };
+}, "useRowAfter");
 const useMapLines = /* @__PURE__ */ __name((facts, host) => {
   const {
     labels,
     rtl,
     drawnmap,
     narrow,
+    away,
+    stands,
+    low,
+    others,
     tree,
     drawn,
     index,
@@ -90,33 +124,50 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     uses
   } = facts;
   const lines = useLines({
+    drawnmap,
     tree,
     drawn,
     index,
     current,
     positions,
     rtl,
-    lens: drawnmap && lens,
+    lens,
     out: relations.out,
-    related: drawnmap && related.status === "ready" ? related.items : null
+    related: related.status === "ready" ? related.items : null
   });
-  const { open, close, above } = lines;
-  const foot = useAtFoot(narrow, read, subscribe);
+  const { open, above } = lines;
+  const shut = useRef(false);
+  const close = /* @__PURE__ */ __name(() => {
+    shut.current = true;
+    lines.close();
+  }, "close");
   const askCard = useCardAfter(positions, host);
   const walkTo = useWalk(facts, lines, host);
+  const goBack = useRowAfter(drawnmap, host);
   const at = /* @__PURE__ */ __name(() => host.current, "at");
-  const giveBack = /* @__PURE__ */ __name((from) => {
+  const giveBack = /* @__PURE__ */ __name((from, stays = false) => {
     if (from === null) {
       at().focusMap();
+    } else if (from.drew && narrow && !stays) {
+      goBack(from);
     } else {
       at().focusItem(from);
     }
   }, "giveBack");
-  const leave = /* @__PURE__ */ __name(() => {
+  const leave = /* @__PURE__ */ __name((stays = false) => {
     close();
-    giveBack(open?.from ?? null);
+    giveBack(open?.from ?? null, stays);
   }, "leave");
-  useEscape(open !== null, { uses, ends: { line: leave } });
+  useEscape(open !== null, { uses, ends: { line: leave.bind(null, false) } });
+  const were = useRef(others);
+  const latestClose = useRef(close);
+  latestClose.current = close;
+  useEffect(() => {
+    if (others.some((is, index2) => is && !were.current[index2])) {
+      latestClose.current();
+    }
+    were.current = others;
+  });
   const witness = /* @__PURE__ */ __name(() => at().tree().branches[ROOT]?.ids[0] ?? null, "witness");
   const tellGone = /* @__PURE__ */ __name(() => {
     tell(labels.hubv2_reveal_gone, "warning");
@@ -167,22 +218,25 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
   const had = useRef(null);
   useEffect(() => {
     if (had.current && open === null && document.activeElement === document.body) {
-      giveBack(had.current.from);
+      giveBack(had.current.from, shut.current);
     }
     had.current = open && { from: open.from };
+    if (open === null) {
+      shut.current = false;
+    }
   });
   const press = /* @__PURE__ */ __name((event) => {
     const point = { x: event.clientX, y: event.clientY };
     const box = canvas.current;
-    if (!box || at().picking() || !isGround(event.target) || !withinReach(pressedat.current, point)) {
+    if (!box || !isGround(event.target) || !withinReach(pressedat.current, point)) {
       return false;
     }
-    const under = linesUnder(box, point, read(), lines.lines);
+    const under = at().picking() ? [] : linesUnder(box, point, read(), lines.lines);
     if (under.length > 0) {
       at().act();
       lines.show(under, null);
     } else if (open) {
-      leave();
+      leave(true);
     }
     return under.length > 0 || open !== null;
   }, "press");
@@ -204,7 +258,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       return;
     }
     const hung = cardOf(line, at().selected(), drawn);
-    leave();
+    leave(true);
     track("uses", openEnds(line.pairs, { tree: at().tree, above, witness, read: getNodes, open: at().open })).then(({ opened, gone, unread }) => {
       askCard(hung);
       if (gone.length > 0) {
@@ -227,7 +281,9 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       names,
       canmanage,
       out: relations.out,
-      foot,
+      foot: away,
+      stands,
+      low,
       positions,
       canvas,
       read,
@@ -248,7 +304,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 427,
+      lineNumber: 514,
       columnNumber: 9
     }
   ) : null;
@@ -269,8 +325,14 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
      * @returns {string|null} The name, null for one that was not.
      */
     nameOf: /* @__PURE__ */ __name((id) => names.of(id)?.name ?? null, "nameOf"),
-    onmap: foot ? null : toolbar,
-    atfoot: foot ? toolbar : null
+    /**
+     * Whether a press on a line opens it.
+     *
+     * @returns {boolean} Whether it does.
+     */
+    hears: /* @__PURE__ */ __name(() => !at().picking(), "hears"),
+    onmap: away ? null : toolbar,
+    atfoot: away ? toolbar : null
   };
 }, "useMapLines");
 export {

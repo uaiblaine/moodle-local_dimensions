@@ -80,6 +80,19 @@ describe('menuKey', () => {
         expect(menuKey(items, 2, {key: 'z'}, 'z').active).toBe(2);
     });
 
+    it('goes into what an item opens by the arrow towards the end, and out of a page by the other', () => {
+        const pages = [{label: 'Back', disabled: false}, {label: 'Lens', disabled: false, opens: true},
+            {label: 'Context', disabled: true, opens: true}];
+        const [ltr, rtl] = [{rtl: false, inner: true}, {rtl: true, inner: true}];
+        expect([menuKey(pages, 1, {key: 'ArrowRight'}, '', ltr).run, menuKey(pages, 1, {key: 'ArrowLeft'}, '', rtl).run])
+            .toEqual([1, 1]);
+        expect([menuKey(pages, 1, {key: 'ArrowLeft'}, '', ltr).out, menuKey(pages, 1, {key: 'ArrowRight'}, '', rtl).out])
+            .toEqual([true, true]);
+        // One that opens nothing, or not now, and a menu with no page before it leave the arrow alone.
+        expect([0, 2].map((at) => menuKey(pages, at, {key: 'ArrowRight'}, '', ltr).handled)).toEqual([false, false]);
+        expect(menuKey(pages, 1, {key: 'ArrowLeft'})).toMatchObject({handled: false, out: false});
+    });
+
     it('leaves other keys, and keys held with Ctrl or Alt, to the page', () => {
         expect(menuKey(items, 0, {key: 'F5'}).handled).toBe(false);
         expect(menuKey(items, 0, {key: 'k', ctrlKey: true}, 'k').handled).toBe(false);

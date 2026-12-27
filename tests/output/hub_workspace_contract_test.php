@@ -168,7 +168,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertSame($switch[1], $workspace[1]);
         // The switch sends it and the workspace listens for it, each by its constant.
         $this->assertStringContainsString('new CustomEvent(LAYOUT_EVENT', $this->source('amd/src/central/structure.js'));
-        $this->assertStringContainsString('addEventListener(LAYOUT_EVENT', $this->source('js/esm/src/hubv2/Hub.tsx'));
+        $this->assertStringContainsString('addEventListener(LAYOUT_EVENT', $this->source('js/esm/src/hubv2/useview.ts'));
     }
 
     /**
@@ -244,11 +244,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
      */
     public function test_the_maps_tools_are_kept_clear_of_the_focused_card(): void {
         $framing = $this->source('js/esm/src/hubv2/useframing.ts');
-        $this->assertSame(1, preg_match("/export const OVERLAYS =\s+('[^;]+');/", $framing, $written));
-        // A long list is several strings joined.
-        $overlays = preg_replace("/'\s*\+\s*'/", '', trim($written[1], "'"));
+        $this->assertSame(1, preg_match('/export const OVERLAYS =([^;]+);/', $framing, $overlays));
+        preg_match_all("/'([^']+)'/", $overlays[1], $written);
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
+            '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-fartools"'],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
@@ -258,9 +258,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
             ],
             '.local-dimensions-hubv2-linetools' => ['LineTools.tsx', "'local-dimensions-hubv2-linetools'"],
         ];
-        $this->assertSame(array_keys($components), explode(', ', $overlays));
-        foreach ($components as [$file, $written]) {
-            $this->assertStringContainsString($written, $this->source("js/esm/src/hubv2/{$file}"), $file);
+        $this->assertSame(array_keys($components), explode(', ', implode('', $written[1])));
+        foreach ($components as [$file, $markup]) {
+            $this->assertStringContainsString($markup, $this->source("js/esm/src/hubv2/{$file}"), $file);
         }
         $this->assertStringContainsString('canvas.querySelectorAll<HTMLElement>(OVERLAYS)', $framing);
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
@@ -299,7 +299,10 @@ final class hub_workspace_contract_test extends \basic_testcase {
      * A competency reached by its name alone is selected only once the tree has it, and one that is gone is said to be
      * (goto.test.ts): the workspace has no other way to go to one.
      *
-     * Change that must make it fail: select it in reveal() without asking goTo().
+     * On a narrow workspace the sheet goes down with that selection, and not with the press: until the answer comes the focus is
+     * in it, and one that is gone leaves it as it was.
+     *
+     * Changes that must make it fail: select it in reveal() without asking goTo(); leave the sheet up; put it down before goTo().
      *
      * @return void
      */
@@ -308,6 +311,8 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
         $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
         $this->assertStringContainsString('toast.add(labels.hubv2_reveal_gone,', $reveal[0]);
+        $this->assertMatchesRegularExpression('/choose\(found, cause\);\s*lowerSheet\(\'led\'\);\s*\},/', $reveal[0]);
+        $this->assertSame(1, substr_count($reveal[0], 'lowerSheet('));
         $this->assertMatchesRegularExpression('/path\.then\(\(pathids\) => reveal\(id, pathids\b/', $hub);
     }
 
@@ -326,7 +331,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString('onRoom={setFootroom}', $hub);
         $this->assertStringContainsString("const FOOT_PROPERTY = '--local-dimensions-hubv2-mapfoot';", $hub);
         $this->assertMatchesRegularExpression('/\[FOOT_PROPERTY\]: \W\$\{footroom\}px/', $hub);
-        $this->assertMatchesRegularExpression('/useFraming\(\{\s+flow, canvas: canvasRef, foot: footroom, dock: dockroom,/', $hub);
+        $this->assertMatchesRegularExpression('/useFraming\(\{\s+flow, canvas: canvasRef, foot: footroom, dock: coverroom,/', $hub);
         $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $hub, 'React Flow would frame it unmeasured.');
         $slot = strstr($hub, '<div className="local-dimensions-hubv2-mapslot">');
         $this->assertNotFalse($slot);
@@ -549,7 +554,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * The panes stand one under the other by the workspace's own width, which a class says, and never by the window's:
+     * The workspace shows one pane at a time by its own width, which a class says, and never by the window's:
      * the theme's drawers take their part of it.
      *
      * @return void
@@ -562,6 +567,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
             '/\.local-dimensions-hubv2-stacked \.local-dimensions-hubv2-panes \{\s*flex-direction: column;/',
             $css
         );
+        // It is drawn at that width from the first, by the frame that stood in its place: no map is made for one frame alone.
+        $this->assertStringContainsString('setRoom(frame.current?.clientWidth ?? 0);', $hub);
+        $this->assertStringContainsString('useStackedRoom(rootRef, props.room);', $hub);
         // The control: there are such blocks in the sheet.
         $blocks = preg_split('/\n(?=@media)/', $css);
         $wide = array_filter($blocks, static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)'));
@@ -626,18 +634,21 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
-     * Where a competency is used is asked for only while the panel, which alone shows it, is drawn and nothing else fills it:
+     * Where a competency is used is asked for only while the panel shows it, drawn and with nothing else in it, or the peek, which
+     * has the same numbers at the foot of a narrow workspace:
      * the checker's walk selects one competency after another, and the activities cost the server every course they are in. When
      * it is asked is held by useusage.test.tsx, and what the panel shows by panelstate.test.ts and usepanes.test.tsx; here,
      * that the workspace passes that on, and has no other way to ask.
      *
-     * Change that must make it fail: pass true, or side.drawn, in place of side.describes in js/esm/src/hubv2/Hub.tsx.
+     * Changes that must make it fail: pass true, or side.drawn, in place of side.describes in js/esm/src/hubv2/Hub.tsx; have the
+     * sections, which the peek does not show, asked for with it.
      *
      * @return void
      */
     public function test_a_hidden_panel_asks_for_no_usage(): void {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertSame(1, substr_count($hub, 'useUsage(props.usageaccess, side.describes);'));
+        $this->assertSame(1, substr_count($hub, 'useUsage(props.usageaccess, side.describes || peeks);'));
+        $this->assertStringContainsString('const peeks = peekDrawn(stacked, ', $hub);
         $this->assertStringNotContainsString('readUsage', $hub);
         // The sections other plugins add stand in the panel alone too.
         $this->assertSame(1, substr_count($hub, 'useSections(props.sections === true, side.describes);'));

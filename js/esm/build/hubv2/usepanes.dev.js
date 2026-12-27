@@ -10,24 +10,25 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The page's props give the first paint. After it the page's own store has the word (amd/src/central/preferences.js): the
  * tab may have been drawn again before the server heard of the last choice.
  *
+ * On a workspace too narrow for them side by side the panel is a sheet (usesheet.ts), which none of these choices says anything of.
+ *
  * @module     local_dimensions/hubv2/usepanes
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { load, notifyError } from "./amd";
 import { OUTLINE_WIDTH, outlineBounds, takeStoredWidth } from "./outlinewidth";
-import { keepView, keptView, panelDrawn, showsSelection } from "./panelstate";
+import { panelDrawn, showsSelection } from "./panelstate";
 import { isStacked, openingWidth, panelBounds } from "./panelwidth";
 import { clampWidth } from "./panewidth";
-const FRAME = '[data-region="panel-divider"], [data-action="hide-panel"], [data-action="show-panel"]';
+const SHEET_WIDTH = 640;
 const usePanes = /* @__PURE__ */ __name((options) => {
-  const { saved, layout, content, moving, root, panes, fallback, onHide } = options;
+  const { saved, layout, workspace, sheet, content, moving, panes, fallback, onHide } = options;
   const [outlinechosen, setOutline] = useState(saved.outline);
   const [panelchosen, setPanel] = useState(saved.panel);
   const [hidden, setHidden] = useState(saved.panelhidden);
-  const [room, setRoom] = useState({ root: 0, panes: 0 });
-  const [view, setView] = useState(keptView);
+  const [room, setRoom] = useState(0);
   const chosen = useRef({});
   const focus = useRef(null);
   const hiddenby = useRef("button");
@@ -35,7 +36,6 @@ const usePanes = /* @__PURE__ */ __name((options) => {
   const button = useRef(null);
   const divider = useRef(null);
   const name = useRef(null);
-  useEffect(() => keepView(view), [view]);
   useEffect(() => {
     load("local_dimensions/central/preferences").then((preferences) => {
       if (!preferences.isInitialised()) {
@@ -55,24 +55,18 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     }).catch(notifyError);
   }, []);
   useLayoutEffect(() => {
-    const [whole, box] = [root.current, panes.current];
-    if (!whole || !box) {
+    const box = panes.current;
+    if (!box) {
       return void 0;
     }
-    const measure = /* @__PURE__ */ __name(() => {
-      if (isStacked(whole.clientWidth) && document.activeElement?.closest(FRAME)) {
-        focus.current = "name";
-      }
-      setRoom({ root: whole.clientWidth, panes: box.clientWidth });
-    }, "measure");
+    const measure = /* @__PURE__ */ __name(() => setRoom(box.clientWidth), "measure");
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(whole);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [root, panes]);
-  const stacked = isStacked(room.root);
-  const facts = { stacked, hidden, moving, ...content };
+  }, [panes]);
+  const stacked = isStacked(workspace);
+  const facts = { stacked, sheet, hidden, moving, ...content };
   const drawn = panelDrawn(facts);
   useLayoutEffect(() => {
     const place = focus.current;
@@ -88,7 +82,6 @@ const usePanes = /* @__PURE__ */ __name((options) => {
       return null;
     }).catch(notifyError);
   }, "save");
-  const keep = useCallback((change) => setView((current) => ({ ...current, ...change })), []);
   const hide = /* @__PURE__ */ __name((by) => {
     if (moving) {
       return;
@@ -108,10 +101,10 @@ const usePanes = /* @__PURE__ */ __name((options) => {
       save({ panelhidden: false });
     }
   }, "show");
-  const outlinebounds = outlineBounds(room.panes);
+  const outlinebounds = outlineBounds(room);
   const outlineasked = outlinechosen || OUTLINE_WIDTH.initial;
-  const panelbounds = panelBounds(room.root, layout, outlineasked);
-  const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(room.root, layout, outlineasked);
+  const panelbounds = panelBounds(workspace, layout, outlineasked);
+  const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(workspace, layout, outlineasked);
   return {
     stacked,
     drawn,
@@ -140,7 +133,7 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     },
     panel: {
       width: panelwidth,
-      shown: stacked ? room.root : panelwidth,
+      shown: stacked ? Math.min(SHEET_WIDTH, window.innerWidth) : panelwidth,
       /**
        * The widths the panel may take.
        *
@@ -161,8 +154,6 @@ const usePanes = /* @__PURE__ */ __name((options) => {
         }
       }, "resize")
     },
-    view,
-    keep,
     hide,
     show,
     refs: { rail, button, divider, name }

@@ -92,10 +92,11 @@ does not reload the tab.
 - **The search** finds a competency by its name or ID number, and says where it is.
 - **The tools** are the lens, the check, the commands and **Expand the workspace**, which lays the workspace over the
   whole page until Escape or the same button gives the page back. Escape ends anything else first: a menu, a
-  dialogue, a move being picked, picking by area, the picks. It lasts for the visit, from one structure to the next. Where the panes
-  stand one under the other it is not offered.
+  dialogue, a move being picked, picking by area, the picks. It lasts for the visit, from one structure to the next. On a
+  narrow page it is not offered.
 
-In a narrow workspace the bar's words give way one after another and stay as tooltips; under 816 px it wraps.
+As the workspace gets narrower the bar's words give way one after another and stay as tooltips; under 816 px it is the bar of
+"On a narrow page", below.
 
 - **Outline**: the framework as a real tree (an ARIA tree view) of 36 px rows (48 px on a touch
   screen), indented by level, each with an expand chevron, the competency's colour, its name and,
@@ -110,8 +111,8 @@ In a narrow workspace the bar's words give way one after another and stay as too
   dragging its divider or with the arrow keys, Home and End) and the map beside it. Selecting in the outline selects on the map and
   brings the node into view; selecting on the map scrolls the outline to the row.
 
-The outline, the map and the panel stand one under the other where the workspace itself is under 816 px
-wide, whatever the window's width: the theme's drawers take their part of it.
+Where the workspace itself is under 816 px wide, whatever the window's width, since the theme's drawers take their part of it, it
+shows one view at a time: see "On a narrow page".
 
 The map draws the selected framework's tree as a canvas of nodes: the framework at the left (at the right in a language written right to
 left), a column per level, headed by the level's taxonomy term as the framework names it (core's own
@@ -175,6 +176,33 @@ there are more, the number carries a "+", and the window reads the next courses 
 panel's » button, hides it; the button left in its place shows it. Both widths and whether the panel is hidden are kept in
 `local_dimensions_central_display`, with the hub's other display choices. A hidden panel shows itself for the structure
 check and for a lens's list, each with what is looked at from it, and for a move being picked, and is hidden again after.
+
+#### On a narrow page
+
+Under 816 px of workspace, as on a phone, on a tablet held upright or on a desktop page made twice as large, the same workspace has
+another shape. Nothing of it is written down: a wide page shows again the view that was chosen there.
+
+- **One view at a time**, the outline first. **Outline** and **Map** in the bar change it, for the visit. A page that is turned while a
+  name is being typed keeps the words.
+- **The bar is two lines**: the structure with its menu, and the views, the search and **View options**, the three dots at the end. That
+  menu has **Pick several**, the lens, the check, the display options with **Expand all** and **Collapse all**, the context, the commands and
+  the keys. The second line stays at the head as the page scrolls, and the first one with it while the keyboard is on it.
+- **At the foot stands what is selected**: its level and ID number, its name, and how many courses, activities and plan templates it is
+  used in. A press on it, or a drag upwards, brings the panel up as a sheet. So does **See the details**, the first item of an item's
+  menu; for whoever only reads it is the only one. Selecting never opens the sheet. Its cross, Escape, a press beside it or a drag
+  downwards puts it down.
+- **The structure check, a lens's list and the picks open in the sheet too.** What is pressed in one puts the sheet down and goes to its
+  competency, and the foot has the way back, as **Back to the 3 findings**.
+- **Pick several** has a press pick a competency or let it go, and the foot says how many. **Actions** has what may be done to them.
+  **Done**, **Clear selection**, Escape or the same item ends it.
+- **The map opens on one column**, at a size that can be read: the first level, or the one of what is selected. Its tools are zoom out, zoom in and
+  **Fit everything**, which leads to the whole tree and, pressed there again, back (**Go to the current one**). Under 75 % the selected
+  card's toolbar stands at the map's foot, where it covers no other card.
+- **While a new parent is being picked** the foot says so, with **Cancel** and **Top-level**.
+
+In a window under 480 px high, as with a phone lying down, the foot is one line and the sheet as tall as the window: the list that was
+left is opened again by the button that opened it, and **Top-level** is in **View options**. Where a finger points, every button is 44 px, but for the switch and the
+wide bar's tools, which are 36 in a strip of 44. Everything a finger or a drag does a key or a button does as well.
 
 #### The competency's form
 
@@ -245,7 +273,7 @@ selected, and changes neither the view nor the panel.
   map" below); a competency with related ones that are not on the map says so ("1 of 2 off the map").
 
 **Its legend** stands at the map's foot, or at the outline's when no map is drawn: what each look means and how many competencies
-of the whole framework have it. On a map narrower than 400 px it is folded to its name, a button that opens it.
+of the whole framework have it. On a map narrower than 400 px, and on a narrow page, it is folded to its name, a button that opens it.
 
 **Its list**, behind **List** in the legend, opens in the panel: the unused competencies, the rules (those that can never fire
 first) or the related pairs, fifty at a time. It finds what the map does not draw while its branch is closed. A name in it
@@ -293,8 +321,10 @@ as it can says so, and leaves the toolbar open. Where several lines are within r
 the toolbar stays under the pointer until the map moves. It covers neither of the two cards where the map has a place that does not.
 
 By keyboard, **Relations on the map** in a competency's menu, and in the commands, opens the first of its lines: Left and Right walk
-the toolbar, Enter does what a button says, and Escape gives the focus back to the item. A reader has the lines, the names and the
-command, and undoes nothing. Relating two is done from **Relate to other competencies…** in the menu.
+the toolbar, Enter does what a button says, and Escape gives the focus back to the item. On a narrow page the outline has it too: the
+map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % the toolbar stands at the
+map's foot, in the place of the selected card's. It closes as the details, a list of the bar or **Pick several** come. A reader has the lines, the
+names and the command, and undoes nothing. Relating two is done from **Relate to other competencies…** in the menu.
 
 What was related is read in the same request as the change, right before it and right after it, so an **Undo** is offered only for
 what that press did, and of a relation somebody else made or undid meanwhile it says that it was so already.
@@ -313,7 +343,7 @@ but **Relations on the map**, in the commands, and its keys and gestures do noth
 
 **Keyboard shortcuts**, the question mark in the bar, opens the list of the keys, and of what the mouse does beside them, for who is
 looking: a reader's has none that changes anything, and a Mac's has its own caps. **?** opens it too, on an item of the outline or the
-map and on the bar's buttons, and so do the commands. In a bar as narrow as a phone's, where only a finger points, the button is left out.
+map and on the bar's buttons, and so do the commands. On a narrow page it is an item of **View options**.
 
 | Where | Key | What it does |
 |---|---|---|
@@ -350,7 +380,7 @@ panes; a reader has no boxes, no dock and no picking keys.
 Picking selects nothing: the competency the panel described stays the current one, with its tinted row
 and its strong edge, while a picked one has a filled box and an edge of its own, which keep their size on
 the map however far it is zoomed out. The boxes show under the pointer, with the focus and while anything
-is picked, and always on a touch screen. **Pick by area** is among the map's tools where there is a mouse
+is picked, and always on a touch screen, but for a narrow page, where a finger picks by **Pick several** (below). **Pick by area** is among the map's tools where there is a mouse
 or a pen; a finger always pans.
 
 The picks fill the panel in place of the current competency: each with its ID number, its number of
@@ -366,7 +396,7 @@ as the page stays open. A competency's own menu, opened while others are picked,
 one alone.
 
 The dock says how many are picked, lists them in the panel, and offers the three actions below. Where they
-have no room on one line, as on a phone, **More** holds all but the first. What went wrong stays in the
+have no room on one line, **More** holds all but the first; on a narrow page **Actions** holds them all. What went wrong stays in the
 message until it is closed, over what is told after it. While one of them is being
 written the others wait. Every window names the competencies it acts on: the first five, and the rest at a
 press, those a closed branch keeps out of sight first.

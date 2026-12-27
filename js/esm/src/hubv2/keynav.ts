@@ -358,7 +358,7 @@ const overlaps = (a: Rect, b: Rect): boolean =>
  * @param {number} margin How far from the canvas's edges a card must stay, in pixels.
  * @returns {number} The place, in pixels.
  */
-const roomTop = (obstacles: Rect[], view: MapView, margin: number): number =>
+export const roomTop = (obstacles: Rect[], view: MapView, margin: number): number =>
     Math.max((view.from ?? 0) + margin, ...obstacles
         .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
         .map((strip) => strip.y + strip.height + margin / 2));
@@ -383,24 +383,30 @@ const isClear = (box: Rect, {view, obstacles, margin}: Room): boolean =>
  *
  * On a short or narrow map the middle can fall under an overlay (they sit in the bottom corners), so the node is then tried
  * at the top centre, the middle of the start edge and the top start corner, in that order; when no spot is clear the top start
- * corner is used, which keeps the node whole and as far from the bottom overlays as the map allows.
+ * corner is used, which keeps the node whole and as far from the bottom overlays as the map allows. A box that has the room of a
+ * card's toolbar over it has the card alone in `bare`: where there is no spot for both, the card is what has to be seen.
  *
  * @param {object} node The node's box, in flow coordinates.
  * @param {number} zoom The zoom it is to be seen at.
  * @param {object} view The map's size, and what of it is seen.
  * @param {Array} obstacles The overlays' boxes, in pixels from the map's top left corner.
  * @param {number} margin How far from the edges the node must stay, in pixels.
+ * @param {object|null} bare The card without what stands over it, null when the node is that.
  * @returns {object} The point to centre on, in flow coordinates.
  */
 export const middleTarget = (node: Rect, zoom: number, view: MapView, obstacles: Rect[], margin: number = 16,
-): {x: number, y: number} => {
+    bare: Rect | null = null): {x: number, y: number} => {
     const width = node.width * zoom;
     const height = node.height * zoom;
     const roof = roomTop(obstacles, view, margin);
     const middlex = (view.width - width) / 2;
     const middley = ((view.from ?? 0) + (view.to ?? view.height) - height) / 2;
     const spots = [[middlex, middley], [middlex, roof], [margin, middley], [margin, roof]];
-    const [left, top] = spots.find(([x, y]) => isClear({x, y, width, height}, {view, obstacles, margin})) ?? [margin, roof];
+    const spot = spots.find(([x, y]) => isClear({x, y, width, height}, {view, obstacles, margin}));
+    if (!spot && bare) {
+        return middleTarget(bare, zoom, view, obstacles, margin);
+    }
+    const [left, top] = spot ?? [margin, roof];
     // The flow point that sits at the view's centre when the node's corner is at (left, top).
     return {x: node.x + (view.width / 2 - left) / zoom, y: node.y + (view.height / 2 - top) / zoom};
 };
@@ -414,6 +420,7 @@ export const middleTarget = (node: Rect, zoom: number, view: MapView, obstacles:
  * @param {object} view The map's size, and what of it is seen.
  * @param {Array} obstacles The overlays' boxes, in pixels from the map's top left corner.
  * @param {number} margin How far from the edges the node must stay, in pixels.
+ * @param {object|null} bare The card without what stands over it, null when the node is that.
  * @returns {object|null} The point to centre on, in flow coordinates, or null.
  */
 export const panTarget = (
@@ -422,12 +429,13 @@ export const panTarget = (
     view: MapView,
     obstacles: Rect[],
     margin: number = 16,
+    bare: Rect | null = null,
 ): {x: number, y: number} | null => {
     const {zoom} = viewport;
     const box = {
         x: node.x * zoom + viewport.x, y: node.y * zoom + viewport.y, width: node.width * zoom, height: node.height * zoom,
     };
-    return isClear(box, {view, obstacles, margin}) ? null : middleTarget(node, zoom, view, obstacles, margin);
+    return isClear(box, {view, obstacles, margin}) ? null : middleTarget(node, zoom, view, obstacles, margin, bare);
 };
 
 /**

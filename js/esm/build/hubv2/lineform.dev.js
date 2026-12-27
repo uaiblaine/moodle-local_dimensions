@@ -11,23 +11,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 const GAP = 8;
 const ON_LINE = 16;
-const FAR = 0.75;
 const ROW = { pair: 496, several: 236, branches: 144, icon: 48, next: 80 };
 const ICONS = 384;
+const NAMES_GIVE = 96;
 const TALL = { row: 48, stacked: 92 };
 const rowWidth = /* @__PURE__ */ __name(({ several = false, branches, next }, icons) => (several ? ROW.several : ROW.pair) + (branches ? ROW[icons ? "icon" : "branches"] : 0) + (next ? ROW.next : 0), "rowWidth");
-const toolsForm = /* @__PURE__ */ __name((room, holds) => {
+const toolsForm = /* @__PURE__ */ __name((room, holds, low = false) => {
   const icons = room < ICONS;
-  return { stacked: room < rowWidth(holds, icons), icons };
+  return { stacked: room < rowWidth(holds, icons) - (low && !holds.several ? NAMES_GIVE : 0), icons };
 }, "toolsForm");
-const largestTools = /* @__PURE__ */ __name((room, all) => {
-  const stacked = all.some((holds) => toolsForm(room, holds).stacked);
+const largestTools = /* @__PURE__ */ __name((room, all, low = false) => {
+  const stacked = all.some((holds) => toolsForm(room, holds, low).stacked);
   return {
-    width: stacked ? room : Math.max(0, ...all.map((holds) => rowWidth(holds, room < ICONS))),
+    width: stacked ? room : Math.min(room, Math.max(0, ...all.map((holds) => rowWidth(holds, room < ICONS)))),
     height: stacked ? TALL.stacked : TALL.row
   };
 }, "largestTools");
-const atFoot = /* @__PURE__ */ __name((zoom, narrow) => narrow && zoom < FAR, "atFoot");
 const roomOf = /* @__PURE__ */ __name(({ view, obstacles }) => {
   const [from, to] = [view.from ?? 0, view.to ?? view.height];
   const isHead = /* @__PURE__ */ __name(({ x, y, width, height }) => x <= 0 && y <= 0 && width >= view.width && height < view.height / 2, "isHead");
@@ -77,9 +76,7 @@ const toolsPlace = /* @__PURE__ */ __name((middle, size, room, cards = [], { lar
 const cornerOf = /* @__PURE__ */ __name(({ x, y }, { width, height }, rtl) => ({ x: rtl ? x : x + width, y: y + height }), "cornerOf");
 const toolsStay = /* @__PURE__ */ __name((end, size, room, rtl) => held({ x: rtl ? end.x : end.x - size.width, y: end.y - size.height }, size, room), "toolsStay");
 export {
-  FAR,
   GAP,
-  atFoot,
   cornerOf,
   largestTools,
   roomOf,

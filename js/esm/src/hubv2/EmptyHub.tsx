@@ -59,7 +59,7 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
     const contextbutton = useRef<HTMLButtonElement>(null);
     const none = useRef<HTMLButtonElement>(null);
     const [layer, setLayer] = useState<BarLayer | null>(null);
-    const buttons: BarButtons = {context: contextbutton, structure: none, menu: none, commands: none};
+    const buttons: BarButtons = {context: contextbutton, structure: none, menu: none, commands: none, view: none};
     const places = usePlaces(root, buttons, labels);
     const {show, goTo} = places;
     // The new structure's form: the ref is what a second press reads before React has drawn it.

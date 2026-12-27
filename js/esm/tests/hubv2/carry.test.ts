@@ -71,6 +71,8 @@ describe('the carry', () => {
         expect(carryOf(7, opened(), null, null, [121, 2]).picked)
             .toEqual({placed: [{id: 121, pathids: [1, 12]}, {id: 2, pathids: []}], loaded: {[ROOT]: 2, [1]: 2, [12]: 1}});
         expect(carryOf(7, opened(), null).picked.placed).toEqual([]);
+        // And whether a press picks.
+        expect([carryOf(7, opened(), null, null, [2], true).several, carryOf(7, opened(), null).several]).toEqual([true, false]);
     });
 
     it('keeps the pane acted in, and none when neither was', () => {

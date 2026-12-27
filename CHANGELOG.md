@@ -18,6 +18,9 @@ Version `2026100579`.
   branches. The two cards are marked and the other lines go faint, and the toolbar covers neither card where the map has a place for it.
 - **By keyboard**, *Relations on the map*, in a competency's menu and in the commands, goes through its lines one by one. A reader has it
   too, and undoes nothing.
+- **On a narrow page** the outline's menu has *Relations on the map* too: the map is drawn for it once there is a line to show, and Escape or
+  undoing goes back to the outline. Under 75 % the toolbar stands at the map's foot, in the place of the selected card's, and it stays
+  open, with the focus, as the page is made narrow or wide. While a press picks, no line is pressed.
 - *Undo* is offered only for what the press itself did. What somebody else related or undid meanwhile is told as it is, and a write the
   server did not answer is read again before a word is said of it.
 
@@ -37,6 +40,42 @@ Version `2026100579`.
 - A name in the panel or in a list leads to its competency where it is now when somebody moved it meanwhile. It was said to be deleted.
 - `local_dimensions_get_framework_insights` returns `relations[].pathids`, the competencies above each one that has a relation, the first
   level first. It costs no query.
+
+### Changed: the hub's workspace on a narrow page
+
+Version `2026100578`.
+
+- **A page too narrow for the panes side by side shows one at a time**, the outline first, where it had the three one under the other. What
+  is pressed there lasts for the visit and changes neither the address nor the view chosen on a wide page. A page that is turned while
+  a name is being typed keeps the words.
+- **The panel is a sheet** that rises when it is asked for. The peek at the foot says what is selected, with its courses, activities and
+  plan templates, and a press on it, or a drag upwards, opens the details. An item's menu begins with *See the details*. What the sheet
+  led to can be gone back to from the peek. Selecting never opens it.
+- **The bar is two lines**, the structure with its menu, and the views, the search and *View options*, which has the lens, the check, the
+  display options, the context, the commands and the keys. The second line stays at the head as the page scrolls.
+- **Several competencies are picked by pressing them**, with *Pick several* in *View options*: a finger has no boxes on a narrow page until
+  then. The dock is one line, with *Actions* for what may be done to the picks. *Done*, *Clear selection*, Escape or the same item ends it,
+  and *Undo* gives back both the picks and the picking. A page made wide keeps the picks.
+- **The map opens on one column that can be read**, where the whole tree was a third of its size. *Fit everything* leads to the whole tree
+  and back. Under 75 % the selected card's toolbar stands at the map's foot, where it covers no other card, and the overview map is left out.
+- **A finger has 44 px for every button**, at any width, but for the switch and the wide bar's tools (36 in a strip of 44), and a field's text
+  is large enough for a phone not to zoom into it. A tooltip no longer stays after a tap.
+- A phone lying down, and a page at 200 or 400 %, see a whole pane: the panes were at least 512 px tall in any window.
+- The focus goes on to what takes the place of what a change of width takes away, a single button of the map's or of a row's toolbar
+  included, and a list that lost its button, or a menu with nothing left in it, closes.
+- A name typed in the outline is never behind what is selected at the page's foot: the page brings the whole editor into sight as it opens,
+  and its two buttons stay side by side. The bar's first line comes out from under the site's bar while the keyboard is on it.
+- While a new parent is picked, the peek has *Cancel* and *Top-level*.
+
+### Fixed: the chosen card goes out of sight as the map gets smaller
+
+Version `2026100578`.
+
+- The check, a drawer or the panel opened beside the map could leave the chosen card under them. The map moves by the least that brings it
+  back, once its size rests. A card somebody had moved or scrolled out of sight stays there. So does the map of a page made narrow, which
+  is drawn again as it was left.
+- A name of more than two lines on a card has its three dots on a page written right to left too.
+- In a low window the map is placed by what is seen of it wherever a card fits in that.
 
 ### Added: the list of the keys in the hub's workspace
 

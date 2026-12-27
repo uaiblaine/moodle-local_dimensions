@@ -129,8 +129,9 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
                      (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
                      uselinks.ts), a scale's marks (ScaleWindow.tsx), the questions (Question.tsx,
-                     DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), the relations' lines on
-                     the map (usemaplines.tsx, LineTools.tsx, relationlines.ts); bundled into
+                     DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), a narrow
+                     page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), the relations'
+                     lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -338,12 +339,36 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it and takes room from the name, so it is an icon or a number (`lenses.rowMark()`). `ROW_FRAME` is the sum of what stands
   before the name: change it with the stylesheet (`stylesheet.test.ts`).
 - **The workspace's panes** (`usepanes.ts`): what the viewer chose is kept apart from what is drawn, which is always worked
-  out from the choice and the room (`panewidth.ts`); the bounds are `hub_map::PANE_WIDTHS` too. The panes stack by the class
-  the workspace's own width gives it, never by a media query: the theme's drawers take their part of the window. After the
+  out from the choice and the room (`panewidth.ts`); the bounds are `hub_map::PANE_WIDTHS` too. The workspace is narrow by the class
+  its own width gives it, never by a media query: the theme's drawers take their part of the window. After the
   first paint the page's store has the word over the props, and a write of `preferences.js` carries a member of
   `CHOSEN_ONLY` only when it was chosen since the last one. What lives only in the panel shows it when it is hidden
   (`panelstate.ts`). A hidden panel asks for nothing that it alone shows, nor does one that something fills
   (`showsSelection()`): `useusage.ts` and `usesections.ts` keep what the selection wants until it is shown.
+- **A narrow workspace shows one view and writes none** (`useview.ts`): what is pressed there is `KeptView.narrow`; `layout` is the one
+  drawn, and `chosen` goes to the panes' bounds alone. The inline editor holds the outline through a change of width (`holds`); a press on
+  another view closes it. What goes in the view options of a narrow bar is an item of `viewmenu.ts`.
+- **What a change of width takes has its row in `turn.ts`**: where the focus goes, which layer of the bar closes, and whether an item's menu
+  does. Where the focus is is noted while that is still in the page (`useturn.ts`): a button may go alone, and out of the page nothing is
+  around it. What goes later than the width, as what a row's toolbar has room for, is given to the hook. A new button or list of the bar joins
+  that table and `barMenuButton()`.
+- **The panel's sheet rises by a press and never by a selection** (`usesheet.ts`): what fills the panel asks for it in `usefilling.ts`, and is
+  lowered with it (`lowered()`). It goes down as a competency is selected (`reveal()`), not as it is pressed; each way out of it is a walk
+  (`narrowWalk()`), which putting it down cancels. While it is up nothing outside it is given the focus. Its peek has the usage too
+  (`peekDrawn()`), so a new reader of the usage asks for `side.describes || peeks`. Gates of these six: `mutations/hub_widths.conf`.
+- **Only the mode changes what a press means, never the picks** (`useBulk()`'s `mode`, `clickGesture(keys, mode)`): with some picked by their
+  boxes a press goes on selecting. `clear()` ends both, a move ends it, a wide page keeps the picks alone. The dock is there with none
+  picked then, so whoever asks what stands at the foot asks `peekDrawn()`.
+- **Under `TOOLS_ZOOM` (75 %) no card of a narrow map carries a toolbar** (`toolgroups.toolsAway()`): it keeps its size and would cover the
+  middle of the card above, where a press opened "Edit" of another. It stands in the map's foot. `toolgroups.test.ts` works the number out from the
+  card, the grid and the button, and a first view never goes under it (`openingview.ts`).
+- **What takes the map somewhere goes through `travel()`** (`useframing.ts`), or what changes at its foot on the way, as the peek of the one
+  just selected, ends the way there. What is known of its view is asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
+- **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of the button
+  Moodle floats there. What depends on the finger asks `pointer: coarse` or `hover: none`, what depends on the room the class, what depends on
+  the height `max-height: 30rem`; no rule asks for a phone, since a desktop page at 200 % is as narrow and has a mouse. What the browser
+  takes to be in the window it does not uncover: what gets the focus under such a thing, or in one that is parked under the site's bar, has a
+  scroll margin or is brought into sight by the script.
 - **A ground is the current one, a box the picked one**: they share no sign, in the tree or on the map (`stylesheet.test.ts`), and a
   ground on a card is a lens's. What a picked card is seen by from far, its box and its edge (`picked-line`, 3:1), is divided by the zoom.
 - **Every way of picking goes through `useBulk()`** (`usebulk.ts`), whose `byHand()` asks the one rule, `mayPick()`; `WAYS` in its test
@@ -449,11 +474,12 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   item in the pane last acted in, whose menu holds the action the list names (`FIXES`; `findings.test.ts` holds that it is in the
   menu). Where it was left is `CheckView`, kept in `usefilling.ts`; after a reading `resume()` has the walk stand between the
   neighbours of one that was mended. It draws a page of each open part and never what is before the one walked to: S0LOAD has 4,016.
-  A walk that comes late moves nobody who went on (`Walk`: `still()`, `stayedPut()`). The service orders the findings
+  A walk that comes late moves nobody who went on (`Walk`: `still()`, `mayLand()`). The service orders the findings
   (`get_framework_insights::walk()`), which only orders: every row once, those out of the tree last and in no branch.
-- **What is in sight is what the window shows** (`scroller.pageSight()`: the site's bar, the window's end, the bulk dock), not what
-  the pane is tall: under a page's header of 265 px the panes end below the window. The map is placed by it (`measureMap()`,
-  `keynav.middleTarget()`), and so is a row of the tree; the page scrolls for a row only under the keyboard. A card is centred with
+- **What is in sight is what the window shows** (`scroller.pageSight()`: the site's bar and what of ours stays under it, the window's end,
+  the bulk dock or the peek: `COVERS`), not what the pane is tall: under a page's header of 265 px the panes end below the window. The
+  map is placed by it (`measureMap()`, `keynav.middleTarget()`), and so is a row of the tree; the page scrolls for a row only under the
+  keyboard, and for the map only when somebody is led to a card on a narrow page (`showPane()`). A card is centred with
   `setViewport()` and a measured width: React Flow's `setCenter()` counts on the width it heard of last, which on opening is of
   before the panes had theirs.
 - **The card is 232 by 72 px, one number in three places**: `CARD` (`graph.ts`), the stylesheet and `GRID` (`layout.ts`), which leaves
@@ -464,9 +490,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   at each frame of a zoom.
 - **What stands on the map goes in its foot** (`MapFoot.tsx`, outside React Flow, whose canvas is always left to right) **and in
   `OVERLAYS`** (`useframing.ts`), or a card the keyboard reaches can lie under it. The view is framed once the foot is measured,
-  and a press never pans it, nor does anything while somebody has it in their hand (`usehand.ts`). The column headings have no
-  ground: the pane is clipped under them, since a ground would cover a card's toolbar. Who follows the map's view subscribes to
-  `viewfeed`; React Flow takes one `onMove`.
+  and a press never pans it, nor does anything while somebody has it in their hand (`usehand.ts`) or it is on its way. A change is asked of the map
+  as it was by its size and by what covered it, never by an old scroll: a card left out of sight stays there. The column headings have no
+  ground: the pane is clipped under them, since a ground would cover a card's toolbar. Who follows the map's view subscribes to `viewfeed`;
+  React Flow takes one `onMove`.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and
   what is told and offered back comes from the two lists, since core answers a new pair and one that was there with the same `true`. The three
   answers are looked at one by one, and a later reading offers no Undo. Core's facts: `tests/fixtures/core_relation_cases.json`, which core
@@ -480,7 +507,19 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What the pointer marks on the map is a layer of its own** (`LineMarks.tsx`): with the edges or the cards drawn anew for it, a pointer that
   crosses 5,000 lines takes the browser with it. Over 400 lines there are no dashes (`LINES_MAX`), which are what lines cost.
 - **What stands on the map and is asked for by a key keeps the pane it was asked from** (`LineOrigin`): the canvas is the pane last acted in as
-  soon as the focus is in it, and the tree's row would not have it back. `showMap()` comes first: stacked, the map may be under the window.
+  soon as the focus is in it, and the tree's row would not have it back. `showMap()` comes first: a narrow page may have scrolled past it.
+  From the outline of a narrow page the map is drawn for it (`host.draw()`), never before there is a line to show, and gives its place back
+  (`LineOrigin.drew`) as the line is left or undone; not to who had it closed by doing something else, who is on the map.
+- **What is run from the commands finds the focus on what those were opened from**, a button of the bar for who has no keys: an answer that
+  asks `mayTakeFocus()` alone drops it without a word. It notes that place once the layer is gone (`askedFrom()`) and goes on while the focus is
+  still there (`stillAt()`).
+- **One toolbar at a time stands at a narrow map's foot, and each thing there is counted in the room of the next**: from the bottom the map's tools, the
+  toolbar of the open line or the card's, the legend, the message (`MapFoot.tsx`; in a low window the first and the legend share a line). Both
+  toolbars go there by `toolsAway()`, asked once in `Hub.tsx`. What comes with a press or a key instead of a line (the sheet, a list of the bar,
+  *Pick several*) is one of `others` of `useMapLines()`, and closes it as it comes, whatever of them was there already.
+- **What waits for an element to give it the focus gives up once the focus has gone elsewhere** (`roving.ts`): the card of a map just drawn is
+  there some frames later, and took it from the toolbar that had opened on it. And no card is brought back by React Flow's `setCenter()` before the
+  map's size has rested (`take(rests)`): it centres by the size it heard of last.
 - **A key still held presses nothing in a line's toolbar nor in its list** (`heldKey()`), and undoing in the list counts one click: the focus goes
   to the next row as one goes, and a held Enter would undo them all.
 - **What a press closes keeps the second click of a double click from what was under it** (`usesecondclick.ts`: the line's toolbar, its list and
@@ -491,7 +530,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   pointer goes from line to line by its button (`toolsStay()`); by a key it goes to each line.
 - **What reads the names or the places of a line's ends reads all of them, with one known to be there** (`lineends.ts`): only that one's coming
   back tells an end that is gone from a structure that may not be read. An end that is not where the page has it is opened where it is now.
-- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these twelve:
+- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these fifteen:
   `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.

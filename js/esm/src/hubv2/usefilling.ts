@@ -19,6 +19,10 @@
  * The focus is asked for with the change and given once it is drawn: what takes it, a heading or the name a list was left by,
  * is not there before.
  *
+ * On a narrow workspace what fills the panel comes up in its sheet (usesheet.ts), which every way of filling it asks for here.
+ * While the sheet is down what fills the panel is lowered with it: the next finding (F8) opens nothing over the item it goes to.
+ * The focus is given to nothing outside the sheet from here, which would be behind it: the sheet does that once it is gone.
+ *
  * Where the checker and the list of the picks were left lives here and not in them, since the panel draws them anew each time they
  * are gone back to.
  *
@@ -33,7 +37,7 @@ import {FRESH_CHECK} from './findings';
 import type {CheckView} from './findings';
 import {NONE} from './multiselect';
 import type {Picked} from './multiselect';
-import {PLAIN, afterPick, afterSelection, opened, putAside, wentBack, withPicks, without} from './panelstate';
+import {PLAIN, afterPick, afterSelection, lowered, opened, putAside, wentBack, withPicks, without} from './panelstate';
 import type {Cause, Content, Filling, Trail} from './panelstate';
 
 /**
@@ -56,19 +60,48 @@ export type FillingPlaces = {
 /** The picks, as drawn and as of now. */
 export type FillingPicks = {picked: Picked, pickedRef: RefObject<Picked>};
 
+/** The sheet, as what fills the panel sees it. */
+export type FillingSheet = {
+    // Whether the workspace is narrow, and whether the sheet is up.
+    stacked: boolean,
+    open: boolean,
+    // Something fills the panel by a press; what filled it is over, by its cross or by `itself`.
+    raise: () => void,
+    over: (filling: Filling, itself: boolean) => void,
+};
+
+/** A workspace with its panel at the side. */
+const NO_SHEET: FillingSheet = {
+    stacked: false, open: false,
+    /**
+     * Nothing comes up.
+     *
+     * @returns {void}
+     */
+    raise: () => undefined,
+    /**
+     * Nothing goes down.
+     *
+     * @returns {void}
+     */
+    over: () => undefined,
+};
+
 /** Nothing picked, for a panel that knows of no picks. */
 const NO_PICKS: FillingPicks = {picked: NONE, pickedRef: {current: NONE}};
 
 /** What fills the panel, and what changes it. */
 export type FillingState = {
     content: Content,
+    // Whether what fills the panel is drawn in the sheet.
+    insheet: boolean,
     // Open the checker or the list, the focus on its heading unless `quiet`. `fromsummary`: a number of the summary asked for it.
     open: (filling: Filling, options?: {quiet?: boolean, fromsummary?: boolean}) => void,
     // The legend's button: close the list, the focus staying there; bring back the one a name was gone to from, as "Back to the
     // list" does; or open it.
     toggleList: () => void,
-    // Close the list, the focus on what opened it.
-    closeList: () => void,
+    // Close the list, the focus on what opened it; `itself` when an answer left nothing to list.
+    closeList: (itself?: boolean) => void,
     // Note the name being gone to, and where the list stands.
     leave: (trail: Trail) => void,
     // Go back to one that was left, the focus on what was pressed in it last.
@@ -87,6 +120,8 @@ export type FillingState = {
     leavePicks: (trail: Trail) => void,
     // The panel is hidden: nothing fills it, and nothing is gone back to. The checker opens again where it was left.
     clear: () => void,
+    // Describe what is selected, whatever filled the panel: that can be gone back to.
+    describe: () => void,
     // Where the checker stands, as it is drawn and as of now; what changes it; and its end, by its own cross or its button.
     check: CheckView,
     checkRef: RefObject<CheckView>,
@@ -99,15 +134,20 @@ export type FillingState = {
  *
  * @param {object} places What the focus goes to.
  * @param {object} picks The picks.
+ * @param {object} sheet The sheet the panel is drawn in on a narrow workspace.
  * @returns {object} What fills it, and what changes it.
  */
-export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS): FillingState => {
+export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS, sheet: FillingSheet = NO_SHEET): FillingState => {
     const {heading, summary, listbutton, lensbutton} = places;
     const {pickedRef} = picks;
     const some = picks.picked.ids.length > 0;
     // Besides the picks, which fill the panel by being there.
     const [held, setHeld] = useState<Content>(PLAIN);
-    const content = useMemo(() => withPicks(held, some), [held, some]);
+    const {stacked} = sheet;
+    const low = stacked && !sheet.open;
+    const content = useMemo(() => (low ? lowered(withPicks(held, some)) : withPicks(held, some)), [held, some, low]);
+    const latest = useRef({low, sheet, content});
+    latest.current = {low, sheet, content};
     const [picktrail, setPicktrail] = useState<Trail | null>(null);
     const [check, setCheck] = useState<CheckView>(FRESH_CHECK);
     const checkRef = useRef<CheckView>(check);
@@ -137,26 +177,46 @@ export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS
      */
     const setContent = useCallback((update: (current: Content, some: boolean) => Content): void => {
         const now = pickedRef.current.ids.length > 0;
-        setHeld((current) => update(withPicks(current, now), now));
+        const down = latest.current.low;
+        setHeld((current) => {
+            const whole = withPicks(current, now);
+            return update(down ? lowered(whole) : whole, now);
+        });
     }, [pickedRef]);
 
-    // Once nothing is picked, the next picks start anew.
+    // What went down with the sheet stays so on a page made wide again. The picks do not: they fill the panel by being there.
+    useEffect(() => {
+        if (low && held.filling !== null && held.filling !== 'picks') {
+            setHeld(lowered);
+        }
+    }, [low, held]);
+
+    // Once nothing is picked, the next picks start anew, and the sheet that listed them is over with them.
+    const listed = useRef(false);
     useEffect(() => {
         if (!some) {
             setPicktrail(null);
             setHeld((current) => withPicks(current, false));
+            if (listed.current) {
+                latest.current.sheet.over('picks', true);
+            }
         }
-    }, [some]);
+        listed.current = sheet.open && content.filling === 'picks';
+    }, [some, sheet.open, content]);
 
     const open = useCallback<FillingState['open']>((filling, options = {}) => {
         focus.current = options.quiet ? null : 'heading';
         fromsummary.current = options.fromsummary === true;
         setContent((current) => opened(current, filling));
+        if (!options.quiet) {
+            latest.current.sheet.raise();
+        }
     }, [setContent]);
 
-    const closeList = useCallback((): void => {
-        focus.current = 'opener';
+    const closeList = useCallback((itself: boolean = false): void => {
+        focus.current = latest.current.sheet.stacked ? null : 'opener';
         setContent((current) => ({...without(current, 'list')}));
+        latest.current.sheet.over('list', itself);
     }, [setContent]);
 
     const leave = useCallback((trail: Trail): void => setContent((current) => ({...current, trail})), [setContent]);
@@ -164,6 +224,7 @@ export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS
     const back = useCallback((filling: Filling): void => {
         focus.current = 'pressed';
         setContent((current) => wentBack(current, filling));
+        latest.current.sheet.raise();
     }, [setContent]);
 
     const selected = useCallback<FillingState['selected']>(
@@ -172,6 +233,7 @@ export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS
     );
     const dropList = useCallback((): void => setContent((current) => without(current, 'list')), [setContent]);
     const clear = useCallback((): void => setHeld(PLAIN), []);
+    const describe = useCallback((): void => setContent(lowered), [setContent]);
     const pickedOn = useCallback((): void => setContent(afterPick), [setContent]);
     const leavePicks = useCallback((trail: Trail): void => setPicktrail(trail), []);
 
@@ -182,6 +244,7 @@ export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS
         }
         focus.current = 'heading';
         setContent((current) => ({...opened(current, 'picks'), asked: true}));
+        latest.current.sheet.raise();
     }, [setContent]);
 
     const toggleList = useCallback((): void => {
@@ -202,31 +265,32 @@ export const useFilling = (places: FillingPlaces, picks: FillingPicks = NO_PICKS
     const endCheck = useCallback((): void => {
         turnCheck(() => FRESH_CHECK);
         setContent((current) => without(current, 'checker'));
+        latest.current.sheet.over('checker', false);
     }, [setContent, turnCheck]);
 
     return {
-        content, open, toggleList, closeList, leave, back, selected, dropList, clear, pickedOn, togglePicks, picktrail, leavePicks,
-        check, checkRef, turnCheck, endCheck,
+        content, insheet: stacked && sheet.open, open, toggleList, closeList, leave, back, selected, dropList, clear, describe,
+        pickedOn, togglePicks, picktrail, leavePicks, check, checkRef, turnCheck, endCheck,
     };
 };
 
 /**
  * End the list, or the way back to it, once an answer read again leaves nothing to list. A focus that is in the list goes to
- * what opened it.
+ * what opened it, and the sheet that has it goes down.
  *
  * @param {object} filling What fills the panel.
  * @param {boolean} emptied Whether there is nothing to list.
  * @returns {void}
  */
-export const useEmptied = ({content, closeList, dropList}: FillingState, emptied: boolean): void => {
+export const useEmptied = ({content, insheet, closeList, dropList}: FillingState, emptied: boolean): void => {
     useEffect(() => {
         if (!emptied) {
             return;
         }
-        if (content.filling === 'list' && document.activeElement?.closest('[data-region="lens"]')) {
-            closeList();
+        if (content.filling === 'list' && (insheet || document.activeElement?.closest('[data-region="lens"]'))) {
+            closeList(true);
         } else {
             dropList();
         }
-    }, [emptied, content, closeList, dropList]);
+    }, [emptied, content, insheet, closeList, dropList]);
 };

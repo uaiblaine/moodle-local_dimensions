@@ -7,7 +7,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit
  * one line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the
- * legend is folded, and it and the overview map are not both open: opening one closes the other.
+ * legend is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
+ * overview map, the legend is folded whatever the map's width, and over the map's toolbar stands the current card's while the cards
+ * are too small to carry it (toolgroups.toolsAway()).
  *
  * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
  *
@@ -19,6 +21,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { MiniMap } from "../../vendor/xyflow/xyflow.js";
 import Legend from "./Legend";
 import MapTools from "./MapTools";
+import { Toolbar } from "./Toolbar";
 import { useRoom } from "./useroom";
 const MINIMAP = { width: 140, height: 96 };
 const NARROW = 400;
@@ -38,15 +41,17 @@ const useNarrow = /* @__PURE__ */ __name((foot) => {
   return narrow;
 }, "useNarrow");
 const MapFoot = /* @__PURE__ */ __name((props) => {
-  const { labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom, over } = props;
+  const { labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, line = null, legend, onRoom } = props;
+  const { stacked = false } = facts;
+  const minimap = props.minimap && !stacked;
   const box = useRef(null);
-  const narrow = useNarrow(box);
+  const narrow = useNarrow(box) || stacked;
   const [opened, setOpened] = useState(false);
   useRoom(box, onRoom);
   const folded = !opened;
   const toggle = /* @__PURE__ */ __name(() => {
     setOpened(folded);
-    if (folded) {
+    if (folded && minimap) {
       onMinimap(false);
     }
   }, "toggle");
@@ -59,31 +64,68 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
     onMinimap(!minimap);
   }, "run");
   return /* @__PURE__ */ jsxDEV("div", { ref: box, className: "local-dimensions-hubv2-mapfoot", children: [
-    /* @__PURE__ */ jsxDEV(MapTools, { labels, rtl, facts: { ...facts, minimap }, read, subscribe, onRun: run }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(
+      MapTools,
+      {
+        labels,
+        rtl,
+        facts: { ...facts, minimap },
+        read,
+        subscribe,
+        isWhole,
+        onRun: run
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
+        lineNumber: 138,
+        columnNumber: 13
+      }
+    ),
+    line,
+    far && !line ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-fartools", children: /* @__PURE__ */ jsxDEV(
+      Toolbar,
+      {
+        labels,
+        name: far.name,
+        tools: far.tools,
+        row: false,
+        menuopen: far.menuopen,
+        rtl,
+        onPress: far.onPress
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
+        lineNumber: 144,
+        columnNumber: 21
+      }
+    ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 129,
-      columnNumber: 13
-    }),
+      lineNumber: 143,
+      columnNumber: 17
+    }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 132,
+        lineNumber: 150,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 133,
+        lineNumber: 151,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 131,
+      lineNumber: 149,
       columnNumber: 17
-    }) : null,
-    over
+    }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 128,
+    lineNumber: 137,
     columnNumber: 9
   });
 }, "MapFoot");

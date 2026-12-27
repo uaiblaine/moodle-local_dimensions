@@ -18,16 +18,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LINES_MAX, lineEdges, linesOf, pairsShown, placeLines, relationLines } from "./relationlines";
 import { ancestors } from "./tree";
 const useLines = /* @__PURE__ */ __name((facts) => {
-  const { tree, drawn, index, lens, current, related, positions, rtl, out } = facts;
+  const { drawnmap, tree, drawn, index, lens, current, related, positions, rtl, out } = facts;
   const [asked, setAsked] = useState(null);
   const relatedpaths = useMemo(() => new Map((related ?? []).map((item) => [item.id, item.pathids])), [related]);
   const above = useCallback((id) => tree.nodes[id] ? ancestors(tree, id) : relatedpaths.get(id) ?? index?.paths.get(id) ?? null, [tree, relatedpaths, index]);
-  const joined = useMemo(() => relationLines(pairsShown({
+  const joined = useMemo(() => relationLines(!drawnmap ? [] : pairsShown({
     all: index?.pairs ?? null,
     lens,
     current,
     related: related?.map((item) => item.id) ?? null
-  }), { drawn, above }), [drawn, index, lens, current, related, above]);
+  }), { drawn, above }), [drawnmap, drawn, index, lens, current, related, above]);
   const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
   const edges = useMemo(() => lineEdges(lines, { current, out }), [lines, current, out]);
   const line = asked === null ? void 0 : lines.find(({ key }) => key === asked.key);

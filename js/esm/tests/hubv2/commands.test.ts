@@ -229,6 +229,9 @@ describe('the workspace\'s commands', () => {
             .toEqual(['viewoutline', 'viewboth']);
         expect(offered(['workspace'], context({layout: 'outline'})).filter((id) => id.startsWith('view')))
             .toEqual(['viewmap', 'viewboth']);
+        // Side by side on a narrow workspace there is no room for two.
+        expect(offered(['workspace'], context({layout: 'outline', stacked: true})).filter((id) => id.startsWith('view')))
+            .toEqual(['viewmap']);
     });
 
     it('expand the workspace where its panes stand side by side, and restore it wherever it is expanded', () => {
@@ -517,5 +520,16 @@ describe('the lines of a competency\'s relations', () => {
             .toEqual(['enabled', 'enabled', 'hidden']);
         expect([null, 2, 0].map((relations) => states({layout: 'map', relations}))).toEqual(['enabled', 'enabled', 'disabled']);
         expect(states({layout: 'map', moving: node()})).toBe('hidden');
+    });
+
+    it('are offered in the outline of a narrow page too, which has the map drawn for them, unlike picking a parent there', () => {
+        const states = (id: ActionId, extra: Partial<ActionContext> = {}) =>
+            actionState(id, context({layout: 'outline', stacked: true, ...extra}));
+        expect([states('lines'), states('lines', {relations: 0}), states('lines', {stacked: false})])
+            .toEqual(['enabled', 'disabled', 'hidden']);
+        expect(states('movepick')).toBe('hidden');
+        // In the item's menu, which begins with its details there (viewmenu.withDetails()).
+        const menu = (stacked: boolean): string[] => menuActionsFor(context({layout: 'outline', stacked})).map(({spec}) => spec.id);
+        expect([menu(true).includes('lines'), menu(false).includes('lines')]).toEqual([true, false]);
     });
 });

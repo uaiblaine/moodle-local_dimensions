@@ -6,7 +6,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * goes back to the first width. Enter hides the pane it sizes, where the pane can be hidden.
  *
  * The widths and the keys are panewidth.ts's; the width lives in the workspace, which hands it to the stylesheet. The
- * workspace does not draw a divider while its panes stand one under the other.
+ * workspace does not draw a divider while it shows one pane at a time.
  *
  * @module     local_dimensions/hubv2/Splitter
  * @copyright  2026 Anderson Blaine

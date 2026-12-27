@@ -695,6 +695,42 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Checks that a card of the workspace's map is in sight from edge to edge: inside the map's own box, by the two rectangles.
+     *
+     * The map moves for it once its size has been at rest for a moment, so this waits.
+     *
+     * @Then the card :name should be whole in the map
+     * @param string $name The name on the card.
+     * @return void
+     */
+    public function the_card_should_be_whole_in_the_map(string $name): void {
+        $label = json_encode("{$name},", JSON_THROW_ON_ERROR);
+        $this->spin(
+            function () use ($name, $label): bool {
+                $whole = $this->evaluate_script(<<<JS
+                    return (function() {
+                        const map = document.querySelector('.local-dimensions-hubv2-canvas');
+                        const card = [...document.querySelectorAll('.react-flow__node')]
+                            .find((node) => (node.getAttribute('aria-label') || '').startsWith({$label}));
+                        if (!map || !card) {
+                            return false;
+                        }
+                        const [outer, inner] = [map.getBoundingClientRect(), card.getBoundingClientRect()];
+                        return inner.left >= outer.left && inner.right <= outer.right
+                            && inner.top >= outer.top && inner.bottom <= outer.bottom;
+                    })();
+                    JS);
+                if (!$whole) {
+                    throw new ExpectationException('The card "' . $name . '" is not whole in the map.', $this->getSession());
+                }
+                return true;
+            },
+            [],
+            behat_base::get_reduced_timeout()
+        );
+    }
+
+    /**
      * Presses Shift+F10, the keyboard's way to a context menu; core's step for a named key has no F keys.
      *
      * @When I press Shift+F10

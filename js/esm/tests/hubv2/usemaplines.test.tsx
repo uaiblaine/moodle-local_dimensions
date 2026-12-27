@@ -27,6 +27,8 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load} from '../../src/hubv2/amd';
+import Dialog from '../../src/hubv2/Dialog';
+import {mayTakeFocus} from '../../src/hubv2/focusreturn';
 import type {Pane} from '../../src/hubv2/focusreturn';
 import {buildGraph} from '../../src/hubv2/graph';
 import {indexInsights, withRelations} from '../../src/hubv2/insights';
@@ -66,14 +68,16 @@ const labels = {
 let core: FakeCore;
 let lines: MapLines;
 let moves: Moves;
+let stage: ReturnType<typeof render>;
 // What every competency is called, '' for a name of its own.
 let shortname = '';
 const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [number, number[] | null][], reread: 0,
-    items: [] as LineOrigin[]};
+    items: [] as LineOrigin[], drawn: [] as Pane[]};
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
-    related?: RelatedState['status'], view?: 'map' | 'outline', open?: number[], pane?: Pane, roots?: number};
+    related?: RelatedState['status'], view?: Pane, open?: number[], pane?: Pane, roots?: number,
+    narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean};
 
 /**
  * What the structure's answer says of the relations.
@@ -107,7 +111,9 @@ const rootsOf = (): Tree => {
  * @returns {ReactNode} The map.
  */
 const Stage = (start: Start): ReactNode => {
-    const {lens = false, canmanage = true, picking = false, view = 'map', open = []} = start;
+    const {lens = false, canmanage = true, picking = false, narrow = false, away = false, busy = false, sheet = false,
+        open = []} = start;
+    const [view, setView] = useState<Pane>(start.view ?? 'map');
     const [tree, setTree] = useState<Tree>(() => open.reduce((now, id) =>
         setExpanded(insertChildren(now, id, core.browse(id, 0, 100)), id, true), rootsOf()));
     const treeRef = useRef(tree);
@@ -116,6 +122,8 @@ const Stage = (start: Start): ReactNode => {
     const [index, setIndex] = useState(answer);
     const [related, setRelated] = useState<RelatedState>(() => ({status: start.related ?? 'ready',
         items: selected === null || start.related === 'loading' ? [] : itemsOf(selected)}));
+    const [commands, setCommands] = useState(false);
+    const command = useRef<HTMLButtonElement>(null);
     const canvas = useRef<HTMLDivElement>(null);
     const pressedat = useRef({x: 0, y: 0});
     // As the workspace has a name: from the tree, else as it was read for a line. What is in neither has none.
@@ -129,13 +137,19 @@ const Stage = (start: Start): ReactNode => {
     const {positions} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [], moving: null,
         labels: {roledescription: '', more: () => ''}});
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
+    const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
-        labels, rtl: false, drawnmap: view === 'map', narrow: false, tree, drawn, index, lens, current: selected, related,
+        labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
+        drawn, index: start.noindex ? null : index, lens, current: selected, related,
         positions, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
         uses: () => ({layer: false, field: false, line: lines.active(), move: false, area: false, picks: false}),
     }, host);
     host.current = {
         tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking,
+        draw: (pane) => {
+            seen.drawn.push(pane);
+            setView(pane);
+        },
         act: () => undefined, pane: () => start.pane ?? null,
         reveal: async(id, pathids) => seen.revealed.push([id, pathids]),
         open: async(id, pathids) => {
@@ -146,10 +160,10 @@ const Stage = (start: Start): ReactNode => {
         },
         focusItem: (from) => {
             seen.items.push(from);
-            card(from.key);
+            (canvas.current ? card : row)(from.key);
         },
         focusCard: card, focusMap: () => card('f'), say: (words) => seen.said.push(words),
-        mayFocus: () => document.activeElement?.tagName !== 'INPUT',
+        mayFocus: () => mayTakeFocus(document.activeElement, document.body),
         gone: () => {
             seen.reread++;
         },
@@ -170,12 +184,25 @@ const Stage = (start: Start): ReactNode => {
     return (
         <>
             <input aria-label="search" />
+            <button data-testid="commands" onClick={() => setCommands(true)}>commands</button>
+            {commands ? (
+                <Dialog labelledby="" className="" initialFocus={command} returnTo="opener" onClose={() => undefined}
+                    onLostFocus={() => undefined}>
+                    <button ref={command} onClick={() => {
+                        setCommands(false);
+                        lines.walkTo(1);
+                    }}>run</button>
+                </Dialog>
+            ) : null}
             {[1, 2].map((id) => (
                 <button key={id} onClick={() => {
                     setSelected(id);
                     setRelated({status: 'ready', items: itemsOf(id)});
                 }}>{`select ${id}`}</button>
             ))}
+            {view === 'outline' ? <div className="local-dimensions-hubv2-tree">
+                {[...drawn].map((id) => <div key={id} data-key={`c${id}`} tabIndex={-1}>{`row ${id}`}</div>)}
+            </div> : (
             <div ref={canvas} className="local-dimensions-hubv2-canvas" data-testid="canvas"
                 onPointerDownCapture={(event) => {
                     pressedat.current = {x: event.clientX, y: event.clientY};
@@ -189,7 +216,8 @@ const Stage = (start: Start): ReactNode => {
                     </div>
                 </div>
                 {lines.onmap}
-            </div>
+                <div data-testid="foot">{lines.atfoot}</div>
+            </div>)}
         </>
     );
 };
@@ -227,7 +255,8 @@ const draw = async(start: Start): Promise<void> => {
     core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}, {id: 11, parent: 1}, {id: 12, parent: 1}, {id: 21, parent: 2},
         {id: 111, parent: 11}, ...Array.from({length: start.roots ?? 0}, (nothing, index) => ({id: 1000 + index}))]);
     core.others.relate(...start.pairs);
-    render(<Stage {...start} />);
+    stage?.unmount();
+    stage = render(<Stage {...start} />);
     await settle();
 };
 
@@ -254,7 +283,7 @@ beforeAll(() => {
     window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent;
 });
 beforeEach(() => {
-    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: []});
+    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: []});
     ground.mockClear();
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
@@ -364,7 +393,7 @@ describe('walking to the lines by a key', () => {
         expect(bar()).toHaveAccessibleName('C1 and C2');
     });
 
-    it('has the page show the map first, where the panes stand one under the other', async() => {
+    it('has the page show the map first, where it may be under the window\'s end', async() => {
         await draw({pairs: [[1, 2]], selected: 1});
         const scrollBy = jest.fn();
         window.scrollBy = scrollBy;
@@ -390,6 +419,82 @@ describe('walking to the lines by a key', () => {
         });
         await settle();
         expect(seen.toasts[1]).toBe('NONE OF &lt;img src=x onerror=alert(1)&gt;');
+    });
+});
+
+describe('walking to the lines by the commands, which give the focus back to what they were opened from', () => {
+    /**
+     * What has a name on the stage: the search, or a button of the bar.
+     *
+     * @param {string} name The name.
+     * @returns {HTMLElement} It.
+     */
+    const control = (name: string): HTMLElement => (name === 'search' ? screen.getByLabelText(name) : screen.getByText(name));
+
+    /**
+     * Ask for the lines of 1 in the commands.
+     *
+     * @param {string} from What has the focus as they open.
+     * @returns {Promise} Resolves once they are closed.
+     */
+    const ask = async(from: string): Promise<void> => {
+        act(() => control(from).focus());
+        fireEvent.click(screen.getByTestId('commands'));
+        expect(focused()).toBe('run');
+        fireEvent.click(screen.getByText('run'));
+        await settle();
+    };
+
+    it.each(['commands', 'search'])('opens the first for who is still there: %s', async(from) => {
+        await draw({pairs: [[1, 2]], selected: 1});
+        await ask(from);
+        expect([bar()?.getAttribute('aria-label'), focused()]).toEqual(['C1 and C2', 'Undo relation']);
+        // Escape gives it to the item, as from anywhere else.
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        expect([bar(), focused()]).toEqual([null, 'c1']);
+    });
+
+    it.each(['commands', 'search'])('does so once what it is related to was read: %s', async(from) => {
+        await draw({pairs: [[1, 2]], selected: 1, related: 'loading'});
+        await ask(from);
+        expect([bar(), document.activeElement === control(from)]).toEqual([null, true]);
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect([bar() !== null, focused()]).toEqual([true, 'Undo relation']);
+    });
+
+    it.each([['commands', 'search'], ['commands', 'select 2'], ['search', 'commands']])(
+        'takes nobody from where they went meanwhile: from %s to %s', async(from, to) => {
+            await draw({pairs: [[1, 2]], selected: 1, related: 'loading'});
+            await ask(from);
+            act(() => control(to).focus());
+            fireEvent.click(screen.getByText('select 1'));
+            await settle();
+            expect([bar(), document.activeElement === control(to)]).toEqual([null, true]);
+        });
+
+    it('takes nobody who goes on typing in the field they came from', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, related: 'loading'});
+        await ask('search');
+        fireEvent.change(control('search'), {target: {value: 'a'}});
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect([bar(), document.activeElement === control('search')]).toEqual([null, true]);
+    });
+
+    it('has the map drawn from the outline of a narrow page too, and goes back to the row', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, narrow: true, view: 'outline', pane: 'outline'});
+        await ask('commands');
+        expect([seen.drawn, bar() !== null, focused()]).toEqual([['map'], true, 'Undo relation']);
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        await settle();
+        expect([seen.drawn, bar(), focused()]).toEqual([['map', 'outline'], null, 'row 1']);
+    });
+
+    it('says so where there is none, and leaves the focus where it is', async() => {
+        await draw({pairs: [[2, 3]], selected: 1});
+        await ask('commands');
+        expect([bar(), seen.toasts, focused()]).toEqual([null, ['NONE OF C1'], 'commands']);
     });
 });
 
@@ -586,7 +691,174 @@ describe('a line that is drawn no more', () => {
     });
 });
 
+describe('asked for in the outline of a narrow page, which has the place of the map', () => {
+    const outline: Partial<Start> = {selected: 1, narrow: true, view: 'outline', pane: 'outline'};
+
+    it('has the map drawn, opens the line there with the focus on it, and goes back to the row by an Escape', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([seen.drawn, bar() !== null, focused()]).toEqual([['map'], true, 'Undo relation']);
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        await settle();
+        expect([seen.drawn, bar(), focused()]).toEqual([['map', 'outline'], null, 'row 1']);
+        expect(seen.items).toEqual([{pane: 'outline', key: 'c1', drew: true}]);
+    });
+
+    it('goes back as the relation is undone, whose message is told where the person is', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        fireEvent.click(screen.getByText('Undo relation'));
+        await settle();
+        expect([core.related(), seen.drawn, focused(), moves.toast?.text]).toEqual([[], ['map', 'outline'], 'row 1', 'C1-C2']);
+        // And it is brought back from there, with no map to show it on.
+        act(() => moves.undo());
+        await settle();
+        expect([core.related(), seen.drawn, moves.toast?.text]).toEqual([[[1, 2]], ['map', 'outline'], 'C1+C2']);
+    });
+
+    it('stays on the map with who goes on there: by a press on its ground, or to the branches of the line', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        await press({x: 2000, y: 2000});
+        expect([bar(), seen.drawn, focused()]).toEqual([null, ['map'], 'c1']);
+        await draw({pairs: [[1, 21]], ...outline});
+        seen.drawn = [];
+        act(() => lines.walkTo(1));
+        await settle();
+        fireEvent.click(screen.getByText('Open the branches'));
+        await settle();
+        expect(seen.drawn).toEqual(['map']);
+    });
+
+    it('stays on the map with who presses something else, or a card of it', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        fireEvent.pointerDown(screen.getByLabelText('search'));
+        await settle();
+        expect([bar(), seen.drawn]).toEqual([null, ['map']]);
+        act(() => lines.walkTo(1));
+        await settle();
+        act(() => lines.close());
+        await settle();
+        expect([bar(), seen.drawn]).toEqual([null, ['map']]);
+    });
+
+    it('goes back when the line goes by itself, as when somebody else undid the relation', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        core.others.part(1, 2);
+        // What it is related to is read again.
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect([bar(), seen.drawn, focused()]).toEqual([null, ['map', 'outline'], 'row 1']);
+    });
+
+    it('stays where it is and says why, with none to show or none that could be read', async() => {
+        await draw({pairs: [[2, 3]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([seen.drawn, seen.toasts]).toEqual([[], ['NONE OF C1']]);
+        await draw({pairs: [[1, 2]], ...outline, related: 'failed'});
+        seen.toasts = [];
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([seen.drawn, seen.toasts]).toEqual([[], ['hubv2_related_failed']]);
+    });
+
+    it('takes nobody to the map who went on while what it is related to was read', async() => {
+        await draw({pairs: [[1, 2]], ...outline, related: 'loading'});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect(seen.drawn).toEqual([]);
+        screen.getByLabelText('search').focus();
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect([seen.drawn, bar(), focused()]).toEqual([[], null, '']);
+    });
+
+    it('leaves the view of a page made wide meanwhile as it is', async() => {
+        await draw({pairs: [[1, 2]], ...outline});
+        act(() => lines.walkTo(1));
+        await settle();
+        stage.rerender(<Stage pairs={[]} {...outline} narrow={false} />);
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        await settle();
+        expect([seen.drawn, bar(), seen.items.length]).toEqual([['map'], null, 1]);
+    });
+});
+
+describe('what else has the person\'s attention', () => {
+    it('closes the line as it comes, as a press on it does, and not one that is asked for while it lasts', async() => {
+        await draw({pairs: [[1, 2]], selected: 1});
+        await press('1-2');
+        expect(bar()).not.toBeNull();
+        stage.rerender(<Stage pairs={[]} busy={true} />);
+        await settle();
+        expect(bar()).toBeNull();
+        act(() => lines.walkTo(1));
+        await settle();
+        expect(bar()).not.toBeNull();
+    });
+
+    it('closes the line as it comes over something else that is there already, and the map stays', async() => {
+        const start: Start = {pairs: [[1, 2]], selected: 1, narrow: true, view: 'outline', pane: 'outline', busy: true};
+        await draw(start);
+        act(() => lines.walkTo(1));
+        await settle();
+        // The control: what was there as it was asked for leaves it open.
+        stage.rerender(<Stage {...start} />);
+        await settle();
+        expect([bar() !== null, seen.drawn]).toEqual([true, ['map']]);
+        stage.rerender(<Stage {...start} sheet={true} />);
+        await settle();
+        expect([bar(), lines.active(), seen.drawn]).toEqual([null, false, ['map']]);
+        // And its going is nothing that comes: the next line stays.
+        act(() => lines.walkTo(1));
+        await settle();
+        stage.rerender(<Stage {...start} />);
+        await settle();
+        expect(bar()).not.toBeNull();
+    });
+
+    it('when it is a press that picks, opens no line by a press, and closes the one that is open', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, picking: true});
+        expect(lines.hears()).toBe(false);
+        act(() => lines.walkTo(1));
+        await settle();
+        expect(bar()).not.toBeNull();
+        await press('1-2');
+        expect([bar(), ground.mock.calls.length]).toEqual([null, 0]);
+        await press('1-2');
+        expect([bar(), ground.mock.calls.length]).toEqual([null, 1]);
+    });
+});
+
+describe('the toolbar on a map that is far out', () => {
+    it('stands at its foot, and takes the focus along both ways', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, narrow: true});
+        await press('1-2');
+        const foot = screen.getByTestId('foot');
+        expect(foot).toBeEmptyDOMElement();
+        stage.rerender(<Stage pairs={[]} narrow={true} away={true} />);
+        await settle();
+        expect([foot.contains(bar()), focused()]).toEqual([true, 'Undo relation']);
+        stage.rerender(<Stage pairs={[]} narrow={true} />);
+        await settle();
+        expect([foot.contains(bar()), focused()]).toEqual([false, 'Undo relation']);
+    });
+});
+
 describe('without a map', () => {
+    it('still tells where the other end of a relation is, by the current one\'s list alone', async() => {
+        await draw({pairs: [[1, 111]], selected: 1, view: 'outline', noindex: true});
+        expect([lines.lines, lines.above(111)]).toEqual([[], [1, 11]]);
+    });
+
     it('there is no line', async() => {
         await draw({pairs: [[1, 2]], selected: 1, lens: true, view: 'outline'});
         expect(lines.lines).toEqual([]);

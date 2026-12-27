@@ -8384,6 +8384,10 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     --local-dimensions-hubv2-treefoot: 0.5rem;
     /* How near the tree's foot a row comes when it is scrolled into sight: above that message, which Outline.tsx adds. */
     --local-dimensions-hubv2-treecover: 0.5rem;
+    /* How low the panes go. */
+    --local-dimensions-hubv2-least: 32rem;
+    /* How tall the legend at the tree's foot is; the script measures it. */
+    --local-dimensions-hubv2-standroom: 3rem;
     /* How far off the window's foot that message sticks: above the bulk dock, whose height Hub.tsx adds. */
     --local-dimensions-hubv2-messagefoot: 0.5rem;
     /* How tall what stands at the map's foot is, over which the map alone has that message: its toolbar, until MapFoot.tsx has
@@ -8393,6 +8397,9 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     --local-dimensions-hubv2-zoom: 1;
     /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
     --local-dimensions-hubv2-panel-width: 360px;
+    /* How tall the dock or the peek is at the window's foot, and the site's bar at its head; the script measures both. */
+    --local-dimensions-hubv2-coverroom: 7rem;
+    --local-dimensions-hubv2-sitebar: 3.75rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
@@ -8420,7 +8427,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 /*
  * Expanded, it covers the window from where it stands in the page (useexpanded.ts): over the theme's navbar, 1030 and one more
  * where it is a menu bar, and under the workspace's own menus and lists, 1040. Its panes take the height that the bar and the
- * dock leave, and it scrolls only where they stand one under the other. A z-index, filter or transform on what is around it in the
+ * dock leave, and it scrolls only where it shows one of them at a time. A z-index, filter or transform on what is around it in the
  * page would keep it from covering: docs/CLAUDE-long-form.md, "The workspace over the page", says which themes were read.
  */
 .local-dimensions-hubv2-layout.local-dimensions-hubv2-expanded {
@@ -8737,13 +8744,22 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     display: none;
 }
 
-/* Where the panes stand one under the other: the place on the first line, the rest under it. */
+/* On a narrow workspace it is two lines: the structure with its menu, and under it the views, the search and the view options. */
 .local-dimensions-hubv2-bar.local-dimensions-hubv2-bar-stacked {
+    /* How tall one line of it is. */
+    --local-dimensions-hubv2-barline: 2.5rem;
+
     flex-wrap: wrap;
+    background-color: var(--local-dimensions-surface);
 }
 
 .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-structure {
-    flex: 1 1 calc(100% - 4.5rem);
+    flex: 1 1 100%;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-name {
     min-width: 0;
 }
 
@@ -8751,8 +8767,44 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     display: none;
 }
 
-.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bartools {
-    margin-inline-start: auto;
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-views {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 0.25rem;
+}
+
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-options,
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-more {
+    justify-content: center;
+    width: 2.5rem;
+    padding: 0;
+}
+
+/* Its tooltip ends where it does: it is at the bar's end. */
+.local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-options::after,
+.local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-more::after {
+    inset-inline: auto 0;
+}
+
+/* The second line stays under the site's bar as the page goes on, the first one behind that; in a low window the panes need it. */
+@media (min-height: 30.01rem) {
+    .local-dimensions-hubv2-bar.local-dimensions-hubv2-bar-stacked {
+        position: sticky;
+        top: calc(var(--local-dimensions-hubv2-sitebar) - var(--local-dimensions-hubv2-barline) - 0.5rem);
+        z-index: 6;
+    }
+
+    /* Both of them while the keyboard is on the first one, or a list hangs from it: a sticky bar is in the window for the browser,
+       which scrolls nothing to uncover what has the focus there. */
+    .local-dimensions-hubv2-bar-stacked:has(.local-dimensions-hubv2-bar-structure > :is(:focus-visible, [aria-expanded="true"])) {
+        top: var(--local-dimensions-hubv2-sitebar);
+    }
 }
 
 @media (pointer: coarse) {
@@ -8761,8 +8813,14 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
         height: 2.75rem;
     }
 
-    .local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-find {
+    .local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-find,
+    .local-dimensions-hubv2-bar .local-dimensions-hubv2-bar-options,
+    .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-more {
         width: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-bar.local-dimensions-hubv2-bar-stacked {
+        --local-dimensions-hubv2-barline: 2.75rem;
     }
 }
 
@@ -9168,7 +9226,7 @@ p.local-dimensions-hubv2-popline {
     flex: 1 1 auto;
     min-width: 0;
     height: var(--local-dimensions-hubv2-height);
-    min-height: 32rem;
+    min-height: var(--local-dimensions-hubv2-least);
     background-color: var(--local-dimensions-surface-alt);
 }
 
@@ -9178,7 +9236,7 @@ p.local-dimensions-hubv2-popline {
     flex-direction: column;
     min-width: 0;
     height: var(--local-dimensions-hubv2-height);
-    min-height: 32rem;
+    min-height: var(--local-dimensions-hubv2-least);
     background-color: var(--local-dimensions-surface);
 }
 
@@ -9314,9 +9372,12 @@ p.local-dimensions-hubv2-popline {
     user-select: none;
 }
 
-/* The whole row can be pressed, and a manager's dragged. */
-.local-dimensions-hubv2-orow:hover {
-    background-color: var(--local-dimensions-hover);
+/* The whole row can be pressed, and a manager's dragged. Where nothing hovers this would stay on the row pressed last, as a state
+   of its own, and over the ground of the one that is moved. */
+@media (hover: hover) {
+    .local-dimensions-hubv2-orow:hover {
+        background-color: var(--local-dimensions-hover);
+    }
 }
 
 /* Core rings an item however it took the focus, a press included, and rings the first child of an open one instead, which in
@@ -9646,8 +9707,34 @@ p.local-dimensions-hubv2-popline {
     }
 
     .local-dimensions-hubv2-iconbtn {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    /* In the bar's capsule, which is itself as tall as that. */
+    .local-dimensions-hubv2-bartools .local-dimensions-hubv2-iconbtn {
         min-width: 2.25rem;
         height: 2.25rem;
+    }
+
+    /* Drawn as large as with a mouse, so that a deep row keeps its name, and pressed over the row's height. */
+    .local-dimensions-hubv2-otoggle-on,
+    .local-dimensions-hubv2-pickwrap {
+        position: relative;
+    }
+
+    .local-dimensions-hubv2-otoggle-on::after {
+        position: absolute;
+        inset-block: -0.625rem;
+        inset-inline: -0.125rem;
+        content: "";
+    }
+
+    .local-dimensions-hubv2-orow > .local-dimensions-hubv2-pickwrap::after {
+        position: absolute;
+        inset-block: 0;
+        inset-inline: -0.25rem -0.125rem;
+        content: "";
     }
 }
 
@@ -9733,9 +9820,16 @@ p.local-dimensions-hubv2-popline {
     background-color: var(--local-dimensions-surface);
 }
 
-/* Where the workspace itself is too narrow for its panes side by side (panelwidth.ts), they stand one under the other:
-   outline, map, panel, and no divider is drawn. The class is the script's: the window's width says nothing of it, as the
-   theme's drawers take their part. */
+/* A window lower than that has a whole pane in it all the same: a phone that lies down, wider than a narrow workspace. */
+@media (max-height: 35.99rem) {
+    .local-dimensions-hubv2-layout {
+        --local-dimensions-hubv2-least: max(16rem, calc(100svh - 4rem));
+    }
+}
+
+/* Where the workspace itself is too narrow for its panes side by side (panelwidth.ts), one of them is drawn at a time and the page
+   scrolls past it, with the peek or the dock at its foot; the panel is a sheet. The class is the script's: the window's width says
+   nothing of it, as the theme's drawers take their part. */
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-body,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-panes {
     flex-direction: column;
@@ -9744,26 +9838,233 @@ p.local-dimensions-hubv2-popline {
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-outline {
     width: auto;
     height: auto;
+    /* The window less what stands at its head and at its foot: with few rows the peek is at the window's foot all the same. */
+    min-height: calc(100svh - var(--local-dimensions-hubv2-stands));
+}
+
+/* The map: the window less what stands at its head and at its foot, so that all of them are seen at once and the bar is there to
+   scroll the page by, since a finger on the map moves the map. In the small window's units, or it would change with the bars of the
+   browser. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-canvas {
+    flex: none;
+    height: var(--local-dimensions-hubv2-mapheight);
     min-height: 0;
-    max-height: 24rem;
 }
 
-.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-both .local-dimensions-hubv2-outline {
-    width: auto;
-}
-
-.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-outline .local-dimensions-hubv2-outline {
-    max-height: none;
-}
-
-.local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-both .local-dimensions-hubv2-canvas {
+/*
+ * The peek (Peek.tsx): what is selected, at a narrow workspace's foot, where the dock stands while something is picked. In the
+ * page's flow, so that it leaves with the workspace. The whole of it is its button's, whose cover lies over the words and under
+ * what else can be pressed.
+ */
+.local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 7rem;
+    padding-block: 1.25rem 0.5rem;
+    padding-inline: 1.25rem var(--local-dimensions-hubv2-footend);
     border-top: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-lg);
+    color: var(--local-dimensions-ink);
+    touch-action: none;
 }
 
-.local-dimensions-hubv2-stacked .local-dimensions-hubv2-panel {
-    width: auto;
-    contain: none;
-    border-top: 1px solid var(--local-dimensions-line);
+.local-dimensions-hubv2-grip {
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: var(--local-dimensions-control-line);
+}
+
+.local-dimensions-hubv2-peek > .local-dimensions-hubv2-grip {
+    position: absolute;
+    top: 0.5rem;
+    inset-inline: 0;
+    margin-inline: auto;
+}
+
+.local-dimensions-hubv2-peek-words {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-peek-kind {
+    display: flex;
+    white-space: pre;
+}
+
+.local-dimensions-hubv2-peek-kind > span {
+    flex: none;
+}
+
+.local-dimensions-hubv2-peek-kind > bdi {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+/* Two lines of a name: many begin alike, and a finger has no tooltip to read the end by. */
+.local-dimensions-hubv2-peek-name {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+    font-weight: 600;
+    /* Cut at its own end, as in the tree. The dots of a name in Latin letters hang past its line on a page written right to left,
+       and those of the other kind on this one: the box is wider than the lines by as much, at both ends. */
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    text-align: left;
+    unicode-bidi: plaintext;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.local-dimensions-hubv2-peek-line {
+    min-height: 1.3125rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-peek-count {
+    white-space: nowrap;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-peek-count .local-dimensions-sk {
+    display: inline-block;
+    padding: 0;
+    vertical-align: middle;
+}
+
+.local-dimensions-hubv2-sk-count {
+    display: block;
+    width: 1.25rem;
+    height: 0.75rem;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+.local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-open {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.local-dimensions-hubv2-peek-open::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+}
+
+.local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.375rem;
+    max-width: 100%;
+    min-height: 1.75rem;
+    padding: 0;
+    text-align: start;
+}
+
+/* While a new parent is picked it is as tall as its sentence and its buttons, and no button covers it. */
+.local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: 0.75rem;
+}
+
+.local-dimensions-hubv2-peek-ask {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-peek-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* As tall as its pane, which knows of the window. */
+.local-dimensions-hubv2-layout.local-dimensions-hubv2-stacked {
+    min-height: 0;
+}
+
+.local-dimensions-hubv2-stacked {
+    --local-dimensions-hubv2-footend: 0.5rem;
+    --local-dimensions-hubv2-heads: calc(var(--local-dimensions-hubv2-sitebar) + 7.0625rem);
+    --local-dimensions-hubv2-stands: calc(var(--local-dimensions-hubv2-heads) + var(--local-dimensions-hubv2-coverroom));
+    --local-dimensions-hubv2-mapheight: max(16rem, calc(100svh - var(--local-dimensions-hubv2-stands)));
+}
+
+/* Moodle floats its footer's button over the page's end corner from this width on: what stands at the foot ends short of it, the
+   peek, the dock, the tree's legend and what stands on the map. */
+@media (min-width: 576px) {
+    .local-dimensions-hubv2-stacked {
+        --local-dimensions-hubv2-footend: 5rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-peek .btn,
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back {
+        min-height: 2.75rem;
+    }
+}
+
+/* In a low window it is one line, the name, and what else it says is a press away; a move keeps the way out of it, and the other
+   way is in the view options. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
+        min-height: 3rem;
+        padding-block: 0.125rem;
+    }
+
+    .local-dimensions-hubv2-peek > .local-dimensions-hubv2-grip,
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-kind,
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-line,
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back,
+    .local-dimensions-hubv2-peek [data-way="moveroot"] {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-name,
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-ask {
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-align: left;
+        text-overflow: ellipsis;
+        unicode-bidi: plaintext;
+        white-space: nowrap;
+    }
+
+    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .local-dimensions-hubv2-peek-ways {
+        flex: none;
+    }
 }
 
 .local-dimensions-hubv2-sec {
@@ -10394,6 +10695,9 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-card-title {
     display: -webkit-box;
+    /* Wider than its lines at both ends, for the dots that hang past one of the other direction, as in the peek. */
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
     overflow: hidden;
     font-size: 0.875rem;
     font-weight: 600;
@@ -10879,6 +11183,22 @@ button.local-dimensions-hubv2-fold-row:hover {
     min-width: 0;
 }
 
+/* What is in force, or how many, at the line's end. */
+.local-dimensions-hubv2-menu-hint {
+    flex: none;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.local-dimensions-hubv2-menu .local-dimensions-hubv2-menu-opens {
+    flex: none;
+    width: 1rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
 .local-dimensions-hubv2-menu-head {
     padding: 0.375rem 0.5rem 0.125rem;
     color: var(--local-dimensions-ink-muted);
@@ -10942,7 +11262,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 /*
- * An item's toolbar (Toolbar.tsx; the Design System's node-toolbar.md): 28 px buttons, 40 on a coarse pointer. A
+ * An item's toolbar (Toolbar.tsx; the Design System's node-toolbar.md): 28 px buttons, 44 on a coarse pointer. A
  * card's stands above the card in a box; a row's sits in the row, on the row's own ground.
  */
 .local-dimensions-hubv2-tools {
@@ -10973,6 +11293,16 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-cardtools .local-dimensions-hubv2-tools {
     pointer-events: all;
+}
+
+/* A narrow workspace's map opens beside the framework's card, and its toolbar would show one button past it: it has icons alone. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-cardtools-root .local-dimensions-hubv2-tool-primary > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn {
@@ -11041,17 +11371,8 @@ button.local-dimensions-hubv2-fold-row:hover {
 @media (pointer: coarse) {
     .local-dimensions-hubv2-tools .local-dimensions-hubv2-iconbtn,
     .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-primary {
-        min-width: 2.5rem;
-        height: 2.5rem;
-    }
-}
-
-/* A phone keeps the first action and "More", whose menu holds the others; a card has room for the second too. */
-@media (max-width: 575.98px) {
-    .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-extra,
-    .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-sep,
-    .local-dimensions-hubv2-tools-row .local-dimensions-hubv2-tool-second {
-        display: none;
+        min-width: 2.75rem;
+        height: 2.75rem;
     }
 }
 
@@ -11107,22 +11428,39 @@ button.local-dimensions-hubv2-fold-row:hover {
     bottom: 0.5rem;
 }
 
-/* Where the page scrolls for a row, it stops short of the message and the dock at the window's foot, and of the site's bar at
-   its head. */
+/* Where the page scrolls for a row, or for the inline editor and what has the focus in it, it stops short of the message, the
+   legend and what is at the window's foot, and of the site's bar at its head with what stays there of the workspace's own. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .form-control,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .btn,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-orow {
-    scroll-margin-block: 4.5rem calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot));
+    --local-dimensions-hubv2-head: calc(var(--local-dimensions-hubv2-sitebar) + 0.75rem);
+    --local-dimensions-hubv2-foot: calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot));
+
+    scroll-margin-block:
+        var(--local-dimensions-hubv2-head)
+        calc(var(--local-dimensions-hubv2-foot) + var(--local-dimensions-hubv2-standroom));
 }
 
-/* In the stacked tree view the slot itself keeps the distance from the window's foot. */
-.local-dimensions-hubv2-stacked .local-dimensions-hubv2-messageslot > .local-dimensions-hubv2-movetoast {
-    bottom: 0;
+@media (min-height: 30.01rem) {
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .form-control,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .btn,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-orow {
+        --local-dimensions-hubv2-head: calc(var(--local-dimensions-hubv2-sitebar) + 4.5rem);
+    }
 }
 
-/* The toolbar of a relation's line that is open (LineTools.tsx), over the cards and under what stands at the map's foot. It is as
-   wide as its words, and never wider than the map. */
+/* On a narrow workspace the legend stands right on what is at the window's foot: in a gap a row would show. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-treestand {
+    bottom: var(--local-dimensions-hubv2-coverroom);
+}
+
+/* The toolbar of a relation's line that is open (LineTools.tsx), over the cards. It is held clear of what stands at the map's foot,
+   and lies over that in a map too low for both: it has the focus. It is as wide as its words, and never wider than the map. */
 .local-dimensions-hubv2-linetools {
     position: absolute;
-    z-index: 5;
+    z-index: 6;
     display: flex;
     align-items: center;
     gap: 0.375rem;
@@ -11325,8 +11663,8 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 /* What stands at the map's foot, over the map and taking no room of it. It sticks to the window's foot, above the bulk dock,
-   where the page scrolls, as the tree's message does. It is as tall as what it holds, or that would rise over the tree where the
-   panes stand one under the other and only the head of the map is in the window. */
+   where the page scrolls, as the tree's message does. It is as tall as what it holds, or that would rise out of the
+   map where only its head is in the window. */
 .local-dimensions-hubv2-canvas > .react-flow {
     margin-bottom: calc(-1rem - var(--local-dimensions-hubv2-mapfoot));
 }
@@ -11388,7 +11726,8 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 @media (pointer: coarse) {
     .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
-        width: 2.25rem;
+        width: 2.75rem;
+        height: 2.75rem;
     }
 }
 
@@ -11441,6 +11780,53 @@ button.local-dimensions-hubv2-fold-row:hover {
     max-width: 24rem;
     margin-inline: auto;
     pointer-events: auto;
+}
+
+/* On a narrow workspace what stands on the map begins at its start, each part on a line of its own: a button stays under the finger
+   that pressed it. In a low window, wide as those are, they share one. And the message is as wide as the map. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapfoot {
+    inset-inline: 0.5rem var(--local-dimensions-hubv2-footend);
+    justify-content: flex-start;
+}
+
+.local-dimensions-hubv2-fartools {
+    display: flex;
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+
+.local-dimensions-hubv2-fartools .local-dimensions-hubv2-tools {
+    pointer-events: auto;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
+    align-items: flex-start;
+    margin-inline-start: 0;
+}
+
+/* Half as far off what is under it: on the lowest map that is what a card needs to be read over it. The legend shares the last line
+   with the map's tools, and the toolbar of a line stands over both, or it would take a line from between them. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-linetools--foot {
+        order: 1;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapfoot {
+        bottom: 0.5rem;
+    }
+}
+
+@media (min-height: 30.01rem) {
+    .local-dimensions-hubv2-fartools,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
+        flex-basis: 100%;
+    }
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
+    inset-inline: 0.5rem;
+    width: auto;
+    max-width: none;
 }
 
 /* The message about the last move (MoveToast.tsx). Its words take the width they need, and its buttons go under them in a
@@ -11548,8 +11934,8 @@ button.local-dimensions-hubv2-fold-row:hover {
 @media (pointer: coarse) {
     .local-dimensions-hubv2-movetoast-button,
     .local-dimensions-hubv2-movetoast-close {
-        min-width: 2.5rem;
-        height: 2.5rem;
+        min-width: 2.75rem;
+        height: 2.75rem;
     }
 }
 
@@ -11576,6 +11962,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     flex: 1 1 6rem;
     width: auto;
     min-width: 0;
+}
+
+/* The two buttons, which share a line whatever the name takes. */
+.local-dimensions-hubv2-oeditor-ways {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.375rem;
 }
 
 .local-dimensions-hubv2-outline .local-dimensions-hubv2-oeditor-error {
@@ -12634,6 +13027,117 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 }
 
+/*
+ * The panel's sheet (PanelSheet.tsx), at the window's foot on a narrow workspace: as tall whatever it holds. Its body scrolls, and
+ * the head of what is in it stays, with the cross.
+ */
+.local-dimensions-hubv2-scrim.local-dimensions-hubv2-scrim--sheet:not(.moodle-has-zindex) {
+    align-items: flex-end;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-sheet {
+    width: 100%;
+    max-width: 40rem;
+    height: 80%;
+    border: 1px solid var(--local-dimensions-line);
+    border-bottom: 0;
+    border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-lg);
+    color: var(--local-dimensions-ink);
+    overflow: hidden;
+}
+
+.local-dimensions-hubv2-sheet-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.local-dimensions-hubv2-sheet-band {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 1.25rem;
+    touch-action: none;
+}
+
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-panel {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+}
+
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-panel > .local-dimensions-hubv2-sec:first-child,
+.local-dimensions-hubv2-sheet [data-region="checker"] > .local-dimensions-hubv2-sec:first-child {
+    padding-top: 0;
+}
+
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-head,
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-head-top,
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-checker-head {
+    touch-action: none;
+}
+
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-head-top .local-dimensions-hubv2-iconbtn,
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-checker-head .local-dimensions-hubv2-iconbtn {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-head,
+.local-dimensions-hubv2-sheet [data-region="checker"] > .local-dimensions-hubv2-sec:first-child,
+.local-dimensions-hubv2-sheet [data-region="picks"] > .local-dimensions-hubv2-head-top,
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-checker-head,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head > .local-dimensions-hubv2-head-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* In a low window a name of some lines would leave what is under it no room: the line with the cross stays, and the name goes. The
+   head's own box would take that line with it. */
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head {
+    display: contents;
+}
+
+/* What the keyboard comes to stops under it: the checker's, with its number, is the tallest. */
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-panel {
+    scroll-padding-top: 6rem;
+}
+
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head > * {
+    padding-inline: 1.25rem;
+}
+
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-head:not(.local-dimensions-hubv2-head--joined) > :last-child {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+/* In a low window it has the whole height: the veil of a sheet keeps no room of its own. */
+.local-dimensions-hubv2-scrim--low:not(.moodle-has-zindex) > .local-dimensions-hubv2-sheet {
+    height: calc(100% - 0.5rem);
+    max-height: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-sheet {
+        animation: local-dimensions-hubv2-sheet-in var(--local-dimensions-motion-base) var(--local-dimensions-motion-ease);
+    }
+}
+
+@keyframes local-dimensions-hubv2-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+}
+
 /* The list of the keys (ShortcutsWindow.tsx): its groups in two columns where there is room for them, each whole in one, and each
    row its words with the caps at its end. */
 .local-dimensions-hubv2-keyswin {
@@ -12995,6 +13499,12 @@ button.local-dimensions-hubv2-linkname:hover {
     pointer-events: none;
 }
 
+/* A low map may have no room for a card's toolbar under them, which then lies over their words. On a narrow workspace alone: on a
+   wide one they have a button of their own, which would be under the map. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-colheads {
+    z-index: 0;
+}
+
 .local-dimensions-hubv2-colheads ~ .react-flow .react-flow__pane {
     clip-path: inset(2rem 0 0);
 }
@@ -13275,6 +13785,17 @@ button.local-dimensions-hubv2-linkname:hover {
     flex-basis: 100%;
     order: 1;
     margin-bottom: 0.25rem;
+}
+
+/* Open on a narrow workspace it leaves the map most of itself: what it says scrolls between its two buttons. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-body {
+    max-height: calc(var(--local-dimensions-hubv2-mapheight) * 0.4 - 3.25rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-legend.local-dimensions-hubv2-legend-tree {
+    padding-inline-end: var(--local-dimensions-hubv2-footend);
 }
 
 .local-dimensions-hubv2-legend-fold:hover {
@@ -13627,6 +14148,7 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-orow:hover > .local-dimensions-hubv2-pickwrap,
 .local-dimensions-hubv2-orow:focus > .local-dimensions-hubv2-pickwrap,
 .local-dimensions-hubv2-orow:focus-within > .local-dimensions-hubv2-pickwrap,
+.local-dimensions-hubv2-severalon .local-dimensions-hubv2-pickwrap,
 .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-pickwrap {
     opacity: 1;
 }
@@ -13664,6 +14186,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-canvas .react-flow__node:hover .local-dimensions-hubv2-cardpick,
 .local-dimensions-hubv2-canvas .react-flow__node:focus .local-dimensions-hubv2-cardpick,
+.local-dimensions-hubv2-severalon .local-dimensions-hubv2-cardpick,
 .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-cardpick {
     opacity: 1;
 }
@@ -13672,6 +14195,21 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-pickwrap,
     .local-dimensions-hubv2-cardpick {
         opacity: 1;
+    }
+}
+
+/* But for a narrow workspace, whose view options turn the picking on: until then it has none there, and the names have the room. */
+@media (hover: none) {
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-pickwrap,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-cardpick {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-severalon .local-dimensions-hubv2-pickwrap,
+    .local-dimensions-hubv2-severalon .local-dimensions-hubv2-cardpick,
+    .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-pickwrap,
+    .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-cardpick {
+        display: inline-flex;
     }
 }
 
@@ -13867,6 +14405,47 @@ button.local-dimensions-hubv2-linkname:hover {
     gap: 0.5rem;
 }
 
+/* On a narrow workspace it is one line at the window's foot, where the peek stands while nothing is picked, and in its form. */
+.local-dimensions-hubv2-main .local-dimensions-hubv2-dock.local-dimensions-hubv2-dock--line {
+    bottom: 0;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding-block: 0.5rem;
+    padding-inline: 1rem var(--local-dimensions-hubv2-footend);
+    border-width: 1px 0 0;
+    border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
+    box-shadow: var(--local-dimensions-elevation-lg);
+}
+
+.local-dimensions-hubv2-dock--line .local-dimensions-hubv2-docksay {
+    min-width: 0;
+}
+
+/* The sentence in the count's place, in two lines of the narrowest page. */
+.local-dimensions-hubv2-dockcount.local-dimensions-hubv2-dockask {
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+.local-dimensions-hubv2-dock--line .local-dimensions-hubv2-dockactions {
+    flex: none;
+}
+
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-main .local-dimensions-hubv2-dock.local-dimensions-hubv2-dock--line {
+        padding-block: 0.125rem;
+    }
+}
+
+/* As dark as the words beside it: core's grey reads as a button that cannot be pressed, and here it is the way out, or what is
+   done to a line. */
+.local-dimensions-hubv2-linetools .btn-outline-secondary,
+.local-dimensions-hubv2-peek .btn-outline-secondary,
+.local-dimensions-hubv2-dock--line .btn-outline-secondary {
+    --bs-btn-color: var(--local-dimensions-ink);
+}
+
 /* Said with aria-disabled while another action is being written, which keeps the focus where it is. */
 .local-dimensions-hubv2-dockactions .btn[aria-disabled="true"],
 .local-dimensions-hubv2-dockactions .btn[aria-disabled="true"]:hover {
@@ -13885,6 +14464,64 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-docksay .local-dimensions-hubv2-iconbtn {
         width: 2.75rem;
         height: 2.75rem;
+    }
+}
+
+/* What else a finger presses in the workspace and its windows; and the text of a field, under 16 px of which a phone's browser
+   moves the page into it. */
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-menu-item,
+    .local-dimensions-hubv2-legend-fold,
+    .local-dimensions-hubv2-oeditor .btn,
+    .local-dimensions-hubv2-oeditor .form-control,
+    .local-dimensions-hubv2-movedialog .form-control,
+    .local-dimensions-hubv2-movedialog .form-select,
+    .local-dimensions-hubv2-usagewin .form-control,
+    .local-dimensions-hubv2-lookfield .form-control,
+    .local-dimensions-hubv2-lookfield .form-select {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-popsearch {
+        height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-lookcolour .local-dimensions-colour-clear {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-search-field,
+    .local-dimensions-hubv2-palette-input,
+    :root .local-dimensions-hubv2-popsearch input,
+    .local-dimensions-hubv2-oeditor .form-control,
+    .local-dimensions-hubv2-movedialog .form-control,
+    .local-dimensions-hubv2-movedialog .form-select,
+    .local-dimensions-hubv2-usagewin .form-control,
+    .local-dimensions-hubv2-lookfield .form-control,
+    .local-dimensions-hubv2-lookfield .form-select {
+        font-size: 1rem;
+    }
+
+    /* Half each of what the name leaves of its line, or of a line of their own. */
+    .local-dimensions-hubv2-oeditor-group > .local-dimensions-hubv2-oeditor-ways {
+        flex-grow: 1;
+    }
+
+    .local-dimensions-hubv2-oeditor-ways > .btn {
+        flex: 1 1 0;
+    }
+}
+
+/* Where nothing hovers a tooltip would stay after a tap: it is the keyboard's alone. */
+@media (hover: none) {
+    .local-dimensions-hubv2-layout .local-dimensions-tip:not(:focus-visible)::after,
+    .local-dimensions-hubv2-layout .local-dimensions-tip:not(:focus-visible)::before,
+    .local-dimensions-hubv2-scrim .local-dimensions-tip:not(:focus-visible)::after,
+    .local-dimensions-hubv2-scrim .local-dimensions-tip:not(:focus-visible)::before,
+    .local-dimensions-hubv2-popover .local-dimensions-tip:not(:focus-visible)::after,
+    .local-dimensions-hubv2-popover .local-dimensions-tip:not(:focus-visible)::before {
+        display: none;
     }
 }
 
@@ -14450,6 +15087,7 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-dialog .local-dimensions-sk-block,
     .local-dimensions-hubv2-popover .local-dimensions-sk-block,
     .local-dimensions-hubv2-movetoast,
+    .local-dimensions-hubv2-grip,
     .local-dimensions-hubv2-splitter-grip {
         border: 1px solid;
     }

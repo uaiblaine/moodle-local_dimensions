@@ -55,18 +55,6 @@ describe('Toolbar', () => {
         expect(screen.getByRole('button', {name: 'Actions of Leaf'})).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('lets a phone leave out what the menu holds, never the first action nor the root\'s "+"', () => {
-        const {rerender} = render(
-            <Toolbar labels={labels} name="Leaf" tools={whole} row menuopen={false} rtl={false} onPress={jest.fn()} />
-        );
-        const classes = (): string[] => screen.getAllByRole('button')
-            .map((button) => /hubv2-tool-(second|extra)/.exec(button.className)?.[1] ?? '');
-        expect(classes()).toEqual(['', 'second', 'extra', 'extra', '']);
-        const root = tools([['fwedit', 'enabled'], ['addtop', 'enabled']], null);
-        rerender(<Toolbar labels={labels} name="Root" tools={root} row menuopen={false} rtl={false} onPress={jest.fn()} />);
-        expect(classes()).toEqual(['', '', '']);
-    });
-
     it('reports a press, and the item around it hears neither the click nor the double click', () => {
         const press = jest.fn();
         const item = jest.fn();

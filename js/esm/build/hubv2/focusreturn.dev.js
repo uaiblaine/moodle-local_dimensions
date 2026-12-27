@@ -51,11 +51,18 @@ const focusPlace = /* @__PURE__ */ __name((active, workspace) => {
 }, "focusPlace");
 const mayTakeFocus = /* @__PURE__ */ __name((active, workspace) => !["field", "list", "elsewhere"].includes(focusPlace(active, workspace)), "mayTakeFocus");
 const stayedPut = /* @__PURE__ */ __name((had, active) => active === had || active === null || active === document.body || had?.isConnected === false, "stayedPut");
+const textOf = /* @__PURE__ */ __name((element) => element?.value ?? "", "textOf");
+const askedFrom = /* @__PURE__ */ __name((active) => ({ had: active, text: textOf(active) }), "askedFrom");
+const stillAt = /* @__PURE__ */ __name(({ had, text }, active) => active !== null && active === had && textOf(active) === text, "stillAt");
+const mayLand = /* @__PURE__ */ __name(({ had, sheet }, active) => sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active), "mayLand");
 export {
+  askedFrom,
   drawnPane,
   focusPlace,
   focusReturn,
+  mayLand,
   mayTakeFocus,
-  stayedPut
+  stayedPut,
+  stillAt
 };
 //# sourceMappingURL=focusreturn.dev.js.map

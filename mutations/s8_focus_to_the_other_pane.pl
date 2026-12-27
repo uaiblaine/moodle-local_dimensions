@@ -1,1 +1,1 @@
-s/pane: host\.current\?\.pane\(\) \?\? null\}/pane: null}/;
+s/pane: drawnmap \? host\.current\?\.pane\(\) \?\? null : 'outline'/pane: null/;

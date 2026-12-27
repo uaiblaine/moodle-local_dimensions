@@ -51,9 +51,15 @@ let size = [0, 0];
 // The opening that had the focus last.
 let claimed = 0;
 
+// The same at every drawing, as the workspace has them.
+const POSITIONS = {};
+const read = () => view;
+const subscribe = () => () => undefined;
+
 /** What the tests change of the props. */
 type Case = {rtl?: boolean, middle?: number, pairs?: Pair[], away?: boolean, among?: string[], serial?: number,
-    unread?: number[], failed?: boolean, canmanage?: boolean, out?: Pair[], names?: Record<number, string>};
+    unread?: number[], failed?: boolean, canmanage?: boolean, out?: Pair[], foot?: boolean, stands?: string,
+    names?: Record<number, string>, line?: LineToolsProps['open']['line']};
 
 /**
  * The toolbar on a map as wide as one likes.
@@ -64,13 +70,14 @@ type Case = {rtl?: boolean, middle?: number, pairs?: Pair[], away?: boolean, amo
 const tools = (given: Case = {}): ReactNode => {
     const {pairs = [[1, 2]], away = false, among = ['x'], serial = 1, unread = [], failed = false, canmanage = true,
         out = [], rtl = false, middle = 50} = given;
-    const line = {key: among[0], from: 'c1', to: 'c2', pairs, away, curve: {...curve, middle: {x: 500, y: middle}}};
+    const line = given.line ?? {key: among[0], from: 'c1', to: 'c2', pairs, away, curve: {...curve, middle: {x: 500, y: middle}}};
     const props: LineToolsProps = {
-        labels, rtl, canmanage, out: new Set(out.map((pair) => pairName(...pair))), foot: false, canvas, positions: {},
+        labels, rtl, canmanage, out: new Set(out.map((pair) => pairName(...pair))),
+        foot: given.foot ?? false, stands: given.stands ?? '', low: false, canvas, positions: POSITIONS,
         open: {key: among[0], among, from: null, serial, index: 0, line, round: among.length > 1 ? [line] : []},
         names: {of: (id) => (unread.includes(id) ? null : {name: given.names?.[id] ?? `C${id}`, idnumber: `ID${id}`}), failed,
             retry: did.retry},
-        read: () => view, subscribe: () => () => undefined,
+        read, subscribe,
         onPressed: did.pressed, onGo: did.go, onUndo: did.undo, onBranches: did.branches, onNext: did.next,
         onList: did.list, onAway: did.away,
         claims: (asked) => {
@@ -82,7 +89,7 @@ const tools = (given: Case = {}): ReactNode => {
     return (
         <div ref={canvas} className="local-dimensions-hubv2-canvas">
             <div className="react-flow" />
-            <LineTools {...props} />
+            {given.foot ? <div><LineTools {...props} /></div> : <LineTools {...props} />}
         </div>
     );
 };
@@ -269,6 +276,57 @@ describe('going on to the next line', () => {
     it('by a key goes to the line, since nothing points at the button', () => {
         const {before, after} = goOn({detail: 0});
         expect([before[1], after[1]]).toEqual([220, 524]);
+    });
+});
+
+describe('beside what stands at the map\'s foot', () => {
+    // The map is 1000 by 700; what stands at its foot begins at `foot`.
+    let foot = 640;
+    const box = (top: number): DOMRect =>
+        ({left: 0, top, right: 1000, bottom: 700, width: 1000, height: 700 - top} as DOMRect);
+    beforeEach(() => {
+        view = {x: 0, y: 0, zoom: 1};
+        size = [400, 40];
+        foot = 640;
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size[0]);
+        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => size[1]);
+        jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => box(0));
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('is held over it again as something more comes there, as the message about the last thing done', () => {
+        const line = {key: 'x', from: 'c1', to: 'c2', pairs: [[1, 2]] as Pair[], away: false,
+            curve: {...curve, middle: {x: 500, y: 600}}};
+        const stand = (stands: string): ReactNode => (
+            <div className="local-dimensions-hubv2-canvas"><div className="local-dimensions-hubv2-maptools" />
+                {tools({line, stands})}</div>
+        );
+        const {rerender} = render(stand('0'));
+        // The map's tools are looked for in the map's own box.
+        const below = document.querySelector('.local-dimensions-hubv2-maptools') as HTMLElement;
+        below.getBoundingClientRect = () => box(foot);
+        canvas.current?.append(below);
+        rerender(stand('52'));
+        expect(toolbar().style.top).toBe('580px');
+        foot = 500;
+        rerender(stand('52'));
+        expect(toolbar().style.top).toBe('580px');
+        rerender(stand('192'));
+        expect(toolbar().style.top).toBe('452px');
+    });
+
+    it('is as wide there as the foot is, which ends short of the page\'s own button', () => {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true,
+            get(this: HTMLElement) {
+                return this.className === 'local-dimensions-hubv2-canvas' ? 560 : 480;
+            }});
+        const stacked = (): boolean => toolbar().className.includes('--stacked');
+        const {rerender} = render(<div ref={canvas} className="local-dimensions-hubv2-canvas" />);
+        rerender(tools());
+        // 544 on the map, which holds a line of 496, and 480 at its foot, which does not.
+        expect(stacked()).toBe(false);
+        rerender(tools({foot: true}));
+        expect(stacked()).toBe(true);
     });
 });
 

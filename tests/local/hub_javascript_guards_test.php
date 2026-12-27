@@ -880,15 +880,16 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * A row dragged is a move like any other: only a manager's row drags, not with several picked, not while something is open
-     * or on its way there, not while a move is out; its drop goes through the one door of every move, unless something opened
-     * meanwhile; and a press let go at once is a click, however far it went.
+     * A row dragged is a move like any other: only a manager's row drags, not with several picked nor while a press picks, not
+     * while something is open or on its way there, not while a move is out; its drop goes through the one door of every move,
+     * unless something opened meanwhile; and a press let go at once is a click, however far it went.
      *
      * What the pointer does is Jest's (usetreedrag.test.tsx).
      *
-     * Changes that must make it fail: let a reader's row drag, or one with others picked, or one while a move is out; drop over
-     * what opened during the drag; take a hurried click for a drop; scroll the list under a press that began at its edge or just
-     * beside it; drop a row that waited for a move before the person went on with it; keep one that Escape gave up.
+     * Changes that must make it fail: let a reader's row drag, or one with others picked, or one under a press that picks, or
+     * one while a move is out; drop over what opened during the drag; take a hurried click for a drop; scroll the list under a
+     * press that began at its edge or just beside it; drop a row that waited for a move before the person went on with it; keep
+     * one that Escape gave up.
      *
      * @return void
      */
@@ -897,6 +898,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $host = $this->between($hub, 'dragHost.current = {', "\n    };");
         $this->assertMatchesRegularExpression(
             '/bar: \(\) => \{\s*if \(!framework\.canmanage \|\| covered\(\)\) \{\s*'
+                . "return 'silent';\s*\}\s*if \(several\.mode && pickedRef\.current\.ids\.length === 0\) \{[^}]*"
                 . "return 'silent';\s*\}\s*if \(pickedRef\.current\.ids\.length > 0\) \{\s*return 'picks';\s*\}\s*"
                 . "return moves\.busy\(\) \? 'moves' : null;/",
             $host
@@ -985,6 +987,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->assertStringContainsString("set{$layer};", $layers);
         }
         $this->assertStringContainsString('linesRef.current?.close();', $layers);
+        $this->assertStringContainsString("sheet.lower('asked');", $layers);
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
         // The window of a deletion opens over no question on its way.
         $this->assertMatchesRegularExpression(
@@ -1060,6 +1063,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assert_in_order($this->between($hub, 'const openEditor = (', "\n    };"), ['closeLayers();', 'setEditor(next);']);
         // Every other place gives it up, or asks for it there.
         preg_match_all('/setEditor\((\w*)/', $hub, $found);
+        sort($found[1]);
         $this->assertSame(['next', 'null', 'null'], $found[1]);
         $this->assertGreaterThanOrEqual(3, substr_count($hub, 'openEditor({'));
         $this->assert_in_order($this->between($hub, 'const startMove = (', "\n    };"), ['closeLayers();', 'focusItem(']);
@@ -1373,7 +1377,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
             '/const windows = \[moveDialog, question, bulk, keylist, usageWindow, deletion\.layer, addquestion\.layer, '
-                . 'rules\.layer, links\.layer\];\s*'
+                . 'rules\.layer, links\.layer,\s*sheet\.layer\];\s*'
                 . 'const layers = \[editor, \.\.\.windows, barlayer\];\s*'
                 . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
@@ -1432,17 +1436,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
      *
      * The dock's menu is one of the bar's layers besides, so that Escape is its own before it is the picks'.
      *
-     * Changes that must make it fail: open the commands without closing the structure's menu, the lens's or the dock's; let F8
-     * through; keep the dock's menu to the dock.
+     * Changes that must make it fail: open the commands without closing the structure's menu, the view options, the lens's or the
+     * dock's; let F8 through; keep the dock's menu to the dock.
      *
      * @return void
      */
     public function test_the_commands_close_a_menu_of_the_bar(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertStringContainsString(
-            '[menubutton.current, lensButton.current, dockmore.current]',
-            $this->between($hub, 'const barMenuButton = (', ';')
+            '{menu: menubutton, view: viewbutton, dock: dockmore}',
+            $this->between($hub, 'const barMenuButton = (', "\n    };")
         );
+        $this->assertStringContainsString('lensButton.current', $this->between($hub, 'const barMenuButton = (', "\n    };"));
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
             'const barmenu = barMenuButton();',
             'if (menu === null && barmenu === null) {',
@@ -1579,7 +1584,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             }
         }
         // It only looks at the props.
-        $this->assertSame(['Hub.tsx: isLayout'], $calls);
+        $this->assertSame(['useview.ts: isLayout'], $calls);
         $this->assertGreaterThan(50, $kept);
 
         $carry = $this->code((string) file_get_contents($root . '/hubv2/carry.ts'));

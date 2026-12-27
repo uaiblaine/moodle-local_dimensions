@@ -41,6 +41,8 @@ import type {PathItem} from './types';
 
 /** What the lines are worked out from. */
 export type LinesFacts = {
+    // Whether there is a map to draw them on; what is known of where a competency is does not wait for one.
+    drawnmap: boolean,
     tree: Tree,
     drawn: Set<number>,
     index: InsightsIndex | null,
@@ -55,8 +57,11 @@ export type LinesFacts = {
     out: ReadonlySet<string>,
 };
 
-/** The item a line was opened from by a key, and the pane the person was in, null for neither yet. */
-export type LineOrigin = {pane: Pane | null, key: string};
+/**
+ * The item a line was opened from by a key, and the pane the person was in, null for neither yet; and whether the map was drawn for
+ * it in the place of that pane, on a narrow workspace, which goes back to it.
+ */
+export type LineOrigin = {pane: Pane | null, key: string, drew?: boolean};
 
 /**
  * The line that is open: the others there are to go on to from it, where it was opened from, null for a press, and another number
@@ -92,15 +97,15 @@ export type Lines = {
  * @returns {object} The lines.
  */
 export const useLines = (facts: LinesFacts): Lines => {
-    const {tree, drawn, index, lens, current, related, positions, rtl, out} = facts;
+    const {drawnmap, tree, drawn, index, lens, current, related, positions, rtl, out} = facts;
     const [asked, setAsked] = useState<OpenLine | null>(null);
     const relatedpaths = useMemo(() => new Map((related ?? []).map((item) => [item.id, item.pathids])), [related]);
     // The tree is the freshest, for what it has read.
     const above = useCallback((id: number): number[] | null =>
         (tree.nodes[id] ? ancestors(tree, id) : relatedpaths.get(id) ?? index?.paths.get(id) ?? null), [tree, relatedpaths, index]);
-    const joined = useMemo(() => relationLines(pairsShown({
+    const joined = useMemo(() => relationLines(!drawnmap ? [] : pairsShown({
         all: index?.pairs ?? null, lens, current, related: related?.map((item) => item.id) ?? null,
-    }), {drawn, above}), [drawn, index, lens, current, related, above]);
+    }), {drawn, above}), [drawnmap, drawn, index, lens, current, related, above]);
     const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
     const edges = useMemo(() => lineEdges(lines, {current, out}), [lines, current, out]);
 

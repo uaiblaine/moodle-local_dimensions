@@ -21,7 +21,7 @@
  */
 
 import type {Rect} from '../../src/hubv2/keynav';
-import {GAP, atFoot, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from '../../src/hubv2/lineform';
+import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from '../../src/hubv2/lineform';
 
 describe('the form', () => {
     // The widths were measured in Portuguese with both names cut: 486 px with undoing alone, 626 with the branches too, and 72 more
@@ -50,9 +50,16 @@ describe('the form', () => {
             });
         }
     });
+});
 
-    it('stands at the foot on a narrow page whose map is far out, and nowhere else', () => {
-        expect([atFoot(0.74, true), atFoot(0.75, true), atFoot(0.2, false)]).toEqual([true, false, false]);
+describe('the form in a low window', () => {
+    it('stays on one line for as long as the names can give up what is missing, and takes no more than there is', () => {
+        const holds = {branches: false, next: true};
+        expect([480, 479, 526].map((room) => toolsForm(room, holds, true).stacked)).toEqual([false, true, false]);
+        expect(toolsForm(526, holds).stacked).toBe(true);
+        expect(largestTools(526, [holds], true)).toEqual({width: 526, height: 48});
+        // One of several has no names to cut.
+        expect(toolsForm(315, {...holds, several: true}, true).stacked).toBe(true);
     });
 });
 
