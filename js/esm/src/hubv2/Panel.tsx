@@ -47,7 +47,8 @@ import type {ReactNode, RefObject} from 'react';
 import {appearanceOf} from './appearance';
 import {iconClass} from './commands';
 import type {ActionId, ActionView} from './commands';
-import {completionOf} from './completion';
+import {completionOf, ruleAt} from './completion';
+import type {RuleAt} from './completion';
 import {useHeldFocus} from './heldfocus';
 import type {HeldFocus} from './heldfocus';
 import type {InsightsState, Lens} from './insights';
@@ -58,7 +59,7 @@ import {headingId, toneClass} from './sections';
 import type {SectionsState} from './sections';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
-import type {Framework, InsightRule, PanelSection, PathItem, ScaleValue, StructureNode, UsageKind} from './types';
+import type {Framework, PanelSection, PathItem, ScaleValue, StructureNode, UsageKind} from './types';
 import {offeredKinds} from './usage';
 import type {UsageState} from './usage';
 
@@ -517,10 +518,10 @@ const Related = ({labels, related, actions, nameRef}: {
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const Completion = ({labels, node, known, values}: {
-    labels: Labels, node: StructureNode, known: InsightRule | null, values: ScaleValue[],
+const Completion = ({labels, node, rule, values}: {
+    labels: Labels, node: StructureNode, rule: RuleAt | null, values: ScaleValue[],
 }): ReactNode => {
-    const {main, more, never} = completionOf(labels, node, known, values);
+    const {main, more, never} = completionOf(labels, node, rule, values);
     return (
         <section className="local-dimensions-hubv2-sec" data-region="completion">
             <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_done}</h4>
@@ -621,8 +622,6 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
 const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
     const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, onClose, asrows, astable,
         nameRef, hideRef, sections} = props;
-    // While the insights are read again they are of before the change, and the competency's own configuration is not.
-    const known = insights.status === 'ready' ? insights.index?.rules.get(node.id) ?? null : null;
     const values = valuesOf(node, framework.scale.values);
     return (
         <>
@@ -639,7 +638,7 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
             </Head>
             <PanelUsage labels={labels} state={usage} coursecount={node.coursecount} chosen={list} onChoose={actions.list}
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
-            <Completion labels={labels} node={node} known={known} values={values} />
+            <Completion labels={labels} node={node} rule={ruleAt(node, insights.index)} values={values} />
             <Description labels={labels} html={node.description} />
             <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
             <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}

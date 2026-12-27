@@ -1049,6 +1049,27 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * A competency read again with another number of children than its branch has them read again, since a rule of all children is
+     * judged by how many there are. Whether they differ is asked before the competency is put, which takes the new number; and one
+     * of them that was selected and is gone is described no more.
+     *
+     * How the number is told and taken is Jest's (tree.test.ts); that the workspace asks for it is read here, since drawing it
+     * whole is beyond Jest.
+     *
+     * Changes that must make it fail: put the competency and leave its branch as it was; ask once it is put.
+     *
+     * @return void
+     */
+    public function test_a_branch_with_another_number_of_children_is_read_again(): void {
+        $this->assert_in_order($this->between($this->workspace_source('Hub.tsx'), 'const putRead = (', "\n    };"), [
+            'isBranchOld(',
+            'putFresh(',
+            'reloadBranch(fresh.id)',
+            'deselectGone',
+        ]);
+    }
+
+    /**
      * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the row whose new
      * parent is picked. Either can come long after it was asked for, once a move was written or a branch was read, and the person
      * may have opened the commands or the list of the keys meanwhile.

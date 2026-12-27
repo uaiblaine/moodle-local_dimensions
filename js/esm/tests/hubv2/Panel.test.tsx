@@ -191,6 +191,24 @@ describe('a competency, for a manager', () => {
         expect(within(section as HTMLElement).getByText('Grace days')).toBeInTheDocument();
     });
 
+    it('says how it is completed by the newest reading of its rule, whatever became of the insights since', () => {
+        const all = {ruletype: 'core_competency\\competency_rule_all', ruleoutcome: 2, haschildren: true};
+        const index = indexInsights({
+            frameworkid: 9, readat: 2, exact: true, usagelevel: 'exact', usage: [], rules: [], relations: [], pairs: [], checks: [],
+            branches: [], summary: {competencies: 3, maxdepth: 2, withrule: 0, relations: 0, findings: 0},
+        });
+        const {rerender} = render(panel({node: node(all)}));
+        expect(screen.getByText('hubv2_done_all')).toBeInTheDocument();
+        (['ready', 'loading', 'failed'] as const).forEach((status) => {
+            // Somebody emptied it before the insights were read.
+            rerender(panel({node: node({...all, readat: 1}), insights: {status, index}}));
+            expect(screen.queryByText('hubv2_done_all')).toBeNull();
+            // Somebody set it since.
+            rerender(panel({node: node({...all, readat: 3}), insights: {status, index}}));
+            expect(screen.getByText('hubv2_done_all')).toBeInTheDocument();
+        });
+    });
+
     it('lists the values of its own scale, and the framework\'s when it uses that one', () => {
         const own = [{id: 1, name: 'Steady', isdefault: false, proficient: true}];
         const {rerender} = render(panel({node: node({scale: 'Steps', scalevalues: own}), folds: ['scale']}));

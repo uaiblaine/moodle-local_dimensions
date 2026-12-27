@@ -21,15 +21,31 @@ const inTime = /* @__PURE__ */ __name((work) => {
 }, "inTime");
 const callMany = /* @__PURE__ */ __name((requests) => inTime(load("core/ajax").then((ajax) => Promise.all(ajax.call(requests)))), "callMany");
 const call = /* @__PURE__ */ __name((methodname, args) => callMany([{ methodname, args }]).then(([answer]) => answer), "call");
-const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnum) => call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }), "browse");
-const getNode = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_structure_node", { competencyid }), "getNode");
-const getNodes = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers), "getNodes");
-const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
-  ...answer,
-  // The newest fields of the answer: an older server sends neither.
-  pairs: answer.pairs ?? [],
-  relations: answer.relations.map((row) => ({ ...row, pathids: row.pathids ?? [] }))
-})), "insights");
+let readings = 0;
+const pageAt = /* @__PURE__ */ __name((page, readat) => ({ ...page, items: page.items.map((node) => ({ ...node, readat })) }), "pageAt");
+const answerAt = /* @__PURE__ */ __name((answer, readat) => answer.node ? { ...answer, node: { ...answer.node, readat } } : answer, "answerAt");
+const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnum) => {
+  const readat = ++readings;
+  return call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }).then((page) => pageAt(page, readat));
+}, "browse");
+const getNode = /* @__PURE__ */ __name((competencyid) => {
+  const readat = ++readings;
+  return call("local_dimensions_get_structure_node", { competencyid }).then((answer) => answerAt(answer, readat));
+}, "getNode");
+const getNodes = /* @__PURE__ */ __name((ids) => {
+  const readat = ++readings;
+  return ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers.map((answer) => answerAt(answer, readat)));
+}, "getNodes");
+const insights = /* @__PURE__ */ __name((frameworkid) => {
+  const readat = ++readings;
+  return call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
+    ...answer,
+    readat,
+    // The newest fields of the answer: an older server sends neither.
+    pairs: answer.pairs ?? [],
+    relations: answer.relations.map((row) => ({ ...row, pathids: row.pathids ?? [] }))
+  }));
+}, "insights");
 const search = /* @__PURE__ */ __name((frameworkid, query) => call("local_dimensions_search_structure", { frameworkid, query, limitfrom: 0, limitnum: 25 }), "search");
 const CATEGORY_PAGE = 25;
 const searchCategories = /* @__PURE__ */ __name((query, includehidden) => call("local_dimensions_search_categories", { query, includehidden, limitnum: CATEGORY_PAGE }).then((answer) => answer.items), "searchCategories");
@@ -88,6 +104,7 @@ const deleteCompetency = /* @__PURE__ */ __name((id) => call("core_competency_de
 const structureDeleteCheck = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_framework_delete_check", { frameworkid }), "structureDeleteCheck");
 const deleteStructure = /* @__PURE__ */ __name((id) => call("core_competency_delete_competency_framework", { id }), "deleteStructure");
 const readForMove = /* @__PURE__ */ __name(async (frameworkid, ask) => {
+  const readat = ++readings;
   const answers = await callMany([
     ...ask.nodes.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } })),
     ...ask.pages.map(({ parent, from, count }) => ({
@@ -96,8 +113,8 @@ const readForMove = /* @__PURE__ */ __name(async (frameworkid, ask) => {
     }))
   ]);
   return {
-    nodes: answers.slice(0, ask.nodes.length),
-    pages: answers.slice(ask.nodes.length)
+    nodes: answers.slice(0, ask.nodes.length).map((answer) => answerAt(answer, readat)),
+    pages: answers.slice(ask.nodes.length).map((page) => pageAt(page, readat))
   };
 }, "readForMove");
 const childrenOf = /* @__PURE__ */ __name(async (frameworkid, id) => {

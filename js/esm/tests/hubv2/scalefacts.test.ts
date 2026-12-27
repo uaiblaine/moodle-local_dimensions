@@ -19,7 +19,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {configOf, isSameMarks, marksOf, missingMarks, valuesOf, weakDefault} from '../../src/hubv2/scalefacts';
+import {configOf, givenBy, isSameMarks, marksOf, missingMarks, valuesOf, weakDefault} from '../../src/hubv2/scalefacts';
 
 /**
  * A scale of two values, the second one proficient.
@@ -39,6 +39,12 @@ describe('a scale', () => {
     it('names its default value only when that completes nothing', () => {
         expect([1, 2, 0].map((marked) => weakDefault(scale(marked)))).toEqual(['V1', null, null]);
         expect(weakDefault([])).toBeNull();
+    });
+
+    it('gives a value that is proficient, one that is not, or nobody knows what', () => {
+        expect([2, 1, 0].map((marked) => givenBy(scale(marked))))
+            .toEqual([{kind: 'proficient'}, {kind: 'weak', value: 'V1'}, {kind: 'unknown'}]);
+        expect(givenBy([])).toEqual({kind: 'unknown'});
     });
 });
 

@@ -224,6 +224,34 @@ export const replaceNode = (tree: Tree, node: StructureNode): Tree => {
 };
 
 /**
+ * Whether a competency read again has another number of children than its loaded branch: somebody added one or took one away since,
+ * and a rule of all children asks for as many as there are now.
+ *
+ * @param {object} tree The tree.
+ * @param {object} fresh The competency as it was just read.
+ * @returns {boolean} Whether its branch is to be read again.
+ */
+export const isBranchOld = (tree: Tree, fresh: StructureNode): boolean => {
+    const branch = tree.branches[fresh.id];
+    return branch !== undefined && fresh.childcount !== undefined && fresh.childcount !== branch.total;
+};
+
+/**
+ * Put a competency as it was just read, with the number of children it has now: a branch loaded before counts as many from then
+ * on, whether or not it can be read again. Only for one that comes from the server: what is changed here keeps an older number.
+ *
+ * @param {object} tree The tree.
+ * @param {object} fresh The competency.
+ * @returns {object} The new tree.
+ */
+export const putFresh = (tree: Tree, fresh: StructureNode): Tree => {
+    const next = replaceNode(tree, fresh);
+    const branch = next.branches[fresh.id];
+    return branch && isBranchOld(tree, fresh)
+        ? {...next, branches: {...next.branches, [fresh.id]: {...branch, total: fresh.childcount ?? branch.total}}} : next;
+};
+
+/**
  * Forget a competency's children and close it, so the next opening loads them afresh (after a
  * move their depth, and so their taxonomy, changed).
  *

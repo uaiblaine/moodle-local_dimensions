@@ -89,6 +89,15 @@ const replaceNode = /* @__PURE__ */ __name((tree, node) => {
   }
   return next;
 }, "replaceNode");
+const isBranchOld = /* @__PURE__ */ __name((tree, fresh) => {
+  const branch = tree.branches[fresh.id];
+  return branch !== void 0 && fresh.childcount !== void 0 && fresh.childcount !== branch.total;
+}, "isBranchOld");
+const putFresh = /* @__PURE__ */ __name((tree, fresh) => {
+  const next = replaceNode(tree, fresh);
+  const branch = next.branches[fresh.id];
+  return branch && isBranchOld(tree, fresh) ? { ...next, branches: { ...next.branches, [fresh.id]: { ...branch, total: fresh.childcount ?? branch.total } } } : next;
+}, "putFresh");
 const forgetBranch = /* @__PURE__ */ __name((tree, id) => {
   const next = copy(tree);
   pruneBelow(next, id);
@@ -193,10 +202,12 @@ export {
   forgetBranch,
   hasBranch,
   insertChildren,
+  isBranchOld,
   isExpanded,
   isWithin,
   missingBranches,
   neighbourOf,
+  putFresh,
   removeNode,
   replaceNode,
   setExpanded,

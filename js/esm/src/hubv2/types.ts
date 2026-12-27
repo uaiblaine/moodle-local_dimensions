@@ -48,6 +48,8 @@ export type StructureNode = {
     haschildren: boolean,
     /** How many direct children it has; absent from an older server. */
     childcount?: number,
+    /** Its place in the order the readings were asked for (repository.ts); absent from what came with the page, before them all. */
+    readat?: number,
     canmanage: boolean,
     ruletype: string | null,
     ruleoutcome: number,
@@ -288,6 +290,8 @@ export type InsightCheck = {code: string, competencyid: number, params: {name: s
  */
 export type Insights = {
     frameworkid: number,
+    // Their place in the order the readings were asked for, as a competency's.
+    readat?: number,
     exact: boolean,
     usagelevel: UsageLevel,
     usage: InsightUsage[],

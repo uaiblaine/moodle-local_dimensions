@@ -22,7 +22,7 @@
 
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, failBranch, followMove, forgetBranch, hasBranch,
-    insertChildren, isExpanded, isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
+    insertChildren, isBranchOld, isExpanded, isWithin, missingBranches, neighbourOf, putFresh, removeNode, replaceNode, setExpanded,
     settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -314,5 +314,26 @@ describe('a branch that was lost', () => {
         expect(failBranch(fresh, 2)).toBe(fresh);
         const two = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
         expect(failBranch(failBranch(failBranch(two, 1), 2), 1).failed).toEqual([2, 1]);
+    });
+});
+
+describe('a competency read again', () => {
+    const fresh = (childcount: number | undefined): StructureNode => ({...node(1, ROOT, childcount !== 0), childcount});
+
+    it('counts the children it has now, before they are read again and whether or not they can be', () => {
+        const tree = sample();
+        expect([4, 3, 2, undefined].map((count) => isBranchOld(tree, fresh(count)))).toEqual([true, false, true, false]);
+        expect([4, 3, 2, undefined].map((count) => childrenOf(putFresh(tree, fresh(count)), 1))).toEqual([4, 3, 2, 3]);
+        expect(putFresh(tree, fresh(4)).branches[1].ids).toEqual([11, 12]);
+        // The control: put as any other, the branch keeps the number it was loaded with.
+        expect(childrenOf(replaceNode(tree, fresh(4)), 1)).toBe(3);
+    });
+
+    it('has no branch to read again when it had none, and none left without children', () => {
+        const tree = sample();
+        expect(isBranchOld(tree, {...node(12, 1, true), childcount: 5})).toBe(false);
+        expect(childrenOf(putFresh(tree, {...node(12, 1, true), childcount: 5}), 12)).toBe(5);
+        const barren = putFresh(tree, fresh(0));
+        expect([hasBranch(barren, 1), barren.nodes[11], childrenOf(barren, 1)]).toEqual([false, undefined, 0]);
     });
 });

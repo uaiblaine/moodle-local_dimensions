@@ -218,8 +218,8 @@ import type {StructurePickerHandle} from './StructurePicker';
 import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
-    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren, isExpanded,
-    isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove,
+    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren,
+    isBranchOld, isExpanded, isWithin, missingBranches, neighbourOf, putFresh, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
 import type {EmptyProps, Framework, HubProps, NodePage, PathItem, StructureItem, StructureNode, UsageKind} from './types';
@@ -1664,7 +1664,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     /**
-     * Show a competency as it was just read. One that somebody moved goes where it is now, and nobody is taken there.
+     * Show a competency as it was just read. One that somebody moved goes where it is now, and nobody is taken there. One with
+     * more children than its branch has, or fewer, has them read again: its rule may be of all of them.
      *
      * @param {object} fresh The competency.
      * @returns {void}
@@ -1672,7 +1673,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const putRead = (fresh: StructureNode): void => {
         const known = treeRef.current.nodes[fresh.id];
         if (known && known.parentid === fresh.parentid) {
-            commit((current) => replaceNode(current, fresh));
+            const isold = isBranchOld(treeRef.current, fresh);
+            commit((current) => putFresh(current, fresh));
+            if (isold) {
+                track('refresh', fresh.haschildren ? reloadBranch(fresh.id) : Promise.resolve()).then(deselectGone)
+                    .catch(notifyError);
+            }
         } else if (known) {
             dropMissing([], [fresh]).catch(notifyError);
         }

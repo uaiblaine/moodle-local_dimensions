@@ -31,8 +31,8 @@ const whole = /* @__PURE__ */ __name((value) => {
   return Number.isFinite(number) ? Math.trunc(number) : 0;
 }, "whole");
 const readRule = /* @__PURE__ */ __name(({ ruletype, ruleoutcome, ruleconfig }) => {
-  const name = (ruletype ?? "").split("\\").pop() ?? "";
-  const type = name.replace(/^competency_rule_(?=(?:all|points)$)/, "");
+  const name = (ruletype ?? "").replace(/^\\/, "");
+  const type = /^core_competency\\competency_rule_(all|points)$/.exec(name)?.[1] ?? name.split("\\").pop() ?? "";
   let read = null;
   try {
     read = type === "points" ? JSON.parse(ruleconfig || "null") : null;

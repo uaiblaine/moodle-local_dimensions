@@ -117,9 +117,9 @@ const whole = (value: unknown): number => {
  * @returns {object} What it says.
  */
 export const readRule = ({ruletype, ruleoutcome, ruleconfig}: RuleConfig): ReadRule => {
-    const name = (ruletype ?? '').split('\\').pop() ?? '';
-    // The names the insights give core's two rules.
-    const type = name.replace(/^competency_rule_(?=(?:all|points)$)/, '');
+    const name = (ruletype ?? '').replace(/^\\/, '');
+    // The names the insights give: core's two rules have their own, and another plugin's class of the same short name is not one.
+    const type = /^core_competency\\competency_rule_(all|points)$/.exec(name)?.[1] ?? name.split('\\').pop() ?? '';
     let read: {base?: {points?: unknown} | null, competencies?: unknown} | null = null;
     try {
         read = type === 'points' ? JSON.parse(ruleconfig || 'null') : null;
