@@ -237,15 +237,23 @@ dialogues in the Competencies tab is the relations', for S8; core's own over a c
 - The note under the import's box says that *competencies* keep the scale they have, where the design said that scales stay: the structure
   takes the file's, as long as nobody was rated.
 - An import that no answer ever comes for is given up, and told, after ten minutes.
-- Where there is no structure yet, an import that ends after its window says so without "The structure is in the list": there is no list
-  there, and *Refresh* shows it.
+- Where there is no structure yet, an import that ends after its window says so in place of "No competency structures found", with *Show it*:
+  there is no list there, and nobody is taken to it until they press it.
+- **An import that updates a structure keeps the person's session**, where the design let it go for every import. Core writes a competency
+  back whole, so one moved during the update got its old name, description and rule again, and so did the one it changed places with. The
+  price: until it ends, up to a minute for 3,000 rows, every page the person opens waits, which the window says. Another person's change is
+  not held: core has no revision to compare.
+- **A category deleted while a structure is imported into it** refuses the import, asked under the lock and before the commit. Left: a
+  deletion that has begun, and is still deleting the category's courses as the import commits, takes the category from under the structure
+  after all; its ID number is said to be in use then, and nothing in the hub frees it.
 - What the structure's insights say is not marked as old when an import updates the structure on screen; *Show it* reads everything again.
 - An update writes the scale of a structure nobody was rated in, and the window says nothing of it before.
 - Seen and left, older than this stage: `set_rules()` of the importer saves records it read earlier in the same import, so a sibling moved in
   between may get its old order back. It needs a test of its own.
 - For the owner: the lost marks of a scale that came from a file are in the 5.2, 5.1 and 4.5 branches as well.
 - Not looked at on a site: core's file picker over the window and the note that comes with the tick, a second page while a large file is
-  imported (the session is let go, which only two requests show), a screen reader, a finger, Safari.
+  imported (the session is let go for a new structure and kept for an update, which only two requests show), a screen reader, a finger,
+  Safari.
 - The fleet's Design System (`moodle-dev`) has no file for a table of marks in a window.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
