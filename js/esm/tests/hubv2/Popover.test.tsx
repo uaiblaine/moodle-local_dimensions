@@ -24,6 +24,7 @@ import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {createRef} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 import Popover from '../../src/hubv2/Popover';
+import {watchLayers} from './layers';
 
 const onClose = jest.fn();
 const heard = jest.fn();
@@ -87,6 +88,19 @@ describe('the popover', () => {
         expect(tab(true)).toBe(true);
         expect(onClose).toHaveBeenCalledTimes(3);
         expect(document.getElementById('anchor')).toHaveFocus();
+    });
+
+    it('is laid out first where it goes, and moved from there', () => {
+        cleanup();
+        const anew = watchLayers();
+        render(page());
+        const layer = screen.getByRole('dialog', {name: 'Places'});
+        expect(anew(layer)).toBe(true);
+        expect(layer.style.width).toBe('300px');
+        act(() => document.getElementById('beside')?.focus());
+        const moved = watchLayers();
+        fireEvent.scroll(window);
+        expect(moved(layer)).toBe(false);
     });
 
     it('keeps every key it hears from the workspace', () => {

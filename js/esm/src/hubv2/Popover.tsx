@@ -41,11 +41,11 @@
  */
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
+import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {stands} from './layerfocus';
+import {putLayer, useFresh} from './layerplace';
 import {placePopover} from './menukeys';
-import type {PopoverPlace} from './menukeys';
 import {inSight, useInSight} from './visibleheight';
 
 /** What can take the focus by Tab inside it, in its order. */
@@ -95,8 +95,8 @@ const Popover = (props: PopoverProps): ReactNode => {
     const headbox = useRef<HTMLDivElement>(null);
     const footbox = useRef<HTMLDivElement>(null);
     const listbox = useRef<HTMLDivElement>(null);
-    // Placed before the first paint (the layout effect below).
-    const [place, setPlace] = useState<PopoverPlace | null>(null);
+    // It is given its place before the first paint (the layout effect below).
+    const fresh = useFresh();
     const [short, setShort] = useState(false);
     // Whether the pointer is where it was as the popover opened.
     const still = useRef(true);
@@ -104,7 +104,7 @@ const Popover = (props: PopoverProps): ReactNode => {
     const needed = useRef(0);
     // Where the button was as it was placed, and the tallest it has been since: a tied one goes by these.
     const at = useRef<DOMRect | null>(null);
-    const [tallest, setTallest] = useState(0);
+    const tallest = useRef(0);
     const latest = useRef({onClose, anchor, width, listroom, rtl, tied});
     latest.current = {onClose, anchor, width, listroom, rtl, tied};
 
@@ -123,6 +123,10 @@ const Popover = (props: PopoverProps): ReactNode => {
             latest.current.onClose();
             return;
         }
+        if (fresh.current) {
+            // As wide as it is asked to be, for its parts to be measured.
+            putLayer(element, {left: 0, top: 0, bottom: null, width: wide, minHeight: null}, false);
+        }
         const frame = element.offsetHeight - element.clientHeight;
         const least = Math.max(needed.current,
             frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0));
@@ -130,10 +134,19 @@ const Popover = (props: PopoverProps): ReactNode => {
         const view = {width: window.innerWidth, height: inSight().height};
         at.current = (holds ? at.current : null) ?? from.getBoundingClientRect();
         const next = placePopover(at.current, {width: wide, least}, view, backwards);
-        setPlace(next);
-        setTallest((before) => (holds && next.foot !== null ? Math.max(before, element.offsetHeight) : 0));
+        // It is held by its top, or by its foot when it is tied to a button under it.
+        const over = holds ? next.foot : null;
+        tallest.current = over === null ? 0 : Math.max(tallest.current, element.offsetHeight);
+        putLayer(element, {
+            left: next.left,
+            top: over === null ? next.top : null,
+            bottom: over === null ? null : window.innerHeight - over,
+            width: next.width,
+            minHeight: over === null ? null : Math.min(tallest.current, next.maxheight),
+            maxHeight: next.maxheight,
+        }, fresh.current);
         setShort(next.maxheight < least);
-    }, []);
+    }, [fresh]);
 
     useLayoutEffect(() => {
         position();
@@ -253,17 +266,6 @@ const Popover = (props: PopoverProps): ReactNode => {
         onClose();
     };
 
-    /**
-     * Where it is held: by its top, or by its foot when it is tied to a button under it.
-     *
-     * @param {object} held The place.
-     * @returns {object} The styles.
-     */
-    const ends = ({top, foot: over, maxheight}: PopoverPlace): CSSProperties => (tied && over !== null
-        ? {bottom: window.innerHeight - over, minHeight: Math.min(tallest, maxheight)} : {top});
-    const style: CSSProperties = place
-        ? {left: place.left, width: place.width, maxHeight: place.maxheight, ...ends(place)}
-        : {left: 0, top: 0, width};
     return createPortal(
         <div
             ref={box}
@@ -274,7 +276,6 @@ const Popover = (props: PopoverProps): ReactNode => {
             aria-label={label}
             data-region={region}
             tabIndex={-1}
-            style={style}
             onKeyDown={onKeyDown}
             onClickCapture={onClickCapture}
         >

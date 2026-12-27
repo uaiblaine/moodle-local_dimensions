@@ -30,6 +30,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { stands } from "./layerfocus";
+import { putLayer, useFresh } from "./layerplace";
 import { placePopover } from "./menukeys";
 import { inSight, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), [tabindex="0"]';
@@ -55,12 +56,12 @@ const Popover = /* @__PURE__ */ __name((props) => {
   const headbox = useRef(null);
   const footbox = useRef(null);
   const listbox = useRef(null);
-  const [place, setPlace] = useState(null);
+  const fresh = useFresh();
   const [short, setShort] = useState(false);
   const still = useRef(true);
   const needed = useRef(0);
   const at = useRef(null);
-  const [tallest, setTallest] = useState(0);
+  const tallest = useRef(0);
   const latest = useRef({ onClose, anchor, width, listroom, rtl, tied });
   latest.current = { onClose, anchor, width, listroom, rtl, tied };
   const position = useCallback(() => {
@@ -73,6 +74,9 @@ const Popover = /* @__PURE__ */ __name((props) => {
       latest.current.onClose();
       return;
     }
+    if (fresh.current) {
+      putLayer(element, { left: 0, top: 0, bottom: null, width: wide, minHeight: null }, false);
+    }
     const frame = element.offsetHeight - element.clientHeight;
     const least = Math.max(
       needed.current,
@@ -82,10 +86,18 @@ const Popover = /* @__PURE__ */ __name((props) => {
     const view = { width: window.innerWidth, height: inSight().height };
     at.current = (holds ? at.current : null) ?? from.getBoundingClientRect();
     const next = placePopover(at.current, { width: wide, least }, view, backwards);
-    setPlace(next);
-    setTallest((before) => holds && next.foot !== null ? Math.max(before, element.offsetHeight) : 0);
+    const over = holds ? next.foot : null;
+    tallest.current = over === null ? 0 : Math.max(tallest.current, element.offsetHeight);
+    putLayer(element, {
+      left: next.left,
+      top: over === null ? next.top : null,
+      bottom: over === null ? null : window.innerHeight - over,
+      width: next.width,
+      minHeight: over === null ? null : Math.min(tallest.current, next.maxheight),
+      maxHeight: next.maxheight
+    }, fresh.current);
     setShort(next.maxheight < least);
-  }, []);
+  }, [fresh]);
   useLayoutEffect(() => {
     position();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
@@ -155,8 +167,6 @@ const Popover = /* @__PURE__ */ __name((props) => {
     anchor.focus();
     onClose();
   }, "onKeyDown");
-  const ends = /* @__PURE__ */ __name(({ top, foot: over, maxheight }) => tied && over !== null ? { bottom: window.innerHeight - over, minHeight: Math.min(tallest, maxheight) } : { top }, "ends");
-  const style = place ? { left: place.left, width: place.width, maxHeight: place.maxheight, ...ends(place) } : { left: 0, top: 0, width };
   return createPortal(
     /* @__PURE__ */ jsxDEV(
       "div",
@@ -168,29 +178,28 @@ const Popover = /* @__PURE__ */ __name((props) => {
         "aria-label": label,
         "data-region": region,
         tabIndex: -1,
-        style,
         onKeyDown,
         onClickCapture,
         children: [
           /* @__PURE__ */ jsxDEV("div", { ref: headbox, className: "local-dimensions-hubv2-popover-head", children: head }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 281,
+            lineNumber: 282,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-body", children: [
             /* @__PURE__ */ jsxDEV("div", { ref: listbox, className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 283,
+              lineNumber: 284,
               columnNumber: 17
             }),
             foot ? /* @__PURE__ */ jsxDEV("div", { ref: footbox, className: "local-dimensions-hubv2-popover-foot", children: foot }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 284,
+              lineNumber: 285,
               columnNumber: 25
             }) : null
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 282,
+            lineNumber: 283,
             columnNumber: 13
           })
         ]
@@ -199,7 +208,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 268,
+        lineNumber: 270,
         columnNumber: 9
       }
     ),

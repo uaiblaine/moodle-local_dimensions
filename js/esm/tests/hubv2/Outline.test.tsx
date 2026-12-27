@@ -34,6 +34,7 @@ import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {Framework, StructureNode} from '../../src/hubv2/types';
+import {REST} from '../../src/hubv2/visibleheight';
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
@@ -486,6 +487,49 @@ describe('the message about a move', () => {
         document.body.className = '';
         Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
         Reflect.deleteProperty(window, 'ResizeObserver');
+    });
+
+    it('brings the inline editor out from under a phone\'s keyboard that comes for it, and for nothing else', () => {
+        const view = Object.assign(new EventTarget(), {height: window.innerHeight, scale: 1, offsetTop: 0, pageTop: 0});
+        Object.defineProperty(window, 'visualViewport', {configurable: true, value: view});
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame']});
+        const frames: FrameRequestCallback[] = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+        const scrolled = jest.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+        /**
+         * Have the keyboard come, and draw what follows it.
+         *
+         * @returns {Array} How far the page was scrolled for it.
+         */
+        const comes = (): unknown[] => {
+            scrolled.mockClear();
+            view.height = window.innerHeight;
+            for (const height of [window.innerHeight, 300]) {
+                view.height = height;
+                view.dispatchEvent(new Event('resize'));
+                frames.splice(0).forEach((run) => run(0));
+            }
+            // The browser scrolls the page for the field as well while the keyboard comes.
+            expect(frames).toEqual([]);
+            expect(scrolled).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(REST);
+            return scrolled.mock.calls.map(([how]) => (how as ScrollToOptions).top);
+        };
+        const editor = {key: 'c12', replace: false, node: (
+            <li key="editor" className="local-dimensions-hubv2-oeditor"><input aria-label="Name" /></li>
+        )};
+        const {again} = draw({active: 'none', narrow: true});
+        expect(comes()).toEqual([]);
+        view.height = window.innerHeight;
+        again({active: 'none', narrow: true, editor});
+        const fields = document.querySelector('.local-dimensions-hubv2-oeditor') as HTMLElement;
+        fields.getBoundingClientRect = () => ({top: 480, bottom: 524}) as DOMRect;
+        expect(comes()).toEqual([]);
+        screen.getByRole('textbox', {name: 'Name'}).focus();
+        expect(comes()).toEqual([480 - (300 - 44) / 2]);
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+        Reflect.deleteProperty(window, 'visualViewport');
     });
 
     it('closes the display options\' menu when a move asks its question', () => {

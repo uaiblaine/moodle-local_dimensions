@@ -252,6 +252,7 @@ import {useConnector} from './useconnector';
 import {useEscape} from './useescape';
 import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
+import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
 import {measureMap, useFraming, useLowMap} from './useframing';
 import {useLastInput} from './uselastinput';
@@ -6597,10 +6598,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const listsPicks = (): boolean => filling.content.filling === 'picks' && side.drawn;
     const relatedcount = related.status === 'ready' ? related.items.length : null;
     const sitebar = useSiteBar(linkview.stays, expanded, workspacewidth);
+    const floats = useFloats(rootRef, stacked, workspacewidth, rtl);
     const widthstyle = {
         [WIDTH_PROPERTY]: `${side.outline.width}px`, [PANEL_WIDTH_PROPERTY]: `${side.panel.width}px`,
         [MESSAGE_PROPERTY]: `calc(0.5rem + ${coverroom}px)`, [FOOT_PROPERTY]: `${footroom}px`,
-        [COVER_PROPERTY]: `${coverroom}px`, [SITE_PROPERTY]: `${sitebar}px`,
+        [COVER_PROPERTY]: `${coverroom}px`, [SITE_PROPERTY]: `${sitebar}px`, [FLOATS_PROPERTY]: `${floats}px`,
         [LINK_PROPERTY]: linkview.lower,
     } as CSSProperties;
     const states: [boolean, string][] = [
@@ -6614,6 +6616,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         [touched !== null, 'local-dimensions-hubv2-areadraws'],
         [side.stacked, 'local-dimensions-hubv2-stacked'],
         [expanded, 'local-dimensions-hubv2-expanded'],
+        [editor !== null, 'local-dimensions-hubv2-editing'],
     ];
     const rootclasses = ['local-dimensions-hubv2-layout', LAYOUT_CLASSES[layout],
         ...states.filter(([on]) => on).map(([, name]) => name)];

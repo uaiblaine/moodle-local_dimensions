@@ -36,6 +36,7 @@ import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {shortcutAction} from './commands';
 import {DOUBLE_TIME, heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
+import {putLayer, useFresh} from './layerplace';
 import type {Viewport} from './keynav';
 import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from './lineform';
 import type {ToolsForm} from './lineform';
@@ -143,6 +144,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
     {shape, width: wide, stays}: {shape: string, width: number, stays: RefObject<boolean>}): void => {
     const {rtl, open: {line, serial, round}, foot, stands, low, positions, canvas, read, subscribe} = props;
     const stood = useRef<Stood | null>(null);
+    const fresh = useFresh();
     const {width: most, height: tallest} = largestTools(wide, round.map(({pairs, away}) =>
         ({several: pairs.length > 1, branches: away, next: true})), low);
     useLayoutEffect(() => {
@@ -176,8 +178,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
                         })), {largest: {width: most, height: tallest}, rtl});
                 stood.current = {serial, view, corner: cornerOf(at, size, rtl)};
                 // The map is left to right in every language, and so is this.
-                element.style.left = `${at.x}px`;
-                element.style.top = `${at.y}px`;
+                putLayer(element, {left: at.x, top: at.y}, fresh.current);
             }
         };
         place(read());
@@ -188,7 +189,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
             stop();
             observer?.disconnect();
         };
-    }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
+    }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest, fresh]);
 };
 
 /**

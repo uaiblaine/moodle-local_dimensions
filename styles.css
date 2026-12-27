@@ -8392,6 +8392,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     --local-dimensions-hubv2-panel-width: 360px;
     /* How tall the dock or the peek is at the window's foot, and the site's bar at its head; the script measures both. */
     --local-dimensions-hubv2-coverroom: 7rem;
+    /* How much of its end the page's own buttons take, which float over the window's foot; the script measures it. */
+    --local-dimensions-hubv2-floats: 0.5rem;
     --local-dimensions-hubv2-sitebar: 3.75rem;
     /* How tall what says that a press links two is over both panes, which are as much lower for it; the script measures it. */
     --local-dimensions-hubv2-linkroom: 3.0625rem;
@@ -10481,18 +10483,22 @@ p.local-dimensions-hubv2-popline {
     min-height: 0;
 }
 
+/* What is in it is ranked against itself alone: the button that opens the blocks, which Moodle floats over the page's foot with a
+   lower rank than the peek has here, lies over the peek and not half behind it. */
 .local-dimensions-hubv2-stacked {
-    --local-dimensions-hubv2-footend: 0.5rem;
+    --local-dimensions-hubv2-footend: max(0.5rem, var(--local-dimensions-hubv2-floats));
     --local-dimensions-hubv2-heads: calc(var(--local-dimensions-hubv2-sitebar) + 7.0625rem);
     --local-dimensions-hubv2-stands: calc(var(--local-dimensions-hubv2-heads) + var(--local-dimensions-hubv2-coverroom));
     --local-dimensions-hubv2-mapheight: max(16rem, calc(100svh - var(--local-dimensions-hubv2-stands)));
+
+    isolation: isolate;
 }
 
-/* Moodle floats its footer's button over the page's end corner from this width on: what stands at the foot ends short of it, the
-   peek, the dock, the tree's legend and what stands on the map. */
+/* What stands at the foot ends short of what the page floats over its end corner, which usefloats.ts measures: the peek, the dock,
+   the tree's legend, the message and what stands on the map. Moodle's own button is there from this width on, measured or not. */
 @media (min-width: 576px) {
     .local-dimensions-hubv2-stacked {
-        --local-dimensions-hubv2-footend: 5rem;
+        --local-dimensions-hubv2-footend: max(5rem, var(--local-dimensions-hubv2-floats));
     }
 }
 
@@ -12036,6 +12042,19 @@ button.local-dimensions-hubv2-fold-row:hover {
     bottom: var(--local-dimensions-hubv2-coverroom);
 }
 
+/* A phone's keyboard comes for the name typed in a row, and Safari then moves what is in sight down the page with all that sticks
+   to its foot: that would stand in the middle of what the keyboard leaves, over the row, and no scroll would part the two. So it
+   goes to its place in the page, after the last row, while a name is typed by touch. */
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-peek,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-dock--line,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-capsule--foot,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-treestand {
+        position: relative;
+        bottom: auto;
+    }
+}
+
 /* The toolbar of a relation's line that is open (LineTools.tsx), over the cards. It is held clear of what stands at the map's foot,
    and lies over that in a map too low for both: it has the focus. It is as wide as its words, and never wider than the map. */
 .local-dimensions-hubv2-linetools {
@@ -12422,8 +12441,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     }
 }
 
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-messageslot > .local-dimensions-hubv2-movetoast {
+    inset-inline-end: var(--local-dimensions-hubv2-footend);
+}
+
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
-    inset-inline: 0.5rem;
+    inset-inline: 0.5rem var(--local-dimensions-hubv2-footend);
     width: auto;
     max-width: none;
 }
@@ -12490,6 +12513,11 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text {
     display: block;
     flex-basis: 100%;
+}
+
+/* The only thing told shares its line with its buttons where all of it fits; where it does not they go under it. */
+.local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text:only-of-type {
+    flex-basis: auto;
 }
 
 .local-dimensions-hubv2-movetoast--told .local-dimensions-hubv2-movetoast-text {
@@ -12597,6 +12625,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: flex;
     flex: 0 0 auto;
     gap: 0.375rem;
+}
+
+/* On a narrow workspace they end where what stands at the window's foot does: a keyboard brings the row down to the buttons that
+   the page floats there, and a press on the end of Cancel was theirs. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor-ways {
+    padding-inline-end: calc(var(--local-dimensions-hubv2-footend) - 1rem);
 }
 
 .local-dimensions-hubv2-outline .local-dimensions-hubv2-oeditor-error {
