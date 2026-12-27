@@ -136,8 +136,8 @@ body {
 
     /* Tier 2 - the four core cannot supply. Only the last three get a dark value. */
     --local-dimensions-focus-ring: var(--bs-emphasis-color, var(--gray-dark, #343a40));
-    --local-dimensions-shadow: rgb(0 0 0 / 10%);
-    --local-dimensions-scrim: rgb(255 255 255 / 72%);
+    --local-dimensions-shadow: rgba(0, 0, 0, 0.1);
+    --local-dimensions-scrim: rgba(255, 255, 255, 0.72);
     --local-dimensions-favourite: #e8590c;
 }
 
@@ -166,8 +166,8 @@ body {
    ============================================ */
 body[data-bs-theme="dark"],
 [data-bs-theme="dark"] body {
-    --local-dimensions-shadow: rgb(0 0 0 / 55%);
-    --local-dimensions-scrim: rgb(29 33 37 / 72%);
+    --local-dimensions-shadow: rgba(0, 0, 0, 0.55);
+    --local-dimensions-scrim: rgba(29, 33, 37, 0.72);
     --local-dimensions-favourite: #fd7e14;
 }
 
@@ -196,8 +196,8 @@ body[data-bs-theme="dark"],
     /* Switch-on line: remove [data-dimensions-media-optin] and nothing else. */
     :root:not([data-bs-theme="light"])
     body[data-dimensions-media-optin]:not([data-bs-theme="light"]) {
-        --local-dimensions-shadow: rgb(0 0 0 / 55%);
-        --local-dimensions-scrim: rgb(29 33 37 / 72%);
+        --local-dimensions-shadow: rgba(0, 0, 0, 0.55);
+        --local-dimensions-scrim: rgba(29, 33, 37, 0.72);
         --local-dimensions-favourite: #fd7e14;
     }
 }
@@ -673,7 +673,7 @@ body {
 
 /* Title - uses custom text color from template/competency custom field */
 .local-dimensions-hero-title {
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
     font-size: 2rem;
     font-weight: 700;
     margin: 0 0 0.75rem;
@@ -682,7 +682,7 @@ body {
 
 /* Description - uses custom text color with slight opacity fallback */
 .local-dimensions-hero-description {
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 85%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 0.85));
     font-size: 1rem;
     line-height: 1.6;
     max-width: 800px;
@@ -701,11 +701,11 @@ body {
     gap: 0.75rem;
     margin-top: 1.25rem;
     padding: 0.75rem 1.25rem;
-    background: rgb(255 255 255 / 15%);
+    background: rgba(255, 255, 255, 0.15);
     backdrop-filter: blur(10px);
-    border: 1px solid rgb(255 255 255 / 25%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 0.5rem;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
 }
 
 .local-dimensions-duedate-content {
@@ -718,13 +718,13 @@ body {
     font-size: 0.75rem;
     font-weight: 500;
     letter-spacing: 0.05em;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 70%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 0.7));
 }
 
 .local-dimensions-duedate-value {
     font-size: 1rem;
     font-weight: 600;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
 }
 
 /* ============================================
@@ -743,11 +743,11 @@ body {
     align-items: center;
     gap: 0.4rem;
     padding: 0.35rem 0.95rem;
-    background: rgb(255 255 255 / 14%);
+    background: rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(6px);
-    border: 1px solid rgb(255 255 255 / 40%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 999px;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
     font-size: 0.76rem;
     font-weight: 600;
     white-space: nowrap;
@@ -758,7 +758,7 @@ body {
 
 .local-dimensions-hero-collapse:hover,
 .local-dimensions-hero-collapse:focus {
-    background: rgb(255 255 255 / 26%);
+    background: rgba(255, 255, 255, 0.26);
     text-decoration: none;
 }
 
@@ -927,8 +927,8 @@ body {
     background:
         radial-gradient(
             circle at 0% 0%,
-            var(--hero-overlay-color, rgb(0 0 0 / 80%)) 0%,
-            var(--hero-overlay-color, rgb(0 0 0 / 80%)) 40%,
+            var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 0%,
+            var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 40%,
             transparent 100%
         );
 }
@@ -952,8 +952,8 @@ body {
         background:
             linear-gradient(
                 to bottom,
-                var(--hero-overlay-color, rgb(0 0 0 / 90%)) 0%,
-                var(--hero-overlay-color, rgb(0 0 0 / 80%)) 60%,
+                var(--hero-overlay-color, rgba(0, 0, 0, 0.9)) 0%,
+                var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 60%,
                 transparent 100%
             );
     }
@@ -3639,7 +3639,7 @@ body {
     --local-dimensions-card-cover-height: var(--dimensions-card-cover-height, 150px);
     --local-dimensions-card-cover-fallback: var(--dimensions-card-cover-fallback, var(--local-dimensions-brand-fill));
     --local-dimensions-card-cover-overlay: var(--dimensions-card-cover-overlay, linear-gradient(135deg, #ffffff29, #00000057));
-    --local-dimensions-card-chip-bg: var(--dimensions-card-chip-bg, rgb(255 255 255 / 92%));
+    --local-dimensions-card-chip-bg: var(--dimensions-card-chip-bg, rgba(255, 255, 255, 0.92));
     --local-dimensions-card-chip-ink: var(--dimensions-card-chip-ink, #1f1f1f);
     --local-dimensions-card-extra-bg: var(--dimensions-card-extra-bg, var(--local-dimensions-surface-alt));
     --local-dimensions-card-extra-icon: var(--dimensions-card-extra-icon, var(--local-dimensions-brand-ink));
@@ -3655,9 +3655,9 @@ body {
     --local-dimensions-card-focus-ring: var(--dimensions-card-focus-ring, var(--local-dimensions-focus-ring));
     --local-dimensions-card-focus-width: var(--dimensions-card-focus-width, 2px);
     --local-dimensions-card-locked-opacity: var(--dimensions-card-locked-opacity, 0.62);
-    --local-dimensions-card-close-bg: var(--dimensions-card-close-bg, rgb(0 0 0 / 50%));
-    --local-dimensions-card-close-bg-hover: var(--dimensions-card-close-bg-hover, rgb(0 0 0 / 70%));
-    --local-dimensions-card-close-edge: var(--dimensions-card-close-edge, rgb(255 255 255 / 40%));
+    --local-dimensions-card-close-bg: var(--dimensions-card-close-bg, rgba(0, 0, 0, 0.5));
+    --local-dimensions-card-close-bg-hover: var(--dimensions-card-close-bg-hover, rgba(0, 0, 0, 0.7));
+    --local-dimensions-card-close-edge: var(--dimensions-card-close-edge, rgba(255, 255, 255, 0.4));
     --local-dimensions-card-transition: var(--dimensions-card-transition, 150ms);
 }
 
@@ -5818,8 +5818,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 .local-dimensions-hero .local-dimensions-collapsible-toggle {
     margin-top: 0.6rem;
     padding: 0.32rem 0.75rem;
-    background: rgb(255 255 255 / 16%);
-    border: 1px solid rgb(255 255 255 / 30%);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 0.45rem;
     font-weight: 600;
     opacity: 1;
@@ -5828,7 +5828,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 
 .local-dimensions-hero .local-dimensions-collapsible-toggle:hover,
 .local-dimensions-hero .local-dimensions-collapsible-toggle:focus {
-    background: rgb(255 255 255 / 26%);
+    background: rgba(255, 255, 255, 0.26);
     text-decoration: none;
 }
 
