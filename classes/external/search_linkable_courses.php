@@ -56,21 +56,35 @@ class search_linkable_courses extends external_api {
             'query' => new external_value(PARAM_RAW_TRIMMED, 'Search text', VALUE_DEFAULT, ''),
             'limitfrom' => new external_value(PARAM_INT, 'Offset for pagination', VALUE_DEFAULT, 0),
             'limitnum' => new external_value(PARAM_INT, 'Page size', VALUE_DEFAULT, 25),
+            'excludecourseids' => new external_value(
+                PARAM_SEQUENCE,
+                'Comma-separated course ids already shown; the page omits them so the client can fetch the next unshown ones',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 
     /**
      * Search manageable courses, excluding already-linked ones, hidden courses and the site course.
      *
-     * Matches the query against the course full name, short name and ID number.
+     * Matches the query against the course full name, short name and ID number. Whoever links courses from the list shortens it, so
+     * an offset would jump over as many: the next page is what is not on screen, from its beginning.
      *
      * @param int $competencyid The competency id.
      * @param string $query Search text.
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
+     * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
      * @return array Keys: items (list of {id, fullname, shortname}), total (int).
      */
-    public static function execute(int $competencyid, string $query = '', int $limitfrom = 0, int $limitnum = 25): array {
+    public static function execute(
+        int $competencyid,
+        string $query = '',
+        int $limitfrom = 0,
+        int $limitnum = 25,
+        string $excludecourseids = ''
+    ): array {
         global $DB;
 
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -78,11 +92,13 @@ class search_linkable_courses extends external_api {
             'query' => $query,
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
+            'excludecourseids' => $excludecourseids,
         ]);
         $competencyid = $params['competencyid'];
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);
         $limitnum = $params['limitnum'] > 0 ? min($params['limitnum'], self::MAX_LIMIT) : 25;
+        $excludeids = array_filter(array_map('intval', explode(',', $params['excludecourseids'])));
 
         // Checked in the framework's context, not the site's, so a manager granted competencyview
         // only in a course category passes without relying on the authenticated user role's
@@ -116,8 +132,14 @@ class search_linkable_courses extends external_api {
             $sqlparams['q3'] = $likevalue;
         }
 
+        // How many can still be linked; what is on screen narrows the page and never this count.
         $total = (int) $DB->count_records_sql("SELECT COUNT(1) FROM {course} c WHERE $where", $sqlparams);
 
+        if ($excludeids) {
+            [$exsql, $exparams] = $DB->get_in_or_equal($excludeids, SQL_PARAMS_NAMED, 'ex', false);
+            $where .= " AND c.id $exsql";
+            $sqlparams += $exparams;
+        }
         $records = $DB->get_records_sql(
             "SELECT c.id, c.fullname, c.shortname FROM {course} c WHERE $where ORDER BY c.fullname ASC, c.id ASC",
             $sqlparams,
@@ -125,9 +147,11 @@ class search_linkable_courses extends external_api {
             $limitnum
         );
 
+        self::preload_contexts(array_keys($records));
+
         $items = [];
         foreach ($records as $record) {
-            // Plain spelling: course_datasource escapes each name once as it builds the label.
+            // Plain spelling: the window of the links draws the names as text.
             $coursecontext = context_course::instance((int) $record->id);
             $items[] = [
                 'id' => (int) $record->id,
@@ -137,6 +161,28 @@ class search_linkable_courses extends external_api {
         }
 
         return ['items' => $items, 'total' => $total];
+    }
+
+    /**
+     * Read the contexts of a page's courses together. They are no part of the page's own statement: there they would be looked up
+     * for every match, before the sort leaves a page of them.
+     *
+     * @param array $courseids The courses.
+     * @return void
+     */
+    private static function preload_contexts(array $courseids): void {
+        global $DB;
+
+        if (!$courseids) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'ctx');
+        $fields = \core\context_helper::get_preload_record_columns_sql('ctx');
+        $contexts = $DB->get_records_sql(
+            "SELECT $fields FROM {context} ctx WHERE ctx.contextlevel = :level AND ctx.instanceid $insql",
+            ['level' => CONTEXT_COURSE] + $params
+        );
+        array_walk($contexts, \core\context_helper::preload_from_record(...));
     }
 
     /**

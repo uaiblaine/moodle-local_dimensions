@@ -127,8 +127,8 @@ templates/, amd/src (plain AMD), amd/build, lang/{en,pt_br}
 js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outline (an ARIA tree) and
                      the React Flow map on it, one key map (keynav.ts), the panel that reads (Panel.tsx,
                      PanelUsage.tsx, UsageWindow.tsx), the window around a form of core's
-                     (FormWindow.tsx), a competency's rule (RuleWindow.tsx), the questions (Question.tsx,
-                     DeletionQuestion.tsx); bundled into
+                     (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
+                     uselinks.ts), the questions (Question.tsx, DeletionQuestion.tsx); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -379,6 +379,22 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   before `scalefacts.weakDefault()` was asked, since a value that is not proficient does not count, in a plan or for the rule above.
 - **A number is judged from the text that was typed** (`rulefacts.numberOf()`), in a text field with `inputmode`: a number field answers
   nothing for what it cannot read, which would be taken for 0, and the mouse's wheel changes it.
+- **A link's outcome numbers are not a rule's**: for a course or an activity 2 sends for review and 3 completes, for a competency's own rule
+  2 completes. The window of the links takes them, with their words, from the page (`courseoutcomes`, `moduleoutcomes`) and names one alone,
+  0, which does nothing in both.
+- **A link's writes go one at a time** (`rowwrites.ts`), and only the last of what was asked meanwhile is sent: two answers could cross, and
+  a browser that changes a select at each arrow key would send five. After a silence what is stored is read before a word is said, and once
+  more after every later write (`doubt`), since the lost one may still arrive. Different links do not wait for each other.
+- **The next page of a list one changes while reading leaves out what is on screen** (`excludecourseids`), never a number of rows: whoever
+  links two of the first 25 would never see two of the next. The total is not narrowed by it.
+- **A list read whole says who is not in it** (`courselinks.paged()`): both tabs ask `isLinked()`, so a course somebody unlinked would go on
+  being linked in one of them. A page, or a list of a text, says nothing of the rest.
+- **What outlives its window tells the end where the person is** (`linksSession()`, not the component, holds the requests): the first write
+  ends the offer to undo the last move, once; the reading at the closing comes after the last write and ends nothing
+  (`rereadAfter('links')`, never `settled()`), since somebody may have moved something since. With nothing written, closing asks for
+  nothing.
+- **A question whether to close over what is not known goes once it is known** (`question.drop()`), as `useAskToLeave()` has it: a yes given
+  late would take the answer away with the window. Gates of all these: `mutations/hub_links_window.conf`.
 - **A deletion is one window from the press to core's answer** (`deletionsteps.ts` holds the steps, `usedeletion.ts` drives them): what it
   involves is read again on the press, since nothing brings a competency back and the number in the button is what was agreed to. A new
   thing to delete hands over a `DeletionSubject`. The bulk dock's is a run of its own (`usebulkruns.ts`) with the same second reading:
@@ -496,6 +512,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   forgotten once another tab comes (`useExpandedVisit()`).
 - **Nothing with an effect goes in the argument of `useRef()` or `useState()`**: it runs at every drawing, and the workspace
   that is leaving is drawn once more. An initialiser function runs at the mount (`carry.ts` `useCarried()`).
+- **An effect never hands on what a scroll returns**: a newer Chrome answers `scrollIntoView()` with a promise, React takes it for what
+  cleans up, and the whole workspace is gone as that part leaves. The body stands in braces; the types say `void` and catch nothing.
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the
   rules it was drawn with, since core resets both parents' rules on a move. A new field the server compares goes there.
   A select's value core no longer offers arrives as no value at all: refuse it, on a create too, never read it as 0, unless

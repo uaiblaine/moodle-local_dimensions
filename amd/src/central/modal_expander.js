@@ -14,10 +14,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Expand / restore control for data-dense modals: the hub's participants and "Courses & activities"
- * modals, and the learner competency detail modal. Two buttons are always present in the modal header; the
- * CSS shows whichever matches the dialog's expanded state, so nothing swaps an icon in JS. The hub
- * stores the chosen size in its display user preference; other callers pass their own store.
+ * Expand / restore control for data-dense modals: the hub's participants modal and the learner
+ * competency detail modal. Two buttons are always present in the modal header; the CSS shows whichever
+ * matches the dialog's expanded state, so nothing swaps an icon in JS. The hub stores the chosen size
+ * in its display user preference; other callers pass their own store.
  *
  * @module     local_dimensions/central/modal_expander
  * @copyright  2026 Anderson Blaine

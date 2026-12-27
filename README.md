@@ -462,12 +462,25 @@ takes the focus, and nothing is stored before *Save changes*. Closing over somet
 
 ### Course and activity links
 
-![The Courses and activities dialog of a competency: two linked courses, each with its outcome; one opened to its two linked activities, each with its own outcome and a Completion rule configured chip; the other linked at course level with a Create completion rule chip](docs/screenshots/hub-links.png)
+![The courses and activities of a competency: two linked courses, each with what completing it gives; one is open and shows its two linked activities, each with its own outcome](docs/screenshots/hub-links.png)
 
-**Link courses and activities…**, in a competency's menu, links it to courses and, inside each course, to activities,
-without leaving the hub. Each link carries its outcome on completion (attach evidence, send for
-review, complete the competency), and a chip says whether the completion rule that will fire it is
-configured, or offers to create it. A course linked without an activity says so.
+**Link courses and activities…**, in a competency's menu, links it to courses and, inside each course, to activities, without leaving the
+hub. The window has two tabs, and each change in it is saved at once:
+
+- **Linked** lists the courses, by name, with what completing each gives: nothing, evidence attached, sent for review, or the competency
+  completed. The search finds them by name, short name or ID number. A course's name opens it: its linked activities, each with its own
+  outcome, and **Link an activity**, which searches the others of that course.
+- **Link courses** lists what else can be linked, found the same way. **Link** links a course at once, with its outcome in place of the
+  button, so that several can be linked one after another; **See it in the list** leads to it in the first tab, where its activities are.
+- **An outcome only happens when something completes the course or the activity.** Where completion is not set the row says so, with a link
+  to set it for whoever may.
+- Removing a link asks first. Removing a course removes the links of its activities to this competency too, and nothing brings them back;
+  the course and its activities stay as they are.
+- The lists have the courses you manage and may enter, and the activities you can see. When there may be more, the window says so, and
+  without a course to manage it says that you have no access, not that there are none.
+- In a hidden structure no more courses can be linked, since core refuses it; what is linked already can still be changed.
+- **Two people at once**: a link that a colleague removed meanwhile is said to be gone as you change it, and **Refresh** reads the list
+  in sight again.
 
 ### Learning plan templates
 

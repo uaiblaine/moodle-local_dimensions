@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: linking courses and activities in the hub's workspace
+
+Version `2026100575`.
+
+- ***Link courses and activities…* is a window of the workspace** with two tabs: *Linked*, what the competency is linked to and what
+  completing each course or activity gives, and *Link courses*, what else can be linked. Each tab keeps its text, its rows and its place
+  while the other is looked at.
+- **The linked courses have a search**, by name, short name or ID number, and come fifty at a time as the list is scrolled.
+- **Several courses can be linked in a row.** What the search found is shown, with how many there are; it used to be thrown away over 25. A
+  course that is linked keeps its row and has its outcome there, in place of the button. *See it in the list* leads to it in the other tab,
+  open, where its activities are. Reading on brings each course once, whatever was linked meanwhile.
+- **An outcome that can never happen is seen before anything is opened**: "Completion not set", with the triangle, on a course that
+  completes nothing. Open, it says so whole, with the way to set it. The list is read again when the person is back from there.
+- Each change is saved at once, and each row says so: "Saving…", "Saved", or why not. What went wrong after the window was closed is told in
+  the workspace's message.
+- A course's name opens it by one button and each course takes three stops of the Tab key, where it took about five. The window has no
+  *Expand* any more: the list has a search and scrolls by itself.
+- `local_dimensions_search_linkable_courses` takes `excludecourseids`, the courses on screen, and `local_dimensions_get_competency_links`
+  takes `onlycourseid`, one course to read alone. Both may be left out. No capability, setting or table changed.
+
+### Fixed: links that said something else than what was saved
+
+Version `2026100575`.
+
+- **A refused outcome stayed shown as if it was saved**, and two quick changes were two requests whose answers could cross. A link has one
+  request at a time and only the last choice is sent after it. Refused, it goes back to what is saved, with the server's words; unanswered,
+  what is saved is read before anything is said, and again after the next change.
+- **"No courses linked." was told to somebody who may not see them**, and "without a specific activity" was said over activities hidden from
+  them. The window says that they have no access, or "No activity you can see", and its foot that it counts only what they have access to.
+- A course that a colleague unlinked is said to be no longer linked, and is no longer offered an outcome in the other tab once the list was
+  read again.
+- Escape in the search of the activities closed the whole window. It closes the search. Linking a course or an activity, or removing one, no
+  longer loses the keyboard's focus: it goes to the next one.
+- Closing the window without a change ended the offer to undo the last move and read the insights again. It does nothing now.
+- The contexts of a page of courses that can be linked are read in one query, where each course had its own.
+
 ### Changed: setting a competency's rule in the hub's workspace
 
 Version `2026100574`.

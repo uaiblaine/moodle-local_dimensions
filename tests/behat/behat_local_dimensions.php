@@ -452,6 +452,23 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Takes the link between a competency and a course away, as somebody else does while a page shows it.
+     *
+     * @Given the competency :idnumber is no longer linked to course :shortname
+     * @param string $idnumber The idnumber of the competency.
+     * @param string $shortname The short name of the course.
+     * @return void
+     */
+    public function the_competency_is_no_longer_linked_to_course(string $idnumber, string $shortname): void {
+        global $DB;
+        $link = \core_competency\course_competency::get_record([
+            'competencyid' => $this->get_competency_id_by_idnumber($idnumber),
+            'courseid' => (int) $DB->get_field('course', 'id', ['shortname' => $shortname], MUST_EXIST),
+        ], MUST_EXIST);
+        $link->delete();
+    }
+
+    /**
      * Makes the first value of a framework's scale its default one, which core's generator does not mark as proficient.
      *
      * A feature cannot write the configuration itself: it names the scale by its id.

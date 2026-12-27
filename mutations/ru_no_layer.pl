@@ -1,1 +1,1 @@
-s/, addquestion\.layer, rules\.layer\];/, addquestion.layer];/;
+s/ rules\.layer, links\.layer\];/ links.layer];/;

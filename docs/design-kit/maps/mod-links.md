@@ -1,6 +1,9 @@
 # Field map — `MOD.LINKS` · Course↔activity links modal (as-is)
 
-> Since `2026100572` it opens from the competency's own menu in the workspace, *Link courses and activities…*: the Competencies tab's
+> **History.** This dialogue went in `2026100575` (stage R2 of the hub's audit): the links are a window of the workspace,
+> `js/esm/src/hubv2/LinksWindow.tsx`, and what follows describes the one before it.
+>
+> Since `2026100572` it opened from the competency's own menu in the workspace, *Link courses and activities…*: the Competencies tab's
 > sticky footer, `structure_footer_actions.mustache` and what is said below of `structure.js` went with the classic hub.
 
 Modal opened by the **🔗 Courses & activities** button in the Competencies tab's **sticky footer**. It

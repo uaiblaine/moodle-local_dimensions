@@ -55,7 +55,7 @@ class get_competency_links extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'competencyid' => new external_value(PARAM_INT, 'The competency id'),
-            'query' => new external_value(PARAM_RAW_TRIMMED, 'Filter by course name', VALUE_DEFAULT, ''),
+            'query' => new external_value(PARAM_RAW_TRIMMED, 'Filter by course name or ID number', VALUE_DEFAULT, ''),
             'limitfrom' => new external_value(PARAM_INT, 'Offset for pagination', VALUE_DEFAULT, 0),
             'limitnum' => new external_value(PARAM_INT, 'Page size', VALUE_DEFAULT, 25),
             'excludecourseids' => new external_value(
@@ -64,6 +64,13 @@ class get_competency_links extends external_api {
                 VALUE_DEFAULT,
                 ''
             ),
+            'onlycourseid' => new external_value(
+                PARAM_INT,
+                'The one course to read, to know what is stored of it; null for every course',
+                VALUE_DEFAULT,
+                null,
+                NULL_ALLOWED
+            ),
         ]);
     }
 
@@ -71,10 +78,11 @@ class get_competency_links extends external_api {
      * List the courses linked to the competency.
      *
      * @param int $competencyid The competency id.
-     * @param string $query Filter by course fullname/shortname.
+     * @param string $query Filter by course full name, short name and ID number, as the picker's; the number is not returned.
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
+     * @param int|null $onlycourseid The one course to read, listed and counted as in the whole list; null for every course.
      * @return array Keys: items (list of course rows), total (int), canlink (bool).
      */
     public static function execute(
@@ -82,7 +90,8 @@ class get_competency_links extends external_api {
         string $query = '',
         int $limitfrom = 0,
         int $limitnum = 25,
-        string $excludecourseids = ''
+        string $excludecourseids = '',
+        ?int $onlycourseid = null
     ): array {
         global $DB;
 
@@ -92,6 +101,7 @@ class get_competency_links extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
             'excludecourseids' => $excludecourseids,
+            'onlycourseid' => $onlycourseid,
         ]);
         $competencyid = $params['competencyid'];
         $query = $params['query'];
@@ -110,12 +120,19 @@ class get_competency_links extends external_api {
 
         $where = 'cc.competencyid = :competencyid';
         $sqlparams = ['competencyid' => $competencyid];
+        if ($params['onlycourseid'] !== null) {
+            $where .= ' AND cc.courseid = :onlycourseid';
+            $sqlparams['onlycourseid'] = $params['onlycourseid'];
+        }
         if ($query !== '') {
-            $like = helper::sql_like_ai('c.fullname', ':q1') . ' OR ' . helper::sql_like_ai('c.shortname', ':q2');
+            $like = helper::sql_like_ai('c.fullname', ':q1')
+                . ' OR ' . helper::sql_like_ai('c.shortname', ':q2')
+                . ' OR ' . helper::sql_like_ai('c.idnumber', ':q3');
             $likevalue = '%' . $DB->sql_like_escape($query) . '%';
             $where .= " AND ($like)";
             $sqlparams['q1'] = $likevalue;
             $sqlparams['q2'] = $likevalue;
+            $sqlparams['q3'] = $likevalue;
         }
 
         // Scope the count and list to the courses the viewer may manage.
@@ -178,7 +195,7 @@ class get_competency_links extends external_api {
             $courseid = (int) $record->id;
             $coursecontext = context_course::instance($courseid);
             $hascompletion = !empty($record->enablecompletion) && !empty($criteriacounts[$courseid]);
-            // Plain spelling: the links modal writes the names through textContent.
+            // Plain spelling: the window of the links draws the names as text.
             $item = [
                 'courseid' => $courseid,
                 'fullname' => plaintext::format($record->fullname, $coursecontext),

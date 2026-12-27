@@ -99,6 +99,79 @@ final class linkable_courses_test extends \advanced_testcase {
     }
 
     /**
+     * Whoever links courses from the list and reads on is shown every course once: the page leaves out what is on screen, the
+     * linked ones included, and the number of matches is not narrowed by it.
+     *
+     * @return void
+     */
+    public function test_a_page_leaves_out_what_is_on_screen(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['visible' => 1]);
+        $id = (int) $ccg->create_competency(['competencyframeworkid' => $framework->get('id')])->get('id');
+        $all = array_map(static fn(int $i): int => (int) $dg->create_course(['fullname' => "Page course $i"])->id, range(1, 7));
+        $page = static fn(array $shown): array => \core_external\external_api::clean_returnvalue(
+            search_linkable_courses::execute_returns(),
+            search_linkable_courses::execute($id, 'Page course', 0, 3, implode(',', $shown))
+        );
+
+        $first = $page([]);
+        $this->assertSame(array_slice($all, 0, 3), array_column($first['items'], 'id'));
+        $this->assertSame(7, $first['total']);
+        link_competency_course::execute($id, $all[0]);
+        link_competency_course::execute($id, $all[1]);
+        // An offset of three, which is what the picker would send, jumps over the two after the page.
+        $jumped = search_linkable_courses::execute($id, 'Page course', 3, 3)['items'];
+        $this->assertSame([$all[5], $all[6]], array_column($jumped, 'id'));
+
+        $second = $page(array_slice($all, 0, 3));
+        $this->assertSame(array_slice($all, 3, 3), array_column($second['items'], 'id'));
+        $this->assertSame(5, $second['total'], 'What can still be linked, whatever is on screen');
+        $third = $page(array_slice($all, 0, 6));
+        $this->assertSame([$all[6]], array_column($third['items'], 'id'));
+        $this->assertSame([], $page($all)['items']);
+        // A garbled list leaves out its real ids alone.
+        $garbled = search_linkable_courses::execute($id, 'Page course', 0, 3, "$all[2],,0,$all[3]");
+        $this->assertSame([$all[4], $all[5], $all[6]], array_column($garbled['items'], 'id'));
+    }
+
+    /**
+     * The contexts of a page of courses are read in one statement, however many rows it has.
+     *
+     * @return void
+     */
+    public function test_the_contexts_of_a_page_are_read_together(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['visible' => 1]);
+        $id = (int) $ccg->create_competency(['competencyframeworkid' => $framework->get('id')])->get('id');
+        for ($i = 0; $i < 25; $i++) {
+            $dg->create_course(['fullname' => "Page course $i"]);
+        }
+        $manager = $dg->create_user();
+        $role = (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        role_assign($role, $manager->id, \core\context\system::instance()->id);
+        $reads = function (int $rows) use ($DB, $id): int {
+            search_linkable_courses::execute($id, 'Page course', 0, $rows);
+            \core\context_helper::reset_caches();
+            \core\context\system::instance();
+            $before = $DB->perf_get_reads();
+            $this->assertCount($rows, search_linkable_courses::execute($id, 'Page course', 0, $rows)['items']);
+            return $DB->perf_get_reads() - $before;
+        };
+
+        foreach (['The administrator' => get_admin(), 'A manager' => $manager] as $who => $viewer) {
+            $this->setUser($viewer);
+            $this->assertSame($reads(1), $reads(25), $who);
+        }
+    }
+
+    /**
      * The three course lists of the hub (the picker, a competency's links, the tree's counts) reach the courses
      * core says the viewer manages, whatever role gives it and whatever takes it back, and what they bind does
      * not grow with the site's courses.

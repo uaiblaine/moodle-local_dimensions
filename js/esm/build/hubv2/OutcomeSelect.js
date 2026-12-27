@@ -1,0 +1,11 @@
+import{fill as u}from"./strings";import{Fragment as m,jsx as n,jsxs as i}from"react/jsx-runtime";/**
+ * What completing a course or an activity does for the competency, and what is said of its link: that it is being saved, that it
+ * is, or why it is not.
+ *
+ * The outcomes and their numbers are the page's, a list for the courses and one for the activities: they are not those of a
+ * competency's own rule, where the same number means another outcome.
+ *
+ * @module     local_dimensions/hubv2/OutcomeSelect
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const c=({outcomes:e,value:a,label:t,heading:s,fixed:o,ending:r,onChoose:d})=>i("span",{className:"local-dimensions-hubv2-linkoutcome",children:[n("span",{className:"local-dimensions-hubv2-linkword","aria-hidden":o?void 0:!0,children:s}),o?n("span",{children:e.find(l=>l.value===a)?.label}):n("select",{className:"form-select form-select-sm","aria-label":t,value:a,disabled:r,onChange:l=>d(Number(l.target.value)),children:e.map(l=>n("option",{value:l.value,children:l.label},l.value))})]}),p=({labels:e,writes:a})=>i("span",{className:"local-dimensions-hubv2-linkword-state",children:[a?.out?i(m,{children:[n("span",{className:"spinner-border spinner-border-sm","aria-hidden":"true"}),e.hubv2_links_saving]}):null,a?.told?.kind==="saved"?i("span",{className:"local-dimensions-hubv2-linksaved",children:[n("i",{className:"fa fa-check","aria-hidden":"true"}),e.hubv2_links_saved]}):null]}),v=({labels:e,writes:a,onAgain:t})=>{const s=a?.told;if(!s||s.kind==="saved")return null;const o=s.kind==="refused";return i("p",{className:o?"local-dimensions-hubv2-linktrouble local-dimensions-hubv2-linktrouble--refused":"local-dimensions-hubv2-linktrouble",children:[n("i",{className:`fa ${o?"fa-circle-exclamation":"fa-triangle-exclamation"}`,"aria-hidden":"true"}),n("span",{children:o?u(e.hubv2_links_notsaved,s.words):e[s.kind==="gone"?"hubv2_links_gone":"hubv2_links_unknown"]}),s.kind==="unknown"?n("button",{type:"button",className:"btn btn-sm btn-outline-secondary","data-control":"resend",onClick:t,children:e.hubv2_insights_retry}):null]})};var k=c;export{v as LinkTrouble,p as LinkWord,k as default};

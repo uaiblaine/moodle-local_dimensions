@@ -1,1 +1,1 @@
-s/Search by name or ID number…/Search by name, short name or ID number…/;
+s/'Filter plans by competency'/'Filter the learning plans by competency'/;
