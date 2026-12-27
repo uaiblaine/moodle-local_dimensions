@@ -198,6 +198,40 @@ export type Usage = {
     summary: Partial<Record<UsageKind, UsageSummary>>,
 };
 
+/** A course linked to a competency (local_dimensions_get_competency_links, local_dimensions_link_competency_course). */
+export type CourseLinkRow = {
+    courseid: number,
+    fullname: string,
+    shortname: string,
+    visible: number,
+    ruleoutcome: number,
+    /** Null where the answer cannot tell: a course that was linked already is answered as a new one. */
+    modulecount: number | null,
+    hascompletion: number,
+    canmanage: number,
+    courseurl: string,
+    /** Only for whoever may set the course's completion. */
+    completionurl?: string,
+};
+
+/** An activity linked to a competency (local_dimensions_get_competency_module_links). */
+export type ModuleLinkRow = {
+    cmid: number,
+    name: string,
+    modtype: string,
+    ruleoutcome: number,
+    hascompletion: number,
+    sharedcount: number,
+    canmanage: number,
+    /** Only for whoever may edit the activity. */
+    editurl?: string,
+    competenciesurl?: string,
+};
+
+/** A course that can be linked (local_dimensions_search_linkable_courses), and an activity that can. */
+export type CourseChoice = {id: number, name: string, code: string};
+export type ActivityChoice = {id: number, name: string, type: string};
+
 /** What deleting a competency involves (local_dimensions_competency_delete_check). */
 export type DeleteCheck = {
     candelete: boolean,

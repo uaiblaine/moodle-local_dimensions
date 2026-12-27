@@ -52,7 +52,7 @@ const QuestionFrame = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-              lineNumber: 80,
+              lineNumber: 82,
               columnNumber: 17
             }
           ),
@@ -66,7 +66,7 @@ const QuestionFrame = /* @__PURE__ */ __name((props) => {
               onClick: onDismiss,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-                lineNumber: 84,
+                lineNumber: 86,
                 columnNumber: 21
               })
             },
@@ -74,43 +74,43 @@ const QuestionFrame = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-              lineNumber: 82,
+              lineNumber: 84,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-          lineNumber: 79,
+          lineNumber: 81,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { id: `${id}-body`, className: "local-dimensions-hubv2-dialog-body", children }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-          lineNumber: 87,
+          lineNumber: 89,
           columnNumber: 13
         }),
         warnings.length > 0 ? /* @__PURE__ */ jsxDEV("div", { id: `${id}-note`, className: "local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-            lineNumber: 90,
+            lineNumber: 92,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("div", { children: warnings.map((line) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: line }, line, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-            lineNumber: 91,
+            lineNumber: 93,
             columnNumber: 50
           })) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-            lineNumber: 91,
+            lineNumber: 93,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-          lineNumber: 89,
+          lineNumber: 91,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-foot", children: foot }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-          lineNumber: 94,
+          lineNumber: 96,
           columnNumber: 13
         })
       ]
@@ -119,7 +119,7 @@ const QuestionFrame = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-      lineNumber: 76,
+      lineNumber: 78,
       columnNumber: 9
     }
   );
@@ -127,25 +127,36 @@ const QuestionFrame = /* @__PURE__ */ __name((props) => {
 const Question = /* @__PURE__ */ __name(({ labels, asked, onAnswer, onLostFocus }) => /* @__PURE__ */ jsxDEV(QuestionFrame, { labels, title: asked.title, onDismiss: () => onAnswer(false), onLostFocus, foot: /* @__PURE__ */ jsxDEV(Fragment, { children: [
   /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => onAnswer(false), children: asked.no ?? labels["core:cancel"] }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-    lineNumber: 116,
+    lineNumber: 118,
     columnNumber: 13
   }),
-  /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", onClick: () => onAnswer(true), children: asked.yes }, void 0, false, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-    lineNumber: 119,
-    columnNumber: 13
-  })
+  /* @__PURE__ */ jsxDEV(
+    "button",
+    {
+      type: "button",
+      className: asked.danger ? "btn btn-danger" : "btn btn-primary",
+      onClick: () => onAnswer(true),
+      children: asked.yes
+    },
+    void 0,
+    false,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
+      lineNumber: 121,
+      columnNumber: 13
+    }
+  )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-  lineNumber: 115,
+  lineNumber: 117,
   columnNumber: 9
 }), children: /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: asked.body }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-  lineNumber: 122,
+  lineNumber: 125,
   columnNumber: 9
 }) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Question.tsx",
-  lineNumber: 114,
+  lineNumber: 116,
   columnNumber: 5
 }), "Question");
 var Question_default = Question;

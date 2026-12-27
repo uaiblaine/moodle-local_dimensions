@@ -30,8 +30,8 @@ import type {MoveCall} from './movesteps';
 import type {Child, RuleConfig} from './rulefacts';
 import {ROOT} from './tree';
 import type {
-    AppearanceAnswer, CategoryHit, DeleteCheck, Insights, NodePage, PathItem, StructureCheck, StructureNode, StructurePage,
-    StructureRequest, Usage, UsageRequest,
+    AppearanceAnswer, CategoryHit, CourseChoice, CourseLinkRow, DeleteCheck, Insights, ModuleLinkRow, NodePage, PathItem,
+    StructureCheck, StructureNode, StructurePage, StructureRequest, Usage, UsageRequest,
 } from './types';
 
 /** What get_structure_node answers. */
@@ -182,6 +182,114 @@ export const readUsage = async(requests: UsageRequest[]): Promise<(Usage | null)
         return requests.map(() => null);
     }
 };
+
+/** What is asked of the linked courses: a text, the courses on screen, how many, or one course alone. */
+export type LinksRequest = {query?: string, exclude?: number[], limit?: number, only?: number};
+
+/**
+ * The courses a competency is linked to that the viewer manages, by name.
+ *
+ * @param {number} competencyid The competency.
+ * @param {object} request What is asked.
+ * @returns {Promise} Resolves with a page, how many there are, and whether the structure lets more be linked.
+ */
+export const courseLinks = (competencyid: number, {query = '', exclude = [], limit = 1, only}: LinksRequest):
+Promise<{items: CourseLinkRow[], total: number, canlink: boolean}> => call('local_dimensions_get_competency_links', {
+    competencyid, query, excludecourseids: exclude.join(','), limitnum: limit, ...(only === undefined ? {} : {onlycourseid: only}),
+});
+
+/**
+ * A course's activities: those linked to a competency, and those that can be.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} courseid The course.
+ * @returns {Promise} Resolves with them.
+ */
+export const moduleLinks = (competencyid: number, courseid: number):
+Promise<{linked: ModuleLinkRow[], available: {cmid: number, name: string, modtype: string}[], canmanage: boolean}> =>
+    call('local_dimensions_get_competency_module_links', {competencyid, courseid});
+
+/**
+ * The courses a competency can still be linked to, by name.
+ *
+ * @param {number} competencyid The competency.
+ * @param {string} query A text, '' for all.
+ * @param {Array} exclude The courses on screen.
+ * @param {number} limit How many.
+ * @returns {Promise} Resolves with a page, and how many can be linked whatever is on screen.
+ */
+export const linkableCourses = (competencyid: number, query: string, exclude: number[], limit: number):
+Promise<{items: CourseChoice[], total: number}> =>
+    call<{items: {id: number, fullname: string, shortname: string}[], total: number}>('local_dimensions_search_linkable_courses', {
+        competencyid, query, excludecourseids: exclude.join(','), limitnum: limit,
+    }).then(({items, total}) => ({
+        items: items.map(({id, fullname, shortname}) => ({id, name: fullname, code: shortname})), total,
+    }));
+
+/**
+ * Link a course. One that was linked already is answered alike.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} courseid The course.
+ * @returns {Promise} Resolves with the link. How many of its activities are linked it does not say.
+ */
+export const linkCourse = (competencyid: number, courseid: number): Promise<CourseLinkRow> =>
+    call('local_dimensions_link_competency_course', {competencyid, courseid});
+
+/**
+ * Remove a course's link, and with it those of its activities.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} courseid The course.
+ * @returns {Promise} Resolves with whether there was one.
+ */
+export const unlinkCourse = (competencyid: number, courseid: number): Promise<boolean> =>
+    call<{success: boolean}>('local_dimensions_unlink_competency_course', {competencyid, courseid}).then(({success}) => success);
+
+/**
+ * Store what completing a course does.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} courseid The course.
+ * @param {number} ruleoutcome The outcome, of the course's own list.
+ * @returns {Promise} Resolves with whether it was stored.
+ */
+export const setCourseOutcome = (competencyid: number, courseid: number, ruleoutcome: number): Promise<boolean> =>
+    call<{success: boolean}>('local_dimensions_set_course_link_outcome', {competencyid, courseid, ruleoutcome})
+        .then(({success}) => success);
+
+/**
+ * Link an activity.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} cmid The activity.
+ * @returns {Promise} Resolves with what completing it does.
+ */
+export const linkModule = (competencyid: number, cmid: number): Promise<number> =>
+    call<{ruleoutcome: number}>('local_dimensions_link_competency_module', {competencyid, cmid})
+        .then(({ruleoutcome}) => ruleoutcome);
+
+/**
+ * Remove an activity's link.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} cmid The activity.
+ * @returns {Promise} Resolves with whether there was one.
+ */
+export const unlinkModule = (competencyid: number, cmid: number): Promise<boolean> =>
+    call<{success: boolean}>('local_dimensions_unlink_competency_module', {competencyid, cmid}).then(({success}) => success);
+
+/**
+ * Store what completing an activity does.
+ *
+ * @param {number} competencyid The competency.
+ * @param {number} cmid The activity.
+ * @param {number} ruleoutcome The outcome, of the activity's own list.
+ * @returns {Promise} Resolves with whether it was stored.
+ */
+export const setModuleOutcome = (competencyid: number, cmid: number, ruleoutcome: number): Promise<boolean> =>
+    call<{success: boolean}>('local_dimensions_set_module_link_outcome', {competencyid, cmid, ruleoutcome})
+        .then(({success}) => success);
 
 /**
  * The competencies related to one.

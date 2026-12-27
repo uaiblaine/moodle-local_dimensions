@@ -36,13 +36,15 @@
  */
 
 import {useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState} from 'react';
-import type {KeyboardEvent, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 import Dialog from './Dialog';
 import {useHeldDialogue} from './heldfocus';
+import {scrollerOf} from './listscroll';
 import {track} from './pending';
 import {readUsage} from './repository';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
+import Tabs, {CHOSEN_TAB} from './Tabs';
 import type {AccessWord, UsageKind} from './types';
 import {isPartial} from './usage';
 import {COLUMNS, UsageSkeleton, UsageTable} from './UsageRows';
@@ -205,75 +207,8 @@ const Nothing = ({labels, state, onward, onClear}: {
     );
 };
 
-/** The tabs' props. */
-type TabsProps = {
-    labels: Labels,
-    // The window's id, which the tabs' own and their panel's come from.
-    id: string,
-    kinds: UsageKind[],
-    chosen: UsageKind,
-    counts: UsageWindowProps['counts'],
-    rtl: boolean,
-    onChoose: (kind: UsageKind) => void,
-};
-
-/**
- * A tab for each kind, with its number. One stop for the Tab key: the arrows, Home and End go from tab to tab and choose.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The tabs.
- */
-const Tabs = ({labels, id, kinds, chosen, counts, rtl, onChoose}: TabsProps): ReactNode => {
-    /**
-     * Go to another tab, which is chosen as it takes the focus and brought into view where the row scrolls.
-     *
-     * @param {object} event The key event.
-     * @returns {void}
-     */
-    const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-        const at = kinds.indexOf(chosen);
-        const count = kinds.length;
-        const places: Record<string, number> = {
-            Home: 0,
-            End: count - 1,
-            [rtl ? 'ArrowLeft' : 'ArrowRight']: (at + 1) % count,
-            [rtl ? 'ArrowRight' : 'ArrowLeft']: (at + count - 1) % count,
-        };
-        const to = places[event.key];
-        if (to === undefined) {
-            return;
-        }
-        event.preventDefault();
-        onChoose(kinds[to]);
-        const tab = event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[to];
-        tab.focus();
-        tab.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
-    };
-    return (
-        <div className="local-dimensions-hubv2-usetabs" role="tablist" aria-label={labels.hubv2_usage} onKeyDown={onKeyDown}>
-            {kinds.map((kind) => {
-                const count = counts[kind];
-                const one = count?.total === 1 && !count.partial ? '_one' : '';
-                return (
-                    <button key={kind} type="button" role="tab" id={`${id}-${kind}`} aria-selected={kind === chosen}
-                        aria-controls={`${id}-list`} tabIndex={kind === chosen ? 0 : -1}
-                        className="local-dimensions-hubv2-usetab" onClick={() => onChoose(kind)}>
-                        {labels[`hubv2_usage_${kind}${one}`]}
-                        {count ? (
-                            <span className="local-dimensions-hubv2-usetab-count">
-                                {' '}<Floor labels={labels} total={count.total} partial={count.partial} />
-                            </span>
-                        ) : null}
-                    </button>
-                );
-            })}
-        </div>
-    );
-};
-
-/** The attribute a control of the list carries, by which the one that takes its place is found, and the chosen tab. */
+/** The attribute a control of the list carries, by which the one that takes its place is found. */
 const CONTROL = 'data-control';
-const CHOSEN_TAB = '[role="tab"][aria-selected="true"]';
 
 /**
  * What each tab says: the number its whole list was last read with here, or else the panel's, which also wins once it
@@ -416,7 +351,8 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
             if (entries.some((entry) => entry.isIntersecting)) {
                 send({type: 'more'});
             }
-        }, {root: scroller.current});
+            // Of the page, and not of the list, which is not what scrolls in a low window: there its end is always in it.
+        }, {root: null});
         observer.observe(end);
         return () => observer.disconnect();
     }, [status, step, rows.length]);
@@ -478,8 +414,9 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
 
     // A new list starts at its beginning.
     useLayoutEffect(() => {
-        if (status === 'loading' && scroller.current) {
-            scroller.current.scrollTop = 0;
+        const box = scrollerOf(scroller.current);
+        if (status === 'loading' && box) {
+            box.scrollTop = 0;
         }
     }, [status, ask]);
 
@@ -512,8 +449,14 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
 
     return (
         <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-usagewin"
-            initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}
-            held={held}>
+            initialFocus={heading} returnTo="opener" onClose={onClose} onEscape={() => {
+                // It empties the search first, wherever the focus is; the dialogue closes on the next one.
+                const hastext = state.typed !== '';
+                if (hastext) {
+                    send({type: 'type', text: ''});
+                }
+                return hastext;
+            }} onLostFocus={onLostFocus} held={held}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"
                     data-region="title">
@@ -524,8 +467,15 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
                     <i className="fa fa-xmark" aria-hidden="true" />
                 </button>
             </div>
-            <Tabs labels={labels} id={id} kinds={kinds} chosen={state.kind} counts={counts} rtl={rtl}
-                onChoose={(each) => send({type: 'tab', kind: each})} />
+            <Tabs id={id} label={labels.hubv2_usage} chosen={state.kind} rtl={rtl} panelOf={() => `${id}-list`}
+                onChoose={(each) => send({type: 'tab', kind: each})} tabs={kinds.map((each) => {
+                    const count = counts[each];
+                    return {
+                        key: each,
+                        label: labels[`hubv2_usage_${each}${count?.total === 1 && !count.partial ? '_one' : ''}`],
+                        count: count ? <Floor labels={labels} total={count.total} partial={count.partial} /> : undefined,
+                    };
+                })} />
             <div className="local-dimensions-hubv2-usebar">
                 {withheld.map((key) => <p key={key} className="text-muted small mb-0">{labels[key]}</p>)}
                 <label className="visually-hidden" htmlFor={`${id}-search`}>
@@ -535,14 +485,7 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
                     <i className="fa fa-magnifying-glass" aria-hidden="true" />
                     <input ref={field} id={`${id}-search`} type="search" className="form-control" autoComplete="off"
                         maxLength={100} placeholder={labels[`hubv2_usage_find_${state.kind}`]} value={state.typed}
-                        onChange={(event) => send({type: 'type', text: event.target.value})}
-                        onKeyDown={(event) => {
-                            // Escape empties the search first; the dialogue closes on the next one.
-                            if (event.key === 'Escape' && state.typed !== '') {
-                                event.preventDefault();
-                                clearSearch();
-                            }
-                        }} />
+                        onChange={(event) => send({type: 'type', text: event.target.value})} />
                 </span>
             </div>
             <div ref={scroller} id={`${id}-list`} className="local-dimensions-hubv2-uselist" role="tabpanel" tabIndex={0}

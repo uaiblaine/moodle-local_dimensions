@@ -53,7 +53,7 @@ palette itself, so the depiction and the live UI share one set of colours.
 | `screens/fwk-structures.html` | Structures | `FWK` — cards + 3 header actions + footer |
 | `screens/pln-plans.html` | Learning plans tab | `PLN` — master-detail, the nested list's kebab, the sticky footer, `reloadPane`'s busy blanket, the icon tabs, and the **CSV transfer** toolbar with both its modals (`PLN-EXP`, `PLN-IMP`) |
 | `screens/mod-browser.html` | Modal · Browse structures | `MOD.BROWSER` — structure selector + shared tree; Add is born disabled |
-| `screens/mod-links.html` | Modal · Courses & activities | `MOD.LINKS` — two-level outcome, course card with lazy activities |
+| `screens/mod-links.html` | Modal · Courses & activities (history since `2026100575`) | `MOD.LINKS` — two-level outcome, course card with lazy activities |
 | `screens/mod-related.html` | Modal · Related competencies | `MOD.RELATED` — shared tree + current relations |
 | `screens/mod-rule.html` | Modal · Completion rule (history since `2026100574`) | `MOD.RULE` — the outcome → rule → points cascade |
 | `screens/mod-scale.html` | Modal · Scale and proficiency | `MOD.SCALE` — one row per scale value + the popup validation |
@@ -205,8 +205,8 @@ The **two** gaps the audit exposed — both **closed** (2026-07-17):
    **region hosted in the modal body** (`addToastRegion(modal.getBody()[0])` on `ModalEvents.shown`,
    because the page's `.toast-wrapper` is `z-index:1051` and the modal is `1055` — the toast would land
    **behind** it; core removes the region itself on close) and the **pair with the flash** for in-place
-   changes. Wired in `competency_links`, `participants_manager`, `related_competencies` and
-   `frameworks_export`. In the same pass, `MOD.STRUCTREL` got a screen in
+   changes. Wired in `participants_manager`, `related_competencies` and `frameworks_export`, and in
+   `competency_links` until it went. In the same pass, `MOD.STRUCTREL` got a screen in
    [`screens/mod-structrelated.html`](screens/mod-structrelated.html).
 
 ## Mapping to code

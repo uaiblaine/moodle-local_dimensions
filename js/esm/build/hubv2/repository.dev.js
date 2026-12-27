@@ -43,6 +43,29 @@ const readUsage = /* @__PURE__ */ __name(async (requests) => {
     return requests.map(() => null);
   }
 }, "readUsage");
+const courseLinks = /* @__PURE__ */ __name((competencyid, { query = "", exclude = [], limit = 1, only }) => call("local_dimensions_get_competency_links", {
+  competencyid,
+  query,
+  excludecourseids: exclude.join(","),
+  limitnum: limit,
+  ...only === void 0 ? {} : { onlycourseid: only }
+}), "courseLinks");
+const moduleLinks = /* @__PURE__ */ __name((competencyid, courseid) => call("local_dimensions_get_competency_module_links", { competencyid, courseid }), "moduleLinks");
+const linkableCourses = /* @__PURE__ */ __name((competencyid, query, exclude, limit) => call("local_dimensions_search_linkable_courses", {
+  competencyid,
+  query,
+  excludecourseids: exclude.join(","),
+  limitnum: limit
+}).then(({ items, total }) => ({
+  items: items.map(({ id, fullname, shortname }) => ({ id, name: fullname, code: shortname })),
+  total
+})), "linkableCourses");
+const linkCourse = /* @__PURE__ */ __name((competencyid, courseid) => call("local_dimensions_link_competency_course", { competencyid, courseid }), "linkCourse");
+const unlinkCourse = /* @__PURE__ */ __name((competencyid, courseid) => call("local_dimensions_unlink_competency_course", { competencyid, courseid }).then(({ success }) => success), "unlinkCourse");
+const setCourseOutcome = /* @__PURE__ */ __name((competencyid, courseid, ruleoutcome) => call("local_dimensions_set_course_link_outcome", { competencyid, courseid, ruleoutcome }).then(({ success }) => success), "setCourseOutcome");
+const linkModule = /* @__PURE__ */ __name((competencyid, cmid) => call("local_dimensions_link_competency_module", { competencyid, cmid }).then(({ ruleoutcome }) => ruleoutcome), "linkModule");
+const unlinkModule = /* @__PURE__ */ __name((competencyid, cmid) => call("local_dimensions_unlink_competency_module", { competencyid, cmid }).then(({ success }) => success), "unlinkModule");
+const setModuleOutcome = /* @__PURE__ */ __name((competencyid, cmid, ruleoutcome) => call("local_dimensions_set_module_link_outcome", { competencyid, cmid, ruleoutcome }).then(({ success }) => success), "setModuleOutcome");
 const relatedTo = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_list_related_competencies", { competencyid }).then((answer) => answer.items), "relatedTo");
 const panelSections = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_competency_panel_sections", { competencyid }).then((answer) => answer.sections), "panelSections");
 const deleteCheck = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_competency_delete_check", { competencyid }), "deleteCheck");
@@ -99,6 +122,7 @@ export {
   browse,
   childrenOf,
   countCompetencies,
+  courseLinks,
   createCompetency,
   deleteCheck,
   deleteChecks,
@@ -107,7 +131,11 @@ export {
   getNode,
   getNodes,
   insights,
+  linkCourse,
+  linkModule,
+  linkableCourses,
   listStructures,
+  moduleLinks,
   panelSections,
   readForMove,
   readUsage,
@@ -117,8 +145,12 @@ export {
   searchCategories,
   sendMoves,
   setAppearance,
+  setCourseOutcome,
   setFrameworkVisibility,
+  setModuleOutcome,
   structureDeleteCheck,
+  unlinkCourse,
+  unlinkModule,
   updateRule
 };
 //# sourceMappingURL=repository.dev.js.map

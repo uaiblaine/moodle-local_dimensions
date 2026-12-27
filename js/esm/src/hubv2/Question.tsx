@@ -41,6 +41,8 @@ export type Asked = {
     // The button that says yes, and the one that says no: Cancel when left out.
     yes: string,
     no?: string,
+    // Whether a yes takes something away: its button is red then.
+    danger?: boolean,
 };
 
 /** The frame's props. */
@@ -116,7 +118,8 @@ const Question = ({labels, asked, onAnswer, onLostFocus}: QuestionProps): ReactN
             <button type="button" className="btn btn-outline-secondary" onClick={() => onAnswer(false)}>
                 {asked.no ?? labels['core:cancel']}
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => onAnswer(true)}>{asked.yes}</button>
+            <button type="button" className={asked.danger ? 'btn btn-danger' : 'btn btn-primary'}
+                onClick={() => onAnswer(true)}>{asked.yes}</button>
         </>
     )}>
         <p className="mb-0">{asked.body}</p>

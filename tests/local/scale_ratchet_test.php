@@ -76,7 +76,7 @@ final class scale_ratchet_test extends basic_testcase {
         '0.72rem' => 2,
         '0.76rem' => 1,
         '0.78rem' => 3,
-        '0.7rem' => 10,
+        '0.7rem' => 9,
         '0.82rem' => 4,
         '0.85rem' => 12,
         '0.88rem' => 1,
@@ -127,7 +127,6 @@ final class scale_ratchet_test extends basic_testcase {
     private const OFF_SCALE_SPACE = [
         '-1px' => 5,
         '-5px' => 1,
-        '0.05rem' => 1,
         '0.08rem' => 1,
         '0.12rem' => 1,
         '0.15rem' => 4,
@@ -138,9 +137,8 @@ final class scale_ratchet_test extends basic_testcase {
         '0.35rem' => 17,
         '0.3rem' => 6,
         '0.45rem' => 3,
-        '0.4rem' => 19,
+        '0.4rem' => 18,
         '0.55rem' => 5,
-        '0.5625rem' => 1,
         '0.625rem' => 7,
         '0.65rem' => 1,
         '0.6rem' => 7,
@@ -191,7 +189,7 @@ final class scale_ratchet_test extends basic_testcase {
         '0.45rem' => 2,
         '0.4rem' => 2,
         '1.25rem' => 1,
-        '10px' => 12,
+        '10px' => 11,
         '14px' => 1,
         '22px' => 2,
         '24px' => 6,
@@ -278,7 +276,7 @@ final class scale_ratchet_test extends basic_testcase {
     private const FIXED_RING = [
         '2px dashed var(--local-dimensions-focus-ring)' => 1,
         '2px solid currentcolor' => 4,
-        '2px solid var(--local-dimensions-focus-ring)' => 51,
+        '2px solid var(--local-dimensions-focus-ring)' => 50,
     ];
 
     /**
