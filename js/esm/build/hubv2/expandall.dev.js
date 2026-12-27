@@ -15,11 +15,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { isExpanded, setExpanded, visibleItems } from "./tree";
+import { ROOT, hasBranch, isExpanded, setExpanded, visibleItems } from "./tree";
 const EXPAND_ALL_BOUND = 500;
 const visibleCount = /* @__PURE__ */ __name((tree) => visibleItems(tree).filter((item) => item.kind === "competency").length, "visibleCount");
-const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize) => {
-  const closed = visibleItems(tree).flatMap((item) => item.kind === "competency" && tree.nodes[item.id]?.haschildren && !isExpanded(tree, item.id) ? [{ id: item.id, depth: item.depth }] : []);
+const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize, lost = /* @__PURE__ */ new Set()) => {
+  const closed = visibleItems(tree).flatMap((item) => item.kind === "competency" && tree.nodes[item.id]?.haschildren && !lost.has(item.id) && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{ id: item.id, depth: item.depth }] : []);
   if (closed.length === 0) {
     return { open: [], load: [], capped: false };
   }
@@ -44,7 +44,7 @@ const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize) => {
   }
   return step;
 }, "expandStep");
-const collapseAll = /* @__PURE__ */ __name((tree) => tree.expanded.length === 0 ? tree : { ...tree, expanded: [] }, "collapseAll");
+const collapseAll = /* @__PURE__ */ __name((tree) => tree.expanded.length === 0 ? tree : { ...tree, expanded: [], failed: tree.failed.filter((id) => id === ROOT) }, "collapseAll");
 export {
   EXPAND_ALL_BOUND,
   collapseAll,

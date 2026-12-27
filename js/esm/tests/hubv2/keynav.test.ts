@@ -23,10 +23,11 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, middleTarget, navOrder, nodeName, panTarget, survivorKey, typeAhead,
+    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, survivorKey,
+    typeAhead,
 } from '../../src/hubv2/keynav';
 import type {Labels} from '../../src/hubv2/strings';
-import {ROOT, createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -81,6 +82,16 @@ describe('the keyboard walk', () => {
         expect(press('c2', 'ArrowUp')).toEqual({type: 'focus', key: 'm1'});
         expect(press('f', 'ArrowUp')).toEqual({type: 'none'});
         expect(press('c3', 'ArrowDown')).toEqual({type: 'none'});
+    });
+
+    it('stops at a branch that was lost, which asks again', () => {
+        const order = navOrder(failBranch(sample(), 3));
+        expect(order.map((item) => item.key).slice(-2)).toEqual(['c3', 'm3']);
+        expect(keyAction(order, 'c3', {key: 'ArrowRight'})).toEqual({type: 'focus', key: 'm3'});
+        expect(keyAction(order, 'm3', {key: 'Enter'})).toEqual({type: 'loadmore', parent: 3});
+        expect(keyAction(order, 'm3', {key: 'ArrowLeft'})).toEqual({type: 'focus', key: 'c3'});
+        // Closed, it is opened again, which asks as well.
+        expect(keyAction(order, 'c3', {key: 'ArrowLeft'})).toEqual({type: 'collapse', id: 3});
     });
 
     it('jumps Home to the framework and End to the last visible item', () => {
@@ -469,6 +480,22 @@ describe('when the map moves after a branch opens on it', () => {
         expect(landed({x: 500, y: 262}, ltr as {x: number, y: number}, narrow).x).toBe(16);
         const rtl = branchTarget(at(500, 262), [at(180, 262)], {x: 0, y: 0, zoom: 1}, narrow, [], true);
         expect(landed({x: 500, y: 262}, rtl as {x: number, y: number}, narrow).x + size.width).toBe(500 - 16);
+    });
+
+    it('brings in whole the card of a branch that was lost, where a phone has no room for its parent beside it', () => {
+        const phone = {width: 390, height: 600};
+        const [origin, parent, card] = [{x: 0, y: 0, zoom: 1}, at(16, 262), at(336, 262)];
+        const lost = lostTarget(parent, [card], origin, phone, []) as {x: number, y: number};
+        expect(lost).not.toBeNull();
+        expect(landed(card, lost, phone).x + size.width).toBe(390 - 16);
+        // Control: of a branch that was read the parent stays, and the children are cut.
+        expect(branchTarget(parent, [card], origin, phone, [])).toBeNull();
+        const mirrored = lostTarget(at(134, 262), [at(-186, 262)], origin, phone, [], true) as {x: number, y: number};
+        expect(landed({x: -186, y: 262}, mirrored, phone).x).toBe(16);
+        // Where both fit neither is lost sight of, and nothing moves for one that is in view.
+        expect(lostTarget(at(500, 262), [at(820, 262)], origin, view, [])).toEqual({x: 676, y: 300});
+        expect(lostTarget(at(100, 262), [at(420, 262)], origin, view, [])).toBeNull();
+        expect(lostTarget(at(100, 262), [], origin, view, [])).toBeNull();
     });
 
     it('lifts the boxes off the overview map', () => {

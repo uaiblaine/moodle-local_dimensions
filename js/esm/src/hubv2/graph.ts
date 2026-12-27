@@ -36,6 +36,7 @@ import type {NameInfo} from './keynav';
 import type {ItemMark} from './lenses';
 import {layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
+import type {MoreWords} from './morewords';
 import {ROOT, childrenOf, isExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 import type {Framework, StructureNode} from './types';
@@ -67,6 +68,8 @@ export type CompetencyData = {
     kind: 'competency',
     node: StructureNode,
     expanded: boolean,
+    // Whether its children are on their way.
+    opening: boolean,
     childcount: number | null,
     depth: number,
     moving: boolean,
@@ -83,8 +86,8 @@ export type CompetencyData = {
     inside: number,
 };
 
-/** Data of a "load more" node. */
-export type MoreData = {kind: 'more', parent: number, remaining: number};
+/** Data of a node in the place of children that are not read: a page to load, on its way, or lost. */
+export type MoreData = {kind: 'more', parent: number, words: MoreWords};
 
 /** A node of the canvas. */
 export type CanvasNode = Node<FrameworkData | CompetencyData | MoreData>;
@@ -150,9 +153,12 @@ export type GraphInput = {
     selected: number | null,
     related: number[],
     moving: number | null,
+    /** The competencies whose children are on their way; none when absent. */
+    opening?: number[],
     labels: {
         roledescription: string,
-        more: (remaining: number) => string,
+        // What stands in the place of a parent's children that are not read (morewords.ts).
+        more: (parent: number, unread: {remaining: number, failed: boolean}) => MoreWords,
         // A competency node's accessible name (keynav.nodeName); its short name without one.
         name?: (info: NameInfo) => string,
         // The framework node's accessible name, from its competency count; its short name without one.
@@ -313,14 +319,15 @@ export const buildGraph = (input: GraphInput): Graph => {
     items.forEach((item) => {
         if (item.kind === 'more') {
             const key = moreKey(item.parent);
+            const words = labels.more(item.parent, {remaining: item.remaining, failed: item.failed});
             nodes.push({
                 id: key,
                 type: 'more',
                 position: positions[key],
-                data: {kind: 'more', parent: item.parent, remaining: item.remaining},
+                data: {kind: 'more', parent: item.parent, words},
                 ...CARD,
                 selectable: false,
-                ariaLabel: labels.more(item.remaining),
+                ariaLabel: words.name,
                 ariaRole: 'group',
                 domAttributes: NODE_ATTRIBUTES,
             });
@@ -364,6 +371,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 kind: 'competency',
                 node,
                 expanded: isExpanded(tree, item.id),
+                opening: !!input.opening?.includes(item.id),
                 childcount,
                 depth: item.depth,
                 moving: moving === item.id,

@@ -21,8 +21,9 @@
  */
 
 import {
-    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, forgetBranch, hasBranch, insertChildren, isExpanded, isWithin,
-    followMove, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove, visibleItems,
+    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, failBranch, followMove, forgetBranch, hasBranch,
+    insertChildren, isExpanded, isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
+    settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -74,7 +75,7 @@ describe('the tree', () => {
         expect(visibleItems(tree)).toEqual([
             {kind: 'competency', id: 1, parent: ROOT, depth: 1},
             {kind: 'competency', id: 2, parent: ROOT, depth: 1},
-            {kind: 'more', parent: ROOT, depth: 1, remaining: 28},
+            {kind: 'more', parent: ROOT, depth: 1, remaining: 28, failed: false},
         ]);
     });
 
@@ -88,7 +89,7 @@ describe('the tree', () => {
             {kind: 'competency', id: 1, parent: ROOT, depth: 1},
             {kind: 'competency', id: 11, parent: 1, depth: 2},
             {kind: 'competency', id: 12, parent: 1, depth: 2},
-            {kind: 'more', parent: 1, depth: 2, remaining: 1},
+            {kind: 'more', parent: 1, depth: 2, remaining: 1, failed: false},
             {kind: 'competency', id: 2, parent: ROOT, depth: 1},
         ]);
         const closed = setExpanded(open, 1, false);
@@ -171,7 +172,7 @@ describe('the tree', () => {
         const tree = sample();
         expect(missingBranches(tree, [1, 12])).toEqual([12]);
         expect(missingBranches(tree, [])).toEqual([]);
-        expect(missingBranches({nodes: {}, branches: {}, expanded: []}, [5])).toEqual([ROOT, 5]);
+        expect(missingBranches({nodes: {}, branches: {}, expanded: [], failed: []}, [5])).toEqual([ROOT, 5]);
         const open = expandPath(tree, [1, 12]);
         expect(isExpanded(open, 1) && isExpanded(open, 12)).toBe(true);
         expect(branchHas(open, 1, 12)).toBe(true);
@@ -272,5 +273,46 @@ describe('a move put in the tree', () => {
     it('takes the parents\' own fields, a rule core emptied among them', () => {
         const ruled = replaceNode(two(), {...node(1, ROOT, true), ruletype: 'rule'});
         expect(settleMove(ruled, placed).nodes[1].ruletype).toBeNull();
+    });
+});
+
+describe('a branch that was lost', () => {
+    const kinds = (tree: ReturnType<typeof sample>): (string | number)[] => visibleItems(tree).map((item) =>
+        (item.kind === 'competency' ? item.id : `${item.failed ? 'lost' : 'more'} ${item.parent}: ${item.remaining}`));
+    const fresh = createTree({items: [node(1, ROOT, true), node(2)], total: 2});
+
+    it('is a row in the place of its children, and no branch: whoever looks for one asks for it', () => {
+        const lost = failBranch(fresh, 1);
+        expect(kinds(lost)).toEqual([1, 'lost 1: 0', 2]);
+        expect([hasBranch(lost, 1), isExpanded(lost, 1), childrenOf(lost, 1)]).toEqual([false, true, null]);
+        expect(missingBranches(lost, [1])).toEqual([1]);
+        // The tree it was noted in is as it was.
+        expect(kinds(fresh)).toEqual([1, 2]);
+    });
+
+    it('keeps what was read before the page that was lost', () => {
+        expect(kinds(failBranch(sample(), 1))).toEqual([1, 11, 12, 'lost 1: 1', 2]);
+        expect(kinds(failBranch(createTree({items: [node(1)], total: 3}), ROOT))).toEqual([1, 'lost 0: 2']);
+    });
+
+    it('is forgotten once it is read, closed, read afresh or gone, and by nothing else', () => {
+        const lost = failBranch(fresh, 1);
+        expect(kinds(insertChildren(lost, 1, {items: [node(11, 1)], total: 1}, true))).toEqual([1, 11, 2]);
+        // What is still to be read of it is a page to load, and no longer one that was lost.
+        expect(kinds(insertChildren(lost, 1, {items: [node(11, 1)], total: 3}, true))).toEqual([1, 11, 'more 1: 2', 2]);
+        expect(kinds(setExpanded(setExpanded(lost, 1, false), 1, true))).toEqual([1, 2]);
+        expect([forgetBranch(lost, 1), removeNode(lost, 1), replaceNode(lost, node(1))].map((tree) => tree.failed))
+            .toEqual([[], [], []]);
+        // Control: another one read, and the competency's own fields.
+        const others = [insertChildren(lost, ROOT, {items: [node(1, ROOT, true), node(2)], total: 2}),
+            replaceNode(lost, node(1, ROOT, true))];
+        expect(others.map((tree) => tree.failed)).toEqual([[1], [1]]);
+    });
+
+    it('is noted of nothing that is gone or has no children any more, and last of all when it is lost again', () => {
+        expect(failBranch(fresh, 7)).toBe(fresh);
+        expect(failBranch(fresh, 2)).toBe(fresh);
+        const two = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
+        expect(failBranch(failBranch(failBranch(two, 1), 2), 1).failed).toEqual([2, 1]);
     });
 });

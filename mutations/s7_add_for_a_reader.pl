@@ -1,0 +1,1 @@
+s/canmanage \&\& !placing \?/!placing ?/;

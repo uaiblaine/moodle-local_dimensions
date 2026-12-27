@@ -10,7 +10,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * walk's order, one to one, which is what the shared key map moves through. The framework is the
  * root item at level 1; a competency's level is its depth plus one; a parent's set size is its total
  * from the server, not what is loaded. A "load more" item stands at the level of the children it
- * loads, after them, at the position the next child will take.
+ * loads, after them, at the position the next child will take; so does the row of a branch that could not be read.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -35,6 +35,8 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
     name: frameworkname,
     childcount: tree.branches[ROOT]?.total ?? 0,
     remaining: 0,
+    failed: false,
+    of: "",
     node: null
   }];
   visibleItems(tree).forEach((item) => {
@@ -54,6 +56,8 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
         name: "",
         childcount: null,
         remaining: item.remaining,
+        failed: item.failed,
+        of: item.parent === ROOT ? frameworkname : tree.nodes[item.parent].shortname,
         node: null
       });
       return;
@@ -72,6 +76,8 @@ const outlineRows = /* @__PURE__ */ __name((tree, frameworkname) => {
       name: node.shortname,
       childcount: node.haschildren ? childrenOf(tree, item.id) : null,
       remaining: 0,
+      failed: false,
+      of: "",
       node
     });
   });

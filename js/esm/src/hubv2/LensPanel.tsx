@@ -120,6 +120,8 @@ export type InsightsStatusProps = {
     // Nobody asked for this reading by a press: its failure is a status that interrupts nothing, one line like the panel's
     // other ones.
     quiet?: boolean,
+    // Whether the legend of a lens tells the failure already: two would say it twice.
+    told?: boolean,
 };
 
 /**
@@ -128,12 +130,14 @@ export type InsightsStatusProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The skeleton, the failure with its retry, or nothing once read.
  */
-export const InsightsStatus = ({labels, state, onRetry, headingRef, quiet = false}: InsightsStatusProps): ReactNode => {
+export const InsightsStatus = (props: InsightsStatusProps): ReactNode => {
+    const {labels, state, onRetry, headingRef, quiet = false, told = false} = props;
     const held = useHeldFocus(() => headingRef?.current);
+    const role = quiet ? 'status' : 'alert';
     if (state.status === 'failed') {
         return (
             <div className={quiet ? 'local-dimensions-hubv2-failed' : 'local-dimensions-hubv2-insights-failed'}
-                role={quiet ? 'status' : 'alert'} {...held}>
+                role={told ? undefined : role} {...held}>
                 <p className={quiet ? 'mb-0' : 'mb-2'}>{labels.hubv2_insights_failed}</p>
                 <button type="button" onClick={onRetry}
                     className={quiet ? 'btn btn-link btn-sm p-0 text-start' : 'btn btn-sm btn-outline-secondary'}>

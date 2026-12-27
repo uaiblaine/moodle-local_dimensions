@@ -221,6 +221,12 @@ describe('the checker\'s reading', () => {
         expect(names('unused')).toHaveLength(4);
     });
 
+    it('that failed is told by the legend while a lens is on', () => {
+        render(<Holder state={{status: 'failed', index: null}} told />);
+        expect(screen.getByRole('button', {name: 'hubv2_insights_retry'})).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('that failed is an alert, whose button gives the focus to the heading as it goes', () => {
         const {rerender} = render(<Holder state={{status: 'failed', index: null}} />);
         within(screen.getByRole('alert')).getByRole('button', {name: 'hubv2_insights_retry'}).focus();

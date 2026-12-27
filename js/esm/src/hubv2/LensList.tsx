@@ -171,8 +171,8 @@ const LensList = (props: LensListProps): ReactNode => {
             <h4 ref={headingRef} tabIndex={-1} className="local-dimensions-hubv2-mainfact">{view.list?.title}</h4>
             {view.about ? <p className="local-dimensions-hubv2-subfact">{view.about}</p> : null}
             {complete ? null : <p className="local-dimensions-hubv2-subfact">{labels.hubv2_lens_unused_partial}</p>}
-            {/* The legend is the alert of a failure; two would say it twice. */}
-            <InsightsStatus labels={labels} state={state} onRetry={onRetry} headingRef={headingRef} quiet />
+            {/* A lens has its legend on the page, which tells. */}
+            <InsightsStatus labels={labels} state={state} onRetry={onRetry} headingRef={headingRef} quiet told />
             <ul ref={list} className="local-dimensions-hubv2-lenslist list-unstyled mb-0">
                 {visible.map((entry) => (
                     <Row key={entry.key} labels={labels} entry={entry} current={trail?.name ?? null} nameOf={nameOf}

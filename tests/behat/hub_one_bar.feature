@@ -376,6 +376,20 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I press the enter key
     And I should see "Leaf A1" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
 
+  Scenario: An address to a competency of another structure says that it is not here
+    When I am on the "BF1 > AZ" "local_dimensions > Competency hub link" page logged in as "admin"
+    Then I should see "This competency could not be found: it was deleted, or you no longer have access to it."
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And "Structure: Behat framework" "button" should exist
+    # It is told once: the address has forgotten it.
+    When I reload the page
+    Then I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I should not see "This competency could not be found"
+    # One that is here is led to, and nothing is said.
+    When I am on the "BF1 > LA1" "local_dimensions > Competency hub link" page
+    Then I should see "Leaf A1" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I should not see "This competency could not be found"
+
   Scenario: An old address of the classic hub opens the workspace, with the structures' list open
     Given I log in as "admin"
     When I visit "/local/dimensions/central.php?tab=frameworks&classic=1&view=list"

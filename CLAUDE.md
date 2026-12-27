@@ -130,7 +130,8 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
                      uselinks.ts), a scale's marks (ScaleWindow.tsx), the questions (Question.tsx,
                      DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), a narrow
-                     page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), the relations'
+                     page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), what
+                     waits or fails (Skeleton.tsx, Boundary.tsx, usebranches.ts, usesearch.ts), the relations'
                      lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
@@ -607,8 +608,26 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   first, and closes none, so the strip, the panes and the fragment have to agree first. No event tells the page which tab it opened
   on: `context.js` `init()` reads it.
 - **The way out of a workspace that does not start is core's own page** (`hub_map::way_out()`), built from the context the tab
-  resolved, never from the request: in the page's frame (`structure.mustache`) and in every frame React draws in the workspace's
-  place (`Frame`), with its words, since the workspace's own may be what is missing.
+  resolved, never from the request, with its words, since the workspace's own may be what is missing: it is in the frame below.
+- **What stands in the workspace's place is one frame drawn twice** (`workspace_skeleton.mustache` and `Skeleton.tsx`), or the page moves as
+  the script takes over: both are compared with `tests/fixtures/hub_frames.json`, so a change goes in the three. The names in it are on the
+  page before the workspace is: a Behat step that waits for the workspace asks a region of it (the tree, `hub-bar`), never a name.
+- **`aria-busy` is on grey blocks alone**, never round words: a screen reader may hold back what is in it. The words of the long wait are
+  in the page from the start and shown by a mark of the page's script (`data-slow`, `data-stalled`), since a bundle that never comes writes
+  none. Whoever ends the wait marks the region (`endWait()`), or a second message comes at 20 s.
+- **What was lost of the tree is noted beside the branches** (`tree.failed`, `failBranch()`), never as an empty branch: `hasBranch()` would
+  stop everybody from asking again. It is a `more` item with `failed`, so the row, the card, the arrows and a drag know it already. What
+  a person opens or reads on is asked by `usebranches.ts`, once at a time (`asked()`); what else reads a branch hands its loss to `miss()`,
+  all of them in one call, each with how many children it had: another request may have brought the same (`cameAnyway()`). A refusal of the
+  server's is no loss (`isRefusal()`). What a reload opens again is `openagain.ts`, where no branch stops the others.
+- **What goes with the focus gives it on**: the frame through `useframefocus.ts`, the workspace that falls through `Boundary`. A new thing in the
+  frame that takes the focus has to be one of its cases.
+- **A wait is told by `useSlowly()`**, after half a second, in a region outside of what waits, once for both panes; a failure at once, once:
+  with a lens on the legend has it, and the panel has no role (`told`). Something that has no answer yet is `waiting`, never "none"
+  (`usesearch.ts`).
+- **An address to what is not here has one answer** (`hub_map::link_gone()`), whichever way it is not: a word that told them apart would tell
+  that the competency exists. The page tells it once (`linkgone.ts`), since core draws the tab twice as it opens, with a structure or none
+  (`uselinkgone.ts`), and not while a category is still to be chosen. Gates of these six: `mutations/hub_widths.conf`.
 - **What the classic hub alone read is retired** (`hub_map::RETIRED_DISPLAY`): `clean_display()` drops it from every write and
   `legacy_repair` took it out of what was stored. `structure.showhidden` is the workspace's own list's and stays. The mark
   `classicgone` is made by the upgrade alone and taken away by a write that names it `false` alone. Gates: `mutations/hub_without_classic.conf`.

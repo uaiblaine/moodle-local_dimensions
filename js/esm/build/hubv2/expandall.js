@@ -1,4 +1,4 @@
-import{isExpanded as f,setExpanded as c,visibleItems as i}from"./tree";/**
+import{ROOT as x,hasBranch as b,isExpanded as m,setExpanded as i,visibleItems as c}from"./tree";/**
  * The outline's "Expand all" and "Collapse all": which closed branches to open next, and where to stop.
  *
  * The tree is lazy, so expanding all is a walk, level by level: each round opens every closed parent
@@ -12,4 +12,4 @@ import{isExpanded as f,setExpanded as c,visibleItems as i}from"./tree";/**
  * @module     local_dimensions/hubv2/expandall
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const m=500,s=p=>i(p).filter(t=>t.kind==="competency").length,b=(p,t,h)=>{const a=i(p).flatMap(e=>e.kind==="competency"&&p.nodes[e.id]?.haschildren&&!f(p,e.id)?[{id:e.id,depth:e.depth}]:[]);if(a.length===0)return{open:[],load:[],capped:!1};const u=Math.min(...a.map(e=>e.depth)),n={open:[],load:[],capped:!1};let r=s(p),d=p;for(const e of a.filter(o=>o.depth===u)){const o=p.branches[e.id]!==void 0,l=o?s(c(d,e.id,!0))-s(d):h;if(r+l>t){n.capped=!0;break}r+=l,o?(d=c(d,e.id,!0),n.open.push(e.id)):n.load.push(e.id)}return n},E=p=>p.expanded.length===0?p:{...p,expanded:[]};export{m as EXPAND_ALL_BOUND,E as collapseAll,b as expandStep,s as visibleCount};
+ */const S=500,s=n=>c(n).filter(d=>d.kind==="competency").length,T=(n,d,h,f=new Set)=>{const a=c(n).flatMap(e=>e.kind==="competency"&&n.nodes[e.id]?.haschildren&&!f.has(e.id)&&(!m(n,e.id)||!b(n,e.id))?[{id:e.id,depth:e.depth}]:[]);if(a.length===0)return{open:[],load:[],capped:!1};const u=Math.min(...a.map(e=>e.depth)),p={open:[],load:[],capped:!1};let l=s(n),o=n;for(const e of a.filter(t=>t.depth===u)){const t=n.branches[e.id]!==void 0,r=t?s(i(o,e.id,!0))-s(o):h;if(l+r>d){p.capped=!0;break}l+=r,t?(o=i(o,e.id,!0),p.open.push(e.id)):p.load.push(e.id)}return p},y=n=>n.expanded.length===0?n:{...n,expanded:[],failed:n.failed.filter(d=>d===x)};export{S as EXPAND_ALL_BOUND,y as collapseAll,T as expandStep,s as visibleCount};
