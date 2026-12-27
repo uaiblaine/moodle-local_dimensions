@@ -23,7 +23,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
-| **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574`; its part C, the links, done in `2026100575` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
+| **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574`; its part C, the links, done in `2026100575`; its part D, a structure's scale and the import, done in `2026100576` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
 tests for its rules and at least one Behat scenario by keyboard. S2 and S5 answer the `secure-by-design` questions
@@ -218,6 +218,29 @@ be. Its design and the decisions on the objections to it are told in the pull re
 - Seen and left: at 390 px in Portuguese the prompts of two searches are cut at the field's end; a screen reader has them whole.
 - `hub-links` in `docs/screenshots` still shows Moodle's dialogue. `shots.json` has the window, to be taken on the demo site.
 - Not looked at on a site: a screen reader over the window, a finger, Safari, the selects' own arrow keys, forced colours by the system.
+
+**What R2's part D left.** "Configure scale" and "Import from CSV" are windows of the workspace, and R2 is done: what is left of the old
+dialogues in the Competencies tab is the relations', for S8; core's own over a competency's scale stays. Its design and the decisions on the objections to it are told in the pull request.
+
+- **3,000 rows were timed**, three levels and a fifth of them with rules, before anything was built: 24 s on either database on a developer's
+  machine, 43 to 51 s with the machine loaded. It is under the minute that was the limit, by little, and a load balancer that gives a request
+  less leaves the person with "The connection was lost". For the owner: an import as a background task with its progress.
+- The structure's form refuses the marks of another scale too, where the design named the competency's form alone: a rating given while the
+  form is open pins the scale, and core threw.
+- The scale's two warnings stand over the buttons, as every window's do, and not in the part that scrolls, where thirty values hide them.
+- The note under the import's box says that *competencies* keep the scale they have, where the design said that scales stay: the structure
+  takes the file's, as long as nobody was rated.
+- An import that no answer ever comes for is given up, and told, after ten minutes.
+- Where there is no structure yet, an import that ends after its window says so without "The structure is in the list": there is no list
+  there, and *Refresh* shows it.
+- What the structure's insights say is not marked as old when an import updates the structure on screen; *Show it* reads everything again.
+- An update writes the scale of a structure nobody was rated in, and the window says nothing of it before.
+- Seen and left, older than this stage: `set_rules()` of the importer saves records it read earlier in the same import, so a sibling moved in
+  between may get its old order back. It needs a test of its own.
+- For the owner: the lost marks of a scale that came from a file are in the 5.2, 5.1 and 4.5 branches as well.
+- Not looked at on a site: core's file picker over the window and the note that comes with the tick, a second page while a large file is
+  imported (the session is let go, which only two requests show), a screen reader, a finger, Safari.
+- The fleet's Design System (`moodle-dev`) has no file for a table of marks in a window.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
