@@ -22,7 +22,7 @@
 import {load} from '../../src/hubv2/amd';
 import {isRefusal} from '../../src/hubv2/moves';
 import {
-    PATIENCE, browse, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
+    PATIENCE, browse, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
     updateRule,
 } from '../../src/hubv2/repository';
 
@@ -75,6 +75,38 @@ describe('a move\'s requests', () => {
         ]]]);
     });
 
+    it('read a competency with 300 children in two, each child once and in order, with a sign that the structure can be read',
+        async() => {
+            /**
+             * A page of children.
+             *
+             * @param {number} from The first one's id.
+             * @returns {object} The page.
+             */
+            const page = (from: number) => ({total: 300, items: Array.from({length: 100}, (none, index) =>
+                ({id: from + index, shortname: `C${from + index}`, description: '<p>x</p>'}))});
+            const node = {id: 5, shortname: 'Five'};
+            // The last page begins with one that the second had: somebody moved it down in between.
+            const answers = [[{found: true, node}, page(1), {total: 9, items: [{id: 1}]}], [page(101), page(200)]];
+            answers.forEach((batch) => call.mockReturnValueOnce(batch.map((one) => Promise.resolve(one))));
+            const read = await childrenOf(9, 5);
+            const browsing = (parentid: number, limitfrom: number, limitnum: number) => ({
+                methodname: 'local_dimensions_browse_structure', args: {frameworkid: 9, parentid, limitfrom, limitnum}});
+            expect(call.mock.calls).toEqual([
+                [[{methodname: 'local_dimensions_get_structure_node', args: {competencyid: 5}}, browsing(5, 0, 100),
+                    browsing(0, 0, 1)]],
+                [[browsing(5, 100, 100), browsing(5, 200, 100)]],
+            ]);
+            expect([read.answer, read.readable, read.children[0]]).toEqual([{found: true, node}, true, {id: 1, shortname: 'C1'}]);
+            expect(read.children.map(({id}) => id)).toEqual(Array.from({length: 299}, (none, index) => index + 1));
+        });
+
+    it('read one with fewer in one, and tell a structure that cannot be read', async() => {
+        call.mockReturnValue([{found: false}, {total: 0, items: []}, {total: 0, items: []}].map((one) => Promise.resolve(one)));
+        expect(await childrenOf(9, 5)).toEqual({answer: {found: false}, readable: false, children: []});
+        expect(call).toHaveBeenCalledTimes(1);
+    });
+
     const asked: [string, () => Promise<unknown>][] = [
         ['a move\'s calls', () => sendMoves(5, [{kind: 'up'}])],
         ['what a move is decided from', () => readForMove(9, {nodes: [5], pages: []})],
@@ -83,6 +115,7 @@ describe('a move\'s requests', () => {
         ['a creation', () => createCompetency(9, 2, 'A', 'A1')],
         ['the count after it', () => countCompetencies(9)],
         ['the check before a deletion', () => deleteCheck(5)],
+        ['a rule with its children', () => childrenOf(9, 5)],
     ];
     it.each(asked)('give up on an answer that never comes, as on a lost one: %s', async(what, ask) => {
         jest.useFakeTimers();

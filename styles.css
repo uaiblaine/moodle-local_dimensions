@@ -11452,6 +11452,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* Its title stands above the headings of the form's sections. */
 .local-dimensions-hubv2-window .local-dimensions-hubv2-dialog-title {
     font-size: 1.25rem;
+    overflow-wrap: anywhere;
 }
 
 .local-dimensions-hubv2-movedialog .local-dimensions-hubv2-dialog-title:focus-visible,
@@ -13283,6 +13284,222 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-bulkrefused-name {
     font-weight: 600;
+}
+
+/* A competency's rule (RuleWindow.tsx): two choices, the points needed, and a line for each child. */
+.local-dimensions-hubv2-rulefields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+}
+
+.local-dimensions-hubv2-window-body > .local-dimensions-hubv2-dialog-note {
+    margin-bottom: 1rem;
+    overflow-wrap: anywhere;
+}
+
+/* One thing to know a line. */
+.local-dimensions-hubv2-rulechanged > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-rulechanged:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-rulefailed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.form-control.local-dimensions-hubv2-ruleneeded,
+.local-dimensions-hubv2-ruletable .form-control {
+    width: 6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A number reads left to right in every language, and stands where the language begins. */
+.dir-rtl .form-control.local-dimensions-hubv2-ruleneeded,
+.dir-rtl .local-dimensions-hubv2-ruletable .form-control {
+    text-align: end;
+}
+
+.local-dimensions-hubv2-rulewrong {
+    display: block;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-ruletable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.local-dimensions-hubv2-ruletable th,
+.local-dimensions-hubv2-ruletable td {
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    vertical-align: middle;
+}
+
+.local-dimensions-hubv2-ruletable th:first-child {
+    width: 100%;
+    padding-inline-start: 0;
+}
+
+.local-dimensions-hubv2-ruletable td:last-child {
+    padding-inline-end: 0;
+    text-align: center;
+}
+
+/* It stays over the rows, on the ground of the window, which would show them through it otherwise; at the edge of what scrolls,
+   whose padding the browser counts in. */
+.local-dimensions-hubv2-ruletable thead th {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-ruletable tbody th {
+    font-size: 0.875rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-ruletable tbody th .local-dimensions-hubv2-status {
+    margin-inline-start: 0.5rem;
+}
+
+.local-dimensions-hubv2-ruletable .local-dimensions-hubv2-rulerow-wrong > * {
+    border-bottom: 0;
+}
+
+.local-dimensions-hubv2-ruletable .local-dimensions-hubv2-rulewrong {
+    display: table-cell;
+    padding-top: 0;
+    text-align: end;
+}
+
+/* The whole cell is the box's, for a finger. */
+.local-dimensions-hubv2-rulecheck {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.25rem;
+    margin: 0;
+}
+
+.local-dimensions-hubv2-rulecheck .form-check-input {
+    margin: 0;
+}
+
+.local-dimensions-hubv2-ruleword {
+    display: none;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+}
+
+.local-dimensions-hubv2-rulelater {
+    margin: 1rem 0 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+/* Beside the buttons, and on a line of its own where there is no room for it. */
+.local-dimensions-hubv2-rulesum {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-hubv2-rulesum--short {
+    color: var(--local-dimensions-warning-ink);
+    font-weight: 600;
+}
+
+@media (pointer: coarse) {
+    .form-control.local-dimensions-hubv2-ruleneeded,
+    .local-dimensions-hubv2-ruletable .form-control,
+    .local-dimensions-hubv2-rulefields .form-select,
+    .local-dimensions-hubv2-rulefailed .btn,
+    .local-dimensions-hubv2-rulecheck {
+        min-height: 2.75rem;
+    }
+}
+
+/* Side by side in less, core's names of a rule and of what it does would be cut. */
+@media (max-width: 767.98px) {
+    .local-dimensions-hubv2-rulefields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* On a phone a child is its name with its two fields under it, each with its word. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-rulesum {
+        flex: 1 0 100%;
+    }
+
+    .local-dimensions-hubv2-ruletable,
+    .local-dimensions-hubv2-ruletable tbody {
+        display: block;
+    }
+
+    .local-dimensions-hubv2-ruletable thead {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-ruletable tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--local-dimensions-line);
+    }
+
+    .local-dimensions-hubv2-ruletable tbody th,
+    .local-dimensions-hubv2-ruletable tbody td {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .local-dimensions-hubv2-ruletable .local-dimensions-hubv2-ruleword {
+        display: inline-block;
+        margin-inline-end: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-ruletable tbody .local-dimensions-hubv2-rulerow-wrong {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .local-dimensions-hubv2-ruletable .local-dimensions-hubv2-rulewrong {
+        display: block;
+        text-align: start;
+    }
 }
 
 /* ============================================

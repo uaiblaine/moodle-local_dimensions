@@ -439,8 +439,9 @@ const AppearanceWindow = (props: AppearanceWindowProps): ReactNode => {
         setPhase('saving');
         setRefusal('');
         patience.current = window.setTimeout(() => setPhase('unanswered'), PATIENCE);
-        onCommit(entries).then((words) => {
+        onCommit(entries).then(async(words) => {
             window.clearTimeout(patience.current);
+            await question.answered();
             setRefusal(words ?? '');
             setPhase('ready');
             return null;

@@ -457,11 +457,9 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
      *
      * A name comes from aria-label, from aria-labelledby naming ids the same template renders, from
      * a label element whose for attribute is the control's id, or from a wrapping label. A control
-     * without one is announced as its role alone, as the per-competency points and required inputs
-     * of the rule modal were.
+     * without one is announced as its role alone.
      *
-     * Change that must make it fail: drop the label of the points input in rule_config.mustache, or
-     * the id its aria-labelledby names.
+     * Change that must make it fail: drop the label of the role select in roles_manager.mustache.
      *
      * @return void
      */

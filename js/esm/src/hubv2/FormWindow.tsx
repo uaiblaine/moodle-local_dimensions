@@ -33,6 +33,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
 import {useAskToLeave} from './askleave';
+import {firstRefused} from './formdom';
 import {hostForm} from './formhost';
 import type {FormHost} from './formhost';
 import {closing} from './formphase';
@@ -149,7 +150,22 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             }
             const {formclass, args, section} = latest.current;
             hosted.current = hostForm(place.current, {DynamicForm, checker}, {formclass, args}, {
-                phase: setPhase,
+                /**
+                 * Take the form's phase. An answer that comes under the question whether to wait for it takes the question's place;
+                 * the field it is about had no focus to take under it.
+                 *
+                 * @param {string} next The phase.
+                 * @returns {void}
+                 */
+                phase: (next) => {
+                    setPhase(next);
+                    if (next === 'ready') {
+                        question.answered().then((wasopen) => {
+                            const form = wasopen ? place.current?.querySelector('form') : null;
+                            return form && firstRefused(form)?.focus();
+                        }).catch(notifyError);
+                    }
+                },
                 /**
                  * Hand the server's answer on.
                  *

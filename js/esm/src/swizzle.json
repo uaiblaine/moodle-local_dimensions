@@ -139,6 +139,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/RuleWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Search": {
     "eject": "risky",
     "wrap": "risky"

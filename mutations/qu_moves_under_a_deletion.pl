@@ -1,1 +1,1 @@
-s/ \|\| deletion\.open\(\);/;/;
+s/ \|\| deletion\.open\(\)//;

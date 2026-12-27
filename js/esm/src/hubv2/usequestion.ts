@@ -40,6 +40,8 @@ type Waiting = {give: (yes: boolean) => void, answered: boolean};
 /** The questions of a window, or of the workspace. */
 export type Questions = {
     ask: (asked: Asked) => Promise<boolean>,
+    // Take the open one away, answered no: what it asks about is no longer so.
+    drop: () => void,
     // The question that is open, for the caller to draw; null for none.
     layer: ReactNode,
     // Whether one is open as of this moment, and not as last drawn.
@@ -102,6 +104,12 @@ export const useQuestion = (labels: Labels, onLostFocus: () => void = () => unde
                 setAsked(next);
             });
         },
+        /**
+         * Take the open one away.
+         *
+         * @returns {void}
+         */
+        drop: () => take(false),
         layer: asked ? createElement(Question, {labels, asked, onAnswer: take, onLostFocus}) : null,
         /**
          * Whether one is open.

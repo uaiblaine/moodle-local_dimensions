@@ -1,1 +1,1 @@
-s/usageWindow, deletion\.layer, addquestion\.layer\];/usageWindow, addquestion.layer];/;
+s/usageWindow, deletion\.layer, /usageWindow, /;

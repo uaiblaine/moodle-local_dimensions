@@ -143,7 +143,6 @@ import {columnHeads, deepestLevel} from './columns';
 import {Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import {load, notifyError} from './amd';
-import type {RuleConfig} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
 import {
@@ -157,6 +156,7 @@ import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight} from './scroller';
 import {useRoving} from './roving';
 import type {Roving} from './roving';
+import RuleWindow from './RuleWindow';
 import {clickGesture, heldInside, mayPick, pickGesture} from './multiselect';
 import {LAYOUT_EVENT, activation, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
@@ -187,8 +187,8 @@ import {coreDialogueOpen, oldDialogueOpen} from './overlay';
 import {boxesAsRows, listAsTable} from './panelwidth';
 import {track} from './pending';
 import {
-    allChildren, browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
-    insights as readInsights, listStructures, readForMove, relatedTo, renameCompetency, sendMoves, updateRule,
+    browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
+    insights as readInsights, listStructures, readForMove, relatedTo, renameCompetency, sendMoves,
 } from './repository';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
@@ -229,6 +229,8 @@ import {useDeletion} from './usedeletion';
 import type {DeletionSubject} from './usedeletion';
 import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
+import {useRule} from './userule';
+import type {RuleHost} from './userule';
 import {useSections} from './usesections';
 import {useStructures, useWrites} from './usestructures';
 import type {StructureForm} from './usestructures';
@@ -595,6 +597,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // The deletion of one competency or of a structure (usedeletion.ts), and the question before a new competency erases a rule.
     const deletion = useDeletion(labels);
     const addquestion = useQuestion(labels, () => restoreFocus());
+    // The rule of one competency (userule.ts), lent what it needs further down.
+    const ruleHost = useRef<RuleHost | null>(null);
+    const rules = useRule(labels, framework.id, moves, ruleHost);
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -610,7 +615,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
-    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer];
+    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer, rules.layer];
     const layers = [editor, ...windows, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
@@ -620,7 +625,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          *
          * @returns {boolean} Whether it is.
          */
-        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || deletion.busy() || writes.busy(),
+        busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || deletion.busy() || rules.busy()
+            || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -635,7 +641,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, writes.working]);
+    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, rules.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -1533,6 +1539,21 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Show a competency as it was just read. One that somebody moved goes where it is now, and nobody is taken there.
+     *
+     * @param {object} fresh The competency.
+     * @returns {void}
+     */
+    const putRead = (fresh: StructureNode): void => {
+        const known = treeRef.current.nodes[fresh.id];
+        if (known && known.parentid === fresh.parentid) {
+            commit((current) => replaceNode(current, fresh));
+        } else if (known) {
+            dropMissing([], [fresh]).catch(notifyError);
+        }
+    };
+
+    /**
      * Whether a competency may be added under a parent, read again just before (addunder.ts): core resets the parent's rule, so one
      * that has a rule now is asked about first. One that is gone is said to be, and leaves the tree; of a structure that cannot be
      * read nothing is said to be gone.
@@ -1660,50 +1681,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Store a rule chosen in the hub's rule dialogue, then refresh the competency, also when nobody answered: it may be stored.
-     *
-     * @param {object} node The competency.
-     * @param {object} config The rule.
-     * @returns {Promise} Resolves once stored and refreshed.
-     */
-    const storeRule = async(node: StructureNode, config: RuleConfig): Promise<void> => {
-        wrote();
-        await track('refresh', (async() => {
-            try {
-                await updateRule(node.id, config);
-            } catch (error) {
-                if (!isRefusal(error)) {
-                    await refreshNode(node.id).catch(() => null);
-                }
-                throw error;
-            }
-            await refreshNode(node.id);
-        })());
-        announce(labels['core:changessaved']);
-        settled('rule');
-    };
-
-    /**
-     * Open the hub's rule dialogue over the competency's children, then store what it returns.
+     * Open the window of a competency's rule, unless something else is on its way to its dialogue: that would open over it.
      *
      * @param {object} node The competency.
      * @returns {void}
      */
     const editRule = (node: StructureNode): void => {
-        // Only the children's fetch is tracked: the dialogue then waits on the viewer.
-        (async() => {
-            const children = await track('rule', allChildren(framework.id, node.id, pagesize));
-            const module = await load('local_dimensions/central/rule_config');
-            const config = await module.show({
-                id: node.id,
-                ruletype: node.ruletype ?? '',
-                ruleoutcome: node.ruleoutcome,
-                ruleconfig: node.ruleconfig ?? '',
-            }, children, props.rulesmodules);
-            if (config) {
-                await storeRule(node, config);
-            }
-        })().catch(notifyError);
+        if (!asking.current) {
+            rules.ask(node);
+        }
     };
 
     /**
@@ -3433,7 +3419,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @returns {boolean} Whether one is.
      */
-    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open();
+    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open() || rules.open();
 
     /**
      * Whether something is open over the panes, core's own dialogues included.
@@ -3678,6 +3664,55 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             [outlineStop, mapStop].forEach((stop) => stop.standAt(beside));
         },
         back: focusStop,
+    };
+    ruleHost.current = {
+        /**
+         * Show a competency as it was read beside a write or an Undo. The panel, the card and the lens take the rule from the
+         * insights, which are read again with it. The write itself ends the offer to undo a move (userule.ts), and this does not.
+         *
+         * @param {object} fresh The competency.
+         * @returns {void}
+         */
+        put: (fresh) => {
+            putRead(fresh);
+            rereadAfter('rule');
+        },
+        /**
+         * Read a competency again after its rule was written, with what is said of the structure.
+         *
+         * @param {number} id The competency.
+         * @returns {Promise} Resolves once read; never rejects.
+         */
+        reread: (id) => track('refresh', getNode(id)).then(({node: fresh}) => {
+            if (fresh) {
+                putRead(fresh);
+                if (selectedRef.current === id) {
+                    loadSelection(id);
+                }
+            }
+            settled('rule');
+            return undefined;
+        }).catch(notifyError),
+        /**
+         * Take a competency that is not there any more out of the tree, whose focus goes to its neighbour, and tell it.
+         *
+         * @param {number} id The competency.
+         * @param {string} name Its name.
+         * @returns {void}
+         */
+        gone: (id, name) => {
+            stepAside(id);
+            dropGone(id);
+            const words = fill(labels.hubv2_move_gone, name);
+            moves.tell({text: words, said: words, failed: true});
+        },
+        /**
+         * Give a competency's item the focus, or the nearest one drawn above it.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        back: (id) => giveFocusBack({kind: 'layer'}, entryKey(treeRef.current, navOrder(treeRef.current), id)),
     };
     movesHost.current = {
         /**
@@ -5111,6 +5146,19 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     />
                 ) : null}
                 {addquestion.layer}
+                {rules.layer ? (
+                    <RuleWindow
+                        key={rules.layer.serial}
+                        labels={labels}
+                        name={rules.layer.name}
+                        modules={props.rulesmodules}
+                        scale={framework.scale.values}
+                        onRead={rules.read}
+                        onSave={rules.save}
+                        onClose={rules.close}
+                        onLostFocus={() => ruleHost.current?.back(rules.layer?.id ?? ROOT)}
+                    />
+                ) : null}
                 {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}

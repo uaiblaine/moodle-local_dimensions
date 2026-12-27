@@ -155,7 +155,8 @@ The panel at the side reads; it holds no action on the item. For a competency it
 - **where it is used**: how many courses, activities and plan templates. Up to five are listed under their number;
   more open in a window with a tab for each kind, a search and a heading that sorts, a hundred rows at a time. A course
   or an activity opens in another tab;
-- **how it is completed**: what its rule asks of its children, and what happens when they give it;
+- **how it is completed**: what its rule asks of its children, and what happens when they give it, also when that is a value of the
+  scale that is not proficient;
 - its description, and its related competencies, each a button that goes to it;
 - folded, each with its value in the row: the scale with its values, the appearance with the contrast of its two colours,
   and the sections other plugins add.
@@ -443,11 +444,21 @@ Core erases a parent's completion rule when a child is added under it or moves i
 is a rule to lose, and the competency form names the rules the chosen parent erases. A competency is never moved inside itself,
 which core would accept, breaking its branch up.
 
-![The Competency rule dialog of a domain: outcome Recommend the competency, rule Points required are met, a point value and a Required box for each child, and the total required to complete](docs/screenshots/hub-rule-editor.png)
+![The rule of a domain: the rule Points required are met, what happens when it is met, the points needed, and for each child a point value and a Required box](docs/screenshots/hub-rule-editor.png)
 
-**Set the rule…**, in the menu of a competency that has children, edits core's completion rule in place: the outcome, then *All children are
-complete* or *Points required are met*, with points and a required flag per child and the total
-needed.
+**Set the rule…**, in the menu of a competency that has children, opens core's completion rule in a window: the rule, *All children are
+complete* or *Points required are met*; what happens when it is met; and for points how many are needed, what each child gives and
+whether it is required. What the children give stands beside the buttons, next to what is needed. A mistake is said on its field, which
+takes the focus, and nothing is stored before *Save changes*. Closing over something typed asks first.
+
+- **Core completes a competency by giving it the scale's default value**, and only to somebody who has no rating in it yet. Where that
+  value is not proficient, the competency does not count as completed: the window and the panel say so.
+- Saving a rule completes nobody. Core looks at it when a child is completed, from then on.
+- **Two people at once**: the rule and the children are read again as it is saved. When a colleague changed either meanwhile, nothing is
+  stored: the window keeps what you changed, shows in the other fields what is saved now, and names the children that came, marked as
+  *New*, those that went, and what the next press would replace. When what you asked for is saved already, there is nothing more to do.
+- After it is saved, **Undo** puts back the rule there was, points included, as long as nobody changed it since, nor the children the
+  points were given to.
 
 ### Course and activity links
 
