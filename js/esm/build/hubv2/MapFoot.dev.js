@@ -41,7 +41,7 @@ const useNarrow = /* @__PURE__ */ __name((foot) => {
   return narrow;
 }, "useNarrow");
 const MapFoot = /* @__PURE__ */ __name((props) => {
-  const { labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, legend, onRoom } = props;
+  const { labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, line = null, legend, onRoom } = props;
   const { stacked = false } = facts;
   const minimap = props.minimap && !stacked;
   const box = useRef(null);
@@ -79,11 +79,12 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 136,
+        lineNumber: 138,
         columnNumber: 13
       }
     ),
-    far ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-fartools", children: /* @__PURE__ */ jsxDEV(
+    line,
+    far && !line ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-fartools", children: /* @__PURE__ */ jsxDEV(
       Toolbar,
       {
         labels,
@@ -98,33 +99,33 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 140,
+        lineNumber: 144,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 139,
+      lineNumber: 143,
       columnNumber: 17
     }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 146,
+        lineNumber: 150,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 147,
+        lineNumber: 151,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 145,
+      lineNumber: 149,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 135,
+    lineNumber: 137,
     columnNumber: 9
   });
 }, "MapFoot");

@@ -1,1 +1,1 @@
-s/            \{far \? \(/            {far && !stacked ? (/;
+s/\{far && !line \? \(/{far \&\& !line \&\& !stacked ? (/;

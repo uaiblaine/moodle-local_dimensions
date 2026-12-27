@@ -26,8 +26,9 @@
  * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
  * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
- * It keeps every key it hears. React hands a portal's keys to the workspace, whose Escape would release the picks and whose
- * other keys are the tree's. A control inside that uses Escape itself stops it before it gets here.
+ * It keeps every key it hears, but one its content says is the workspace's. React hands a portal's keys to the workspace, whose
+ * Escape would release the picks and whose other keys are the tree's. A control inside that uses Escape itself stops it before it
+ * gets here.
  *
  * @module     local_dimensions/hubv2/Popover
  * @copyright  2026 Anderson Blaine
@@ -68,6 +69,8 @@ export type PopoverProps = {
     head: ReactNode,
     children: ReactNode,
     foot?: ReactNode,
+    // Whether a key pressed in it is the workspace's; none is, when not said.
+    passes?: (event: KeyboardEvent) => boolean,
     // It is closing. By a key the focus is back on its button already.
     onClose: () => void,
 };
@@ -79,7 +82,7 @@ export type PopoverProps = {
  * @returns {ReactNode} The popover, in a portal.
  */
 const Popover = (props: PopoverProps): ReactNode => {
-    const {label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, onClose} = props;
+    const {label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, passes, onClose} = props;
     const box = useRef<HTMLDivElement>(null);
     const headbox = useRef<HTMLDivElement>(null);
     const footbox = useRef<HTMLDivElement>(null);
@@ -221,6 +224,9 @@ const Popover = (props: PopoverProps): ReactNode => {
      * @returns {void}
      */
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+        if (passes?.(event)) {
+            return;
+        }
         event.stopPropagation();
         if (event.defaultPrevented || !(event.key === 'Escape' || (event.key === 'Tab' && leaves(event.shiftKey)))) {
             return;

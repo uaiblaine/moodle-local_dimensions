@@ -37,7 +37,9 @@ import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
 import type {Opening} from './openingview';
 import {fitOptions} from './toolgroups';
+import type {Beside} from './toolgroups';
 import {motionDuration} from './motion';
+import {pageShift} from './outlinerows';
 import {pageSight} from './scroller';
 import {useHand} from './usehand';
 import type {MapBack} from './useview';
@@ -45,7 +47,8 @@ import type {MapBack} from './useview';
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
     '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-fartools, '
-    + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap';
+    + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, '
+    + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 
 /** The map's foot, and how far it stands off the map's own edge, in pixels. */
 const FOOT = '.local-dimensions-hubv2-mapfoot';
@@ -82,15 +85,16 @@ const mapSight = (sight: Sight, top: number, height: number): {from: number, to:
  * Measure the map and what stands on it.
  *
  * @param {HTMLElement|null} canvas The map's box.
+ * @param {HTMLElement|null} but What is left out of it: what asks for its own place.
  * @returns {object|null} The measures, or null while the map is not drawn.
  */
-export const measureMap = (canvas: HTMLElement | null): MapMeasure | null => {
+export const measureMap = (canvas: HTMLElement | null, but: HTMLElement | null = null): MapMeasure | null => {
     const map = canvas?.querySelector<HTMLElement>('.react-flow');
     if (!canvas || !map) {
         return null;
     }
     const box = map.getBoundingClientRect();
-    const obstacles = [...canvas.querySelectorAll<HTMLElement>(OVERLAYS)].map((overlay) => {
+    const obstacles = [...canvas.querySelectorAll<HTMLElement>(OVERLAYS)].filter((overlay) => overlay !== but).map((overlay) => {
         const rect = overlay.getBoundingClientRect();
         return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
     });
@@ -100,6 +104,25 @@ export const measureMap = (canvas: HTMLElement | null): MapMeasure | null => {
 
 /** How long after the last change of the map's size a card is brought back, in ms: a divider being dragged is not at rest. */
 const SIZE_RESTS = 120;
+
+/**
+ * Have the page show the map, by the least, for what the person asked by a key to see on it: a narrow page scrolls, and the map may
+ * be wholly under the window's end. Beside the tree it is left where it is unless the page hardly shows it.
+ *
+ * @param {HTMLElement|null} canvas The map's box.
+ * @param {boolean} narrow Whether the workspace is narrow, with the map alone.
+ * @returns {void}
+ */
+export const showMap = (canvas: HTMLElement | null, narrow: boolean): void => {
+    if (!canvas) {
+        return;
+    }
+    const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
+    const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+    if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
+        window.scrollBy({top: shift, behavior: 'instant'});
+    }
+};
 
 /**
  * How much of the map's foot is covered: from the top of what stands there down to where it would rest. Never more than half
@@ -141,6 +164,8 @@ export type FramingOptions = {
     // low map, where that was out of sight already.
     current: () => Rect | null,
     bare?: () => Rect | null,
+    // What the relations' lines take past the last column of cards, in the same coordinates (relationlines.besideCards()).
+    beside: () => Omit<Beside, 'width'>,
     // Told the view the map was framed in, which React Flow tells nobody; and, as the map goes, how large it was and what stood on
     // it, for the one drawn after it.
     onView: (viewport: Viewport) => void,
@@ -154,8 +179,18 @@ export type FramingOptions = {
  * @param {object} now Where it stands.
  * @returns {boolean} Whether it does.
  */
-const sameView = (left: Viewport | null, now: Viewport): boolean =>
+export const sameView = (left: Viewport | null, now: Viewport): boolean =>
     left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom;
+
+/**
+ * Whether the map is another size than it was.
+ *
+ * @param {object|null} before The measure taken then, null for none.
+ * @param {object|null} now The one taken now.
+ * @returns {boolean} Whether it is; not where one of the two was not taken.
+ */
+const isResized = (before: MapMeasure | null, now: MapMeasure | null): boolean => before !== null && now !== null
+    && (before.view.width !== now.view.width || before.view.height !== now.view.height);
 
 /**
  * What the map was, for a card that is asked for as it was then: its size, and what is seen of it as the page is scrolled now.
@@ -205,9 +240,11 @@ export const useFraming = (options: FramingOptions): Framing => {
     const over = useRef(0);
 
     const fit = useCallback((duration: number): Promise<void> => {
-        const {flow, canvas, opening, reserve = 0, onView} = latest.current;
+        const {flow, canvas, opening, reserve = 0, beside, onView} = latest.current;
         over.current = coveredFoot(canvas.current) + reserve;
-        return flow.fitView({...fitOptions(over.current, opening?.() ? NARROW_MARGIN : undefined), duration}).then(() => {
+        const width = canvas.current?.clientWidth ?? 0;
+        const margin = opening?.() ? NARROW_MARGIN : undefined;
+        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin), duration}).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });
@@ -318,16 +355,21 @@ export const useFraming = (options: FramingOptions): Framing => {
 
     /**
      * Take what stands on the map now, and move the map for it when that is due. Not under a hand: a wheel or a drag in progress
-     * goes on from where the map is.
+     * goes on from where the map is. Nor for what stands there alone while the map is another size since, as when a page is made
+     * narrow and the peek comes: React Flow would centre by the size it heard of last, and the size is taken once it rests.
      *
+     * @param {boolean} rests Whether the map's size has been at rest.
      * @returns {void}
      */
-    const take = useCallback((): void => {
+    const take = useCallback((rests: boolean): void => {
         const {flow, canvas, settled} = latest.current;
         const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
         const before = stood.current;
         owed.current = measure !== null && before !== null && (placing.current !== 0 || held.current());
         if (owed.current) {
+            return;
+        }
+        if (!rests && isResized(before, measure)) {
             return;
         }
         stood.current = measure;
@@ -351,11 +393,11 @@ export const useFraming = (options: FramingOptions): Framing => {
     }, [frame, staysWhole, seenBefore]);
     held.current = useHand(options.canvas, foot > 0, () => {
         if (owed.current) {
-            take();
+            take(true);
         }
     });
 
-    useEffect(take, [foot, dock, shows, take]);
+    useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, take]);
 
     // The panel or a drawer that comes, the window that turns, a divider: the map is another size once they rest.
     const drawn = foot > 0;
@@ -367,7 +409,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         let timer = 0;
         const observer = new ResizeObserver(() => {
             window.clearTimeout(timer);
-            timer = window.setTimeout(take, SIZE_RESTS);
+            timer = window.setTimeout(() => take(true), SIZE_RESTS);
         });
         observer.observe(canvas);
         return () => {
@@ -392,7 +434,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         placing.current = window.setTimeout(() => {
             placing.current = 0;
             if (owed.current) {
-                take();
+                take(true);
             }
         }, duration + PLACING.after);
         move(duration).catch(() => null);

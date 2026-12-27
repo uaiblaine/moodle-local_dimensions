@@ -12,8 +12,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * Usage: a competency's own use by the measure chosen, never its children's sum, in four buckets (0; 1 to 2;
  * 3 to 5; 6 or more) under exact counts, or used and unused under presence counts. Rules: each rule on its
  * parent, the points it asks against those its children give, the children it counts with their points and
- * "required", and whether it can ever fire. Relations: every related pair of the framework; a pair whose two
- * ends are drawn is a dotted edge, one with a single end drawn is counted on that end's card.
+ * "required", and whether it can ever fire. Relations: every related pair of the framework, whose lines are
+ * relationlines.ts's; one with a single end drawn is counted on that end's card.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -142,21 +142,15 @@ const rulesLegend = /* @__PURE__ */ __name((index) => {
     without: Math.max(0, index.answer.summary.competencies - index.answer.rules.length)
   };
 }, "rulesLegend");
-const pairsOnMap = /* @__PURE__ */ __name((pairs, drawn) => {
-  const edges = [];
+const relatedElsewhere = /* @__PURE__ */ __name((pairs, drawn) => {
   const elsewhere = /* @__PURE__ */ new Map();
-  pairs.forEach(({ a, b }) => {
-    const hasa = drawn.has(a);
-    const hasb = drawn.has(b);
-    if (hasa && hasb) {
-      edges.push([a, b]);
-    } else if (hasa || hasb) {
-      const end = hasa ? a : b;
-      elsewhere.set(end, (elsewhere.get(end) ?? 0) + 1);
-    }
+  pairs.filter(({ a, b }) => drawn.has(a) !== drawn.has(b)).forEach(({ a, b }) => {
+    const end = drawn.has(a) ? a : b;
+    elsewhere.set(end, (elsewhere.get(end) ?? 0) + 1);
   });
-  return { edges, elsewhere };
-}, "pairsOnMap");
+  return elsewhere;
+}, "relatedElsewhere");
+const leadsAway = /* @__PURE__ */ __name((index, drawn) => index !== null && index.pairs.some((pair) => pair.some((id) => !drawn.has(id))), "leadsAway");
 const relationsLegend = /* @__PURE__ */ __name((index) => {
   const related = [...index.relations.values()].filter((count) => count > 0).length;
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };
@@ -339,11 +333,12 @@ export {
   countsChild,
   drawnSet,
   itemMark,
+  leadsAway,
   lensMarks,
   markWords,
   marksRule,
   pairWords,
-  pairsOnMap,
+  relatedElsewhere,
   relationsLegend,
   rowMark,
   ruleLine,

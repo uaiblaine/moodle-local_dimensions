@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the relations between competencies as lines on the hub's map
+
+Version `2026100579`.
+
+- **Every relation has a line on the map, to closed branches too.** The selected competency's are drawn at rest and the whole framework's
+  under the *Relations* lens. A relation with a competency in a closed branch used to have none: its line is dotted and leads to the
+  nearest card above it. The lens's legend says so.
+- **A press on a line opens its toolbar**, which names the two, goes to either and undoes the relation without asking: *Undo* in the
+  message and Ctrl+Z give it back. A line that stands for several relations lists them, each with its own undoing, and opens their
+  branches. The two cards are marked and the other lines go faint, and the toolbar covers neither card where the map has a place for it.
+- **By keyboard**, *Relations on the map*, in a competency's menu and in the commands, goes through its lines one by one. A reader has it
+  too, and undoes nothing.
+- **On a narrow page** the outline's menu has *Relations on the map* too: the map is drawn for it once there is a line to show, and Escape or
+  undoing goes back to the outline. Under 75 % the toolbar stands at the map's foot, in the place of the selected card's, and it stays
+  open, with the focus, as the page is made narrow or wide. While a press picks, no line is pressed.
+- *Undo* is offered only for what the press itself did. What somebody else related or undid meanwhile is told as it is, and a write the
+  server did not answer is read again before a word is said of it.
+
+### Changed: the lines of the hub's map
+
+Version `2026100579`.
+
+- No line hears the pointer, so the map can be dragged from anywhere, over a line too.
+- An arc between two competencies of one level stays clear of the line that leads to their children, and arcs beside each other do not lie
+  on one another. With more than 400 lines at once they are thin and solid, but for the selected competency's.
+- *Undo the last move* in the commands is *Undo the last move or relation*.
+- The message about what was done no longer covers the current card of the map.
+- A press on a card or a line whose pointer moves by up to five pixels is a press. The map used to move from the first one, and nothing was
+  pressed.
+- *Fit everything* leaves the room of the relations' lines past the last column of cards.
+- A second click on *Undo* in the message, as in a double click, no longer presses what lies under it.
+- A name in the panel or in a list leads to its competency where it is now when somebody moved it meanwhile. It was said to be deleted.
+- `local_dimensions_get_framework_insights` returns `relations[].pathids`, the competencies above each one that has a relation, the first
+  level first. It costs no query.
+
 ### Changed: the hub's workspace on a narrow page
 
 Version `2026100578`.

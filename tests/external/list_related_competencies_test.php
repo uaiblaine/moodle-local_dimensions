@@ -101,4 +101,101 @@ final class list_related_competencies_test extends advanced_testcase {
         $result = external_api::clean_returnvalue(list_related_competencies::execute_returns(), $result);
         $this->assertSame([], $result['items']);
     }
+
+    /**
+     * Drop the sesskey the calls plant in $_POST, which resetAfterTest() does not restore.
+     *
+     * @return void
+     */
+    #[\Override]
+    protected function tearDown(): void {
+        unset($_POST['sesskey']);
+        parent::tearDown();
+    }
+
+    /**
+     * Two related competencies of a structure in a category.
+     *
+     * @return array The first one's id and the structure's context.
+     */
+    private function related_pair(): array {
+        $cgen = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $context = \core\context\coursecat::instance($this->getDataGenerator()->create_category()->id);
+        $frameworkid = $cgen->create_framework(['contextid' => $context->id])->get('id');
+        $alpha = (int) $cgen->create_competency(['competencyframeworkid' => $frameworkid, 'shortname' => 'Alpha'])->get('id');
+        $bravo = (int) $cgen->create_competency(['competencyframeworkid' => $frameworkid, 'shortname' => 'Bravo'])->get('id');
+        api::add_related_competency($alpha, $bravo);
+        return [$alpha, $context];
+    }
+
+    /**
+     * Call the web service the way the page does, as the current user.
+     *
+     * @param int $competencyid The competency.
+     * @return array The response.
+     */
+    private function call(int $competencyid): array {
+        $_POST['sesskey'] = sesskey();
+        return external_api::call_external_function(
+            'local_dimensions_list_related_competencies',
+            ['competencyid' => $competencyid],
+            true
+        );
+    }
+
+    /**
+     * Whoever may neither see nor manage the structure's competencies is told nothing of them, and either right is enough.
+     *
+     * @return void
+     */
+    public function test_refuses_without_view_and_manage(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$alpha, $context] = $this->related_pair();
+        // Every user holds the first right by the authenticated user's role: it goes, so that the service's own check decides.
+        unassign_capability('moodle/competency:competencyview', $CFG->defaultuserroleid);
+        $user = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        role_assign($roleid, $user->id, $context->id);
+        $this->setUser($user);
+        foreach (['view', 'manage'] as $right) {
+            $this->assertFalse(has_capability('moodle/competency:competency' . $right, $context), "holds no $right");
+        }
+
+        $response = $this->call($alpha);
+        $this->assertTrue($response['error']);
+        $this->assertSame('nopermissions', $response['exception']->errorcode);
+        $this->assertStringNotContainsString('Bravo', json_encode($response));
+
+        foreach (['view', 'manage'] as $right) {
+            assign_capability('moodle/competency:competency' . $right, CAP_ALLOW, $roleid, $context->id);
+            $this->assertTrue(has_capability('moodle/competency:competency' . $right, $context));
+            $response = $this->call($alpha);
+            $this->assertFalse($response['error'], "with $right alone");
+            $this->assertSame(['Bravo'], array_column($response['data']['items'], 'shortname'));
+            unassign_capability('moodle/competency:competency' . $right, $roleid, $context->id);
+        }
+    }
+
+    /**
+     * With competencies turned off nothing is told, to a manager either.
+     *
+     * @return void
+     */
+    public function test_refuses_when_competencies_are_disabled(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$alpha] = $this->related_pair();
+
+        set_config('enabled', 0, 'core_competency');
+        $response = $this->call($alpha);
+        $this->assertTrue($response['error']);
+        $this->assertArrayNotHasKey('data', $response);
+
+        set_config('enabled', 1, 'core_competency');
+        $response = $this->call($alpha);
+        $this->assertFalse($response['error'], 'the same call, turned on');
+        $this->assertCount(1, $response['data']['items']);
+    }
 }

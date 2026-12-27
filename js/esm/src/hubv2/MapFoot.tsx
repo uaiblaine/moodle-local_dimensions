@@ -55,6 +55,8 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     onMinimap: (shown: boolean) => void,
     // The current card's toolbar while it stands here, with the card's name, null while it does not.
     far?: {name: string, tools: ItemTools, menuopen: boolean, onPress: ToolPress} | null,
+    // The toolbar of the relation's line that is open while it stands here, null while it does not: it has the place of the card's.
+    line?: ReactNode,
     // The legend, null without a lens.
     legend: LegendProps | null,
     // Told how tall it is, in pixels, and 0 once it is gone.
@@ -95,7 +97,7 @@ const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
  * @returns {ReactNode} The foot.
  */
 const MapFoot = (props: MapFootProps): ReactNode => {
-    const {labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, legend, onRoom} = props;
+    const {labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, line = null, legend, onRoom} = props;
     const {stacked = false} = facts;
     const minimap = props.minimap && !stacked;
     const box = useRef<HTMLDivElement>(null);
@@ -135,7 +137,9 @@ const MapFoot = (props: MapFootProps): ReactNode => {
         <div ref={box} className="local-dimensions-hubv2-mapfoot">
             <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap}} read={read} subscribe={subscribe}
                 isWhole={isWhole} onRun={run} />
-            {far ? (
+            {/* Two toolbars there would be of two things at once: the card's comes back as the line closes. */}
+            {line}
+            {far && !line ? (
                 <div className="local-dimensions-hubv2-fartools">
                     <Toolbar labels={labels} name={far.name} tools={far.tools} row={false} menuopen={far.menuopen} rtl={rtl}
                         onPress={far.onPress} />

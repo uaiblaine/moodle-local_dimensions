@@ -44,7 +44,7 @@ import type {StructureItem, StructureNode, UsageLevel} from './types';
 export type ActionId =
     'edit' | 'rename' | 'addchild' | 'quicksibling' | 'quickchild'
     | 'moveto' | 'movepick' | 'moveup' | 'movedown'
-    | 'rule' | 'links' | 'appearance' | 'relate'
+    | 'rule' | 'links' | 'appearance' | 'relate' | 'lines'
     | 'delete'
     | 'moveroot' | 'movecancel'
     | 'undomove'
@@ -82,8 +82,12 @@ export type ActionSpec = {
     danger?: boolean,
     // Only the outline has the inline editor (owner's decision H5).
     outlineonly?: boolean,
-    // Picking the new parent is offered where the map is drawn, as "Move to"'s own "Pick on the map".
+    // Offered where the map is drawn alone: picking the new parent, as "Move to"'s own "Pick on the map", and the relations' lines.
     maponly?: boolean,
+    // It reads and changes nothing, so whoever may see the competency has it. A reader's items have no menu: the palette has it.
+    looks?: boolean,
+    // On a narrow workspace, which draws one view, it is offered in the outline too, and has the map drawn itself.
+    drawsmap?: boolean,
     // Left out of the item's menu: its key, the palette or "Move to" reaches it.
     offmenu?: boolean,
     // Whether, once done, it can change what the framework's insights say (usage, rules, relations, findings):
@@ -133,7 +137,9 @@ export type ActionContext = {
     several?: boolean,
     // Whether an appearance or a deletion of the dock's is being written; it is not when not said.
     running?: boolean,
-    // Whether the last move can be undone now (undo.ts).
+    // How many competencies the one acted on is related to, null or not said before that is read.
+    relations?: number | null,
+    // Whether the last thing done, a move or a relation, can be undone now (undo.ts).
     undoable?: boolean,
 };
 
@@ -171,6 +177,8 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'links', scope: 'node', group: 3, label: 'hubv2_cmd_links', icon: 'fa-link', changes: true},
     {id: 'appearance', scope: 'node', group: 3, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
     {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes', changes: true},
+    {id: 'lines', scope: 'node', group: 3, label: 'hubv2_cmd_lines', icon: 'fa-bezier-curve', maponly: true, looks: true,
+        drawsmap: true},
     {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
     {id: 'fwedit', scope: 'framework', group: 1, label: 'central_frameworks_edit', icon: 'fa-pen'},
@@ -251,12 +259,24 @@ export const lensAction = (lens: Lens): ActionId =>
 export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.id === id) as ActionSpec;
 
 /**
+ * Whether an action is for a view that is not drawn.
+ *
+ * @param {object} spec The action.
+ * @param {object} context What the decision reads.
+ * @returns {boolean} Whether it is.
+ */
+const isElsewhere = ({outlineonly, maponly, drawsmap}: ActionSpec, {layout, stacked}: ActionContext): boolean =>
+    (outlineonly && layout === 'map') || (maponly && layout === 'outline' && !(drawsmap && stacked)) || false;
+
+/**
  * Whether an action acting on one competency is offered, and whether now.
  *
- * Hidden without a competency, without the right to manage it, or while a move is being picked (the
- * panel shows the move's own controls then); the inline editor's actions only while the outline is
- * drawn, picking the new parent only while the map is. Shown but disabled where the action exists and
- * cannot run now: a rule without children, up for the first, down for the last, an appearance while another is being written.
+ * Hidden without a competency, without the right to manage it unless the action only looks, or while a move is being picked
+ * (the panel shows the move's own controls then); the inline editor's actions only while the outline is
+ * drawn, picking the new parent and the relations' lines only while the map is, or, of the lines, where the one view of a narrow
+ * workspace can be the map. Shown but disabled where the action exists and
+ * cannot run now: a rule without children, up for the first, down for the last, an appearance while another is being written,
+ * the lines of a competency known to have no relation.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -264,15 +284,14 @@ export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.
  */
 const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const {node} = context;
-    if (!node || !node.canmanage || context.moving) {
-        return 'hidden';
-    }
-    if ((spec.outlineonly && context.layout === 'map') || (spec.maponly && context.layout === 'outline')) {
+    if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
         return 'hidden';
     }
     switch (spec.id) {
         case 'rule':
             return node.haschildren ? 'enabled' : 'disabled';
+        case 'lines':
+            return context.relations === 0 ? 'disabled' : 'enabled';
         case 'moveup':
             return context.first ? 'disabled' : 'enabled';
         case 'movedown':
@@ -450,8 +469,8 @@ export const actionState = (id: ActionId, context: ActionContext): ActionState =
  * @returns {boolean} Whether it waits.
  */
 export const waitsForMoves = (id: ActionId): boolean => {
-    const {scope} = specOf(id);
-    return id === 'addtop' || (!['workspace', 'move'].includes(scope) && id !== 'moveup' && id !== 'movedown');
+    const {scope, looks} = specOf(id);
+    return id === 'addtop' || (!looks && !['workspace', 'move'].includes(scope) && id !== 'moveup' && id !== 'movedown');
 };
 
 /** The actions on a structure that open nothing: they write, or hand over a file, and tell it. */
@@ -482,14 +501,15 @@ export const actionsFor = (scopes: Scope[], context: ActionContext): ActionView[
 
 /**
  * The actions of an item's menu, in its order: a competency's, or a framework's, on the root, in the bar or in the structures'
- * list, with adding at the top level after what its form holds, and the key that edits, which is the same in all three.
+ * list, with adding at the top level after what its form holds, and the key that edits, which is the same in all three. Whoever
+ * manages nothing has none.
  *
  * @param {object} context What the decision reads; no node is the framework.
  * @returns {Array} The actions, each with its state; none hidden.
  */
 export const menuActionsFor = (context: ActionContext): ActionView[] => {
     if (context.node) {
-        return actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
+        return !context.node.canmanage ? [] : actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
     }
     return actionsFor(['framework'], context).flatMap((view) => {
         if (view.spec.id === 'fwedit') {
@@ -539,7 +559,7 @@ const lookingCommand = (key: KeyPress): KeyCommand | null => {
 /**
  * The commands both panes share: the menu (Shift+F10, the context-menu key), the palette (Ctrl+K,
  * Cmd+K), reordering (Alt+Up, Alt+Down, as core's reorder lists do), editing (Alt+Enter, the double click's
- * key: Enter alone selects), Delete, which still confirms, undoing the last move (Ctrl+Z, Cmd+Z, heard on the page: the
+ * key: Enter alone selects), Delete, which still confirms, undoing the last thing done (Ctrl+Z, Cmd+Z, heard on the page: the
  * focus may be on nothing), the checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it) and the
  * list of the keys ("?", with Shift or without, as the keyboard's language has it).
  *

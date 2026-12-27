@@ -33,6 +33,8 @@
  * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
  * for the words (failure()) and hands them on.
  *
+ * A relation made or undone (userelations.ts) goes through run() too, shares the message and the one offer to undo.
+ *
  * What changes an order or a parent and is not a single move (a step, a new competency, the dock's run) goes through run(),
  * in the same lane. The state of a move lives in this page alone; nothing of it is stored.
  *
@@ -53,12 +55,14 @@ import {isRefusal, offerEvent, readAgain, runMove, undoAsk} from './moves';
 import type {ErasedRule, Flight, MoveAsk, MoveDeps, MoveOutcome} from './moves';
 import type {Place} from './movesteps';
 import {track} from './pending';
+import type {RelationAsk} from './relations';
+import {pairName} from './relationlines';
 import {readForMove, sendMoves} from './repository';
 import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
 import type {Placed, Tree} from './tree';
-import {offerAfter, takesUndoKey} from './undo';
-import type {FocusPlace, UndoRecord} from './undo';
+import {isRelation, offerAfter, takesUndoKey} from './undo';
+import type {FocusPlace, Offer, RelationUndo} from './undo';
 
 /** How long a move goes on before it is said to, in milliseconds. */
 export const SILENCE = 1000;
@@ -73,17 +77,20 @@ export type Out = {id: number, place: Place | null, words: string};
  */
 export type Notice = {undo: (() => void) | null, back: () => void, may?: () => boolean, way?: string};
 
-/** What went wrong and was not closed yet, while something newer is told under it; with the move to read again, if it is one. */
-export type Standing = {serial: number, text: string, said: string, flight: Flight | null};
+/** What nobody knows the end of, and can be read again: a move, or a relation. */
+export type Lost = Flight | RelationAsk;
+
+/** What went wrong and was not closed yet, while something newer is told under it; with what to read again, if anything. */
+export type Standing = {serial: number, text: string, said: string, flight: Lost | null};
 
 /** The message about the last thing done: a move, or what notify() told. */
 export type Toast = MoveWords & {
     // Another number for another message, though the words be the same.
     serial: number,
-    // Whether the move can be undone from it.
+    // Whether what it tells can be undone from it.
     undo: boolean,
-    // The move nobody knows the end of, to be read again; null for any other.
-    flight: Flight | null,
+    // The move or the relation nobody knows the end of, to be read again; null for any other.
+    flight: Lost | null,
     // Absent for a move.
     notice?: Notice,
     // Whether it says how far a run of several is: it stays until the run ends.
@@ -115,6 +122,9 @@ export type MovesHost = {
     clear: () => void,
     // A competency changed its parent: what is said of the framework is read again.
     changed: () => void,
+    // Relate two or undo it, and read again what became of it (userelations.ts), which shares the lane and the message.
+    relate: (ask: RelationAsk) => void,
+    readRelation: (ask: RelationAsk) => void,
 };
 
 /** What a job of the lane is given: what a move needs, and what marks a competency as on its way. */
@@ -142,8 +152,8 @@ export type Moves = {
     // Move a competency (moves.moveAsk()). Resolves once it is told; never rejects.
     move: (ask: MoveAsk) => Promise<void>,
     undo: () => void,
-    // Read a move again whose end is not known.
-    again: (flight: Flight) => void,
+    // Read a move, or a relation, again whose end is not known.
+    again: (flight: Lost) => void,
     // Run something that changes an order in the lane; null when the page was left and brought back meanwhile.
     run: <T>(job: (tools: MoveTools) => Promise<T>) => Promise<T | null>,
     // Do something once nothing is in the lane, at once when nothing is. Of what opens something only the last asked for is done.
@@ -153,6 +163,11 @@ export type Moves = {
     // Say what a job of its own has to say of a move, in the message as well; with the move nobody knows the end of, it can be
     // read again from there.
     tell: (words: MoveWords, lost?: Flight | null) => void,
+    // Say what became of a relation, in the message as well, with what gives it back or what reads it again. `since` is the stamp
+    // of its own write, null when it wrote nothing: what else was written keeps the offer.
+    related: (words: MoveWords, since: number | null, facts: {undo: RelationUndo | null, lost: RelationAsk | null}) => void,
+    // Which of this workspace's writes, moves apart, was the last to begin.
+    stamp: () => number,
     // Say what became of something else than a move, in the same message, which has one "Undo" at a time.
     notify: (words: MoveWords, notice: Notice) => void,
     // Say how far a run of several is, in the message as well, which stays until it is told how the run ended; null when the run
@@ -161,8 +176,8 @@ export type Moves = {
     // What went wrong and the person has not closed yet, in words; null for nothing.
     failure: () => string | null,
     // Something else was written: the offer to undo ends. With the competencies whose place it changed, so does the one to read
-    // a move of theirs again.
-    wrote: (placed?: number[]) => void,
+    // a move of theirs again, and with a relation the one to read that pair's again.
+    wrote: (placed?: number[], pair?: RelationAsk) => void,
     // Close the message. With false only its newest words go, whose time is up or which were acted on: what went wrong before
     // stays.
     closeToast: (whole?: boolean) => void,
@@ -212,7 +227,8 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
     // An initialiser, which runs at the mount alone: one lane for the life of the workspace.
     const [moves] = useState(() => {
         const lane = createLane(() => setWorking(false));
-        let offer: UndoRecord | null = null;
+        let offer: Offer | null = null;
+        let written = 0;
         let asked: Question | null = null;
         let flight: Flight | null = null;
         // What was asked for while something is in the lane, and whether each opens something.
@@ -457,10 +473,10 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
          *
          * @param {object} words The words.
          * @param {boolean} undo Whether the move can be undone from it.
-         * @param {object|null} lost The move to read again.
+         * @param {object|null} lost What to read again.
          * @returns {void}
          */
-        const say = (words: MoveWords, undo: boolean, lost: Flight | null): void => {
+        const say = (words: MoveWords, undo: boolean, lost: Lost | null): void => {
             serial++;
             post({...words, serial, undo, flight: lost, standing: standing()});
             const keys = spokenShortcut(specOf('undomove').shortcut as Shortcut, mac);
@@ -544,35 +560,66 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
          * reads it unless this gave that competency a place: what would be read then is what was written since.
          *
          * @param {Array} placed The competencies whose place was written.
+         * @param {object} pair The relation that was.
          * @returns {void}
          */
-        const wrote = (placed: number[] = []): void => {
+        const wrote = (placed: number[] = [], pair?: RelationAsk): void => {
+            written++;
             offer = offerAfter(offer, {kind: 'wrote'});
             if (shown?.undo && !shown.notice) {
                 leave(standing());
             }
             /**
-             * What went wrong without the move that can be read no more.
+             * Whether this wrote what would be read again.
+             *
+             * @param {object} lost What would be.
+             * @returns {boolean} Whether it did.
+             */
+            const over = (lost: Lost): boolean => ('ask' in lost ? placed.includes(lost.ask.id)
+                : pair !== undefined && pairName(lost.a, lost.b) === pairName(pair.a, pair.b));
+            /**
+             * What went wrong without what can be read no more.
              *
              * @param {object} item What went wrong.
              * @returns {object} The same.
              */
-            const unread = <T extends {flight: Flight | null}>(item: T): T =>
-                (item.flight && placed.includes(item.flight.ask.id) ? {...item, flight: null} : item);
-            if (shown && placed.length > 0) {
+            const unread = <T extends {flight: Lost | null}>(item: T): T =>
+                (item.flight && over(item.flight) ? {...item, flight: null} : item);
+            if (shown && (placed.length > 0 || pair)) {
                 post({...unread(shown), standing: shown.standing.map(unread)});
             }
         };
 
         /**
-         * Whether the last move can be undone now. Not while another is out: the offer is of the one before.
+         * Whether the last thing done can be undone now. Not while another is out: the offer is of the one before.
          *
          * @returns {boolean} Whether it can.
          */
         const undoable = (): boolean => offer !== null && !lane.busy();
 
+        /**
+         * Give what an Undo is about the focus, but not from the list of a line's relations: what is undone there is one of its
+         * rows, and the person goes on among them.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        const giveFocus = (id: number): void => {
+            if (at().focusPlace() !== 'list') {
+                at().focus(id);
+            }
+        };
+
+        /**
+         * Take away what is told of something that is being read again: what became of it takes its place.
+         *
+         * @param {object} lost What is.
+         * @returns {void}
+         */
+        const forget = (lost: Lost): void => leave(standing().filter((item) => item.flight !== lost));
+
         return {
-            again, inLane, undoable, wrote,
+            again, forget, inLane, undoable, wrote,
             busy: lane.busy,
             holds: lane.holds,
             whenQuiet: lane.whenEmpty,
@@ -584,7 +631,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              */
             move: (next: MoveAsk) => carry(next, ({fly}) => fly(next)),
             /**
-             * Undo the last move, where it still can be, and not while a dialogue asked for is on its way: what it asks about
+             * Undo the last thing done, where it still can be, and not while a dialogue asked for is on its way: what it asks about
              * was counted without the move.
              *
              * @returns {void}
@@ -593,8 +640,14 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 if (offer === null || lane.busy() || held()) {
                     return;
                 }
+                if (isRelation(offer)) {
+                    const {a, b, made, names} = offer;
+                    giveFocus(a);
+                    at().relate({a, b, on: !made, undoing: true, names});
+                    return;
+                }
                 const next = undoAsk(at().tree(), offer);
-                at().focus(next.id);
+                giveFocus(next.id);
                 carry(next, ({fly}) => fly(next));
             },
             /**
@@ -630,6 +683,32 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              * @returns {void}
              */
             tell: (words: MoveWords, lost: Flight | null = null) => say(words, false, lost),
+            /**
+             * Which write was the last to begin.
+             *
+             * @returns {number} Its number.
+             */
+            stamp: () => written,
+            /**
+             * Say what became of a relation, and offer it back. Of what was written since, it takes neither the offer nor the
+             * button: it is only told to who listens then.
+             *
+             * @param {object} words The words.
+             * @param {number|null} since The stamp of its own write, null for none.
+             * @param {object} facts What gives it back, and what reads it again.
+             * @returns {void}
+             */
+            related: (words: MoveWords, since: number | null, {undo, lost}: {undo: RelationUndo | null,
+                lost: RelationAsk | null}) => {
+                if (since === written) {
+                    offer = offerAfter(offer, {kind: 'moved', undo});
+                    say(words, undo !== null, lost);
+                } else if (shown?.undo && !words.failed) {
+                    at().say(words.said);
+                } else {
+                    say(words, false, lost);
+                }
+            },
             /**
              * Say what became of something else than a move. What it undoes is its own, so the move's offer ends with it.
              *
@@ -747,17 +826,22 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         };
     }, [moves]);
 
-    const {inLane, again, ...rest} = moves;
+    const {inLane, again, forget, ...rest} = moves;
     return {
         ...rest, out, toast, question, working,
         /**
-         * Read a move again whose end is not known.
+         * Read a move, or a relation, again whose end is not known.
          *
-         * @param {object} flight The move.
+         * @param {object} lost Which.
          * @returns {void}
          */
-        again: (flight) => {
-            again(flight).catch(notifyError);
+        again: (lost) => {
+            if ('ask' in lost) {
+                again(lost).catch(notifyError);
+            } else {
+                forget(lost);
+                host.current?.readRelation(lost);
+            }
         },
         run: inLane,
     };

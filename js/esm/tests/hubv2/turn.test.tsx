@@ -26,14 +26,14 @@ import {render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {BarLayer} from '../../src/hubv2/Bar';
 import type {Layout} from '../../src/hubv2/selection';
-import {afterTurn, focusFirst, layerAfterTurn, menuAfterTurn, spotOf} from '../../src/hubv2/turn';
+import {LINE_TOOL, MAP_TOOL, afterTurn, focusFirst, layerAfterTurn, menuAfterTurn, spotOf} from '../../src/hubv2/turn';
 import type {Spot, Target} from '../../src/hubv2/turn';
 import {useTurn} from '../../src/hubv2/useturn';
 
 describe('the table of the crossings', () => {
     it.each([
         // The spot, and where the focus goes from it as the page turns narrow, and wide.
-        ['pane', 'item', 'item'], ['maptools', 'maptools', 'maptools'], ['legend', 'legend', 'legend'],
+        ['pane', 'item', 'item'], ['line', 'line', 'line'], ['maptools', 'maptools', 'maptools'], ['legend', 'legend', 'legend'],
         ['panel', 'foot', null], ['sheet', null, 'panel'], ['peek', null, 'panel'],
         ['tools', 'view', 'tools'], ['viewmenu', null, 'tools'], ['views', 'cell', 'cell'], ['other', null, null],
     ] as [Spot, Target, Target][])('gives the focus on from %s', (spot, narrow, wide) => {
@@ -73,6 +73,14 @@ const card = (
         <p className="react-flow__node" data-id="c7" tabIndex={0}>Card</p>
     </div>
 );
+// The toolbar of a relation's line, on the map or in its foot, and the list of one that stands for several.
+const linebar = (
+    <div key="line" data-region="line-tools">
+        <button type="button" data-tool="a" tabIndex={-1}>Name</button>
+        <button type="button" data-tool="undo" tabIndex={0}>Undo relation</button>
+    </div>
+);
+const linelist = <div key="list" data-region="line-list"><button type="button">Undo of the list</button></div>;
 const divider = <div key="split" className="local-dimensions-hubv2-splitter" role="separator" tabIndex={0}>Divider</div>;
 const cells = (names: string[]): ReactNode => (
     <div key="cells" className="local-dimensions-hubv2-bar-views">
@@ -92,6 +100,16 @@ beforeEach(() => {
     openmenu = null;
 });
 
+describe('the two toolbars of the map', () => {
+    it('are told apart, though each has one Tab stop among its tools and the line\'s comes first in the page', () => {
+        render(<div>{linebar}<div className="local-dimensions-hubv2-maptools">
+            <button type="button" data-tool="zoomout" tabIndex={0}>Zoom out</button>
+        </div></div>);
+        expect([MAP_TOOL, LINE_TOOL].map((tool) => document.querySelector(tool)?.textContent))
+            .toEqual(['Zoom out', 'Undo relation']);
+    });
+});
+
 describe('the workspace as it turns', () => {
     it.each([
         ['a card, the same item in the outline', card, pane, 'Card', true, 'item', 'c7'],
@@ -100,6 +118,9 @@ describe('the workspace as it turns', () => {
         ['the outline\'s divider, the current item', [pane, divider], pane, 'Divider', true, 'item', null],
         ['the view of both, the one that is shown', cells(['map', 'both']), cells(['map']), 'both', true, 'cell', null],
         ['the peek, the panel', [pane, peek], [pane, panel], 'Details', false, 'panel', null],
+        ['the toolbar of a line, drawn anew at the map\'s foot', <div key="map" className="local-dimensions-hubv2-canvas">{linebar}
+            </div>, <div key="foot" className="local-dimensions-hubv2-canvas">{linebar}</div>, 'Undo relation', true, 'line', null],
+        ['the list of a line, whose map went with it', [card, linelist], pane, 'Undo of the list', true, 'line', null],
     ] as [string, ReactNode, ReactNode, string, boolean, Target, string | null][])('gives the focus on from what goes: %s', (
         what, before, after, had, stacked, target, item
     ) => {

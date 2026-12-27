@@ -43,11 +43,12 @@ let resized: (() => void)[] = [];
  * A map with its foot, which keeps whether the overview map is drawn.
  *
  * @param {object} props Whether the map is drawn, whether a lens is on, whether the workspace is narrow, and whether the card's
- *     toolbar stands here.
+ *     toolbar or a line's stands here.
  * @returns {ReactNode} The foot.
  */
-const Canvas = ({drawn = true, lens = true, stacked = false, far = false, overview: shown = false}:
-    {drawn?: boolean, lens?: boolean, stacked?: boolean, far?: boolean, overview?: boolean}): ReactNode => {
+const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false}:
+    {drawn?: boolean, lens?: boolean, stacked?: boolean, far?: boolean, line?: boolean,
+        overview?: boolean}): ReactNode => {
     const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
@@ -57,6 +58,7 @@ const Canvas = ({drawn = true, lens = true, stacked = false, far = false, overvi
                 onMinimap={setMinimap} onRoom={onRoom}
                 far={far ? {name: 'Resources', menuopen: false, onPress,
                     tools: {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}} : null}
+                line={line ? <div role="toolbar" aria-label="A line" /> : null}
                 legend={lens ? {labels, view: VIEW, onList: jest.fn(), onRetry: jest.fn(), lensRef} : null} />
         </div>
     ) : null;
@@ -136,6 +138,22 @@ describe('the foot on a narrow workspace', () => {
         expect(onPress.mock.calls.map(([action]) => action)).toEqual(['edit']);
         rerender(<Canvas stacked />);
         expect(foot.children).toHaveLength(2);
+    });
+});
+
+describe('the toolbar of a relation\'s line at the foot', () => {
+    it('has the place of the card\'s, between the map\'s own and the legend, and gives it back as it goes', () => {
+        const order = (): (string | null)[] => screen.getAllByRole('toolbar').map((bar) => bar.getAttribute('aria-label'));
+        const {rerender} = render(<Canvas stacked={true} far={true} />);
+        const both = order();
+        expect(both).toHaveLength(2);
+        rerender(<Canvas stacked={true} far={true} line={true} />);
+        expect(order()).toEqual([both[0], 'A line']);
+        // What comes later in the page stands higher: the legend is over it (styles.css, wrap-reverse).
+        expect(screen.getByRole('toolbar', {name: 'A line'}).compareDocumentPosition(title()))
+            .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        rerender(<Canvas stacked={true} far={true} />);
+        expect(order()).toEqual(both);
     });
 });
 

@@ -20,8 +20,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LENSES, indexInsights, insightFacts, isLens, latest, offeredLenses, usageOf} from '../../src/hubv2/insights';
-import type {Insights} from '../../src/hubv2/types';
+import {LENSES, indexInsights, insightFacts, isLens, latest, offeredLenses, relatedCount, usageOf,
+    withRelations} from '../../src/hubv2/insights';
+import type {Insights, PathItem} from '../../src/hubv2/types';
 
 const ANSWER: Insights = {
     frameworkid: 4,
@@ -30,7 +31,7 @@ const ANSWER: Insights = {
     usage: [{competencyid: 7, courses: 2, modules: 1, templates: 0, plans: 3}],
     rules: [{competencyid: 1, type: 'points', label: 'Points', outcome: 'none', required: 3, available: 3, requiredchildren: 1,
         children: [{id: 7, points: 2, required: true}, {id: 8, points: 1, required: false}], canfire: true}],
-    relations: [{competencyid: 7, count: 1}, {competencyid: 8, count: 1}],
+    relations: [{competencyid: 7, count: 1, pathids: [1]}, {competencyid: 8, count: 1, pathids: [1, 4]}],
     pairs: [{a: 7, b: 8}],
     checks: [{code: 'idnumber_empty', competencyid: 7, params: [], branchid: 1},
         {code: 'unused', competencyid: 7, params: [], branchid: 1},
@@ -48,6 +49,7 @@ describe('the index', () => {
         expect(index.ruled.get(7)).toEqual({parent: 1, points: 2, required: true});
         expect(index.ruled.get(1)).toBeUndefined();
         expect(index.relations.get(8)).toBe(1);
+        expect([index.pairs, index.paths.get(8)]).toEqual([[[7, 8]], [1, 4]]);
         expect(index.checks.get(7)?.map((check) => check.code)).toEqual(['idnumber_empty', 'unused']);
         expect(index.checks.get(8)?.length).toBe(1);
         // The checker's own order and parts, worked out here once.
@@ -56,6 +58,43 @@ describe('the index', () => {
         expect(index.parts.map(({code, start, count}) => [code, start, count]))
             .toEqual([['unused', 0, 1], ['idnumber_empty', 1, 2]]);
         expect(index.branches.get(1)).toBe('Domain A');
+    });
+});
+
+describe('the index after a relation was written', () => {
+    const item = (id: number, pathids: number[] = []): PathItem => ({id, shortname: '', idnumber: '', path: '', pathids});
+
+    it('has the pairs, the counts, the places and the number of what the list says now, and all else as it was', () => {
+        const before = indexInsights(ANSWER);
+        const index = withRelations(before, 9, [2], [item(7, [1]), item(3)]);
+        expect(index.pairs).toEqual([[3, 9], [7, 8], [7, 9]]);
+        expect([3, 7, 8, 9].map((id) => index.relations.get(id))).toEqual([1, 2, 1, 2]);
+        expect([index.paths.get(9), index.paths.get(3), index.paths.get(8)]).toEqual([[2], [], [1, 4]]);
+        expect(index.answer.summary.relations).toBe(3);
+        expect(index.answer.pairs).toHaveLength(3);
+        // The findings, which may be thousands and where the checker stands among them, are the same objects.
+        expect([index.findings, index.usage, index.rules]).toEqual([before.findings, before.usage, before.rules]);
+        expect(index.findings).toBe(before.findings);
+    });
+
+    it('has no trace of a competency that is left with none', () => {
+        const index = withRelations(indexInsights(ANSWER), 7, [1], []);
+        expect([index.pairs, index.relations.size, index.answer.relations, index.answer.summary.relations]).toEqual([[], 0, [], 0]);
+    });
+
+    it('is the same one when it said so already, so that nothing is drawn again', () => {
+        const index = indexInsights(ANSWER);
+        expect(withRelations(index, 7, [1], [item(8, [1, 4])])).toBe(index);
+        expect(withRelations(index, 5, [], [])).toBe(index);
+    });
+
+    it('are counted by the current one\'s own list once that is read, else by the answer, and by nothing before either', () => {
+        const index = indexInsights(ANSWER);
+        const items = [item(8, [1, 4]), item(3)];
+        expect([relatedCount(7, 7, items, index), relatedCount(7, null, [], index), relatedCount(8, 7, items, index)])
+            .toEqual([2, 1, 1]);
+        expect([relatedCount(5, 7, items, index), relatedCount(7, 7, items, null)]).toEqual([0, 2]);
+        expect([relatedCount(7, null, [], null), relatedCount(null, null, [], index)]).toEqual([null, null]);
     });
 });
 

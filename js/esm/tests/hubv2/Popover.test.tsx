@@ -20,9 +20,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {createRef} from 'react';
-import type {ReactNode} from 'react';
+import type {KeyboardEvent, ReactNode} from 'react';
 import Popover from '../../src/hubv2/Popover';
 
 const onClose = jest.fn();
@@ -32,12 +32,14 @@ const field = createRef<HTMLInputElement>();
 /**
  * A button of the page with its popover, inside something that hears keys.
  *
+ * @param {Function} passes Which keys are not the popover's.
  * @returns {object} The page.
  */
-const page = (): ReactNode => (
+const page = (passes?: (event: KeyboardEvent) => boolean): ReactNode => (
     <div onKeyDown={heard}>
         <Popover label="Places" region="places" id="places" anchor={document.getElementById('anchor') as HTMLElement} width={300}
-            listroom={100} initialFocus={field} rtl={false} onClose={onClose} head={<input ref={field} aria-label="find" />}
+            listroom={100} initialFocus={field} rtl={false} passes={passes} onClose={onClose}
+            head={<input ref={field} aria-label="find" />}
             foot={<button type="button">last</button>}>
             <button type="button">one</button><button type="button" tabIndex={-1}>two</button>
         </Popover>
@@ -89,6 +91,14 @@ describe('the popover', () => {
     it('keeps every key it hears from the workspace', () => {
         ['Escape', 'Delete', 'a', 'F8'].forEach((key) => fireEvent.keyDown(field.current as Element, {key}));
         expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('hands on the one its content says is the workspace\'s, and no other', () => {
+        cleanup();
+        render(page((event) => event.key === 'z'));
+        ['z', 'Delete', 'Escape'].forEach((key) => fireEvent.keyDown(field.current as Element, {key}));
+        expect(heard.mock.calls.map(([event]) => event.key)).toEqual(['z']);
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('leaves an Escape that something in it used', () => {

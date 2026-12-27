@@ -95,6 +95,14 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LineMarks": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LineTools": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LinkableCourses": {
     "eject": "risky",
     "wrap": "risky"
@@ -176,6 +184,10 @@
     "wrap": "risky"
   },
   "hubv2/Question": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/RelationEdge": {
     "eject": "risky",
     "wrap": "risky"
   },

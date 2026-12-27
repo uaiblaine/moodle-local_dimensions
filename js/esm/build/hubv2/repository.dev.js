@@ -26,8 +26,9 @@ const getNode = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_
 const getNodes = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers), "getNodes");
 const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
   ...answer,
-  // The pairs list is the newest field of the answer: an older server sends none.
-  pairs: answer.pairs ?? []
+  // The newest fields of the answer: an older server sends neither.
+  pairs: answer.pairs ?? [],
+  relations: answer.relations.map((row) => ({ ...row, pathids: row.pathids ?? [] }))
 })), "insights");
 const search = /* @__PURE__ */ __name((frameworkid, query) => call("local_dimensions_search_structure", { frameworkid, query, limitfrom: 0, limitnum: 25 }), "search");
 const CATEGORY_PAGE = 25;
@@ -68,6 +69,17 @@ const linkModule = /* @__PURE__ */ __name((competencyid, cmid) => call("local_di
 const unlinkModule = /* @__PURE__ */ __name((competencyid, cmid) => call("local_dimensions_unlink_competency_module", { competencyid, cmid }).then(({ success }) => success), "unlinkModule");
 const setModuleOutcome = /* @__PURE__ */ __name((competencyid, cmid, ruleoutcome) => call("local_dimensions_set_module_link_outcome", { competencyid, cmid, ruleoutcome }).then(({ success }) => success), "setModuleOutcome");
 const relatedTo = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_list_related_competencies", { competencyid }).then((answer) => answer.items), "relatedTo");
+const listIn = /* @__PURE__ */ __name((answer) => answer.status === "fulfilled" ? { status: "fulfilled", value: answer.value.items } : answer, "listIn");
+const writeRelation = /* @__PURE__ */ __name(async ({ a, b, on }) => {
+  const list = { methodname: "local_dimensions_list_related_competencies", args: { competencyid: a } };
+  const write = {
+    methodname: on ? "core_competency_add_related_competency" : "core_competency_remove_related_competency",
+    args: { competencyid: a, relatedcompetencyid: b }
+  };
+  const ajax = await load("core/ajax");
+  const [before, answer, after] = await inTime(Promise.allSettled(ajax.call([list, write, list])));
+  return [listIn(before), answer, listIn(after)];
+}, "writeRelation");
 const panelSections = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_competency_panel_sections", { competencyid }).then((answer) => answer.sections), "panelSections");
 const deleteCheck = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_competency_delete_check", { competencyid }), "deleteCheck");
 const deleteChecks = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_competency_delete_check", args: { competencyid } }))).then((answers) => answers), "deleteChecks");
@@ -154,6 +166,7 @@ export {
   structureDeleteCheck,
   unlinkCourse,
   unlinkModule,
-  updateRule
+  updateRule,
+  writeRelation
 };
 //# sourceMappingURL=repository.dev.js.map

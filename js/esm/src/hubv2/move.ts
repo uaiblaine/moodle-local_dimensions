@@ -79,7 +79,7 @@ export const standOf = (placed: Placed): Pick<Stand, 'parent' | 'index' | 'total
  * How a move is told: the line in the message, the sentence said, and whether it stays until it is closed. The tail is the end
  * of the line that is drawn whole when a long name before it is cut: the position.
  */
-export type MoveWords = {text: string, said: string, failed: boolean, tail?: string};
+export type MoveWords = {text: string, said: string, failed: boolean, tail?: string, whole?: boolean};
 
 /**
  * What follows the parent's name in a line, without the comma between them.

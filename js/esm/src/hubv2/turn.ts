@@ -32,15 +32,18 @@
 
 import type {BarLayer} from './Bar';
 
-/** Where the focus was: an item of a pane, what stands round the panes or on them, the panel, the peek, or a part of the bar. */
-export type Spot = 'pane' | 'maptools' | 'legend' | 'panel' | 'sheet' | 'peek' | 'tools' | 'viewmenu' | 'views' | 'other';
+/**
+ * Where the focus was: an item of a pane, the toolbar of a relation's line or its list, what stands round the panes or on them, the
+ * panel, the peek, or a part of the bar.
+ */
+export type Spot = 'pane' | 'line' | 'maptools' | 'legend' | 'panel' | 'sheet' | 'peek' | 'tools' | 'viewmenu' | 'views' | 'other';
 
 /**
- * Where it goes: the same item in the pane that is drawn; the map's toolbar; the legend's list; the peek, or the dock while
- * something is picked; the panel at the side, or its rail; the view options; the view that is shown, in the switch; the first of
- * the tools; the context's button; nowhere. A place that is not drawn is the item's.
+ * Where it goes: the same item in the pane that is drawn; the line's toolbar, wherever it stands now; the map's toolbar; the
+ * legend's list; the peek, or the dock while something is picked; the panel at the side, or its rail; the view options; the view
+ * that is shown, in the switch; the first of the tools; the context's button; nowhere. A place that is not drawn is the item's.
  */
-export type Target = 'item' | 'maptools' | 'legend' | 'foot' | 'panel' | 'view' | 'cell' | 'tools' | 'context' | null;
+export type Target = 'item' | 'line' | 'maptools' | 'legend' | 'foot' | 'panel' | 'view' | 'cell' | 'tools' | 'context' | null;
 
 /**
  * What each spot is known by, asked in this order of what has the focus while it is still in the page.
@@ -56,6 +59,8 @@ const SPOTS: [Spot, string][] = [
     // Its buttons are others on each side, and the one that was pressed last may be on both.
     ['maptools', '.local-dimensions-hubv2-maptools'],
     ['legend', '.local-dimensions-hubv2-legend'],
+    // It stands on the map or at its foot, and its list in a layer of its own.
+    ['line', '[data-region="line-tools"], [data-region="line-list"]'],
     // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
     ['pane', '.local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter'],
 ];
@@ -76,9 +81,14 @@ export const spotOf = (element: Element | null): Spot => SPOTS.find(([, selector
 export const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], '
     + '[data-region="peek"] [data-way="movecancel"]';
 
+/** The Tab stop of the map's toolbar, and that of the toolbar of a relation's line, which may be drawn beside it. */
+export const MAP_TOOL = '.local-dimensions-hubv2-maptools [data-tool][tabindex="0"]';
+export const LINE_TOOL = '[data-region="line-tools"] [data-tool][tabindex="0"]';
+
 /** The table: from each spot, as the workspace turns narrow and as it turns wide. */
 const FOCUS: Record<Spot, {narrow: Target, wide: Target}> = {
     pane: {narrow: 'item', wide: 'item'},
+    line: {narrow: 'line', wide: 'line'},
     maptools: {narrow: 'maptools', wide: 'maptools'},
     legend: {narrow: 'legend', wide: 'legend'},
     panel: {narrow: 'foot', wide: null},

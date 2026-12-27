@@ -27,7 +27,7 @@
  */
 
 /** The uses of an Escape, the first one first. */
-const USES = ['layer', 'field', 'move', 'area', 'picks', 'expanded'] as const;
+const USES = ['layer', 'field', 'line', 'move', 'area', 'picks', 'expanded'] as const;
 
 /** One of them. */
 export type EscapeUse = typeof USES[number];
@@ -38,6 +38,8 @@ export type EscapeFacts = {
     layer: boolean,
     // The focus is in a text field.
     field: boolean,
+    // The toolbar of a relation's line is open.
+    line: boolean,
     // A new parent is being picked.
     move: boolean,
     // Picking by area is on.

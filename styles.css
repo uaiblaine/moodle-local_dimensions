@@ -10848,8 +10848,9 @@ button.local-dimensions-hubv2-fold-row:hover {
     pointer-events: none;
 }
 
+/* A line is found by its place (relationlines.ts), so the map pans from anywhere on it. */
 .local-dimensions-hubv2 .react-flow__edge {
-    pointer-events: visiblestroke;
+    pointer-events: none;
 }
 
 .local-dimensions-hubv2 .react-flow__edge-path {
@@ -10868,16 +10869,99 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke-dasharray: 2 4;
 }
 
-.local-dimensions-hubv2 .local-dimensions-hubv2-edge-related .react-flow__edge-path {
+.local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation .react-flow__edge-path,
+.local-dimensions-hubv2-linemark path {
+    --local-dimensions-hubv2-px: calc(1px / var(--local-dimensions-hubv2-zoom));
+
+    fill: none;
     stroke: var(--local-dimensions-info-ink);
-    stroke-width: 2;
-    stroke-dasharray: 4 5;
+    stroke-width: calc(2 * var(--local-dimensions-hubv2-px));
+    stroke-dasharray: calc(7 * var(--local-dimensions-hubv2-px)) calc(5 * var(--local-dimensions-hubv2-px));
+}
+
+/* To what is not drawn: round dots. */
+.local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation--away .react-flow__edge-path,
+.local-dimensions-hubv2-linemark--away path {
+    stroke-width: calc(2.5 * var(--local-dimensions-hubv2-px));
+    stroke-dasharray: 0 calc(6 * var(--local-dimensions-hubv2-px));
+    stroke-linecap: round;
+}
+
+.local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation--away .react-flow__edge-path,
+.local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation--out .react-flow__edge-path {
+    stroke-opacity: 0.55;
+}
+
+/* Dashes are what a crowd of lines costs. The current card's keep theirs. */
+.local-dimensions-hubv2-canvas--crowded .local-dimensions-hubv2-edge-relation .react-flow__edge-path {
+    stroke-width: var(--local-dimensions-hubv2-px);
+    stroke-dasharray: none;
+}
+
+.local-dimensions-hubv2-canvas--crowded .local-dimensions-hubv2-edge-relation--own .react-flow__edge-path {
+    stroke-width: calc(2 * var(--local-dimensions-hubv2-px));
+    stroke-dasharray: calc(7 * var(--local-dimensions-hubv2-px)) calc(5 * var(--local-dimensions-hubv2-px));
+}
+
+/* The line under the pointer and the one that is open (LineMarks.tsx), each with an edge round its two cards. */
+.local-dimensions-hubv2-linemarks {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+}
+
+.local-dimensions-hubv2-linemark path {
+    stroke-width: calc(3 * var(--local-dimensions-hubv2-px));
+}
+
+.local-dimensions-hubv2-linemark rect {
+    fill: none;
+    stroke: var(--local-dimensions-info-ink);
+    stroke-width: calc(2px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-linemark--on path {
+    stroke: var(--local-dimensions-focus-ring);
+    stroke-dasharray: none;
+}
+
+.local-dimensions-hubv2-linemark--on rect {
+    stroke: var(--local-dimensions-focus-ring);
+}
+
+.local-dimensions-hubv2-canvas[data-line] .react-flow__edges {
+    opacity: 0.35;
+}
+
+.local-dimensions-hubv2-canvas[data-line-over] .react-flow__pane::before {
+    cursor: pointer;
+}
+
+/* The line's toolbar has the place: a card's would come out from under it. */
+.local-dimensions-hubv2-canvas[data-line-open] .local-dimensions-hubv2-cardtools {
+    visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-canvas .react-flow__edges {
+        transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+    }
 }
 
 /* The browser forces the text's colour and none on a drawn line; its width and its dashes still tell one kind from another. */
 @media (forced-colors: active) {
-    .local-dimensions-hubv2 .react-flow__edges .react-flow__edge-path {
+    .local-dimensions-hubv2 .react-flow__edges .react-flow__edge-path,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linemark path,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linemark rect {
         stroke: currentcolor;
+    }
+
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linemark--on path,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linemark--on rect {
+        stroke: highlight;
     }
 }
 
@@ -11372,6 +11456,212 @@ button.local-dimensions-hubv2-fold-row:hover {
     bottom: var(--local-dimensions-hubv2-coverroom);
 }
 
+/* The toolbar of a relation's line that is open (LineTools.tsx), over the cards. It is held clear of what stands at the map's foot,
+   and lies over that in a map too low for both: it has the focus. It is as wide as its words, and never wider than the map. */
+.local-dimensions-hubv2-linetools {
+    position: absolute;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: calc(100% - 1rem);
+    min-height: 2.5rem;
+    padding: 0.1875rem;
+    padding-inline-start: 0.375rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-md);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    pointer-events: auto;
+}
+
+.local-dimensions-hubv2-linetools-names,
+.local-dimensions-hubv2-linetools-acts {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-linetools-acts {
+    flex: none;
+}
+
+.local-dimensions-hubv2-linetools:not(.local-dimensions-hubv2-linetools--stacked) .local-dimensions-hubv2-linetools-acts {
+    padding-inline-start: 0.375rem;
+    border-inline-start: 1px solid var(--local-dimensions-line);
+}
+
+/* Where the map is narrow the two names stand over the buttons, each with half of the line. */
+.local-dimensions-hubv2-linetools--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.375rem;
+}
+
+.local-dimensions-hubv2-linetools--stacked .local-dimensions-hubv2-linetools-acts {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+/* At the map's foot it has a line of its own, over the map's tools; what it does is at the end of it, so that the button that goes
+   on to the next line is in one place whatever the names are. */
+.local-dimensions-hubv2-linetools--foot {
+    position: static;
+    flex: 1 0 100%;
+    max-width: 100%;
+}
+
+.local-dimensions-hubv2-linetools--foot .local-dimensions-hubv2-linetools-acts {
+    margin-inline-start: auto;
+}
+
+.local-dimensions-hubv2-linetools-name,
+.local-dimensions-hubv2-linetools-list {
+    display: flex;
+    min-width: 0;
+    min-height: 2rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linetools-name {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    max-width: 9rem;
+}
+
+.local-dimensions-hubv2-linetools--stacked .local-dimensions-hubv2-linetools-name {
+    flex: 0 1 auto;
+    max-width: calc(50% - 0.875rem);
+}
+
+.local-dimensions-hubv2-linetools-list {
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.local-dimensions-hubv2-linetools-name:hover,
+.local-dimensions-hubv2-linetools-list:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-linetools-name:focus-visible,
+.local-dimensions-hubv2-linetools-list:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-hubv2-linetools-text,
+.local-dimensions-hubv2-linetools-id {
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-linetools-id {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.local-dimensions-hubv2-linetools-sign,
+.local-dimensions-hubv2-linetools-open {
+    flex: none;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-linetools .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    white-space: nowrap;
+}
+
+/* It keeps the focus while it waits, and Bootstrap fills a button that has it. */
+.local-dimensions-hubv2-linetools .btn[aria-disabled="true"],
+.local-dimensions-hubv2-linetools .btn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-linetools .btn[aria-disabled="true"]:focus-visible,
+.local-dimensions-hubv2-linelist .local-dimensions-hubv2-iconbtn[aria-disabled="true"] {
+    border-color: var(--local-dimensions-line);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-linetools-wrong {
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-hubv2-linetools-next {
+    gap: 0.25rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* The relations a line stands for (LineTools.tsx), in a list of the bar's kind. */
+.local-dimensions-hubv2-linelist-title {
+    margin: 0;
+    padding: 0.25rem 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linelist li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-linelist li + li {
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-linelist-pair {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-linelist .local-dimensions-hubv2-linetools-name {
+    flex: 0 1 auto;
+    max-width: calc(50% - 0.75rem);
+}
+
+.local-dimensions-hubv2-linelist .local-dimensions-hubv2-iconbtn {
+    flex: none;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-linetools-name,
+    .local-dimensions-hubv2-linetools-list,
+    .local-dimensions-hubv2-linetools .btn,
+    .local-dimensions-hubv2-linetools .local-dimensions-hubv2-iconbtn,
+    .local-dimensions-hubv2-linelist .local-dimensions-hubv2-iconbtn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
 /* What stands at the map's foot, over the map and taking no room of it. It sticks to the window's foot, above the bulk dock,
    where the page scrolls, as the tree's message does. It is as tall as what it holds, or that would rise out of the
    map where only its head is in the window. */
@@ -11514,8 +11804,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin-inline-start: 0;
 }
 
-/* Half as far off what is under it: on the lowest map that is what a card needs to be read over it. */
+/* Half as far off what is under it: on the lowest map that is what a card needs to be read over it. The legend shares the last line
+   with the map's tools, and the toolbar of a line stands over both, or it would take a line from between them. */
 @media (max-height: 30rem) {
+    .local-dimensions-hubv2-linetools--foot {
+        order: 1;
+    }
+
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapfoot {
         bottom: 0.5rem;
     }
@@ -13584,6 +13879,10 @@ button.local-dimensions-hubv2-linkname:hover {
     border-top-style: dashed;
 }
 
+.local-dimensions-hubv2-signline-dotted {
+    border-top-style: dotted;
+}
+
 .local-dimensions-hubv2-count {
     font-variant-numeric: tabular-nums;
 }
@@ -14139,7 +14438,9 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 }
 
-/* As dark as the words beside it: core's grey reads as a button that cannot be pressed, and here it is the way out. */
+/* As dark as the words beside it: core's grey reads as a button that cannot be pressed, and here it is the way out, or what is
+   done to a line. */
+.local-dimensions-hubv2-linetools .btn-outline-secondary,
 .local-dimensions-hubv2-peek .btn-outline-secondary,
 .local-dimensions-hubv2-dock--line .btn-outline-secondary {
     --bs-btn-color: var(--local-dimensions-ink);

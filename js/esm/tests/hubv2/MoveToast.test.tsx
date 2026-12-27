@@ -19,6 +19,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import MoveToast, {TOLD} from '../../src/hubv2/MoveToast';
 import type {MoveToastProps} from '../../src/hubv2/MoveToast';
@@ -35,7 +37,8 @@ const labels = {...Object.fromEntries(KEYS.map((key) => [key, key])), 'hubv2_und
  * @returns {object} What it calls.
  */
 const draw = (toast: Partial<MoveToastProps['toast']> = {}) => {
-    const calls = {onUndo: jest.fn(), onAgain: jest.fn(), onClose: jest.fn(), onTold: jest.fn(), onRoom: jest.fn()};
+    const calls = {onUndo: jest.fn(), onAgain: jest.fn(), onClose: jest.fn(), onTold: jest.fn(), onRoom: jest.fn(),
+        onPressed: jest.fn()};
     const said = '"A" moved to "B", position 1 of 2.';
     const view = render(<MoveToast labels={labels} {...calls}
         toast={{serial: 1, text: 'Moved to B', said, failed: false, undo: true, flight: null, standing: [], ...toast}} />);
@@ -121,6 +124,17 @@ describe('the message about a move', () => {
         expect(fireEvent.keyDown(screen.getByRole('button', {name: 'Undo'}), {key: 'Escape'})).toBe(false);
         document.removeEventListener('keydown', outside);
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells of a press on a button of its own before what that does, since it may close it', () => {
+        const {onPressed, onUndo} = draw();
+        onUndo.mockImplementation(() => expect(onPressed).toHaveBeenCalledTimes(1));
+        fireEvent.click(screen.getByRole('button', {name: 'Undo'}), {detail: 1});
+        expect([onPressed, onUndo].map((call) => call.mock.calls.length)).toEqual([1, 1]);
+        // The workspace gives it what keeps the second click from what is under the message.
+        const hub = readFileSync(join(__dirname, '../../src/hubv2/Hub.tsx'), 'utf8');
+        const [, name] = hub.match(/<MoveToast[^]*?onPressed=\{(\w+)\}/) ?? [];
+        expect(hub).toMatch(new RegExp(`const ${name} = useSecondClick\\(\\);`));
     });
 
     it('has what went wrong before over what is told now, each with its own button, and the focus stays on it', () => {
