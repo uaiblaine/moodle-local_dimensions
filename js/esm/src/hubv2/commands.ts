@@ -52,7 +52,7 @@ export type ActionId =
     | 'expandall' | 'collapseall' | 'addtop' | 'pickagain' | 'summary' | 'refresh'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
-    | 'fwnew' | 'fwimport'
+    | 'fwnew' | 'fwimport' | 'shortcuts'
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
 
 /**
@@ -75,8 +75,9 @@ export type ActionSpec = {
     group: number,
     // A local_dimensions string key, or `component:key`.
     label: string,
-    // A Font Awesome class.
+    // A Font Awesome class, and whether it points to a side, which is the other one in a page written right to left.
     icon: string,
+    turns?: boolean,
     shortcut?: Shortcut,
     danger?: boolean,
     // Only the outline has the inline editor (owner's decision H5).
@@ -154,9 +155,9 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'rename', scope: 'node', group: 1, label: 'hubv2_cmd_rename', icon: 'fa-i-cursor', shortcut: {key: 'F2'},
         outlineonly: true},
     {id: 'addchild', scope: 'node', group: 1, label: 'managecompetencies_addchild', icon: 'fa-plus', changes: true},
-    {id: 'quicksibling', scope: 'node', group: 1, label: 'hubv2_cmd_quicksibling', icon: 'fa-turn-down',
+    {id: 'quicksibling', scope: 'node', group: 1, label: 'hubv2_cmd_quicksibling', icon: 'fa-turn-down', turns: true,
         shortcut: {key: 'Enter', mod: true}, outlineonly: true, changes: true},
-    {id: 'quickchild', scope: 'node', group: 1, label: 'hubv2_cmd_quickchild', icon: 'fa-indent',
+    {id: 'quickchild', scope: 'node', group: 1, label: 'hubv2_cmd_quickchild', icon: 'fa-indent', turns: true,
         shortcut: {key: 'Enter', mod: true, shift: true}, outlineonly: true, offmenu: true, changes: true},
     {id: 'moveto', scope: 'node', group: 2, label: 'hubv2_cmd_moveto', icon: 'fa-folder-tree', changes: true},
     {id: 'movepick', scope: 'node', group: 2, label: 'hubv2_cmd_movepick', icon: 'fa-arrows-up-down-left-right',
@@ -178,7 +179,7 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'fwduplicate', scope: 'framework', group: 2, label: 'central_frameworks_duplicate', icon: 'fa-copy'},
     {id: 'fwexport', scope: 'framework', group: 2, label: 'hubv2_fw_export', icon: 'fa-download'},
     {id: 'fwdelete', scope: 'framework', group: 3, label: 'hubv2_fw_delete', icon: 'fa-trash', danger: true},
-    {id: 'moveroot', scope: 'move', group: 1, label: 'hubv2_moveroot', icon: 'fa-turn-up', changes: true},
+    {id: 'moveroot', scope: 'move', group: 1, label: 'hubv2_moveroot', icon: 'fa-turn-up', turns: true, changes: true},
     {id: 'movecancel', scope: 'move', group: 1, label: 'hubv2_movecancel', icon: 'fa-xmark'},
     {id: 'undomove', scope: 'workspace', group: 0, label: 'hubv2_cmd_undomove', icon: 'fa-rotate-left',
         shortcut: {key: 'Z', mod: true}},
@@ -202,13 +203,25 @@ export const ACTIONS: ActionSpec[] = [
         shortcut: {key: 'F8'}},
     {id: 'prevfinding', scope: 'workspace', group: 5, label: 'hubv2_cmd_prevfinding', icon: 'fa-arrow-up',
         shortcut: {key: 'F8', shift: true}},
-    {id: 'backfindings', scope: 'workspace', group: 5, label: 'hubv2_cmd_backfindings', icon: 'fa-arrow-left'},
+    {id: 'backfindings', scope: 'workspace', group: 5, label: 'hubv2_cmd_backfindings', icon: 'fa-arrow-left',
+        turns: true},
+    {id: 'shortcuts', scope: 'workspace', group: 6, label: 'hubv2_keys', icon: 'fa-regular fa-circle-question',
+        shortcut: {key: '?'}},
     {id: 'fwnew', scope: 'structures', group: 1, label: 'central_frameworks_new', icon: 'fa-plus'},
     {id: 'fwimport', scope: 'structures', group: 1, label: 'central_frameworks_import_title', icon: 'fa-upload'},
     {id: 'bulkappearance', scope: 'bulk', group: 1, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
     {id: 'bulkmove', scope: 'bulk', group: 1, label: 'hubv2_bulk_move', icon: 'fa-folder-tree', changes: true},
     {id: 'bulkdelete', scope: 'bulk', group: 2, label: 'hubv2_bulk_delete', icon: 'fa-trash', danger: true, changes: true},
 ];
+
+/**
+ * The classes an action's icon is drawn with.
+ *
+ * @param {object} action The action, or what stands for it in a menu or in the palette.
+ * @returns {string} The classes.
+ */
+export const iconClass = ({icon, turns}: {icon?: string, turns?: boolean}): string =>
+    `fa ${icon ?? 'fa-circle'}${turns ? ' local-dimensions-hubv2-chevron' : ''}`;
 
 /** The views the palette switches to, by action. */
 export const VIEW_ACTIONS: Partial<Record<ActionId, Layout>> = {viewoutline: 'outline', viewmap: 'map', viewboth: 'both'};
@@ -504,24 +517,28 @@ const withMod = (key: KeyPress): boolean => !!(key.ctrlKey || key.metaKey);
 const bare = (key: KeyPress): boolean => !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey;
 
 /**
- * The checker's walk: F8 to the next finding, Shift+F8 to the previous one; with Ctrl, Cmd or Alt the key is the
- * browser's.
+ * The checker's walk, F8 to the next finding and Shift+F8 to the previous one, and "?" for the list of the keys, whose Shift the
+ * keyboard's language decides; with Ctrl, Cmd or Alt the key is the browser's.
  *
  * @param {object} key The key and its modifiers.
  * @returns {string|null} The command.
  */
-const findingCommand = (key: KeyPress): KeyCommand | null => {
-    if (key.key !== 'F8' || key.altKey || withMod(key)) {
+const lookingCommand = (key: KeyPress): KeyCommand | null => {
+    if (key.altKey || withMod(key)) {
         return null;
     }
-    return key.shiftKey ? 'prevfinding' : 'nextfinding';
+    if (key.key === 'F8') {
+        return key.shiftKey ? 'prevfinding' : 'nextfinding';
+    }
+    return key.key === '?' ? 'shortcuts' : null;
 };
 
 /**
  * The commands both panes share: the menu (Shift+F10, the context-menu key), the palette (Ctrl+K,
  * Cmd+K), reordering (Alt+Up, Alt+Down, as core's reorder lists do), editing (Alt+Enter, the double click's
  * key: Enter alone selects), Delete, which still confirms, undoing the last move (Ctrl+Z, Cmd+Z, heard on the page: the
- * focus may be on nothing) and the checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it).
+ * focus may be on nothing), the checker's walk (F8 and Shift+F8, the workspace root's, wherever the focus is in it) and the
+ * list of the keys ("?", with Shift or without, as the keyboard's language has it).
  *
  * @param {object} key The key and its modifiers.
  * @returns {string|null} The command.
@@ -535,9 +552,9 @@ const sharedCommand = (key: KeyPress): KeyCommand | null => {
     if (letter && withMod(key) && !key.altKey && !key.shiftKey) {
         return letter;
     }
-    const finding = findingCommand(key);
-    if (finding) {
-        return finding;
+    const looking = lookingCommand(key);
+    if (looking) {
+        return looking;
     }
     const alted: Record<string, ActionId> = {ArrowUp: 'moveup', ArrowDown: 'movedown', Enter: 'edit'};
     if (key.altKey && !withMod(key) && !key.shiftKey && alted[key.key]) {
@@ -577,30 +594,39 @@ const authoringCommand = (key: KeyPress): KeyCommand | null => {
 export const shortcutAction = (key: KeyPress, pane: 'outline' | 'map'): KeyCommand | null =>
     sharedCommand(key) ?? (pane === 'outline' ? authoringCommand(key) : null);
 
-/** The key caps of the arrows, which read better as arrows. */
-const KEY_CAPS: Record<string, string> = {ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'Del'};
+/** The key caps of the arrows, which read better as arrows, and of what a keyboard has printed on others. */
+const KEY_CAPS: Record<string, string> = {
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'Del', Escape: 'Esc', ContextMenu: '☰',
+};
+
+/** What a sign on a cap is called. */
+const SPOKEN: Record<string, string> = {'⌘': 'Command', '⌥': 'Option', '⇧': 'Shift', '⌦': 'Forward Delete', '☰': 'Menu'};
 
 /**
- * The caps a shortcut is drawn with: the modifiers in the platform's order and words, then the key.
+ * The caps a shortcut is drawn with: the modifiers in the platform's order and words, then the key. A Mac has them as its menus do:
+ * Option, Shift, Command.
  *
  * @param {object} shortcut The shortcut.
  * @param {boolean} mac Whether the viewer is on a Mac.
  * @returns {Array} The caps.
  */
 export const shortcutCaps = (shortcut: Shortcut, mac: boolean): string[] => {
-    const caps: string[] = [];
-    if (shortcut.mod) {
-        caps.push(mac ? '⌘' : 'Ctrl');
-    }
-    if (shortcut.alt) {
-        caps.push(mac ? '⌥' : 'Alt');
-    }
-    if (shortcut.shift) {
-        caps.push(mac ? '⇧' : 'Shift');
-    }
-    caps.push(KEY_CAPS[shortcut.key] ?? shortcut.key);
-    return caps;
+    const held: [boolean | undefined, string][] = mac
+        ? [[shortcut.alt, '⌥'], [shortcut.shift, '⇧'], [shortcut.mod, '⌘']]
+        : [[shortcut.mod, 'Ctrl'], [shortcut.alt, 'Alt'], [shortcut.shift, 'Shift']];
+    const cap = mac && shortcut.key === 'Delete' ? '⌦' : KEY_CAPS[shortcut.key] ?? shortcut.key;
+    return [...held.filter(([on]) => on).map(([, sign]) => sign), cap];
 };
+
+/**
+ * A shortcut as it is said: its caps by their names.
+ *
+ * @param {object} shortcut The shortcut.
+ * @param {boolean} mac Whether the viewer is on a Mac.
+ * @returns {string} The words.
+ */
+export const spokenShortcut = (shortcut: Shortcut, mac: boolean): string =>
+    shortcutCaps(shortcut, mac).map((cap) => SPOKEN[cap] ?? cap).join('+');
 
 /**
  * A shortcut as aria-keyshortcuts spells it.

@@ -44,7 +44,7 @@
 import {useEffect, useState} from 'react';
 import type {RefObject} from 'react';
 import {notifyError} from './amd';
-import {shortcutCaps, specOf} from './commands';
+import {specOf, spokenShortcut} from './commands';
 import type {Shortcut} from './commands';
 import {createLane} from './lane';
 import {outcomeWords} from './move';
@@ -463,9 +463,8 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         const say = (words: MoveWords, undo: boolean, lost: Flight | null): void => {
             serial++;
             post({...words, serial, undo, flight: lost, standing: standing()});
-            const caps = shortcutCaps(specOf('undomove').shortcut as Shortcut, mac)
-                .map((cap) => (cap === '⌘' ? 'Command' : cap)).join('+');
-            at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, caps)}` : words.said);
+            const keys = spokenShortcut(specOf('undomove').shortcut as Shortcut, mac);
+            at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, keys)}` : words.said);
         };
 
         /**

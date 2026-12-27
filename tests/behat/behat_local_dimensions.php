@@ -192,7 +192,8 @@ class behat_local_dimensions extends behat_base {
      *
      * @Then /^the "(?P<token_string>[^"]*)" colour token should resolve to "(?P<value_string>[^"]*)"$/
      * @param string $token Token name without the leading dashes.
-     * @param string $value Expected resolved value, normalised (lower-case, whitespace-collapsed).
+     * @param string $value Expected resolved value. A space after a comma and a zero before a point say nothing: core writes a
+     *                      page's values again in its own way when it is written right to left.
      * @return void
      */
     public function the_colour_token_should_resolve_to(string $token, string $value): void {
@@ -205,7 +206,7 @@ class behat_local_dimensions extends behat_base {
                 . $escaped . '\');'
         );
         $normalise = static function (string $raw): string {
-            return strtolower(trim(preg_replace('/\s+/', ' ', $raw)));
+            return strtolower(trim(preg_replace(['/\s+/', '/, /', '/(?<![\d.])0(?=\.\d)/'], [' ', ',', ''], $raw)));
         };
         if ($normalise($actual) !== $normalise($value)) {
             throw new ExpectationException(

@@ -1,0 +1,1 @@
+s/ \|\| event\?\.target === element//;

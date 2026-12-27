@@ -52,8 +52,6 @@
 import {useEffect, useRef, useState} from 'react';
 import type {CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject} from 'react';
 import {levelTerm} from './columns';
-import {shortcutCaps} from './commands';
-import type {Shortcut} from './commands';
 import {DropLine} from './DragLayer';
 import type {Cue} from './droptarget';
 import {isHexColour} from './html';
@@ -121,9 +119,6 @@ const DISPLAY_LABELS: Record<DisplayOption, keyof Labels> = {
 /** The inline editor and where it stands: after a row, or in place of one (a rename). */
 export type OutlineEditor = {key: string, replace: boolean, node: ReactNode};
 
-/** One key, or one gesture of the mouse in a word, of the hint row at the outline's foot. */
-export type OutlineHint = {label: string} & ({shortcut: Shortcut} | {gesture: string});
-
 /** The outline's props. */
 export type OutlineProps = {
     labels: Labels,
@@ -152,7 +147,6 @@ export type OutlineProps = {
     toolsFor: (row: OutlineRow, hovered: boolean) => ItemTools | null,
     menuOpen: number | null,
     editor: OutlineEditor | null,
-    hints: OutlineHint[],
     mac: boolean,
     // What the lens shown puts on each competency's row (lenses.ts); empty without a lens.
     marks: Map<number, ItemMark>,
@@ -718,7 +712,7 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
  */
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
-        listRef, actions, display, narrow, toolsFor, menuOpen, editor, hints, mac, marks, findings, findingwords, impact,
+        listRef, actions, display, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords, impact,
         multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, asked,
         landed} = props;
     const scrolled = useRef<string | null>(null);
@@ -943,19 +937,6 @@ const Outline = (props: OutlineProps): ReactNode => {
                 {legend}
             </div>
             {loading.length > 0 ? <span className="visually-hidden" role="status">{labels.hubv2_loading}</span> : null}
-            {hints.length > 0 && !empty ? (
-                <p className="local-dimensions-hubv2-ohints">
-                    {hints.map((hint) => (
-                        <span key={hint.label} className="local-dimensions-hubv2-ohint">
-                            <span className="local-dimensions-hubv2-keys">
-                                {('gesture' in hint ? [hint.gesture] : shortcutCaps(hint.shortcut, mac))
-                                    .map((cap) => <kbd key={cap}>{cap}</kbd>)}
-                            </span>
-                            {hint.label}
-                        </span>
-                    ))}
-                </p>
-            ) : null}
             {empty ? (
                 <div className="local-dimensions-hubv2-oempty">
                     <span className="local-dimensions-hubv2-oempty-icon" aria-hidden="true"><i className="fa fa-sitemap" /></span>

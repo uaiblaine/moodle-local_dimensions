@@ -1,1 +1,1 @@
-s/(> \.local-dimensions-hubv2-bulkdialog > \.local-dimensions-hubv2-dialog-body \{\s*)flex: none;/$1/;
+s/scrim--low > \.local-dimensions-hubv2-bulkdialog > \.local-dimensions-hubv2-dialog-body,/scrim--low > .local-dimensions-none,/;

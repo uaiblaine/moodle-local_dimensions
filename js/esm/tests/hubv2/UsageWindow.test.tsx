@@ -197,8 +197,8 @@ describe('the window', () => {
     });
 
     it('scrolls as a whole in a low window: a new list begins at its beginning, and the end is the page\'s to see', async() => {
-        const {matchMedia} = window;
-        window.matchMedia = ((query: string) => ({matches: query === '(max-height: 30rem)'})) as typeof window.matchMedia;
+        Object.defineProperty(window, 'visualViewport', {configurable: true,
+            value: Object.assign(new EventTarget(), {height: 400, scale: 1, offsetTop: 0})});
         await open();
         expect(root).toBeNull();
         const box = screen.getByRole('dialog');
@@ -206,7 +206,7 @@ describe('the window', () => {
         fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'c4'}});
         await wait(300);
         expect(box.scrollTop).toBe(0);
-        window.matchMedia = matchMedia;
+        Reflect.deleteProperty(window, 'visualViewport');
     });
 
     it('goes from tab to tab with the arrows, one stop for the Tab key, and drops the text', async() => {

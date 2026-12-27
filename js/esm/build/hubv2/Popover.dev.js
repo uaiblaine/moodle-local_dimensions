@@ -25,6 +25,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { stands } from "./layerfocus";
 import { placePopover } from "./menukeys";
+import { inSight, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), [tabindex="0"]';
 const ALONGSIDE = '.local-dimensions-hubv2-menu, [data-region="move-toast"]';
 const Popover = /* @__PURE__ */ __name((props) => {
@@ -54,7 +55,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0)
     );
     needed.current = least;
-    const view = { width: window.innerWidth, height: window.innerHeight };
+    const view = { width: window.innerWidth, height: inSight().height };
     const next = placePopover(from.getBoundingClientRect(), { width: wide, least }, view, backwards);
     setPlace(next);
     setShort(next.maxheight < least);
@@ -75,6 +76,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       window.removeEventListener("scroll", position, true);
     };
   }, [position, anchor]);
+  useInSight(position);
   useEffect(() => {
     const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     (coarse ? box.current : initialFocus.current ?? box.current)?.focus({ preventScroll: true });
@@ -141,23 +143,23 @@ const Popover = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("div", { ref: headbox, className: "local-dimensions-hubv2-popover-head", children: head }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 247,
+            lineNumber: 251,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-body", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 249,
+              lineNumber: 253,
               columnNumber: 17
             }),
             foot ? /* @__PURE__ */ jsxDEV("div", { ref: footbox, className: "local-dimensions-hubv2-popover-foot", children: foot }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 250,
+              lineNumber: 254,
               columnNumber: 25
             }) : null
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 248,
+            lineNumber: 252,
             columnNumber: 13
           })
         ]
@@ -166,7 +168,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 234,
+        lineNumber: 238,
         columnNumber: 9
       }
     ),

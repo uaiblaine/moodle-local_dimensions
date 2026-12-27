@@ -217,3 +217,57 @@ Feature: Run the Competency hub's commands from the keyboard
     And I should not see "On Domain A" in the ".local-dimensions-hubv2-palette" "css_element"
     And I should not see "Move to" in the ".local-dimensions-hubv2-palette" "css_element"
     And I should not see "Delete" in the ".local-dimensions-hubv2-palette" "css_element"
+
+  Scenario: The keys are listed by the button, by a key on an item and by the commands, and the focus comes back
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    When I click on "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"
+    Then I should see "Rename (outline)" in the "Keyboard shortcuts" "dialogue"
+    And I should see "Pick its whole level" in the "Keyboard shortcuts" "dialogue"
+    And I press the escape key
+    And "Keyboard shortcuts" "dialogue" should not exist
+    And the focused element is "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"
+    # "?" is heard on the buttons of the bar.
+    When I type "?"
+    Then "Keyboard shortcuts" "dialogue" should exist
+    And I press the escape key
+    And "Keyboard shortcuts" "dialogue" should not exist
+    And the focused element is "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"
+    # And on every item of the panes, the structure's row among them, which is no competency.
+    And I set the focus on the "Display options" "button"
+    And I press the tab key
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    When I type "?"
+    Then "Keyboard shortcuts" "dialogue" should exist
+    And I press the escape key
+    And "Keyboard shortcuts" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    # The commands have it too.
+    When I press the ctrl k key
+    And I type "Keyboard"
+    And I press the enter key
+    Then "Keyboard shortcuts" "dialogue" should exist
+    And ".local-dimensions-hubv2-palette" "css_element" should not exist
+    And I press the escape key
+    And "Keyboard shortcuts" "dialogue" should not exist
+    And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
+    # In a field it is a character like any other.
+    When I set the focus on the "Search the tree" "field"
+    And I type "?"
+    Then the field "Search the tree" matches value "?"
+    And "Keyboard shortcuts" "dialogue" should not exist
+
+  Scenario: A reader's list of the keys has no key that changes anything
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    When I click on "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"
+    Then I should see "Show its details" in the "Keyboard shortcuts" "dialogue"
+    And I should see "Zoom the map" in the "Keyboard shortcuts" "dialogue"
+    And I should not see "Rename" in the "Keyboard shortcuts" "dialogue"
+    And I should not see "Delete" in the "Keyboard shortcuts" "dialogue"
+    And I should not see "Pick" in the "Keyboard shortcuts" "dialogue"
+    And I press the escape key
+    And "Keyboard shortcuts" "dialogue" should not exist
+    And the focused element is "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"

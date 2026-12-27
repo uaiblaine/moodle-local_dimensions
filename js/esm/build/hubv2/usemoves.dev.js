@@ -30,7 +30,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useEffect, useState } from "react";
 import { notifyError } from "./amd";
-import { shortcutCaps, specOf } from "./commands";
+import { specOf, spokenShortcut } from "./commands";
 import { createLane } from "./lane";
 import { outcomeWords } from "./move";
 import { isRefusal, offerEvent, readAgain, runMove, undoAsk } from "./moves";
@@ -219,8 +219,8 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     const say = /* @__PURE__ */ __name((words, undo, lost) => {
       serial++;
       post({ ...words, serial, undo, flight: lost, standing: standing() });
-      const caps = shortcutCaps(specOf("undomove").shortcut, mac).map((cap) => cap === "\u2318" ? "Command" : cap).join("+");
-      at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, caps)}` : words.said);
+      const keys = spokenShortcut(specOf("undomove").shortcut, mac);
+      at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, keys)}` : words.said);
     }, "say");
     const settle = /* @__PURE__ */ __name(async (next, outcome) => {
       const wrote2 = flight !== null;

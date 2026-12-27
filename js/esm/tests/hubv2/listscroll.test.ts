@@ -21,24 +21,14 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LOW_WINDOW, scrollerOf} from '../../src/hubv2/listscroll';
-
-const {matchMedia} = window;
-afterEach(() => {
-    window.matchMedia = matchMedia;
-});
-
-/** The browser's window, low or not. */
-const low = (islow: boolean): void => {
-    window.matchMedia = ((query: string) => ({matches: islow && query === LOW_WINDOW})) as typeof window.matchMedia;
-};
+import {scrollerOf} from '../../src/hubv2/listscroll';
+import {LOW} from '../../src/hubv2/visibleheight';
 
 it('is the list, and the whole window where the browser\'s is low', () => {
-    document.body.innerHTML = '<div role="dialog"><div id="list"></div></div><div id="alone"></div>';
-    const [list, alone] = ['list', 'alone'].map((id) => document.getElementById(id));
-    low(false);
+    document.body.innerHTML = '<div id="veil"><div role="dialog"><div id="list"></div></div></div><div id="alone"></div>';
+    const [veil, list, alone] = ['veil', 'list', 'alone'].map((id) => document.getElementById(id));
     expect(scrollerOf(list)).toBe(list);
-    low(true);
+    veil?.classList.add(LOW);
     expect(scrollerOf(list)).toBe(document.querySelector('[role="dialog"]'));
     expect(scrollerOf(alone)).toBe(alone);
     expect(scrollerOf(null)).toBeNull();

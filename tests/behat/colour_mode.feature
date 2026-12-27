@@ -30,7 +30,7 @@ Feature: The plugin's colours follow the host page and nothing else
     Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
     And I remember the page background colour
     And the ".local-dimensions-hubv2-panel" element background should still match the page
-    And the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 10%)"
+    And the "local-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.1)"
 
   Scenario: The hub follows the host into dark mode and never diverges from it, in both of its tabs
     When I visit "/local/dimensions/central.php"
@@ -59,6 +59,18 @@ Feature: The plugin's colours follow the host page and nothing else
     When I visit "/local/dimensions/central.php"
     Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
     When the page colour mode is "dark"
-    Then the "local-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)"
-    And the "local-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)"
+    Then the "local-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.55)"
+    And the "local-dimensions-scrim" colour token should resolve to "rgba(29, 33, 37, 0.72)"
     And the "local-dimensions-favourite" colour token should resolve to "#e8590c"
+
+  # Core parses the whole stylesheet for such a page and drops what it cannot read. That its own parser takes every colour of the
+  # sheet is colour_tokens_test's; that the page asks for the sheet it makes of them is seen here alone.
+  Scenario: The veil and the shadow stay on a page written right to left
+    Given the following "language customisations" exist:
+      | component       | stringid      | value |
+      | core_langconfig | thisdirection | rtl   |
+    When I visit "/local/dimensions/central.php"
+    Then I should see "Behat framework" in the ".local-dimensions-hubv2-tree" "css_element"
+    And "html[dir='rtl']" "css_element" should exist
+    And the "local-dimensions-scrim" colour token should resolve to "rgba(255, 255, 255, 0.72)"
+    And the "local-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.1)"
