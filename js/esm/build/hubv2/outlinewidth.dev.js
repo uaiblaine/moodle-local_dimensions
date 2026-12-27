@@ -16,6 +16,7 @@ const MAP_RESERVE = 320;
 const WHOLE_TOOLBAR = 240;
 const ROW_FRAME = 82;
 const BAND_FRAME = 10;
+const BOX_FRAME = 18;
 const NAME_LEAST = 64;
 const INDENT = { whole: 1, narrow: 0.625 };
 const UNMEASURED = { width: 0, narrow: false, coarse: false };
@@ -23,15 +24,16 @@ const STORAGE_KEY = "local_dimensions_hubv2_outline_width";
 const outlineBounds = /* @__PURE__ */ __name((panes) => ({ ...OUTLINE_WIDTH, room: Math.max(0, panes - MAP_RESERVE) }), "outlineBounds");
 const indentOf = /* @__PURE__ */ __name((level, narrow) => Math.max(0, level - 2) * (narrow ? INDENT.narrow : INDENT.whole), "indentOf");
 const toolsWidth = /* @__PURE__ */ __name((tools, coarse) => {
-  const button = coarse ? 40 : 28;
-  return 6 + { more: button, three: button * 3 + 4, all: 112 + button * 3 + 15 }[tools];
+  const button = coarse ? 44 : 28;
+  return 6 + { more: button, two: button * 2 + 2, three: button * 3 + 4, all: 112 + button * 3 + 15 }[tools];
 }, "toolsWidth");
-const nameRoom = /* @__PURE__ */ __name((room, level, tools) => room.width - ROW_FRAME + (level === 1 ? BAND_FRAME : 0) - indentOf(level, room.narrow) * 16 - toolsWidth(tools, room.coarse), "nameRoom");
+const nameRoom = /* @__PURE__ */ __name((room, level, tools) => room.width - ROW_FRAME + (room.boxless ? BOX_FRAME : 0) + (level === 1 ? BAND_FRAME : 0) - indentOf(level, room.narrow) * 16 - toolsWidth(tools, room.coarse), "nameRoom");
 const rowTools = /* @__PURE__ */ __name((room, level) => {
   if (room.width === 0) {
     return "all";
   }
-  return ["all", "three"].find((tools) => nameRoom(room, level, tools) >= NAME_LEAST && room.width - 16 - toolsWidth(tools, room.coarse) >= room.width / 2) ?? "more";
+  const steps = room.stacked ? ["two"] : ["all", "three"];
+  return steps.find((tools) => nameRoom(room, level, tools) >= NAME_LEAST && room.width - 16 - toolsWidth(tools, room.coarse) >= room.width / 2) ?? "more";
 }, "rowTools");
 const takeStoredWidth = /* @__PURE__ */ __name(() => {
   try {
@@ -44,6 +46,7 @@ const takeStoredWidth = /* @__PURE__ */ __name(() => {
 }, "takeStoredWidth");
 export {
   BAND_FRAME,
+  BOX_FRAME,
   MAP_RESERVE,
   NAME_LEAST,
   OUTLINE_WIDTH,

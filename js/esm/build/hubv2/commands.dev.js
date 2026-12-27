@@ -225,7 +225,7 @@ const managersState = /* @__PURE__ */ __name((id, context) => {
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
   if (view) {
-    return view === context.layout ? "hidden" : "enabled";
+    return view === context.layout || view === "both" && context.stacked ? "hidden" : "enabled";
   }
   const lens = LENS_ACTIONS[spec.id];
   if (lens) {

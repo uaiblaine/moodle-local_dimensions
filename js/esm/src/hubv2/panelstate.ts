@@ -27,8 +27,13 @@
  * A hidden panel shows itself for as long as something lives only there: what fills it, a way back, a move in progress; the picks
  * only once they were asked for. It is hidden again after, and nothing of it is saved.
  *
+ * Where the panes do not fit side by side the panel is a sheet (PanelSheet.tsx), drawn while it is up and at no other time: the
+ * person's own choice to hide it says nothing there. What filled it as it went down waits to be gone back to (lowered()), or
+ * "See the details" would open a list.
+ *
  * Node-local by nature: the kept view lives in this page's module, so that a tab drawn again, which mounts the workspace
- * afresh, does not lose it.
+ * afresh, does not lose it. Where the map was left is kept beside it and never in React's state: it changes at every frame of a
+ * pan, and the workspace would be drawn at each.
  *
  * @module     local_dimensions/hubv2/panelstate
  * @copyright  2026 Anderson Blaine
@@ -36,7 +41,9 @@
  */
 
 import type {Measure} from './insights';
+import type {Viewport} from './keynav';
 import type {UsageKind} from './types';
+import type {MapMeasure} from './useframing';
 
 /** What fills the panel in place of what is selected. */
 export type Filling = 'checker' | 'list' | 'picks';
@@ -149,6 +156,19 @@ export const putAside = (content: Content): Content =>
     ({...content, filling: null, ways: [...content.ways.filter((way) => way !== 'picks'), 'picks'], asked: undefined});
 
 /**
+ * What the panel holds once the sheet it is drawn in goes down, or while it does not come up: what filled it can be gone back to,
+ * where it was left, and what is selected is what there is to describe.
+ *
+ * @param {object} content What it held.
+ * @returns {object} What it holds, the same object when nothing filled it.
+ */
+export const lowered = (content: Content): Content => {
+    const {filling, ways} = content;
+    return filling === null ? content
+        : {...content, filling: null, ways: [...ways.filter((way) => way !== filling), filling], asked: undefined};
+};
+
+/**
  * What the panel holds once something is opened in it.
  *
  * @param {object} content What it held.
@@ -199,8 +219,9 @@ export const leftLast = ({filling, ways}: Content): Filling | null => (filling =
 
 /** What decides whether the panel is drawn. */
 export type PanelFacts = Content & {
-    // The panes stand one under the other: nothing is hidden there.
+    // The workspace is too narrow for its panes side by side: the panel is a sheet there, and this says whether it is up.
     stacked: boolean,
+    sheet: boolean,
     // The viewer's own choice, which is saved.
     hidden: boolean,
     moving: boolean,
@@ -212,8 +233,12 @@ export type PanelFacts = Content & {
  * @param {object} facts The facts.
  * @returns {boolean} Whether it is.
  */
-export const panelDrawn = ({stacked, hidden, moving, filling, ways, asked}: PanelFacts): boolean =>
-    stacked || !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== 'picks' || asked === true));
+export const panelDrawn = ({stacked, sheet, hidden, moving, filling, ways, asked}: PanelFacts): boolean => {
+    if (stacked) {
+        return sheet;
+    }
+    return !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== 'picks' || asked === true));
+};
 
 /**
  * Whether the panel shows what is selected: what fills it, while something does, is all there is in it.
@@ -222,6 +247,19 @@ export const panelDrawn = ({stacked, hidden, moving, filling, ways, asked}: Pane
  * @returns {boolean} Whether it does.
  */
 export const showsSelection = (facts: PanelFacts): boolean => panelDrawn(facts) && facts.filling === null;
+
+/**
+ * Whether the peek is at the workspace's foot: on a narrow one, unless the bulk dock has the place, as it has while a press picks;
+ * and through a move, whose way out it holds.
+ *
+ * @param {boolean} stacked Whether the workspace is narrow.
+ * @param {boolean} moving Whether a new parent is being picked.
+ * @param {number} picks How many are picked.
+ * @param {boolean} several Whether a press picks.
+ * @returns {boolean} Whether it is.
+ */
+export const peekDrawn = (stacked: boolean, moving: boolean, picks: number, several: boolean = false): boolean =>
+    stacked && (moving || picks === 0) && !several;
 
 /** What stays while the page does. */
 export type KeptView = {
@@ -234,7 +272,12 @@ export type KeptView = {
     measure: Measure,
     // Whether the workspace covers the page.
     expanded: boolean,
+    // The view a narrow workspace shows; null until one is pressed there. The one chosen on a wide page is another (useview.ts).
+    narrow: Narrow | null,
 };
+
+/** The views of a narrow workspace, which shows one at a time. */
+export type Narrow = 'outline' | 'map';
 
 /** The view kept, null before the first workspace of the page. */
 let kept: KeptView | null = null;
@@ -245,7 +288,7 @@ let kept: KeptView | null = null;
  * @returns {object} The view.
  */
 export const keptView = (): KeptView => kept
-    ?? {folds: [], list: null, minimap: false, measure: 'courses', expanded: false};
+    ?? {folds: [], list: null, minimap: false, measure: 'courses', expanded: false, narrow: null};
 
 /**
  * Keep the view for the next workspace of this page.
@@ -255,6 +298,50 @@ export const keptView = (): KeptView => kept
  */
 export const keepView = (view: KeptView | null): void => {
     kept = view;
+};
+
+/** Where the map was left: of which structure, how it stood, and the item that was current then, by its key. */
+export type MapLeft = {frameworkid: number, view: Viewport, current: string};
+
+/** The one kept, null before a map of the page moved. */
+let left: MapLeft | null = null;
+
+/**
+ * Where the map of a structure was left on this page.
+ *
+ * @param {number} frameworkid The structure.
+ * @returns {object|null} It, null when its map was not drawn, or another structure's was since.
+ */
+export const mapLeft = (frameworkid: number): MapLeft | null => (left?.frameworkid === frameworkid ? left : null);
+
+/**
+ * Keep where the map stands.
+ *
+ * @param {object|null} now It; null forgets it.
+ * @returns {void}
+ */
+export const keepMapLeft = (now: MapLeft | null): void => {
+    left = now;
+};
+
+/** The size of the map that was drawn last and what stood on it, null before one was. */
+let stands: MapMeasure | null = null;
+
+/**
+ * How large the map drawn last was, and what stood on it: what tells whether a card was in sight where the map was left.
+ *
+ * @returns {object|null} It, null when none was drawn on this page.
+ */
+export const mapStood = (): MapMeasure | null => stands;
+
+/**
+ * Keep that. Apart from where the map stands, which changes at every frame of a pan while this does not.
+ *
+ * @param {object|null} now It; null forgets it.
+ * @returns {void}
+ */
+export const keepMapStood = (now: MapMeasure | null): void => {
+    stands = now;
 };
 
 /**

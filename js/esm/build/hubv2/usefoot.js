@@ -1,4 +1,4 @@
-import{useLayoutEffect as l,useState as m}from"react";import{pageScroller as f,scrollerOf as i}from"./scroller";/**
+import{useLayoutEffect as m,useState as f}from"react";import{pageScroller as i,scrollerOf as s}from"./scroller";/**
  * The room under the tree's last row for the message about a move, which lies over it.
  *
  * It is given at once and taken back only as far as nobody stands in it: taken from under a list scrolled to its end, the
@@ -8,4 +8,4 @@ import{useLayoutEffect as l,useState as m}from"react";import{pageScroller as f,s
  * @module     local_dimensions/hubv2/usefoot
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const a=e=>{const t=i(e);if(t===e)return e.scrollHeight-e.clientHeight-e.scrollTop;const n=t===f()?window.innerHeight:t.getBoundingClientRect().bottom;return e.getBoundingClientRect().bottom-n},g=(e,t)=>{const[n,o]=m(t);return l(()=>{if(n<=t){o(t);return}const r=()=>{if(e.current){const c=Math.max(0,Math.floor(a(e.current)));o(u=>Math.max(t,u-c))}};return r(),document.addEventListener("scroll",r,!0),()=>document.removeEventListener("scroll",r,!0)},[e,t,n]),n};export{g as useFoot};
+ */const a=e=>{const t=s(e);if(t===e)return e.scrollHeight-e.clientHeight-e.scrollTop;const n=t===i()?window.innerHeight:t.getBoundingClientRect().bottom;return e.getBoundingClientRect().bottom-n},d=(e,t)=>{const[n,o]=f(t),c=n>t;return m(()=>{if(!c){o(t);return}const r=()=>{if(e.current){const u=Math.max(0,Math.floor(a(e.current)));o(l=>Math.max(t,l-u))}};return r(),document.addEventListener("scroll",r,!0),()=>document.removeEventListener("scroll",r,!0)},[e,t,c]),n};export{d as useFoot};

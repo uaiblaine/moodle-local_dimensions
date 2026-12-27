@@ -50,14 +50,17 @@ export const ROW_FRAME = 82;
 /** The band's part of that, which the framework's row does without. */
 export const BAND_FRAME = 10;
 
+/** The box's part. */
+export const BOX_FRAME = 18;
+
 /** The least a toolbar leaves of a name, in pixels: about nine letters. */
 export const NAME_LEAST = 64;
 
 /** An indent of one level, in rem: in an outline of WHOLE_TOOLBAR pixels or more, and in a narrower one. */
 const INDENT = {whole: 1, narrow: 0.625};
 
-/** How much of its toolbar a row has room for: all of it, its first two actions and "More", or "More" alone. */
-export type RowTools = 'all' | 'three' | 'more';
+/** How much of its toolbar a row has: all of it, its first two actions and "More", its first one and "More", or "More" alone. */
+export type RowTools = 'all' | 'three' | 'two' | 'more';
 
 /** The room of the outline's rows. */
 export type RowRoom = {
@@ -67,6 +70,10 @@ export type RowRoom = {
     narrow: boolean,
     // Whether the pointer is a finger, for which the buttons are larger.
     coarse: boolean,
+    // Whether the workspace is narrow, and whether its rows keep no room for a box: nothing hovers there, and none is drawn before
+    // several are picked, when no row has a toolbar. Neither when not said.
+    stacked?: boolean,
+    boxless?: boolean,
 };
 
 /** The room before the outline is measured: enough for everything. */
@@ -94,7 +101,7 @@ export const indentOf = (level: number, narrow: boolean): number =>
     Math.max(0, level - 2) * (narrow ? INDENT.narrow : INDENT.whole);
 
 /**
- * What a row's toolbar takes of it, with its margin, in pixels: buttons of 28 px, or 40, two pixels apart. The word of the
+ * What a row's toolbar takes of it, with its margin, in pixels: buttons of 28 px, or 44, two pixels apart. The word of the
  * selected row's first button is given the room of a long one.
  *
  * @param {string} tools How much of the toolbar.
@@ -102,8 +109,8 @@ export const indentOf = (level: number, narrow: boolean): number =>
  * @returns {number} The width.
  */
 export const toolsWidth = (tools: RowTools, coarse: boolean): number => {
-    const button = coarse ? 40 : 28;
-    return 6 + {more: button, three: button * 3 + 4, all: 112 + button * 3 + 15}[tools];
+    const button = coarse ? 44 : 28;
+    return 6 + {more: button, two: button * 2 + 2, three: button * 3 + 4, all: 112 + button * 3 + 15}[tools];
 };
 
 /**
@@ -115,11 +122,13 @@ export const toolsWidth = (tools: RowTools, coarse: boolean): number => {
  * @returns {number} The width, under 0 where it does not fit.
  */
 export const nameRoom = (room: RowRoom, level: number, tools: RowTools): number =>
-    room.width - ROW_FRAME + (level === 1 ? BAND_FRAME : 0) - indentOf(level, room.narrow) * 16 - toolsWidth(tools, room.coarse);
+    room.width - ROW_FRAME + (room.boxless ? BOX_FRAME : 0) + (level === 1 ? BAND_FRAME : 0)
+        - indentOf(level, room.narrow) * 16 - toolsWidth(tools, room.coarse);
 
 /**
  * How much of its toolbar a row has room for (itemtools.ts). Decided for each row, since the level takes from the name what
  * a narrow outline does: the buttons leave the name NAME_LEAST pixels, and the row's middle, where a click selects it, clear.
+ * On a narrow workspace a row has two at most, measured as they are drawn.
  *
  * @param {object} room The room of the rows.
  * @param {number} level The row's level.
@@ -129,7 +138,8 @@ export const rowTools = (room: RowRoom, level: number): RowTools => {
     if (room.width === 0) {
         return 'all';
     }
-    return (['all', 'three'] as const).find((tools) => nameRoom(room, level, tools) >= NAME_LEAST
+    const steps: RowTools[] = room.stacked ? ['two'] : ['all', 'three'];
+    return steps.find((tools) => nameRoom(room, level, tools) >= NAME_LEAST
         && room.width - 16 - toolsWidth(tools, room.coarse) >= room.width / 2) ?? 'more';
 };
 

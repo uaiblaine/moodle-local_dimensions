@@ -22,6 +22,11 @@
  * What stands in the dock and in the panel's list goes with the last pick, by its own press, and the browser then gives the focus
  * to the page's body. One rule, here: it goes to the Tab stop of the pane last acted in, and from nobody who has it.
  *
+ * On a narrow workspace several can be picked by pressing them, where a finger has no box to press: a mode, turned on from the view
+ * options, in which a press picks or lets go, and the dock is there with nothing picked too. The mode alone changes what a press
+ * means, never the picks. Letting go of everything ends it, and a competency whose new parent is asked for; a workspace made wide
+ * has no use for it and keeps the picks, and has it again once it is narrow with some of them held.
+ *
  * A set that is cleared can be had back twice: at once, by the message's "Undo", and later by a command, as can the one that the
  * workspace leaves with (pickreturn.ts).
  *
@@ -59,10 +64,22 @@ export type BulkHost = {
     returning: ReturnHost,
 };
 
+/** What decides whether a press may pick by itself. */
+export type BulkPage = {
+    // The workspace is too narrow for its panes side by side, and a new parent is being picked.
+    stacked: boolean,
+    moving: boolean,
+};
+
 /** The picks of a workspace. */
 export type Bulk = {
     picked: Picked,
     pickedRef: RefObject<Picked>,
+    // Whether a press picks, and what turns that on for whoever may pick; clear() turns it off.
+    mode: boolean,
+    turnOn: () => void,
+    // Whether there is anything for clear() to end: a pick, or the mode.
+    some: boolean,
     // How many the last set let go of had, 0 for none.
     last: () => number,
     // Pick one or let it go: its box, Space, a click with Ctrl or Cmd.
@@ -77,6 +94,7 @@ export type Bulk = {
     letGo: (id: number) => void,
     // Let go of what was acted on. The others stay, those picked meanwhile too.
     release: (ids: number[]) => void,
+    // Let go of everything, the mode too, which can be undone.
     clear: () => void,
     // Pick a set again, those in closed branches too; `quiet` when the person did not ask. Resolves once it is done, never rejects.
     takeBack: (kept: Kept, quiet?: boolean) => Promise<void>,
@@ -89,15 +107,22 @@ export type Bulk = {
  * @param {number} frameworkid The structure.
  * @param {object} tree The tree as drawn.
  * @param {object} host What they need; set before anything is picked.
+ * @param {object} page What decides whether a press may pick by itself.
  * @returns {object} The picks, and what changes them.
  */
-export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHost | null>): Bulk => {
+export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHost | null>,
+    page: BulkPage = {stacked: false, moving: false}): Bulk => {
     const [picked, setPicked] = useState<Picked>(NONE);
     const pickedRef = useRef<Picked>(NONE);
     // Whether a set is being brought back, and whether the workspace is still there.
     const returning = useRef(false);
     const alive = useRef(true);
     const drawn = useRef(0);
+    // Whether the mode was asked for and not ended since: a wide workspace has none, and may be narrow again.
+    const [asked, setAsked] = useState(false);
+    const askedRef = useRef(asked);
+    askedRef.current = asked;
+    const mode = asked && page.stacked && !page.moving;
 
     /**
      * Change the picks; the ref is what keys read between renders.
@@ -134,6 +159,14 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
     // One that left the tree (deleted, or forgotten with a branch after a move) is no longer picked.
     useEffect(() => update((current) => prune(current, tree)), [tree, update]);
 
+    const {stacked, moving} = page;
+    const none = picked.ids.length === 0;
+    useEffect(() => {
+        if (moving || (!stacked && none)) {
+            setAsked(false);
+        }
+    }, [stacked, moving, none]);
+
     useEffect(() => {
         const had = drawn.current;
         drawn.current = picked.ids.length;
@@ -141,6 +174,16 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
             host.current.focusStop();
         }
     }, [picked, host]);
+
+    // The button that ended the mode with nothing picked went with it.
+    const wason = useRef(false);
+    useEffect(() => {
+        const was = wason.current;
+        wason.current = mode;
+        if (was && !mode && host.current?.focusPlace() === 'nothing') {
+            host.current.focusStop();
+        }
+    }, [mode, host]);
 
     // The set the workspace is left with is the last one let go of.
     useEffect(() => {
@@ -180,6 +223,18 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
     return useMemo(() => ({
         picked,
         pickedRef,
+        mode,
+        some: mode || picked.ids.length > 0,
+        /**
+         * Have a press pick.
+         *
+         * @returns {void}
+         */
+        turnOn: () => {
+            if (host.current?.may()) {
+                setAsked(true);
+            }
+        },
         /**
          * How many the last set let go of had.
          *
@@ -240,12 +295,13 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
          */
         release: (ids) => update((current) => release(current, ids)),
         /**
-         * Let go of every pick, which can be undone.
+         * Let go of every pick, and of the mode, which can be undone. With nothing picked there is nothing to undo.
          *
          * @returns {void}
          */
         clear: () => {
-            const [at, had] = [host.current, pickedRef.current];
+            const [at, had, was] = [host.current, pickedRef.current, askedRef.current];
+            setAsked(false);
             if (!at || had.ids.length === 0) {
                 return;
             }
@@ -254,7 +310,9 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
             at.cleared(() => {
                 const back = prune(had, at.tree());
                 // Those picked since stay.
-                byHand((current) => (current.ids.length === 0 ? back : addTo(current, back.ids)));
+                if (byHand((current) => (current.ids.length === 0 ? back : addTo(current, back.ids))) && was) {
+                    setAsked(true);
+                }
             });
         },
         takeBack,
@@ -264,5 +322,5 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
          * @returns {Promise} Resolves once it is done.
          */
         again: () => takeBack(lastSet(frameworkid) ?? {placed: [], loaded: {}}),
-    }), [picked, frameworkid, host, byHand, update, takeBack]);
+    }), [picked, mode, frameworkid, host, byHand, update, takeBack]);
 };

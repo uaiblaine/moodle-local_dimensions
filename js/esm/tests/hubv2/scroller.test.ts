@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {bringIntoSight, pageSight, showInPart} from '../../src/hubv2/scroller';
+import {bringIntoSight, pageSight, showInPart, showPane} from '../../src/hubv2/scroller';
 import type {PageScroll} from '../../src/hubv2/scroller';
 
 /** The window's height in this page. */
@@ -142,6 +142,59 @@ describe('what of the page is in sight', () => {
     it('ends at the dock only while the dock is over the window\'s end', () => {
         expect(pageSight(draw(0, '', {bar: 60, dock: 900}).ul)).toEqual({top: 60, bottom: WINDOW});
         expect(pageSight(draw(0, '', {dock: 580}).ul)).toEqual({top: 0, bottom: 580});
+    });
+});
+
+describe('a pane that somebody is led to', () => {
+    /**
+     * Draw a narrow workspace with a map, its bar and the peek, over a page scrolled somewhere.
+     *
+     * @param {object} at Where the map begins on the page and how tall it is; whether the bar stays; how far the page is scrolled.
+     * @returns {HTMLElement} The map.
+     */
+    const drawMap = ({top = 380, height = 500, stays = true, scrolled = 0}): HTMLElement => {
+        page = scrolled;
+        // The page itself is what scrolls round the map.
+        document.documentElement.scrollBy = window.scrollBy;
+        document.body.innerHTML = `<nav class="navbar fixed-top"></nav><div class="local-dimensions-hubv2-layout">
+            <div class="local-dimensions-hubv2-bar-stacked" style="position: ${stays ? 'sticky' : 'static'}; top: 12px"></div>
+            <p></p><aside class="local-dimensions-hubv2-peek"></aside></div>`;
+        const [site, bar, map, peek] = ['nav', '.local-dimensions-hubv2-bar-stacked', 'p', 'aside']
+            .map((selector) => document.querySelector(selector) as HTMLElement);
+        Object.defineProperty(site, 'offsetHeight', {value: 60});
+        Object.defineProperty(bar, 'offsetHeight', {value: 105});
+        site.getBoundingClientRect = () => ({top: 0, bottom: 60}) as DOMRect;
+        bar.getBoundingClientRect = () => {
+            const flows = top - page;
+            return {bottom: stays ? Math.max(flows, 117) : flows} as DOMRect;
+        };
+        map.getBoundingClientRect = () => ({top: top - page, bottom: top - page + height, height}) as DOMRect;
+        peek.getBoundingClientRect = () => ({top: WINDOW - 112}) as DOMRect;
+        return map;
+    };
+
+    it('comes up under the workspace\'s own bar, where little of it is in sight', () => {
+        const map = drawMap({});
+        // From 380 to the peek at 528.
+        showPane(map);
+        expect([page, map.getBoundingClientRect().top]).toEqual([263, 117]);
+    });
+
+    it('comes under the site\'s bar in a low window, where nothing of the workspace\'s stays', () => {
+        const map = drawMap({stays: false});
+        showPane(map);
+        expect(map.getBoundingClientRect().top).toBe(60);
+    });
+
+    it('stays where enough of it is in sight, or all there is', () => {
+        showPane(drawMap({scrolled: 100}));
+        expect(page).toBe(100);
+        showPane(drawMap({height: 100}));
+        expect(page).toBe(0);
+    });
+
+    it('ends for the eye at the peek, as at the dock, and begins under the bar that stays', () => {
+        expect(pageSight(drawMap({scrolled: 300}))).toEqual({top: 117, bottom: WINDOW - 112});
     });
 });
 

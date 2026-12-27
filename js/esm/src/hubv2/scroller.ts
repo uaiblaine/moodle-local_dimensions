@@ -13,9 +13,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * What scrolls the outline's list, and bringing one of its rows into sight: the list itself, or the page where the panes stand
- * one under the other and the list is as tall as its rows. And what of the page is in sight: under the site's own bar and over
- * the window's end, or the bulk dock that stands over it. The panes are taller than that while the page's header is over them.
+ * What scrolls the outline's list, and bringing one of its rows into sight: the list itself, or the page where one pane is shown
+ * at a time and the list is as tall as its rows. And what of the page is in sight: under the site's own bar and over the window's
+ * end, or the bulk dock or the peek that stands there. The panes are taller than that while the page's header is over them.
  *
  * @module     local_dimensions/hubv2/scroller
  * @copyright  2026 Anderson Blaine
@@ -50,24 +50,59 @@ export const scrollerOf = (list: HTMLElement): Element => {
 
 /** What stands over the page at its head and at its foot, and over the tree at its own. */
 const SITE_BAR = '.navbar.fixed-top';
-const DOCK = '.local-dimensions-hubv2-dock';
+const COVERS = '.local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek';
+const BAR = '.local-dimensions-hubv2-bar-stacked';
 const STAND = '.local-dimensions-hubv2-treestand';
 
 /**
  * The part of the window where the page can be seen.
  *
- * @param {HTMLElement} inside An element of the workspace, whose dock it is.
+ * @param {HTMLElement} inside An element of the workspace, whose dock or peek it is, and whose bar, which stays at the page's head
+ *     on a narrow one.
  * @returns {object} Where it begins and ends, in pixels from the window's top.
  */
 export const pageSight = (inside: HTMLElement): {top: number, bottom: number} => {
     const workspace = inside.closest('.local-dimensions-hubv2-layout');
     // Expanded, the workspace lies over the site's bar.
     const bar = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? null : document.querySelector(SITE_BAR);
-    const dock = workspace?.querySelector(DOCK);
+    const cover = workspace?.querySelector(COVERS);
+    const own = workspace?.querySelector(BAR);
     return {
-        top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0),
-        bottom: Math.min(window.innerHeight, dock?.getBoundingClientRect().top ?? window.innerHeight),
+        top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0, own?.getBoundingClientRect().bottom ?? 0),
+        bottom: Math.min(window.innerHeight, cover?.getBoundingClientRect().top ?? window.innerHeight),
     };
+};
+
+/**
+ * How tall the site's bar is: what stays at the page's head stands under it.
+ *
+ * @returns {number} The height, in pixels, 0 for a page without one.
+ */
+export const siteBarHeight = (): number => document.querySelector<HTMLElement>(SITE_BAR)?.offsetHeight ?? 0;
+
+/** How much of a pane is enough to be led somewhere on it: a card, its toolbar, the map's tools and their margins, in pixels. */
+const ENOUGH = 240;
+
+/**
+ * Bring a pane into the window by the page, for a person who is led to something on it, where little of it is in sight: its top
+ * right under the workspace's bar, or under the site's in a low window, whose height is all for the pane. A press never does this.
+ *
+ * @param {HTMLElement} pane The pane.
+ * @returns {void}
+ */
+export const showPane = (pane: HTMLElement): void => {
+    const [sight, box] = [pageSight(pane), pane.getBoundingClientRect()];
+    if (Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) >= Math.min(ENOUGH, box.height)) {
+        return;
+    }
+    const workspace = pane.closest('.local-dimensions-hubv2-layout');
+    const bar = workspace?.querySelector<HTMLElement>(BAR);
+    const over = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? 0 : siteBarHeight();
+    const {position, top} = bar ? window.getComputedStyle(bar) : {position: 'static', top: ''};
+    // What of the bar stays there is as tall as the bar less how far over the window's top it sticks; in a low window none does.
+    const stuck = bar && position === 'sticky' ? bar.offsetHeight + (parseFloat(top) || 0) : over;
+    // At once: core's pages scroll smoothly, and the map is placed by where the page is.
+    (scrollerOf(pane) as HTMLElement).scrollBy({top: box.top - stuck, behavior: 'instant'});
 };
 
 /** How far from the edges of the window, or of what stands there, a row stays, in pixels. */
@@ -121,8 +156,8 @@ const intoWindow = (list: HTMLElement, row: HTMLElement, covered: number, page: 
  * @param {HTMLElement} row The row.
  * @param {number} covered How much of the list's foot is covered, in pixels; the stylesheet gives the rows the same as a scroll
  *     margin, for the page.
- * @param {string} page Whether the page may scroll for it. Where the panes stand one under the other nothing else shows it, so
- *     there it does for whoever has the focus on it.
+ * @param {string} page Whether the page may scroll for it. On a narrow workspace nothing else shows it, so there it does for
+ *     whoever has the focus on it.
  * @returns {void}
  */
 export const bringIntoSight = (list: HTMLElement, row: HTMLElement, covered: number, page: PageScroll): void => {

@@ -1,1 +1,1 @@
-s/ rules\.layer, links\.layer\];/ links.layer];/;
+s/ rules\.layer, links\.layer,\n/ links.layer,\n/;

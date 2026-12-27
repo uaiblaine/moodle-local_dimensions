@@ -66,6 +66,12 @@ describe('a click on an item', () => {
     ])('%s', (_, held, gesture) => {
         expect(clickGesture({...KEYS, ...held})).toBe(gesture);
     });
+
+    it('picks with no key while a press picks, and goes on extending with Shift', () => {
+        expect([{}, {ctrlKey: true}, {altKey: true}, {shiftKey: true}].map((held) => clickGesture({...KEYS, ...held}, true)))
+            .toEqual(['toggle', 'toggle', 'toggle', 'extend']);
+        expect(clickGesture(KEYS, false)).toBeNull();
+    });
 });
 
 describe('what is let go of', () => {

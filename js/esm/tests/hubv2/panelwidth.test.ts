@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for the panel's width beside the panes, and for when the panes stand one under the other.
+ * Tests for the panel's width beside the panes, and for when there is no room for them side by side.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

@@ -119,3 +119,17 @@ export const mayTakeFocus = (active: Element | null, workspace: Element | null):
  */
 export const stayedPut = (had: Element | null, active: Element | null): boolean =>
     active === had || active === null || active === document.body || had?.isConnected === false;
+
+/** Where a walk to a competency began: what had the focus then, and the panel's sheet when it was up, null when it was not. */
+export type WalkFrom = {had: Element | null, sheet: Element | null};
+
+/**
+ * Whether a walk that arrives may take the focus to where it leads. One that began in the sheet arrives as that goes, and what had
+ * the focus goes with it whatever the person did since: it takes a focus that is on nothing, or in the sheet still.
+ *
+ * @param {object} walk Where it began.
+ * @param {Element|null} active What has the focus now.
+ * @returns {boolean} Whether it may.
+ */
+export const mayLand = ({had, sheet}: WalkFrom, active: Element | null): boolean =>
+    (sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active));

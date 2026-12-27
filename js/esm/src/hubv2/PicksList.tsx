@@ -30,6 +30,7 @@ import type {ReactNode, RefObject} from 'react';
 import {useHeldFocus} from './heldfocus';
 import {LIST_PAGE, ShowMore} from './LensPanel';
 import {bandOf} from './Outline';
+import {SheetCross} from './Panel';
 import type {Trail} from './panelstate';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
@@ -54,6 +55,8 @@ export type PicksListProps = {
     onCurrent: () => void,
     // Hide the panel; null where it cannot be hidden.
     onHide: (() => void) | null,
+    // Puts down the sheet the panel is drawn in; the picks stay. Left out at the workspace's side.
+    onClose?: () => void,
     headingRef: RefObject<HTMLHeadingElement | null>,
     hideRef: RefObject<HTMLButtonElement | null>,
 };
@@ -91,7 +94,7 @@ const Facts = ({labels, row}: {labels: Labels, row: PickRow}): ReactNode => {
  * @returns {ReactNode} The panel's content.
  */
 const PicksList = (props: PicksListProps): ReactNode => {
-    const {labels, rows, current, trail, usable, onName, onLetGo, onCurrent, onHide, headingRef, hideRef} = props;
+    const {labels, rows, current, trail, usable, onName, onLetGo, onCurrent, onHide, onClose, headingRef, hideRef} = props;
     const [shown, setShown] = useState(trail?.shown ?? LIST_PAGE);
     const list = useRef<HTMLUListElement>(null);
     // The place in the list that takes the focus from what goes with its own press: a cross, or "Show more".
@@ -118,6 +121,7 @@ const PicksList = (props: PicksListProps): ReactNode => {
                         <i className="fa fa-angles-right local-dimensions-hubv2-chevron" aria-hidden="true" />
                     </button>
                 ) : null}
+                {onClose ? <SheetCross labels={labels} onClose={onClose} /> : null}
             </div>
             <button type="button" className="btn btn-link btn-sm local-dimensions-hubv2-pickscurrent" onClick={onCurrent}>
                 {fill(labels.hubv2_bulk_current, current)}

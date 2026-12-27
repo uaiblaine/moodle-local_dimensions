@@ -226,6 +226,9 @@ describe('the workspace\'s commands', () => {
             .toEqual(['viewoutline', 'viewboth']);
         expect(offered(['workspace'], context({layout: 'outline'})).filter((id) => id.startsWith('view')))
             .toEqual(['viewmap', 'viewboth']);
+        // Side by side on a narrow workspace there is no room for two.
+        expect(offered(['workspace'], context({layout: 'outline', stacked: true})).filter((id) => id.startsWith('view')))
+            .toEqual(['viewmap']);
     });
 
     it('expand the workspace where its panes stand side by side, and restore it wherever it is expanded', () => {

@@ -34,6 +34,7 @@ jest.mock('../../src/hubv2/amd', () => ({
 
 const labels = {
     'hubv2_classicgone': 'The classic view is gone.', 'hubv2_classicgone_reader': 'Gone, for a reader.',
+    'hubv2_classicgone_touch': 'Gone, for a finger.',
     'core:closebuttontitle': 'Close',
 } as unknown as Labels;
 const onClosed = jest.fn();
@@ -44,10 +45,11 @@ const line = (): HTMLElement | null => screen.queryByText('The classic view is g
  *
  * @param {boolean} told Whether the person is still to be told.
  * @param {boolean} canmanage Whether they manage the structure shown.
+ * @param {boolean} touch Whether a finger points.
  * @returns {object} What takes it away.
  */
-const draw = (told: boolean, canmanage = true) => render(
-    <ClassicGone labels={labels} told={told} canmanage={canmanage} onClosed={onClosed} />
+const draw = (told: boolean, canmanage = true, touch = false) => render(
+    <ClassicGone labels={labels} told={told} canmanage={canmanage} touch={touch} onClosed={onClosed} />
 );
 
 /**
@@ -68,6 +70,14 @@ beforeEach(() => {
 });
 
 describe('the line about the classic view', () => {
+    it('tells a finger of no right button, and a reader of no menu', () => {
+        draw(true, true, true).unmount();
+        const {container, unmount} = draw(true, true, true);
+        expect(container).toHaveTextContent('Gone, for a finger.');
+        unmount();
+        expect(draw(true, false, true).container).toHaveTextContent('Gone, for a reader.');
+    });
+
     it('is there for whoever is still to be told alone', () => {
         const {unmount} = draw(false);
         expect(line()).toBeNull();

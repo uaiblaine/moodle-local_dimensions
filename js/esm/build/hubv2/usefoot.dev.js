@@ -23,8 +23,9 @@ const belowSight = /* @__PURE__ */ __name((list) => {
 }, "belowSight");
 const useFoot = /* @__PURE__ */ __name((list, covered) => {
   const [left, setLeft] = useState(covered);
+  const over = left > covered;
   useLayoutEffect(() => {
-    if (left <= covered) {
+    if (!over) {
       setLeft(covered);
       return void 0;
     }
@@ -37,7 +38,7 @@ const useFoot = /* @__PURE__ */ __name((list, covered) => {
     takeBack();
     document.addEventListener("scroll", takeBack, true);
     return () => document.removeEventListener("scroll", takeBack, true);
-  }, [list, covered, left]);
+  }, [list, covered, over]);
   return left;
 }, "useFoot");
 export {

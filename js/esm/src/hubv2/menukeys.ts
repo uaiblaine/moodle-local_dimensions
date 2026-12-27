@@ -19,7 +19,8 @@
  * The keys are the APG Menu pattern's and the fleet Design System's (menu.md): Up and Down move through
  * every item and wrap, Home and End go to the ends, a printable character moves to the next label it
  * starts (keynav.typeAhead), Enter and Space run the item, Escape and Tab close the menu. A disabled
- * item is reached like the others and runs nothing.
+ * item is reached like the others and runs nothing. An item that opens a page of the menu does so with the arrow towards the
+ * line's end too, and on a page the one towards its start goes back.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -32,7 +33,7 @@ import {typeAhead} from './keynav';
 import type {KeyPress} from './keynav';
 
 /** One item as the keyboard sees it. */
-export type MenuKeyItem = {label: string, disabled: boolean, checked?: boolean};
+export type MenuKeyItem = {label: string, disabled: boolean, checked?: boolean, opens?: boolean};
 
 /** What a key does to an open menu. */
 export type MenuStep = {
@@ -41,6 +42,8 @@ export type MenuStep = {
     // The item to run, or null.
     run: number | null,
     close: boolean,
+    // Whether to go back to the page of the menu this one was opened from.
+    out: boolean,
     // Whether the key was the menu's: the caller then stops the browser's default.
     handled: boolean,
 };
@@ -61,16 +64,34 @@ export const firstActive = (items: MenuKeyItem[]): number => {
 };
 
 /**
+ * What an arrow along the line does: into what the item opens, or out of the page of the menu.
+ *
+ * @param {object|undefined} item The item that holds the focus.
+ * @param {string} key The key.
+ * @param {object} page Whether the page is written right to left, and whether this is a page of a menu, with a way back.
+ * @returns {string|null} Which way, null for neither.
+ */
+const sideways = (item: MenuKeyItem | undefined, key: string, page: {rtl: boolean, inner: boolean}): 'into' | 'out' | null => {
+    const [into, out] = page.rtl ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+    if (key === into) {
+        return item?.opens && !item.disabled ? 'into' : null;
+    }
+    return key === out && page.inner ? 'out' : null;
+};
+
+/**
  * What a key does to an open menu.
  *
  * @param {Array} items The items, in order.
  * @param {number} active The item that holds the focus.
  * @param {object} key The key and its modifiers.
  * @param {string} query What was typed since the last pause, this key included, for a printable key.
+ * @param {object} page Whether the page is written right to left, and whether this is a page of a menu, with a way back.
  * @returns {object} The step.
  */
-export const menuKey = (items: MenuKeyItem[], active: number, key: KeyPress, query: string = ''): MenuStep => {
-    const stay = {active, run: null, close: false, handled: true};
+export const menuKey = (items: MenuKeyItem[], active: number, key: KeyPress, query: string = '',
+    page: {rtl: boolean, inner: boolean} = {rtl: false, inner: false}): MenuStep => {
+    const stay = {active, run: null, close: false, out: false, handled: true};
     const count = items.length;
     if (key.key === 'Escape' || key.key === 'Tab') {
         return {...stay, close: true};
@@ -92,6 +113,10 @@ export const menuKey = (items: MenuKeyItem[], active: number, key: KeyPress, que
             return items[active] && !items[active].disabled ? {...stay, run: active} : stay;
         default:
             break;
+    }
+    const aside = sideways(items[active], key.key, page);
+    if (aside !== null) {
+        return aside === 'into' ? {...stay, run: active} : {...stay, out: true};
     }
     if (key.key.length === 1 && query !== '') {
         const names = items.map((item, index) => ({key: String(index), name: item.label}));

@@ -155,10 +155,13 @@ const Editor = (props: EditorProps): ReactNode => {
                         onChange={(event) => setIdnumber(event.target.value)}
                     />
                 ) : null}
-                <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={save}>
-                    {labels['core:save']}
-                </button>
-                <button type="button" className="btn btn-sm btn-secondary" onClick={onCancel}>{labels['core:cancel']}</button>
+                {/* They go to another line together, or one of them would stand alone under the fields. */}
+                <div className="local-dimensions-hubv2-oeditor-ways">
+                    <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={save}>
+                        {labels['core:save']}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={onCancel}>{labels['core:cancel']}</button>
+                </div>
             </div>
             <p id={errorid} className="local-dimensions-hubv2-oeditor-error" role="alert">{error}</p>
         </li>

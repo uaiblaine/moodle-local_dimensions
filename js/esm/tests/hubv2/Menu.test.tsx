@@ -116,6 +116,21 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
+describe('a menu whose items change while it is open', () => {
+    it('leaves the focus to what has the place of an item that is taken out', () => {
+        const anchor = document.body.appendChild(document.createElement('button'));
+        const menu = (from: number) => (
+            <Menu label="Actions" items={items.slice(from, 3)} anchor={anchor} pane={null} rtl={false}
+                mac={false} onRun={onRun} onClose={onClose} />
+        );
+        const {rerender} = render(menu(0));
+        expect(screen.getByRole('menuitem', {name: 'Item 0'})).toHaveFocus();
+        rerender(menu(1));
+        expect(screen.getByRole('menuitem', {name: 'Item 1'})).toHaveFocus();
+        anchor.remove();
+    });
+});
+
 describe('a menu taller than the window', () => {
     it('is held by the height that places it before it is measured, so that its end is on the screen', () => {
         // Shorter than 100vh, which on a phone is the window without its bars, and taller than what the bars leave.

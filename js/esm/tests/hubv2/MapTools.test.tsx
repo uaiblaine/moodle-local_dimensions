@@ -114,4 +114,18 @@ describe('the map\'s toolbar', () => {
         act(() => feed.publish({x: 90, y: 9, zoom: 0.9}));
         expect(screen.getByRole('button', {name: '90%. Back to 100%'})).toBeInTheDocument();
     });
+
+    it('names the way back once the map stands over the whole tree, and the way there again once it is moved', () => {
+        const whole: Viewport = {x: 5, y: 6, zoom: 0.4};
+        render(tools({facts: {alone: true, stacked: true, minimap: false, expand: 'enabled', collapse: 'enabled'},
+            isWhole: (view) => view.x === whole.x && view.zoom === whole.zoom}));
+        const fit = screen.getByRole('button', {name: 'hubv2_fitview'});
+        act(() => fit.focus());
+        act(() => feed.publish(whole));
+        // The same button, which keeps the focus.
+        expect(screen.getByRole('button', {name: 'hubv2_fitback'})).toBe(fit);
+        expect(fit).toHaveFocus();
+        act(() => feed.publish({...whole, x: 9}));
+        expect(screen.getByRole('button', {name: 'hubv2_fitview'})).toBe(fit);
+    });
 });
