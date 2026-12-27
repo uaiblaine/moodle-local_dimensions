@@ -18,7 +18,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S4** The map, done in `2026100569` | The card; the canvas toolbar; the lens as a menu, its legend on the map; rule labels in their lens only; elevation and spacing tokens (U5, U6, U17, U18) | contextual zoom, focus on one branch: S9 | Tier 2 with Behat |
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
 | **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
-| **S7** Other widths and states, its part 1, keys, colours and low windows, done in `2026100577` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
+| **S7** Other widths and states, its part 1, keys, colours and low windows, done in `2026100577`; its part 2, the narrow workspace, done in `2026100578` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
@@ -256,15 +256,14 @@ dialogues in the Competencies tab is the relations', for S8; core's own over a c
   Safari.
 - The fleet's Design System (`moodle-dev`) has no file for a table of marks in a window.
 
-**What S7's part 1 left.** The keys, the colours and the low windows are done; the narrow workspace is part 2, waiting, empty and failed part 3.
+**What S7's part 1 left.** The keys, the colours and the low windows are done; part 2 is below, waiting, empty and failed are part 3.
 The design of the three and the decisions on the objections to it are told in the pull request.
 
 - "?" is heard on the items of the panes and on the bar's buttons, and not on the whole page: a shortcut of one character would need a
   preference to turn it off. The strip of keys at the tree's foot is gone, and with it the only words that told of the drag: the list has them.
 - The button is left out of the bar where the panes are stacked and only a finger points: it took a third line at 412 and 430 px. With
-  a mouse it stays and does so at 390 px, 48 px more. Part 2's menu of the bar has a place for it at both.
+  a mouse it stayed. Mended in part 2: it is an item of "View options" at both.
 - A row of the list is a table's to a screen reader and a line of its own to the eye, since one long shortcut narrowed the words of all.
-- `hubv2_hint_actions` ("Actions") has no use until part 2's dock takes it.
 - A menu lower than what it holds has its foot shaded, which the design did not have: at 844 by 390 it ended right after an item, and nothing
   showed that "Delete" was below. Forced colours have no shade.
 - Under forced colours the row that would receive the one dragged and the current row have the same edge; the words beside the pointer name
@@ -279,6 +278,27 @@ The design of the three and the decisions on the objections to it are told in th
   the bar has no button in them, and the first shows the strip of keys. `hub-keys` is in `shots.json`, to be taken on the demo site.
 - Not looked at: a phone with its real keyboard and bars, VoiceOver, NVDA, forced colours by the system, Safari.
 - The fleet's Design System (`moodle-dev`) has to follow in `menu.md` (it scrolls) and with a file for the list of the keys.
+
+**What S7's part 2 left.** A workspace under 816 px shows one view, its bar in two lines, what is selected at the foot and the panel in a
+sheet. What was settled that the board (Estreito) does not show, and what is still open:
+
+- For the owner to confirm, each one line to change: a narrow page opens on the outline for a stored "Both" (D-1); the sheet lies over the
+  hub's own pale veil and not the board's dark one (D-3); with a finger there are boxes only after "Pick several" (D-5); the map has zoom out
+  and zoom in beside the board's one button (D-6), since a pinch alone shuts out who has one finger.
+- Added to the board's menu: "Commands" and "Keyboard shortcuts", which the bar has no room for, and "Expand all" and "Collapse all", in "Display
+  options", which is on the map too for that reason.
+- The first column of the map begins 48 px lower than the design has it, so that the first press does not put the toolbar over the heading.
+- For S8: "Relate" is the fourth button of the narrow toolbar, and what it asks takes the peek's form for a move. For S9: `toolsAway()` turned on
+  for a wide page ends the toolbar that covers the card above there too; an arrangement brings its own first view, since this one is by column.
+- For part 3: its skeleton takes this shape, and what fills the panel while it waits comes up in the sheet like the rest.
+- Weak, seen in the page without a site: at 320 by 256 (400 %) the map's tools lie over the last 7 px of a card one is led to, and an open
+  legend covers most of the map; on a tablet held upright the map opens on one column with room to spare beside it; in a low window the bar
+  scrolls away, so after a phone is turned in the middle of a move "Cancel" can be under the window's end until the page is scrolled.
+- Left alone: the rows of the list in "Move to…" are under 44 px for a finger; at 1366 by 768 the map opens at about 55 %, as before.
+- Not looked at: a real phone with its bars and its keyboard, a finger's drag against the browser's own "pull to refresh", Safari, VoiceOver and
+  TalkBack. `hub-narrow-tree` and `hub-narrow-sheet` are in `shots.json`, to be taken on the demo site.
+- The fleet's Design System (`moodle-dev`) has to follow in `panel-popover-sheet.md` (the peek, the height, the drag), `docked-panel.md`, `menu.md`
+  (pages, a hint at the line's end), `canvas-toolbar.md` and `node-toolbar.md` (the narrow forms), `tree-row.md` and the dock's file (one line).
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
