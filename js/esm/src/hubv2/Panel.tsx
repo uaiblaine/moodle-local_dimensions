@@ -52,6 +52,7 @@ import type {HeldFocus} from './heldfocus';
 import type {InsightsState, Lens} from './insights';
 import {InsightsStatus} from './LensPanel';
 import PanelUsage from './PanelUsage';
+import {valuesOf} from './scalefacts';
 import {headingId, toneClass} from './sections';
 import type {SectionsState} from './sections';
 import {fill, fillCount, fillObject} from './strings';
@@ -483,8 +484,10 @@ const Related = ({labels, related, actions, nameRef}: {
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const Completion = ({labels, node, known}: {labels: Labels, node: StructureNode, known: InsightRule | null}): ReactNode => {
-    const {main, more, never} = completionOf(labels, node, known);
+const Completion = ({labels, node, known, values}: {
+    labels: Labels, node: StructureNode, known: InsightRule | null, values: ScaleValue[],
+}): ReactNode => {
+    const {main, more, never} = completionOf(labels, node, known, values);
     return (
         <section className="local-dimensions-hubv2-sec" data-region="completion">
             <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_done}</h4>
@@ -586,8 +589,7 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
         hideRef, sections} = props;
     // While the insights are read again they are of before the change, and the competency's own configuration is not.
     const known = insights.status === 'ready' ? insights.index?.rules.get(node.id) ?? null : null;
-    // An empty list says that the scale is the framework's; none at all, that the server did not say.
-    const values = node.scalevalues?.length === 0 ? framework.scale.values : node.scalevalues ?? [];
+    const values = valuesOf(node, framework.scale.values);
     return (
         <>
             <Head labels={labels} joined={offeredKinds(usage.access).length > 0} eyebrow={node.taxonomy}
@@ -603,7 +605,7 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
             </Head>
             <PanelUsage labels={labels} state={usage} coursecount={node.coursecount} chosen={list} onChoose={actions.list}
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
-            <Completion labels={labels} node={node} known={known} />
+            <Completion labels={labels} node={node} known={known} values={values} />
             <Description labels={labels} html={node.description} />
             <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
             <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}

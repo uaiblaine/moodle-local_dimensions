@@ -8,6 +8,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { load } from "./amd";
+import { PAGE_MAX } from "./movesteps";
+import { ROOT } from "./tree";
 const PATIENCE = 9e4;
 const inTime = /* @__PURE__ */ __name((work) => {
   let timer = 0;
@@ -19,16 +21,6 @@ const inTime = /* @__PURE__ */ __name((work) => {
 const callMany = /* @__PURE__ */ __name((requests) => inTime(load("core/ajax").then((ajax) => Promise.all(ajax.call(requests)))), "callMany");
 const call = /* @__PURE__ */ __name((methodname, args) => callMany([{ methodname, args }]).then(([answer]) => answer), "call");
 const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnum) => call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }), "browse");
-const allChildren = /* @__PURE__ */ __name(async (frameworkid, parentid, limitnum) => {
-  const children = [];
-  for (; ; ) {
-    const page = await browse(frameworkid, parentid, children.length, limitnum);
-    page.items.forEach((item) => children.push({ id: item.id, shortname: item.shortname }));
-    if (page.items.length === 0 || children.length >= page.total) {
-      return children;
-    }
-  }
-}, "allChildren");
 const getNode = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_structure_node", { competencyid }), "getNode");
 const getNodes = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers), "getNodes");
 const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
@@ -72,6 +64,23 @@ const readForMove = /* @__PURE__ */ __name(async (frameworkid, ask) => {
     pages: answers.slice(ask.nodes.length)
   };
 }, "readForMove");
+const childrenOf = /* @__PURE__ */ __name(async (frameworkid, id) => {
+  const { nodes: [answer], pages: [first, top] } = await readForMove(frameworkid, {
+    nodes: [id],
+    pages: [{ parent: id, from: 0, count: PAGE_MAX }, { parent: ROOT, from: 0, count: 1 }]
+  });
+  const left = [];
+  for (let from = PAGE_MAX; from < first.total; from += PAGE_MAX) {
+    left.push({ parent: id, from, count: PAGE_MAX });
+  }
+  const { pages } = left.length > 0 ? await readForMove(frameworkid, { nodes: [], pages: left }) : { pages: [] };
+  const children = new Map([first, ...pages].flatMap(({ items }) => items).map((item) => [item.id, item.shortname]));
+  return {
+    answer,
+    readable: top.total > 0,
+    children: [...children].map(([child, shortname]) => ({ id: child, shortname }))
+  };
+}, "childrenOf");
 const moveRequest = /* @__PURE__ */ __name((id, call2) => call2.kind === "parent" ? { methodname: "core_competency_set_parent_competency", args: { competencyid: id, parentid: call2.parent } } : { methodname: `core_competency_move_${call2.kind}_competency`, args: { id } }, "moveRequest");
 const sendMoves = /* @__PURE__ */ __name((id, calls) => callMany(calls.map((call2) => moveRequest(id, call2))), "sendMoves");
 const createCompetency = /* @__PURE__ */ __name((frameworkid, parentid, shortname, idnumber) => call("core_competency_create_competency", {
@@ -87,8 +96,8 @@ const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_com
 export {
   CATEGORY_PAGE,
   PATIENCE,
-  allChildren,
   browse,
+  childrenOf,
   countCompetencies,
   createCompetency,
   deleteCheck,

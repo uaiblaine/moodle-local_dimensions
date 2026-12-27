@@ -20,7 +20,7 @@
  * Runs with no page reload, inside the workspace's window (js/esm/src/hubv2/FormWindow.tsx) or, in the
  * Learning plans tab, inside core's dialogue (core_form/modalform); the plugin's
  * competency custom fields are rendered and saved by competency_handler. Rule
- * configuration is handled separately by the hub's rule_config modal.
+ * configuration is handled separately by the workspace's rule window (js/esm/src/hubv2/RuleWindow.tsx).
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine

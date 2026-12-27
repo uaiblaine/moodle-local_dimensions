@@ -22,17 +22,17 @@
  */
 
 import {load} from './amd';
-import type {AjaxRequest, RuleConfig} from './amd';
+import type {AjaxRequest} from './amd';
 import type {FieldEntry} from './bulk';
 import type {ReadAsk, Reading} from './moves';
+import {PAGE_MAX} from './movesteps';
 import type {MoveCall} from './movesteps';
+import type {Child, RuleConfig} from './rulefacts';
+import {ROOT} from './tree';
 import type {
     AppearanceAnswer, CategoryHit, DeleteCheck, Insights, NodePage, PathItem, StructureCheck, StructureNode, StructurePage,
     StructureRequest, Usage, UsageRequest,
 } from './types';
-
-/** A child competency as the rule dialogue lists it. */
-type Child = {id: number, shortname: string};
 
 /** What get_structure_node answers. */
 export type NodeAnswer = {found: boolean, node?: StructureNode, pathids?: number[]};
@@ -86,25 +86,6 @@ const call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> 
  */
 export const browse = (frameworkid: number, parentid: number, limitfrom: number, limitnum: number): Promise<NodePage> =>
     call<NodePage>('local_dimensions_browse_structure', {frameworkid, parentid, limitfrom, limitnum});
-
-/**
- * Every direct child of a competency, all pages, for the rule dialogue.
- *
- * @param {number} frameworkid The framework.
- * @param {number} parentid The competency.
- * @param {number} limitnum The page size.
- * @returns {Promise} Resolves with {id, shortname} per child.
- */
-export const allChildren = async(frameworkid: number, parentid: number, limitnum: number): Promise<Child[]> => {
-    const children: Child[] = [];
-    for (;;) {
-        const page = await browse(frameworkid, parentid, children.length, limitnum);
-        page.items.forEach((item) => children.push({id: item.id, shortname: item.shortname}));
-        if (page.items.length === 0 || children.length >= page.total) {
-            return children;
-        }
-    }
-};
 
 /**
  * One competency, fresh, with its ancestor chain.
@@ -302,6 +283,36 @@ export const readForMove = async(frameworkid: number, ask: ReadAsk): Promise<Rea
     return {
         nodes: answers.slice(0, ask.nodes.length) as NodeAnswer[],
         pages: answers.slice(ask.nodes.length) as NodePage[],
+    };
+};
+
+/** What childrenOf() reads: the competency, every child it has, and whether anything of the structure could be read. */
+export type Children = {answer: NodeAnswer, children: Child[], readable: boolean};
+
+/**
+ * A competency with every child it has: itself and the first page of them in one request, the other pages in a second one. The
+ * reading service gives one answer for a competency that is gone and for a structure that may no longer be read, so the
+ * structure's first competency is asked for beside them.
+ *
+ * Somebody may add or move a child between the two requests: each is listed once, and whoever writes reads again first.
+ *
+ * @param {number} frameworkid The framework.
+ * @param {number} id The competency.
+ * @returns {Promise} Resolves with them, the children in the tree's order.
+ */
+export const childrenOf = async(frameworkid: number, id: number): Promise<Children> => {
+    const {nodes: [answer], pages: [first, top]} = await readForMove(frameworkid, {
+        nodes: [id], pages: [{parent: id, from: 0, count: PAGE_MAX}, {parent: ROOT, from: 0, count: 1}],
+    });
+    const left: ReadAsk['pages'] = [];
+    for (let from = PAGE_MAX; from < first.total; from += PAGE_MAX) {
+        left.push({parent: id, from, count: PAGE_MAX});
+    }
+    const {pages} = left.length > 0 ? await readForMove(frameworkid, {nodes: [], pages: left}) : {pages: []};
+    const children = new Map([first, ...pages].flatMap(({items}) => items).map((item) => [item.id, item.shortname]));
+    return {
+        answer, readable: top.total > 0,
+        children: [...children].map(([child, shortname]) => ({id: child, shortname})),
     };
 };
 

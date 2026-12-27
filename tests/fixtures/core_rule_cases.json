@@ -1,0 +1,64 @@
+[
+    {
+        "name": "points whose sum is more than is needed",
+        "needed": 5, "children": {"A": [3, 1], "B": [2, 0], "C": [2, 0]}, "core": true, "window": {}
+    },
+    {
+        "name": "points whose sum is what is needed, one child giving none",
+        "needed": 5, "children": {"A": [3, 0], "B": [2, 0], "C": [0, 1]}, "core": true, "window": {}
+    },
+    {
+        "name": "points whose sum is one less than is needed",
+        "needed": 6, "children": {"A": [3, 1], "B": [2, 0], "C": [0, 0]}, "core": false, "window": {"needed": "short"}
+    },
+    {
+        "name": "no points needed",
+        "needed": 0, "children": {"A": [3, 1], "B": [2, 0], "C": [0, 0]}, "core": false, "window": {"needed": "needed"}
+    },
+    {
+        "name": "fewer points needed than none",
+        "needed": -1, "children": {"A": [3, 1], "B": [2, 0], "C": [0, 0]}, "core": false, "window": {"needed": "needed"}
+    },
+    {
+        "name": "a part of a point needed",
+        "needed": 1.5, "children": {"A": [3, 1], "B": [2, 0], "C": [0, 0]}, "core": false, "window": {"needed": "needed"}
+    },
+    {
+        "name": "needed points that are no number",
+        "needed": "2-", "children": {"A": [3, 1], "B": [2, 0], "C": [0, 0]}, "core": false, "window": {"needed": "needed"}
+    },
+    {
+        "name": "a child that takes points away, though the sum is reached",
+        "needed": 2, "children": {"A": [3, 1], "B": [-1, 0], "C": [0, 0]}, "core": false, "window": {"B": "points"}
+    },
+    {
+        "name": "a child that gives a part of a point",
+        "needed": 2, "children": {"A": [3, 1], "B": [1.5, 0], "C": [0, 0]}, "core": false, "window": {"B": "points"}
+    },
+    {
+        "name": "points of a child that are no number, each told",
+        "needed": 2, "children": {"A": ["1,5", 1], "B": [3, 0], "C": ["2-", 0]}, "core": false,
+        "window": {"A": "points", "C": "points"}
+    },
+    {
+        "name": "more points than a number of the server's holds",
+        "needed": 2, "children": {"A": [3, 1], "B": ["99999999999999999999", 0], "C": [0, 0]}, "core": false,
+        "window": {"B": "points"}
+    },
+    {
+        "name": "a child left out of the list: core takes it, so only the window can tell",
+        "needed": 5, "children": {"A": [3, 1], "B": [2, 0]}, "core": true, "leftout": ["C"]
+    },
+    {
+        "name": "no child in the list",
+        "needed": 1, "children": {}, "core": false, "leftout": ["A", "B", "C"]
+    },
+    {
+        "name": "a competency of another branch in the list",
+        "needed": 5, "children": {"A": [3, 1], "B": [2, 0], "X": [2, 0]}, "core": false, "leftout": ["C"]
+    },
+    {
+        "name": "the competency itself in the list",
+        "needed": 5, "children": {"A": [3, 1], "B": [2, 0], "P": [2, 0]}, "core": false, "leftout": ["C"]
+    }
+]

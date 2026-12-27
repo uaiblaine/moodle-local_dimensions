@@ -282,6 +282,24 @@ describe('leaving it', () => {
         expect([onClose.mock.calls.length, screen.getAllByRole('dialog').length]).toEqual([1, 1]);
     });
 
+    it('is asked no more once the answer came: the question goes, and what went wrong is there to be seen', async() => {
+        let answer: (words: string | null) => void = () => undefined;
+        const {onClose} = draw(THREE, {onCommit: jest.fn(() => new Promise<string | null>((resolve) => {
+            answer = resolve;
+        }))});
+        choose('Tag 1', 'o2');
+        fireEvent.click(commit());
+        await act(async() => {
+            await jest.advanceTimersByTimeAsync(PATIENCE);
+        });
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+        });
+        expect(question()).toHaveAccessibleName('hubv2_form_leave_title');
+        await act(async() => answer('REFUSED'));
+        expect([question(), screen.getByRole('alert').textContent, onClose.mock.calls.length]).toEqual([null, 'REFUSED', 0]);
+    });
+
     it('does nothing while it is written, and after that long is allowed knowing that it may still go through', async() => {
         let answer: (words: string | null) => void = () => undefined;
         const onCommit = jest.fn(() => new Promise<string | null>((resolve) => {

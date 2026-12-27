@@ -457,6 +457,17 @@ describe('a save nobody answers', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('is asked about no more once it was refused: the question goes, and the field to mend has the focus', async() => {
+        await waitInVain();
+        const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        expect(question()).toHaveAccessibleDescription('hubv2_form_leave');
+        await act(async() => FakeForm.last.refuse());
+        expect([question(), onClose.mock.calls.length]).toEqual([null, 0]);
+        expect(document.activeElement).toBe(document.getElementById('shortname'));
+        rects.mockRestore();
+    });
+
     it('still tells its owner when it goes through after the window closed', async() => {
         const {close} = await waitInVain();
         const form = FakeForm.last;
