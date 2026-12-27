@@ -1062,6 +1062,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assert_in_order($this->between($hub, 'const openEditor = (', "\n    };"), ['closeLayers();', 'setEditor(next);']);
         // Every other place gives it up, or asks for it there.
         preg_match_all('/setEditor\((\w*)/', $hub, $found);
+        sort($found[1]);
         $this->assertSame(['next', 'null', 'null'], $found[1]);
         $this->assertGreaterThanOrEqual(3, substr_count($hub, 'openEditor({'));
         $this->assert_in_order($this->between($hub, 'const startMove = (', "\n    };"), ['closeLayers();', 'focusItem(']);
