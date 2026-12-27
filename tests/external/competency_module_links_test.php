@@ -16,6 +16,10 @@
 
 namespace local_dimensions\external;
 
+use core_competency\api;
+use core_competency\course_module_competency;
+use core_external\external_api;
+
 /**
  * Tests for the competency activity-link external functions.
  *
@@ -185,5 +189,39 @@ final class competency_module_links_test extends \advanced_testcase {
         $this->assertTrue(unlink_competency_module::execute($competencyid, $cmid1)['success']);
         $count = $DB->count_records('competency_modulecomp', ['competencyid' => $competencyid, 'cmid' => $cmid1]);
         $this->assertSame(0, $count);
+    }
+
+    /**
+     * "Override existing grade" is ticked in the activity's own settings, and a new outcome leaves it as it was.
+     *
+     * @return void
+     */
+    public function test_a_new_outcome_keeps_the_grade_override(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $_POST['sesskey'] = sesskey();
+        [$competencyid, , $cmid1] = $this->fixture();
+        link_competency_module::execute($competencyid, $cmid1);
+        $link = course_module_competency::get_record(['competencyid' => $competencyid, 'cmid' => $cmid1]);
+        $linkid = (int) $link->get('id');
+
+        foreach ([true, false] as $override) {
+            // The activity's settings form saves through the same core call.
+            api::set_course_module_competency_ruleoutcome($linkid, course_module_competency::OUTCOME_EVIDENCE, $override);
+            $link->read();
+            $this->assertSame($override, (bool) $link->get('overridegrade'));
+
+            $response = external_api::call_external_function('local_dimensions_set_module_link_outcome', [
+                'competencyid' => $competencyid,
+                'cmid' => $cmid1,
+                'ruleoutcome' => course_module_competency::OUTCOME_COMPLETE,
+            ]);
+
+            $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
+            $this->assertTrue($response['data']['success']);
+            $link->read();
+            $this->assertSame(course_module_competency::OUTCOME_COMPLETE, (int) $link->get('ruleoutcome'));
+            $this->assertSame($override, (bool) $link->get('overridegrade'));
+        }
     }
 }
