@@ -23,7 +23,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
-| **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
+| **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574`; its part C, the links, done in `2026100575` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
 
 Every stage carries its strings in `en` and `pt_br`, a version bump, the changelog, the rebuilt `js/esm/build`, Jest
 tests for its rules and at least one Behat scenario by keyboard. S2 and S5 answer the `secure-by-design` questions
@@ -195,6 +195,29 @@ the pull request.
 - Not looked at on a site: a screen reader over the table and its *New* labels, a finger, Safari, the selects' own arrow keys, forced
   colours by the system.
 - The fleet's Design System (`moodle-dev`) has no file for a field with its mistake nor for a table of fields in a window.
+
+**What R2's part C left.** "Link courses and activities" is a window of the workspace, with a tab for what is linked and one for what can
+be. Its design and the decisions on the objections to it are told in the pull request.
+
+- A course that was linked shows its outcome in the row it was found in (W7), where the design drew only the way to the other tab.
+- `local_dimensions_get_competency_links` takes one course alone (`onlycourseid`), which the design does not have: what is stored after a
+  write nobody answered could not be read otherwise.
+- The outcome is 224 px wide and not 208: core's "Complete the competency" was cut.
+- Closing over a single save on its way asks nothing: it goes on, and only what goes wrong is told. It asks over what waits behind another
+  and over what nobody knows the end of, and stops asking once that is known.
+- *Refresh* reads the list in sight, and the linked courses with it, since the rows of the other tab say whether they are linked. The
+  courses linked a moment ago leave the tab *Link courses* then.
+- For the owner, as today: core's "Override existing competency grade" of an activity is kept and not shown; hidden courses are not offered,
+  though core lets who sees them link them; somebody who may link and does not manage the structure is not offered the window; the tab and
+  the text are not remembered from one competency to another; and linking several picked competencies to a course is a new action.
+- `local_dimensions_link_competency_course` answers 0 activities for a course that was linked already. The window does not use that number,
+  and shows none until the course is read.
+- Seen and left, older than this stage: the five services that write links ask for core's capability alone, which somebody whose enrolment
+  was suspended keeps in a course that lets guests in. Core's own services do the same, so closing ours closes nothing. For the next
+  security round.
+- Seen and left: at 390 px in Portuguese the prompts of two searches are cut at the field's end; a screen reader has them whole.
+- `hub-links` in `docs/screenshots` still shows Moodle's dialogue. `shots.json` has the window, to be taken on the demo site.
+- Not looked at on a site: a screen reader over the window, a finger, Safari, the selects' own arrow keys, forced colours by the system.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
