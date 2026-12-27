@@ -23,7 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {memo} from 'react';
+import {memo, useId} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {LinkButton} from './CourseActivities';
 import type {LinkActions} from './CourseActivities';
@@ -65,6 +65,8 @@ const LinkableRow = memo(({labels, course: {id, name, code}, link, writes = IDLE
 ReactNode => {
     const target: Target = {kind: 'course', id};
     const value = shownOutcome(writes, link?.outcome ?? 0);
+    const warning = useId();
+    const isnever = link !== null && neverHappens(link, value);
     const isending = writes.out?.kind === 'remove' || writes.next?.kind === 'remove';
     return (
         <li className="local-dimensions-hubv2-linkrow" data-choice={id}>
@@ -73,7 +75,7 @@ ReactNode => {
                 {link ? (
                     <OutcomeSelect outcomes={outcomes} value={value} label={fill(labels.hubv2_links_oncourse_of, name)}
                         heading={labels.hubv2_links_oncourse} fixed={!link.canmanage} ending={isending}
-                        onChoose={(next) => actions.onOutcome(target, name, next)} />
+                        warning={isnever ? warning : undefined} onChoose={(next) => actions.onOutcome(target, name, next)} />
                 ) : (
                     <span className="local-dimensions-hubv2-linkoutcome local-dimensions-hubv2-linkoutcome--button">
                         <LinkButton labels={labels} name={name} writes={writes} onLink={() => actions.onLink(target, name)} />
@@ -86,8 +88,8 @@ ReactNode => {
                             <span className="local-dimensions-hubv2-linksaved">
                                 <i className="fa fa-check" aria-hidden="true" />{labels.hubv2_links_islinked}
                             </span>
-                            {neverHappens(link, value) ? (
-                                <span className="local-dimensions-hubv2-linknever">
+                            {isnever ? (
+                                <span id={warning} className="local-dimensions-hubv2-linknever">
                                     <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_links_never}
                                 </span>
                             ) : null}

@@ -11914,6 +11914,23 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink-muted);
 }
 
+/* The last activity that was linked, over what can be: the list it went up into may be out of sight. It stays under the heading,
+   whose edge is over it, and what takes the focus is not brought under it. */
+.local-dimensions-hubv2-linkmade {
+    position: sticky;
+    top: 2.125rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    margin: 0.5rem 0 0;
+    padding: 0.25rem 0;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-success-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
 /* The words wrap beside the sign, which stays where they begin. */
 .local-dimensions-hubv2-linktrouble > .fa + span {
     flex: 0 1 auto;
@@ -11977,6 +11994,10 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-linkoffer-name .local-dimensions-hubv2-linkmeta {
     display: inline;
+}
+
+.local-dimensions-hubv2-linkoffer .btn {
+    scroll-margin-top: 2rem;
 }
 
 .local-dimensions-hubv2-linkoffer > .local-dimensions-hubv2-linktrouble {
@@ -12163,6 +12184,25 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
         top: 0;
         max-height: calc(100vh - 1rem);
+    }
+
+    /* So do the two windows with a list, which their title, tabs, search and foot would leave half a row. Nothing of them stays
+       as it scrolls, and what scrolls is told by listscroll.ts too. */
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-usagewin {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkpanel,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-uselist {
+        flex: 1 0 auto;
+        overflow-y: visible;
+    }
+
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkheads--stays,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkmade,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable thead,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable th {
+        position: static;
     }
 }
 

@@ -20,6 +20,9 @@
  * A course that is linked from here stays where it is, so several can be linked in a row; the server's list is shorter by then. So
  * the next page leaves out what is on screen and never skips a number of rows, and how many are left counts the rows not linked.
  *
+ * A course that is unlinked and is not on screen may be one that this list would never bring: a hidden one, or one the text does
+ * not find. So it is not counted here: the list is known to be old (`stale`), and the server is asked how many there are now.
+ *
  * Whether a course is linked is not kept here but asked (courselinks.ts), or the two tabs would each have their own answer.
  *
  * Pure: Jest pins it without a DOM.
@@ -29,6 +32,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import type {Step} from './courselinks';
 import type {CourseChoice} from './types';
 
 /** How many courses a page asks for. */
@@ -39,41 +43,49 @@ export type Linkables = {
     rows: CourseChoice[],
     typed: string,
     query: string,
-    // What is on its way, the beginning of the list or its next page, null for nothing; and what could not be read.
-    reading: 'first' | 'more' | null,
-    failed: 'first' | 'more' | null,
+    // What is on its way, null for nothing, and what could not be read. What is shown is not read again: the rows stay.
+    reading: Step | null,
+    failed: Step | null,
     // How many the server counts that can still be linked; null before the first answer.
     total: number | null,
     // Whether the last page read was the last there is.
     done: boolean,
+    // Whether a course that is not on screen was unlinked since the count.
+    stale: boolean,
 };
 
 /** The list before anything is read. */
-export const NO_CHOICES: Linkables = {rows: [], typed: '', query: '', reading: null, failed: null, total: null, done: false};
+export const NO_CHOICES: Linkables = {
+    rows: [], typed: '', query: '', reading: null, failed: null, total: null, done: false, stale: false,
+};
 
 /**
  * Begin a reading.
  *
  * @param {object} list The list.
- * @param {string} step The beginning, or the next page.
+ * @param {string} step The beginning, the next page, or how many there are by now.
  * @returns {object} The next list.
  */
-export const asked = (list: Linkables, step: 'first' | 'more'): Linkables => ({
+export const asked = (list: Linkables, step: Step): Linkables => ({
     ...list, reading: step, failed: null, ...(step === 'first' ? {rows: [], total: null, done: false} : {}),
 });
 
 /**
- * Take a page.
+ * Take a page. One that was read for the count alone brings its courses only to a list that had them all, where nothing would say
+ * that there is one more.
  *
  * @param {object} list The list.
  * @param {object} page Its courses and how many can be linked; `done` when it was the last.
  * @returns {object} The next list, each course once.
  */
 export const paged = (list: Linkables, page: {items: CourseChoice[], total: number, done: boolean}): Linkables => {
+    if (list.reading === 'again' && !list.done) {
+        return {...list, reading: null, total: page.total, stale: false};
+    }
     const here = new Set(list.rows.map(({id}) => id));
     return {
         ...list, rows: [...list.rows, ...page.items.filter(({id}) => !here.has(id))], reading: null, total: page.total,
-        done: page.done,
+        done: page.done, stale: false,
     };
 };
 
@@ -86,8 +98,7 @@ export const paged = (list: Linkables, page: {items: CourseChoice[], total: numb
 export const unread = (list: Linkables): Linkables => ({...list, reading: null, failed: list.reading});
 
 /**
- * A course was linked, or is not any more. One that is not in the list is somewhere in what was not read, so there is a page to
- * ask for.
+ * A course was linked, or is not any more.
  *
  * @param {object} list The list.
  * @param {number} id The course.
@@ -102,7 +113,7 @@ export const turned = (list: Linkables, id: number, islinked: boolean): Linkable
     if (islinked) {
         return isshown ? {...list, total: Math.max(0, list.total - 1)} : list;
     }
-    return {...list, total: list.total + 1, done: list.done && isshown};
+    return isshown ? {...list, total: list.total + 1} : {...list, stale: true};
 };
 
 /**

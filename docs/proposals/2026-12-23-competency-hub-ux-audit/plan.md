@@ -207,6 +207,12 @@ be. Its design and the decisions on the objections to it are told in the pull re
   and over what nobody knows the end of, and stops asking once that is known.
 - *Refresh* reads the list in sight, and the linked courses with it, since the rows of the other tab say whether they are linked. The
   courses linked a moment ago leave the tab *Link courses* then.
+- After a removal the tab *Link courses* asks how many there are as it comes into sight, and keeps its rows and its place (W7): reading it
+  from the beginning would lose both. The course that was removed comes last in it when all of the list was read.
+- An activity that is linked goes up into the list, as the design has it, and is not kept among those that can be: a line over them names
+  the last one, and a second press within a double click links nothing.
+- A course unlinked, or a structure hidden, by somebody else is told from `codingerror`, which core answers a new link with; the services
+  were left as they are.
 - For the owner, as today: core's "Override existing competency grade" of an activity is kept and not shown; hidden courses are not offered,
   though core lets who sees them link them; somebody who may link and does not manage the structure is not offered the window; the tab and
   the text are not remembered from one competency to another; and linking several picked competencies to a course is a new action.

@@ -488,8 +488,10 @@ hub. The window has two tabs, and each change in it is saved at once:
 - The lists have the courses you manage and may enter, and the activities you can see. When there may be more, the window says so, and
   without a course to manage it says that you have no access, not that there are none.
 - In a hidden structure no more courses can be linked, since core refuses it; what is linked already can still be changed.
-- **Two people at once**: a link that a colleague removed meanwhile is said to be gone as you change it, and **Refresh** reads the list
-  in sight again.
+- **Two people at once**: a link that a colleague removed meanwhile is said to be gone as you change it, or as you link an activity of
+  its course, and **Refresh** reads the list in sight again. What the server never answered stays marked, with **Try again**, until what is
+  saved was read.
+- Escape closes **Link an activity**, then empties the search, then closes the window, wherever the focus is.
 
 ### Learning plan templates
 

@@ -1,1 +1,1 @@
-s/\{!isopen && neverHappens\(link, outcome\) \?/{false ?/;
+s/\{warning !== null \? \(/{false ? (/;

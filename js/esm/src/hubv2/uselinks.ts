@@ -37,7 +37,8 @@ import type {RefObject} from 'react';
 import {notifyError} from './amd';
 import {
     NO_LINKS, PAGE, PAGE_MAX, activityJoined, activityLink, activityOutcome, activityParted, asked, countsOf, courseLink, isLinked,
-    joined, led, paged, parted, reopened, reread, searched, shownCourses, toggled, unread, withActivities, withLink,
+    isWhole, joined, led, neverHappens, paged, parted, reopened, reread, searched, shownCourses, toggled, unread, withActivities,
+    withLink,
 } from './courselinks';
 import type {CourseLink, Linked, Step} from './courselinks';
 import * as choices from './linkables';
@@ -83,7 +84,7 @@ export type LinksSession = {
     find: (tab: LinksTab) => void,
     more: (tab: LinksTab) => void,
     // Read once more what a list shows: the linked courses in any case, with those that are open, since the other list's rows say
-    // whether they are linked.
+    // whether they are linked. What nobody answered stays said until a reading has what is stored of it.
     again: (tab: LinksTab) => void,
     // Read again what could not be read.
     retry: (tab: LinksTab) => void,
@@ -181,7 +182,11 @@ Promise<{end: End, row?: CourseLinkRow, outcome?: number}> => {
         if (!isRefusal(error)) {
             return {end: {kind: 'lost', read: false}};
         }
-        return {end: isGone(error) && command.kind !== 'link' ? {kind: 'gone'} : {kind: 'refused', words: reasonOf(error)}};
+        if (isGone(error) && command.kind !== 'link') {
+            return {end: {kind: 'gone'}};
+        }
+        const isfault = (error as {errorcode?: string}).errorcode === 'codingerror';
+        return {end: {kind: 'refused', words: reasonOf(error), isfault}};
     }
 };
 
@@ -198,7 +203,8 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
         linked: {...NO_LINKS, canlink: outside.visible ? null : false}, linkable: choices.NO_CHOICES, writes: {}, said: {words: ''},
     };
     const listeners = new Set<() => void>();
-    const names: Record<string, string> = {};
+    // What was asked of, by the same keys as the writes, with the names it was asked under.
+    const subjects: Record<string, {target: Target, name: string}> = {};
     let written = false;
     let closed = false;
     // The last reading of each list, and of each course's activities; an answer to an earlier one is let go of.
@@ -210,13 +216,40 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
     const changes: Record<string, number> = {};
 
     /**
-     * Change what is drawn.
+     * Whether what is said of a write is of a link that ended without it: an activity's goes with its course's, and a course that
+     * is known not to be linked has no outcome to set and nothing to remove.
+     *
+     * @param {string} key The link's.
+     * @param {object} writes Its writes.
+     * @returns {boolean} Whether it is.
+     */
+    const isMoot = (key: string, {out, told}: Writes): boolean => {
+        const {target} = subjects[key];
+        return out === null && told !== null && !isLinked(state.linked, target.kind === 'activity' ? target.course : target.id)
+            && (target.kind === 'activity' || (told.kind === 'unknown' && told.command.kind !== 'link'));
+    };
+
+    /**
+     * Say no more of some writes. That one of them was never answered is not forgotten: it may still be carried out.
+     *
+     * @param {Function} which Whether a link's is one.
+     * @returns {object} The writes.
+     */
+    const hushed = (which: (key: string, writes: Writes) => boolean): LinksState['writes'] => {
+        const some = Object.entries(state.writes).filter(([key, writes]) => which(key, writes));
+        return some.length === 0 ? state.writes
+            : {...state.writes, ...Object.fromEntries(some.map(([key, writes]) => [key, {...writes, told: null}]))};
+    };
+
+    /**
+     * Change what is drawn. Nothing goes on being said of a link that ended with another.
      *
      * @param {object} change What changes.
      * @returns {void}
      */
     const put = (change: Partial<LinksState>): void => {
         state = {...state, ...change};
+        state = {...state, writes: hushed(isMoot)};
         listeners.forEach((heard) => heard());
     };
 
@@ -247,6 +280,20 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
         const key = keyOf({kind, id});
         return Boolean(state.writes[key]?.out) || (stamps[key] ?? 0) > since;
     };
+
+    /**
+     * Say no more that some links were never answered: what is stored of them was read since.
+     *
+     * @param {string} kind Courses', or activities'.
+     * @param {number} since When the reading was asked for.
+     * @param {Function} has Whether the reading tells of one.
+     * @returns {object} The writes.
+     */
+    const answered = (kind: Target['kind'], since: number, has: (target: Target) => boolean): LinksState['writes'] =>
+        hushed((key, {told}) => {
+            const {target} = subjects[key];
+            return told?.kind === 'unknown' && target.kind === kind && has(target) && !newerThan(kind, since)(target.id);
+        });
 
     /**
      * Read all that is shown of the list once more, a request for each hundred.
@@ -296,9 +343,10 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
      *
      * @param {string} step What for.
      * @param {boolean} says Whether what was found is to be said: not under the other list.
+     * @param {boolean} settles Whether it was asked for to know what is stored, of what nobody answered as well.
      * @returns {Promise} Resolves once read, or not.
      */
-    const readLinked = async(step: Step, says: boolean = true): Promise<void> => {
+    const readLinked = async(step: Step, says: boolean = true, settles: boolean = false): Promise<void> => {
         const ask = ++asks.linked;
         putLinked(asked(state.linked, step));
         const {query} = state.linked;
@@ -312,10 +360,15 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
                 return;
             }
             if ((changes.courses ?? 0) > since) {
-                await readLinked(step, says);
+                await readLinked(step, says, settles);
                 return;
             }
-            putLinked((step === 'again' ? reread : paged)(state.linked, page, newerThan('course', since)));
+            const read = new Set(page.courses.map(({id}) => id));
+            const iswhole = isWhole(state.linked, page);
+            put({
+                linked: (step === 'again' ? reread : paged)(state.linked, page, newerThan('course', since)),
+                writes: settles ? answered('course', since, ({id}) => iswhole || read.has(id)) : state.writes,
+            });
             if (says) {
                 say(foundWords(step));
             }
@@ -333,12 +386,13 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
     };
 
     /**
-     * Read the courses that can be linked: the beginning, or the next page.
+     * Read the courses that can be linked: the beginning, the next page, or how many there are by now.
      *
      * @param {string} step Which.
+     * @param {boolean} settles Whether it was asked for to know what is stored, of what nobody answered as well.
      * @returns {Promise} Resolves once read, or not.
      */
-    const readLinkable = async(step: 'first' | 'more'): Promise<void> => {
+    const readLinkable = async(step: Step, settles: boolean = false): Promise<void> => {
         const ask = ++asks.add;
         put({linkable: choices.asked(state.linkable, step)});
         const {query, rows} = state.linkable;
@@ -349,10 +403,13 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
                 return;
             }
             if ((changes.courses ?? 0) > since) {
-                await readLinkable(step);
+                await readLinkable(step, settles);
                 return;
             }
-            put({linkable: choices.paged(state.linkable, {items, total, done: items.length < choices.PAGE})});
+            put({
+                linkable: choices.paged(state.linkable, {items, total, done: items.length < choices.PAGE}),
+                writes: settles ? answered('course', since, (target) => items.some(({id}) => id === target.id)) : state.writes,
+            });
             const counts = choices.countsOf(state.linkable, (id) => isLinked(state.linked, id));
             const isempty = counts.total === 0 && query === '';
             say(step === 'first' && query !== '' ? fillCount(labels, 'hubv2_searchresults', counts.total)
@@ -370,29 +427,35 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
      *
      * @param {number} course The course.
      * @param {boolean} says Whether what was found is to be said: not after a write, whose own words are.
-     * @returns {Promise} Resolves once read, or not.
+     * @param {boolean} settles Whether it was asked for to know what is stored, of what nobody answered as well.
+     * @returns {Promise} Resolves with the words for a course whose activities could not be read, '' for none.
      */
-    const readActivities = async(course: number, says: boolean): Promise<void> => {
+    const readActivities = async(course: number, says: boolean, settles: boolean = false): Promise<string> => {
         const ask = opened[course] = (opened[course] ?? 0) + 1;
         const since = clock;
         const answer = await moduleLinks(competency, course).catch(() => null);
         if (ask !== opened[course]) {
-            return;
+            return '';
         }
         if ((changes[`in:${course}`] ?? 0) > since) {
-            await readActivities(course, says);
-            return;
+            return readActivities(course, says, settles);
         }
-        putLinked(withActivities(state.linked, course, answer && {
-            linked: answer.linked.map((row) => activityLink(row, origin)),
-            available: answer.available.map(({cmid, name, modtype}): ActivityChoice => ({id: cmid, name, type: modtype})),
-            canmanage: answer.canmanage,
-        }, newerThan('activity', since)));
+        put({
+            linked: withActivities(state.linked, course, answer && {
+                linked: answer.linked.map((row) => activityLink(row, origin)),
+                available: answer.available.map(({cmid, name, modtype}): ActivityChoice => ({id: cmid, name, type: modtype})),
+                canmanage: answer.canmanage,
+            }, newerThan('activity', since)),
+            writes: settles && answer ? answered('activity', since, (target) =>
+                target.kind === 'activity' && target.course === course) : state.writes,
+        });
+        const {name = '', count = 0} = state.linked.links[course] ?? {};
+        const failure = answer ? '' : `${name}: ${labels.hubv2_links_unread_activities}`;
         if (says && !closed) {
-            const {name = '', count = 0} = state.linked.links[course] ?? {};
             const there = count ? fillCount(labels, 'hubv2_links_count', count) : labels.hubv2_links_noactivity;
-            say(`${name}: ${answer ? there : labels.hubv2_links_unread_activities}`);
+            say(failure || `${name}: ${there}`);
         }
+        return failure;
     };
 
     /**
@@ -452,6 +515,47 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
     };
 
     /**
+     * Whether the outcome stored of a link can never happen, as far as it is known. The row shows it, and the line says it.
+     *
+     * @param {object} target The link.
+     * @returns {boolean} Whether it is so.
+     */
+    const isInVain = (target: Target): boolean => {
+        const link = target.kind === 'course' ? state.linked.links[target.id]
+            : state.linked.open[target.course]?.linked.find(({id}) => id === target.id);
+        return link !== undefined && neverHappens(link, link.outcome);
+    };
+
+    /**
+     * Look for why core took a new link for a mistake in the program, which its words then name: somebody unlinked the activity's
+     * course, or hid the structure, since they were read. The window then shows what is so. Core asks for the rights first, so a
+     * course that is not listed is not one that may no longer be read.
+     *
+     * @param {object} target The link that was refused.
+     * @returns {Promise} Resolves with the words for it, '' when it was neither.
+     */
+    const lookBehind = async(target: Target): Promise<string> => {
+        const course = target.kind === 'activity' ? target.course : target.id;
+        const link = state.linked.links[course];
+        const answer = await courseLinks(competency, {only: course}).catch(() => null);
+        if (!answer) {
+            return '';
+        }
+        if (target.kind === 'course') {
+            if (!answer.canlink) {
+                putLinked({...state.linked, canlink: false});
+            }
+            return answer.canlink ? '' : labels.hubv2_links_hiddenfw;
+        }
+        if (answer.items.length > 0 || !link) {
+            return '';
+        }
+        changes.courses = ++clock;
+        settle({kind: 'course', id: course}, false, {}, true);
+        return `${link.name}: ${labels.hubv2_links_gone}`;
+    };
+
+    /**
      * What an end is in words, for the line of the window and for the message once it is gone.
      *
      * @param {object} target The link.
@@ -460,11 +564,14 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
      * @returns {string} The words.
      */
     const wordsOf = (target: Target, command: Command, end: End): string => {
-        const name = names[keyOf(target)];
+        const {name} = subjects[keyOf(target)];
         switch (end.kind) {
-            case 'stored':
-                return command.kind === 'outcome' ? `${name}: ${labels.hubv2_links_saved}`
+            case 'stored': {
+                const words = command.kind === 'outcome' ? `${name}: ${labels.hubv2_links_saved}`
                     : fill(command.kind === 'link' ? labels.hubv2_links_made : labels.hubv2_links_unmade, name);
+                return command.kind === 'remove' || !isInVain(target) ? words
+                    : `${words.replace(/\.$/, '')}. ${labels.hubv2_links_never}.`;
+            }
             case 'gone':
                 return `${name}: ${labels.hubv2_links_gone}`;
             case 'refused':
@@ -500,6 +607,23 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
     };
 
     /**
+     * Read the course of an activity that was linked or removed. Whether anything completes a new one comes with that reading, and
+     * is said with the rest, unless something else was said since.
+     *
+     * @param {object} target The activity.
+     * @param {number} course Its course.
+     * @param {object} command What was done.
+     * @returns {Promise} Resolves once read, or not.
+     */
+    const readAfter = async(target: Target, course: number, command: Command): Promise<void> => {
+        const {said} = state;
+        await readActivities(course, false);
+        if (command.kind === 'link' && isInVain(target) && state.said === said && !closed) {
+            say(wordsOf(target, command, {kind: 'stored'}));
+        }
+    };
+
+    /**
      * Send what is out of a link, and what waits after it, one at a time.
      *
      * @param {object} target The link.
@@ -513,6 +637,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
                 return;
             }
             const {end, islinked, known} = await carryOut(target, command, doubt);
+            const why = command.kind === 'link' && end.kind === 'refused' && end.isfault ? await lookBehind(target) : '';
             stamps[key] = ++clock;
             if (command.kind !== 'outcome' || !islinked) {
                 changes[target.kind === 'course' ? 'courses' : `in:${target.course}`] = clock;
@@ -525,7 +650,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             if (next.out) {
                 continue;
             }
-            const words = wordsOf(target, command, end);
+            const words = why || wordsOf(target, command, end);
             if (!closed) {
                 say(words);
             } else if (end.kind !== 'stored') {
@@ -533,7 +658,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             }
             if (target.kind === 'activity' && command.kind !== 'outcome' && end.kind === 'stored' && !closed) {
                 // The other half of what the course shows: what else is to be said of a new link, and what can be linked again.
-                track('links', readActivities(target.course, false)).catch(notifyError);
+                track('links', readAfter(target, target.course, command)).catch(notifyError);
             }
         }
     };
@@ -556,7 +681,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
     const write = (target: Target, name: string, command: Command): void => {
         const key = keyOf(target);
         const before = state.writes[key] ?? IDLE;
-        names[key] = name;
+        subjects[key] = {target, name};
         put({writes: {...state.writes, [key]: askWrite(before, command)}});
         if (before.out) {
             return;
@@ -655,7 +780,9 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             }
         },
         /**
-         * Read what is shown once more. What was said of a write goes, but of one that is out.
+         * Read what is shown once more. What was said of a write goes, but of one that is out, and of one that nobody answered:
+         * that goes with the reading that has what is stored of it, and stays when there is none. A course that is closed over such
+         * an activity is read too, or its own would never go.
          *
          * @param {string} tab The list in sight.
          * @returns {void}
@@ -664,12 +791,24 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             if (state.linked.reading && state.linked.reading !== 'more') {
                 return;
             }
-            put({writes: Object.fromEntries(Object.entries(state.writes).map(([key, writes]) =>
-                [key, writes.out ? writes : {...writes, told: null}]))});
+            put({writes: hushed((key, {out, told}) => !out && told?.kind !== 'unknown')});
             const first = state.linked.failed === 'first';
-            track('links', Promise.all([readLinked(first ? 'first' : 'again', tab === 'linked'),
-                ...(tab === 'add' && state.linked.canlink !== false ? [readLinkable('first')] : []),
-                ...Object.keys(state.linked.open).map((course) => readActivities(Number(course), false))])).catch(notifyError);
+            const inside = Object.keys(state.writes).filter((key) => state.writes[key].told?.kind === 'unknown')
+                .flatMap((key) => {
+                    const {target} = subjects[key];
+                    return target.kind === 'activity' ? [target.course] : [];
+                });
+            const courses = [...new Set([...Object.keys(state.linked.open).map(Number), ...inside])];
+            track('links', Promise.all([readLinked(first ? 'first' : 'again', tab === 'linked', true),
+                ...(tab === 'add' && state.linked.canlink !== false ? [readLinkable('first', true)] : []),
+                ...courses.map((course) => readActivities(course, false, true))]).then((ends) => {
+                // After the list's own words, which would take its place.
+                const failure = ends.find((words) => words);
+                if (failure && tab === 'linked' && !closed && !state.linked.failed) {
+                    say(failure);
+                }
+                return undefined;
+            })).catch(notifyError);
         },
         /**
          * Read again what could not be read.
@@ -679,9 +818,9 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
          */
         retry: (tab) => {
             if (tab === 'linked') {
-                track('links', readLinked(state.linked.failed ?? 'first')).catch(notifyError);
+                track('links', readLinked(state.linked.failed ?? 'first', true, true)).catch(notifyError);
             } else {
-                track('links', readLinkable(state.linkable.failed ?? 'first')).catch(notifyError);
+                track('links', readLinkable(state.linkable.failed ?? 'first', true)).catch(notifyError);
             }
         },
         /**
@@ -694,9 +833,9 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             if (tab === 'linked' && state.linked.stale && !state.linked.reading) {
                 track('links', readLinked('again')).catch(notifyError);
             }
-            const {total, reading, failed} = state.linkable;
-            if (tab === 'add' && total === null && !reading && !failed && state.linked.canlink !== false) {
-                track('links', readLinkable('first')).catch(notifyError);
+            const {total, reading, failed, stale} = state.linkable;
+            if (tab === 'add' && !reading && state.linked.canlink !== false && (total === null ? !failed : stale)) {
+                track('links', readLinkable(total === null ? 'first' : 'again')).catch(notifyError);
             }
         },
         /**
@@ -719,7 +858,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
          */
         reopen: (course) => {
             putLinked(reopened(state.linked, course));
-            track('links', readActivities(course, true)).catch(notifyError);
+            track('links', readActivities(course, true, true)).catch(notifyError);
         },
         /**
          * Lead to a course that was linked in the other list.
@@ -770,7 +909,7 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             const key = keyOf(target);
             const told = state.writes[key]?.told;
             if (told?.kind === 'unknown') {
-                write(target, names[key], told.command);
+                write(target, subjects[key].name, told.command);
             }
         },
         /**
@@ -778,7 +917,8 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
          *
          * @returns {Array} Their names.
          */
-        unsettled: () => Object.entries(state.writes).filter(([, writes]) => isUnsettled(writes)).map(([key]) => names[key]),
+        unsettled: () => Object.entries(state.writes).filter(([, writes]) => isUnsettled(writes))
+            .map(([key]) => subjects[key].name),
     };
 };
 

@@ -39,6 +39,7 @@ import {useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useS
 import type {ReactNode} from 'react';
 import Dialog from './Dialog';
 import {useHeldDialogue} from './heldfocus';
+import {scrollerOf} from './listscroll';
 import {track} from './pending';
 import {readUsage} from './repository';
 import {fill, fillCount, fillObject} from './strings';
@@ -350,7 +351,8 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
             if (entries.some((entry) => entry.isIntersecting)) {
                 send({type: 'more'});
             }
-        }, {root: scroller.current});
+            // Of the page, and not of the list, which is not what scrolls in a low window: there its end is always in it.
+        }, {root: null});
         observer.observe(end);
         return () => observer.disconnect();
     }, [status, step, rows.length]);
@@ -412,8 +414,9 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
 
     // A new list starts at its beginning.
     useLayoutEffect(() => {
-        if (status === 'loading' && scroller.current) {
-            scroller.current.scrollTop = 0;
+        const box = scrollerOf(scroller.current);
+        if (status === 'loading' && box) {
+            box.scrollTop = 0;
         }
     }, [status, ask]);
 
@@ -446,8 +449,14 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
 
     return (
         <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-usagewin"
-            initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}
-            held={held}>
+            initialFocus={heading} returnTo="opener" onClose={onClose} onEscape={() => {
+                // It empties the search first, wherever the focus is; the dialogue closes on the next one.
+                const hastext = state.typed !== '';
+                if (hastext) {
+                    send({type: 'type', text: ''});
+                }
+                return hastext;
+            }} onLostFocus={onLostFocus} held={held}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="local-dimensions-hubv2-dialog-title"
                     data-region="title">
@@ -476,14 +485,7 @@ const UsageWindow = (props: UsageWindowProps): ReactNode => {
                     <i className="fa fa-magnifying-glass" aria-hidden="true" />
                     <input ref={field} id={`${id}-search`} type="search" className="form-control" autoComplete="off"
                         maxLength={100} placeholder={labels[`hubv2_usage_find_${state.kind}`]} value={state.typed}
-                        onChange={(event) => send({type: 'type', text: event.target.value})}
-                        onKeyDown={(event) => {
-                            // Escape empties the search first; the dialogue closes on the next one.
-                            if (event.key === 'Escape' && state.typed !== '') {
-                                event.preventDefault();
-                                clearSearch();
-                            }
-                        }} />
+                        onChange={(event) => send({type: 'type', text: event.target.value})} />
                 </span>
             </div>
             <div ref={scroller} id={`${id}-list`} className="local-dimensions-hubv2-uselist" role="tabpanel" tabIndex={0}

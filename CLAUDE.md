@@ -394,6 +394,19 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   ends the offer to undo the last move, once; the reading at the closing comes after the last write and ends nothing
   (`rereadAfter('links')`, never `settled()`), since somebody may have moved something since. With nothing written, closing asks for
   nothing.
+- **What nobody answered stays said until a reading has what is stored of it** (`answered()` of `uselinks.ts`): a "Refresh" that cannot read
+  takes nothing away, nor does a part of the list that leaves the link out. What is said of a link goes with the link, and an activity's with
+  its course's (`isMoot()`), or the window asks about a row that is not there.
+- **"Gone" has core's codes of a production site too** (`isGone()`): with no debugging core names no table, and every record that is not there
+  is `invalidrecordunknown`. PHPUnit and Behat run with debugging, so a fake server answers with that code (`fakelinks.ts`), and
+  `competency_module_links_test` compares the list with what core says at both levels.
+- **A refusal of core's with `codingerror` is looked into, never shown** where a colleague's change can cause it (`lookBehind()`).
+- **What is not known is not counted by a guess**: the number of what can be linked is asked again (`stale`), since a course that was unlinked
+  may be hidden or not match the text; a closed course says no number until its activities were read.
+- **What an Escape ends before a window is the window's to say** (`onEscape` of `Dialog.tsx`), never a field's own key: the focus may be
+  anywhere in it.
+- **A control whose place another takes at its press counts one press** (`LinkButton`: `event.detail`, `event.repeat`): a double click and a held
+  Enter reach the next one.
 - **A question whether to close over what is not known goes once it is known** (`question.drop()`), as `useAskToLeave()` has it: a yes given
   late would take the answer away with the window. Gates of all these: `mutations/hub_links_window.conf`.
 - **A deletion is one window from the press to core's answer** (`deletionsteps.ts` holds the steps, `usedeletion.ts` drives them): what it
@@ -406,8 +419,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   of what is below: 20 at most, looked for among 500 the tree has not read. A structure has it only when a measure marks some.
 - **What goes takes the Tab stop with it unless told** (`roving.ts` `standAt()`): while the focus is outside a pane its stop is the
   selection. The dock's deletion has both panes entered beside the last that goes, before the first leaves the tree.
-- **In a window under 30rem high** (a page at 200 %) a question and the dock's deletion scroll as a whole: head, warning and foot give no
-  room back, so a body that scrolls alone would have none.
+- **In a window under 30rem high** (a page at 200 %) a question, the dock's deletion and the two windows with a list scroll as a whole: head,
+  warning and foot give no room back, so a body that scrolls alone would have none. What scrolls a list is asked of `scrollerOf()`
+  (`listscroll.ts`), and what watches its end has the page as its root: the list would hold its own end in sight and read every page.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
 - **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both

@@ -49,8 +49,9 @@ const labels = new Proxy(WORDS, {get: (words, key) => words[String(key)] ?? Stri
 const asked = readUsage as unknown as jest.Mock;
 // What each request is answered with.
 let answer: (request: UsageRequest) => Usage | null;
-// Calls the observer of the table's end, when one is there.
+// Calls the observer of the table's end, when one is there; and what that end comes into view of.
 let reachEnd: (() => void) | null = null;
+let root: unknown;
 
 /**
  * An answer.
@@ -162,8 +163,10 @@ beforeEach(() => {
          * Take the callback.
          *
          * @param {Function} callback What to call.
+         * @param {object} options What it is watched in.
          */
-        constructor(callback: IntersectionObserverCallback) {
+        constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+            root = options.root;
             reachEnd = () => callback([{isIntersecting: true} as IntersectionObserverEntry], this as never);
         }
 
@@ -191,6 +194,19 @@ describe('the window', () => {
         expect(screen.getByRole('columnheader', {name: 'central_usage_col_course'})).toHaveAttribute('aria-sort', 'ascending');
         expect(screen.getByText('Showing 100 of 214. hubv2_usage_newtab')).toBeInTheDocument();
         expect(screen.getByText('hubv2_usage_scoped')).toBeInTheDocument();
+    });
+
+    it('scrolls as a whole in a low window: a new list begins at its beginning, and the end is the page\'s to see', async() => {
+        const {matchMedia} = window;
+        window.matchMedia = ((query: string) => ({matches: query === '(max-height: 30rem)'})) as typeof window.matchMedia;
+        await open();
+        expect(root).toBeNull();
+        const box = screen.getByRole('dialog');
+        box.scrollTop = 40;
+        fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'c4'}});
+        await wait(300);
+        expect(box.scrollTop).toBe(0);
+        window.matchMedia = matchMedia;
     });
 
     it('goes from tab to tab with the arrows, one stop for the Tab key, and drops the text', async() => {
@@ -379,6 +395,10 @@ describe('the focus', () => {
         expect(last()).toMatchObject({query: 'c4'});
         expect(screen.getByRole('tabpanel')).toHaveFocus();
         expect(focused).not.toHaveBeenCalled();
+        // Its text goes first all the same, and the field, which would open a phone's keyboard, is not given the focus.
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        expect([onClose.mock.calls.length, focused.mock.calls.length]).toEqual([0, 0]);
+        expect(screen.getByRole('searchbox')).toHaveProperty('value', '');
         fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
         expect(onClose).toHaveBeenCalledTimes(1);
     });

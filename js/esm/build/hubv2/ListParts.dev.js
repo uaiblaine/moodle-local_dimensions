@@ -32,13 +32,7 @@ const ListSearch = /* @__PURE__ */ __name(({ id, label, text, onType }) => /* @_
         maxLength: 100,
         placeholder: label,
         value: text,
-        onChange: (event) => onType(event.target.value),
-        onKeyDown: (event) => {
-          if (event.key === "Escape" && text !== "") {
-            event.preventDefault();
-            onType("");
-          }
-        }
+        onChange: (event) => onType(event.target.value)
       },
       void 0,
       false,
@@ -61,44 +55,44 @@ const ListSearch = /* @__PURE__ */ __name(({ id, label, text, onType }) => /* @_
 const Nothing = /* @__PURE__ */ __name(({ icon, words, children }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${icon}`, "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 64,
+    lineNumber: 58,
     columnNumber: 62
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 64,
+    lineNumber: 58,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-title", children: words }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 65,
+    lineNumber: 59,
     columnNumber: 9
   }),
   children
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 63,
+  lineNumber: 57,
   columnNumber: 5
 }), "Nothing");
 const ListHeads = /* @__PURE__ */ __name(({ labels }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkheads local-dimensions-hubv2-linkheads--stays", "aria-hidden": "true", children: [
   /* @__PURE__ */ jsxDEV("span", { children: labels.central_usage_col_course }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 78,
+    lineNumber: 72,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_oncourse }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 78,
+    lineNumber: 72,
     columnNumber: 55
   })
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 77,
+  lineNumber: 71,
   columnNumber: 5
 }), "ListHeads");
 const ListEnd = /* @__PURE__ */ __name(({ labels, reading, failed, next, onMore }) => failed || next > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-useend", children: [
   failed ? /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_unread }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-    lineNumber: 103,
+    lineNumber: 97,
     columnNumber: 19
   }) : null,
   /* @__PURE__ */ jsxDEV(
@@ -112,7 +106,7 @@ const ListEnd = /* @__PURE__ */ __name(({ labels, reading, failed, next, onMore 
       children: [
         reading === "more" ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-          lineNumber: 106,
+          lineNumber: 100,
           columnNumber: 35
         }) : null,
         failed ? labels.hubv2_insights_retry : fill(labels.hubv2_loadmore, String(next))
@@ -122,26 +116,26 @@ const ListEnd = /* @__PURE__ */ __name(({ labels, reading, failed, next, onMore 
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-      lineNumber: 104,
+      lineNumber: 98,
       columnNumber: 9
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 102,
+  lineNumber: 96,
   columnNumber: 5
 }) : null, "ListEnd");
 const NoRows = /* @__PURE__ */ __name(({ labels, query, words, onClear, children }) => query === "" ? /* @__PURE__ */ jsxDEV(Nothing, { icon: "fa-link-slash", words, children }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 121,
+  lineNumber: 115,
   columnNumber: 34
 }) : /* @__PURE__ */ jsxDEV(Nothing, { icon: "fa-magnifying-glass", words: fill(labels.hubv2_usage_nomatch, query), children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onClear, children: labels.hubv2_usage_clear }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 123,
+  lineNumber: 117,
   columnNumber: 9
 }) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ListParts.tsx",
-  lineNumber: 122,
+  lineNumber: 116,
   columnNumber: 5
 }), "NoRows");
 export {

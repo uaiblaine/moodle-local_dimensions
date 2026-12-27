@@ -18,15 +18,16 @@
  * A course a competency is linked to: its name, which opens it, what completing it does, and what removes it. Three stops for the
  * Tab key while it is closed; the ways to its pages are inside.
  *
- * What can never happen is seen while it is closed, and said whole once it is open. One that somebody unlinked meanwhile says so
- * and has nothing to press; it leaves with the next reading.
+ * What can never happen is seen while it is closed, and said whole once it is open. What it holds is brought into sight as it
+ * opens, which at the list's end would change nothing one sees but the chevron. One that somebody unlinked meanwhile says so and
+ * has nothing to press; it leaves with the next reading.
  *
  * @module     local_dimensions/hubv2/CourseRow
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {memo, useId} from 'react';
+import {memo, useEffect, useId, useRef} from 'react';
 import type {ReactNode} from 'react';
 import CourseActivities from './CourseActivities';
 import type {LinkActions} from './CourseActivities';
@@ -44,12 +45,11 @@ import type {Target} from './uselinks';
 type CourseFactsProps = {
     labels: Labels,
     id: string,
-    link: Pick<CourseLink, 'code' | 'hidden' | 'count' | 'completes'>,
-    outcome: number,
+    link: Pick<CourseLink, 'code' | 'hidden' | 'count'>,
     // Whether the viewer sees every activity there is.
     seesall: boolean,
-    // Whether the course is open, and says whole what its outcome lacks.
-    isopen: boolean,
+    // The id of what says that the outcome can never happen; null while the course is open, and says it whole, and when it can.
+    warning: string | null,
 };
 
 /**
@@ -59,7 +59,7 @@ type CourseFactsProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The line.
  */
-const CourseFacts = ({labels, id, link, outcome, seesall, isopen}: CourseFactsProps): ReactNode => (
+const CourseFacts = ({labels, id, link, seesall, warning}: CourseFactsProps): ReactNode => (
     <span id={id} className="local-dimensions-hubv2-linkmeta">
         <bdi>{link.code}</bdi>
         {link.count === null ? null : (
@@ -69,8 +69,8 @@ const CourseFacts = ({labels, id, link, outcome, seesall, isopen}: CourseFactsPr
             </span>
         )}
         {link.hidden ? <span className="local-dimensions-hubv2-status">{labels.hubv2_links_hidden}</span> : null}
-        {!isopen && neverHappens(link, outcome) ? (
-            <span className="local-dimensions-hubv2-linknever">
+        {warning !== null ? (
+            <span id={warning} className="local-dimensions-hubv2-linknever">
                 <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_links_never}
             </span>
         ) : null}
@@ -103,6 +103,16 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
     const {id: course, name, canmanage} = link;
     const target: Target = {kind: 'course', id: course};
     const value = shownOutcome(own, link.outcome);
+    const row = useRef<HTMLLIElement>(null);
+    const isshown = opened !== undefined && opened.status !== 'loading';
+    const wasshown = useRef(isshown);
+    // Once, as its activities come, and for a person who is still in the row: whoever went on is not scrolled away from there.
+    useEffect(() => {
+        if (isshown && !wasshown.current && row.current?.contains(document.activeElement)) {
+            row.current.scrollIntoView?.({block: 'nearest'});
+        }
+        wasshown.current = isshown;
+    }, [isshown]);
     if (link.gone) {
         return (
             <li className="local-dimensions-hubv2-linkrow" data-course={course}>
@@ -115,8 +125,9 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
         );
     }
     const isending = own.out?.kind === 'remove' || own.next?.kind === 'remove';
+    const warning = neverHappens(link, value) ? `${id}-never` : undefined;
     return (
-        <li className="local-dimensions-hubv2-linkrow" data-course={course}>
+        <li ref={row} className="local-dimensions-hubv2-linkrow" data-course={course}>
             <div className="local-dimensions-hubv2-linkmain">
                 <button type="button" className="local-dimensions-hubv2-linkname" data-control="course"
                     aria-expanded={opened !== undefined} aria-controls={opened ? `${id}-inside` : undefined}
@@ -126,7 +137,7 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
                     <bdi>{name}</bdi>
                 </button>
                 <OutcomeSelect outcomes={courseoutcomes} value={value} label={fill(labels.hubv2_links_oncourse_of, name)}
-                    heading={labels.hubv2_links_oncourse} fixed={!canmanage} ending={isending}
+                    heading={labels.hubv2_links_oncourse} fixed={!canmanage} ending={isending} warning={warning}
                     onChoose={(next) => actions.onOutcome(target, name, next)} />
                 {canmanage ? (
                     <button type="button" className="local-dimensions-hubv2-iconbtn" aria-disabled={isending ? true : undefined}
@@ -135,13 +146,13 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
                         <i className="fa fa-xmark" aria-hidden="true" />
                     </button>
                 ) : null}
-                <CourseFacts labels={labels} id={`${id}-facts`} link={link} outcome={value} seesall={seesall}
-                    isopen={opened !== undefined} />
+                <CourseFacts labels={labels} id={`${id}-facts`} link={link} seesall={seesall}
+                    warning={opened ? null : warning ?? null} />
                 <LinkWord labels={labels} writes={own} />
             </div>
             <LinkTrouble labels={labels} writes={own} onAgain={() => actions.onResend(target)} />
             {opened ? (
-                <CourseActivities labels={labels} id={`${id}-inside`} course={link} outcome={value} opened={opened}
+                <CourseActivities labels={labels} id={`${id}-inside`} course={link} warning={warning} opened={opened}
                     writes={writes ?? {}} outcomes={moduleoutcomes} actions={actions} />
             ) : null}
         </li>

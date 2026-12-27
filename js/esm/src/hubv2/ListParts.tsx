@@ -23,13 +23,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {KeyboardEvent, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 import type {Step} from './courselinks';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
 /**
- * A list's search. Escape empties it first; the window closes on the next one.
+ * A list's search. The window empties it on Escape, before it closes on the next (LinksWindow.tsx).
  *
  * @param {object} props The props.
  * @returns {ReactNode} The field.
@@ -42,13 +42,7 @@ export const ListSearch = ({id, label, text, onType}: {
         <span className="local-dimensions-hubv2-usefield">
             <i className="fa fa-magnifying-glass" aria-hidden="true" />
             <input id={id} type="search" className="form-control" autoComplete="off" maxLength={100}
-                placeholder={label} value={text} onChange={(event) => onType(event.target.value)}
-                onKeyDown={(event: KeyboardEvent) => {
-                    if (event.key === 'Escape' && text !== '') {
-                        event.preventDefault();
-                        onType('');
-                    }
-                }} />
+                placeholder={label} value={text} onChange={(event) => onType(event.target.value)} />
         </span>
     </div>
 );

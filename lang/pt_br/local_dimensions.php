@@ -1077,6 +1077,7 @@ $string['hubv2_links_moreactivities'] = 'Mais {$a}: digite para reduzir a lista.
 $string['hubv2_links_never'] = 'Conclusão não configurada';
 $string['hubv2_links_noactivity'] = 'Nenhuma atividade vinculada neste curso.';
 $string['hubv2_links_nochoice'] = 'Não há outro curso que você possa vincular.';
+$string['hubv2_links_nonehere'] = 'Este curso não tem atividade que você possa vincular.';
 $string['hubv2_links_noneleft'] = 'Todas as atividades que você pode ver neste curso estão vinculadas.';
 $string['hubv2_links_noneseen'] = 'Nenhuma atividade que você possa ver';
 $string['hubv2_links_notsaved'] = 'Não foi salvo. {$a}';

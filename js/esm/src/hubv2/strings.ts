@@ -512,6 +512,7 @@ export const KEYS = [
     'hubv2_links_never',
     'hubv2_links_noactivity',
     'hubv2_links_nochoice',
+    'hubv2_links_nonehere',
     'hubv2_links_noneleft',
     'hubv2_links_noneseen',
     'hubv2_links_notsaved',

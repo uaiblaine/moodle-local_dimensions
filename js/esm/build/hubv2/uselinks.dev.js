@@ -31,8 +31,10 @@ import {
   countsOf,
   courseLink,
   isLinked,
+  isWhole,
   joined,
   led,
+  neverHappens,
   paged,
   parted,
   reopened,
@@ -79,7 +81,11 @@ const send = /* @__PURE__ */ __name(async (competency, target, command) => {
     if (!isRefusal(error)) {
       return { end: { kind: "lost", read: false } };
     }
-    return { end: isGone(error) && command.kind !== "link" ? { kind: "gone" } : { kind: "refused", words: reasonOf(error) } };
+    if (isGone(error) && command.kind !== "link") {
+      return { end: { kind: "gone" } };
+    }
+    const isfault = error.errorcode === "codingerror";
+    return { end: { kind: "refused", words: reasonOf(error), isfault } };
   }
 }, "send");
 const linksSession = /* @__PURE__ */ __name((outside) => {
@@ -92,7 +98,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
     said: { words: "" }
   };
   const listeners = /* @__PURE__ */ new Set();
-  const names = {};
+  const subjects = {};
   let written = false;
   let closed = false;
   const asks = { linked: 0, add: 0 };
@@ -100,8 +106,17 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
   let clock = 0;
   const stamps = {};
   const changes = {};
+  const isMoot = /* @__PURE__ */ __name((key, { out, told }) => {
+    const { target } = subjects[key];
+    return out === null && told !== null && !isLinked(state.linked, target.kind === "activity" ? target.course : target.id) && (target.kind === "activity" || told.kind === "unknown" && told.command.kind !== "link");
+  }, "isMoot");
+  const hushed = /* @__PURE__ */ __name((which) => {
+    const some = Object.entries(state.writes).filter(([key, writes]) => which(key, writes));
+    return some.length === 0 ? state.writes : { ...state.writes, ...Object.fromEntries(some.map(([key, writes]) => [key, { ...writes, told: null }])) };
+  }, "hushed");
   const put = /* @__PURE__ */ __name((change) => {
     state = { ...state, ...change };
+    state = { ...state, writes: hushed(isMoot) };
     listeners.forEach((heard) => heard());
   }, "put");
   const putLinked = /* @__PURE__ */ __name((linked) => put({ linked }), "putLinked");
@@ -110,6 +125,10 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
     const key = keyOf({ kind, id });
     return Boolean(state.writes[key]?.out) || (stamps[key] ?? 0) > since;
   }, "newerThan");
+  const answered = /* @__PURE__ */ __name((kind, since, has) => hushed((key, { told }) => {
+    const { target } = subjects[key];
+    return told?.kind === "unknown" && target.kind === kind && has(target) && !newerThan(kind, since)(target.id);
+  }), "answered");
   const readShown = /* @__PURE__ */ __name(async (query, wanted) => {
     const courses = [];
     for (; ; ) {
@@ -130,7 +149,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
     return total === 0 ? labels.central_links_nocourses : shownWords(countsOf(state.linked));
   }, "foundWords");
   const shownWords = /* @__PURE__ */ __name(({ shown, total }) => fillObject(labels.hubv2_usage_shown, { shown: String(shown), total: String(total) }), "shownWords");
-  const readLinked = /* @__PURE__ */ __name(async (step, says = true) => {
+  const readLinked = /* @__PURE__ */ __name(async (step, says = true, settles = false) => {
     const ask = ++asks.linked;
     putLinked(asked(state.linked, step));
     const { query } = state.linked;
@@ -142,10 +161,15 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
         return;
       }
       if ((changes.courses ?? 0) > since) {
-        await readLinked(step, says);
+        await readLinked(step, says, settles);
         return;
       }
-      putLinked((step === "again" ? reread : paged)(state.linked, page, newerThan("course", since)));
+      const read = new Set(page.courses.map(({ id }) => id));
+      const iswhole = isWhole(state.linked, page);
+      put({
+        linked: (step === "again" ? reread : paged)(state.linked, page, newerThan("course", since)),
+        writes: settles ? answered("course", since, ({ id }) => iswhole || read.has(id)) : state.writes
+      });
       if (says) {
         say(foundWords(step));
       }
@@ -161,7 +185,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       say(labels.hubv2_links_unread);
     }
   }, "readLinked");
-  const readLinkable = /* @__PURE__ */ __name(async (step) => {
+  const readLinkable = /* @__PURE__ */ __name(async (step, settles = false) => {
     const ask = ++asks.add;
     put({ linkable: choices.asked(state.linkable, step) });
     const { query, rows } = state.linkable;
@@ -172,10 +196,13 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
         return;
       }
       if ((changes.courses ?? 0) > since) {
-        await readLinkable(step);
+        await readLinkable(step, settles);
         return;
       }
-      put({ linkable: choices.paged(state.linkable, { items, total, done: items.length < choices.PAGE }) });
+      put({
+        linkable: choices.paged(state.linkable, { items, total, done: items.length < choices.PAGE }),
+        writes: settles ? answered("course", since, (target) => items.some(({ id }) => id === target.id)) : state.writes
+      });
       const counts = choices.countsOf(state.linkable, (id) => isLinked(state.linked, id));
       const isempty = counts.total === 0 && query === "";
       say(step === "first" && query !== "" ? fillCount(labels, "hubv2_searchresults", counts.total) : isempty && labels.hubv2_links_nochoice || shownWords(counts));
@@ -186,27 +213,31 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       }
     }
   }, "readLinkable");
-  const readActivities = /* @__PURE__ */ __name(async (course, says) => {
+  const readActivities = /* @__PURE__ */ __name(async (course, says, settles = false) => {
     const ask = opened[course] = (opened[course] ?? 0) + 1;
     const since = clock;
     const answer = await moduleLinks(competency, course).catch(() => null);
     if (ask !== opened[course]) {
-      return;
+      return "";
     }
     if ((changes[`in:${course}`] ?? 0) > since) {
-      await readActivities(course, says);
-      return;
+      return readActivities(course, says, settles);
     }
-    putLinked(withActivities(state.linked, course, answer && {
-      linked: answer.linked.map((row) => activityLink(row, origin)),
-      available: answer.available.map(({ cmid, name, modtype }) => ({ id: cmid, name, type: modtype })),
-      canmanage: answer.canmanage
-    }, newerThan("activity", since)));
+    put({
+      linked: withActivities(state.linked, course, answer && {
+        linked: answer.linked.map((row) => activityLink(row, origin)),
+        available: answer.available.map(({ cmid, name: name2, modtype }) => ({ id: cmid, name: name2, type: modtype })),
+        canmanage: answer.canmanage
+      }, newerThan("activity", since)),
+      writes: settles && answer ? answered("activity", since, (target) => target.kind === "activity" && target.course === course) : state.writes
+    });
+    const { name = "", count = 0 } = state.linked.links[course] ?? {};
+    const failure = answer ? "" : `${name}: ${labels.hubv2_links_unread_activities}`;
     if (says && !closed) {
-      const { name = "", count = 0 } = state.linked.links[course] ?? {};
       const there = count ? fillCount(labels, "hubv2_links_count", count) : labels.hubv2_links_noactivity;
-      say(`${name}: ${answer ? there : labels.hubv2_links_unread_activities}`);
+      say(failure || `${name}: ${there}`);
     }
+    return failure;
   }, "readActivities");
   const look = /* @__PURE__ */ __name(async (target) => {
     try {
@@ -247,11 +278,37 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       put({ linked: joined(linked, courseLink(row, origin)), linkable: choices.turned(state.linkable, id, true) });
     }
   }, "settle");
+  const isInVain = /* @__PURE__ */ __name((target) => {
+    const link = target.kind === "course" ? state.linked.links[target.id] : state.linked.open[target.course]?.linked.find(({ id }) => id === target.id);
+    return link !== void 0 && neverHappens(link, link.outcome);
+  }, "isInVain");
+  const lookBehind = /* @__PURE__ */ __name(async (target) => {
+    const course = target.kind === "activity" ? target.course : target.id;
+    const link = state.linked.links[course];
+    const answer = await courseLinks(competency, { only: course }).catch(() => null);
+    if (!answer) {
+      return "";
+    }
+    if (target.kind === "course") {
+      if (!answer.canlink) {
+        putLinked({ ...state.linked, canlink: false });
+      }
+      return answer.canlink ? "" : labels.hubv2_links_hiddenfw;
+    }
+    if (answer.items.length > 0 || !link) {
+      return "";
+    }
+    changes.courses = ++clock;
+    settle({ kind: "course", id: course }, false, {}, true);
+    return `${link.name}: ${labels.hubv2_links_gone}`;
+  }, "lookBehind");
   const wordsOf = /* @__PURE__ */ __name((target, command, end) => {
-    const name = names[keyOf(target)];
+    const { name } = subjects[keyOf(target)];
     switch (end.kind) {
-      case "stored":
-        return command.kind === "outcome" ? `${name}: ${labels.hubv2_links_saved}` : fill(command.kind === "link" ? labels.hubv2_links_made : labels.hubv2_links_unmade, name);
+      case "stored": {
+        const words = command.kind === "outcome" ? `${name}: ${labels.hubv2_links_saved}` : fill(command.kind === "link" ? labels.hubv2_links_made : labels.hubv2_links_unmade, name);
+        return command.kind === "remove" || !isInVain(target) ? words : `${words.replace(/\.$/, "")}. ${labels.hubv2_links_never}.`;
+      }
       case "gone":
         return `${name}: ${labels.hubv2_links_gone}`;
       case "refused":
@@ -275,6 +332,13 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       known: told.kind === "stored" || told.kind === "gone" ? known : null
     };
   }, "carryOut");
+  const readAfter = /* @__PURE__ */ __name(async (target, course, command) => {
+    const { said } = state;
+    await readActivities(course, false);
+    if (command.kind === "link" && isInVain(target) && state.said === said && !closed) {
+      say(wordsOf(target, command, { kind: "stored" }));
+    }
+  }, "readAfter");
   const run = /* @__PURE__ */ __name(async (target) => {
     const key = keyOf(target);
     for (; ; ) {
@@ -283,6 +347,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
         return;
       }
       const { end, islinked, known } = await carryOut(target, command, doubt);
+      const why = command.kind === "link" && end.kind === "refused" && end.isfault ? await lookBehind(target) : "";
       stamps[key] = ++clock;
       if (command.kind !== "outcome" || !islinked) {
         changes[target.kind === "course" ? "courses" : `in:${target.course}`] = clock;
@@ -295,14 +360,14 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       if (next.out) {
         continue;
       }
-      const words = wordsOf(target, command, end);
+      const words = why || wordsOf(target, command, end);
       if (!closed) {
         say(words);
       } else if (end.kind !== "stored") {
         outside.onLate(words);
       }
       if (target.kind === "activity" && command.kind !== "outcome" && end.kind === "stored" && !closed) {
-        track("links", readActivities(target.course, false)).catch(notifyError);
+        track("links", readAfter(target, target.course, command)).catch(notifyError);
       }
     }
   }, "run");
@@ -310,7 +375,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
   const write = /* @__PURE__ */ __name((target, name, command) => {
     const key = keyOf(target);
     const before = state.writes[key] ?? IDLE;
-    names[key] = name;
+    subjects[key] = { target, name };
     put({ writes: { ...state.writes, [key]: askWrite(before, command) } });
     if (before.out) {
       return;
@@ -407,7 +472,9 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       }
     }, "more"),
     /**
-     * Read what is shown once more. What was said of a write goes, but of one that is out.
+     * Read what is shown once more. What was said of a write goes, but of one that is out, and of one that nobody answered:
+     * that goes with the reading that has what is stored of it, and stays when there is none. A course that is closed over such
+     * an activity is read too, or its own would never go.
      *
      * @param {string} tab The list in sight.
      * @returns {void}
@@ -416,13 +483,24 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       if (state.linked.reading && state.linked.reading !== "more") {
         return;
       }
-      put({ writes: Object.fromEntries(Object.entries(state.writes).map(([key, writes]) => [key, writes.out ? writes : { ...writes, told: null }])) });
+      put({ writes: hushed((key, { out, told }) => !out && told?.kind !== "unknown") });
       const first = state.linked.failed === "first";
+      const inside = Object.keys(state.writes).filter((key) => state.writes[key].told?.kind === "unknown").flatMap((key) => {
+        const { target } = subjects[key];
+        return target.kind === "activity" ? [target.course] : [];
+      });
+      const courses = [.../* @__PURE__ */ new Set([...Object.keys(state.linked.open).map(Number), ...inside])];
       track("links", Promise.all([
-        readLinked(first ? "first" : "again", tab === "linked"),
-        ...tab === "add" && state.linked.canlink !== false ? [readLinkable("first")] : [],
-        ...Object.keys(state.linked.open).map((course) => readActivities(Number(course), false))
-      ])).catch(notifyError);
+        readLinked(first ? "first" : "again", tab === "linked", true),
+        ...tab === "add" && state.linked.canlink !== false ? [readLinkable("first", true)] : [],
+        ...courses.map((course) => readActivities(course, false, true))
+      ]).then((ends) => {
+        const failure = ends.find((words) => words);
+        if (failure && tab === "linked" && !closed && !state.linked.failed) {
+          say(failure);
+        }
+        return void 0;
+      })).catch(notifyError);
     }, "again"),
     /**
      * Read again what could not be read.
@@ -432,9 +510,9 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
      */
     retry: /* @__PURE__ */ __name((tab) => {
       if (tab === "linked") {
-        track("links", readLinked(state.linked.failed ?? "first")).catch(notifyError);
+        track("links", readLinked(state.linked.failed ?? "first", true, true)).catch(notifyError);
       } else {
-        track("links", readLinkable(state.linkable.failed ?? "first")).catch(notifyError);
+        track("links", readLinkable(state.linkable.failed ?? "first", true)).catch(notifyError);
       }
     }, "retry"),
     /**
@@ -447,9 +525,9 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       if (tab === "linked" && state.linked.stale && !state.linked.reading) {
         track("links", readLinked("again")).catch(notifyError);
       }
-      const { total, reading, failed } = state.linkable;
-      if (tab === "add" && total === null && !reading && !failed && state.linked.canlink !== false) {
-        track("links", readLinkable("first")).catch(notifyError);
+      const { total, reading, failed, stale } = state.linkable;
+      if (tab === "add" && !reading && state.linked.canlink !== false && (total === null ? !failed : stale)) {
+        track("links", readLinkable(total === null ? "first" : "again")).catch(notifyError);
       }
     }, "show"),
     /**
@@ -472,7 +550,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
      */
     reopen: /* @__PURE__ */ __name((course) => {
       putLinked(reopened(state.linked, course));
-      track("links", readActivities(course, true)).catch(notifyError);
+      track("links", readActivities(course, true, true)).catch(notifyError);
     }, "reopen"),
     /**
      * Lead to a course that was linked in the other list.
@@ -523,7 +601,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       const key = keyOf(target);
       const told = state.writes[key]?.told;
       if (told?.kind === "unknown") {
-        write(target, names[key], told.command);
+        write(target, subjects[key].name, told.command);
       }
     }, "resend"),
     /**
@@ -531,7 +609,7 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
      *
      * @returns {Array} Their names.
      */
-    unsettled: /* @__PURE__ */ __name(() => Object.entries(state.writes).filter(([, writes]) => isUnsettled(writes)).map(([key]) => names[key]), "unsettled")
+    unsettled: /* @__PURE__ */ __name(() => Object.entries(state.writes).filter(([, writes]) => isUnsettled(writes)).map(([key]) => subjects[key].name), "unsettled")
   };
 }, "linksSession");
 const useLinks = /* @__PURE__ */ __name((labels, moves, host) => {

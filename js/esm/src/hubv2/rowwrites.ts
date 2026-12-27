@@ -53,7 +53,12 @@ export type Writes = {
 };
 
 /** How a request ended. */
-export type End = {kind: 'stored'} | {kind: 'gone'} | {kind: 'refused', words: string} | {kind: 'lost', read: boolean};
+export type End =
+    | {kind: 'stored'}
+    | {kind: 'gone'}
+    // `isfault` says whether core took it for a mistake in the program, whose words tell a person nothing.
+    | {kind: 'refused', words: string, isfault?: boolean}
+    | {kind: 'lost', read: boolean};
 
 /** What the server has of a link, as it was read after a write. */
 export type Found = {linked: boolean, outcome: number};
