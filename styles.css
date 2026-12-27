@@ -9681,6 +9681,13 @@ p.local-dimensions-hubv2-popline {
     gap: 0.5rem;
 }
 
+.local-dimensions-hubv2-emptysaid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .local-dimensions-hubv2-oempty-title {
     margin: 0;
     color: var(--local-dimensions-ink);
@@ -13781,6 +13788,208 @@ button.local-dimensions-hubv2-linkname:hover {
         display: block;
         text-align: start;
     }
+}
+
+/* A window narrower than a form's: a scale's marks (ScaleWindow.tsx), and the import's few fields. */
+.local-dimensions-hubv2-window.local-dimensions-hubv2-window--small {
+    max-width: 35rem;
+}
+
+.local-dimensions-hubv2-window.local-dimensions-hubv2-window--medium {
+    max-width: 40rem;
+}
+
+/* Three lines beside them would draw its buttons as tall. */
+.local-dimensions-hubv2-window--medium > .local-dimensions-hubv2-dialog-foot {
+    align-items: center;
+}
+
+/* Core gives the place of a file one height, which cuts what does not fit in a narrow field: a long name, or the words after it. */
+.local-dimensions-hubv2-window-body .filepicker-filelist .filepicker-container {
+    position: static;
+    min-height: 7.5rem;
+    margin: 0.5rem;
+    padding-inline: 0.5rem;
+    padding-bottom: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+/* In a low window the arrow gives its room to what comes under the last box as it is ticked. */
+@media (max-height: 45rem) {
+    .local-dimensions-hubv2-window--medium .filepicker-filelist,
+    .local-dimensions-hubv2-window--medium .filepicker-filelist .filepicker-container {
+        min-height: 0;
+    }
+
+    .local-dimensions-hubv2-window--medium .filepicker-filelist .filepicker-container,
+    .local-dimensions-hubv2-window--medium .filepicker-filelist .dndupload-target {
+        padding-top: 0.5rem;
+    }
+
+    .local-dimensions-hubv2-window--medium .filepicker-filelist .dndupload-arrow {
+        max-height: 0;
+        overflow: hidden;
+    }
+}
+
+/* Core writes a file's extension in a colour that is the ground's in dark mode. */
+.local-dimensions-hubv2-window-body .form-filetypes-descriptions .text-dark {
+    --bs-dark-rgb: var(--bs-body-color-rgb);
+}
+
+/* The import's box that updates a structure, across the window: beside the labels' room it would wrap. What it costs is under
+   it. */
+.local-dimensions-hubv2-window-body .local-dimensions-import-update .fitem.row {
+    margin-bottom: 0.5rem;
+}
+
+.local-dimensions-hubv2-window-body .local-dimensions-import-update .fitem.row > .col-form-label {
+    width: 0;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-window-body .local-dimensions-import-update .fitem.row > .checkbox,
+.local-dimensions-hubv2-window-body .local-dimensions-import-update .fitem.row > .felement {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-window-body .local-dimensions-import-update .fitem.row > .felement {
+    margin-inline-start: 1rem;
+    padding-inline-start: 1.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+/* Over the form that asked, it stands under the form's title; and a question over the two under its own. */
+.local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-window--small {
+    position: relative;
+    top: 3.5rem;
+    max-height: calc(100% - 3.5rem);
+}
+
+.local-dimensions-hubv2-scrim[inert] ~ [inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+    top: 7rem;
+    max-height: calc(100vh - 13rem);
+}
+
+/* A scale's values, each with its two marks: as wide as the window, the names taking what the two columns leave. */
+.local-dimensions-hubv2-scaletable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.local-dimensions-hubv2-scaletable th,
+.local-dimensions-hubv2-scaletable td {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    vertical-align: middle;
+}
+
+.local-dimensions-hubv2-scaletable th:first-child {
+    width: 100%;
+    padding-inline-end: 0.5rem;
+}
+
+.local-dimensions-hubv2-scaletable td {
+    text-align: center;
+}
+
+/* It stays over the values as those of a long scale scroll, at the edge of what scrolls, whose padding the browser counts in. */
+.local-dimensions-hubv2-scaletable thead th {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    padding: 0.5rem;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-scaletable thead th:first-child {
+    padding-inline-start: 0;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-scaletable tbody th {
+    padding-block: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-scaletable .local-dimensions-hubv2-rulecheck {
+    display: flex;
+    min-height: 2.75rem;
+}
+
+.local-dimensions-hubv2-scaletable .form-check-input {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+/* What is wrong with what a window holds stands under it, over the buttons: in what scrolls it would lie over the control that has
+   the focus. */
+.local-dimensions-hubv2-window-fault {
+    flex: none;
+    padding: 0.5rem 1rem 0.75rem;
+}
+
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-window--small,
+    .local-dimensions-hubv2-scrim[inert] ~ [inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
+        top: 0;
+        max-height: 100%;
+    }
+
+    /* The marks scroll as a whole there: between the title and what it warns of there would be room for one value. */
+    .local-dimensions-hubv2-window.local-dimensions-hubv2-window--small {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-hubv2-window--small > .local-dimensions-hubv2-window-body {
+        flex: none;
+        overflow-y: visible;
+    }
+
+    .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scaletable thead th {
+        position: static;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-window--medium .form-select,
+    .local-dimensions-hubv2-window--medium .fp-btn-choose {
+        min-height: 2.75rem;
+    }
+}
+
+/* One thing to know a line. */
+.local-dimensions-hubv2-noteline {
+    display: block;
+}
+
+.local-dimensions-hubv2-noteline + .local-dimensions-hubv2-noteline {
+    margin-top: 0.5rem;
+}
+
+/* An import goes on whose window was closed. */
+.local-dimensions-hubv2-importing {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.local-dimensions-hubv2-importing .spinner-border {
+    flex: 0 0 auto;
+    color: var(--local-dimensions-ink-muted);
 }
 
 /* ============================================

@@ -43,6 +43,40 @@ const firstRefused = /* @__PURE__ */ __name((form, drawn = isDrawn) => {
   words?.setAttribute("tabindex", "-1");
   return words;
 }, "firstRefused");
+const DESCRIBED = "data-described";
+const focusRefused = /* @__PURE__ */ __name((form, drawn) => {
+  const control = firstRefused(form, drawn);
+  const words = control?.closest(".fitem")?.querySelector(".form-control-feedback");
+  if (control && words && words !== control && words.id !== "") {
+    const before = control.getAttribute("aria-describedby") ?? "";
+    if (!before.split(" ").includes(words.id)) {
+      control.setAttribute(DESCRIBED, before);
+      control.setAttribute("aria-describedby", `${before} ${words.id}`.trim());
+    }
+  }
+  control?.focus();
+  return control;
+}, "focusRefused");
+const refusalIn = /* @__PURE__ */ __name((html) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll(".form-control-feedback")].map((words) => (words.textContent ?? "").replace(/\s+/g, " ").trim()).find((words) => words !== "") ?? "", "refusalIn");
+const clearRefusals = /* @__PURE__ */ __name((form) => {
+  form.querySelectorAll(".fitem.has-danger").forEach((field) => {
+    field.classList.remove("has-danger");
+    field.querySelectorAll(".is-invalid").forEach((control) => control.classList.remove("is-invalid"));
+    field.querySelectorAll(".form-control-feedback").forEach((words) => {
+      words.textContent = "";
+      words.style.display = "";
+    });
+    field.querySelectorAll(`[${DESCRIBED}]`).forEach((control) => {
+      const before = control.getAttribute(DESCRIBED) ?? "";
+      control.removeAttribute(DESCRIBED);
+      if (before === "") {
+        control.removeAttribute("aria-describedby");
+      } else {
+        control.setAttribute("aria-describedby", before);
+      }
+    });
+  });
+}, "clearRefusals");
 const placeNamed = /* @__PURE__ */ __name((form, name, drawn = isDrawn) => {
   const section = [...form.querySelectorAll("fieldset[id]")].find(({ id }) => id === `id_${name}` || id.startsWith(`id_${name}_`) && !id.slice(name.length + 4).includes("_"));
   const field = [...form.querySelectorAll("[name]")].find((element) => element.getAttribute("name") === name);
@@ -97,11 +131,14 @@ const asModalform = /* @__PURE__ */ __name((data) => {
 }, "asModalform");
 export {
   asModalform,
+  clearRefusals,
   editorsIn,
   firstRefused,
+  focusRefused,
   isChanged,
   keepInView,
   placeNamed,
-  quietValues
+  quietValues,
+  refusalIn
 };
 //# sourceMappingURL=formdom.dev.js.map

@@ -24,6 +24,7 @@ import Menu from "./Menu";
 import { enterGrid } from "./pickgrid";
 import PickList from "./PickList";
 import Popover from "./Popover";
+import { useImporting } from "./importing";
 import { fill, fillCount } from "./strings";
 import { PAGE, left, rowCount, unlistedMatches } from "./structurelist";
 import { useStructureList } from "./usestructurelist";
@@ -35,10 +36,10 @@ let kept = null;
 const forgetPicker = /* @__PURE__ */ __name(() => {
   kept = null;
 }, "forgetPicker");
-const Foot = /* @__PURE__ */ __name(({ labels, structures, hidden, withhidden, onHidden, onNew, onImport }) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
+const Foot = /* @__PURE__ */ __name(({ labels, structures, importing, hidden, withhidden, onHidden, onNew, onImport }) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
   hidden === null && structures.cancreate ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-poproom" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 133,
+    lineNumber: 136,
     columnNumber: 52
   }) : null,
   hidden !== null && hidden > 0 ? /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-popitem", children: [
@@ -54,78 +55,90 @@ const Foot = /* @__PURE__ */ __name(({ labels, structures, hidden, withhidden, o
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-        lineNumber: 136,
+        lineNumber: 139,
         columnNumber: 17
       }
     ),
     labels.managecompetencies_showhiddenframeworks,
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-popnote", children: hidden }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 139,
+      lineNumber: 142,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 135,
+    lineNumber: 138,
+    columnNumber: 13
+  }) : null,
+  importing ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline local-dimensions-hubv2-importing", role: "status", children: [
+    /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
+      lineNumber: 147,
+      columnNumber: 17
+    }),
+    labels.central_frameworks_importing
+  ] }, void 0, true, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
+    lineNumber: 146,
     columnNumber: 13
   }) : null,
   structures.cancreate ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popline", children: [
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: onNew, children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-        lineNumber: 145,
+        lineNumber: 153,
         columnNumber: 21
       }),
       labels.central_frameworks_new
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 144,
+      lineNumber: 152,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: onImport, children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-upload", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-        lineNumber: 148,
+        lineNumber: 156,
         columnNumber: 21
       }),
       labels.hubv2_structures_import
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 147,
+      lineNumber: 155,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 143,
+    lineNumber: 151,
     columnNumber: 13
   }) : null,
   structures.canscalespage ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popline", children: /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-quiet", href: structures.scalesurl, children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-scale-balanced", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 155,
+      lineNumber: 163,
       columnNumber: 21
     }),
     labels.hubv2_structures_scales
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 154,
+    lineNumber: 162,
     columnNumber: 17
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 153,
+    lineNumber: 161,
     columnNumber: 13
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-  lineNumber: 131,
+  lineNumber: 134,
   columnNumber: 5
 }), "Foot");
 const footOf = /* @__PURE__ */ __name((props) => {
-  const { structures, hidden } = props;
-  return structures.cancreate || structures.canscalespage || (hidden ?? 0) > 0 ? /* @__PURE__ */ jsxDEV(Foot, { ...props }, void 0, false, {
+  const { structures, hidden, importing } = props;
+  return importing || structures.cancreate || structures.canscalespage || (hidden ?? 0) > 0 ? /* @__PURE__ */ jsxDEV(Foot, { ...props }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 170,
-    columnNumber: 84
+    lineNumber: 178,
+    columnNumber: 97
   }) : null;
 }, "footOf");
 const UnderRows = /* @__PURE__ */ __name(({ labels, place, failed, loading, none, unlisted, onRetry, onHidden }) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -133,22 +146,22 @@ const UnderRows = /* @__PURE__ */ __name(({ labels, place, failed, loading, none
     labels.hubv2_fw_failed,
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 198,
+      lineNumber: 206,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 196,
+    lineNumber: 204,
     columnNumber: 13
   }) : null,
   loading ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", role: "status", children: labels.hubv2_fw_loading }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 201,
+    lineNumber: 209,
     columnNumber: 20
   }) : null,
   none ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: fill(labels.hubv2_fw_none, place) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 202,
+    lineNumber: 210,
     columnNumber: 17
   }) : null,
   unlisted > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: [
@@ -166,18 +179,18 @@ const UnderRows = /* @__PURE__ */ __name(({ labels, place, failed, loading, none
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-        lineNumber: 206,
+        lineNumber: 214,
         columnNumber: 17
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 204,
+    lineNumber: 212,
     columnNumber: 13
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-  lineNumber: 194,
+  lineNumber: 202,
   columnNumber: 5
 }), "UnderRows");
 const StructurePicker = /* @__PURE__ */ __name((props) => {
@@ -206,6 +219,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
   const field = useRef(null);
   const list = useRef(null);
   const [menu, setMenu] = useState(null);
+  const importing = useImporting();
   const [covered, setCovered] = useState(0);
   const entered = useRef(null);
   const back = useRef(before.row);
@@ -249,6 +263,13 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
       field.current?.select();
     }
   }, []);
+  const wasimporting = useRef(importing);
+  useEffect(() => {
+    if (wasimporting.current && !importing) {
+      read.again();
+    }
+    wasimporting.current = importing;
+  }, [importing]);
   useEffect(() => {
     const active = document.activeElement;
     if (covered > 0 && active?.closest('[role="grid"]') && active.matches(":focus-visible")) {
@@ -362,7 +383,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
   const head = /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popsearch", children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 465,
+      lineNumber: 483,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -386,13 +407,13 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-        lineNumber: 466,
+        lineNumber: 484,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-    lineNumber: 464,
+    lineNumber: 482,
     columnNumber: 9
   });
   return /* @__PURE__ */ jsxDEV(
@@ -411,6 +432,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
       foot: footOf({
         labels,
         structures,
+        importing,
         hidden: found?.hidden ?? null,
         withhidden: withhidden === true,
         onHidden: read.showHidden,
@@ -421,7 +443,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { ...heldfocus, style: { [COVERED_PROPERTY]: `${covered}px` }, children: [
           /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: said }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-            lineNumber: 481,
+            lineNumber: 499,
             columnNumber: 17
           }),
           rows.length > 0 ? /* @__PURE__ */ jsxDEV(
@@ -458,7 +480,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-              lineNumber: 483,
+              lineNumber: 501,
               columnNumber: 21
             }
           ) : null,
@@ -484,14 +506,14 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-              lineNumber: 500,
+              lineNumber: 518,
               columnNumber: 17
             }
           ),
           message?.(setCovered)
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-          lineNumber: 480,
+          lineNumber: 498,
           columnNumber: 13
         }),
         menu ? /* @__PURE__ */ jsxDEV(
@@ -520,7 +542,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-            lineNumber: 512,
+            lineNumber: 530,
             columnNumber: 17
           }
         ) : null
@@ -530,7 +552,7 @@ const StructurePicker = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/StructurePicker.tsx",
-      lineNumber: 476,
+      lineNumber: 494,
       columnNumber: 9
     }
   );

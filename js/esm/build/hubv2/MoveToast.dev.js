@@ -11,7 +11,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * says the whole sentence, once.
  *
  * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
- * wrong stays until it is closed, also once the time of what is told under it is up.
+ * wrong stays until it is closed, also once the time of what is told under it is up. So does what leads somewhere else than back.
  *
  * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
  *
@@ -71,7 +71,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
   latest.current = onTold;
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const kept = toast.failed || toast.going || pointed || focused;
+  const kept = toast.failed || toast.going || toast.notice?.way !== void 0 || pointed || focused;
   useEffect(() => {
     if (kept) {
       return void 0;
@@ -108,7 +108,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
           lineNumber: 155,
           columnNumber: 17
         })),
-        toast.undo ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: onUndo, children: labels.hubv2_undo }, void 0, false, {
+        toast.undo ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: onUndo, children: toast.notice?.way ?? labels.hubv2_undo }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
           lineNumber: 160,
           columnNumber: 17

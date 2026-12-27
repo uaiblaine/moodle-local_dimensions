@@ -791,9 +791,9 @@ class template_import_analyser {
             if (!$found) {
                 continue;
             }
-            $context = $found->get_context();
-            // A context the viewer cannot read, or a category withheld from them, is not named.
-            $names[] = template::can_read_context($context) && unlisted_categories::filter_by_context([$found]) !== []
+            // A context the viewer cannot read, a category withheld from them, or one that was deleted under it, is not named.
+            $context = \context::instance_by_id((int) $found->get('contextid'), IGNORE_MISSING);
+            $names[] = $context && template::can_read_context($context) && unlisted_categories::filter_by_context([$found]) !== []
                 ? $context->get_context_name(false)
                 : get_string('central_plans_import_hiddencontext', 'local_dimensions');
         }
@@ -1032,8 +1032,9 @@ class template_import_analyser {
             }
             $framework = competency_framework::get_record(['id' => $otherid]);
             if ($framework) {
-                // A structure the viewer cannot read, or whose category is withheld from them, is not named.
-                $named = competency_framework::can_read_context($framework->get_context())
+                // One the viewer cannot read, or whose category is withheld from them or was deleted under it, is not named.
+                $context = \context::instance_by_id((int) $framework->get('contextid'), IGNORE_MISSING);
+                $named = $context && competency_framework::can_read_context($context)
                     && unlisted_categories::filter_by_context([$framework]) !== [];
                 $names[$named
                     ? (string) $framework->get('shortname')

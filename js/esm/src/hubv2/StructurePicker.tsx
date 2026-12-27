@@ -41,6 +41,7 @@ import {enterGrid} from './pickgrid';
 import PickList from './PickList';
 import type {PickListHandle, PickRow, PickTool} from './PickList';
 import Popover from './Popover';
+import {useImporting} from './importing';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {PAGE, left, rowCount, unlistedMatches} from './structurelist';
@@ -115,6 +116,8 @@ type RowMenu = {row: string, item: StructureItem, anchor: HTMLElement, at?: {x: 
 
 /** What stands at the list's foot. */
 type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'onNew' | 'onImport'> & {
+    // Whether an import goes on whose window was closed.
+    importing: boolean,
     // How many hidden ones the person manages here, null until it is known; whether they are listed, and what changes it.
     hidden: number | null,
     withhidden: boolean,
@@ -127,7 +130,7 @@ type FootProps = Pick<StructurePickerProps, 'labels' | 'structures' | 'onNew' | 
  * @param {object} props The props.
  * @returns {ReactNode} The foot.
  */
-const Foot = ({labels, structures, hidden, withhidden, onHidden, onNew, onImport}: FootProps): ReactNode => (
+const Foot = ({labels, structures, importing, hidden, withhidden, onHidden, onNew, onImport}: FootProps): ReactNode => (
     <>
         {/* Its room is kept until the answer says whether there are any, or the list would rise with it in a short window. */}
         {hidden === null && structures.cancreate ? <div className="local-dimensions-hubv2-poproom" /> : null}
@@ -138,6 +141,11 @@ const Foot = ({labels, structures, hidden, withhidden, onHidden, onNew, onImport
                 {labels.managecompetencies_showhiddenframeworks}
                 <span className="local-dimensions-hubv2-popnote">{hidden}</span>
             </label>
+        ) : null}
+        {importing ? (
+            <p className="local-dimensions-hubv2-popline local-dimensions-hubv2-importing" role="status">
+                <span className="spinner-border spinner-border-sm" aria-hidden="true" />{labels.central_frameworks_importing}
+            </p>
         ) : null}
         {structures.cancreate ? (
             <div className="local-dimensions-hubv2-popline">
@@ -166,8 +174,8 @@ const Foot = ({labels, structures, hidden, withhidden, onHidden, onNew, onImport
  * @returns {ReactNode} It.
  */
 const footOf = (props: FootProps): ReactNode => {
-    const {structures, hidden} = props;
-    return structures.cancreate || structures.canscalespage || (hidden ?? 0) > 0 ? <Foot {...props} /> : null;
+    const {structures, hidden, importing} = props;
+    return importing || structures.cancreate || structures.canscalespage || (hidden ?? 0) > 0 ? <Foot {...props} /> : null;
 };
 
 /** What stands under the rows. */
@@ -224,6 +232,7 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
     const field = useRef<HTMLInputElement>(null);
     const list = useRef<PickListHandle>(null);
     const [menu, setMenu] = useState<RowMenu | null>(null);
+    const importing = useImporting();
     // How much of the list's end the message lies over.
     const [covered, setCovered] = useState(0);
     // The text Enter was pressed for before its answer came, the row the first Down goes to, and where the rows asked for begin.
@@ -276,6 +285,15 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
             field.current?.select();
         }
     }, []);
+
+    // An import that went on without its window has ended, whichever workspace asked for it: its structure is in no row yet.
+    const wasimporting = useRef(importing);
+    useEffect(() => {
+        if (wasimporting.current && !importing) {
+            read.again();
+        }
+        wasimporting.current = importing;
+    }, [importing]);
 
     // The row the keys are on comes out from under the message. One under the pointer stays where it is.
     useEffect(() => {
@@ -475,7 +493,7 @@ const StructurePicker = (props: StructurePickerProps): ReactNode => {
     return (
         <Popover label={labels.central_frameworks_tab} region="structure-picker" id={id} anchor={anchor} width={LIST_WIDTH}
             listroom={LIST_ROOM} initialFocus={field} rtl={rtl} head={head} onClose={onClose}
-            foot={footOf({labels, structures, hidden: found?.hidden ?? null, withhidden: withhidden === true,
+            foot={footOf({labels, structures, importing, hidden: found?.hidden ?? null, withhidden: withhidden === true,
                 onHidden: read.showHidden, onNew, onImport})}>
             <div {...heldfocus} style={{[COVERED_PROPERTY]: `${covered}px`} as CSSProperties}>
                 <div className="visually-hidden" aria-live="polite">{said}</div>

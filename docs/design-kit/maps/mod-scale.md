@@ -1,5 +1,9 @@
 # Field map — `MOD.SCALE` · Framework scale/proficiency (as-is)
 
+> **History.** This dialogue went in `2026100576` (stage R2 of the hub's audit): a structure's scale is a window of the workspace,
+> `js/esm/src/hubv2/ScaleWindow.tsx`, over the structure's form, and what follows describes the one before it. A competency's own
+> scale still opens core's dialogue.
+
 Editor for a scale's proficiency configuration: **one row per scale value**, with a "default" radio
 and a "proficient" checkbox. It is a **bespoke `core/modal_save_cancel` modal** (zero YUI), opened by
 the **Configure scale** button that `framework_dynamic_form` draws — that is, **a modal on top of a

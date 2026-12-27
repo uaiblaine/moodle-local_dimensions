@@ -19,13 +19,15 @@ namespace local_dimensions;
 use PHPUnit\Framework\Attributes\CoversMethod;
 
 /**
- * Tests for helper::scaleconfig_is_complete.
+ * What the plugin reads and writes of a scale's marks, in helper.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversMethod(\local_dimensions\helper::class, 'scaleconfig_is_complete')]
+#[CoversMethod(\local_dimensions\helper::class, 'scaleconfig_as_core')]
+#[CoversMethod(\local_dimensions\helper::class, 'scaleconfig_is_of')]
 final class helper_scaleconfig_test extends \advanced_testcase {
     /**
      * A config with at least one default and one proficient value is complete.
@@ -59,5 +61,36 @@ final class helper_scaleconfig_test extends \advanced_testcase {
         $this->assertFalse(helper::scaleconfig_is_complete($noproficient));
         $this->assertFalse(helper::scaleconfig_is_complete(''));
         $this->assertFalse(helper::scaleconfig_is_complete('not json'));
+    }
+
+    /**
+     * The scale's id becomes text, which core's dialogue compares with a select's; the marks stay, and what cannot be read is left
+     * alone.
+     *
+     * Change that must make it fail: hand the configuration back as it is.
+     *
+     * @return void
+     */
+    public function test_the_scales_id_is_text(): void {
+        $marks = '{"id":2,"scaledefault":1,"proficient":1}';
+        $text = '[{"scaleid":"5"},' . $marks . ']';
+        $this->assertSame($text, helper::scaleconfig_as_core('[{"scaleid":5},' . $marks . ']'));
+        $this->assertSame($text, helper::scaleconfig_as_core($text), 'Text stays');
+        foreach (['', 'null', '[]', '{}', '[5]', '[{"id":2}]', '[{"scaleid":null}]', '[{"scaleid":[5]}]', 'not json'] as $other) {
+            $this->assertSame($other, helper::scaleconfig_as_core($other));
+        }
+    }
+
+    /**
+     * A configuration is of the scale its first part names, as a number or as text.
+     *
+     * @return void
+     */
+    public function test_a_configuration_names_its_scale(): void {
+        $this->assertTrue(helper::scaleconfig_is_of('[{"scaleid":5},{"id":1}]', 5));
+        $this->assertTrue(helper::scaleconfig_is_of('[{"scaleid":"5"},{"id":1}]', 5));
+        foreach (['[{"scaleid":"6"},{"id":1}]', '[{"scaleid":true}]', '[{"id":1}]', '[]', '', 'not json'] as $other) {
+            $this->assertFalse(helper::scaleconfig_is_of($other, 5), $other);
+        }
     }
 }

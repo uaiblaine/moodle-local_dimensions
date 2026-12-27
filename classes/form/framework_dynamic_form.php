@@ -193,7 +193,11 @@ class framework_dynamic_form extends \core_form\dynamic_form {
 
         // Of the configuration the form holds: what was sent, in a form drawn again after a refusal.
         $stored = $framework ? (string) $framework->get('scaleconfiguration') : '';
-        $configured = helper::scaleconfig_is_complete($this->optional_param('scaleconfiguration', $stored, PARAM_RAW));
+        $configuration = $this->optional_param('scaleconfiguration', $stored, PARAM_RAW);
+        $storedscale = $framework ? (int) $framework->get('scaleid') : 0;
+        // Ratings given since the form was opened pin the scale: what was sent with another one is no configuration of it.
+        $scaleid = $this->scale_frozen($framework) ? $storedscale : $this->optional_param('scaleid', $storedscale, PARAM_INT);
+        $configured = helper::scaleconfig_is_complete($configuration) && helper::scaleconfig_is_of($configuration, $scaleid);
         $summary = $configured ? get_string('central_frameworks_scaleconfigured', 'local_dimensions') : '';
         $configbutton = '<button type="button" class="btn btn-outline-secondary" '
             . 'data-action="configure-scale">'
@@ -237,7 +241,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
             ],
         ];
         $data->scaleid = (int) $framework->get('scaleid');
-        $data->scaleconfiguration = $framework->get('scaleconfiguration');
+        $data->scaleconfiguration = helper::scaleconfig_as_core((string) $framework->get('scaleconfiguration'));
 
         /* The persistent's getter already returns the per-level array, indexed from level one. Do not
            cast it to a string: the warning that raises becomes an exception under developer
@@ -283,7 +287,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Validate shortname and idnumber uniqueness and that the scale configuration is complete.
+     * Validate shortname and idnumber uniqueness and that the scale configuration is complete and of the scale.
      *
      * @param array $data Submitted data.
      * @param array $files Submitted files.
@@ -319,7 +323,10 @@ class framework_dynamic_form extends \core_form\dynamic_form {
             }
         }
 
-        if (!helper::scaleconfig_is_complete($data['scaleconfiguration'] ?? '')) {
+        // Of the scale that is saved, too: core refuses the marks of another one with an exception and no field.
+        $configuration = (string) ($data['scaleconfiguration'] ?? '');
+        $isofscale = helper::scaleconfig_is_of($configuration, (int) ($data['scaleid'] ?? 0));
+        if (!$isofscale || !helper::scaleconfig_is_complete($configuration)) {
             $errors['scaleid'] = get_string('central_frameworks_scaleincomplete', 'local_dimensions');
         }
 

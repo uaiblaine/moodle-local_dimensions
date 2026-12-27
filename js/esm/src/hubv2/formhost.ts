@@ -36,7 +36,9 @@
  */
 
 import type {ChangeCheckerModule, DynamicFormModule} from './amd';
-import {asModalform, editorsIn, firstRefused, isChanged, keepInView, placeNamed, quietValues} from './formdom';
+import {
+    asModalform, editorsIn, focusRefused, isChanged, keepInView, placeNamed, quietValues, refusalIn,
+} from './formdom';
 import {PATIENCE, nextPhase, takes} from './formphase';
 import type {Happening, Phase} from './formphase';
 
@@ -50,8 +52,8 @@ export type FormListener = {
     saved: (answer: unknown) => void,
     // A request of the form was lost or refused; the form stays as it is.
     failed: (error: unknown) => void,
-    // The server refused the values after the window was let go of: nobody sees its form.
-    refusedlate: () => void,
+    // The server refused the values after the window was let go of: nobody sees its form, nor what it says first.
+    refusedlate: (reason: string) => void,
 };
 
 /** A form being shown. */
@@ -95,6 +97,8 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
     let patience: number | undefined;
     let stopped = false;
     let pressed = '';
+    // What a form refused after the window was let go of says first.
+    let unread = '';
     let letgo: (() => void) | null = null;
 
     /**
@@ -213,15 +217,14 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
 
     host.addEventListener(core.events.SERVER_VALIDATION_ERROR, () => {
         if (stopped) {
-            tell.refusedlate();
+            tell.refusedlate(unread);
             return;
         }
         // Dynamicform has drawn the new form by now, and the observer has not been told yet.
         onDrawn();
         happen('refused');
-        const field = form ? firstRefused(form) : null;
+        const field = form ? focusRefused(form) : null;
         if (form && field) {
-            field.focus();
             letgo = keepInView(form, field);
         }
     });
@@ -305,11 +308,15 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
             window.clearTimeout(patience);
             window.removeEventListener('submit', onSent);
             /**
-             * Draw nothing.
+             * Draw nothing, and keep what it would have said.
              *
+             * @param {object} answer The form as the server drew it, for the first time or again.
              * @returns {null} Nothing.
              */
-            core.updateForm = (): null => null;
+            core.updateForm = (answer): null => {
+                unread = refusalIn(answer?.html ?? '');
+                return null;
+            };
         },
     };
 };
