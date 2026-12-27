@@ -80,8 +80,10 @@ Feature: Walk the Competency hub's outline and map with the keyboard
     And I press the right key
     And I press the right key
     And the focused element is "Zoom in" "button"
-    # With the map alone the toolbar ends with the whole tree's two buttons.
+    # With the map alone the toolbar has the whole tree's two buttons, and a manager's ends with the one that relates two.
     And I press the end key
+    And the focused element is "Relate competencies" "button"
+    And I press the left key
     And the focused element is "Collapse all" "button"
     And I press the shift tab key
     And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"

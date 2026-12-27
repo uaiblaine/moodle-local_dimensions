@@ -59,19 +59,8 @@ export type ChangeCheckerModule = {
     resetFormDirtyState: (form: HTMLElement) => void,
 };
 
-/** Local_dimensions/central/related_competencies. */
-export type RelatedModule = {
-    open: (opts: {competencyid: number, competencyname: string, frameworkid: number}) => Promise<void>,
-};
-
 /** Local_dimensions/central/errors. */
 export type ErrorsModule = {notifyError: (error: unknown) => Promise<void>};
-
-/** The part of jQuery the canvas uses: core/modal reports a hidden dialogue as a jQuery event. */
-export type JQueryModule = (target: Document) => {
-    on: (events: string, handler: () => void) => unknown,
-    off: (events: string) => unknown,
-};
 
 /**
  * Local_dimensions/central/preferences: the hub's saved display choices, among them the outline's display options
@@ -121,10 +110,8 @@ export type ToastModule = {add: (message: string, configuration?: Record<string,
 /** Every AMD module the canvas may load, by its RequireJS name. */
 export interface Modules {
     'core/ajax': AjaxModule,
-    'jquery': JQueryModule,
     'core_form/changechecker': ChangeCheckerModule,
     'core_form/dynamicform': DynamicFormModule,
-    'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,
     'local_dimensions/central/preferences': PreferencesModule,
     'local_dimensions/central/frameworks': FrameworksModule,

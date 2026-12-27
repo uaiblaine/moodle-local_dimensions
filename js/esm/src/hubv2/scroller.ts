@@ -50,15 +50,16 @@ export const scrollerOf = (list: HTMLElement): Element => {
 
 /** What stands over the page at its head and at its foot, and over the tree at its own. */
 const SITE_BAR = '.navbar.fixed-top';
-const COVERS = '.local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek';
+const COVERS = '.local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek, .local-dimensions-hubv2-capsule--foot';
 const BAR = '.local-dimensions-hubv2-bar-stacked';
+const STRIP = '.local-dimensions-hubv2-capsule--strip';
 const STAND = '.local-dimensions-hubv2-treestand';
 
 /**
  * The part of the window where the page can be seen.
  *
  * @param {HTMLElement} inside An element of the workspace, whose dock or peek it is, and whose bar, which stays at the page's head
- *     on a narrow one.
+ *     on a narrow one, or what says over both panes that a press links two.
  * @returns {object} Where it begins and ends, in pixels from the window's top.
  */
 export const pageSight = (inside: HTMLElement): {top: number, bottom: number} => {
@@ -66,7 +67,7 @@ export const pageSight = (inside: HTMLElement): {top: number, bottom: number} =>
     // Expanded, the workspace lies over the site's bar.
     const bar = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? null : document.querySelector(SITE_BAR);
     const cover = workspace?.querySelector(COVERS);
-    const own = workspace?.querySelector(BAR);
+    const own = workspace?.querySelector(`${BAR}, ${STRIP}`);
     return {
         top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0, own?.getBoundingClientRect().bottom ?? 0),
         bottom: Math.min(window.innerHeight, cover?.getBoundingClientRect().top ?? window.innerHeight),

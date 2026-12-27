@@ -196,6 +196,20 @@ describe('a pane that somebody is led to', () => {
     it('ends for the eye at the peek, as at the dock, and begins under the bar that stays', () => {
         expect(pageSight(drawMap({scrolled: 300}))).toEqual({top: 117, bottom: WINDOW - 112});
     });
+
+    it('ends at what says that a press links two, and begins under it where it stands over both panes', () => {
+        const at = (place: string, box: Partial<DOMRect>): {top: number, bottom: number} => {
+            document.body.innerHTML = `<div class="local-dimensions-hubv2-layout"><p></p>
+                <div class="local-dimensions-hubv2-capsule--${place}"></div></div>`;
+            const capsule = document.querySelector(`.local-dimensions-hubv2-capsule--${place}`) as HTMLElement;
+            capsule.getBoundingClientRect = () => box as DOMRect;
+            return pageSight(document.querySelector('p') as HTMLElement);
+        };
+        expect(at('foot', {top: WINDOW - 90, bottom: WINDOW})).toEqual({top: 0, bottom: WINDOW - 90});
+        expect(at('strip', {top: 40, bottom: 90})).toEqual({top: 90, bottom: WINDOW});
+        // Over the map it stands on that, and takes nothing of the page.
+        expect(at('map', {top: 40, bottom: 90})).toEqual({top: 0, bottom: WINDOW});
+    });
 });
 
 describe('something in a part of the workspace that scrolls', () => {

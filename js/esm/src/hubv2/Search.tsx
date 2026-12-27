@@ -17,7 +17,9 @@
  * The tree's search: a field, and its hits in a list under it. Choosing a hit reveals it on the
  * canvas (its ancestors opened, loading as needed), selects it and centres it.
  *
- * It stands in the workspace's bar and, where the bar has no room for it, in the popover its button opens (Bar.tsx).
+ * It stands in the workspace's bar and, where the bar has no room for it, in the popover its button opens (Bar.tsx). While a press
+ * links two it stands in a popover of its own (LinkSearch.tsx), where it stays as it is once a hit was chosen: the next one is
+ * chosen from the same list, and what closes it is what closes the popover.
  *
  * @module     local_dimensions/hubv2/Search
  * @copyright  2026 Anderson Blaine
@@ -46,6 +48,11 @@ export type SearchProps = {
     onChoose: (item: PathItem) => void,
     // The field, for what opens the search with the focus on it.
     fieldRef?: RefObject<HTMLInputElement | null>,
+    // Whether the hits stay after one was chosen, and until what is around the search is closed.
+    stays?: boolean,
+    // The competency that is no hit, and what is said at the end of one, '' for nothing.
+    leaves?: number | null,
+    note?: (id: number) => string,
 };
 
 /**
@@ -62,7 +69,7 @@ const underName = (item: PathItem): string => [item.idnumber, item.path].filter(
  * @param {object} props The props.
  * @returns {ReactNode} The field and its hits.
  */
-const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNode => {
+const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves = null, note}: SearchProps): ReactNode => {
     const [query, setQuery] = useState('');
     const [hits, setHits] = useState<{items: PathItem[], total: number} | null>(null);
     const [open, setOpen] = useState(false);
@@ -99,7 +106,7 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
 
     // A press outside the search closes the results.
     useEffect(() => {
-        if (!open) {
+        if (!open || stays) {
             return undefined;
         }
         /**
@@ -115,7 +122,7 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
         };
         document.addEventListener('pointerdown', onPointer, true);
         return () => document.removeEventListener('pointerdown', onPointer, true);
-    }, [open]);
+    }, [open, stays]);
 
     /**
      * Close the results when the focus goes to a control outside the search.
@@ -127,19 +134,22 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
      * @returns {void}
      */
     const onBlur = (event: FocusEvent): void => {
-        if (event.relatedTarget && !box.current?.contains(event.relatedTarget)) {
+        if (!stays && event.relatedTarget && !box.current?.contains(event.relatedTarget)) {
             setOpen(false);
         }
     };
 
     /**
      * Take the Escape that closes the results: what is around the search has another use for one, the picks to release or the
-     * popover to close. With no results there it is not the search's.
+     * popover to close. With no results there it is not the search's, nor where they stay.
      *
      * @param {object} event The key event.
      * @returns {void}
      */
     const dismiss = (event: KeyboardEvent): void => {
+        if (stays) {
+            return;
+        }
         if (open && hits !== null) {
             // A search field clears itself on it.
             event.preventDefault();
@@ -177,7 +187,7 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
             event.preventDefault();
             const next = event.key === 'ArrowDown' ? Math.min(index + 1, buttons.length - 1) : index - 1;
             (next < 0 ? document.getElementById(fieldid) : buttons[next])?.focus();
-        } else if (event.key === 'Escape') {
+        } else if (event.key === 'Escape' && !stays) {
             // The field opens the results when it takes the focus, so they are closed after it.
             document.getElementById(fieldid)?.focus();
             dismiss(event);
@@ -185,6 +195,7 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
     };
 
     const shown = open && hits !== null;
+    const listed = hits?.items.filter(({id}) => id !== leaves) ?? [];
     return (
         <div ref={box} className="local-dimensions-hubv2-search" onBlur={onBlur}>
             <label className="visually-hidden" htmlFor={fieldid}>{labels.hubv2_search}</label>
@@ -214,21 +225,29 @@ const Search = ({labels, frameworkid, onChoose, fieldRef}: SearchProps): ReactNo
             </div>
             {shown ? (
                 <div className="local-dimensions-hubv2-search-results">
+                    {/* The one that is left out matched: it was chosen from here. */}
                     {hits.items.length === 0 ? <p className="text-muted small m-2">{labels.hubv2_searchnone}</p> : null}
                     <ul id={listid} ref={list} className="list-unstyled mb-0" onKeyDown={onListKeyDown}>
-                        {hits.items.map((item) => (
+                        {listed.map((item) => (
                             <li key={item.id}>
                                 <button
                                     type="button"
                                     className="local-dimensions-hubv2-search-hit"
-                                    onClick={() => {
-                                        setOpen(false);
+                                    onClick={(event) => {
+                                        // Where the list stays the second click of a double click would be another choice.
+                                        if (stays && event.detail > 1) {
+                                            return;
+                                        }
+                                        setOpen(stays);
                                         onChoose(item);
                                     }}
                                 >
                                     <span className="local-dimensions-hubv2-search-name">{item.shortname}</span>
                                     {underName(item) ? (
                                         <span className="local-dimensions-hubv2-search-path">{underName(item)}</span>
+                                    ) : null}
+                                    {note?.(item.id) ? (
+                                        <span className="local-dimensions-hubv2-search-note">{note(item.id)}</span>
                                     ) : null}
                                 </button>
                             </li>

@@ -250,24 +250,30 @@ const heldKey = (event: KeyboardEvent): boolean => {
 };
 
 /**
- * Whether a key pressed in the list is the workspace's: the one that undoes, which the page tells as a relation is undone there.
+ * Whether a key pressed in a layer about relations is the workspace's: the one that undoes, which the page tells of as a relation
+ * is made or undone there.
  *
  * @param {object} event The key event.
  * @returns {boolean} Whether it is.
  */
-const isUndoKey = (event: KeyboardEvent): boolean => shortcutAction(event, 'map') === 'undomove';
+export const isUndoKey = (event: KeyboardEvent): boolean => shortcutAction(event, 'map') === 'undomove';
 
 /** The sign between two that are related. */
 const BETWEEN = <i className="fa fa-arrows-left-right local-dimensions-hubv2-linetools-sign" aria-hidden="true" />;
 
+/** What a list of relations has: which, what the toolbar gives it, and the button it hangs from. */
+export type PairListProps = Pick<LineToolsProps, 'labels' | 'rtl' | 'names' | 'canmanage' | 'out' | 'onGo' | 'onUndo' | 'onList'
+    | 'onPressed'> & {pairs: Pair[], region?: string, id: string, anchor: HTMLElement, title: string, onClose: () => void};
+
 /**
- * The relations a line stands for, each with its two names and what undoes it.
+ * Some relations, those a line stands for or those made in this visit (LinkCapsule.tsx), each with its two names and what undoes
+ * it.
  *
- * @param {object} props The toolbar's props, with the button it hangs from.
+ * @param {object} props The props.
  * @returns {ReactNode} The list, in a layer of its own.
  */
-const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, title: string, onClose: () => void}): ReactNode => {
-    const {labels, rtl, open: {line: {pairs}}, names, canmanage, out, onGo, onUndo, onList, onPressed, id, anchor, title,
+export const PairList = (props: PairListProps): ReactNode => {
+    const {labels, rtl, pairs, names, canmanage, out, onGo, onUndo, onList, onPressed, region = 'line-list', id, anchor, title,
         onClose} = props;
     const [shown, setShown] = useState(PAGE);
     const list = useRef<HTMLUListElement>(null);
@@ -288,7 +294,7 @@ const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, titl
         latest.current(key.split(',').map((pair) => pair.split('-').map(Number) as Pair));
     }, [key]);
     return (
-        <Popover label={title} region="line-list" id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
+        <Popover label={title} region={region} id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
             head={<p className="local-dimensions-hubv2-linelist-title"><bdi>{title}</bdi></p>} passes={isUndoKey} onClose={onClose}
             foot={names.failed || pairs.length > shown ? (
                 <div className="local-dimensions-hubv2-useend">
@@ -558,7 +564,8 @@ const LineTools = (props: LineToolsProps): ReactNode => {
                 }} />
             </div>
             {anchor && several
-                ? <PairList {...props} id={listid} anchor={anchor} title={title} onClose={() => setAnchor(null)} /> : null}
+                ? <PairList {...props} pairs={line.pairs} id={listid} anchor={anchor} title={title}
+                    onClose={() => setAnchor(null)} /> : null}
         </>
     );
 };

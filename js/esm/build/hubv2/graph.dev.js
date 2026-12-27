@@ -29,6 +29,7 @@ const parentKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : co
 const moreKey = /* @__PURE__ */ __name((parent) => `m${parent}`, "moreKey");
 const NODE_ATTRIBUTES = { tabIndex: -1, "aria-roledescription": void 0 };
 const competencyOf = /* @__PURE__ */ __name((key) => /^c\d+$/.test(key) ? Number(key.slice(1)) : null, "competencyOf");
+const itemOf = /* @__PURE__ */ __name((key) => key === FRAMEWORK_ID ? ROOT : competencyOf(key), "itemOf");
 const addWords = /* @__PURE__ */ __name((info, related, lens, findings) => {
   if (related) {
     info.related = related;
@@ -40,10 +41,12 @@ const addWords = /* @__PURE__ */ __name((info, related, lens, findings) => {
     info.findings = findings;
   }
 }, "addWords");
+const linkOf = /* @__PURE__ */ __name((input, id) => input.link?.(id) ?? null, "linkOf");
+const saidOf = /* @__PURE__ */ __name((link) => link?.said ?? "", "saidOf");
 const frameworkLabel = /* @__PURE__ */ __name((input, findings) => {
   const { framework, labels } = input;
   const name = labels.framework ? labels.framework(framework.competencycount) : framework.shortname;
-  return findings ? `${name}, ${findings}` : name;
+  return [name, findings, saidOf(linkOf(input, ROOT))].filter((part) => part !== "").join(", ");
 }, "frameworkLabel");
 const cardDecor = /* @__PURE__ */ __name((decor, id) => ({
   mark: decor.marks?.get(id) ?? null,
@@ -79,7 +82,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       framework,
       count: framework.competencycount,
       findings: findingsOf(ROOT),
-      impact: !!decor.impact?.has(ROOT)
+      impact: !!decor.impact?.has(ROOT),
+      link: linkOf(input, ROOT)
     },
     ...CARD,
     selected: selected === null,
@@ -141,7 +145,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     );
     const picked = !!input.picked?.has(item.id);
     const inside = input.inside?.get(item.id) ?? 0;
-    const chosen = [picked ? labels.picked : "", inside > 0 ? labels.inside?.(inside) : ""].filter((part) => part);
+    const link = linkOf(input, item.id);
+    const chosen = [picked ? labels.picked : "", inside > 0 ? labels.inside?.(inside) : "", saidOf(link)].filter((part) => part);
     if (chosen.length > 0) {
       info.picked = chosen.join(", ");
     }
@@ -158,7 +163,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         moving: moving === item.id,
         ...decorated,
         picked,
-        inside
+        inside,
+        link
       },
       ...CARD,
       selected: selected === item.id,
@@ -193,6 +199,7 @@ export {
   cardCount,
   competencyKey,
   competencyOf,
+  itemOf,
   moreKey,
   parentKey
 };

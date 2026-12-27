@@ -19,7 +19,7 @@ import { isTextField } from "./gestures";
 const ZOOM_KEYS = ["Control", "Meta"];
 const ASKED_FROM = '[role="treeitem"], .react-flow__node, [data-region="hub-bar"]';
 const asksForKeys = /* @__PURE__ */ __name((key, target) => shortcutAction(key, "map") === "shortcuts" && !isTextField(target) && target.closest(ASKED_FROM) !== null, "asksForKeys");
-const GROUPS = ["walk", "item", "pick", "find", "panes"];
+const GROUPS = ["walk", "item", "pick", "find", "panes", "link"];
 const OTHER_KEYS = [
   { id: "step", group: "walk", words: "hubv2_keys_step", heard: "keyAction", chords: [{ key: "ArrowUp" }, { key: "ArrowDown" }] },
   { id: "open", group: "walk", words: "hubv2_keys_open", heard: "keyAction", turns: true, chords: [{ key: "ArrowRight" }] },
@@ -104,7 +104,16 @@ const OTHER_KEYS = [
   { id: "widest", group: "panes", words: "hubv2_keys_widest", heard: "keyWidth", chords: [{ key: "Home" }, { key: "End" }] },
   { id: "firstwidth", group: "panes", words: "hubv2_keys_firstwidth", heard: "Splitter", chords: [{ gesture: "doubleclick" }] },
   { id: "hide", group: "panes", words: "hubv2_keys_hide", heard: "Splitter", chords: [{ key: "Enter" }] },
-  { id: "escape", group: "panes", words: "hubv2_keys_escape", heard: "escapeUse", chords: [{ key: "Escape" }] }
+  { id: "escape", group: "panes", words: "hubv2_keys_escape", heard: "escapeUse", chords: [{ key: "Escape" }] },
+  {
+    id: "choose",
+    group: "link",
+    words: "hubv2_keys_choose",
+    heard: "keyAction",
+    who: "manager",
+    chords: [{ key: "Enter" }, { key: " " }]
+  },
+  { id: "connect", group: "link", words: "hubv2_keys_connect", heard: "pointer", who: "manager", chords: [{ gesture: "drag" }] }
 ];
 const ALSO = { edit: [{ gesture: "doubleclick" }], quicksibling: [{ key: "Insert" }] };
 const NOT_ON_A_MAC = ["Insert", "ContextMenu"];

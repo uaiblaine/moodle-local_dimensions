@@ -76,6 +76,16 @@ describe('the map\'s toolbar', () => {
         expect(outside).toHaveBeenCalledTimes(2);
     });
 
+    it('has a word beside the icon of a tool that has one, which is part of its name', () => {
+        render(tools({facts: {alone: true, minimap: false, expand: 'enabled', collapse: 'enabled',
+            relate: {on: true, usable: true, worded: true}}}));
+        const relate = screen.getByRole('button', {name: 'hubv2_relate'});
+        expect(relate).toHaveTextContent('hubv2_relate_short');
+        expect(relate).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(relate);
+        expect(onRun).toHaveBeenCalledWith('relate');
+    });
+
     it('keeps a stop when the tool that had it leaves', () => {
         const {rerender} = render(tools());
         act(() => screen.getByRole('button', {name: 'managecompetencies_collapseall'}).focus());

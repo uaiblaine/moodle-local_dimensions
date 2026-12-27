@@ -144,7 +144,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
     tree = setExpanded(insertChildren(createTree(core.browse(0, 0, 100)), 1, core.browse(1, 0, 25)), 1, true);
     let tell: (undo: () => void) => void = () => undefined;
     const picks: BulkHost = {
-        may: () => mayPick(true, null), tree: () => tree, order: () => navOrder(tree), changed: () => undefined,
+        may: () => mayPick(true, false), tree: () => tree, order: () => navOrder(tree), changed: () => undefined,
         cleared: (undo) => tell(undo), focusPlace: () => 'elsewhere', focusStop: () => undefined,
         returning: {has: () => true, loaded: () => 0, read: async() => undefined, reach: async() => undefined, find: async() => []},
     };

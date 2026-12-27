@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: two competencies are related on the hub's map, in the outline or by their names
+
+Version `2026100582`.
+
+- ***Relate*, the last button of the map's toolbar, turns a mode on that relates two at a time**, until *Done*, the button again or
+  Escape. A bar says so all the while, and what to do now; to who uses the keys it tells the keys. A competency's menu has *Relate to
+  another competency*, which begins with that one chosen, and the commands *Relate competencies* and *Stop relating*.
+- **A line is drawn from one card to another** with a mouse or a pen, from anywhere on the card, and says what letting go does. Let go
+  of on the empty map it opens the search; Escape gives it up. A finger goes on moving the map.
+- **One is pressed and then the other**, on the map and in the outline alike, with a mouse, a finger or the arrows and Enter, and with the
+  outline alone. A press that trembles counts, however far it went on its card, and so does a quick one that slips off it.
+- ***Search…* finds either of the two by its name**, in a closed branch too, and its list stays open for the next one. *Relate another to*
+  chooses the first of the last pair again, and the pairs made in this visit are listed behind one button, each with what undoes it.
+- **Two that are related already open their line**, with *Undo relation* in focus, so an old relation is undone with arrows and Enter
+  alone. With no map drawn its toolbar stands at the outline's foot.
+- While it is on every relation of the framework has its line, up to 1,500; with more, those of the selected competency and of the one
+  chosen. It says when not every relation could be read, with a way to try again.
+- Escape ends one thing at a time: the line that is open, the one chosen, the mode. *Undo* and Ctrl+Z go on undoing the last thing done.
+- Picking a new parent and relating end each other. An Escape meant for something else, as for the search, no longer cancels the move.
+- Another framework or context, or *Refresh*, ends it at once. A drawing of the page nobody asked for waits, and the mode says so.
+
+### Removed: the related competencies' dialogue
+
+- The dialogue *Relate to other competencies…* opened, with its script `local_dimensions/central/related_competencies`, its template and
+  the ten `central_related_*` strings. What it did is done by *Relate*, above, and every relation can be undone from its line.
+
 ### Added: the relations between competencies as lines on the hub's map
 
 Version `2026100579`.

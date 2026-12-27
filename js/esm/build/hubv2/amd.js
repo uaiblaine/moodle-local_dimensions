@@ -12,4 +12,4 @@ import{requireAsync as o}from"@moodle/lms/core/amd";import{track as r}from"./pen
  * @module     local_dimensions/hubv2/amd
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const n=e=>r("load",o("core/first").then(()=>o(e))),a=async e=>{try{await(await n("local_dimensions/central/errors")).notifyError(e)}catch{window.console.error(e)}};export{n as load,a as notifyError};
+ */const t=e=>r("load",o("core/first").then(()=>o(e))),a=async e=>{try{await(await t("local_dimensions/central/errors")).notifyError(e)}catch{window.console.error(e)}};export{t as load,a as notifyError};

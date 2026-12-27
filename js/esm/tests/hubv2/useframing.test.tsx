@@ -635,7 +635,8 @@ describe('what covers the map\'s foot', () => {
 
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
-            ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-fartools', '.local-dimensions-hubv2-maptools',
+            ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-capsule--map', '.local-dimensions-hubv2-fartools',
+                '.local-dimensions-hubv2-maptools',
                 '.local-dimensions-hubv2-legend', '.react-flow__minimap',
                 '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast', '.local-dimensions-hubv2-linetools']);
     });

@@ -51,6 +51,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
       if ("after" in end) {
         at.put(ask.a, end.after, ask.b);
       }
+      at.ended?.(ask, end);
       const words = relationWords(labels, ask, end, at.nameOf);
       moves.related(words, writes ? stamp : null, {
         undo: "undo" in end && end.undo && !ask.undoing ? { a: ask.a, b: ask.b, made: ask.on, names: ask.names } : null,

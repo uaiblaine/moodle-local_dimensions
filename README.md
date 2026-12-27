@@ -324,7 +324,29 @@ By keyboard, **Relations on the map** in a competency's menu, and in the command
 the toolbar, Enter does what a button says, and Escape gives the focus back to the item. On a narrow page the outline has it too: the
 map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % the toolbar stands at the
 map's foot, in the place of the selected card's. It closes as the details, a list of the bar or **Pick several** come. A reader has the lines, the
-names and the command, and undoes nothing. Relating two is done from **Relate to other competencies…** in the menu.
+names and the command, and undoes nothing. Two are related with **Relate**, below.
+
+#### Relating competencies
+
+**Relate**, the last button of the map's toolbar, turns on a mode that relates two competencies at a time, and a bar says that it is on and
+what to do now. **Relate to another competency** in a competency's menu turns it on with that one chosen, and **Relate competencies** in the
+commands does so with the outline alone too. Only who may manage the framework's competencies has any of them. There are four ways, with
+the same result:
+
+- **Drag from one card to another**, with a mouse or a pen, from anywhere on the card or from the dot on its side. The line and its words
+  say what letting go does. Let go of on the empty map, it opens the search. Escape gives it up. Held near an edge, it moves
+  the map on.
+- **Press one, then the other**, on the map or in the outline. It is the way of a finger, which goes on moving the map when it drags.
+- **With the keyboard**, the arrows walk and Enter chooses one and then the other.
+- **Search…** finds either of the two by its name, in a branch that is closed too, which stays closed. The list stays open, so that one
+  competency is related to several, one press each, and says which are related to it already.
+
+Two that are related already open their line instead, with **Undo relation** in focus. After each pair **Relate another to "…"** chooses the
+first of it once more, and a button that counts the pairs made in this visit lists them, each with what undoes it, for as long as the
+same framework stays on the page. Every relation of the framework has its line meanwhile, up to 1,500; with more, those of the selected competency
+and of the one chosen. **Done**, the button again, Escape or **Stop relating** in the commands ends it; with one competency chosen the
+first Escape lets go of it. The framework itself is not related to anything, nor is a competency whose move is being saved. The view can
+be changed with the mode on.
 
 What was related is read in the same request as the change, right before it and right after it, so an **Undo** is offered only for
 what that press did, and of a relation somebody else made or undid meanwhile it says that it was so already.

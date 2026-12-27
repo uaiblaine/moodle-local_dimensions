@@ -61,7 +61,7 @@ let undo: () => void;
 const calls = {changed: jest.fn(), focusStop: jest.fn(), read: jest.fn(), find: jest.fn()};
 
 const host: BulkHost = {
-    may: () => mayPick(canmanage, moving),
+    may: () => mayPick(canmanage, moving !== null),
     tree: () => tree,
     order: () => navOrder(tree),
     changed: calls.changed,

@@ -86,8 +86,8 @@ export const placeBack = (was: Stand, others: Siblings): number | null => {
 };
 
 /**
- * Where the focus is when the key is pressed: one of the panes, the list of the relations a line stands for, the message with the
- * button, nothing at all, a field, or another place of the page.
+ * Where the focus is when the key is pressed: one of the panes, a list of relations or what links two, the message with the button,
+ * nothing at all, a field, or another place of the page.
  */
 export type FocusPlace = 'tree' | 'map' | 'list' | 'toast' | 'nothing' | 'field' | 'elsewhere';
 

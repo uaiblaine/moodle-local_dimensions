@@ -28,7 +28,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useEffect, useMemo, useRef} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {CARD} from './graph';
@@ -46,7 +46,7 @@ import type {MapBack} from './useview';
 
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
-    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-fartools, '
+    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, '
     + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, '
     + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 
@@ -140,6 +140,44 @@ export const coveredFoot = (canvas: HTMLElement | null): number => {
     return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS, box.height / 2));
 };
 
+/** Under this much of the map in sight, in pixels, what stands at its head has one line (LinkCapsule.tsx): 30rem. */
+const LOW_SIGHT = 480;
+
+/**
+ * Whether little of the map's height is in sight, as it changes with the window.
+ *
+ * @param {object} canvas The map's box.
+ * @param {boolean} on Whether anybody asks.
+ * @returns {boolean} Whether it is.
+ */
+export const useLowMap = (canvas: RefObject<HTMLElement | null>, on: boolean): boolean => {
+    const [low, setLow] = useState(false);
+    useLayoutEffect(() => {
+        const box = canvas.current;
+        if (!on || !box) {
+            return undefined;
+        }
+        /**
+         * Measure it.
+         *
+         * @returns {void}
+         */
+        const measure = (): void => {
+            const view = measureMap(box)?.view;
+            setLow(view !== undefined && (view.to ?? view.height) - (view.from ?? 0) < LOW_SIGHT);
+        };
+        measure();
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        observer?.observe(box);
+        window.addEventListener('resize', measure);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, [canvas, on]);
+    return on && low;
+};
+
 /** The margin round the whole tree on a narrow workspace, in pixels. */
 const NARROW_MARGIN = 16;
 
@@ -160,6 +198,8 @@ export type FramingOptions = {
     rtl?: boolean,
     // What more of the foot will be covered once the whole tree is framed, in pixels, for what comes with a small zoom.
     reserve?: number,
+    // How much stands on the map under its headings, in pixels; none when not said.
+    head?: number,
     // The box of the current card, in the map's coordinates, null while it is not drawn; and without the room of its toolbar, for a
     // low map, where that was out of sight already.
     current: () => Rect | null,
@@ -240,11 +280,11 @@ export const useFraming = (options: FramingOptions): Framing => {
     const over = useRef(0);
 
     const fit = useCallback((duration: number): Promise<void> => {
-        const {flow, canvas, opening, reserve = 0, beside, onView} = latest.current;
+        const {flow, canvas, opening, reserve = 0, head = 0, beside, onView} = latest.current;
         over.current = coveredFoot(canvas.current) + reserve;
         const width = canvas.current?.clientWidth ?? 0;
         const margin = opening?.() ? NARROW_MARGIN : undefined;
-        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin), duration}).then(() => {
+        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), duration}).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });

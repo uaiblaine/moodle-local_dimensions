@@ -21,7 +21,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { ancestors } from "./tree";
 const NONE = { ids: [], anchor: null, base: [] };
-const mayPick = /* @__PURE__ */ __name((canmanage, moving) => canmanage && moving === null, "mayPick");
+const mayPick = /* @__PURE__ */ __name((canmanage, taken) => canmanage && !taken, "mayPick");
 const drawnCompetencies = /* @__PURE__ */ __name((order) => order.filter((item) => item.kind === "competency").map((item) => item.id), "drawnCompetencies");
 const toggle = /* @__PURE__ */ __name((picked, id) => {
   const ids = picked.ids.includes(id) ? picked.ids.filter((other) => other !== id) : [...picked.ids, id];

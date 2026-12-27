@@ -195,6 +195,14 @@ describe('the message about a move', () => {
         expect([whole({}), whole({failed: true}), whole({notice: {undo: null, back: jest.fn()}})]).toEqual([false, true, true]);
     });
 
+    it('has a name with markup in it as text, wherever it stands in what is told', () => {
+        const text = '"<b>A</b>" and "B" are now related.';
+        const before = '<img src=x onerror=1> was not moved.';
+        draw({text, said: text, standing: [{serial: 0, text: before, said: before, flight: null}]});
+        [text, before].forEach((words) => expect(box().textContent).toContain(words));
+        expect(box().querySelector('b, img')).toBeNull();
+    });
+
     it('gives its room back when it goes', () => {
         const {onRoom, unmount} = draw();
         unmount();

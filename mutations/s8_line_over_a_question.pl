@@ -1,1 +1,1 @@
-s/        linesRef\.current\?\.close\(\);\n(        sheet\.lower)/$1/;
+s/        linesRef\.current\?\.close\(\);\n(        link\.closed\(\);\n        sheet\.lower)/$1/;

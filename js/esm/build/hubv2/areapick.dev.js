@@ -12,10 +12,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { withinReach } from "./gestures";
 import { CARD, competencyOf } from "./graph";
 const startsArea = /* @__PURE__ */ __name(({ pointer, button, shift, other, tool, may, onmap }) => may && onmap && pointer !== "touch" && button === 0 && !other && (tool || shift), "startsArea");
-const travelled = /* @__PURE__ */ __name((from, to) => !withinReach(from, to), "travelled");
 const rectOf = /* @__PURE__ */ __name((from, to) => ({
   x: Math.min(from.x, to.x),
   y: Math.min(from.y, to.y),
@@ -38,7 +36,6 @@ export {
   caught,
   heldTo,
   rectOf,
-  startsArea,
-  travelled
+  startsArea
 };
 //# sourceMappingURL=areapick.dev.js.map

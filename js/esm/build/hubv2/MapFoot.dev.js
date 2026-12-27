@@ -25,27 +25,34 @@ import { Toolbar } from "./Toolbar";
 import { useRoom } from "./useroom";
 const MINIMAP = { width: 140, height: 96 };
 const NARROW = 400;
+const WORDED = 480;
 const useNarrow = /* @__PURE__ */ __name((foot) => {
   const [narrow, setNarrow] = useState(false);
+  const [worded, setWorded] = useState(false);
   useLayoutEffect(() => {
     const box = foot.current?.parentElement;
     if (!box) {
       return void 0;
     }
-    const measure = /* @__PURE__ */ __name(() => setNarrow(box.clientWidth < NARROW), "measure");
+    const measure = /* @__PURE__ */ __name(() => {
+      setNarrow(box.clientWidth < NARROW);
+      setWorded(box.clientWidth >= WORDED);
+    }, "measure");
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
   }, [foot]);
-  return narrow;
+  return { narrow, worded };
 }, "useNarrow");
 const MapFoot = /* @__PURE__ */ __name((props) => {
   const { labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, line = null, legend, onRoom } = props;
   const { stacked = false } = facts;
   const minimap = props.minimap && !stacked;
   const box = useRef(null);
-  const narrow = useNarrow(box) || stacked;
+  const room = useNarrow(box);
+  const narrow = room.narrow || stacked;
+  const relate = facts.relate ? { ...facts.relate, worded: room.worded } : null;
   const [opened, setOpened] = useState(false);
   useRoom(box, onRoom);
   const folded = !opened;
@@ -69,7 +76,7 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       {
         labels,
         rtl,
-        facts: { ...facts, minimap },
+        facts: { ...facts, minimap, relate },
         read,
         subscribe,
         isWhole,
@@ -79,7 +86,7 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 138,
+        lineNumber: 147,
         columnNumber: 13
       }
     ),
@@ -99,39 +106,40 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 144,
+        lineNumber: 153,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 143,
+      lineNumber: 152,
       columnNumber: 17
     }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 150,
+        lineNumber: 159,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 151,
+        lineNumber: 160,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 149,
+      lineNumber: 158,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 137,
+    lineNumber: 146,
     columnNumber: 9
   });
 }, "MapFoot");
 var MapFoot_default = MapFoot;
 export {
   NARROW,
+  WORDED,
   MapFoot_default as default
 };
 //# sourceMappingURL=MapFoot.dev.js.map

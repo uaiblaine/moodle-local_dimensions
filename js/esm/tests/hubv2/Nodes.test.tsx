@@ -33,8 +33,9 @@ import type {StructureNode} from '../../src/hubv2/types';
 // The library's parts need its store, and draw nothing that these tests read.
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({
     Handle: () => null,
-    NodeToolbar: () => null,
-    Position: {Left: 'left', Right: 'right', Top: 'top'},
+    NodeToolbar: ({children, className}: {children: unknown, className: string}) =>
+        jest.requireActual('react').createElement('div', {className}, children),
+    Position: {Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom'},
 }));
 
 const labels: Labels = new Proxy({
@@ -75,7 +76,7 @@ const competency = (node: Partial<StructureNode> = {}, extra: Partial<Competency
     kind: 'competency', node: {id: 7, shortname: 'Domain A', idnumber: 'DA', taxonomy: 'Competency', haschildren: false,
         ruletype: null, rulelabel: '', bgcolor: '', ...node} as StructureNode,
     expanded: false, childcount: null, depth: 1, moving: false, mark: null, relations: 0, findings: 0, impact: false, picked: false,
-    inside: 0,
+    inside: 0, link: null,
     ...extra,
 });
 
@@ -146,6 +147,54 @@ describe('a competency\'s card', () => {
         fireEvent.keyDown(button, {key: 'Enter'});
         expect(toggle).toHaveBeenCalledWith(7);
         expect(pressed).not.toHaveBeenCalled();
+    });
+});
+
+describe('a card while a press links two', () => {
+    const words = (card: HTMLElement) => card.querySelector(`${P}linkwords`)?.textContent ?? null;
+    const looks = {open: {look: 'open', words: 'Press', said: ''}, related: {look: 'related', words: 'Its line', said: ''},
+        refused: {look: 'refused', words: 'Never', said: 'Never'}, first: {look: 'first', words: '', said: 'chosen'}} as const;
+
+    it.each(['first', 'open', 'related', 'refused'] as const)('looks as what it is to it: %s', (look) => {
+        expect(draw(CompetencyNode, competency({}, {link: looks[look]}))).toHaveClass(`local-dimensions-hubv2-card-link-${look}`);
+        const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, link: looks[look]};
+        expect(draw(FrameworkNode, framework)).toHaveClass(`local-dimensions-hubv2-card-link-${look}`);
+    });
+
+    it('says under it what a press would do, once the pointer is on it', () => {
+        const card = draw(CompetencyNode, competency({}, {link: looks.open}));
+        expect(words(card)).toBeNull();
+        fireEvent.mouseEnter(card);
+        expect(words(card)).toBe('Press');
+        // Drawing alone: its name says why it is refused.
+        expect(card.querySelector(`${P}dragwords`)).toHaveAttribute('aria-hidden', 'true');
+        fireEvent.mouseLeave(card);
+        expect(words(card)).toBeNull();
+    });
+
+    it('says it to the keyboard too, but for what Enter does on every card', () => {
+        const at = (look: keyof typeof looks) => words(draw(CompetencyNode, competency({}, {link: looks[look], standing: true})));
+        expect([at('open'), at('related'), at('refused'), at('first')]).toEqual([null, 'Its line', 'Never', null]);
+        expect(words(draw(CompetencyNode, competency({}, {standing: true})))).toBeNull();
+    });
+});
+
+describe('the dots a line is drawn from', () => {
+    const count = (card: HTMLElement): number[] =>
+        [`${P}card-round`, `${P}card-dot`].map((part) => card.querySelectorAll(part).length);
+
+    it('stand on both sides of a competency\'s card while a press links two, and say nothing', () => {
+        const card = draw(CompetencyNode, competency(), {linking: true});
+        expect(count(card)).toEqual([1, 2]);
+        card.querySelectorAll(`${P}card-dot`).forEach((dot) => expect(dot).toHaveAttribute('aria-hidden', 'true'));
+        expect(count(draw(CompetencyNode, competency()))).toEqual([0, 0]);
+    });
+
+    it('are not there where no line begins: a card that is refused, and the structure\'s', () => {
+        const link = {look: 'refused', words: 'NO', said: 'NO'} as const;
+        expect(count(draw(CompetencyNode, competency({}, {link}), {linking: true}))).toEqual([1, 0]);
+        const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, link};
+        expect(count(draw(FrameworkNode, framework, {linking: true}))).toEqual([1, 0]);
     });
 });
 

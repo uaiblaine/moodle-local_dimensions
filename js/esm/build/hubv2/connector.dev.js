@@ -1,0 +1,80 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+/**
+ * The line somebody draws from one card of the map to another while a press links two: which card it is over, where it leaves the
+ * one it began on, and how the map moves under it near an edge.
+ *
+ * A card, the dots on its sides and 8 px round it are one place to aim at, for the press and for the end alike: the dots stand half
+ * outside the card, and a hand that means one lands beside it.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/connector
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { CARD } from "./graph";
+const ROUND = 8;
+const EDGE_ZONE = 40;
+const EDGE_STEP = 12;
+const EDGE_WAIT = 300;
+const PAST = 48;
+const farFrom = /* @__PURE__ */ __name((point, at) => Math.max(
+  at.x - point.x,
+  point.x - at.x - CARD.width,
+  at.y - point.y,
+  point.y - at.y - CARD.height,
+  0
+), "farFrom");
+const cardNear = /* @__PURE__ */ __name((point, positions) => {
+  const near = Object.keys(positions).map((key) => ({ key, far: farFrom(point, positions[key]) })).filter(({ far }) => far <= ROUND).sort((one, other) => one.far - other.far);
+  return near[0]?.key ?? null;
+}, "cardNear");
+const edgePoint = /* @__PURE__ */ __name(({ x, y, width, height }, to) => {
+  const middle = { x: x + width / 2, y: y + height / 2 };
+  const [dx, dy] = [to.x - middle.x, to.y - middle.y];
+  const inside = Math.min(width / 2 / Math.abs(dx), height / 2 / Math.abs(dy));
+  return inside >= 1 ? null : { x: middle.x + dx * inside, y: middle.y + dy * inside };
+}, "edgePoint");
+const stepAlong = /* @__PURE__ */ __name((at, from, to, [first, last]) => {
+  if (at < from || at > to) {
+    return 0;
+  }
+  const [before, after] = [EDGE_ZONE - (at - from), EDGE_ZONE - (to - at)];
+  if (before > 0 && before >= after) {
+    return Math.min(EDGE_STEP * before / EDGE_ZONE, Math.max(0, from + PAST - first));
+  }
+  return after > 0 ? 0 - Math.min(EDGE_STEP * after / EDGE_ZONE, Math.max(0, last - (to - PAST))) : 0;
+}, "stepAlong");
+const edgeStep = /* @__PURE__ */ __name((pointer, seen, cards) => {
+  const inside = pointer.x >= seen.left && pointer.x <= seen.right && pointer.y >= seen.top && pointer.y <= seen.bottom;
+  return inside ? {
+    x: stepAlong(pointer.x, seen.left, seen.right, [cards.left, cards.right]),
+    y: stepAlong(pointer.y, seen.top, seen.bottom, [cards.top, cards.bottom])
+  } : { x: 0, y: 0 };
+}, "edgeStep");
+const spreadOf = /* @__PURE__ */ __name((positions, { x, y, zoom }, origin) => {
+  const all = Object.values(positions).reduce(({ left, right, top, bottom }, at) => ({
+    left: Math.min(left, at.x),
+    right: Math.max(right, at.x + CARD.width),
+    top: Math.min(top, at.y),
+    bottom: Math.max(bottom, at.y + CARD.height)
+  }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+  return {
+    left: origin.x + x + all.left * zoom,
+    right: origin.x + x + all.right * zoom,
+    top: origin.y + y + all.top * zoom,
+    bottom: origin.y + y + all.bottom * zoom
+  };
+}, "spreadOf");
+export {
+  EDGE_STEP,
+  EDGE_WAIT,
+  EDGE_ZONE,
+  ROUND,
+  cardNear,
+  edgePoint,
+  edgeStep,
+  spreadOf
+};
+//# sourceMappingURL=connector.dev.js.map

@@ -1,0 +1,18 @@
+import{useMemo as F,useRef as v,useState as H}from"react";import{linkSays as R,refusalOf as j,step as x,verdictOf as A}from"./linkmode";import{fill as U}from"./strings";/**
+ * The mode in which a press links two (linkmode.ts), carried out: what each act says, selects, writes or opens, and where the focus
+ * is as it ends.
+ *
+ * It is held in a ref beside the state, since a key pressed twice before React draws has to find what the first one did. It is the
+ * only one that has a relation written from a press, from a line drawn between two cards or from a hit of the search.
+ *
+ * It begins once no move is out, as whatever opens something does, and lets go of what a press meant until then: the new parent
+ * that was being picked, the picks, the rectangle. The first chosen is selected, so that the panel says whom it is related to; the
+ * second is not. One a line is drawn from is selected once the line has come to something.
+ *
+ * A hit of the search may be in a branch nobody has opened: what it says of the competency is kept, since the tree has no name or
+ * place of it.
+ *
+ * @module     local_dimensions/hubv2/uselinkmode
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const g={mode:null,name:null,last:"",refused:null},y=s=>s?.search?s.before===void 0?"button":"line":null,z=(s,p)=>{const[w,L]=H(g),r=v(g),f=v(new Map),P=F(()=>{const n=()=>p.current,a=e=>{const{mode:t,name:l,last:c}=r.current,{mode:d,does:_}=x(t,e,n().facts()),m=d?.first??null,I=m===null||m===t?.first?l:n().nameOf(m),D=d?.last===void 0||d.last===t?.last?c:n().nameOf(d.last);return r.current={mode:d,name:m===null?null:I,last:D,refused:null},_},b=()=>R(s,r.current.name,n().way()),i=(e,t)=>{switch(e?.does){case"choose":n().select(e.id,t),n().say(b());break;case"letgo":n().say(U(s.hubv2_link_letgo,n().nameOf(e.id)));break;case"write":n().write(e.a,e.b);break;case"line":n().open(e.a,e.b,t)||n().write(e.a,e.b);break;case"refuse":r.current={...r.current,refused:j(s,e.why)},n().say(r.current.refused);break;case"say":n().say(b());break;default:break}},k=(e,t)=>{(e?.does==="write"||e?.does==="line")&&n().select(e.a,"map"),i(e,t)},h=()=>{n().say(s.hubv2_relate_off),n().release()},o=()=>L(r.current);return{on:()=>r.current.mode!==null,first:()=>r.current.mode?.first??null,holds:()=>{const{first:e,last:t,before:l}=r.current.mode??{first:null};return[e,t,l].filter(c=>typeof c=="number")},begin:(e=null)=>n().afterwards(()=>{const t=a({act:"begin",kind:"relate",first:e});if(t?.does!=="begun")return;const l=[n().clear(),s.hubv2_relate_on,...t.first===null?[]:[b()]];o(),n().start(t.first),n().say(l.filter(c=>c!=="").join(" "))}),press:(e,t,l=!1)=>r.current.mode===null?!1:(l||(i(a({act:"press",id:e}),t),o()),!0),another:()=>{i(a({act:"another"}),n().pane()),o()},verdict:e=>r.current.mode&&A(r.current.mode,e,n().facts()),draw:e=>{const t=a({act:"draw",id:e});return i(t,"map"),o(),t?.does==="draw"},drop:e=>{k(a(e===null?{act:"search"}:{act:"drop",id:e}),"map"),o()},giveUp:()=>{i(a({act:"giveup"}),"map"),o()},search:()=>{a({act:"search"}),o()},hit:e=>{f.current=new Map([...f.current,[e.id,e]]),(y(r.current.mode)==="line"?k:i)(a({act:"hit",id:e.id}),n().pane()),o()},closed:()=>{i(a({act:"closed"}),n().pane()),o()},known:e=>f.current.get(e)??null,undone:e=>{a({act:"undone",pair:e}),o()},left:()=>{i(a({act:"left"}),"map"),o()},gone:e=>{a({act:"gone",ids:e}),o()},back:()=>{const e=a({act:"back"});o(),e?.does==="ended"?h():i(e,"map")},end:(e=!1)=>{const t=a({act:"end"});o(),t&&!e&&h()}}},[s,p]),{mode:u,name:O,last:M,refused:S}=w;return{...P,mode:u,name:O,refused:S,chosen:u?.first??null,searching:y(u),again:u?.last!==void 0&&u.first===null&&!u.search?M:null}};export{z as useLinkMode};

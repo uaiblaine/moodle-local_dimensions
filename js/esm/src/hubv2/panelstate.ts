@@ -250,16 +250,17 @@ export const showsSelection = (facts: PanelFacts): boolean => panelDrawn(facts) 
 
 /**
  * Whether the peek is at the workspace's foot: on a narrow one, unless the bulk dock has the place, as it has while a press picks;
- * and through a move, whose way out it holds.
+ * and through a move, whose way out it holds. While a press links two, what says so has the place.
  *
  * @param {boolean} stacked Whether the workspace is narrow.
  * @param {boolean} moving Whether a new parent is being picked.
  * @param {number} picks How many are picked.
  * @param {boolean} several Whether a press picks.
+ * @param {boolean} linking Whether a press links two.
  * @returns {boolean} Whether it is.
  */
-export const peekDrawn = (stacked: boolean, moving: boolean, picks: number, several: boolean = false): boolean =>
-    stacked && (moving || picks === 0) && !several;
+export const peekDrawn = (stacked: boolean, moving: boolean, picks: number, several: boolean = false,
+    linking: boolean = false): boolean => stacked && (moving || picks === 0) && !several && !linking;
 
 /** What stays while the page does. */
 export type KeptView = {

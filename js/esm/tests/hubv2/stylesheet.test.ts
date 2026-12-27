@@ -800,6 +800,31 @@ describe('the lines of the relations', () => {
     });
 });
 
+describe('the line drawn from one card to another', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('is told by its dash and its end beside its colour: whole and filled where letting go does something', () => {
+        expect(rule(`${P}connector line`)['stroke-dasharray']).toBe('7 5');
+        expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} line`).trim()))
+            .toEqual(['stroke-dasharray: none;', 'stroke-dasharray: none;', '']);
+        const ground = 'background-color: var(--local-dimensions-hubv2-aimcolour);';
+        expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} > ${P}connector-end`).includes(ground)))
+            .toEqual([true, true, false]);
+    });
+
+    it('has its dots where there is a mouse or a pen, since a finger moves the map', () => {
+        expect(rule(`${P}card-dot`)).toEqual({display: 'none'});
+        const fine = css.split('@media (any-pointer: fine) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes(`${P}card-dot {`));
+        expect(fine).toHaveLength(1);
+        expect(fine[0]).toContain('display: block;');
+    });
+
+    it('says by its end alone what letting go does, and not under the card too, which has no word once its line is open', () => {
+        ['connecting', 'lineopen'].forEach((state) => expect(says(`${P}${state} ${P}linkwords`).trim()).toBe('display: none;'));
+    });
+});
+
 describe('forced colours', () => {
     const P = '.local-dimensions-hubv2-';
     const forced = css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').slice(1)
@@ -816,6 +841,8 @@ describe('forced colours', () => {
         ['the row that would receive the one dragged', `${P}orow-into`, /outline: 2px solid highlight/],
         ['the parent chosen for a move', `${P}pick--chosen`, /outline: 2px solid highlight/],
         ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
+        ['the row chosen to be linked', `${P}orow-link-first`, /outline: 2px solid highlight/],
+        ['what a press on a card would do', `${P}dragwords`, /border: 1px solid;/],
         ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
         ['a tooltip', '.local-dimensions-tip::after', /border: 1px solid;/],
         ['the relation\'s line that is open', `${P}linemark--on path`, /stroke: highlight/],
@@ -834,7 +861,7 @@ describe('forced colours', () => {
         expect(css).toContain(`:root ${P}tree ${P}orow:focus-visible {`);
         expect(css).toContain(`:root ${P}picklist ${P}pick:focus-visible {`);
         const edges = there.filter(([name, body]) => /orow-|pick--/.test(name) && /outline: \d/.test(body)).map(([name]) => name);
-        expect(edges).toHaveLength(4);
+        expect(edges).toHaveLength(5);
         // Three classes and an element: more than core's three, less than the ring's four.
         edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });

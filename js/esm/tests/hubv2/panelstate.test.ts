@@ -59,6 +59,8 @@ describe('the peek', () => {
         ['the panel is at the side', false, true, 0, false, false],
     ])('is there or not: %s', (what, stacked, moving, picks, several, drawn) => {
         expect(peekDrawn(stacked, moving, picks, several)).toBe(drawn);
+        // What says that a press links two has the place while one does.
+        expect(peekDrawn(stacked, moving, picks, several, true)).toBe(false);
     });
 });
 

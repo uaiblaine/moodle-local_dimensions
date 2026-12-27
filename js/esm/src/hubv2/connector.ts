@@ -1,0 +1,147 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The line somebody draws from one card of the map to another while a press links two: which card it is over, where it leaves the
+ * one it began on, and how the map moves under it near an edge.
+ *
+ * A card, the dots on its sides and 8 px round it are one place to aim at, for the press and for the end alike: the dots stand half
+ * outside the card, and a hand that means one lands beside it.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/connector
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {CARD} from './graph';
+import type {Rect, Viewport} from './keynav';
+import type {Point} from './layout';
+
+/** How far round a card counts as the card, in the map's own pixels: the stylesheet gives the cards as much. */
+export const ROUND = 8;
+
+/** How near an edge of what is seen the map begins to move, and how far it does at most each sixtieth of a second, in pixels. */
+export const EDGE_ZONE = 40;
+export const EDGE_STEP = 12;
+
+/**
+ * How long the pointer has been near an edge before the map moves, in milliseconds: a card that stands there would go from under
+ * whoever means to let go on it.
+ */
+export const EDGE_WAIT = 300;
+
+/** How much ground is shown past the outermost card, in pixels: the map moves for a card that is further out, and no more. */
+const PAST = 48;
+
+/** A part of the window. */
+export type Sides = {left: number, right: number, top: number, bottom: number};
+
+/**
+ * How far a point is from a card, 0 inside it.
+ *
+ * @param {object} point The point.
+ * @param {object} at The card's place.
+ * @returns {number} The distance, by the side that is further.
+ */
+const farFrom = (point: Point, at: Point): number => Math.max(
+    at.x - point.x, point.x - at.x - CARD.width, at.y - point.y, point.y - at.y - CARD.height, 0
+);
+
+/**
+ * The card a point is on, or right beside.
+ *
+ * @param {object} point The point, in the map's own measure.
+ * @param {object} positions The cards' places, by key.
+ * @returns {string|null} The card's key, the nearest of two, null for none.
+ */
+export const cardNear = (point: Point, positions: Record<string, Point>): string | null => {
+    const near = Object.keys(positions).map((key) => ({key, far: farFrom(point, positions[key])}))
+        .filter(({far}) => far <= ROUND).sort((one, other) => one.far - other.far);
+    return near[0]?.key ?? null;
+};
+
+/**
+ * Where a line leaves a card on its way to a point: on its edge, straight from its middle.
+ *
+ * @param {object} card The card's box.
+ * @param {object} to The point.
+ * @returns {object|null} The place, null when the point is inside the card.
+ */
+export const edgePoint = ({x, y, width, height}: Rect, to: Point): Point | null => {
+    const middle = {x: x + width / 2, y: y + height / 2};
+    const [dx, dy] = [to.x - middle.x, to.y - middle.y];
+    // How much of the way is inside the card.
+    const inside = Math.min(width / 2 / Math.abs(dx), height / 2 / Math.abs(dy));
+    return inside >= 1 ? null : {x: middle.x + dx * inside, y: middle.y + dy * inside};
+};
+
+/**
+ * How far the map moves along one direction.
+ *
+ * @param {number} at The pointer.
+ * @param {number} from Where what is seen begins.
+ * @param {number} to Where it ends.
+ * @param {Array} cards Where the cards begin and end, together.
+ * @returns {number} The step.
+ */
+const stepAlong = (at: number, from: number, to: number, [first, last]: [number, number]): number => {
+    if (at < from || at > to) {
+        return 0;
+    }
+    const [before, after] = [EDGE_ZONE - (at - from), EDGE_ZONE - (to - at)];
+    if (before > 0 && before >= after) {
+        return Math.min(EDGE_STEP * before / EDGE_ZONE, Math.max(0, from + PAST - first));
+    }
+    return after > 0 ? 0 - Math.min(EDGE_STEP * after / EDGE_ZONE, Math.max(0, last - (to - PAST))) : 0;
+};
+
+/**
+ * How the map moves while the pointer is near an edge of what is seen of it, the faster the nearer, for as long as there are cards
+ * further that way. A pointer that left the map moves it no more.
+ *
+ * @param {object} pointer The pointer, in the window.
+ * @param {object} seen What is seen of the map.
+ * @param {object} cards What the cards take together, in the window too.
+ * @returns {object} The step.
+ */
+export const edgeStep = (pointer: Point, seen: Sides, cards: Sides): Point => {
+    const inside = pointer.x >= seen.left && pointer.x <= seen.right && pointer.y >= seen.top && pointer.y <= seen.bottom;
+    return inside ? {
+        x: stepAlong(pointer.x, seen.left, seen.right, [cards.left, cards.right]),
+        y: stepAlong(pointer.y, seen.top, seen.bottom, [cards.top, cards.bottom]),
+    } : {x: 0, y: 0};
+};
+
+/**
+ * What the cards take together in the window.
+ *
+ * @param {object} positions The cards' places, by key.
+ * @param {object} view The map's view.
+ * @param {object} origin The map's own corner, in the window.
+ * @returns {object} The sides.
+ */
+export const spreadOf = (positions: Record<string, Point>, {x, y, zoom}: Viewport, origin: Point): Sides => {
+    // One by one: a map may have thousands, and a call takes only so many arguments.
+    const all = Object.values(positions).reduce(({left, right, top, bottom}, at) => ({
+        left: Math.min(left, at.x), right: Math.max(right, at.x + CARD.width),
+        top: Math.min(top, at.y), bottom: Math.max(bottom, at.y + CARD.height),
+    }), {left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity});
+    return {
+        left: origin.x + x + all.left * zoom, right: origin.x + x + all.right * zoom,
+        top: origin.y + y + all.top * zoom, bottom: origin.y + y + all.bottom * zoom,
+    };
+};

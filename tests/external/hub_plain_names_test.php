@@ -680,10 +680,6 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/let label = escapeHtml\(user\.fullname\);/',
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
             ],
-            'related_competencies' => [
-                '/const name = escapeHtml\(rowEl\.querySelector\(\'\.fw-medium\'\)\.textContent\);/',
-                '/getString\(\'central_related_title\', \'local_dimensions\', escapeHtml\(opts\.competencyname\)\)/',
-            ],
             'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
             'plans' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',

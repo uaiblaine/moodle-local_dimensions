@@ -70,9 +70,12 @@ export type Places = {
  * @param {object} root The workspace.
  * @param {object} buttons The bar's buttons.
  * @param {object} labels The labels.
+ * @param {Function} onAsked Told as the person asks for a place, before the tab is: what would hold the drawing back and is no
+ *     more than a way of working ends for it. Never for an answer, which waits.
  * @returns {object} The ways.
  */
-export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButtons, labels: Labels): Places => {
+export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButtons, labels: Labels,
+    onAsked?: () => void): Places => {
     // The tab outlives the workspace: an answer may come when another is on the page.
     const pane = useRef<HTMLElement | null>(null);
     useEffect(() => {
@@ -89,6 +92,7 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
     const ask = (): (() => void) => {
         const asked = Symbol('place');
         wish.current = asked;
+        onAsked?.();
         return () => {
             if (wish.current === asked) {
                 wish.current = null;

@@ -34,6 +34,8 @@ import {createTree, insertChildren, settleMove} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {FocusPlace} from '../../src/hubv2/undo';
 import {useMoves} from '../../src/hubv2/usemoves';
+import {madeAfter} from '../../src/hubv2/madepairs';
+import type {MadePair} from '../../src/hubv2/madepairs';
 import type {MovesHost} from '../../src/hubv2/usemoves';
 import {useRelations} from '../../src/hubv2/userelations';
 import type {RelationsHost} from '../../src/hubv2/userelations';
@@ -83,6 +85,9 @@ const answer = (requests: RelationCall[]): Promise<unknown>[] => {
     });
 };
 
+/** The pairs made in this visit. */
+let made: MadePair[] = [];
+
 /**
  * Draw both hooks over a structure of 1 with 11, and 2, 3 and 4.
  *
@@ -90,6 +95,7 @@ const answer = (requests: RelationCall[]): Promise<unknown>[] => {
  */
 const draw = () => {
     core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}, {id: 11, parent: 1}]);
+    made = [];
     tree = insertChildren(createTree(core.browse(0, 0, 25)), 1, core.browse(1, 0, 25));
     return renderHook(() => {
         const moveshost = useRef<MovesHost | null>(null);
@@ -97,6 +103,9 @@ const draw = () => {
             nameOf: (id) => `C${id}`,
             put: (id, items, other) => seen.put.push([id, items.map((item) => item.id), other]),
             drop: (ids) => seen.dropped.push(...ids),
+            ended: (ask, end) => {
+                made = madeAfter(made, ask, end);
+            },
         });
         const moves = useMoves(labels, 9, false, moveshost);
         const relations = useRelations(labels, moves, relationshost);
@@ -188,6 +197,22 @@ describe('a relation', () => {
         expect(seen.focused).toEqual([1]);
         expect(hooks.current.moves.toast).toMatchObject({text: 'C1-C2', undo: false});
         expect([hooks.current.moves.undoable(), await undoKey()]).toEqual([false, false]);
+    });
+
+    it('is among those made in this visit until it is undone, and again once that is, and no pair that was there is', async() => {
+        const hooks = draw();
+        const pairs = (): string => made.map(({pair}) => pair.join('-')).join(' ');
+        await act(() => hooks.current.relations.write({a: 3, b: 4, on: true}));
+        await act(() => hooks.current.relations.write(ASK));
+        expect(pairs()).toBe('1-2 3-4');
+        expect(made[0].names).toEqual({'1': 'C1', '2': 'C2'});
+        await act(() => hooks.current.relations.write({...ASK, on: false}));
+        expect(pairs()).toBe('3-4');
+        expect(await undoKey()).toBe(true);
+        expect(pairs()).toBe('1-2 3-4');
+        core.others.relate([2, 3]);
+        await act(() => hooks.current.relations.write({a: 2, b: 3, on: true}));
+        expect(pairs()).toBe('1-2 3-4');
     });
 
     it('that was undone comes back by Ctrl+Z', async() => {

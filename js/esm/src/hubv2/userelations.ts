@@ -45,6 +45,8 @@ export type RelationsHost = {
     put: (id: number, items: PathItem[], other: number) => void,
     // Take out of the tree what the server no longer has.
     drop: (ids: number[]) => void,
+    // How a write or a reading ended (madepairs.ts).
+    ended?: (ask: RelationAsk, end: RelationEnd) => void,
 };
 
 /** The relations of a workspace. */
@@ -118,6 +120,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
             if ('after' in end) {
                 at.put(ask.a, end.after, ask.b);
             }
+            at.ended?.(ask, end);
             const words = relationWords(labels, ask, end, at.nameOf);
             moves.related(words, writes ? stamp : null, {
                 undo: 'undo' in end && end.undo && !ask.undoing ? {a: ask.a, b: ask.b, made: ask.on, names: ask.names} : null,

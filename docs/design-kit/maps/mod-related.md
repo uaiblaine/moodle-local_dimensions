@@ -1,7 +1,9 @@
 # Field map — `MOD.RELATED` · Related competencies modal (as-is)
 
-> Since `2026100572` it opens from the competency's own menu in the workspace, *Relate to other competencies…*: the Competencies tab's
-> sticky footer, the detail panel's chips, their templates and what is said below of `structure.js` went with the classic hub.
+> **History.** This window went in `2026100582` (stage S8 of the hub's audit): *Relate* relates two competencies in the workspace
+> (`js/esm/src/hubv2/uselinkmode.ts`), and a relation is undone from its own line. The files named below are in the git history, but for
+> the tree browser and `local_dimensions_list_related_competencies`, which stay. The Competencies tab's sticky footer, the detail
+> panel's chips, their templates and what is said of `structure.js` had gone with the classic hub in `2026100572`.
 
 Modal opened by the **⇄ Related competencies** button in the Competencies tab's **sticky footer**. It
 lists a competency's current relations, removes them one at a time, and adds new ones through the
