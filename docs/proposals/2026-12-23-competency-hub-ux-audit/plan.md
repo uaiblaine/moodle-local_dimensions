@@ -314,8 +314,9 @@ still open:
   200 px, since a row is a stop for the keyboard (D-14); an empty structure keeps the tree, its root and the panel (D-15); "Import from CSV" keeps
   its own words, since an import makes a structure or updates the one with the file's ID number, and never fills "this one" (D-16).
 - Of the empty structure on the map alone, the view opens on its card at the top start and not in the middle, or the words would end under the
-  tools. On a narrow map and in a window under 768 px high the picture goes. At 844 by 390 the words still end below the window: the card's own
-  toolbar has the same button in sight.
+  tools. On a narrow map and in a window under 768 px high the picture goes, and in one under 480 px the line that names the first level too:
+  the title and both buttons end over the tools. At 844 by 390 they are still below the window until the page is scrolled: the card's own toolbar
+  has the same button in sight.
 - The cover of a tab that is read again lies at z 7 and not at 6, which is the narrow bar's since part 2.
 - The words of the long wait are shown by the page's script and not by the frame, which a bundle that never comes does not draw.
 - Mended on the way: "Load more" on the map had no pointer, since React Flow takes it from a card that can be neither selected nor dragged.
@@ -323,8 +324,13 @@ still open:
   the branch they are about.
 - The frame's width is the window's (D-18): with a drawer of the theme open it can have the other shape for a moment.
 - Left alone, of before this stage: the searches of "Move to…" say nothing while they wait, and tell a loss in Moodle's own dialogue, as its "Load
-  more" does; after the tab is drawn again, one branch that cannot be read stops the rest of what is opened again.
-- For S8, S9 and S10: a new wait is told by `useSlowly()`, a new reading of a branch hands its loss to `miss()`, and a search of its own is `useSearch()`.
+  more" does; the same dialogue tells of a search's hit, a link or the picks of a branch that cannot be read.
+- Settled after the reviews: a tab that is drawn again opens each branch by itself, and one that is lost has its row again; what was selected in it
+  is not, since "Try again" brings the branch and not what was selected there. On a phone's map the card of a lost branch comes in whole and its
+  parent gives way. The fall's "Refresh the tab" has the one ring, with no cover over the pane. A hub fixed to a category is sent nowhere else.
+- Right to left with Latin words, the panel's own facts (the description, how it is completed) still have their full stop at the wrong end.
+- For S8, S9 and S10: a new wait is told by `useSlowly()`, a new reading of a branch hands its loss to `miss()` with how many it had, and a search of
+  its own is `useSearch()`.
 - Not looked at: a phone, Safari, a screen reader over the frame that becomes the workspace,
   the Learning plans tab under the new cover. `hub-search-none` is in `shots.json`, to be taken on the demo site.
 - The fleet's Design System (`moodle-dev`) has to follow in `skeleton.md` (the words beside the blocks) and `empty-state.md` (a branch that failed).
