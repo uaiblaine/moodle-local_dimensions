@@ -25,6 +25,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { stands } from "./layerfocus";
+import { putLayer, useFresh } from "./layerplace";
 import { placePopover } from "./menukeys";
 import { inSight, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), [tabindex="0"]';
@@ -34,7 +35,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
   const box = useRef(null);
   const headbox = useRef(null);
   const footbox = useRef(null);
-  const [place, setPlace] = useState(null);
+  const fresh = useFresh();
   const [short, setShort] = useState(false);
   const still = useRef(true);
   const needed = useRef(0);
@@ -50,6 +51,9 @@ const Popover = /* @__PURE__ */ __name((props) => {
       latest.current.onClose();
       return;
     }
+    if (fresh.current) {
+      putLayer(element, { left: 0, top: 0, width: wide }, false);
+    }
     const frame = element.offsetHeight - element.clientHeight;
     const least = Math.max(
       needed.current,
@@ -58,9 +62,9 @@ const Popover = /* @__PURE__ */ __name((props) => {
     needed.current = least;
     const view = { width: window.innerWidth, height: inSight().height };
     const next = placePopover(from.getBoundingClientRect(), { width: wide, least }, view, backwards);
-    setPlace(next);
+    putLayer(element, { left: next.left, top: next.top, width: next.width, maxHeight: next.maxheight }, fresh.current);
     setShort(next.maxheight < least);
-  }, []);
+  }, [fresh]);
   useLayoutEffect(() => {
     position();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
@@ -129,7 +133,6 @@ const Popover = /* @__PURE__ */ __name((props) => {
     anchor.focus();
     onClose();
   }, "onKeyDown");
-  const style = place ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxheight } : { left: 0, top: 0, width };
   return createPortal(
     /* @__PURE__ */ jsxDEV(
       "div",
@@ -141,7 +144,6 @@ const Popover = /* @__PURE__ */ __name((props) => {
         "aria-label": label,
         "data-region": region,
         tabIndex: -1,
-        style,
         onKeyDown,
         onClickCapture,
         children: [
@@ -172,7 +174,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 244,
+        lineNumber: 245,
         columnNumber: 9
       }
     ),

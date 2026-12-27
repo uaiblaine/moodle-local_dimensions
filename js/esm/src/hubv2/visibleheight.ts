@@ -28,7 +28,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useLayoutEffect, useRef} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef} from 'react';
 
 /** The property a layer has the window's height in, for the stylesheet. */
 export const WINDOW = '--local-dimensions-hubv2-window';
@@ -116,4 +116,88 @@ export const useInSight = (told: (sight: Sight) => void): void => {
             view.removeEventListener('scroll', onChange);
         };
     }, []);
+};
+
+/** How long what is in sight stays as it is before the keyboard is taken to be at rest, in milliseconds. */
+export const REST = 250;
+
+/**
+ * Bring something into sight as a keyboard takes the room it was in: once what got shorter has been drawn so, and once more when
+ * the keyboard is at rest. Safari on a phone was seen to show nothing of a scroll made as the box that scrolls got shorter, and it
+ * places the page itself for the field that was pressed while the keyboard comes. A press ends it: from then on the person scrolls.
+ *
+ * @param {Function} bring Brings it, by no more than it must: the second time it is there already.
+ * @param {boolean} patient Whether only the rest is waited for: what the page scrolls for, the browser scrolls it for too as the
+ *     keyboard comes, and the two would add up.
+ * @returns {object} What asks for it, and what is told of every other change of what is in sight.
+ */
+export const useBroughtBack = (bring: () => void, patient: boolean = false): {ask: () => void, moved: () => void} => {
+    const latest = useRef(bring);
+    latest.current = bring;
+    const waits = useRef({frame: 0, rest: 0});
+    /**
+     * Ask no more.
+     *
+     * @returns {void}
+     */
+    const leave = useCallback((): void => {
+        window.cancelAnimationFrame(waits.current.frame);
+        window.clearTimeout(waits.current.rest);
+        waits.current = {frame: 0, rest: 0};
+    }, []);
+    /**
+     * Wait for the rest from now on.
+     *
+     * @returns {void}
+     */
+    const wait = useCallback((): void => {
+        window.clearTimeout(waits.current.rest);
+        waits.current.rest = window.setTimeout(() => {
+            waits.current.rest = 0;
+            latest.current();
+        }, REST);
+    }, []);
+    useEffect(() => {
+        document.addEventListener('pointerdown', leave, true);
+        return () => {
+            document.removeEventListener('pointerdown', leave, true);
+            leave();
+        };
+    }, [leave]);
+    return {
+        ask: useCallback(() => {
+            wait();
+            if (!patient) {
+                window.cancelAnimationFrame(waits.current.frame);
+                waits.current.frame = window.requestAnimationFrame(() => {
+                    waits.current.frame = 0;
+                    latest.current();
+                });
+            }
+        }, [wait, patient]),
+        moved: useCallback(() => {
+            if (waits.current.rest !== 0) {
+                wait();
+            }
+        }, [wait]),
+    };
+};
+
+/**
+ * Bring something the page scrolls back into sight each time a keyboard has taken room from the window.
+ *
+ * @param {Function} bring Brings it, by no more than it must, or does nothing where there is nothing to bring.
+ * @returns {void}
+ */
+export const useBackOverKeyboard = (bring: () => void): void => {
+    const {ask, moved} = useBroughtBack(bring, true);
+    const tall = useRef(0);
+    useInSight(({height}) => {
+        if (height < tall.current) {
+            ask();
+        } else {
+            moved();
+        }
+        tall.current = height;
+    });
 };

@@ -23,6 +23,7 @@
  */
 
 import {pageShift, scrollToShow} from './outlinerows';
+import {inSight} from './visibleheight';
 
 /**
  * What scrolls when the page does.
@@ -172,6 +173,40 @@ export const bringIntoSight = (list: HTMLElement, row: HTMLElement, covered: num
         return;
     }
     intoWindow(list, row, covered, page);
+};
+
+/**
+ * Bring something of the list out from under a phone's keyboard, by the list as far as it goes and then by the page. What the
+ * browser takes to be in the window reaches down behind the keyboard, and it moves the page only for a field that was pressed: one
+ * that is given the focus stays where it is. What has to move goes to the middle, as the browser's own do: Safari at times counts
+ * as in sight what lies under the bar of buttons over its keyboard.
+ *
+ * @param {HTMLElement} list The list.
+ * @param {HTMLElement} element What is brought.
+ * @returns {void}
+ */
+export const overKeyboard = (list: HTMLElement, element: HTMLElement): void => {
+    const [view, {height}] = [window.visualViewport, inSight()];
+    if (!view || height >= window.innerHeight) {
+        return;
+    }
+    /**
+     * How far it is from what is in sight.
+     *
+     * @returns {number} The distance, in pixels, 0 when it is in it.
+     */
+    const away = (): number => {
+        const [{top, bottom}, sight] = [element.getBoundingClientRect(), pageSight(list)];
+        // Where what is in sight begins, in the measure of a box: a browser may have moved it down the page.
+        const from = view.pageTop - window.scrollY;
+        const [head, foot] = [Math.max(from, sight.top) + SIGHT_MARGIN, Math.min(from + height, sight.bottom) - SIGHT_MARGIN];
+        return pageShift(top, bottom, head, foot) === 0 ? 0 : top - Math.max(head, (head + foot - (bottom - top)) / 2);
+    };
+    list.scrollTop += away();
+    const left = away();
+    if (left !== 0) {
+        window.scrollBy({top: left, behavior: 'instant'});
+    }
 };
 
 /**

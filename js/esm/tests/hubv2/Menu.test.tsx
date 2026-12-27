@@ -25,6 +25,7 @@
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import Menu from '../../src/hubv2/Menu';
+import {watchLayers} from './layers';
 
 const onRun = jest.fn();
 const onClose = jest.fn();
@@ -128,6 +129,23 @@ describe('a menu whose items change while it is open', () => {
         rerender(menu(1));
         expect(screen.getByRole('menuitem', {name: 'Item 1'})).toHaveFocus();
         anchor.remove();
+    });
+});
+
+describe('a menu\'s place', () => {
+    it('is where it is laid out first, before an item has the focus, and it is moved from there with the focus in it', () => {
+        const anew = watchLayers();
+        const menu = open(700);
+        expect(anew(menu)).toBe(true);
+        expect([menu.style.left, menu.style.top]).toEqual(['8px', '6px']);
+        expect(screen.getByRole('menuitem', {name: 'Item 0'})).toHaveFocus();
+        const moved = watchLayers();
+        (document.getElementById('anchor') as HTMLElement).getBoundingClientRect = () =>
+            ({left: 100, right: 140, top: 20, bottom: 40}) as DOMRect;
+        fireEvent.scroll(document);
+        expect([menu.style.left, menu.style.top]).toEqual(['140px', '46px']);
+        expect(moved(menu)).toBe(false);
+        expect(screen.getByRole('menuitem', {name: 'Item 0'})).toHaveFocus();
     });
 });
 

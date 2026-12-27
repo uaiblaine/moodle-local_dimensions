@@ -66,13 +66,14 @@ import type {Out} from './usemoves';
 import type {Dragged} from './usetreedrag';
 import {rowIndent, rowMeta} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
-import {bringIntoSight} from './scroller';
+import {bringIntoSight, overKeyboard} from './scroller';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
 import type {ToolPress} from './Toolbar';
 import type {ItemTools} from './itemtools';
 import type {Framework, StructureNode} from './types';
+import {useBackOverKeyboard} from './visibleheight';
 import {useFoot} from './usefoot';
 import {useRoom} from './useroom';
 import {displayItems} from './viewmenu';
@@ -723,7 +724,7 @@ const SkeletonRows = ({level, parent, narrow, multiselect}: {level: number, pare
 /**
  * Have the inline editor in sight, all of it, as it opens and as something comes over it or makes it taller: a message about a
  * move, what the server says of what was typed. It holds the focus, and the browser brings into sight no more than the field, and
- * not from under what sticks to the window's foot.
+ * not from under what sticks to the window's foot. A phone's keyboard comes for it, and lies over a row at the window's foot.
  *
  * @param {object} listRef The list's ref.
  * @param {object|null} editor The editor.
@@ -743,12 +744,22 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
          *
          * @returns {void}
          */
-        const bring = (): void => bringIntoSight(list, fields, covered, 'always');
+        const bring = (): void => {
+            bringIntoSight(list, fields, covered, 'always');
+            overKeyboard(list, fields);
+        };
         bring();
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(bring);
         observer?.observe(fields);
         return () => observer?.disconnect();
     }, [at, covered, listRef]);
+    useBackOverKeyboard(() => {
+        const list = listRef.current;
+        const fields = list?.querySelector<HTMLElement>(EDITOR_SELECTOR);
+        if (list && fields?.contains(document.activeElement)) {
+            overKeyboard(list, fields);
+        }
+    });
 };
 
 /**
