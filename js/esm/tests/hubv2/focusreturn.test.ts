@@ -72,7 +72,9 @@ describe('an answer that comes later', () => {
             + '<div id="work"><input id="search"><button id="panel">x</button>'
             + '<ul class="local-dimensions-hubv2-tree"><li id="row" tabindex="0"></li><li><input id="editor"></li></ul>'
             + '<div class="local-dimensions-hubv2-canvas"><div id="card" tabindex="0"></div>'
-            + '<div data-region="move-toast"><button id="undo">x</button></div></div></div>';
+            + '<div data-region="move-toast"><button id="undo">x</button></div></div></div>'
+            // A layer hangs from the page's body.
+            + '<div role="dialog" data-region="line-list"><button id="pair">x</button></div>';
         document.getElementById(id)?.focus();
         const workspace = document.getElementById('work');
         return [focusPlace(document.activeElement, workspace), mayTakeFocus(document.activeElement, workspace)];
@@ -83,6 +85,10 @@ describe('an answer that comes later', () => {
         expect(from('card')).toEqual(['map', true]);
         expect(from('undo')).toEqual(['toast', true]);
         expect(from('nobody')).toEqual(['nothing', true]);
+    });
+
+    it('knows the list of a line\'s relations, and leaves it with who is in it', () => {
+        expect(from('pair')).toEqual(['list', false]);
     });
 
     it('leaves it where the person went on to: a field, the panel, the rest of the page', () => {

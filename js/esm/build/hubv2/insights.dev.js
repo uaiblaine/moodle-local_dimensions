@@ -26,6 +26,11 @@ const lensOffered = /* @__PURE__ */ __name((lens, { current, usagelevel, canmana
 }, "lensOffered");
 const offeredLenses = /* @__PURE__ */ __name((facts) => LENSES.filter((lens) => lensOffered(lens, facts)), "offeredLenses");
 const MEASURES = ["courses", "modules", "templates", "plans"];
+const relationFacts = /* @__PURE__ */ __name(({ relations, pairs }) => ({
+  relations: new Map(relations.map((row) => [row.competencyid, row.count])),
+  pairs: pairs.map(({ a, b }) => [a, b]),
+  paths: new Map(relations.map((row) => [row.competencyid, row.pathids]))
+}), "relationFacts");
 const indexInsights = /* @__PURE__ */ __name((answer) => {
   const usage = /* @__PURE__ */ new Map();
   answer.usage.forEach((row) => usage.set(row.competencyid, row));
@@ -39,8 +44,6 @@ const indexInsights = /* @__PURE__ */ __name((answer) => {
       required: child.required
     }));
   });
-  const relations = /* @__PURE__ */ new Map();
-  answer.relations.forEach((row) => relations.set(row.competencyid, row.count));
   const checks = /* @__PURE__ */ new Map();
   answer.checks.forEach((check) => {
     checks.set(check.competencyid, [...checks.get(check.competencyid) ?? [], check]);
@@ -51,13 +54,39 @@ const indexInsights = /* @__PURE__ */ __name((answer) => {
     usage,
     rules,
     ruled,
-    relations,
+    ...relationFacts(answer),
     checks,
     findings,
     parts: findingParts(findings),
     branches: new Map(answer.branches.map(({ id, name }) => [id, name]))
   };
 }, "indexInsights");
+const withRelations = /* @__PURE__ */ __name((index, id, pathids, items) => {
+  const known = index.pairs.filter((pair) => pair.includes(id)).flat().filter((other) => other !== id);
+  if (known.length === items.length && items.every((item) => known.includes(item.id))) {
+    return index;
+  }
+  const pairs = [
+    ...index.answer.pairs.filter(({ a, b }) => a !== id && b !== id),
+    ...items.map((item) => ({ a: Math.min(id, item.id), b: Math.max(id, item.id) }))
+  ].sort((one, other) => one.a - other.a || one.b - other.b);
+  const paths = new Map([...index.paths, [id, pathids], ...items.map((item) => [item.id, item.pathids])]);
+  const counts = /* @__PURE__ */ new Map();
+  pairs.forEach(({ a, b }) => [a, b].forEach((end) => counts.set(end, (counts.get(end) ?? 0) + 1)));
+  const answer = {
+    ...index.answer,
+    pairs,
+    relations: [...counts].map(([competencyid, count]) => ({ competencyid, count, pathids: paths.get(competencyid) ?? [] })),
+    summary: { ...index.answer.summary, relations: pairs.length }
+  };
+  return { ...index, answer, ...relationFacts(answer) };
+}, "withRelations");
+const relatedCount = /* @__PURE__ */ __name((id, listed, items, index) => {
+  if (id !== null && id === listed) {
+    return items.length;
+  }
+  return id !== null && index ? index.relations.get(id) ?? 0 : null;
+}, "relatedCount");
 const usageOf = /* @__PURE__ */ __name((index, id, measure) => index.usage.get(id)?.[measure] ?? 0, "usageOf");
 const latest = /* @__PURE__ */ __name(() => {
   let last = 0;
@@ -121,6 +150,8 @@ export {
   lensOf,
   lensOffered,
   offeredLenses,
-  usageOf
+  relatedCount,
+  usageOf,
+  withRelations
 };
 //# sourceMappingURL=insights.dev.js.map

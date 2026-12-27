@@ -1,0 +1,73 @@
+[
+    {
+        "name": "a new pair and one that is there answer the same, and one row is stored",
+        "competencies": {"A": {}, "B": {}, "C": {}},
+        "relations": [],
+        "calls": [["add", "A", "B", true], ["add", "A", "B", true], ["add", "B", "A", true]],
+        "end": [["A", "B"]]
+    },
+    {
+        "name": "either order makes one row, the lower id first, and either order removes it",
+        "competencies": {"A": {}, "B": {}, "C": {}},
+        "relations": [["A", "C"]],
+        "calls": [["add", "C", "B", true], ["remove", "C", "A", true]],
+        "end": [["B", "C"]]
+    },
+    {
+        "name": "what is not there is removed with the answer false, a competency and itself and one that is gone included",
+        "competencies": {"A": {}, "B": {}, "C": {}},
+        "relations": [["A", "B"]],
+        "calls": [["remove", "A", "C", false], ["remove", "A", "A", false], ["remove", "A", "missing", false]],
+        "end": [["A", "B"]]
+    },
+    {
+        "name": "itself is refused by the validation, whose words name no reason",
+        "competencies": {"A": {}, "B": {}},
+        "relations": [["A", "B"]],
+        "calls": [["add", "A", "A", "invalid"]],
+        "end": [["A", "B"]]
+    },
+    {
+        "name": "one of another structure is refused, in either order",
+        "competencies": {"A": {}, "B": {}, "Z": {"elsewhere": true}},
+        "relations": [["A", "B"]],
+        "calls": [["add", "A", "Z", "invalid"], ["add", "Z", "A", "invalid"]],
+        "end": [["A", "B"]]
+    },
+    {
+        "name": "one that is gone is refused as gone, whichever of the two it is, and so is what is removed from it",
+        "competencies": {"A": {}, "B": {}},
+        "relations": [["A", "B"]],
+        "calls": [["add", "A", "missing", "gone"], ["add", "missing", "A", "gone"], ["remove", "missing", "A", "gone"],
+            ["list", "missing", null, "gone"]],
+        "end": [["A", "B"]]
+    },
+    {
+        "name": "a parent and its child, and one further down, may be related",
+        "competencies": {"A": {}, "A1": {"parent": "A"}, "A11": {"parent": "A1"}},
+        "relations": [],
+        "calls": [["add", "A", "A1", true], ["add", "A11", "A", true]],
+        "end": [["A", "A1"], ["A", "A11"]]
+    },
+    {
+        "name": "a move keeps the relations of what moves and of what is under it",
+        "competencies": {"A": {}, "A1": {"parent": "A"}, "A11": {"parent": "A1"}, "B": {}},
+        "relations": [["A", "A11"], ["A1", "B"]],
+        "calls": [["move", "A1", "B", true]],
+        "end": [["A", "A11"], ["A1", "B"]]
+    },
+    {
+        "name": "the list tells each of a competency's, from both ends",
+        "competencies": {"A": {}, "B": {}, "C": {}, "D": {}},
+        "relations": [["A", "B"], ["B", "C"]],
+        "calls": [["list", "A", null, ["B"]], ["list", "B", null, ["A", "C"]], ["list", "D", null, []]],
+        "end": [["A", "B"], ["B", "C"]]
+    },
+    {
+        "name": "two rows of one pair, which no index forbids, are told once and removed one at a time",
+        "competencies": {"A": {}, "B": {}},
+        "relations": [["A", "B"], ["A", "B"]],
+        "calls": [["list", "A", null, ["B"]], ["remove", "A", "B", true], ["list", "A", null, ["B"]], ["remove", "A", "B", true]],
+        "end": []
+    }
+]

@@ -102,6 +102,17 @@ describe('the legend', () => {
         expect(view.list).toEqual({label: 'hubv2_lens_list_rules', title: 'Rules (2)', count: 2});
     });
 
+    it('of relations has a sign for a line that leads elsewhere, only while one does, and counts none of them', () => {
+        const [plain, away] = [false, true].map((on) => lensLegend(labels, 'relations', ready(), 'courses', on));
+        const lines = (view: typeof plain) => view?.entries.filter(({line}) => line)
+            .map(({key, line, count}) => [key, line, count]);
+        expect(lines(plain)).toEqual([['pairs', 'dashed', 1]]);
+        expect(lines(away)).toEqual([['pairs', 'dashed', 1], ['away', 'dotted', null]]);
+        // The tree has no lines, and what is announced only counts.
+        expect(away?.entries.find(({key}) => key === 'away')?.row).toBeNull();
+        expect(legendSaid(labels, 'relations', away)).toBe(legendSaid(labels, 'relations', plain));
+    });
+
     it('of relations has the dashed line between two', () => {
         const view = legend('relations', ready());
         expect(counts(view)).toEqual([['related', 2], ['pairs', 1], ['unrelated', 8]]);

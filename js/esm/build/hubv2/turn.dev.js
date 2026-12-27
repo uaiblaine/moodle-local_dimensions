@@ -25,13 +25,18 @@ const SPOTS = [
   // Its buttons are others on each side, and the one that was pressed last may be on both.
   ["maptools", ".local-dimensions-hubv2-maptools"],
   ["legend", ".local-dimensions-hubv2-legend"],
+  // It stands on the map or at its foot, and its list in a layer of its own.
+  ["line", '[data-region="line-tools"], [data-region="line-list"]'],
   // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
   ["pane", ".local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter"]
 ];
 const spotOf = /* @__PURE__ */ __name((element) => SPOTS.find(([, selector]) => element?.closest(selector))?.[0] ?? "other", "spotOf");
 const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], [data-region="peek"] [data-way="movecancel"]';
+const MAP_TOOL = '.local-dimensions-hubv2-maptools [data-tool][tabindex="0"]';
+const LINE_TOOL = '[data-region="line-tools"] [data-tool][tabindex="0"]';
 const FOCUS = {
   pane: { narrow: "item", wide: "item" },
+  line: { narrow: "line", wide: "line" },
   maptools: { narrow: "maptools", wide: "maptools" },
   legend: { narrow: "legend", wide: "legend" },
   panel: { narrow: "foot", wide: null },
@@ -67,6 +72,8 @@ const focusFirst = /* @__PURE__ */ __name((places) => {
 }, "focusFirst");
 export {
   FOOT_BUTTON,
+  LINE_TOOL,
+  MAP_TOOL,
   afterTurn,
   focusFirst,
   layerAfterTurn,

@@ -252,6 +252,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
+            '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast' => [
+                'MoveToast.tsx',
+                "'local-dimensions-hubv2-movetoast'",
+            ],
+            '.local-dimensions-hubv2-linetools' => ['LineTools.tsx', "'local-dimensions-hubv2-linetools'"],
         ];
         $this->assertSame(array_keys($components), explode(', ', implode('', $written[1])));
         foreach ($components as [$file, $markup]) {

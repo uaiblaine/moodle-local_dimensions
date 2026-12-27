@@ -1967,6 +1967,16 @@ class helper {
     }
 
     /**
+     * The competencies above one, the first level first, read from core's own path of it ("/0/12/15/").
+     *
+     * @param string $path The path.
+     * @return int[] Their ids, without the 0 of the root; none for a competency of the first level.
+     */
+    public static function path_ids(string $path): array {
+        return array_values(array_filter(array_map('intval', explode('/', $path))));
+    }
+
+    /**
      * Build ancestor breadcrumbs for a set of competencies in one batch query.
      *
      * Each competency's `path` holds only its ancestors with a leading sentinel 0
@@ -1987,11 +1997,7 @@ class helper {
         $perid = [];
         $ancestorids = [];
         foreach ($pathsbyid as $id => $path) {
-            $segments = array_values(array_filter(
-                explode('/', trim((string) $path, '/')),
-                static fn(string $segment): bool => $segment !== '' && $segment !== '0'
-            ));
-            $ancestors = array_map('intval', $segments);
+            $ancestors = self::path_ids((string) $path);
             $perid[(int) $id] = $ancestors;
             foreach ($ancestors as $ancestorid) {
                 $ancestorids[$ancestorid] = true;

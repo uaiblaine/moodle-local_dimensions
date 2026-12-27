@@ -28,6 +28,7 @@ import type {FieldEntry} from './bulk';
 import type {ReadAsk, Reading} from './moves';
 import {PAGE_MAX} from './movesteps';
 import type {MoveCall} from './movesteps';
+import type {RelationAnswers, RelationAsk} from './relations';
 import type {Child, RuleConfig} from './rulefacts';
 import {ROOT} from './tree';
 import type {
@@ -120,8 +121,9 @@ export const getNodes = (ids: number[]): Promise<NodeAnswer[]> =>
 export const insights = (frameworkid: number): Promise<Insights> =>
     call<Insights>('local_dimensions_get_framework_insights', {frameworkid}).then((answer) => ({
         ...answer,
-        // The pairs list is the newest field of the answer: an older server sends none.
+        // The newest fields of the answer: an older server sends neither.
         pairs: answer.pairs ?? [],
+        relations: answer.relations.map((row) => ({...row, pathids: row.pathids ?? []})),
     }));
 
 /**
@@ -300,6 +302,33 @@ export const setModuleOutcome = (competencyid: number, cmid: number, ruleoutcome
  */
 export const relatedTo = (competencyid: number): Promise<PathItem[]> =>
     call<{items: PathItem[]}>('local_dimensions_list_related_competencies', {competencyid}).then((answer) => answer.items);
+
+/**
+ * What became of a reading of the related competencies, with the list by itself.
+ *
+ * @param {object} answer What became of the call.
+ * @returns {object} The same of the list.
+ */
+const listIn = (answer: PromiseSettledResult<unknown>): PromiseSettledResult<PathItem[]> => (answer.status === 'fulfilled'
+    ? {status: 'fulfilled', value: (answer.value as {items: PathItem[]}).items} : answer);
+
+/**
+ * Relate two competencies, or undo it, between two readings of what the first is related to: one request, whose calls core runs in
+ * order until it refuses one. The workspace's only place that names core's two services: everything else asks userelations.ts.
+ *
+ * @param {object} ask The two, and whether they are to be related.
+ * @returns {Promise} Resolves with what became of each call; rejects when no answer comes in time.
+ */
+export const writeRelation = async({a, b, on}: RelationAsk): Promise<RelationAnswers> => {
+    const list = {methodname: 'local_dimensions_list_related_competencies', args: {competencyid: a}};
+    const write = {
+        methodname: on ? 'core_competency_add_related_competency' : 'core_competency_remove_related_competency',
+        args: {competencyid: a, relatedcompetencyid: b},
+    };
+    const ajax = await load('core/ajax');
+    const [before, answer, after] = await inTime(Promise.allSettled(ajax.call([list, write, list])));
+    return [listIn(before), answer as PromiseSettledResult<boolean>, listIn(after)];
+};
 
 /**
  * The sections other plugins add to the panel for one competency, as received: sections.ts readSections() reads

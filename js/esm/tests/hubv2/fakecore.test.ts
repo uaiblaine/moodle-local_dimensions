@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * Tests for the tests' copy of core: it moves competencies as core does, case by case of the table that
- * tests/local/core_move_facts_test.php runs against core itself.
+ * tests/local/core_move_facts_test.php runs against core itself, and that its relations are those of core_relation_facts_test.php.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -23,7 +23,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {MoveCall} from '../../src/hubv2/movesteps';
-import {fakeCore} from './fakecore';
+import {GONE, fakeCore} from './fakecore';
 
 /** A competency of a case, by letter. */
 type CaseRow = {parent?: string, number: number, rule?: boolean};
@@ -37,6 +37,24 @@ type Case = {
 };
 
 const cases = JSON.parse(readFileSync(join(__dirname, '../../../../tests/fixtures/core_move_cases.json'), 'utf8')) as Case[];
+
+/** One case of the relations: the competencies by letter, the rows before and after, and each call with its answer. */
+type RelationCase = {
+    name: string,
+    competencies: Record<string, {parent?: string, elsewhere?: boolean}>,
+    relations: [string, string][],
+    calls: ['add' | 'remove' | 'move' | 'list', string, string | null, boolean | string | string[]][],
+    end: [string, string][],
+};
+
+const relationcases = JSON.parse(readFileSync(join(__dirname, '../../../../tests/fixtures/core_relation_cases.json'), 'utf8')) as
+    RelationCase[];
+
+/** The service of each call about a relation. */
+const SERVICES = {
+    add: 'core_competency_add_related_competency', remove: 'core_competency_remove_related_competency',
+    list: 'local_dimensions_list_related_competencies',
+};
 
 /** An id no competency of a case has. */
 const NONE = 999;
@@ -103,5 +121,67 @@ describe('the copy of core', () => {
         await expect(core.deps.send(4, [{kind: 'up'}, {kind: 'up'}, {kind: 'up'}])).rejects.toMatchObject({errorcode: 'refused'});
         expect(core.order(0)).toEqual([1, 2, 4, 3]);
         expect(core.log.calls).toEqual(['up 4']);
+    });
+});
+
+describe('the copy of core, related', () => {
+    it.each(relationcases.map((one) => [one.name, one] as const))('%s', async(name, {competencies, relations, calls, end}) => {
+        const letters = Object.keys(competencies);
+        /**
+         * The id of a letter.
+         *
+         * @param {string} letter The letter.
+         * @returns {number} The id.
+         */
+        const idOf = (letter: string): number => (letters.indexOf(letter) + 1) || NONE;
+        const core = fakeCore(letters.map((letter) => {
+            const {parent, elsewhere} = competencies[letter];
+            return {id: idOf(letter), parent: parent ? idOf(parent) : 0, name: letter, elsewhere};
+        }));
+        core.others.relate(...relations.map(([a, b]): [number, number] => [idOf(a), idOf(b)]));
+        /**
+         * The rows, in the case's shape.
+         *
+         * @returns {Array} The pairs of letters.
+         */
+        const stored = () => core.related().map((pair) => pair.map((id) => letters[id - 1]));
+        expect(stored()).toEqual(relations);
+
+        for (const [what, first, second, expected] of calls) {
+            const asked = what === 'move'
+                ? core.deps.send(idOf(first), [{kind: 'parent', parent: idOf(second as string)}])
+                    .then((value) => (value as [boolean])[0])
+                : core.relate([{methodname: SERVICES[what], args: {competencyid: idOf(first),
+                    ...(second === null ? {} : {relatedcompetencyid: idOf(second)})}}])[0];
+            const answer = await asked.then((value) => (what === 'list'
+                ? (value as {items: {shortname: string}[]}).items.map((item) => item.shortname).sort() : value),
+            ({errorcode}: {errorcode: string}) => (errorcode === GONE.errorcode ? 'gone' : 'invalid'));
+            expect(answer).toEqual(expected);
+        }
+        expect(stored()).toEqual(end);
+    });
+
+    it('refuses a reader both and stores nothing, where a manager\'s changes the rows', async() => {
+        const seeds = [{id: 1}, {id: 2}, {id: 3}];
+        for (const [what, other] of [['add', 3], ['remove', 2]] as const) {
+            const call = [{methodname: SERVICES[what], args: {competencyid: 1, relatedcompetencyid: other}}];
+            const [reader, manager] = [fakeCore(seeds, {canmanage: false}), fakeCore(seeds)];
+            [reader, manager].forEach((core) => core.others.relate([1, 2]));
+            await expect(reader.relate(call)[0]).rejects.toMatchObject({errorcode: 'nopermissions'});
+            expect(reader.related()).toEqual([[1, 2]]);
+            await expect(manager.relate(call)[0]).resolves.toBe(true);
+            expect(manager.related()).not.toEqual([[1, 2]]);
+        }
+    });
+
+    it('rejects every call from the first refusal on, and answers those before it', async() => {
+        const core = fakeCore([{id: 1}, {id: 2}]);
+        const answers = await Promise.allSettled(core.relate([
+            {methodname: SERVICES.list, args: {competencyid: 1}},
+            {methodname: SERVICES.add, args: {competencyid: 1, relatedcompetencyid: 1}},
+            {methodname: SERVICES.list, args: {competencyid: 1}},
+        ]));
+        expect(answers.map(({status}) => status)).toEqual(['fulfilled', 'rejected', 'rejected']);
+        expect(core.relations.calls).toEqual(['list 1', 'add 1 1']);
     });
 });

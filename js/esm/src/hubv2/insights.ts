@@ -31,7 +31,8 @@
 
 import {findingParts, orderFindings} from './findings';
 import type {FindingPart} from './findings';
-import type {Insights, InsightCheck, InsightRule, InsightUsage, UsageLevel} from './types';
+import type {Pair} from './relationlines';
+import type {Insights, InsightCheck, InsightRule, InsightUsage, PathItem, UsageLevel} from './types';
 
 /** The lenses, in the menu's order (hub_map::LENSES). */
 export const LENSES = ['none', 'usage', 'rules', 'relations'] as const;
@@ -87,6 +88,9 @@ export type InsightsIndex = {
     // Each child a points rule lists, with its parent and what it gives.
     ruled: Map<number, {parent: number, points: number, required: boolean}>,
     relations: Map<number, number>,
+    // The related pairs, the lower id first, and those above each competency that has one.
+    pairs: Pair[],
+    paths: Map<number, number[]>,
     // The findings of each competency, 0 for the framework, in the answer's order.
     checks: Map<number, InsightCheck[]>,
     // The findings in the checker's order and its parts, worked out once for an answer: there may be thousands.
@@ -95,6 +99,18 @@ export type InsightsIndex = {
     // The names of the first-level competencies with a finding, on them or under them.
     branches: Map<number, string>,
 };
+
+/**
+ * What an answer says of the relations.
+ *
+ * @param {object} answer The answer.
+ * @returns {object} How many each competency has, the pairs, and those above each.
+ */
+const relationFacts = ({relations, pairs}: Insights): Pick<InsightsIndex, 'relations' | 'pairs' | 'paths'> => ({
+    relations: new Map(relations.map((row) => [row.competencyid, row.count])),
+    pairs: pairs.map(({a, b}): Pair => [a, b]),
+    paths: new Map(relations.map((row) => [row.competencyid, row.pathids])),
+});
 
 /**
  * Index an answer by competency.
@@ -112,15 +128,61 @@ export const indexInsights = (answer: Insights): InsightsIndex => {
         rule.children.forEach((child) => ruled.set(child.id, {parent: rule.competencyid, points: child.points,
             required: child.required}));
     });
-    const relations = new Map<number, number>();
-    answer.relations.forEach((row) => relations.set(row.competencyid, row.count));
     const checks = new Map<number, InsightCheck[]>();
     answer.checks.forEach((check) => {
         checks.set(check.competencyid, [...(checks.get(check.competencyid) ?? []), check]);
     });
     const findings = orderFindings(answer.checks);
-    return {answer, usage, rules, ruled, relations, checks, findings, parts: findingParts(findings),
+    return {answer, usage, rules, ruled, ...relationFacts(answer), checks, findings, parts: findingParts(findings),
         branches: new Map(answer.branches.map(({id, name}) => [id, name]))};
+};
+
+/**
+ * The insights with what one competency is related to now, as its own list was read after a write: the pairs, how many each
+ * competency has and the structure's number. Nothing else of the answer changes with a relation.
+ *
+ * @param {object} index The insights.
+ * @param {number} id The competency.
+ * @param {Array} pathids Those above it, the first level first.
+ * @param {Array} items What it is related to.
+ * @returns {object} The insights, the same ones when they said so already.
+ */
+export const withRelations = (index: InsightsIndex, id: number, pathids: number[], items: PathItem[]): InsightsIndex => {
+    const known = index.pairs.filter((pair) => pair.includes(id)).flat().filter((other) => other !== id);
+    if (known.length === items.length && items.every((item) => known.includes(item.id))) {
+        return index;
+    }
+    const pairs = [
+        ...index.answer.pairs.filter(({a, b}) => a !== id && b !== id),
+        ...items.map((item) => ({a: Math.min(id, item.id), b: Math.max(id, item.id)})),
+    ].sort((one, other) => one.a - other.a || one.b - other.b);
+    const paths = new Map([...index.paths, [id, pathids], ...items.map((item): [number, number[]] => [item.id, item.pathids])]);
+    const counts = new Map<number, number>();
+    pairs.forEach(({a, b}) => [a, b].forEach((end) => counts.set(end, (counts.get(end) ?? 0) + 1)));
+    const answer = {
+        ...index.answer, pairs,
+        relations: [...counts].map(([competencyid, count]) => ({competencyid, count, pathids: paths.get(competencyid) ?? []})),
+        summary: {...index.answer.summary, relations: pairs.length},
+    };
+    return {...index, answer, ...relationFacts(answer)};
+};
+
+/**
+ * How many competencies one is related to: by its own list, the freshest, when that is the list that was read, else as the
+ * structure's answer has it.
+ *
+ * @param {number|null} id The competency, null for none.
+ * @param {number|null} listed Whose list was read, null for nobody's.
+ * @param {Array} items That list.
+ * @param {object|null} index The insights, null before they are read.
+ * @returns {number|null} How many, null while nobody told.
+ */
+export const relatedCount = (id: number | null, listed: number | null, items: PathItem[], index: InsightsIndex | null):
+number | null => {
+    if (id !== null && id === listed) {
+        return items.length;
+    }
+    return id !== null && index ? index.relations.get(id) ?? 0 : null;
 };
 
 /**

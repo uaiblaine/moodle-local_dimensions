@@ -21,9 +21,10 @@ import { branchTarget } from "./keynav";
 import { openingView } from "./openingview";
 import { fitOptions } from "./toolgroups";
 import { motionDuration } from "./motion";
+import { pageShift } from "./outlinerows";
 import { pageSight } from "./scroller";
 import { useHand } from "./usehand";
-const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap";
+const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
 const LEAST_SIGHT = CARD.height + 32;
@@ -32,13 +33,13 @@ const mapSight = /* @__PURE__ */ __name((sight, top, height) => {
   const to = Math.min(height, sight.bottom - top);
   return to - from < LEAST_SIGHT ? { from: 0, to: height } : { from, to };
 }, "mapSight");
-const measureMap = /* @__PURE__ */ __name((canvas) => {
+const measureMap = /* @__PURE__ */ __name((canvas, but = null) => {
   const map = canvas?.querySelector(".react-flow");
   if (!canvas || !map) {
     return null;
   }
   const box = map.getBoundingClientRect();
-  const obstacles = [...canvas.querySelectorAll(OVERLAYS)].map((overlay) => {
+  const obstacles = [...canvas.querySelectorAll(OVERLAYS)].filter((overlay) => overlay !== but).map((overlay) => {
     const rect = overlay.getBoundingClientRect();
     return { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
   });
@@ -46,6 +47,16 @@ const measureMap = /* @__PURE__ */ __name((canvas) => {
   return { view: { width: box.width, height: box.height, ...mapSight(sight, box.top, box.height) }, obstacles, sight };
 }, "measureMap");
 const SIZE_RESTS = 120;
+const showMap = /* @__PURE__ */ __name((canvas, narrow) => {
+  if (!canvas) {
+    return;
+  }
+  const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
+  const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+  if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
+    window.scrollBy({ top: shift, behavior: "instant" });
+  }
+}, "showMap");
 const coveredFoot = /* @__PURE__ */ __name((canvas) => {
   const foot = canvas?.querySelector(FOOT);
   if (!canvas || !foot) {
@@ -56,6 +67,7 @@ const coveredFoot = /* @__PURE__ */ __name((canvas) => {
 }, "coveredFoot");
 const NARROW_MARGIN = 16;
 const sameView = /* @__PURE__ */ __name((left, now) => left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom, "sameView");
+const isResized = /* @__PURE__ */ __name((before, now) => before !== null && now !== null && (before.view.width !== now.view.width || before.view.height !== now.view.height), "isResized");
 const asItWas = /* @__PURE__ */ __name(({ view, sight }, canvas) => {
   const top = canvas?.querySelector(".react-flow")?.getBoundingClientRect().top ?? 0;
   return { width: view.width, height: view.height, ...mapSight(sight, top, view.height) };
@@ -72,9 +84,11 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   const whole = useRef(null);
   const over = useRef(0);
   const fit = useCallback((duration) => {
-    const { flow, canvas, opening, reserve = 0, onView } = latest.current;
+    const { flow, canvas, opening, reserve = 0, beside, onView } = latest.current;
     over.current = coveredFoot(canvas.current) + reserve;
-    return flow.fitView({ ...fitOptions(over.current, opening?.() ? NARROW_MARGIN : void 0), duration }).then(() => {
+    const width = canvas.current?.clientWidth ?? 0;
+    const margin = opening?.() ? NARROW_MARGIN : void 0;
+    return flow.fitView({ ...fitOptions(over.current, { width, ...beside() }, margin), duration }).then(() => {
       whole.current = flow.getViewport();
       return onView(flow.getViewport());
     });
@@ -141,12 +155,15 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     }
     return true;
   }, [fit]);
-  const take = useCallback(() => {
+  const take = useCallback((rests) => {
     const { flow, canvas, settled } = latest.current;
     const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
     const before = stood.current;
     owed.current = measure !== null && before !== null && (placing.current !== 0 || held.current());
     if (owed.current) {
+      return;
+    }
+    if (!rests && isResized(before, measure)) {
       return;
     }
     stood.current = measure;
@@ -170,10 +187,10 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   }, [frame, staysWhole, seenBefore]);
   held.current = useHand(options.canvas, foot > 0, () => {
     if (owed.current) {
-      take();
+      take(true);
     }
   });
-  useEffect(take, [foot, dock, shows, take]);
+  useEffect(() => take(typeof ResizeObserver === "undefined"), [foot, dock, shows, take]);
   const drawn = foot > 0;
   useEffect(() => {
     const canvas = latest.current.canvas.current;
@@ -183,7 +200,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     let timer = 0;
     const observer = new ResizeObserver(() => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(take, SIZE_RESTS);
+      timer = window.setTimeout(() => take(true), SIZE_RESTS);
     });
     observer.observe(canvas);
     return () => {
@@ -200,7 +217,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     placing.current = window.setTimeout(() => {
       placing.current = 0;
       if (owed.current) {
-        take();
+        take(true);
       }
     }, duration + PLACING.after);
     move(duration).catch(() => null);
@@ -243,6 +260,8 @@ export {
   OVERLAYS,
   coveredFoot,
   measureMap,
+  sameView,
+  showMap,
   useFraming
 };
 //# sourceMappingURL=useframing.dev.js.map
