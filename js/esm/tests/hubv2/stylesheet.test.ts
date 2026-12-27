@@ -273,6 +273,11 @@ describe('a card of the map', () => {
         expect([GRID.columnWidth - CARD.width, GRID.rowHeight - CARD.height]).toEqual([68, 28]);
     });
 
+    it('takes the pointer back where React Flow leaves a node none, for the button that loads its children', () => {
+        // The card in the place of children that are not read can be neither selected nor dragged.
+        expect(rule(`${P}card${P}card-more`)['pointer-events']).toBe('all');
+    });
+
     it('has an edge that takes no room, so no state of it moves the text', () => {
         expect(rule(`${P}card`).border).toBeUndefined();
         expect(rule(`${P}card::before`)).toMatchObject({'position': 'absolute', 'inset': '0', 'pointer-events': 'none',
@@ -450,7 +455,7 @@ describe('a narrow workspace', () => {
         // Where a line stands at the end it is cut at, they hang past it, and the box would cut them.
         const clamped = rules.filter(({names, body}) => (/[^-]line-clamp: /).test(body) && names[0].includes('-hubv2-'))
             .flatMap(({names}) => names).filter((name) => says(name).includes('text-align: left;'));
-        expect(clamped).toEqual([`${P}peek-name`, `${P}card-title`]);
+        expect(clamped).toEqual([`${P}peek-name`, `${P}card-lines`, `${P}card-title`]);
         clamped.forEach((name) => {
             const [out, room] = [rule(name)['margin-inline'], rule(name)['padding-inline']].map(parseFloat);
             expect([name, out + room, room >= 0.75]).toEqual([name, 0, true]);
@@ -687,11 +692,13 @@ describe('the height of the window', () => {
     const P = '.local-dimensions-hubv2-';
 
     it('is what is in sight for everything that lies over the page, and the layout\'s for the panes alone', () => {
-        // The workspace's own height and the place it leaves are the page's, which a keyboard does not move.
+        // The workspace's own height, that of the frame before it and the place it leaves are the page's, which a keyboard
+        // does not move.
         const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
             .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
             .map((part) => part.split('{').slice(-2)[0].trim());
-        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}layout`, `${P}stacked ${P}outline`, `${P}stacked`]);
+        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}frame:not(${P}frame-none) ${P}framebody`, `${P}layout`,
+            `${P}stacked ${P}outline`, `${P}stacked`]);
         expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
         // Nor does a dialogue leave its veil for the layout's window: on a phone the lists of the uses are placed in it.
         const placed = rules.filter(({names}) => names.includes(`${P}usagewin`)).map(({body}) => body)

@@ -63,6 +63,166 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
+     * An element and what is in it as tests/fixtures/hub_frames.json writes them: a line for each, with its depth, its name, its
+     * classes in order, its other attributes and its own words (Skeleton.test.tsx linesOf()).
+     *
+     * @param \DOMElement $element The element.
+     * @param int $depth How deep it is.
+     * @return string[] The lines.
+     */
+    private function lines_of(\DOMElement $element, int $depth = 0): array {
+        $classes = preg_split('/\s+/', $element->getAttribute('class'), -1, PREG_SPLIT_NO_EMPTY);
+        sort($classes);
+        $attributes = [];
+        foreach ($element->attributes as $attribute) {
+            $value = trim(preg_replace('/\s+/', ' ', $attribute->value));
+            if ($attribute->name !== 'class' && $value !== '') {
+                $attributes[] = "[{$attribute->name}={$value}]";
+            }
+        }
+        sort($attributes);
+        $words = '';
+        $children = [];
+        foreach ($element->childNodes as $child) {
+            if ($child instanceof \DOMElement) {
+                array_push($children, ...$this->lines_of($child, $depth + 1));
+            } else if ($child instanceof \DOMText) {
+                $words .= trim($child->data);
+            }
+        }
+        $line = $depth . ' ' . $element->nodeName . implode('', array_map(static fn(string $name): string => ".{$name}", $classes))
+            . implode('', $attributes) . ($words === '' ? '' : " {$words}");
+        return [$line, ...$children];
+    }
+
+    /**
+     * The frame the page draws in the workspace's place is the one the workspace's script draws there while it reads its words,
+     * element by element and class by class: the page would move as the one takes the other's place. Both are compared with the
+     * same fixture, this one here and the other in js/esm/tests/hubv2/Skeleton.test.tsx.
+     *
+     * Changes that must make it fail: add a row, a class or a word to one of the two; draw a pane the page is not told of.
+     *
+     * @return void
+     */
+    public function test_both_frames_are_one(): void {
+        global $PAGE;
+        ['wayout' => $wayout, 'pages' => $pages] = json_decode($this->source('tests/fixtures/hub_frames.json'), true);
+        $this->assertCount(4, $pages);
+        $renderer = $PAGE->get_renderer('core');
+        $site = ['type' => 'system', 'name' => '', 'needscategory' => false];
+        $facts = array_keys(hub_map::frame(null, $site, 'both', []));
+        $this->assertSame(array_keys(hub_map::way_out(\context_system::instance())), array_keys($wayout));
+        foreach ($pages as ['name' => $name, 'frame' => $frame, 'tree' => $tree]) {
+            // The fixture is what the server tells, and nothing that it does not.
+            $told = array_keys($frame);
+            sort($told);
+            $sorted = $facts;
+            sort($sorted);
+            $this->assertSame($sorted, $told, $name);
+            $html = $renderer->render_from_template(
+                'local_dimensions/central/workspace_skeleton',
+                ['wayout' => $wayout, 'frame' => $frame]
+            );
+            $document = new \DOMDocument();
+            $document->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>', LIBXML_NOERROR);
+            $root = $document->getElementsByTagName('body')->item(0)->getElementsByTagName('div')->item(0);
+            $this->assertSame($tree, $this->lines_of($root), $name);
+        }
+        $this->assertStringContainsString(
+            '{{> local_dimensions/central/workspace_skeleton}}',
+            $this->source('templates/central/structure.mustache')
+        );
+    }
+
+    /**
+     * The words of a wait that lasts, or that is over in vain, are shown by the marks the page's script makes, and where no script
+     * runs: the stylesheet and the script name the same ones, on the element that the template draws.
+     *
+     * Changes that must make it fail: rename a mark on one side; leave the grey blocks once the wait is over; show the words from
+     * the start.
+     *
+     * @return void
+     */
+    public function test_the_wait_is_ended_by_marks_the_stylesheet_reads(): void {
+        $css = $this->source('styles.css');
+        $context = $this->source('amd/src/central/context.js');
+        $this->assertStringContainsString(
+            'class="local-dimensions-central-structure" data-region="structure"',
+            $this->source('templates/central/structure.mustache')
+        );
+        $this->assertStringContainsString("region.dataset.slow = '1';", $context);
+        $this->assertStringContainsString("region.dataset.stalled = '1';", $context);
+        $marked = '.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-';
+        $unscripted = 'body:not(.jsenabled) .local-dimensions-hubv2-';
+        $this->assertStringContainsString(
+            "\n{$marked}framewait,\n{$marked}frameblocks,\n{$unscripted}framewait,\n{$unscripted}frameblocks {\n"
+                . "    display: none;\n}",
+            $css
+        );
+        $this->assertStringContainsString("\n{$marked}framelost,\n{$unscripted}framelost {\n    display: inline;", $css);
+        $this->assertStringContainsString(
+            "\n.local-dimensions-central-structure[data-slow]:not([data-stalled]) .local-dimensions-hubv2-frameslow {\n"
+                . '    display: block;',
+            $css
+        );
+        $this->assertMatchesRegularExpression(
+            '/\n\.local-dimensions-hubv2-frameslow,\n\.local-dimensions-hubv2-framelost \{\n    display: none;\n\}/',
+            $css
+        );
+    }
+
+    /**
+     * What says that a tab is read again is on the page, beside the tabs and in none of them, under the name the script looks for.
+     *
+     * Changes that must make it fail: rename it on one side; print it nowhere, or before the tabs, where the first one would be
+     * the page's own line.
+     *
+     * @return void
+     */
+    public function test_the_page_has_the_line_that_says_a_tab_is_read(): void {
+        $central = $this->source('central.php');
+        $this->assertGreaterThan(
+            (int) strpos($central, "render_from_template('core/dynamic_tabs'"),
+            (int) strpos($central, "render_from_template('local_dimensions/central/tab_status'")
+        );
+        $template = $this->source('templates/central/tab_status.mustache');
+        $this->assertStringContainsString('role="status" data-region="tab-status" data-loading="', $template);
+        $tabs = $this->source('amd/src/central/tabs.js');
+        $this->assertStringContainsString("const STATUS = '[data-region=\"tab-status\"]';", $tabs);
+        $css = $this->source('styles.css');
+        $this->assertSame(1, preg_match("/const LOADING_AT = '([^']+)';/", $tabs, $property));
+        $this->assertStringContainsString("    {$property[1]}: 50%;\n", $css);
+        $this->assertStringContainsString("    top: var({$property[1]});\n", $css);
+        // The cover lies over all that sticks in a narrow workspace.
+        $this->assertSame(1, preg_match('/\n\.local-dimensions-central-tab-loading::before \{[^}]*z-index: (\d+);/', $css, $veil));
+        $this->assertSame(
+            1,
+            preg_match('/-hubv2-bar\.local-dimensions-hubv2-bar-stacked \{\s+position: sticky;[^}]*z-index: (\d+);/', $css, $bar)
+        );
+        $this->assertGreaterThan((int) $bar[1], (int) $veil[1]);
+    }
+
+    /**
+     * The workspace says what is waited for and what was lost, for both panes, and hands on what the page tells of its link.
+     *
+     * Changes that must make it fail: draw neither region, or as a part of a pane; never read `linkgone`; tell it without asking
+     * whether it was told; let a second press on a card whose children are on their way take the first one's wait, after which
+     * the map brings nothing into view.
+     *
+     * @return void
+     */
+    public function test_the_workspace_says_what_its_modules_decide(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('<div className="visually-hidden" role="status">{branches.said}</div>', $hub);
+        $this->assertStringContainsString('<div className="visually-hidden" role="alert">{branches.lost}</div>', $hub);
+        $this->assertMatchesRegularExpression('/if \(props\.linkgone && dropLink\([^;]*\)\) \{\s+tellGone\(\);/', $hub);
+        $this->assertStringContainsString('meetLink(target.id);', $hub);
+        $this->assertSame(1, preg_match('/\n    const openBranch = .*?\n    \}, \[/s', $hub, $opens));
+        $this->assertMatchesRegularExpression('/\|\| asked\(id\)\) \{\s+return;.*revealing\.current = id;/s', $opens[0]);
+        $this->assertStringNotContainsString('role="status"', $this->source('js/esm/src/hubv2/Outline.tsx'));
+    }
+
+    /**
      * The view switch, the saved preference and the workspace know the same views as the server.
      *
      * Change that must make it fail: drop 'both' from WORKSPACE_VIEWS in amd/src/central/structure.js.
@@ -305,7 +465,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
         $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
         $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
-        $this->assertStringContainsString('toast.add(labels.hubv2_reveal_gone,', $reveal[0]);
+        $this->assertStringContainsString('tellGone();', $reveal[0]);
+        $this->assertMatchesRegularExpression(
+            '/\n    const tellGone = useCallback\(\(\): void => \{\s+load\([^;]*toast\.add\(labels\.hubv2_reveal_gone,/',
+            $hub
+        );
         $this->assertMatchesRegularExpression('/choose\(found, cause\);\s*lowerSheet\(\'led\'\);\s*\},/', $reveal[0]);
         $this->assertSame(1, substr_count($reveal[0], 'lowerSheet('));
         $this->assertMatchesRegularExpression('/path\.then\(\(pathids\) => reveal\(id, pathids\b/', $hub);
@@ -563,7 +727,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             $css
         );
         // It is drawn at that width from the first, by the frame that stood in its place: no map is made for one frame alone.
-        $this->assertStringContainsString('setRoom(frame.current?.clientWidth ?? 0);', $hub);
+        $this->assertStringContainsString('setRoom(place.current?.clientWidth ?? 0);', $hub);
         $this->assertStringContainsString('useStackedRoom(rootRef, props.room);', $hub);
         // The control: there are such blocks in the sheet.
         $blocks = preg_split('/\n(?=@media)/', $css);

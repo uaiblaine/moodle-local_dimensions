@@ -32,6 +32,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass(hub_map::class)]
 final class hub_map_test extends advanced_testcase {
+    /** @var array What of the site's context the props are built from (hub_map::context_facts()). */
+    private const array SITE = ['type' => 'system', 'name' => '', 'needscategory' => false];
+
     /**
      * A list of quoted strings in a TypeScript array literal.
      *
@@ -82,6 +85,10 @@ final class hub_map_test extends advanced_testcase {
                 'managecompetencies_view_map',
                 'managecompetencies_view_both',
                 'hubv2_loading',
+                'hubv2_frame_lost',
+                'hubv2_frame_refresh',
+                'hubv2_frame_reload',
+                'hubv2_frame_slow',
                 // The foot of the structures' list.
                 'central_frameworks_tab',
                 'hubv2_structures_import',
@@ -149,6 +156,107 @@ final class hub_map_test extends advanced_testcase {
         $this->assertNull(hub_map::reveal_target($shown, (int) $foreign->get('id') + 1000));
         // Control: in its own framework the foreign competency is revealed.
         $this->assertSame((int) $foreign->get('id'), hub_map::reveal_target($other, (int) $foreign->get('id'))['id']);
+    }
+
+    /**
+     * A link to a competency that is not here says one thing, whatever the reason: that it is of a structure one may read, or of
+     * one in a category that is not one's own, that it was deleted, or that there never was one.
+     *
+     * The whole of what the page is told is compared, by the address alone as the difference: anything that told the cases apart
+     * would tell that a competency exists. The viewer reads the site's structures and not the category's.
+     *
+     * Changes that must make it fail: say why; tell it for one that is here, or where the address names none; leave it unsaid.
+     *
+     * @return void
+     */
+    public function test_a_link_to_what_is_not_here_says_one_thing(): void {
+        global $DB, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator();
+        $ccg = $generator->get_plugin_generator('core_competency');
+        $category = \context_coursecat::instance((int) $generator->create_category()->id);
+        $shown = $ccg->create_framework(['shortname' => 'Shown']);
+        $here = $ccg->create_competency(['competencyframeworkid' => $shown->get('id')]);
+        $other = $ccg->create_competency(['competencyframeworkid' => $ccg->create_framework()->get('id')]);
+        $theirs = $ccg->create_competency(
+            ['competencyframeworkid' => $ccg->create_framework(['contextid' => $category->id])->get('id')]
+        );
+        $deleted = $ccg->create_competency(['competencyframeworkid' => $shown->get('id')]);
+        $deletedid = (int) $deleted->get('id');
+        \core_competency\api::delete_competency($deletedid);
+
+        $viewer = $generator->create_user();
+        $role = (int) get_config('core', 'defaultuserroleid');
+        assign_capability('moodle/competency:competencyview', CAP_PROHIBIT, $role, $category->id);
+        $this->setUser($viewer);
+        $this->assertFalse(has_capability('moodle/competency:competencyview', $category), 'The viewer may read the category');
+        $told = function (int $competencyid) use ($PAGE, $shown): string {
+            $tab = new \local_dimensions\output\dynamictabs\structure(['contexttype' => 'system', 'categoryid' => 0, 'locked' => 0,
+                'frameworkid' => (int) $shown->get('id'), 'competencyid' => $competencyid]);
+            return $tab->export_for_template($PAGE->get_renderer('core'))['mapprops'];
+        };
+
+        $missing = $told(1 + (int) $DB->get_field_sql('SELECT MAX(id) FROM {competency}'));
+        $this->assertSame(
+            ['reveal' => null, 'linkgone' => true],
+            array_intersect_key(json_decode($missing, true), ['reveal' => 0, 'linkgone' => 0])
+        );
+        $gone = [
+            'another structure' => (int) $other->get('id'),
+            'out of reach' => (int) $theirs->get('id'),
+            'deleted' => $deletedid,
+        ];
+        foreach ($gone as $why => $competencyid) {
+            $this->assertSame($missing, $told($competencyid), $why);
+        }
+
+        // Controls: one that is here, and an address that names none.
+        $found = json_decode($told((int) $here->get('id')), true);
+        $this->assertSame([(int) $here->get('id'), false], [$found['reveal']['id'], $found['linkgone']]);
+        foreach ([0, -5] as $none) {
+            $nothing = json_decode($told($none), true);
+            $this->assertSame([null, false], [$nothing['reveal'], $nothing['linkgone']]);
+        }
+    }
+
+    /**
+     * What the frame shows until the workspace starts: the names the server knows, the panes of the view and their saved widths.
+     *
+     * Changes that must make it fail: leave a name out; draw a pane the view has not, or the panel while it is hidden; have a
+     * narrow page show both panes' name, where it draws the outline.
+     *
+     * @return void
+     */
+    public function test_the_frame_shows_what_the_server_knows(): void {
+        $framework = ['shortname' => 'Teaching'];
+        $drawn = static fn(array $frame): array => array_keys(array_filter(
+            array_intersect_key($frame, array_flip(['outline', 'map', 'panel', 'rail', 'none']))
+        ));
+
+        $both = hub_map::frame($framework, self::SITE, 'both', ['outlinewidth' => 300]);
+        $this->assertSame(['System', 'fa-globe', 'Teaching'], [$both['context'], $both['contexticon'], $both['structure']]);
+        $this->assertSame(['outline', 'map', 'panel'], $drawn($both));
+        $this->assertSame([300, 0], [$both['outlinewidth'], $both['panelwidth']]);
+        $names = [];
+        foreach (['outline', 'map', 'both'] as $view) {
+            $names[$view] = get_string("managecompetencies_view_{$view}", 'local_dimensions');
+            $frame = hub_map::frame($framework, self::SITE, $view, []);
+            $narrow = $names[$view === 'both' ? 'outline' : $view];
+            $this->assertSame([$names[$view], $narrow], [$frame['view'], $frame['narrowview']]);
+        }
+        $this->assertSame(['map', 'rail'], $drawn(hub_map::frame($framework, self::SITE, 'map', ['panelhidden' => true])));
+
+        $category = ['type' => 'coursecat', 'name' => 'Arts & Crafts', 'needscategory' => false];
+        $none = hub_map::frame(null, $category, 'both', ['panelhidden' => true]);
+        $this->assertSame(['none'], $drawn($none));
+        $this->assertSame(['Arts & Crafts', 'fa-folder', '', '', '', 'none'], [$none['context'], $none['contexticon'],
+            $none['structure'], $none['view'], $none['narrowview'], $none['layout']]);
+        $this->assertSame(
+            get_string('hubv2_context_choose', 'local_dimensions'),
+            hub_map::frame(null, ['needscategory' => true, 'name' => ''] + $category, 'both', [])['context']
+        );
     }
 
     /**
@@ -336,9 +444,9 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $panes = static fn(array $display): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [], 'none', $display)['panes'];
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [], 'none', $display)['panes'];
         $none = ['outline' => 0, 'panel' => 0, 'panelhidden' => false];
-        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['panes']);
+        $this->assertSame($none, hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['panes']);
         $this->assertSame($none, $panes(['outlinewidth' => 20, 'panelwidth' => 'x', 'panelhidden' => 1, 'lens' => 'rules']));
         $this->assertSame(
             ['outline' => 300, 'panel' => 500, 'panelhidden' => true],
@@ -356,7 +464,7 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $words = static fn(): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['usageaccess'];
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['usageaccess'];
         $this->setUser($this->getDataGenerator()->create_user());
         $this->assertSame(['courses' => 'none', 'activities' => 'none', 'templates' => 'none'], $words());
         // The control.
@@ -397,10 +505,10 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
         $props = static fn(string $lens): array =>
-            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [], $lens);
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [], $lens);
         $this->assertSame('rules', $props('rules')['lens']);
         $this->assertSame('none', $props('everything')['lens']);
-        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['lens']);
+        $this->assertSame('none', hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['lens']);
     }
 
     /**
@@ -417,11 +525,11 @@ final class hub_map_test extends advanced_testcase {
         require_once(__DIR__ . '/../fixtures/hook/panel_sections_listener.php');
 
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([]));
-        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['sections']);
+        $this->assertFalse(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['sections']);
         \core\di::set(\core\hook\manager::class, \core\hook\manager::phpunit_get_instance([
             'local_dimensions' => __DIR__ . '/../fixtures/hook/panel_sections_hooks.php',
         ]));
-        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['sections']);
+        $this->assertTrue(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['sections']);
     }
 
     /**
@@ -438,8 +546,8 @@ final class hub_map_test extends advanced_testcase {
         $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
         $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
 
-        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, [], [])['appearance']);
-        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures, [], [])['appearance'];
+        $this->assertNull(hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [])['appearance']);
+        $options = hub_map::props($framework, 0, [], 0, true, null, 'both', $structures, self::SITE, [])['appearance'];
         $this->assertSame(['tag1', 'tag2', 'type'], array_keys($options));
         $this->assertSame(['Edit me 1', 'Edit me 2', 'Edit me 3'], $options['tag1']);
         $this->assertSame('Activities', $options['type'][0]);

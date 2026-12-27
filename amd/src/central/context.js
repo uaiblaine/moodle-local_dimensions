@@ -48,8 +48,12 @@ let pristineCategoryNode = null;
 /** @type {Number} How long the workspace is waited for before this line comes back, in milliseconds. */
 const WORKSPACE_WAIT = 20000;
 
-/** @type {Number} The timer of that wait. */
+/** @type {Number} How long it is waited for before the page says that this takes long, in milliseconds. */
+const WORKSPACE_SLOW = 10000;
+
+/** @type {Number} The timers of that wait. */
 let waiting = 0;
+let slowly = 0;
 
 /** @type {Boolean} Whether the Competencies tab was waited for in vain and has no region of its own to mark. */
 let unread = false;
@@ -379,7 +383,19 @@ export const follow = () => {
 };
 
 /**
- * Wait for the workspace to draw its bar, from now on, and bring this one back when it has not in time: without it there is no
+ * The Competencies tab's pane while it is the one shown and no workspace came in it.
+ *
+ * @return {HTMLElement|null}
+ */
+const waitedPane = () => {
+    const pane = document.querySelector(SELECTORS.activePane);
+    return pane && pane.dataset.tabContent === 'structure' && !pane.querySelector(SELECTORS.workspaceBar) ? pane : null;
+};
+
+/**
+ * Wait for the workspace to draw its bar, from now on. After a while the frame in its place says that this takes long, and later
+ * that the workspace could not be opened: its words are in it (templates/central/workspace_skeleton.mustache), and the stylesheet
+ * shows them by the marks made here, since the script that never came could not. This bar comes back then: without it there is no
  * way to draw again a tab that never starts, or that was never read. The workspace's bar takes the mark away when it comes
  * after all (js/esm/src/hubv2/Bar.tsx).
  *
@@ -387,11 +403,18 @@ export const follow = () => {
  */
 export const watchWorkspace = () => {
     window.clearTimeout(waiting);
+    window.clearTimeout(slowly);
     unread = false;
     follow();
+    slowly = window.setTimeout(() => {
+        const region = waitedPane()?.querySelector(SELECTORS.structureRegion);
+        if (region) {
+            region.dataset.slow = '1';
+        }
+    }, WORKSPACE_SLOW);
     waiting = window.setTimeout(() => {
-        const pane = document.querySelector(SELECTORS.activePane);
-        if (!pane || pane.dataset.tabContent !== 'structure' || pane.querySelector(SELECTORS.workspaceBar)) {
+        const pane = waitedPane();
+        if (!pane) {
             return;
         }
         const region = pane.querySelector(SELECTORS.structureRegion);

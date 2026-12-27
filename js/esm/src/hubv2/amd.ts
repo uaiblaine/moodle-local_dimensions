@@ -115,6 +115,9 @@ export type ContextModule = {
     follow: () => void,
 };
 
+/** Local_dimensions/central/tabs: a tab's pane is read and drawn again. It rejects when it could not be read. */
+export type TabsModule = {reloadPane: (pane: HTMLElement) => Promise<void>};
+
 /** Local_dimensions/central/toast: the hub's toasts, in the page's region, which outlives the workspace. */
 export type ToastModule = {add: (message: string, configuration?: Record<string, unknown>) => Promise<void>};
 
@@ -130,6 +133,7 @@ export interface Modules {
     'local_dimensions/central/frameworks': FrameworksModule,
     'local_dimensions/central/structure': StructureTabModule,
     'local_dimensions/central/context': ContextModule,
+    'local_dimensions/central/tabs': TabsModule,
     'local_dimensions/central/toast': ToastModule,
 }
 

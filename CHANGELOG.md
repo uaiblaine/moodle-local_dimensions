@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: what waits, is empty or fails in the hub's workspace says so where it is
+
+Version `2026100580`.
+
+- **Until the workspace is there its place has its shape**: the bar with the context, the structure and the view by name, and grey blocks where
+  the panes will be, so nothing moves as it comes. It says so when that takes more than 10 seconds and when it does not come in 20. When
+  its words do not come it said nothing and waited for ever: it offers *Reload the page*. When it cannot be drawn it offers *Refresh the tab*,
+  and the focus is on the button for whoever was in it.
+- **A tab that is read again** has its ring in the part of it that is in sight, and a screen reader is told, on the Learning plans tab too. On a
+  narrow page the bar stood over the veil.
+- **A branch that could not be read** is a row of the outline and a card of the map, with *Try again*, where a message of the page's was all
+  there was. The arrows stop at it, and *Expand all* asks for it again and goes on with the others.
+- **The search says that it searches**, that it found nothing, with *Clear the search*, and that it could not be made. The commands' list
+  said "No command or competency matches." before the competencies had been searched.
+- **A structure with no competency says how to start**, by the name its first level has, on the map alone as well, where nothing was said. A
+  context with no structure says which one it is, and leads whoever only reads to another.
+- **An address to a competency that is not here says so**, once, with the same words whatever the reason.
+- A failure of the insights was told twice with a lens on, and *Some details could not be loaded.* had no way to try again.
+
+### Fixed: "Load more" could not be pressed on the map
+
+Version `2026100580`.
+
+- The card's button had no pointer: it was reached by the keyboard alone.
+
 ### Changed: the hub's workspace on a narrow page
 
 Version `2026100578`.

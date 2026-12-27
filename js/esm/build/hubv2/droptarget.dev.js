@@ -99,6 +99,9 @@ const dropTarget = /* @__PURE__ */ __name((rows, tree, source, pointed) => {
     return onCompetency(scene, pointed.row, zone, pointed.climb);
   }
   if (row.kind === "more") {
+    if (!tree.branches[row.id]) {
+      return { kind: "none" };
+    }
     return under(scene, row.id, lastOf(tree.branches[row.id].ids, source), { row: pointed.row - 1, level: row.level });
   }
   return zone === "bottom" ? under(scene, ROOT, null, { row: 0, level: FIRST_LEVEL }) : under(scene, ROOT, "last", null);

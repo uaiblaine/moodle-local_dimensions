@@ -60,6 +60,13 @@ export const rememberSelection = (id: number | null): void => {
     }
 };
 
+/**
+ * Load the page again, at the address it has.
+ *
+ * @returns {void}
+ */
+export const loadPageAgain = (): void => window.location.reload();
+
 /** The address parameter that names the lens. */
 export const LENS_PARAM = 'lens';
 

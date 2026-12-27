@@ -40,6 +40,7 @@ let getContent: jest.Mock;
 const call = jest.fn();
 let footer: {show: (html: string, dispatch: () => void) => void};
 let structure: {init: () => void};
+let tabs: {reloadPane: (pane: HTMLElement, args?: unknown, options?: object) => Promise<void>};
 /** How long a tab's own script takes to run once it is drawn, in milliseconds. */
 let startsIn = 0;
 
@@ -87,6 +88,7 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
             class="tab-pane fade ${name === drawn ? 'show active' : ''}" role="tabpanel"
             aria-labelledby="${name}-tab" data-tab-content="${name}" data-tab-class="${name}"
             >${name === drawn ? DRAWN[name] : ''}</div>`).join('')}</div></div>
+        <div role="status" data-region="tab-status" data-loading="Loading"></div>
         <div id="sticky-footer"></div>`;
     const template = readFileSync(join(PLUGIN, 'templates/central/tab_hash.mustache'), 'utf8');
     const [, script] = template.match(/<script>(.*)<\/script>/s) ?? [];
@@ -125,6 +127,7 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
     (amd('local_dimensions/central/preferences') as {init: (state: unknown) => void}).init({nav: {tab: drawn}});
     footer = amd('local_dimensions/central/action_footer') as unknown as typeof footer;
     structure = amd('local_dimensions/central/structure') as unknown as typeof structure;
+    tabs = amd('local_dimensions/central/tabs') as unknown as typeof tabs;
     ['local_dimensions/central/context', 'local_dimensions/central/action_footer', 'core/dynamic_tabs'].forEach((name) => {
         (amd(name) as {init: () => void}).init();
     });
@@ -281,6 +284,21 @@ describe('a Competencies tab that does not come', () => {
         expect([covered(), region().dataset.stalled]).toEqual([true, undefined]);
     });
 
+    it('says that it takes long before the wait is over, where the workspace is and nowhere else', async() => {
+        await open('structure');
+        const region = (): DOMStringMap =>
+            (document.querySelector('.tab-pane.active [data-region="structure"]') as HTMLElement).dataset;
+        await jest.advanceTimersByTimeAsync(8000);
+        expect(region().slow).toBeUndefined();
+        await jest.advanceTimersByTimeAsync(2000);
+        expect([region().slow, region().stalled, covered()]).toEqual(['1', undefined, true]);
+
+        await open('structure');
+        document.querySelector('[data-region="structure"]')?.insertAdjacentHTML('beforeend', '<div data-region="hub-bar"></div>');
+        await jest.advanceTimersByTimeAsync(60000);
+        expect(region().slow).toBeUndefined();
+    });
+
     it('leaves nothing of the plan in the footer', async() => {
         await open('plans');
         expect(actions()).toBe(1);
@@ -292,5 +310,73 @@ describe('a Competencies tab that does not come', () => {
         expect(actions()).toBe(0);
         await press('plans');
         expect(actions()).toBe(1);
+    });
+});
+
+describe('a tab that is read again', () => {
+    const status = (): string => document.querySelector('[data-region="tab-status"]')?.textContent ?? '';
+    const pane = (name: Name): HTMLElement => document.getElementById(name) as HTMLElement;
+    const reload = (name: Name, options = {}): Promise<void> => tabs.reloadPane(pane(name), undefined, options);
+    const at = (name: Name): string => pane(name).style.getPropertyValue('--local-dimensions-loading-at');
+
+    /**
+     * Have a pane be somewhere in the window, which is 768 px tall.
+     *
+     * @param {string} name The tab.
+     * @param {number} top Its top.
+     * @param {number} bottom Its bottom.
+     * @returns {void}
+     */
+    const stands = (name: Name, top: number, bottom: number): void => {
+        jest.spyOn(pane(name), 'getBoundingClientRect').mockReturnValue({top, bottom} as DOMRect);
+    };
+
+    it.each<Name>(['structure', 'plans'])('says so beside the panes, and no more once it is read: %s', async(name) => {
+        await open(name);
+        const reading = reload(name);
+        expect([status(), pane(name).getAttribute('aria-busy')]).toEqual(['Loading', 'true']);
+        // What is in a busy pane may be held back from whoever listens, and goes with what is replaced.
+        expect(pane(name).contains(document.querySelector('[data-region="tab-status"]'))).toBe(false);
+        await reading;
+        expect([status(), pane(name).hasAttribute('aria-busy')]).toEqual(['', false]);
+    });
+
+    it('says nothing of one that is read quietly, nor once it could not be read', async() => {
+        await open('plans');
+        const reading = reload('plans', {quiet: true});
+        expect(status()).toBe('');
+        await reading;
+        getContent.mockRejectedValue(new Error('Failed to fetch'));
+        await expect(reload('plans')).rejects.toThrow('Failed to fetch');
+        expect([status(), at('plans')]).toEqual(['', '']);
+    });
+
+    it('goes on saying it for the later of two', async() => {
+        await open('plans');
+        const answers: ((value: unknown) => void)[] = [];
+        getContent.mockImplementation(() => new Promise((resolve) => {
+            answers.push(resolve);
+        }));
+        const [first, second] = [reload('plans'), reload('plans')];
+        answers[0](await answer('plans'));
+        await first;
+        expect(status()).toBe('Loading');
+        answers[1](await answer('plans'));
+        await second;
+        expect(status()).toBe('');
+    });
+
+    /** Where a pane begins and ends, and where its spinner stands: whole in it; its foot below; its head past; out of it. */
+    const PLACES = [[100, 300, '100px'], [168, 1768, '300px'], [-1000, 400, '1200px'], [900, 1500, '0px']] as const;
+
+    it('has its spinner in the middle of what the window shows of it', async() => {
+        await open('plans');
+        for (const [top, bottom, middle] of PLACES) {
+            stands('plans', top, bottom);
+            const reading = reload('plans');
+            expect(at('plans')).toBe(middle);
+            await reading;
+            expect(at('plans')).toBe('');
+        }
     });
 });

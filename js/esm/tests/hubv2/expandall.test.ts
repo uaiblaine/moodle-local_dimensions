@@ -22,7 +22,7 @@
  */
 
 import {EXPAND_ALL_BOUND, collapseAll, expandStep, visibleCount} from '../../src/hubv2/expandall';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -56,6 +56,14 @@ const sample = () => {
 describe('"Expand all"', () => {
     it('opens the shallowest closed parents first: the loaded one, and names the unloaded one for loading', () => {
         expect(expandStep(sample(), 500, 25)).toEqual({open: [1], load: [2], capped: false});
+    });
+
+    it('asks again for a branch that was lost, and not for one it has just lost itself', () => {
+        const lost = failBranch(sample(), 2);
+        expect(expandStep(lost, 500, 25)).toEqual({open: [1], load: [2], capped: false});
+        expect(expandStep(lost, 500, 25, new Set([2]))).toEqual({open: [1], load: [], capped: false});
+        // Closed with all the others, it is no longer lost; what is lost of the first level is still there.
+        expect(collapseAll(failBranch(lost, ROOT)).failed).toEqual([ROOT]);
     });
 
     it('goes one level down on the next round, and is done when every visible parent is open', () => {

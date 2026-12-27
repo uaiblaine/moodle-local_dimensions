@@ -69,8 +69,9 @@ the structure's name in the workspace's bar opens.
 
 The workspace needs JavaScript. Until it starts, and where it does not, its place has a link to core's own page of the
 context's competency frameworks, *Competency frameworks*, which asks for the same right; the plugin's own fields, usage and
-relations drawn are not there. When the tab cannot be read or the workspace does not start in 20 seconds, the page's context line comes
-back with *Refresh*.
+relations drawn are not there. Meanwhile the place has the shape of what is coming, with the names of the context, the structure and the
+view. After 10 seconds it says that this takes long. When the tab cannot be read, or the workspace does not start in 20 seconds, it says
+so, and the page's context line comes back with *Refresh*.
 
 An old address of the classic hub, which the workspace replaced, opens the workspace: `tab=frameworks` with the structures' list
 open, `view=list` in the view last chosen. `classic=1` is ignored.
@@ -104,7 +105,7 @@ As the workspace gets narrower the bar's words give way one after another and st
   It is one Tab stop: the arrow keys walk it (Right opens a branch or goes into it, Left closes it or
   goes to its parent, Up and Down, Home and End; Left and Right swap in a language written right to
   left), Enter or Space selects, and typing a letter jumps to the next name it starts. A partly loaded
-  branch ends in a "Load more" row. **Expand all** opens every branch level by level and stops at
+  branch ends in a "Load more" row, and one that could not be read has a row that says so, with **Try again**. **Expand all** opens every branch level by level and stops at
   500 competencies, saying so; **Collapse all** closes them all.
 - **Map**: the tree as a canvas of nodes, below.
 - **Both**: the outline at the left (360 px, less where the map and the panel need the room, resizable by
@@ -203,6 +204,26 @@ another shape. Nothing of it is written down: a wide page shows again the view t
 In a window under 480 px high, as with a phone lying down, the foot is one line and the sheet as tall as the window: the list that was
 left is opened again by the button that opened it, and **Top-level** is in **View options**. Where a finger points, every button is 44 px, but for the switch and the
 wide bar's tools, which are 36 in a strip of 44. Everything a finger or a drag does a key or a button does as well.
+
+#### While something is read, is empty or fails
+
+What waits, what is empty and what failed say so where the thing itself would be, and the rest goes on working.
+
+- **A branch** has a turning ring while it is read. One that could not be read is a row of the outline and a card of the map with **Try
+  again**, reached by the same keys; closing the branch forgets it. **Expand all** asks for it once more.
+- **The search** says that it is searching, that it found nothing for those words, with **Clear the search**, or that it could not be made,
+  with **Try again**. The commands' list never says that there is none before it knows.
+- **A structure with no competency** says how to start, by the name its first level has, with **Add competency** and, for whoever may make
+  structures, **Import from CSV**, which makes a structure or updates the one with the file's ID number. Whoever only reads is told that it
+  is empty.
+- **A context with no structure** says which context it is, and offers a new structure and the import or, to whoever only reads, another
+  context.
+- **An address to a competency that is not here** opens the structure it names and says, once, that the competency could not be found. It says the
+  same of one that was deleted, of one of another structure and of one that you may not read.
+- **The workspace itself**: when its words do not come it offers **Reload the page**; when it cannot be drawn it offers **Refresh the
+  tab**. What was saved is safe in both.
+
+A screen reader hears of a wait only once it has lasted half a second, and of a failure at once.
 
 #### The competency's form
 

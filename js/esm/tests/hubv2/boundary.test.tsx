@@ -21,22 +21,30 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import {Boundary} from '../../src/hubv2/Boundary';
 import Hub from '../../src/hubv2/Hub';
 import type {Labels} from '../../src/hubv2/strings';
 import type {EmptyProps} from '../../src/hubv2/types';
+import {FRAME, WAY} from './frames';
 
 const follow = jest.fn();
 const notified = jest.fn();
+const reloadPane = jest.fn();
+const loadPageAgain = jest.fn();
 let words: () => Promise<Labels>;
 let breaks = false;
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({}), {virtual: true});
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/amd', () => ({
     notifyError: async(told: unknown) => notified(told),
-    load: () => Promise.resolve({follow}),
+    load: () => Promise.resolve({follow, reloadPane}),
+}));
+jest.mock('../../src/hubv2/deeplink', () => ({
+    ...jest.requireActual<object>('../../src/hubv2/deeplink'),
+    loadPageAgain: () => loadPageAgain(),
 }));
 jest.mock('../../src/hubv2/strings', () => ({
     ...jest.requireActual<object>('../../src/hubv2/strings'),
@@ -52,14 +60,10 @@ jest.mock('../../src/hubv2/EmptyHub', () => ({
     },
 }));
 
-const WAY = {
-    url: 'https://example.com/admin/tool/lp/competencyframeworks.php?pagecontextid=12',
-    label: 'Competency frameworks',
-    waiting: 'Loading…',
-};
 const PROPS = {
-    framework: null, wayout: WAY, structures: {}, rtl: false, context: {},
+    framework: null, wayout: WAY, frame: FRAME, structures: {}, rtl: false, context: {},
 } as unknown as EmptyProps;
+const LABELS = {'hubv2_broken': 'cannot be drawn', 'hubv2_broken_safe': 'what was saved is safe'} as unknown as Labels;
 
 /**
  * The tab around what is drawn.
@@ -68,7 +72,7 @@ const PROPS = {
  * @returns {object} The tab.
  */
 const Tab = ({children}: {children: ReactNode}): ReactNode => (
-    <div data-tab-content="structure"><div data-region="structure" data-testid="region">{children}</div></div>
+    <div data-tab-content="structure" data-testid="pane"><div data-region="structure" data-testid="region">{children}</div></div>
 );
 
 /**
@@ -82,10 +86,11 @@ const settle = (): Promise<void> => act(async() => {
     }
 });
 const way = (): HTMLElement | null => screen.queryByRole('link', {name: WAY.label});
+const stalled = (): string | undefined => screen.getByTestId('region').dataset.stalled;
 
 let quiet: jest.SpyInstance;
 beforeEach(() => {
-    [follow, notified].forEach((mock) => mock.mockClear());
+    [follow, notified, reloadPane, loadPageAgain].forEach((mock) => mock.mockReset());
     breaks = false;
     quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -100,11 +105,12 @@ describe('the way out', () => {
         render(<Tab><Hub {...PROPS} /></Tab>);
         await settle();
         expect(way()).toHaveAttribute('href', WAY.url);
-        expect(screen.getByText('Loading…')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Loading…');
         come({} as Labels);
         await settle();
         expect(screen.getByText('drawn')).toBeInTheDocument();
         expect(way()).toBeNull();
+        expect(stalled()).toBeUndefined();
     });
 
     it('is all there is of one mounted out of the page, which reads nothing and never comes to hear the page', async() => {
@@ -122,18 +128,8 @@ describe('the way out', () => {
         expect(screen.getByText('drawn')).toBeInTheDocument();
     });
 
-    it('stays when the words never come', async() => {
-        const lost = new Error('Failed to fetch');
-        words = () => Promise.reject(lost);
-        render(<Tab><Hub {...PROPS} /></Tab>);
-        await settle();
-        expect(notified).toHaveBeenCalledWith(lost);
-        expect(way()).toHaveAttribute('href', WAY.url);
-        expect(screen.getByText('Loading…')).toBeInTheDocument();
-    });
-
     it('comes back when a drawing breaks, with the words for it', async() => {
-        words = () => Promise.resolve({'hubv2_broken': 'cannot be drawn'} as unknown as Labels);
+        words = () => Promise.resolve(LABELS);
         breaks = true;
         render(<Tab><Hub {...PROPS} /></Tab>);
         await settle();
@@ -143,29 +139,101 @@ describe('the way out', () => {
     });
 });
 
+describe('a workspace whose words never come', () => {
+    it('says so and offers the page again when the words never come', async() => {
+        words = () => Promise.reject(new Error('Failed to fetch'));
+        render(<Tab><Hub {...PROPS} /></Tab>);
+        await settle();
+        expect(screen.getByRole('alert')).toHaveTextContent(/^It could not be opened$/);
+        expect(way()).toHaveAttribute('href', WAY.url);
+        // It is said once: the wait is over, and the page's own line comes back now, not as a second message later.
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(document.querySelector('.local-dimensions-sk-block + .local-dimensions-sk-block')).toBeNull();
+        expect(notified).not.toHaveBeenCalled();
+        expect([stalled(), follow.mock.calls.length]).toEqual(['1', 1]);
+        fireEvent.click(screen.getByRole('button', {name: 'Reload the page'}));
+        expect(loadPageAgain).toHaveBeenCalledTimes(1);
+        expect(reloadPane).not.toHaveBeenCalled();
+    });
+});
+
 describe('a workspace that breaks', () => {
+    const Part = ({broken, over}: {broken: boolean, over?: boolean}): ReactNode => {
+        if (broken) {
+            throw new Error('no such member');
+        }
+        return over ? createPortal(<button type="button">inside</button>, document.body) : <button type="button">inside</button>;
+    };
+    const page = (broken: boolean, over = false): ReactNode => (
+        <Tab><Boundary labels={LABELS} wayout={WAY} frame={FRAME}><Part broken={broken} over={over} /></Boundary></Tab>
+    );
+    const refresh = (): HTMLElement => screen.getByRole('button', {name: 'Refresh the tab'});
+
     it('says so, and has the page bring its own line back, at the first drawing and at a later one', async() => {
-        const Part = ({broken}: {broken: boolean}): ReactNode => {
-            if (broken) {
-                throw new Error('no such member');
-            }
-            return <p>drawn</p>;
-        };
-        const page = (broken: boolean): ReactNode => (
-            <Tab><Boundary words="cannot be drawn" wayout={WAY}><Part broken={broken} /></Boundary></Tab>
-        );
         const {rerender, unmount} = render(page(false));
         await settle();
-        expect(screen.getByText('drawn')).toBeInTheDocument();
+        expect(screen.getByText('inside')).toBeInTheDocument();
         expect(follow).not.toHaveBeenCalled();
         rerender(page(true));
         await settle();
-        expect(screen.getByRole('alert')).toHaveTextContent('cannot be drawn');
-        expect(screen.getByTestId('region')).toHaveAttribute('data-stalled', '1');
+        expect(screen.getByRole('alert')).toHaveTextContent('cannot be drawnwhat was saved is safe');
+        expect(stalled()).toBe('1');
         expect(follow).toHaveBeenCalledTimes(1);
         unmount();
         render(page(true));
         await settle();
         expect(follow).toHaveBeenCalledTimes(2);
+        // Nobody had been anywhere in it.
+        expect(document.body).toHaveFocus();
+    });
+
+    it.each([['itself', false], ['one of its windows, which is on the page\'s body', true]])(
+        'gives its button the focus that was in %s', async(told, over) => {
+            const {rerender} = render(page(false, over));
+            screen.getByText('inside').focus();
+            rerender(page(true, over));
+            // The page's own line comes over it, after which it may be under a low window's end.
+            expect(follow).not.toHaveBeenCalled();
+            const seen = jest.fn(() => expect(follow).toHaveBeenCalledTimes(1));
+            refresh().scrollIntoView = seen;
+            await settle();
+            expect(refresh()).toHaveFocus();
+            expect(seen).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('leaves the focus with whoever is elsewhere on the page', async() => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        const {rerender} = render(page(false));
+        elsewhere.focus();
+        rerender(page(true));
+        const seen = jest.fn();
+        refresh().scrollIntoView = seen;
+        await settle();
+        expect(elsewhere).toHaveFocus();
+        expect(seen).not.toHaveBeenCalled();
+        elsewhere.remove();
+    });
+
+    it('has the tab drawn again, once however often it is pressed, and again after it could not be read', async() => {
+        render(page(true));
+        await settle();
+        let fail: (reason: Error) => void = () => undefined;
+        reloadPane.mockReturnValueOnce(new Promise((resolve, reject) => {
+            fail = reject;
+        }));
+        fireEvent.click(refresh());
+        fireEvent.click(refresh());
+        await settle();
+        expect(reloadPane.mock.calls).toEqual([[screen.getByTestId('pane')]]);
+        expect(refresh()).toHaveAttribute('aria-disabled', 'true');
+        const lost = new Error('Failed to fetch');
+        fail(lost);
+        await settle();
+        expect(notified).toHaveBeenCalledWith(lost);
+        reloadPane.mockResolvedValueOnce(undefined);
+        fireEvent.click(refresh());
+        await settle();
+        expect(reloadPane).toHaveBeenCalledTimes(2);
     });
 });

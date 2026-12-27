@@ -31,7 +31,7 @@ import type {OutlineActions, OutlineProps} from '../../src/hubv2/Outline';
 import {outlineRows} from '../../src/hubv2/outlinerows';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {Framework, StructureNode} from '../../src/hubv2/types';
 
 const labels = {
@@ -85,7 +85,7 @@ const draw = (props: Partial<OutlineProps> = {}) => {
     }) as unknown as OutlineActions;
     const given: OutlineProps = {
         labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, moving: null, relatedcount: 2,
-        active: 'c1', loading: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
+        active: 'c1', loading: [], paging: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
         display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
         mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
         impact: new Set(), multiselect: true, picked: new Set(), inside: new Map(), out: null, dragged: null, cue: null,
@@ -481,5 +481,59 @@ describe('a branch that holds picks', () => {
         draw({moving: 11, picked: new Set([12])});
         expect(document.querySelectorAll('.local-dimensions-hubv2-tree input')).toHaveLength(0);
         expect(parts(row('c12'))[0]).toBe('pickwrap');
+    });
+});
+
+describe('the row in the place of children that are not read', () => {
+    const parent = createTree({items: [node(1, ROOT, RULED), node(2, ROOT)], total: 2});
+    const part = setExpanded(insertChildren(parent, 1, {items: [node(11, 1)], total: 40}), 1, true);
+    const lost = outlineRows(failBranch(parent, 1), 'Framework');
+
+    it('says that the branch was lost, and asks for it again by a press anywhere on it', () => {
+        const {actions} = draw({rows: lost});
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_branch_failed hubv2_insights_retry');
+        expect(row('m1')).toHaveAttribute('aria-level', '3');
+        expect(row('m1').querySelector('.fa-triangle-exclamation')).not.toBeNull();
+        expect(row('m1').querySelector('button')).toHaveTextContent('hubv2_insights_retry');
+        fireEvent.click(row('m1').querySelector('button') as HTMLElement);
+        fireEvent.click(row('m1'));
+        expect((actions.loadMore as jest.Mock).mock.calls).toEqual([[1], [1]]);
+        // The row has the focus and not its button, which goes while the answer is waited for.
+        expect(row('m1')).toHaveFocus();
+    });
+
+    it('says that they are on their way, with nothing to press, the same row in all of them', () => {
+        const {again} = draw({rows: lost});
+        const before = row('m1');
+        again({rows: lost, paging: [1]});
+        expect(row('m1')).toBe(before);
+        expect(row('m1')).toHaveAttribute('aria-busy', 'true');
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_branch_opening');
+        expect(row('m1').querySelector('button')).toBeNull();
+        expect(row('m1').querySelectorAll('.spinner-border')).toHaveLength(1);
+        // The spinner stands outside what is left out when there is no room.
+        expect(row('m1').querySelector('.local-dimensions-hubv2-oend')).toBeNull();
+        expect(row('c1')).not.toHaveAttribute('aria-busy');
+    });
+
+    it('tells a page that was lost from a branch that was, and from one still to be loaded', () => {
+        const {again} = draw({rows: outlineRows(part, 'Framework')});
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_loadmore, hubv2_outline_remaining');
+        again({rows: outlineRows(failBranch(part, 1), 'Framework')});
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_more_failed hubv2_insights_retry');
+    });
+
+    it('leaves what is said of a wait to the workspace, which has the map as well', () => {
+        draw({rows: outlineRows(parent, 'Framework'), loading: [1]});
+        expect(document.querySelectorAll('.local-dimensions-hubv2-orow-sk')).toHaveLength(3);
+        expect(screen.queryByRole('status')).toBeNull();
+    });
+});
+
+describe('a structure with nothing in it', () => {
+    it('has what is said of it right under its one row', () => {
+        draw({rows: outlineRows(createTree({items: [], total: 0}), 'Framework'), count: 0, empty: <p>Nothing yet</p>});
+        expect(screen.getByRole('tree').nextElementSibling).toHaveTextContent(/^Nothing yet$/);
+        expect(screen.getAllByRole('treeitem')).toHaveLength(1);
     });
 });

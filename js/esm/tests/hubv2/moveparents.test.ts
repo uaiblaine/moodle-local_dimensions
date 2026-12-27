@@ -23,7 +23,7 @@
  */
 
 import {canMoveUnder, hitSelectable, parentChoices, pickerTree} from '../../src/hubv2/moveparents';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -67,6 +67,18 @@ describe('the dialogue\'s tree', () => {
     it('starts with the top level, and opens only what the dialogue opened', () => {
         expect(rows([])).toEqual([['f', false, false], ['c1', false, true], ['c2', false, false]]);
         expect(rows([2])).toEqual([['f', false, false], ['c1', false, true], ['c2', false, false], ['c21', false, false]]);
+    });
+
+    it('knows nothing of what the panes lost: it is closed here, and asked for as it is opened', () => {
+        const lost = failBranch(createTree({items: [node(1, ROOT, {haschildren: true}), node(3)], total: 2}), 1);
+        const [, parent, ...others] = parentChoices(lost, [1], 3, 'Top');
+        expect(parent).toMatchObject({key: 'c1', expandable: true, expanded: false});
+        expect(others.map((row) => row.key)).toEqual(['c3']);
+        // What the window asks before it reads: whether there is a branch.
+        expect(lost.branches[1]).toBeUndefined();
+        // A page that was lost after others is one to load here, by its row.
+        const part = failBranch(insertChildren(lost, 1, {items: [node(11, 1)], total: 9}), 1);
+        expect(parentChoices(part, [1], 3, 'Top').find((row) => row.kind === 'more')).toMatchObject({remaining: 8, failed: false});
     });
 
     it('draws the competency moved as a closed row that cannot be chosen, and never its descendants', () => {

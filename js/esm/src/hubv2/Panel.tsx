@@ -85,6 +85,8 @@ export type PanelActions = {
     retryUsage: () => void,
     retryRelated: () => void,
     retryInsights: () => void,
+    // Read the companion sections of the selection again.
+    retrySections: () => void,
 };
 
 /** A way back over the name of what is described; the number is left out where the words have it. */
@@ -103,6 +105,8 @@ export type PanelProps = {
     folds: string[],
     related: RelatedState,
     insights: InsightsState,
+    // Whether a lens is on, whose legend tells when they cannot be read.
+    lenson: boolean,
     moving: StructureNode | null,
     // The registry's actions on the move in progress.
     moveactions: ActionView[],
@@ -330,9 +334,10 @@ const ScaleFold = ({labels, name, values, open, onToggle}: {
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const Summary = ({labels, insights, actions, summaryRef}: {
+const Summary = ({labels, insights, lenson, actions, summaryRef}: {
     labels: Labels,
     insights: InsightsState,
+    lenson: boolean,
     actions: PanelActions,
     summaryRef: RefObject<HTMLHeadingElement | null>,
 }): ReactNode => {
@@ -360,7 +365,8 @@ const Summary = ({labels, insights, actions, summaryRef}: {
                 </ul>
             ) : null}
             {rows && rows.length === 0 ? <p className="text-muted small mb-0">{labels.hubv2_goto_none}</p> : null}
-            <InsightsStatus labels={labels} state={insights} onRetry={actions.retryInsights} headingRef={summaryRef} quiet />
+            <InsightsStatus labels={labels} state={insights} onRetry={actions.retryInsights} headingRef={summaryRef} quiet
+                told={lenson} />
         </section>
     );
 };
@@ -425,25 +431,31 @@ const CompanionSection = ({section, open, onToggle}: {
 );
 
 /**
- * The companion sections of the selection, in the order received; a failed read is one muted line.
+ * The companion sections of the selection, in the order received; a failed read is one muted line, with the way to
+ * read them again.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The sections, the line, or nothing.
  */
-const CompanionSections = ({labels, state, folds, onToggle}: {
+const CompanionSections = ({labels, state, folds, onToggle, onRetry, nameRef}: {
     labels: Labels,
     state?: SectionsState,
     folds: string[],
     onToggle: (key: string) => void,
+    onRetry: () => void,
+    nameRef: RefObject<HTMLHeadingElement | null>,
 }): ReactNode => {
+    const held = useHeldFocus(() => nameRef.current);
     if (!state) {
         return null;
     }
     if (state.status === 'failed') {
         return (
-            <p className="local-dimensions-hubv2-sec text-muted small mb-0" data-region="companion-sections-failed">
-                {labels.hubv2_sections_failed}
-            </p>
+            <div className="local-dimensions-hubv2-sec local-dimensions-hubv2-failed" data-region="companion-sections-failed"
+                role="status" {...held}>
+                <p className="text-muted mb-0">{labels.hubv2_sections_failed}</p>
+                <button type="button" className="btn btn-link btn-sm p-0" onClick={onRetry}>{labels.hubv2_insights_retry}</button>
+            </div>
         );
     }
     return state.sections.map((section) => {
@@ -566,7 +578,7 @@ const AppearanceFold = ({labels, node, open, onToggle}: {
  * @returns {ReactNode} The sections.
  */
 const FrameworkBody = (props: PanelProps): ReactNode => {
-    const {labels, framework, folds, insights, actions, canhide, onClose, nameRef, hideRef, summaryRef} = props;
+    const {labels, framework, folds, insights, lenson, actions, canhide, onClose, nameRef, hideRef, summaryRef} = props;
     const terms = framework.taxonomies;
     return (
         <>
@@ -583,7 +595,7 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
                 <bdi>{framework.contextname}</bdi>
             </Head>
             <Description labels={labels} html={framework.description ?? ''} />
-            <Summary labels={labels} insights={insights} actions={actions} summaryRef={summaryRef} />
+            <Summary labels={labels} insights={insights} lenson={lenson} actions={actions} summaryRef={summaryRef} />
             {terms.length > 0 ? (
                 <Fold title={labels.hubv2_summary_levels} value={terms.slice(0, 3).join(', ')} open={folds.includes('levels')}
                     onToggle={() => actions.fold('levels')}>
@@ -634,7 +646,8 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
                 onToggle={() => actions.fold('scale')} />
             <AppearanceFold labels={labels} node={node} open={folds.includes('appearance')}
                 onToggle={() => actions.fold('appearance')} />
-            <CompanionSections labels={labels} state={sections} folds={folds} onToggle={actions.fold} />
+            <CompanionSections labels={labels} state={sections} folds={folds} onToggle={actions.fold}
+                onRetry={actions.retrySections} nameRef={nameRef} />
         </>
     );
 };

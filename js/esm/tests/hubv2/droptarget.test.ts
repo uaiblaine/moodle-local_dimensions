@@ -28,7 +28,7 @@ import {moveAsk, runMove} from '../../src/hubv2/moves';
 import type {Place} from '../../src/hubv2/movesteps';
 import {outlineRows} from '../../src/hubv2/outlinerows';
 import {positionControl} from '../../src/hubv2/placeoptions';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {fakeCore} from './fakecore';
 import type {FakeCore, Seed} from './fakecore';
@@ -201,6 +201,18 @@ describe('a branch loaded in part', () => {
         // Inside, last: the last one is not known, and it is not where the last one loaded is.
         expect(dropTarget(partrows, part, 1024, {row: 1, ratio: MIDDLE, climb: 0})).toEqual(
             place([1, 'last', null, null], null, 1, 300));
+    });
+
+    it('is no place on the row of a branch that was lost, whose parent takes a drop all the same', () => {
+        const lost = failBranch(createTree(fakeCore(SEEDS).browse(ROOT, 0, 25)), 3);
+        const lostrows = outlineRows(lost, 'Framework');
+        const at = lostrows.findIndex((row) => row.key === 'm3');
+        [TOP, MIDDLE, BOTTOM].forEach((ratio) =>
+            expect(dropTarget(lostrows, lost, 2, {row: at, ratio, climb: 0})).toEqual({kind: 'none'}));
+        expect(dropTarget(lostrows, lost, 2, {row: at - 1, ratio: MIDDLE, climb: 0}))
+            .toMatchObject({kind: 'place', place: {parent: 3, position: 'last'}});
+        expect(dropTarget(lostrows, lost, 2, {row: at - 1, ratio: BOTTOM, climb: 0}))
+            .toMatchObject({kind: 'place', place: {parent: 3, position: 0}});
     });
 
     it('is refused at the "load more" of the competency itself', () => {

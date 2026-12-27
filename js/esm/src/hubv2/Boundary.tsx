@@ -14,66 +14,77 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * What the workspace is drawn in before it is there, and when it cannot be.
+ * What takes the workspace's place when it cannot be drawn: the page's frame (Skeleton.tsx), whose bar has the way out, with what
+ * happened and the button that has the workspace again.
  *
- * Frame has the workspace's edge, its bar's room and its height, so nothing moves as the bar arrives; the page draws the same
- * one until the script runs (templates/central/structure.mustache). Each has the same link in its bar, to core's own page of the
- * structures, and says the same while it waits: the way out is there from the first paint until the workspace is. The address
- * and the words are the page's, since the workspace's own words may be what never comes.
- *
- * Boundary takes an error of the drawing, at any time: React would leave an empty box, with the page's own context line covered.
- * It marks the tab, and the page's script then brings that line back, with "Refresh".
+ * WordsLost stands for words that did not come: core keeps a string that failed for as long as the page lives, so the button loads
+ * the page. Boundary takes an error of the drawing, at any time, where React would leave an empty box with the page's own context
+ * line covered: its button draws the tab again. Both mark the tab, and the page's script then brings that line back at once, with
+ * "Refresh"; without the mark it would come twenty seconds later, as a second message.
  *
  * @module     local_dimensions/hubv2/Boundary
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Component, createRef} from 'react';
-import type {ReactNode, RefObject} from 'react';
+import {Component, createRef, useEffect, useRef} from 'react';
+import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
-import type {WayOut} from './types';
+import {loadPageAgain} from './deeplink';
+import Fallen from './Fallen';
+import {track} from './pending';
+import Skeleton from './Skeleton';
+import type {Labels} from './strings';
+import type {FrameFacts, WayOut} from './types';
 
-/** The frame's props. */
-type FrameProps = {
-    wayout: WayOut,
-    // Whether the workspace is still to come.
-    busy?: boolean,
-    // Its element, for whoever asks whether it is in the page.
-    place?: RefObject<HTMLDivElement | null>,
-    children?: ReactNode,
+/** What both know of the page. */
+type PageProps = {wayout: WayOut, frame: FrameFacts};
+
+/**
+ * Mark the tab as one whose workspace did not come, and have the page bring its context line back.
+ *
+ * @param {Element|null} within Something in the tab.
+ * @param {Function} onLine Told once the line is there, over what is drawn.
+ * @returns {void}
+ */
+const endWait = (within: Element | null, onLine: () => void = () => undefined): void => {
+    const region = within?.closest<HTMLElement>('[data-region="structure"]');
+    if (region) {
+        region.dataset.stalled = '1';
+        load('local_dimensions/central/context').then((page) => {
+            page.follow();
+            onLine();
+            return null;
+        }).catch(notifyError);
+    }
 };
 
 /**
- * The empty frame.
+ * The frame of a workspace whose words never came.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The frame.
  */
-export const Frame = ({wayout, busy = false, place, children}: FrameProps): ReactNode => (
-    <div ref={place} className="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
-        <div className="local-dimensions-hubv2-framebar">
-            <a className="local-dimensions-hubv2-frameway" href={wayout.url}>{wayout.label}</a>
-        </div>
-        {busy ? <p className="local-dimensions-hubv2-frameline">{wayout.waiting}</p> : null}
-        {children}
-    </div>
-);
-
-/** The boundary's props. */
-export type BoundaryProps = {
-    // What is said in place of the workspace.
-    words: string,
-    wayout: WayOut,
-    children: ReactNode,
+export const WordsLost = ({wayout, frame}: PageProps): ReactNode => {
+    const place = useRef<HTMLDivElement>(null);
+    useEffect(() => endWait(place.current), []);
+    return (
+        <Skeleton wayout={wayout} frame={frame} place={place}>
+            <Fallen title={wayout.lost} button={wayout.reload} onPress={loadPageAgain} />
+        </Skeleton>
+    );
 };
 
-/** The boundary around whatever the hub draws. */
-export class Boundary extends Component<BoundaryProps, {broken: boolean}> {
-    state = {broken: false};
+/** The boundary's props. */
+export type BoundaryProps = PageProps & {labels: Labels, children: ReactNode};
 
-    /** Where it is on the page, which React still has as it takes the error. */
+/** The boundary around whatever the hub draws. */
+export class Boundary extends Component<BoundaryProps, {broken: boolean, busy: boolean}, Element | null> {
+    state = {broken: false, busy: false};
+
+    /** Where it is on the page, which React still has as it takes the error, and the button that draws the tab again. */
     private readonly place = createRef<HTMLDivElement>();
+    private readonly button = createRef<HTMLButtonElement>();
 
     /**
      * Draw the words from now on.
@@ -85,17 +96,57 @@ export class Boundary extends Component<BoundaryProps, {broken: boolean}> {
     }
 
     /**
-     * Mark the tab, and have the page bring its context line back.
+     * What has the focus before the drawing that breaks takes the workspace away.
+     *
+     * @returns {Element|null} It.
+     */
+    getSnapshotBeforeUpdate(): Element | null {
+        return document.activeElement;
+    }
+
+    /**
+     * Give the focus on when what had it went with the workspace, in one of its windows too; somebody elsewhere on the page keeps
+     * it.
+     *
+     * @param {object} props The props before.
+     * @param {object} state The state before.
+     * @param {Element|null} had What had the focus.
+     * @returns {void}
+     */
+    componentDidUpdate(props: BoundaryProps, state: {broken: boolean}, had: Element | null): void {
+        if (this.state.broken && !state.broken && had && !had.isConnected) {
+            this.button.current?.focus({preventScroll: true});
+        }
+    }
+
+    /**
+     * Mark the tab, and have the page bring its context line back. That pushes all of this down, out of a low window: whoever is on
+     * the button sees it all the same.
      *
      * @returns {void}
      */
     componentDidCatch(): void {
-        const region = this.place.current?.closest<HTMLElement>('[data-region="structure"]');
-        if (region) {
-            region.dataset.stalled = '1';
-            load('local_dimensions/central/context').then((page) => page.follow()).catch(notifyError);
-        }
+        endWait(this.place.current, () => {
+            if (this.button.current && document.activeElement === this.button.current) {
+                this.button.current.scrollIntoView({block: 'nearest'});
+            }
+        });
     }
+
+    /**
+     * Draw the tab again, once at a time.
+     *
+     * @returns {void}
+     */
+    private readonly refresh = (): void => {
+        const pane = this.place.current?.closest<HTMLElement>('[data-tab-content]');
+        if (!pane) {
+            return;
+        }
+        this.setState({busy: true});
+        track('refresh', load('local_dimensions/central/tabs').then((tabs) => tabs.reloadPane(pane)))
+            .catch(notifyError).finally(() => this.setState({busy: false}));
+    };
 
     /**
      * Draw what it holds, or the words.
@@ -103,15 +154,15 @@ export class Boundary extends Component<BoundaryProps, {broken: boolean}> {
      * @returns {ReactNode} It.
      */
     render(): ReactNode {
+        const {labels, wayout, frame, children} = this.props;
         return (
             <div ref={this.place} className="local-dimensions-hubv2-root">
-                {this.state.broken
-                    ? (
-                        <Frame wayout={this.props.wayout}>
-                            <p className="local-dimensions-hubv2-broken" role="alert">{this.props.words}</p>
-                        </Frame>
-                    )
-                    : this.props.children}
+                {this.state.broken ? (
+                    <Skeleton wayout={wayout} frame={frame}>
+                        <Fallen title={labels.hubv2_broken} text={labels.hubv2_broken_safe} button={wayout.refresh}
+                            busy={this.state.busy} buttonRef={this.button} onPress={this.refresh} />
+                    </Skeleton>
+                ) : children}
             </div>
         );
     }

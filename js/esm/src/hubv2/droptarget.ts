@@ -224,6 +224,10 @@ export const dropTarget = (rows: OutlineRow[], tree: Tree, source: number, point
         return onCompetency(scene, pointed.row, zone, pointed.climb);
     }
     if (row.kind === 'more') {
+        if (!tree.branches[row.id]) {
+            // Nothing is known of what is there: its parent's own row takes a drop inside, at the end.
+            return {kind: 'none'};
+        }
         // After the last child loaded, which is a place in the middle of the branch.
         return under(scene, row.id, lastOf(tree.branches[row.id].ids, source), {row: pointed.row - 1, level: row.level});
     }

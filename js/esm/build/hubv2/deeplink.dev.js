@@ -29,6 +29,7 @@ const rememberSelection = /* @__PURE__ */ __name((id) => {
     window.history.replaceState(window.history.state, "", next);
   }
 }, "rememberSelection");
+const loadPageAgain = /* @__PURE__ */ __name(() => window.location.reload(), "loadPageAgain");
 const LENS_PARAM = "lens";
 const withLens = /* @__PURE__ */ __name((href, lens) => {
   const url = new URL(href);
@@ -59,6 +60,7 @@ export {
   LENS_PARAM,
   PARAM,
   forgetStructuresTab,
+  loadPageAgain,
   rememberLens,
   rememberSelection,
   withCompetency,

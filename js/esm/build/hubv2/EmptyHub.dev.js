@@ -22,6 +22,7 @@ import { useBarFocus } from "./barfocus";
 import { contextName } from "./ContextPicker";
 import FormWindow from "./FormWindow";
 import { useImporting } from "./importing";
+import { fill } from "./strings";
 import { useNoList } from "./openlist";
 import { usePlaces } from "./useplace";
 import { useExpandedVisit } from "./useexpanded";
@@ -46,7 +47,7 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
      */
     busy: /* @__PURE__ */ __name(() => layer !== null || formRef.current !== null, "busy")
   }, [layer, form]);
-  useBarFocus(root, () => contextbutton.current ?? title.current);
+  useBarFocus(root, (place) => (place === "context" ? contextbutton.current : null) ?? title.current);
   useExpandedVisit(root);
   useNoList(root);
   const showForm = /* @__PURE__ */ __name((next) => {
@@ -94,63 +95,68 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 115,
+        lineNumber: 116,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", "data-region": "hub-empty", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${waiting ? "fa-folder" : "fa-sitemap"}` }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 119,
+        lineNumber: 120,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 118,
+        lineNumber: 119,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { role: "status", className: "local-dimensions-hubv2-emptysaid", children: [
         /* @__PURE__ */ jsxDEV("p", { ref: title, tabIndex: -1, className: "local-dimensions-hubv2-oempty-title", children: came?.words ?? (waiting ? labels.managecompetencies_category_placeholder : labels.noframeworks) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 123,
+          lineNumber: 124,
           columnNumber: 21
         }),
         importing ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-importing", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-            lineNumber: 128,
+            lineNumber: 129,
             columnNumber: 29
           }),
           labels.central_frameworks_importing
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 127,
+          lineNumber: 128,
           columnNumber: 25
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 122,
+        lineNumber: 123,
         columnNumber: 17
       }),
       waiting ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
         /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-text", children: labels.managecompetencies_selectcategory_help }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 135,
+          lineNumber: 136,
           columnNumber: 25
         }),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", onClick: () => setLayer("context"), children: labels.hubv2_context_choose }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 136,
+          lineNumber: 137,
           columnNumber: 25
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 134,
+        lineNumber: 135,
         columnNumber: 21
       }) : null,
+      waiting ? null : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-text", children: fill(labels.hubv2_empty_context, contextName(labels, context)) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
+        lineNumber: 143,
+        columnNumber: 21
+      }),
       !waiting && structures.cancreate ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptyways", children: [
         came ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", onClick: () => show(came.id, { from: "context" }), children: labels.hubv2_import_show }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 144,
+          lineNumber: 150,
           columnNumber: 29
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -162,7 +168,7 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus me-1", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-                lineNumber: 150,
+                lineNumber: 156,
                 columnNumber: 29
               }),
               labels.central_frameworks_new
@@ -172,51 +178,56 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-            lineNumber: 148,
+            lineNumber: 154,
             columnNumber: 25
           }
         ),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: () => run("fwimport", null, null), children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-upload me-1", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-            lineNumber: 153,
+            lineNumber: 159,
             columnNumber: 29
           }),
           labels.hubv2_structures_import
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 152,
+          lineNumber: 158,
           columnNumber: 25
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 142,
+        lineNumber: 148,
+        columnNumber: 21
+      }) : null,
+      !waiting && !structures.cancreate && !context.locked ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", onClick: () => setLayer("context"), children: labels.hubv2_empty_change }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
+        lineNumber: 164,
         columnNumber: 21
       }) : null,
       !waiting && structures.canscalespage ? /* @__PURE__ */ jsxDEV("a", { href: structures.scalesurl, children: labels.hubv2_structures_scales }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 158,
+        lineNumber: 169,
         columnNumber: 21
       }) : null,
-      /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptyways", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: () => show(0, { from: "context" }), children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptyways", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: () => show(0, { from: "structure" }), children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-          lineNumber: 162,
+          lineNumber: 173,
           columnNumber: 25
         }),
         labels["core:refresh"]
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 161,
+        lineNumber: 172,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 160,
+        lineNumber: 171,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-      lineNumber: 117,
+      lineNumber: 118,
       columnNumber: 13
     }),
     form ? /* @__PURE__ */ jsxDEV(
@@ -237,13 +248,13 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-        lineNumber: 167,
+        lineNumber: 178,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/EmptyHub.tsx",
-    lineNumber: 114,
+    lineNumber: 115,
     columnNumber: 9
   });
 }, "EmptyHub");

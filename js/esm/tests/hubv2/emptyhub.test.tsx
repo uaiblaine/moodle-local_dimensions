@@ -28,6 +28,7 @@ import type {FormWindowProps} from '../../src/hubv2/FormWindow';
 import {REDRAW_EVENT} from '../../src/hubv2/selection';
 import type {Labels} from '../../src/hubv2/strings';
 import type {EmptyProps} from '../../src/hubv2/types';
+import {FRAME, WAY} from './frames';
 
 const follow = jest.fn();
 const showFramework = jest.fn().mockResolvedValue(undefined);
@@ -53,7 +54,9 @@ jest.mock('../../src/hubv2/FormWindow', () => ({
     },
 }));
 
-const labels = new Proxy({} as Labels, {get: (words, key) => String(key)});
+const labels = new Proxy({} as Labels, {
+    get: (words, key) => (key === 'hubv2_empty_context' ? 'in {$a}' : String(key)),
+});
 
 /**
  * The tab around what is drawn.
@@ -90,7 +93,7 @@ describe('the hub with no structure', () => {
     const STRUCTURES = {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'};
     const hub = (extra: Partial<EmptyProps> = {}, stalled?: string): ReactNode => (
         <Tab stalled={stalled}>
-            <EmptyHub framework={null} context={SITE} wayout={{url: '/core', label: 'Competency frameworks', waiting: ''}}
+            <EmptyHub framework={null} context={SITE} wayout={WAY} frame={FRAME}
                 structures={STRUCTURES} rtl={false} labels={labels} {...extra} />
         </Tab>
     );
@@ -107,6 +110,8 @@ describe('the hub with no structure', () => {
         fireEvent.click(named('core:refresh') as HTMLElement);
         await settle();
         expect(showFramework).toHaveBeenCalledWith(expect.anything(), 0);
+        // Its button goes with the drawing: the next workspace gives the focus to the structure there is, or says there is none.
+        expect(takeFocus()).toBe('structure');
     });
 
     it('forgets that the list of the structures was asked for, having none', () => {
@@ -195,14 +200,37 @@ describe('the hub with no structure', () => {
         expect(task).toHaveBeenCalledTimes(2);
     });
 
-    it('gives the focus to the context, whichever button asked, or to its title where that is no button', () => {
-        noteFocus('structure');
+    it('gives the focus to the context where that was changed, else to its title: what was asked for led there', () => {
+        noteFocus('context');
         const {unmount} = render(hub());
         expect(document.querySelector('[data-region="bar-context"]')).toHaveFocus();
         unmount();
         noteFocus('structure');
+        const {unmount: leave} = render(hub());
+        expect(document.activeElement).toHaveTextContent(/^noframeworks$/);
+        leave();
+        noteFocus('context');
         render(hub({context: {...SITE, type: 'coursecat', id: 4, name: 'Arts', path: 'Arts', locked: true}}));
-        expect(document.activeElement).toHaveTextContent('noframeworks');
+        expect(document.activeElement).toHaveTextContent(/^noframeworks$/);
+    });
+
+    it('says where it looked, and has whoever can make nothing there look elsewhere', async() => {
+        const reads = {...STRUCTURES, cancreate: false, canscalespage: false};
+        const arts = {...SITE, type: 'coursecat' as const, id: 4, name: 'Arts', path: 'Arts'};
+        const {rerender} = render(hub({context: arts, structures: reads}));
+        expect(screen.getByText('in Arts')).toBeInTheDocument();
+        fireEvent.click(named('hubv2_empty_change') as HTMLElement);
+        expect(screen.getByRole('dialog', {name: 'managecompetencies_context'})).toBeInTheDocument();
+        await settle();
+        fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+        // Whoever stays in the category they came from has nowhere to go, and whoever may make one makes it.
+        rerender(hub({context: {...arts, locked: true}, structures: reads}));
+        expect(named('hubv2_empty_change')).toBeNull();
+        rerender(hub({context: arts}));
+        expect([named('hubv2_empty_change'), named('central_frameworks_new') !== null]).toEqual([null, true]);
+        // Where a category is still to be chosen nothing was looked at.
+        rerender(hub({context: {...arts, id: 0, name: '', needscategory: true}, structures: reads}));
+        expect(screen.queryByText(/^in /)).toBeNull();
     });
 
     it('covers the page\'s line again when it comes late, and leaves it alone when it does not', async() => {

@@ -96,7 +96,7 @@ import BarMenu from './BarMenu';
 import {BAR_TIP} from './barfit';
 import {placeInBar, useBarFocus} from './barfocus';
 import type {BarButtons, BarPlace} from './barfocus';
-import {Boundary, Frame} from './Boundary';
+import {Boundary, WordsLost} from './Boundary';
 import {FORM_SECTION} from './appearance';
 import {addUnder, askUnder} from './addunder';
 import AppearanceWindow from './AppearanceWindow';
@@ -105,6 +105,7 @@ import {topmost, treeOrder} from './bulk';
 import Dock from './Dock';
 import Editor from './Editor';
 import EmptyHub from './EmptyHub';
+import {useEmptiness} from './EmptyStructure';
 import FormWindow from './FormWindow';
 import {codeTitle, findingCounts, resume, standOn, stepFinding} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
@@ -177,6 +178,9 @@ import DeletionQuestion from './DeletionQuestion';
 import {escapeHtml} from './html';
 import {motionDuration} from './motion';
 import {createdWords} from './move';
+import {dropLink, meetLink} from './linkgone';
+import {moreWords} from './morewords';
+import type {MoreWords, Unread} from './morewords';
 import {isRefusal, moveAsk} from './moves';
 import type {MoveAsk, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
@@ -203,6 +207,7 @@ import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
 import {ZOOM_KEYS, asksForKeys} from './shortcuts';
 import ShortcutsWindow from './ShortcutsWindow';
+import Skeleton from './Skeleton';
 import StructureButton from './StructureButton';
 import {shownIn} from './structurelist';
 import StructurePicker from './StructurePicker';
@@ -214,10 +219,11 @@ import {
     isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
-import type {EmptyProps, Framework, HubProps, PathItem, StructureItem, StructureNode, UsageKind} from './types';
+import type {EmptyProps, Framework, HubProps, NodePage, PathItem, StructureItem, StructureNode, UsageKind} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
+import {useBranches} from './usebranches';
 import {openingColumn} from './openingview';
 import {useAskedList} from './openlist';
 import {useAnnouncer} from './useannouncer';
@@ -501,10 +507,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const [footroom, setFootroom] = useState(0);
     // Whether something is on its way to its dialogue or in it (askOnce).
     const asking = useRef<object | null>(null);
-    // The parents whose first page is on its way, and those whose next page is: a repeated key asks once.
-    const [loadingBranches, setLoadingBranches] = useState<number[]>([]);
-    const opening = useRef(new Set<number>());
-    const paging = useRef(new Set<number>());
     // "Expand all": whether it runs, which run is current (Collapse all ends one), and its notice.
     const [expanding, setExpanding] = useState(false);
     const expandRun = useRef(0);
@@ -747,17 +749,27 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, []);
 
     /**
+     * Read a parent's first page, or the page after the loaded ones.
+     *
+     * @param {number} parent The parent.
+     * @param {boolean} append Whether to read the next page.
+     * @returns {Promise} Resolves with the page.
+     */
+    const readPage = useCallback((parent: number, append: boolean): Promise<NodePage> =>
+        browse(framework.id, parent, append ? (treeRef.current.branches[parent]?.ids.length ?? 0) : 0, pagesize),
+    [framework.id, pagesize]);
+
+    /**
      * Load a parent's first page, or the page after the loaded ones.
      *
      * @param {number} parent The parent.
      * @param {boolean} append Whether to load the next page.
      * @returns {Promise} Resolves once in the tree.
      */
-    const loadPage = useCallback((parent: number, append: boolean): Promise<void> => {
-        const loaded = append ? (treeRef.current.branches[parent]?.ids.length ?? 0) : 0;
-        return browse(framework.id, parent, loaded, pagesize)
-            .then((page) => commit((current) => insertChildren(current, parent, page, append)));
-    }, [commit, framework.id, pagesize]);
+    const loadPage = useCallback((parent: number, append: boolean): Promise<void> => readPage(parent, append)
+        .then((page) => commit((current) => insertChildren(current, parent, page, append))), [commit, readPage]);
+    const branches = useBranches({labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage});
+    const {asked, open: openRead, next: readOn, miss} = branches;
 
     /**
      * Reload a parent's children, as many as were loaded (one page at least, and at least `atleast`, so a
@@ -907,6 +919,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [clearUses, clearSections, endFilling, loadSelection, loadSections]);
 
     /**
+     * Say that a competency is not here, where everybody sees and hears it.
+     *
+     * @returns {void}
+     */
+    const tellGone = useCallback((): void => {
+        load('local_dimensions/central/toast')
+            .then((toast) => toast.add(labels.hubv2_reveal_gone, {type: 'warning'})).catch(notifyError);
+    }, [labels]);
+
+    /**
      * Reveal a competency, select it and centre the canvas on it. One that is gone is said to be, the panel left as it is, and
      * the insights, whose lists may still name it, are read again.
      *
@@ -945,14 +967,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @returns {void}
              */
             gone: () => {
-                load('local_dimensions/central/toast')
-                    .then((toast) => toast.add(labels.hubv2_reveal_gone, {type: 'warning'})).catch(notifyError);
+                tellGone();
                 if (insightsStatus.current !== 'idle') {
                     readInsightsAgain.current().catch(notifyError);
                 }
             },
             still: walk?.still,
-        }), [choose, ensureVisible, labels, lowerSheet]);
+        }), [choose, ensureVisible, tellGone, lowerSheet]);
 
     /**
      * Place a competency again after it changed parent: reload both branches, refresh both parents
@@ -1031,7 +1052,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {void}
      */
     const openBranch = useCallback((id: number, onmap: boolean = false): void => {
-        if (isExpanded(treeRef.current, id) || opening.current.has(id)) {
+        // One that is on its way keeps the wait of the press that asked for it: the map still brings its children into view.
+        if (isExpanded(treeRef.current, id) || asked(id)) {
             return;
         }
         if (onmap && panesRef.current.map) {
@@ -1041,23 +1063,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 revealed.current = resolve;
             })).catch(notifyError);
         }
-        if (hasBranch(treeRef.current, id)) {
-            commit((current) => setExpanded(current, id, true));
-            return;
-        }
-        opening.current.add(id);
-        setLoadingBranches((current) => [...current, id]);
-        track('children', loadPage(id, false).then(() => commit((current) => setExpanded(current, id, true))))
-            .finally(() => {
-                opening.current.delete(id);
-                setLoadingBranches((current) => current.filter((other) => other !== id));
-                // A page that failed opens nothing, so nothing is drawn to bring into view.
-                if (revealing.current === id && !isExpanded(treeRef.current, id)) {
-                    settleReveal();
-                }
-            })
-            .catch(notifyError);
-    }, [commit, loadPage]);
+        openRead(id).catch(notifyError).finally(() => {
+            // One that was refused opens nothing, so nothing is drawn to bring into view.
+            if (revealing.current === id && !isExpanded(treeRef.current, id)) {
+                settleReveal();
+            }
+        });
+    }, [asked, openRead]);
 
     /**
      * Close a competency's children; they stay loaded.
@@ -1093,31 +1105,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const toggleOnMap = useCallback((id: number): void => toggle(id, true), [toggle]);
 
     /**
-     * Load a parent's next page of children, once at a time.
-     *
-     * @param {number} parent The parent.
-     * @returns {Promise} Resolves with the first competency the page brought, or null.
-     */
-    const nextPage = useCallback((parent: number): Promise<number | null> => {
-        if (paging.current.has(parent)) {
-            return Promise.resolve(null);
-        }
-        paging.current.add(parent);
-        const before = treeRef.current.branches[parent]?.ids.length ?? 0;
-        return track('children', loadPage(parent, true))
-            .then(() => treeRef.current.branches[parent]?.ids[before] ?? null)
-            .finally(() => paging.current.delete(parent));
-    }, [loadPage]);
-
-    /**
-     * Load a parent's next page of children.
+     * Load a parent's next page of children, or what was lost of them.
      *
      * @param {number} parent The parent.
      * @returns {void}
      */
     const loadMore = useCallback((parent: number): void => {
-        nextPage(parent).catch(notifyError);
-    }, [nextPage]);
+        readOn(parent).catch(notifyError);
+    }, [readOn]);
 
     /**
      * Close what may be opened while a move is written or a branch is read, before something else takes the person's attention: the
@@ -2411,14 +2406,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     /**
-     * Load the next page of a parent from the keyboard, then focus the first competency it brought.
+     * Load the next page of a parent, or what was lost of it, then focus the first competency it brought: for who is still on
+     * the item that asked.
      *
      * @param {number} parent The parent.
      * @param {object} stop The pane's Tab stop.
      * @returns {void}
      */
     const loadMoreAndFocus = (parent: number, stop: Roving): void => {
-        nextPage(parent).then((first) => {
+        readOn(parent, () => stop.activeRef.current === moreKey(parent)
+            && mayTakeFocus(document.activeElement, rootRef.current)).then((first) => {
             if (first !== null) {
                 stop.focusKey(competencyKey(first));
             }
@@ -2455,20 +2452,27 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         setNotice('');
         track('expandall', (async() => {
             let capped = false;
+            const lost = new Set<number>();
             // Each round opens at least one parent, so the walk ends; the bound on rounds is a guard.
             for (let round = 0; round < 100 && run === expandRun.current; round++) {
-                const step = expandStep(treeRef.current, EXPAND_ALL_BOUND, pagesize);
+                const step = expandStep(treeRef.current, EXPAND_ALL_BOUND, pagesize, lost);
                 capped = step.capped;
                 for (let index = 0; index < step.load.length && run === expandRun.current; index += EXPAND_ALL_PARALLEL) {
                     const batch = step.load.slice(index, index + EXPAND_ALL_PARALLEL)
                         .filter((id) => !hasBranch(treeRef.current, id));
-                    await Promise.all(batch.map((id) => loadPage(id, false)));
+                    await Promise.all(batch.map((id) => loadPage(id, false).catch((error: unknown) => {
+                        if (isRefusal(error)) {
+                            throw error;
+                        }
+                        lost.add(id);
+                    })));
                 }
                 if (run !== expandRun.current) {
                     return;
                 }
                 const ids = [...step.open, ...step.load];
-                commit((current) => ids.reduce((next, id) => setExpanded(next, id, true), current));
+                commit((current) => ids.filter((id) => !lost.has(id)).reduce((next, id) => setExpanded(next, id, true), current));
+                step.load.filter((id) => lost.has(id)).forEach(miss);
                 if (capped || ids.length === 0) {
                     break;
                 }
@@ -4333,6 +4337,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         retryInsights: () => {
             loadInsights().catch(notifyError);
         },
+        /**
+         * Read the companion sections of the selection again.
+         *
+         * @returns {void}
+         */
+        retrySections: () => {
+            if (selectedRef.current !== null) {
+                loadSections(selectedRef.current, true);
+            }
+        },
     };
 
     // The outline's display options, from the page's store.
@@ -4435,14 +4449,17 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         return () => off();
     }, [loadSelection, settled]);
 
+    const {opening: openingnow, paging} = branches;
     /**
-     * The name of a "load more" node.
+     * What is said on the map in the place of children that are not read.
      *
-     * @param {number} remaining How many children are still to load.
-     * @returns {string} The name.
+     * @param {number} parent The parent.
+     * @param {object} unread How many are left, and whether they were lost.
+     * @returns {object} The words.
      */
-    const moreLabel = useCallback((remaining: number): string =>
-        fill(labels.hubv2_loadmore, String(Math.min(remaining, pagesize))), [labels, pagesize]);
+    const moreOf = useCallback((parent: number, unread: Omit<Unread, 'of'>): MoreWords => moreWords(labels, {
+        ...unread, of: parent === ROOT ? framework.shortname : treeRef.current.nodes[parent]?.shortname ?? '',
+    }, paging.includes(parent), pagesize), [labels, pagesize, framework.shortname, paging]);
 
     /**
      * A competency node's accessible name.
@@ -4592,9 +4609,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         selected,
         related: relatedids,
         moving,
+        opening: openingnow,
         labels: {
             roledescription: labels.hubv2_noderole,
-            more: moreLabel,
+            more: moreOf,
             name: nameOf,
             framework: frameworkName,
             picked: labels.hubv2_bulk_picked,
@@ -4605,8 +4623,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         decor,
         picked: cardspicked,
         inside,
-    }), [tree, framework, count, selected, relatedids, moving, labels, moreLabel, nameOf, frameworkName, relatedwords, insidewords,
-        rtl, decor, cardspicked, inside]);
+    }), [tree, framework, count, selected, relatedids, moving, openingnow, labels, moreOf, nameOf, frameworkName, relatedwords,
+        insidewords, rtl, decor, cardspicked, inside]);
 
     graphRef.current = graph;
 
@@ -4616,14 +4634,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         return node.id === mapStop.active ? {...sized, domAttributes: {...sized.domAttributes, tabIndex: 0}} : sized;
     }), [graph, measured, mapStop.active]);
 
-    // Reveal the competency the address named, once, when the server found it in this framework.
+    // Reveal the competency the address named, once, when the server found it in this framework; say so when it is not here.
     const linked = useRef(false);
     useEffect(() => {
         const target = props.reveal;
+        if (props.linkgone && dropLink(rootRef.current?.closest<HTMLElement>('[data-tab-content]') ?? null)) {
+            tellGone();
+        }
         if (linked.current || !target) {
             return;
         }
         linked.current = true;
+        meetLink(target.id);
         track('reveal', ensureVisible(target.id, target.pathids).then(() => {
             if (treeRef.current.nodes[target.id]) {
                 centreOn.current = competencyKey(target.id);
@@ -4631,7 +4653,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             }
             return undefined;
         })).catch(notifyError);
-    }, [props.reveal, ensureVisible, choose]);
+    }, [props.reveal, props.linkgone, ensureVisible, choose, tellGone]);
 
     // After a reload of the pane for this framework (an action on it), open again what the viewer had opened,
     // as many children loaded as before, and select what was selected (carry.ts). Once, at mount.
@@ -4816,6 +4838,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const onMapHover = useCallback((id: number, on: boolean): void => latestTools.current.hoverItem(id, 'map', on), []);
 
+    const emptiness = useEmptiness({
+        labels, framework, count, placing: moving !== null, canimport: props.structures.cancreate, intree: panes.outline,
+        /**
+         * Run what it offers.
+         *
+         * @param {string} action The action.
+         * @returns {void}
+         */
+        run: (action) => runAction(action, null),
+    });
     /**
      * How much of the map's foot the current card's toolbar will take once the whole tree is framed.
      *
@@ -4831,12 +4863,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         first: comesBack, rtl,
         reserve: comingTools(),
         /**
-         * The column a narrow workspace's map opens on.
+         * The column a narrow workspace's map opens on, and that of a structure with no competency, which has words under its card.
          *
          * @returns {object|null} It, null on a wide one.
          */
-        opening: () => (stacked ? openingColumn(graph.positions, FRAMEWORK_ID, selected === null ? null : competencyKey(selected))
-            : null),
+        opening: () => (stacked || emptiness.map !== null
+            ? openingColumn(graph.positions, FRAMEWORK_ID, selected === null ? null : competencyKey(selected)) : null),
         /**
          * The box of the card that is the map's Tab stop.
          *
@@ -4925,9 +4957,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const canvasActions: CanvasActions = useMemo(
         () => ({
             labels, pagesize, rtl, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
-            hover: onMapHover, multiselect: boxes, pick: pickOnMap,
+            hover: onMapHover, multiselect: boxes, pick: pickOnMap, empty: emptiness.map,
         }),
-        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, boxes, pickOnMap]
+        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, boxes, pickOnMap, emptiness.map]
     );
 
     const outlineActions: OutlineActions = {
@@ -4988,12 +5020,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         loadMore: (parent) => loadMoreAndFocus(parent, outlineStop),
         expandAll,
         collapseAll: collapseEverything,
-        /**
-         * Add a top-level competency.
-         *
-         * @returns {void}
-         */
-        add: () => runAction('addtop', null),
         /**
          * Walk the outline with the tree's keys.
          *
@@ -5638,6 +5664,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         <Checker
             labels={labels}
             state={insightsState}
+            told={lens !== 'none'}
             view={filling.check}
             onTurn={turnCheck}
             frameworkname={framework.shortname}
@@ -5775,6 +5802,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             folds={kept.folds}
             related={related}
             insights={insightsState}
+            lenson={lens !== 'none'}
             moving={movingnode}
             moveactions={actionsFor(['move'], selectedcontext)}
             actions={actions}
@@ -6069,7 +6097,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 moving={moving}
                                 relatedcount={relatedcount}
                                 active={outlineStop.active}
-                                loading={loadingBranches}
+                                loading={branches.opening}
+                                paging={branches.paging}
                                 expanding={expanding}
                                 notice={notice}
                                 rtl={rtl}
@@ -6096,6 +6125,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 cue={cueFor(rows, dragged, moves.out)}
                                 message={message('outline')}
                                 legend={treeLegend()}
+                                empty={emptiness.tree}
                                 room={messageroom}
                                 // On a narrow workspace the list is as tall as its rows and the page scrolls past the dock.
                                 dock={stacked ? 0 : coverroom}
@@ -6252,6 +6282,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 {panelSide()}
             </div>
             <div className="visually-hidden" aria-live="polite">{announcement}</div>
+            <div className="visually-hidden" role="status">{branches.said}</div>
+            <div className="visually-hidden" role="alert">{branches.lost}</div>
             {dragging()}
             {overlays()}
         </div>
@@ -6277,23 +6309,25 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
  */
 const Hub = (props: HubProps | EmptyProps): ReactNode => {
     const [labels, setLabels] = useState<Labels | null>(null);
+    const [lost, setLost] = useState(false);
     // The frame's width as the workspace takes its place, by which it is first drawn.
     const [room, setRoom] = useState(0);
-    const frame = useRef<HTMLDivElement>(null);
+    const place = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (frame.current?.isConnected) {
+        if (place.current?.isConnected) {
             track('strings', loadLabels()).then((words) => {
-                setRoom(frame.current?.clientWidth ?? 0);
+                setRoom(place.current?.clientWidth ?? 0);
                 setLabels(words);
                 return null;
-            }).catch(notifyError);
+            }).catch(() => setLost(true));
         }
     }, []);
+    const {wayout, frame} = props;
     if (!labels) {
-        return <Frame wayout={props.wayout} place={frame} busy />;
+        return lost ? <WordsLost wayout={wayout} frame={frame} /> : <Skeleton wayout={wayout} frame={frame} place={place} />;
     }
     return (
-        <Boundary words={labels.hubv2_broken} wayout={props.wayout}>
+        <Boundary labels={labels} wayout={wayout} frame={frame}>
             {props.framework === null ? <EmptyHub {...props} labels={labels} /> : (
                 <ReactFlowProvider>
                     <Workspace {...props} labels={labels} room={room} />

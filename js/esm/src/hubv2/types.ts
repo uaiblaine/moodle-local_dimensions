@@ -329,14 +329,42 @@ export type PanelSection = {
 /** A competency the canvas reveals at mount: the deep link, checked by the server against the framework shown. */
 export type RevealTarget = {id: number, pathids: number[]};
 
-/** What stands in the workspace's place: a link, and what is said while the workspace is waited for. */
-export type WayOut = {url: string, label: string, waiting: string};
+/**
+ * What stands in the workspace's place (hub_map::way_out()): a link, what is said while the workspace is waited for, when that
+ * takes long and when it did not come, and the buttons that load the page and the tab again.
+ */
+export type WayOut = {
+    url: string, label: string, waiting: string, slow: string, lost: string, reload: string, refresh: string,
+};
+
+/**
+ * What the frame in the workspace's place shows of what is coming (hub_map::frame()): the names the server knows, '' for one there
+ * is none of, which panes are drawn, and how wide they were saved, 0 for the first width.
+ */
+export type FrameFacts = {
+    context: string,
+    contexticon: string,
+    structure: string,
+    view: string,
+    // The view of a narrow page, which draws one pane.
+    narrowview: string,
+    layout: 'outline' | 'map' | 'both' | 'none',
+    outline: boolean,
+    map: boolean,
+    panel: boolean,
+    rail: boolean,
+    none: boolean,
+    outlinewidth: number,
+    panelwidth: number,
+};
 
 /** What the page tells whether there is a framework to show or none (classes/output/hub_map.php props()). */
 export type PlaceProps = {
     context: HubContext,
     /** Where to go when the workspace does not start: core's own page of the structures (hub_map::way_out()). */
     wayout: WayOut,
+    /** What the frame shows until the workspace starts. */
+    frame: FrameFacts,
     structures: Structures,
     /** Whether the page's language is written right to left: the tree then grows leftwards. */
     rtl: boolean,
@@ -368,4 +396,6 @@ export type HubProps = PlaceProps & {
     panes: {outline: number, panel: number, panelhidden: boolean},
     /** Whether the viewer is still to be told that the classic view is gone (legacy_repair::forget_classic_hub()). */
     classicgone: boolean,
+    /** Whether the address names a competency that is not here (hub_map::link_gone()); which way it is not is never told. */
+    linkgone: boolean,
 };

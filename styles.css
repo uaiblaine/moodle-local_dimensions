@@ -5284,6 +5284,9 @@ a.local-dimensions-course-act-row:focus-visible {
  * forever. Its own keyframe, so it does not depend on Bootstrap's spinner-border being present.
  */
 .local-dimensions-central-tab-loading {
+    /* Where its spinner stands, from the pane's top; the script writes the middle of what is seen of it (tabs.js). */
+    --local-dimensions-loading-at: 50%;
+
     position: relative;
     min-height: var(--local-dimensions-loading-min-height);
 }
@@ -5295,16 +5298,17 @@ a.local-dimensions-course-act-row:focus-visible {
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 2;
+    /* Over what sticks in the pane: a narrow workspace's bar, at 6, and what stands at its foot. */
+    z-index: 7;
     background-color: var(--local-dimensions-scrim);
 }
 
 .local-dimensions-central-tab-loading::after {
     content: "";
     position: absolute;
-    top: 50%;
+    top: var(--local-dimensions-loading-at);
     left: 50%;
-    z-index: 3;
+    z-index: 8;
     width: 2rem;
     height: 2rem;
     margin: -1rem 0 0 -1rem;
@@ -8466,34 +8470,391 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     z-index: 1036;
 }
 
-/* What stands in the workspace's place until it runs, and where it cannot be drawn: its edge, its bar's room and its height. */
-.local-dimensions-hubv2-frame {
-    min-height: calc(var(--local-dimensions-hubv2-height) + 3.5625rem);
+body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after {
+    top: 50%;
 }
 
+/*
+ * What stands in the workspace's place until it runs, and where it cannot be drawn (workspace_skeleton.mustache, Skeleton.tsx): its
+ * edge, its bar's height and its panes' measures, so that nothing moves as the workspace comes.
+ */
 .local-dimensions-hubv2-framebar {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: flex-end;
+    gap: 0.5rem;
     min-height: 3.5625rem;
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--local-dimensions-line);
+    font-size: 0.875rem;
 }
 
-.local-dimensions-hubv2-frameline,
-.local-dimensions-hubv2-broken {
-    margin: 0;
-    padding: 1rem 0.75rem;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-hubv2-broken {
+/* The names the server knows, where their buttons will be. They are no buttons yet: the edge is the quiet one. */
+.local-dimensions-hubv2-framename {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    min-width: 0;
+    padding: 0 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-md);
     color: var(--local-dimensions-ink);
 }
 
+.local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-context {
+    flex: none;
+    max-width: 12.5rem;
+}
+
+.local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-structure {
+    flex: 0 1 21rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-view {
+    flex: none;
+    border-color: transparent;
+    background-color: var(--local-dimensions-surface-inset);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-frameword {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-frame .local-dimensions-hubv2-framefind {
+    flex: 1 1 6rem;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-framefind > .local-dimensions-sk-block {
+    height: 2.5rem;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
 .local-dimensions-hubv2-frameway {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline: 0.5rem;
+}
+
+.local-dimensions-hubv2-framebody {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: max(var(--local-dimensions-hubv2-least), var(--local-dimensions-hubv2-height));
+}
+
+/* What is said of the wait stands where the tree's head will be, and takes no room of its own. */
+.local-dimensions-hubv2-framesaid {
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    inset-inline: 0;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    color: var(--local-dimensions-ink-muted);
     font-size: 0.875rem;
+    /* Its dots stand at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-frameword-narrow,
+.local-dimensions-hubv2-frameslow,
+.local-dimensions-hubv2-framelost {
+    display: none;
+}
+
+.local-dimensions-central-structure[data-slow]:not([data-stalled]) .local-dimensions-hubv2-frameslow {
+    display: block;
+}
+
+/* The wait is over in vain, by the page's script, or from the start where no script runs: the blocks promise nothing any more. */
+.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-framewait,
+.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-frameblocks,
+body:not(.jsenabled) .local-dimensions-hubv2-framewait,
+body:not(.jsenabled) .local-dimensions-hubv2-frameblocks {
+    display: none;
+}
+
+.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-framefind,
+body:not(.jsenabled) .local-dimensions-hubv2-framefind {
+    visibility: hidden;
+}
+
+.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-framelost,
+body:not(.jsenabled) .local-dimensions-hubv2-framelost {
+    display: inline;
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-frame .local-dimensions-hubv2-frameblocks {
+    /* As tall as the tree's head, over which the words of the wait stand; and the room between two cards (layout.ts GRID). */
+    --local-dimensions-hubv2-frame-head: 3.5rem;
+    --local-dimensions-hubv2-frame-across: 68px;
+    --local-dimensions-hubv2-frame-down: 28px;
+    /* The panel gives way before the tree does, as the workspace's opens (panelwidth.ts openingWidth()). */
+    --local-dimensions-hubv2-frame-panel: max(330px, min(var(--local-dimensions-hubv2-panel-width), 100% - 696px));
+
+    display: flex;
+    flex: 1 1 auto;
+    padding: 0;
+}
+
+.local-dimensions-hubv2-frametree {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--local-dimensions-hubv2-frame-head) 0.5rem 0.5rem 1.25rem;
+}
+
+.local-dimensions-hubv2-frame-both .local-dimensions-hubv2-frametree {
+    flex: 0 1 calc(var(--local-dimensions-hubv2-outline-width) + 0.5rem);
+    border-inline-end: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-framerow {
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+    padding-inline-start: 1.25rem;
+}
+
+.local-dimensions-hubv2-framerow:nth-child(n + 3):nth-child(-n + 5) {
+    padding-inline-start: 2rem;
+}
+
+.local-dimensions-hubv2-framerow .local-dimensions-hubv2-sk-line {
+    width: 9.375rem;
+}
+
+.local-dimensions-hubv2-framerow:nth-child(3n + 2) .local-dimensions-hubv2-sk-line {
+    width: 7.5rem;
+}
+
+.local-dimensions-hubv2-framerow:nth-child(4n + 1) .local-dimensions-hubv2-sk-line {
+    width: 11.25rem;
+}
+
+.local-dimensions-hubv2-framemap {
+    display: flex;
+    flex: 1 0 320px;
+    gap: var(--local-dimensions-hubv2-frame-across);
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--local-dimensions-hubv2-frame-head) 1rem 1rem;
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-framecolumn {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--local-dimensions-hubv2-frame-down);
+}
+
+.local-dimensions-hubv2-framecolumn + .local-dimensions-hubv2-framecolumn {
+    padding-top: 2rem;
+}
+
+.local-dimensions-hubv2-framecard {
+    display: flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    width: 232px;
+    height: 72px;
+    padding: 0.5rem 0.375rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-hubv2-framecard > .local-dimensions-hubv2-sk-mark {
+    height: auto;
+}
+
+.local-dimensions-hubv2-framelines {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-framelines .local-dimensions-hubv2-sk-line + .local-dimensions-hubv2-sk-line {
+    width: 35%;
+}
+
+.local-dimensions-hubv2-framepanel {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: calc(var(--local-dimensions-hubv2-frame-panel) + 0.5rem);
+    padding: 1rem 1.25rem;
+    border-inline-start: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-framepanel > .local-dimensions-hubv2-sk-line:nth-child(-n + 3) {
+    width: 7.5rem;
+}
+
+.local-dimensions-hubv2-framepanel > .local-dimensions-hubv2-sk-line:nth-child(2) {
+    width: 13rem;
+    height: 1.25rem;
+}
+
+.local-dimensions-hubv2-framenumbers {
+    display: flex;
+    gap: 0.5rem;
+    margin-block: 0.375rem;
+}
+
+.local-dimensions-hubv2-framenumbers > .local-dimensions-sk-block {
+    flex: 1 1 0;
+    height: 62px;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+.local-dimensions-hubv2-framesection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-inline: -1.25rem;
+    padding: 1rem 1.25rem 0.375rem;
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-framesection > .local-dimensions-hubv2-sk-line:first-child {
+    width: 35%;
+}
+
+.local-dimensions-hubv2-framerail {
+    flex: none;
+    width: 2.75rem;
+    border-inline-start: 1px solid var(--local-dimensions-line);
+}
+
+/* With no structure to show: where the picture and the words of that will be (EmptyHub.tsx). */
+.local-dimensions-hubv2-layout.local-dimensions-hubv2-frame-none {
+    min-height: 24rem;
+}
+
+.local-dimensions-hubv2-frame-none .local-dimensions-hubv2-framebody {
+    min-height: 20.4375rem;
+}
+
+.local-dimensions-hubv2-framenone {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2rem 1rem;
+}
+
+.local-dimensions-hubv2-framenone > .local-dimensions-sk-block:first-child {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+}
+
+.local-dimensions-hubv2-framenone > .local-dimensions-hubv2-sk-line {
+    width: 15rem;
+}
+
+/* A narrow page has one pane and the peek, under a bar of two lines. The window decides here, and here alone: no script has
+   measured the workspace yet, which on Moodle's own theme is 40 px narrower than the window (panelwidth.ts STACK_BELOW, 816).
+   With a drawer open this may be wrong until it has. */
+@media (max-width: 855.98px) {
+    .local-dimensions-hubv2-frame {
+        min-height: 0;
+    }
+
+    .local-dimensions-hubv2-frame:not(.local-dimensions-hubv2-frame-none) .local-dimensions-hubv2-framebar {
+        flex-wrap: wrap;
+    }
+
+    .local-dimensions-hubv2-frame:not(.local-dimensions-hubv2-frame-none) .local-dimensions-hubv2-framename-context,
+    .local-dimensions-hubv2-frameword-wide,
+    .local-dimensions-hubv2-frame .local-dimensions-hubv2-framefind,
+    .local-dimensions-hubv2-frame-both .local-dimensions-hubv2-framemap,
+    .local-dimensions-hubv2-framerail,
+    .local-dimensions-hubv2-framenumbers,
+    .local-dimensions-hubv2-framesection {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-frameword-narrow {
+        display: inline;
+    }
+
+    .local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-structure {
+        flex: 1 1 100%;
+    }
+
+    .local-dimensions-hubv2-frame:not(.local-dimensions-hubv2-frame-none) .local-dimensions-hubv2-framebody {
+        /* The window less the site's bar and the two lines, as the workspace's panes with the peek. */
+        min-height: max(23rem, calc(100svh - var(--local-dimensions-hubv2-sitebar) - 7.0625rem));
+    }
+
+    .local-dimensions-hubv2-frame .local-dimensions-hubv2-frameblocks {
+        flex-direction: column;
+    }
+
+    .local-dimensions-hubv2-frame-both .local-dimensions-hubv2-frametree {
+        flex: 1 1 auto;
+        border-inline-end: 0;
+    }
+
+    .local-dimensions-hubv2-framepanel {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        width: auto;
+        height: 7rem;
+        padding: 1.25rem;
+        border-top: 1px solid var(--local-dimensions-line);
+        border-inline-start: 0;
+        border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
+        background-color: var(--local-dimensions-surface);
+        box-shadow: var(--local-dimensions-elevation-lg);
+    }
+}
+
+/* In a low window the peek is one line. */
+@media (max-width: 855.98px) and (max-height: 30rem) {
+    .local-dimensions-hubv2-framepanel {
+        justify-content: center;
+        height: 3rem;
+        padding-block: 0;
+    }
+
+    .local-dimensions-hubv2-framepanel > .local-dimensions-hubv2-sk-line:nth-child(odd) {
+        display: none;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-framename,
+    .local-dimensions-hubv2-framefind > .local-dimensions-sk-block {
+        height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-framerow {
+        height: 3rem;
+    }
 }
 
 /* The line that says, once, that the classic view is gone (ClassicGone.tsx): between the bar and what it is about. */
@@ -9687,6 +10048,47 @@ p.local-dimensions-hubv2-popline {
     unicode-bidi: plaintext;
 }
 
+/* A branch that was lost says so in its own row, and what waits for its answer is no link meanwhile. */
+.local-dimensions-hubv2-oline {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    margin-inline-end: 0.5rem;
+    color: var(--local-dimensions-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-orow-more--busy .local-dimensions-hubv2-oline {
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-orow-more--failed .local-dimensions-hubv2-omore {
+    flex: none;
+}
+
+/* In the count's place, and never left out for want of room as a count is. */
+.local-dimensions-hubv2-orow-more > .spinner-border {
+    margin-inline-start: auto;
+}
+
+.local-dimensions-hubv2-orow-more--failed .local-dimensions-hubv2-otoggle,
+.local-dimensions-hubv2-card-more--failed > .fa {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-hubv2-orow-more .spinner-border,
+.local-dimensions-hubv2-card-more .spinner-border,
+.local-dimensions-hubv2-open .spinner-border {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-width: 0.125rem;
+}
+
 .local-dimensions-hubv2-sk-mark {
     flex: none;
     width: 0.25rem;
@@ -9760,8 +10162,49 @@ p.local-dimensions-hubv2-popline {
     font-size: 1.25rem;
 }
 
+.local-dimensions-hubv2-oempty-icon--warning {
+    background-color: var(--local-dimensions-warning-tint);
+    color: var(--local-dimensions-warning-ink);
+}
+
 .local-dimensions-hubv2-emptyhub {
     min-height: 24rem;
+}
+
+/* In the tree it stands right under the structure's row, which is all there is of the list. */
+.local-dimensions-hubv2-treeempty {
+    flex: 1 1 auto;
+}
+
+.local-dimensions-hubv2-tree:has(+ .local-dimensions-hubv2-treeempty) {
+    flex: none;
+}
+
+/* On the map alone it hangs from the structure's card, at one size whatever the zoom; where the map is low or narrow the picture
+   goes, or the words would end under the map's tools. */
+.local-dimensions-hubv2-mapempty {
+    width: 22rem;
+    max-width: calc(100vw - 4rem);
+}
+
+.local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty {
+    padding: 0.5rem 0;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-icon {
+    display: none;
+}
+
+@media (max-height: 47.99rem) {
+    .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-icon {
+        display: none;
+    }
+}
+
+/* A button in a link's look: the colour answers the pointer, no line does. */
+#page-wrapper #page .local-dimensions-hubv2-emptyimport,
+#page-wrapper #page .local-dimensions-hubv2-emptyimport:hover {
+    text-decoration: none;
 }
 
 /* With nothing beside it the context has all the bar. */
@@ -9771,6 +10214,7 @@ p.local-dimensions-hubv2-popline {
 }
 
 .local-dimensions-hubv2-oempty-text {
+    unicode-bidi: plaintext;
     max-width: 36rem;
     margin: 0;
     color: var(--local-dimensions-ink-muted);
@@ -9793,6 +10237,7 @@ p.local-dimensions-hubv2-popline {
 }
 
 .local-dimensions-hubv2-oempty-title {
+    unicode-bidi: plaintext;
     margin: 0;
     color: var(--local-dimensions-ink);
     font-size: 1rem;
@@ -10523,6 +10968,18 @@ button.local-dimensions-hubv2-fold-row:hover {
     pointer-events: none;
 }
 
+/* In the icon's place while an answer is waited for: one element is placed, the ring in it turns. */
+.local-dimensions-hubv2-search-spin {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0.625rem;
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+    color: var(--local-dimensions-brand-fill);
+    pointer-events: none;
+}
+
 .local-dimensions-hubv2-search-field {
     width: 100%;
     height: 2.5rem;
@@ -10549,7 +11006,8 @@ button.local-dimensions-hubv2-fold-row:hover {
         line-height: 2.75rem;
     }
 
-    .local-dimensions-hubv2-search-field {
+    .local-dimensions-hubv2-search-field,
+    .local-dimensions-hubv2-search-spin {
         height: 2.75rem;
     }
 }
@@ -10567,6 +11025,29 @@ button.local-dimensions-hubv2-fold-row:hover {
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
     box-shadow: var(--local-dimensions-elevation-md);
+}
+
+.local-dimensions-hubv2-search-wait {
+    margin: 0;
+    padding: 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty {
+    padding-block: 1.25rem;
+}
+
+/* In a low window the list has room for the words and the button, which the picture would push out of sight. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty {
+        gap: 0.25rem;
+        padding-block: 0.25rem;
+    }
+
+    .local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty-icon {
+        display: none;
+    }
 }
 
 .local-dimensions-hubv2-search-hit {
@@ -10664,6 +11145,42 @@ button.local-dimensions-hubv2-fold-row:hover {
     justify-content: center;
     padding-inline-start: calc(0.5rem + 1px);
     box-shadow: none;
+    /* React Flow takes the pointer from a node that can be neither selected nor dragged, and this one's button with it. */
+    pointer-events: all;
+}
+
+/* It says what became of the children, and asks for them again. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-more--busy,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-more--failed {
+    gap: 0.5rem;
+    justify-content: flex-start;
+}
+
+.local-dimensions-hubv2-card-ask {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-card-lines {
+    display: -webkit-box;
+    /* Wider than its lines at both ends, as the name's box. */
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    text-align: left;
+    unicode-bidi: plaintext;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.local-dimensions-hubv2-card-ask .btn-link {
+    font-size: 0.75rem;
 }
 
 .local-dimensions-hubv2-cardband {

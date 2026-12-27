@@ -1,0 +1,214 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_dimensions/central/workspace_skeleton
+
+    What stands in the workspace's place until its script and its words are there: the bar with the names the server knows, grey
+    blocks in the shape of the panes, what is said meanwhile, and the way out, a plain link to core's own page of the
+    structures.
+
+    The workspace draws the same tree in the same place while it reads its words (js/esm/src/hubv2/Skeleton.tsx), so nothing
+    moves as the one takes the other's place: tests/fixtures/hub_frames.json holds the two equal.
+
+    The page's script says that the wait is long and ends it (amd/src/central/context.js watchWorkspace()), by an attribute of the
+    tab's region; the stylesheet shows the words for it. Without a script the wait is over from the start.
+
+    Context variables required:
+    * wayout (object) {url, label, waiting, slow, lost} · hub_map::way_out()
+    * frame (object) {context, contexticon, structure, view, narrowview, layout, outline, map, panel, rail, none,
+      outlinewidth, panelwidth} · hub_map::frame()
+
+    Example context (json):
+    {
+        "wayout": {
+            "url": "https://example.com/admin/tool/lp/competencyframeworks.php?pagecontextid=1",
+            "label": "Competency frameworks",
+            "waiting": "Loading the competency structure…",
+            "slow": "This is taking longer than usual.",
+            "lost": "The workspace could not be opened."
+        },
+        "frame": {
+            "context": "System",
+            "contexticon": "fa-globe",
+            "structure": "Digital competences for teachers",
+            "view": "Both",
+            "narrowview": "Outline",
+            "layout": "both",
+            "outline": true,
+            "map": true,
+            "panel": true,
+            "rail": false,
+            "none": false,
+            "outlinewidth": 0,
+            "panelwidth": 420
+        }
+    }
+}}
+<div class="local-dimensions-hubv2-layout local-dimensions-hubv2-frame local-dimensions-hubv2-frame-{{frame.layout}}"
+     style="{{#frame.outlinewidth}}--local-dimensions-hubv2-outline-width: {{frame.outlinewidth}}px;{{/frame.outlinewidth}}{{#frame.panelwidth}} --local-dimensions-hubv2-panel-width: {{frame.panelwidth}}px;{{/frame.panelwidth}}">
+    <div class="local-dimensions-hubv2-framebar">
+        <span class="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-context">
+            <i class="fa {{frame.contexticon}}" aria-hidden="true"></i>
+            <span class="local-dimensions-hubv2-frameword">{{frame.context}}</span>
+        </span>
+        {{^frame.none}}
+        <span class="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-structure">
+            <span class="local-dimensions-hubv2-frameword">{{frame.structure}}</span>
+        </span>
+        <span class="local-dimensions-hubv2-framefind local-dimensions-sk" aria-hidden="true">
+            <span class="local-dimensions-sk-block"></span>
+        </span>
+        <span class="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-view">
+            <span class="local-dimensions-hubv2-frameword local-dimensions-hubv2-frameword-wide">{{frame.view}}</span>
+            <span class="local-dimensions-hubv2-frameword local-dimensions-hubv2-frameword-narrow">{{frame.narrowview}}</span>
+        </span>
+        {{/frame.none}}
+        <a class="local-dimensions-hubv2-frameway" href="{{wayout.url}}">{{wayout.label}}</a>
+    </div>
+    <div class="local-dimensions-hubv2-framebody">
+        <p class="local-dimensions-hubv2-framesaid" role="status">
+            <span class="local-dimensions-hubv2-framewait">{{wayout.waiting}}</span>
+            <span class="local-dimensions-hubv2-frameslow">{{wayout.slow}}</span>
+            <span class="local-dimensions-hubv2-framelost">{{wayout.lost}}</span>
+        </p>
+        <div class="local-dimensions-hubv2-frameblocks local-dimensions-sk" aria-hidden="true" aria-busy="true">
+            {{#frame.outline}}
+            <div class="local-dimensions-hubv2-frametree">
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framerow">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+            </div>
+            {{/frame.outline}}
+            {{#frame.map}}
+            <div class="local-dimensions-hubv2-framemap">
+                <div class="local-dimensions-hubv2-framecolumn">
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="local-dimensions-hubv2-framecolumn">
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                    <div class="local-dimensions-hubv2-framecard">
+                        <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-mark"></span>
+                        <div class="local-dimensions-hubv2-framelines">
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                            <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{/frame.map}}
+            {{#frame.panel}}
+            <div class="local-dimensions-hubv2-framepanel">
+                <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                <div class="local-dimensions-hubv2-framenumbers">
+                    <span class="local-dimensions-sk-block"></span>
+                    <span class="local-dimensions-sk-block"></span>
+                    <span class="local-dimensions-sk-block"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framesection">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+                <div class="local-dimensions-hubv2-framesection">
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                    <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                </div>
+            </div>
+            {{/frame.panel}}
+            {{#frame.rail}}
+            <div class="local-dimensions-hubv2-framerail"></div>
+            {{/frame.rail}}
+            {{#frame.none}}
+            <div class="local-dimensions-hubv2-framenone">
+                <span class="local-dimensions-sk-block"></span>
+                <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+                <span class="local-dimensions-sk-block local-dimensions-hubv2-sk-line"></span>
+            </div>
+            {{/frame.none}}
+        </div>
+    </div>
+</div>

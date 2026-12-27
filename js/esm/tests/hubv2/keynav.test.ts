@@ -26,7 +26,7 @@ import {
     branchTarget, entryKey, isTypeAheadKey, keyAction, middleTarget, navOrder, nodeName, panTarget, survivorKey, typeAhead,
 } from '../../src/hubv2/keynav';
 import type {Labels} from '../../src/hubv2/strings';
-import {ROOT, createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -81,6 +81,16 @@ describe('the keyboard walk', () => {
         expect(press('c2', 'ArrowUp')).toEqual({type: 'focus', key: 'm1'});
         expect(press('f', 'ArrowUp')).toEqual({type: 'none'});
         expect(press('c3', 'ArrowDown')).toEqual({type: 'none'});
+    });
+
+    it('stops at a branch that was lost, which asks again', () => {
+        const order = navOrder(failBranch(sample(), 3));
+        expect(order.map((item) => item.key).slice(-2)).toEqual(['c3', 'm3']);
+        expect(keyAction(order, 'c3', {key: 'ArrowRight'})).toEqual({type: 'focus', key: 'm3'});
+        expect(keyAction(order, 'm3', {key: 'Enter'})).toEqual({type: 'loadmore', parent: 3});
+        expect(keyAction(order, 'm3', {key: 'ArrowLeft'})).toEqual({type: 'focus', key: 'c3'});
+        // Closed, it is opened again, which asks as well.
+        expect(keyAction(order, 'c3', {key: 'ArrowLeft'})).toEqual({type: 'collapse', id: 3});
     });
 
     it('jumps Home to the framework and End to the last visible item', () => {
