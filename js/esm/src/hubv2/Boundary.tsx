@@ -60,17 +60,31 @@ const endWait = (within: Element | null, onLine: () => void = () => undefined): 
 };
 
 /**
- * The frame of a workspace whose words never came.
+ * Keep the button in sight for whoever is on it: the page's own line pushes all of this down as it comes, out of a low window.
+ *
+ * @param {HTMLElement|null} button The button.
+ * @returns {void}
+ */
+const keepInSight = (button: HTMLElement | null): void => {
+    if (button && document.activeElement === button) {
+        button.scrollIntoView({block: 'nearest'});
+    }
+};
+
+/**
+ * The frame of a workspace whose words never came. What had the focus in the frame before this one gives it to the button
+ * (useframefocus.ts).
  *
  * @param {object} props The props.
  * @returns {ReactNode} The frame.
  */
 export const WordsLost = ({wayout, frame}: PageProps): ReactNode => {
     const place = useRef<HTMLDivElement>(null);
-    useEffect(() => endWait(place.current), []);
+    const button = useRef<HTMLButtonElement>(null);
+    useEffect(() => endWait(place.current, () => keepInSight(button.current)), []);
     return (
         <Skeleton wayout={wayout} frame={frame} place={place}>
-            <Fallen title={wayout.lost} button={wayout.reload} onPress={loadPageAgain} />
+            <Fallen title={wayout.lost} button={wayout.reload} buttonRef={button} onPress={loadPageAgain} />
         </Skeleton>
     );
 };
@@ -120,21 +134,16 @@ export class Boundary extends Component<BoundaryProps, {broken: boolean, busy: b
     }
 
     /**
-     * Mark the tab, and have the page bring its context line back. That pushes all of this down, out of a low window: whoever is on
-     * the button sees it all the same.
+     * Mark the tab, and have the page bring its context line back.
      *
      * @returns {void}
      */
     componentDidCatch(): void {
-        endWait(this.place.current, () => {
-            if (this.button.current && document.activeElement === this.button.current) {
-                this.button.current.scrollIntoView({block: 'nearest'});
-            }
-        });
+        endWait(this.place.current, () => keepInSight(this.button.current));
     }
 
     /**
-     * Draw the tab again, once at a time.
+     * Draw the tab again, once at a time. The button turns meanwhile, so the page puts no cover with a ring of its own over it.
      *
      * @returns {void}
      */
@@ -144,7 +153,7 @@ export class Boundary extends Component<BoundaryProps, {broken: boolean, busy: b
             return;
         }
         this.setState({busy: true});
-        track('refresh', load('local_dimensions/central/tabs').then((tabs) => tabs.reloadPane(pane)))
+        track('refresh', load('local_dimensions/central/tabs').then((tabs) => tabs.reloadPane(pane, null, {uncovered: true})))
             .catch(notifyError).finally(() => this.setState({busy: false}));
     };
 

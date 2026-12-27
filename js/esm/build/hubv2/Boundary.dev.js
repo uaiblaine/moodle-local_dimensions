@@ -31,16 +31,22 @@ const endWait = /* @__PURE__ */ __name((within, onLine = () => void 0) => {
     }).catch(notifyError);
   }
 }, "endWait");
+const keepInSight = /* @__PURE__ */ __name((button) => {
+  if (button && document.activeElement === button) {
+    button.scrollIntoView({ block: "nearest" });
+  }
+}, "keepInSight");
 const WordsLost = /* @__PURE__ */ __name(({ wayout, frame }) => {
   const place = useRef(null);
-  useEffect(() => endWait(place.current), []);
-  return /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, place, children: /* @__PURE__ */ jsxDEV(Fallen, { title: wayout.lost, button: wayout.reload, onPress: loadPageAgain }, void 0, false, {
+  const button = useRef(null);
+  useEffect(() => endWait(place.current, () => keepInSight(button.current)), []);
+  return /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, place, children: /* @__PURE__ */ jsxDEV(Fallen, { title: wayout.lost, button: wayout.reload, buttonRef: button, onPress: loadPageAgain }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 73,
+    lineNumber: 87,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 72,
+    lineNumber: 86,
     columnNumber: 9
   });
 }, "WordsLost");
@@ -83,20 +89,15 @@ class Boundary extends Component {
     }
   }
   /**
-   * Mark the tab, and have the page bring its context line back. That pushes all of this down, out of a low window: whoever is on
-   * the button sees it all the same.
+   * Mark the tab, and have the page bring its context line back.
    *
    * @returns {void}
    */
   componentDidCatch() {
-    endWait(this.place.current, () => {
-      if (this.button.current && document.activeElement === this.button.current) {
-        this.button.current.scrollIntoView({ block: "nearest" });
-      }
-    });
+    endWait(this.place.current, () => keepInSight(this.button.current));
   }
   /**
-   * Draw the tab again, once at a time.
+   * Draw the tab again, once at a time. The button turns meanwhile, so the page puts no cover with a ring of its own over it.
    *
    * @returns {void}
    */
@@ -106,7 +107,7 @@ class Boundary extends Component {
       return;
     }
     this.setState({ busy: true });
-    track("refresh", load("local_dimensions/central/tabs").then((tabs) => tabs.reloadPane(pane))).catch(notifyError).finally(() => this.setState({ busy: false }));
+    track("refresh", load("local_dimensions/central/tabs").then((tabs) => tabs.reloadPane(pane, null, { uncovered: true }))).catch(notifyError).finally(() => this.setState({ busy: false }));
   }, "refresh");
   /**
    * Draw what it holds, or the words.
@@ -129,17 +130,17 @@ class Boundary extends Component {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-        lineNumber: 162,
+        lineNumber: 171,
         columnNumber: 25
       },
       this
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 161,
+      lineNumber: 170,
       columnNumber: 21
     }, this) : children }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 159,
+      lineNumber: 168,
       columnNumber: 13
     }, this);
   }

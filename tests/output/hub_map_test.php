@@ -165,7 +165,8 @@ final class hub_map_test extends advanced_testcase {
      * The whole of what the page is told is compared, by the address alone as the difference: anything that told the cases apart
      * would tell that a competency exists. The viewer reads the site's structures and not the category's.
      *
-     * Changes that must make it fail: say why; tell it for one that is here, or where the address names none; leave it unsaid.
+     * Changes that must make it fail: say why; tell it for one that is here, or where the address names none; leave it unsaid, or
+     * unsaid where there is no structure; tell it while a category is still to be chosen.
      *
      * @return void
      */
@@ -200,7 +201,7 @@ final class hub_map_test extends advanced_testcase {
 
         $missing = $told(1 + (int) $DB->get_field_sql('SELECT MAX(id) FROM {competency}'));
         $this->assertSame(
-            ['reveal' => null, 'linkgone' => true],
+            ['linkgone' => true, 'reveal' => null],
             array_intersect_key(json_decode($missing, true), ['reveal' => 0, 'linkgone' => 0])
         );
         $gone = [
@@ -211,6 +212,28 @@ final class hub_map_test extends advanced_testcase {
         foreach ($gone as $why => $competencyid) {
             $this->assertSame($missing, $told($competencyid), $why);
         }
+
+        // Where there is no structure to show, the hub with none tells the same.
+        $empty = \context_coursecat::instance((int) $generator->create_category()->id);
+        $elsewhere = function (int $competencyid, int $categoryid) use ($PAGE): string {
+            $tab = new \local_dimensions\output\dynamictabs\structure(['contexttype' => 'coursecat', 'categoryid' => $categoryid,
+                'locked' => 0, 'frameworkid' => 0, 'competencyid' => $competencyid]);
+            return $tab->export_for_template($PAGE->get_renderer('core'))['mapprops'];
+        };
+        $props = json_decode($elsewhere($deletedid, (int) $empty->instanceid), true);
+        $this->assertSame([null, true], [$props['framework'], $props['linkgone']]);
+        $this->assertArrayNotHasKey('reveal', $props);
+        foreach ($gone + ['of a structure shown elsewhere' => (int) $here->get('id')] as $why => $competencyid) {
+            $this->assertSame(
+                $elsewhere($deletedid, (int) $empty->instanceid),
+                $elsewhere($competencyid, (int) $empty->instanceid),
+                $why
+            );
+        }
+        $this->assertFalse(json_decode($elsewhere(0, (int) $empty->instanceid), true)['linkgone']);
+        // While a category is still to be chosen nothing was looked for, so nothing is told.
+        $waiting = json_decode($elsewhere($deletedid, 0), true);
+        $this->assertSame([true, false], [$waiting['context']['needscategory'], $waiting['linkgone']]);
 
         // Controls: one that is here, and an address that names none.
         $found = json_decode($told((int) $here->get('id')), true);

@@ -38,6 +38,9 @@ import type {NodePage} from './types';
 import {useAnnouncer} from './useannouncer';
 import {useSlowly} from './useslowly';
 
+/** What was asked for: a parent's children, and how many of them were read as it was asked, null for none of them. */
+export type Asked = {parent: number, had: number | null};
+
 /** What the hook needs of the workspace. */
 export type BranchesHost = {
     labels: Labels,
@@ -66,8 +69,29 @@ export type Branches = {
     // Read on, or again; it resolves with the first competency the page brought, null for none. `stays` is asked as the answer
     // comes, before anything is drawn: whether the person is still where they asked.
     next: (parent: number, stays?: () => boolean) => Promise<number | null>,
-    // Note one that something else asked for in vain.
-    miss: (parent: number) => void,
+    // Note those that something else asked for in vain, and say so once for all of them.
+    miss: (lost: Asked[]) => void,
+};
+
+/**
+ * How many of a parent's children are read.
+ *
+ * @param {object} tree The tree.
+ * @param {number} parent The parent, or ROOT.
+ * @returns {number|null} The number, null where no page of them was.
+ */
+export const readOf = (tree: Tree, parent: number): number | null => tree.branches[parent]?.ids.length ?? null;
+
+/**
+ * Whether what a lost request asked for is there all the same: another one has read it meanwhile, or no more of it is missing.
+ *
+ * @param {object} tree The tree as it is.
+ * @param {object} asked What was asked for.
+ * @returns {boolean} Whether it is.
+ */
+const cameAnyway = (tree: Tree, {parent, had}: Asked): boolean => {
+    const branch = tree.branches[parent];
+    return branch !== undefined && (had === null || branch.ids.length > had || branch.ids.length >= branch.total);
 };
 
 /**
@@ -95,28 +119,45 @@ export const useBranches = (host: BranchesHost): Branches => {
     const nameOf = (parent: number): string => (parent === ROOT ? rootname : treeRef.current.nodes[parent]?.shortname ?? '');
 
     /**
-     * Take what a request ended in: a lost one is noted, and told, unless the branch was closed or is gone meanwhile.
+     * Take what was lost: each is noted in its branch's place, and all are told at once, since the region says the last thing it
+     * was given. One that is there all the same is opened, as was asked, and one whose competency is gone is nothing.
      *
-     * @param {number} parent The parent.
-     * @param {boolean} asked Whether the branch is still wanted.
+     * @param {Array} asked What was asked for.
+     * @returns {void}
+     */
+    const miss = useCallback((asked: Asked[]): void => {
+        const {commit, treeRef: tree, labels: words, rootname: root} = latest.current;
+        const lost = asked.filter((one) => !cameAnyway(tree.current, one));
+        commit((current) => asked.reduce((next, one) => (lost.includes(one) ? failBranch(next, one.parent)
+            : setExpanded(next, one.parent, true)), current));
+        const [first, ...others] = lost.map(({parent}) => parent).filter((parent) => tree.current.failed.includes(parent));
+        if (first === undefined) {
+            return;
+        }
+        if (others.length > 0) {
+            alarm(fill(words.hubv2_branches_failed, String(others.length + 1)));
+            return;
+        }
+        const of = first === ROOT ? root : tree.current.nodes[first].shortname;
+        alarm(hasBranch(tree.current, first) ? words.hubv2_more_failed : fill(words.hubv2_branch_failed, of));
+    }, [alarm]);
+
+    /**
+     * Take what a request ended in: a refusal is whoever asked's to report, and what was closed meanwhile is wanted no more.
+     *
+     * @param {object} asked What was asked for.
+     * @param {boolean} wanted Whether the branch still is.
      * @param {*} error The rejection.
      * @returns {void}
      */
-    const lose = useCallback((parent: number, asked: boolean, error: unknown): void => {
+    const lose = useCallback((asked: Asked, wanted: boolean, error: unknown): void => {
         if (isRefusal(error)) {
             throw error;
         }
-        const {commit, treeRef: tree, labels: words, rootname: root} = latest.current;
-        const before = tree.current;
-        if (!asked) {
-            return;
+        if (wanted) {
+            miss([asked]);
         }
-        commit((current) => failBranch(current, parent));
-        if (tree.current !== before) {
-            const of = parent === ROOT ? root : tree.current.nodes[parent].shortname;
-            alarm(hasBranch(tree.current, parent) ? words.hubv2_more_failed : fill(words.hubv2_branch_failed, of));
-        }
-    }, [alarm]);
+    }, [miss]);
 
     const asked = useCallback((parent: number): boolean => out.current.has(parent), []);
 
@@ -134,7 +175,7 @@ export const useBranches = (host: BranchesHost): Branches => {
         alarm('');
         return track('children', read(id, false))
             .then((page) => commit((current) => setExpanded(insertChildren(current, id, page), id, true)))
-            .catch((error: unknown) => lose(id, true, error))
+            .catch((error: unknown) => lose({parent: id, had: null}, true, error))
             .finally(() => {
                 out.current.delete(id);
                 setOpening((current) => current.filter((other) => other !== id));
@@ -146,6 +187,7 @@ export const useBranches = (host: BranchesHost): Branches => {
         if (out.current.has(parent)) {
             return Promise.resolve(null);
         }
+        const had = readOf(tree.current, parent);
         out.current.add(parent);
         setPaging((current) => [...current, parent]);
         alarm('');
@@ -155,15 +197,13 @@ export const useBranches = (host: BranchesHost): Branches => {
             commit((current) => insertChildren(current, parent, page, true));
             return stayed ? page.items.find((item) => !before.has(item.id))?.id ?? null : null;
         }).catch((error: unknown) => {
-            lose(parent, isExpanded(tree.current, parent), error);
+            lose({parent, had}, isExpanded(tree.current, parent), error);
             return null;
         }).finally(() => {
             out.current.delete(parent);
             setPaging((current) => current.filter((other) => other !== parent));
         });
     }, [alarm, lose]);
-
-    const miss = useCallback((parent: number): void => lose(parent, true, null), [lose]);
 
     /**
      * What is said of what is waited for: the branch asked for last.

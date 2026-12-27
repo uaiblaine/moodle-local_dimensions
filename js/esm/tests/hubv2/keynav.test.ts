@@ -23,7 +23,8 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, middleTarget, navOrder, nodeName, panTarget, survivorKey, typeAhead,
+    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, survivorKey,
+    typeAhead,
 } from '../../src/hubv2/keynav';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, failBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
@@ -479,6 +480,22 @@ describe('when the map moves after a branch opens on it', () => {
         expect(landed({x: 500, y: 262}, ltr as {x: number, y: number}, narrow).x).toBe(16);
         const rtl = branchTarget(at(500, 262), [at(180, 262)], {x: 0, y: 0, zoom: 1}, narrow, [], true);
         expect(landed({x: 500, y: 262}, rtl as {x: number, y: number}, narrow).x + size.width).toBe(500 - 16);
+    });
+
+    it('brings in whole the card of a branch that was lost, where a phone has no room for its parent beside it', () => {
+        const phone = {width: 390, height: 600};
+        const [origin, parent, card] = [{x: 0, y: 0, zoom: 1}, at(16, 262), at(336, 262)];
+        const lost = lostTarget(parent, [card], origin, phone, []) as {x: number, y: number};
+        expect(lost).not.toBeNull();
+        expect(landed(card, lost, phone).x + size.width).toBe(390 - 16);
+        // Control: of a branch that was read the parent stays, and the children are cut.
+        expect(branchTarget(parent, [card], origin, phone, [])).toBeNull();
+        const mirrored = lostTarget(at(134, 262), [at(-186, 262)], origin, phone, [], true) as {x: number, y: number};
+        expect(landed({x: -186, y: 262}, mirrored, phone).x).toBe(16);
+        // Where both fit neither is lost sight of, and nothing moves for one that is in view.
+        expect(lostTarget(at(500, 262), [at(820, 262)], origin, view, [])).toEqual({x: 676, y: 300});
+        expect(lostTarget(at(100, 262), [at(420, 262)], origin, view, [])).toBeNull();
+        expect(lostTarget(at(100, 262), [], origin, view, [])).toBeNull();
     });
 
     it('lifts the boxes off the overview map', () => {

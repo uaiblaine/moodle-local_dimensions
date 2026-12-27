@@ -409,7 +409,8 @@ const MORE_CLASSES: Record<MoreWords['state'], string> = {
  * The pseudo-node in the place of children that are not read: loads the parent's next page, says that it is on its way, or that it
  * was lost, and asks for it again.
  *
- * The press gives the focus to the item and not to its button, which goes while the page is on its way.
+ * All of the card is pressed for it, as the tree's row is: a finger misses the button, which is a line of small text. The press
+ * gives the focus to the item and not to its button, which goes while the page is on its way.
  *
  * @param {object} props The node's props.
  * @returns {ReactNode} The card.
@@ -429,7 +430,7 @@ export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
     };
     return (
         <div dir={rtl ? 'rtl' : undefined} aria-busy={words.state === 'busy' ? true : undefined}
-            className={MORE_CLASSES[words.state]}>
+            className={MORE_CLASSES[words.state]} onClick={words.action ? onAsk : undefined}>
             <Handles source={false} />
             {words.state === 'busy' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : null}
             {words.state === 'failed' ? <i className="fa fa-triangle-exclamation" aria-hidden="true" /> : null}
@@ -437,7 +438,7 @@ export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
                 {words.state === 'more' ? null : <span className="local-dimensions-hubv2-card-lines">{words.line}</span>}
                 {words.action ? (
                     <button type="button" className={words.state === 'failed' ? 'btn btn-link btn-sm p-0 nodrag nopan'
-                        : 'btn btn-sm btn-outline-secondary nodrag nopan'} tabIndex={-1} onClick={onAsk}>
+                        : 'btn btn-sm btn-outline-secondary nodrag nopan'} tabIndex={-1}>
                         {words.action}
                     </button>
                 ) : null}

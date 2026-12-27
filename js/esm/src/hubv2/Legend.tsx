@@ -149,7 +149,7 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
                 <div className="local-dimensions-hubv2-legend-body">
                     {view.status === 'failed' ? (
                         <span className="local-dimensions-hubv2-legend-failed" role="alert">
-                            {labels.hubv2_insights_failed}
+                            <span>{labels.hubv2_insights_failed}</span>
                             <button type="button" className="btn btn-link btn-sm p-0" onClick={onRetry}>
                                 {labels.hubv2_insights_retry}
                             </button>

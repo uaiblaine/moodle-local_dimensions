@@ -157,6 +157,68 @@ describe('a workspace whose words never come', () => {
     });
 });
 
+describe('the focus of whoever waits on the way out', () => {
+    let come: (labels: Labels) => void;
+    let fail: (reason: Error) => void;
+    /**
+     * The page as the server draws it, somebody on the way out, and the hub mounted over its frame.
+     *
+     * @param {Function} before What happens before the script comes.
+     * @returns {Promise<void>}
+     */
+    const mount = async(before: () => void = () => way()?.focus()): Promise<void> => {
+        words = () => new Promise((resolve, reject) => {
+            [come, fail] = [resolve, reject];
+        });
+        document.body.innerHTML = `<button>elsewhere</button><div data-tab-content="structure"><div data-region="structure"
+            data-testid="region"><div data-testid="mount"><a class="local-dimensions-hubv2-frameway" href="/core"
+            data-page="1">${WAY.label}</a></div></div></div>`;
+        before();
+        render(<Hub {...PROPS} />, {container: screen.getByTestId('mount')});
+        await settle();
+        // The page's own frame is gone.
+        expect(way()).not.toHaveAttribute('data-page');
+    };
+    const elsewhere = (): HTMLElement => screen.getByRole('button', {name: 'elsewhere'});
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('is on the same link of this script\'s frame, and in the workspace\'s tab once it comes', async() => {
+        await mount();
+        expect(way()).toHaveFocus();
+        come(LABELS);
+        await settle();
+        expect(screen.getByText('drawn')).toBeInTheDocument();
+        expect(screen.getByTestId('region')).toHaveFocus();
+    });
+
+    it('is on the button that loads the page again when the words are lost, in sight under the page\'s own line', async() => {
+        await mount();
+        const seen = jest.fn(() => expect(follow).toHaveBeenCalledTimes(1));
+        HTMLElement.prototype.scrollIntoView = seen;
+        fail(new Error('Failed to fetch'));
+        await settle();
+        expect(screen.getByRole('button', {name: 'Reload the page'})).toHaveFocus();
+        expect(seen).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays with whoever is elsewhere, or went there meanwhile, and is given to nobody who had none', async() => {
+        await mount(() => elsewhere().focus());
+        expect(elsewhere()).toHaveFocus();
+        way()?.focus();
+        elsewhere().focus();
+        come(LABELS);
+        await settle();
+        expect(elsewhere()).toHaveFocus();
+        await mount(() => undefined);
+        expect(document.body).toHaveFocus();
+        come(LABELS);
+        await settle();
+        expect(document.body).toHaveFocus();
+    });
+});
+
 describe('a workspace that breaks', () => {
     const Part = ({broken, over}: {broken: boolean, over?: boolean}): ReactNode => {
         if (broken) {
@@ -225,7 +287,9 @@ describe('a workspace that breaks', () => {
         fireEvent.click(refresh());
         fireEvent.click(refresh());
         await settle();
-        expect(reloadPane.mock.calls).toEqual([[screen.getByTestId('pane')]]);
+        // The button has the ring: the page's cover would lay another over its name.
+        expect(refresh().querySelectorAll('.spinner-border')).toHaveLength(1);
+        expect(reloadPane.mock.calls).toEqual([[screen.getByTestId('pane'), null, {uncovered: true}]]);
         expect(refresh()).toHaveAttribute('aria-disabled', 'true');
         const lost = new Error('Failed to fetch');
         fail(lost);

@@ -248,11 +248,13 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
   }
   return { x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
 }, "branchTarget");
+const lostTarget = /* @__PURE__ */ __name((parent, cards, viewport, view, obstacles, rtl = false) => cards.length === 0 ? null : branchTarget(cards[0], [parent], viewport, view, obstacles, !rtl), "lostTarget");
 export {
   branchTarget,
   entryKey,
   isTypeAheadKey,
   keyAction,
+  lostTarget,
   middleTarget,
   navOrder,
   nodeName,

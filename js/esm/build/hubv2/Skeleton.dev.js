@@ -182,7 +182,7 @@ const Skeleton = /* @__PURE__ */ __name(({ wayout, frame, place, children }) => 
             lineNumber: 125,
             columnNumber: 21
           }),
-          /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-frameway", href: wayout.url, children: wayout.label }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-frameway", href: wayout.url, title: wayout.label, children: wayout.label }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
             lineNumber: 136,
             columnNumber: 17

@@ -112,10 +112,12 @@ export type Brought = {back: number[], gone: number, left: number};
  *
  * @param {object} kept The set.
  * @param {object} host What it needs.
- * @returns {Promise} Resolves with what came of it; rejects when something could not be read.
+ * @returns {Promise} Resolves with what came of it; rejects when something could not be read, once all the rest was.
  */
 export const bring = async({placed, loaded}: Kept, host: ReturnHost): Promise<Brought> => {
     const read = new Set<number>();
+    // What the first branch that could not be read failed with, and those branches: the others are brought back first.
+    const failed = new Map<number, unknown>();
     let left = 0;
     /**
      * Read the branches of a path that the tree lacks, as far as they were read before, unless they are too many.
@@ -135,7 +137,7 @@ export const bring = async({placed, loaded}: Kept, host: ReturnHost): Promise<Br
                 break;
             }
             read.add(parent);
-            await host.read(parent, Math.max(1, loaded[parent] ?? 1));
+            await host.read(parent, Math.max(1, loaded[parent] ?? 1)).catch((error: unknown) => failed.set(parent, error));
         }
         return true;
     };
@@ -143,7 +145,7 @@ export const bring = async({placed, loaded}: Kept, host: ReturnHost): Promise<Br
     for (const {id, pathids} of placed) {
         if (!host.has(id) && !await readPath(pathids)) {
             left++;
-        } else if (!host.has(id)) {
+        } else if (!host.has(id) && ![ROOT, ...pathids].some((parent) => failed.has(parent))) {
             elsewhere.push(id);
         }
     }
@@ -162,6 +164,9 @@ export const bring = async({placed, loaded}: Kept, host: ReturnHost): Promise<Br
                 gone += host.has(id) ? 0 : 1;
             }
         }
+    }
+    if (failed.size > 0) {
+        throw [...failed.values()][0];
     }
     return {back: placed.map(({id}) => id).filter(host.has), gone, left};
 };

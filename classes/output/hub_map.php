@@ -166,6 +166,7 @@ final class hub_map {
         'hubv2_area_on',
         'hubv2_branch_failed',
         'hubv2_branch_opening',
+        'hubv2_branches_failed',
         'hubv2_broken',
         'hubv2_broken_safe',
         'hubv2_bulk_act',
@@ -395,6 +396,7 @@ final class hub_map {
         'hubv2_done_recommend',
         'hubv2_done_required',
         'hubv2_done_required_one',
+        'hubv2_drag_first',
         'hubv2_drag_in',
         'hubv2_drag_into',
         'hubv2_drag_intop',
@@ -1148,7 +1150,7 @@ final class hub_map {
      * The canvas's props, from what the tab resolved for the selected framework, or for none.
      *
      * Without a framework the workspace draws its bar and why it is empty, and nothing else is told: the keys are
-     * framework (null), context, wayout, frame, structures and rtl. The two shapes are HubProps and EmptyProps in
+     * framework (null), context, wayout, frame, structures, rtl and linkgone. The two shapes are HubProps and EmptyProps in
      * js/esm/src/hubv2/types.ts, told apart by `framework`.
      *
      * @param competency_framework|null $framework The framework shown, null when the context lists none or waits for a
@@ -1166,9 +1168,9 @@ final class hub_map {
      * @param array $display The viewer's saved structure section (helper::get_central_prefs()); empty for none saved.
      * @param bool $classicgone Whether the viewer is still to be told that the classic view is gone.
      * @param bool $linkgone Whether the address names a competency that is not here ({@see link_gone()}).
-     * @return array Keys: framework, context, wayout, frame ({@see frame()}), structures, rtl, roots, pagesize, rulesmodules,
-     *     courseoutcomes, moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a plugin adds
-     *     panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone, linkgone.
+     * @return array Keys: framework, context, wayout, frame ({@see frame()}), structures, rtl, linkgone, roots, pagesize,
+     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a
+     *     plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
      */
     public static function props(
         ?competency_framework $framework,
@@ -1206,6 +1208,7 @@ final class hub_map {
             ],
             // The page's language decides the direction the tree grows in, as it decides the page's.
             'rtl' => right_to_left(),
+            'linkgone' => $linkgone,
         ];
         if (!$framework) {
             return $everywhere;
@@ -1237,7 +1240,6 @@ final class hub_map {
                 'panelhidden' => $panes['panelhidden'] ?? false,
             ],
             'classicgone' => $classicgone,
-            'linkgone' => $linkgone,
         ];
     }
 

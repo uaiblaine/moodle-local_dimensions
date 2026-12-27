@@ -24,7 +24,7 @@ import {act, render} from '@testing-library/react';
 import {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Labels} from '../../src/hubv2/strings';
-import {ROOT, createTree, isExpanded, setExpanded, visibleItems} from '../../src/hubv2/tree';
+import {ROOT, createTree, insertChildren, isExpanded, setExpanded, visibleItems} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {NodePage, StructureNode} from '../../src/hubv2/types';
 import {useBranches} from '../../src/hubv2/usebranches';
@@ -33,6 +33,7 @@ import type {Branches} from '../../src/hubv2/usebranches';
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 
 const labels = {'hubv2_branch_opening': 'Opening {$a}', 'hubv2_branch_failed': '{$a} failed', 'hubv2_more_failed': 'rest failed',
+    'hubv2_branches_failed': '{$a} branches failed',
     'core:loading': 'Loading'} as unknown as Labels;
 const node = (id: number, parentid: number, haschildren = false): StructureNode =>
     ({id, parentid, shortname: `C${id}`, haschildren} as StructureNode);
@@ -195,16 +196,78 @@ describe('the rest of a branch', () => {
     });
 });
 
+describe('a request that is lost after another one brought the same', () => {
+    const PAGE = {items: [node(11, 1)], total: 60};
+    const WHOLE = [[1, 11, 'more 1', 2, 'more 0'], ['', '']];
+    const elsewhere = (page: NodePage, append = false): void => act(() =>
+        commit((current) => insertChildren(current, 1, page, append)));
+
+    it('is nothing when a key asked for it, and the branch is open as was asked', async() => {
+        const {end} = start(() => branches.open(1));
+        elsewhere(PAGE);
+        answers[0].fail(LOST);
+        await run(() => end);
+        expect([rows(), said()]).toEqual(WHOLE);
+    });
+
+    it('is nothing when "Expand all" asked for it', async() => {
+        const {end} = start(() => branches.open(1));
+        answers[0].come(PAGE);
+        await run(() => end);
+        await run(() => branches.miss([{parent: 1, had: null}]));
+        expect([rows(), said()]).toEqual(WHOLE);
+        // Control: the one beside it was read by nobody.
+        await run(() => branches.miss([{parent: 2, had: null}]));
+        expect([rows(), said()]).toEqual([[1, 11, 'more 1', 2, 'lost 2', 'more 0'], ['', 'C2 failed']]);
+    });
+
+    it('is nothing when the row of a lost branch, or of a next page, asked for it', async() => {
+        await run(() => branches.miss([{parent: 1, had: null}]));
+        const again = start(() => branches.next(1));
+        elsewhere(PAGE);
+        answers[0].fail(LOST);
+        await run(() => again.end);
+        expect([rows(), said()]).toEqual(WHOLE);
+        const next = start(() => branches.next(1));
+        elsewhere({items: [node(12, 1)], total: 60}, true);
+        answers[1].fail(LOST);
+        await run(() => next.end);
+        expect([rows(), said()]).toEqual([[1, 11, 12, 'more 1', 2, 'more 0'], ['', '']]);
+        // The others were deleted meanwhile: no more of it is missing.
+        const last = start(() => branches.next(1));
+        elsewhere({items: [node(12, 1)], total: 1});
+        answers[2].fail(LOST);
+        await run(() => last.end);
+        expect([rows(), said()]).toEqual([[1, 12, 2, 'more 0'], ['', '']]);
+        // Control: the next page of the first level is still missing.
+        const rest = start(() => branches.next(ROOT));
+        answers[3].fail(LOST);
+        await run(() => rest.end);
+        expect(said()[1]).toBe('rest failed');
+    });
+});
+
 describe('what was lost', () => {
+    it('is told in one message with how many they are', async() => {
+        const heard: (string | null)[] = [];
+        const watch = new MutationObserver(() => heard.push(document.querySelector('[role="alert"]')?.textContent ?? null));
+        watch.observe(document.querySelector('[role="alert"]') as Element, {childList: true, characterData: true, subtree: true});
+        await run(() => branches.miss([{parent: 1, had: null}, {parent: 9, had: null}, {parent: 2, had: null}]));
+        expect(rows()).toEqual([1, 'lost 1', 2, 'lost 2', 'more 0']);
+        // One whose competency is gone has no row, and is not counted.
+        expect(heard).toEqual(['2 branches failed']);
+        watch.disconnect();
+    });
+
     it('is no longer said once it was read or closed by another way', async() => {
-        await run(() => branches.miss(1));
+        await run(() => branches.miss([{parent: 1, had: null}]));
         expect([rows(), said()[1]]).toEqual([[1, 'lost 1', 2, 'more 0'], 'C1 failed']);
         act(() => commit((current) => setExpanded(current, 1, false)));
         expect(said()[1]).toBe('');
     });
 
     it('is nothing where the competency is gone', async() => {
-        await run(() => branches.miss(9));
+        await run(() => branches.miss([{parent: 9, had: null}]));
         expect(said()).toEqual(['', '']);
     });
 });

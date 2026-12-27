@@ -210,16 +210,18 @@ wide bar's tools, which are 36 in a strip of 44. Everything a finger or a drag d
 What waits, what is empty and what failed say so where the thing itself would be, and the rest goes on working.
 
 - **A branch** has a turning ring while it is read. One that could not be read is a row of the outline and a card of the map with **Try
-  again**, reached by the same keys; closing the branch forgets it. **Expand all** asks for it once more.
+  again**, reached by the same keys; closing the branch forgets it. **Expand all** asks for it once more, and says how many it could not
+  load. **Refresh** opens the other branches again and keeps what was selected and picked in them.
 - **The search** says that it is searching, that it found nothing for those words, with **Clear the search**, or that it could not be made,
   with **Try again**. The commands' list never says that there is none before it knows.
 - **A structure with no competency** says how to start, by the name its first level has, with **Add competency** and, for whoever may make
   structures, **Import from CSV**, which makes a structure or updates the one with the file's ID number. Whoever only reads is told that it
   is empty.
 - **A context with no structure** says which context it is, and offers a new structure and the import or, to whoever only reads, another
-  context.
-- **An address to a competency that is not here** opens the structure it names and says, once, that the competency could not be found. It says the
-  same of one that was deleted, of one of another structure and of one that you may not read.
+  context. A hub opened from a category's own menu stays there, and offers no other.
+- **An address to a competency that is not here** opens the structure it names, if there is one, and says, once, that the
+  competency could not be found. It says the same of one that was deleted, of one of another structure and of one that you may
+  not read.
 - **The workspace itself**: when its words do not come it offers **Reload the page**; when it cannot be drawn it offers **Refresh the
   tab**. What was saved is safe in both.
 

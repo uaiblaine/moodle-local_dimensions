@@ -42,6 +42,7 @@ import {fill} from './strings';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
 import {useNoList} from './openlist';
+import {useLinkGone} from './uselinkgone';
 import {usePlaces} from './useplace';
 import {useExpandedVisit} from './useexpanded';
 import {useRedraw} from './useredraw';
@@ -54,7 +55,7 @@ import type {StructureForm} from './usestructures';
  * @param {object} props The page's props and the loaded labels.
  * @returns {ReactNode} It.
  */
-const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labels}): ReactNode => {
+const EmptyHub = ({labels, context, structures, rtl, linkgone}: EmptyProps & {labels: Labels}): ReactNode => {
     const root = useRef<HTMLDivElement>(null);
     const title = useRef<HTMLParagraphElement>(null);
     const contextbutton = useRef<HTMLButtonElement>(null);
@@ -78,6 +79,7 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
     useBarFocus(root, (place) => (place === 'context' ? contextbutton.current : null) ?? title.current);
     useExpandedVisit(root);
     useNoList(root);
+    useLinkGone(root, linkgone, labels);
 
     /**
      * Open the form's window, or close it with null.
@@ -139,7 +141,8 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                         </button>
                     </>
                 ) : null}
-                {waiting ? null : (
+                {/* A hub entered from a category's own menu stays there: no other context to advise, and the bar has the name. */}
+                {waiting || context.locked ? null : (
                     <p className="local-dimensions-hubv2-oempty-text">
                         {fill(labels.hubv2_empty_context, contextName(labels, context))}
                     </p>

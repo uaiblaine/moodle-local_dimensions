@@ -133,7 +133,7 @@ const Skeleton = ({wayout, frame, place, children}: FrameProps): ReactNode => {
                         </span>
                     </>
                 )}
-                <a className="local-dimensions-hubv2-frameway" href={wayout.url}>{wayout.label}</a>
+                <a className="local-dimensions-hubv2-frameway" href={wayout.url} title={wayout.label}>{wayout.label}</a>
             </div>
             <div className="local-dimensions-hubv2-framebody">
                 {children ?? (

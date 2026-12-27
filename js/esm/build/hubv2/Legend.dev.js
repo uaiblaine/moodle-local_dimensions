@@ -139,7 +139,11 @@ const Legend = /* @__PURE__ */ __name((props) => {
         }) : null,
         open ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-legend-body", children: [
           view.status === "failed" ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-failed", role: "alert", children: [
-            labels.hubv2_insights_failed,
+            /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_insights_failed }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
+              lineNumber: 152,
+              columnNumber: 29
+            }),
             /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
               lineNumber: 153,

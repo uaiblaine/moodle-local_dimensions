@@ -104,12 +104,13 @@ export const paneArgs = (pane) => {
  * @param {Object} [args] Override arguments; defaults to the pane dataset.
  * @param {Object} [options] Reload options.
  * @param {Boolean} [options.quiet] Suppress the busy cover — for the in-place, scroll-preserving reloads.
+ * @param {Boolean} [options.uncovered] Say that the tab is read and draw no cover over it, for a caller whose own button turns.
  * @param {Function} [options.commit] Writes down the place that `args` name (the pane's dataset, the address, the saved
  *     preference). Run once the answer is there, right before it is drawn: never by a reload that fails, which leaves the old
  *     content on the page, nor by one that a newer reload took over.
  * @return {Promise<void>}
  */
-export const reloadPane = async(pane, args, {quiet = false, commit = null} = {}) => {
+export const reloadPane = async(pane, args, {quiet = false, uncovered = false, commit = null} = {}) => {
     const useargs = args || paneArgs(pane);
     // Capture whether keyboard focus is inside the content we are about to replace.
     const refocus = pane.contains(document.activeElement);
@@ -118,8 +119,10 @@ export const reloadPane = async(pane, args, {quiet = false, commit = null} = {})
     pane[RELOAD_GENERATION] = generation;
     // Show the busy cover unless the caller keeps it quiet (the in-place, scroll-preserving paths).
     if (!quiet) {
-        pane.style.setProperty(LOADING_AT, `${middleInSight(pane)}px`);
-        pane.classList.add(LOADING_CLASS);
+        if (!uncovered) {
+            pane.style.setProperty(LOADING_AT, `${middleInSight(pane)}px`);
+            pane.classList.add(LOADING_CLASS);
+        }
         pane.setAttribute('aria-busy', 'true');
         tell(true);
     }

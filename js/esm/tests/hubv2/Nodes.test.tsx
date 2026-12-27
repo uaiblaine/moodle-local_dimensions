@@ -200,8 +200,18 @@ describe('the card in the place of children that are not read', () => {
     it('gives the focus to the item as it is pressed: its button goes while they are on their way', () => {
         const loadMore = jest.fn();
         fireEvent.click(more('failed', loadMore).querySelector('button') as HTMLElement);
-        expect(loadMore).toHaveBeenCalledWith(4);
+        expect(loadMore.mock.calls).toEqual([[4]]);
         expect(screen.getByTestId('item')).toHaveFocus();
+    });
+
+    it('is pressed all over, as the tree\'s row is, and not while they are on their way', () => {
+        const loadMore = jest.fn();
+        const failed = more('failed', loadMore);
+        fireEvent.click(failed);
+        fireEvent.click(failed.querySelector('.fa-triangle-exclamation') as HTMLElement);
+        expect(loadMore.mock.calls).toEqual([[4], [4]]);
+        fireEvent.click(more('busy', loadMore));
+        expect(loadMore).toHaveBeenCalledTimes(2);
     });
 });
 

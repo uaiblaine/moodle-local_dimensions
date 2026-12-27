@@ -37,6 +37,7 @@ const forget = /* @__PURE__ */ __name((frameworkid) => {
 }, "forget");
 const bring = /* @__PURE__ */ __name(async ({ placed, loaded }, host) => {
   const read = /* @__PURE__ */ new Set();
+  const failed = /* @__PURE__ */ new Map();
   let left = 0;
   const readPath = /* @__PURE__ */ __name(async (pathids) => {
     const missing = [ROOT, ...pathids].filter((parent) => !read.has(parent) && host.loaded(parent) < Math.max(1, loaded[parent] ?? 1));
@@ -48,7 +49,7 @@ const bring = /* @__PURE__ */ __name(async ({ placed, loaded }, host) => {
         break;
       }
       read.add(parent);
-      await host.read(parent, Math.max(1, loaded[parent] ?? 1));
+      await host.read(parent, Math.max(1, loaded[parent] ?? 1)).catch((error) => failed.set(parent, error));
     }
     return true;
   }, "readPath");
@@ -56,7 +57,7 @@ const bring = /* @__PURE__ */ __name(async ({ placed, loaded }, host) => {
   for (const { id, pathids } of placed) {
     if (!host.has(id) && !await readPath(pathids)) {
       left++;
-    } else if (!host.has(id)) {
+    } else if (!host.has(id) && ![ROOT, ...pathids].some((parent) => failed.has(parent))) {
       elsewhere.push(id);
     }
   }
@@ -75,6 +76,9 @@ const bring = /* @__PURE__ */ __name(async ({ placed, loaded }, host) => {
         gone += host.has(id) ? 0 : 1;
       }
     }
+  }
+  if (failed.size > 0) {
+    throw [...failed.values()][0];
   }
   return { back: placed.map(({ id }) => id).filter(host.has), gone, left };
 }, "bring");

@@ -185,9 +185,9 @@ final class structure_view_test extends advanced_testcase {
 
         $props = $data['decoded'];
         $this->assertSame(
-            ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes',
-                'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes', 'classicgone',
-                'linkgone'],
+            ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'linkgone', 'roots', 'pagesize', 'rulesmodules',
+                'courseoutcomes', 'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes',
+                'classicgone'],
             array_keys($props)
         );
         $this->assertSame('none', $props['lens']);
@@ -411,7 +411,10 @@ final class structure_view_test extends advanced_testcase {
         $this->assertNotNull($this->export(['view' => 'map'])['decoded']['framework'], 'Control: the site has one');
 
         $waiting = $this->export(['contexttype' => 'coursecat', 'categoryid' => 0, 'view' => 'map']);
-        $this->assertSame(['framework', 'context', 'wayout', 'frame', 'structures', 'rtl'], array_keys($waiting['decoded']));
+        $this->assertSame(
+            ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'linkgone'],
+            array_keys($waiting['decoded'])
+        );
         // The frame is of the one the workspace is told about.
         $this->assertTrue($waiting['frame']['none']);
         $this->assertSame($waiting['decoded']['frame'], $waiting['frame']);
@@ -677,7 +680,8 @@ final class structure_view_test extends advanced_testcase {
             foreach (['framework-select', 'switch-view', 'class="alert', 'structure-subheader'] as $server) {
                 $this->assertStringNotContainsString($server, $html);
             }
-            $this->assertSame(1, preg_match('/<a class="local-dimensions-hubv2-frameway" href="([^"]+)">([^<]+)</', $html, $link));
+            $anchor = '/<a class="local-dimensions-hubv2-frameway" href="([^"]+)"[^>]*>([^<]+)</';
+            $this->assertSame(1, preg_match($anchor, $html, $link));
             $drawn = ['url' => html_entity_decode($link[1]), 'label' => $link[2]];
             $told = json_decode($context['mapprops'], true)['wayout'];
             $this->assertSame($drawn, array_intersect_key($told, $drawn));

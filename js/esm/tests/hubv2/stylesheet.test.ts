@@ -278,6 +278,14 @@ describe('a card of the map', () => {
         expect(rule(`${P}card${P}card-more`)['pointer-events']).toBe('all');
     });
 
+    it('has the words of an empty structure end over the map\'s tools in a low window: two lines and no more', () => {
+        const low = css.slice(css.indexOf('@media (max-height: 30rem) {\n    .local-dimensions-hubv2-mapempty'));
+        const within = low.slice(0, low.indexOf('\n}\n'));
+        expect(within).toMatch(/-mapempty \S+-oempty \{\s+flex-flow: row wrap;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-title \{\s+flex: 1 0 100%;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-text \{\s+display: none;/);
+    });
+
     it('has an edge that takes no room, so no state of it moves the text', () => {
         expect(rule(`${P}card`).border).toBeUndefined();
         expect(rule(`${P}card::before`)).toMatchObject({'position': 'absolute', 'inset': '0', 'pointer-events': 'none',
@@ -481,6 +489,37 @@ describe('a narrow workspace', () => {
         tips.forEach(([name, body]) =>
             expect([name.includes(':not(:focus-visible)'), body.trim()]).toEqual([true, 'display: none;']));
     });
+});
+
+describe('the frame in a narrow workspace\'s place', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('has two lines in its bar whatever the way out is called, which is cut where the second one ends', () => {
+        // Neither is wider than its part of the line, so the way out never asks for a third one.
+        const way = says(`${P}frame:not(${P}frame-none) ${P}frameway`);
+        const view = Number(/max-width: ([\d.]+)rem;/.exec(says(`${P}frame ${P}framename-view`))?.[1]);
+        const rest = Number(/max-width: calc\(100% - ([\d.]+)rem\);/.exec(way)?.[1]);
+        expect(rest - view).toBe(Number(/([\d.]+)rem/.exec(rule(`${P}framebar`).gap)?.[1]));
+        ['overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;'].forEach((part) => expect(way).toContain(part));
+    });
+
+    it('has room for the three lines a long wait takes on the narrowest page', () => {
+        const least = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/.exec(says(`${P}frame ${P}frameblocks`))?.[1]);
+        const slow = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/
+            .exec(says(`.local-dimensions-central-structure[data-slow] ${P}frameblocks`))?.[1]);
+        // A line of its words is 21 px: 0.875rem at 1.5.
+        expect(slow - least).toBeGreaterThanOrEqual(1.25);
+    });
+});
+
+describe('what is said of a wait, of nothing found and of a failure', () => {
+    it.each(['frameslow', 'search-wait', 'palette-none', 'framesaid', 'oempty-title', 'oempty-text', 'failed > p',
+        'insights-failed > p', 'legend-failed > span'].map((name) => [name]))(
+        'ends at its own end on a page written right to left: %s', (name) => {
+            const said = rules.filter(({names}) => names.some((selector) => selector.endsWith(`-hubv2-${name}`)));
+            expect(said.map(({body}) => body).join()).toContain('unicode-bidi: plaintext;');
+        }
+    );
 });
 
 describe('the message about a move', () => {

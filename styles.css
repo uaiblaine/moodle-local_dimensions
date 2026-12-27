@@ -8577,6 +8577,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 
 .local-dimensions-central-structure[data-slow]:not([data-stalled]) .local-dimensions-hubv2-frameslow {
     display: block;
+    /* A block has a direction of its own to find: the line above's is not handed down. */
+    unicode-bidi: plaintext;
 }
 
 /* The wait is over in vain, by the page's script, or from the start where no script runs: the blocks promise nothing any more. */
@@ -8804,6 +8806,20 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
         flex: 1 1 100%;
     }
 
+    /* The bar has two lines whatever the way out is called: the two of the second one share it, and are cut at their own end. */
+    .local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-view {
+        max-width: 6rem;
+    }
+
+    .local-dimensions-hubv2-frame:not(.local-dimensions-hubv2-frame-none) .local-dimensions-hubv2-frameway {
+        max-width: calc(100% - 6.5rem);
+        overflow: hidden;
+        text-align: left;
+        text-overflow: ellipsis;
+        unicode-bidi: plaintext;
+        white-space: nowrap;
+    }
+
     .local-dimensions-hubv2-frame:not(.local-dimensions-hubv2-frame-none) .local-dimensions-hubv2-framebody {
         /* The window less the site's bar and the two lines, as the workspace's panes with the peek. */
         min-height: max(23rem, calc(100svh - var(--local-dimensions-hubv2-sitebar) - 7.0625rem));
@@ -8830,6 +8846,13 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
         border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
         background-color: var(--local-dimensions-surface);
         box-shadow: var(--local-dimensions-elevation-lg);
+    }
+}
+
+/* The words of a long wait take three lines here, and the grey rows give way to them as they come. */
+@media (max-width: 22rem) {
+    .local-dimensions-central-structure[data-slow] .local-dimensions-hubv2-frameblocks {
+        --local-dimensions-hubv2-frame-head: 4.75rem;
     }
 }
 
@@ -10201,6 +10224,22 @@ p.local-dimensions-hubv2-popline {
     }
 }
 
+/* In a low window there is one line for the title and one for the ways, and the tools are right under them. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty {
+        flex-flow: row wrap;
+        justify-content: center;
+    }
+
+    .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-title {
+        flex: 1 0 100%;
+    }
+
+    .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-text {
+        display: none;
+    }
+}
+
 /* A button in a link's look: the colour answers the pointer, no line does. */
 #page-wrapper #page .local-dimensions-hubv2-emptyimport,
 #page-wrapper #page .local-dimensions-hubv2-emptyimport:hover {
@@ -11032,6 +11071,9 @@ button.local-dimensions-hubv2-fold-row:hover {
     padding: 0.75rem;
     color: var(--local-dimensions-ink-muted);
     font-size: 0.875rem;
+    /* Its dots stand at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty {
@@ -11145,8 +11187,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     justify-content: center;
     padding-inline-start: calc(0.5rem + 1px);
     box-shadow: none;
-    /* React Flow takes the pointer from a node that can be neither selected nor dragged, and this one's button with it. */
+    /* React Flow takes the pointer from a node that can be neither selected nor dragged, and this one is pressed. */
     pointer-events: all;
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-more:not(.local-dimensions-hubv2-card-more--busy) {
+    cursor: pointer;
 }
 
 /* It says what became of the children, and asks for them again. */
@@ -13538,6 +13584,9 @@ button.local-dimensions-hubv2-linkname:hover {
     padding: 0.75rem 1rem;
     color: var(--local-dimensions-ink-muted);
     font-size: 0.875rem;
+    /* Its stop stands at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-palette-foot {
@@ -14270,6 +14319,14 @@ button.local-dimensions-hubv2-linkname:hover {
     background-color: var(--local-dimensions-danger-tint);
     color: var(--local-dimensions-danger-ink);
     font-size: 0.875rem;
+}
+
+/* What a failure says ends at its own end, as in the tree. */
+.local-dimensions-hubv2-failed > p,
+.local-dimensions-hubv2-insights-failed > p,
+.local-dimensions-hubv2-legend-failed > span {
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* The button's own grey is under 4.5:1 on that ground. */

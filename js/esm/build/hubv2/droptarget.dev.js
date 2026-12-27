@@ -16,7 +16,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { parentKey } from "./graph";
-import { ROOT, ancestors, isWithin } from "./tree";
+import { ROOT, ancestors, childrenOf, isWithin } from "./tree";
 const TOP_UNTIL = 0.3;
 const BOTTOM_FROM = 0.7;
 const CLIMB = 16;
@@ -54,12 +54,13 @@ const under = /* @__PURE__ */ __name(({ rows, tree, source }, parent, after, lin
     return { kind: "same" };
   }
   const inside = rows.findIndex((row) => row.key === parentKey(parent));
+  const known = tree.branches[parent] ? total : childrenOf(tree, parent);
   return {
     kind: "place",
     place: after === "last" ? { parent, position: after, after: others[total - 1] ?? null, before: null } : { parent, position, after, before: others[position] ?? null },
     line,
     inside: inside < 0 ? null : inside,
-    total: tree.branches[parent] ? total + 1 : null
+    total: known === null ? null : known + 1
   };
 }, "under");
 const onCompetency = /* @__PURE__ */ __name((scene, index, zone, climb) => {

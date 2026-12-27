@@ -205,9 +205,10 @@ final class hub_workspace_contract_test extends \basic_testcase {
     /**
      * The workspace says what is waited for and what was lost, for both panes, and hands on what the page tells of its link.
      *
-     * Changes that must make it fail: draw neither region, or as a part of a pane; never read `linkgone`; tell it without asking
-     * whether it was told; let a second press on a card whose children are on their way take the first one's wait, after which
-     * the map brings nothing into view.
+     * Changes that must make it fail: draw neither region, or as a part of a pane; never read `linkgone`; let a second press on a
+     * card whose children are on their way take the first one's wait, after which the map brings nothing into view; have a reload
+     * bring back what was open without saying what was lost of it; tell each branch "Expand all" lost by itself; bring the card of
+     * a lost branch into view as if it were its children; let the frame go without noting who had the focus in it.
      *
      * @return void
      */
@@ -215,11 +216,19 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
         $this->assertStringContainsString('<div className="visually-hidden" role="status">{branches.said}</div>', $hub);
         $this->assertStringContainsString('<div className="visually-hidden" role="alert">{branches.lost}</div>', $hub);
-        $this->assertMatchesRegularExpression('/if \(props\.linkgone && dropLink\([^;]*\)\) \{\s+tellGone\(\);/', $hub);
+        $this->assertStringContainsString('useLinkGone(rootRef, props.linkgone, labels);', $hub);
         $this->assertStringContainsString('meetLink(target.id);', $hub);
         $this->assertSame(1, preg_match('/\n    const openBranch = .*?\n    \}, \[/s', $hub, $opens));
         $this->assertMatchesRegularExpression('/\|\| asked\(id\)\) \{\s+return;.*revealing\.current = id;/s', $opens[0]);
         $this->assertStringNotContainsString('role="status"', $this->source('js/esm/src/hubv2/Outline.tsx'));
+        $this->assertSame(1, preg_match('/await openAgain\(carry, \{.*?\n            \}\);/s', $hub, $again));
+        $this->assertMatchesRegularExpression('/\n\s+miss,\n/', $again[0]);
+        $this->assertStringContainsString('miss([...lost]', $hub);
+        $this->assertStringContainsString('hasBranch(treeRef.current, id) ? branchTarget : lostTarget;', $hub);
+        // As the words come, and as they are lost.
+        $this->assertSame(1, preg_match('/\nconst Hub = .*/s', $hub, $mount));
+        $this->assertMatchesRegularExpression('/noteFocus\(\);[^}]*setLabels\(words\);/', $mount[0]);
+        $this->assertMatchesRegularExpression('/noteFocus\(\);\s+setLost\(true\);/', $mount[0]);
     }
 
     /**
@@ -465,11 +474,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
         $this->assertSame(1, preg_match('/\n    const reveal = useCallback\(.*?\n        \}\), \[/s', $hub, $reveal));
         $this->assertStringContainsString('goTo(id, pathids, {', $reveal[0]);
-        $this->assertStringContainsString('tellGone();', $reveal[0]);
-        $this->assertMatchesRegularExpression(
-            '/\n    const tellGone = useCallback\(\(\): void => \{\s+load\([^;]*toast\.add\(labels\.hubv2_reveal_gone,/',
-            $hub
-        );
+        $this->assertStringContainsString('tellGone(labels);', $reveal[0]);
         $this->assertMatchesRegularExpression('/choose\(found, cause\);\s*lowerSheet\(\'led\'\);\s*\},/', $reveal[0]);
         $this->assertSame(1, substr_count($reveal[0], 'lowerSheet('));
         $this->assertMatchesRegularExpression('/path\.then\(\(pathids\) => reveal\(id, pathids\b/', $hub);

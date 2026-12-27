@@ -368,9 +368,11 @@ export type PlaceProps = {
     structures: Structures,
     /** Whether the page's language is written right to left: the tree then grows leftwards. */
     rtl: boolean,
+    /** Whether the address names a competency that is not here (hub_map::link_gone()); which way it is not is never told. */
+    linkgone: boolean,
 };
 
-/** The props where the context lists no framework, or waits for a category: nothing but the place. */
+/** The props where the context lists no framework, or waits for a category: nothing but the place and what became of the link. */
 export type EmptyProps = PlaceProps & {framework: null};
 
 /** The props of the workspace over a framework. */
@@ -396,6 +398,4 @@ export type HubProps = PlaceProps & {
     panes: {outline: number, panel: number, panelhidden: boolean},
     /** Whether the viewer is still to be told that the classic view is gone (legacy_repair::forget_classic_hub()). */
     classicgone: boolean,
-    /** Whether the address names a competency that is not here (hub_map::link_gone()); which way it is not is never told. */
-    linkgone: boolean,
 };

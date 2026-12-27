@@ -1,1 +1,1 @@
-s/\}\)\.catch\(\(\) => setLost\(true\)\);/}).catch(() => undefined);/;
+s/                setLost\(true\);/                void lost;/;

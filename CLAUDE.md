@@ -578,14 +578,17 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   none. Whoever ends the wait marks the region (`endWait()`), or a second message comes at 20 s.
 - **What was lost of the tree is noted beside the branches** (`tree.failed`, `failBranch()`), never as an empty branch: `hasBranch()` would
   stop everybody from asking again. It is a `more` item with `failed`, so the row, the card, the arrows and a drag know it already. What
-  a person opens or reads on is asked by `usebranches.ts`, once at a time (`asked()`); what else reads a branch hands its loss to `miss()`.
-  A refusal of the server's is no loss (`isRefusal()`).
+  a person opens or reads on is asked by `usebranches.ts`, once at a time (`asked()`); what else reads a branch hands its loss to `miss()`,
+  all of them in one call, each with how many children it had: another request may have brought the same (`cameAnyway()`). A refusal of the
+  server's is no loss (`isRefusal()`). What a reload opens again is `openagain.ts`, where no branch stops the others.
+- **What goes with the focus gives it on**: the frame through `useframefocus.ts`, the workspace that falls through `Boundary`. A new thing in the
+  frame that takes the focus has to be one of its cases.
 - **A wait is told by `useSlowly()`**, after half a second, in a region outside of what waits, once for both panes; a failure at once, once:
   with a lens on the legend has it, and the panel has no role (`told`). Something that has no answer yet is `waiting`, never "none"
   (`usesearch.ts`).
 - **An address to what is not here has one answer** (`hub_map::link_gone()`), whichever way it is not: a word that told them apart would tell
-  that the competency exists. The page tells it once (`linkgone.ts`), since core draws the tab twice as it opens. Gates of these five:
-  `mutations/hub_widths.conf`.
+  that the competency exists. The page tells it once (`linkgone.ts`), since core draws the tab twice as it opens, with a structure or none
+  (`uselinkgone.ts`), and not while a category is still to be chosen. Gates of these six: `mutations/hub_widths.conf`.
 - **What the classic hub alone read is retired** (`hub_map::RETIRED_DISPLAY`): `clean_display()` drops it from every write and
   `legacy_repair` took it out of what was stored. `structure.showhidden` is the workspace's own list's and stays. The mark
   `classicgone` is made by the upgrade alone and taken away by a write that names it `false` alone. Gates: `mutations/hub_without_classic.conf`.

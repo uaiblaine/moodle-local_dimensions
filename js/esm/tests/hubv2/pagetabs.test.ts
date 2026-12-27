@@ -351,6 +351,20 @@ describe('a tab that is read again', () => {
         expect([status(), at('plans')]).toEqual(['', '']);
     });
 
+    it('says so of one that is not covered, for a button that turns by itself', async() => {
+        await open('plans');
+        const reading = reload('plans', {uncovered: true});
+        const covered = (): boolean => pane('plans').classList.contains('local-dimensions-central-tab-loading');
+        expect([status(), covered(), at('plans'), pane('plans').getAttribute('aria-busy')]).toEqual(['Loading', false, '', 'true']);
+        await reading;
+        expect([status(), pane('plans').hasAttribute('aria-busy')]).toEqual(['', false]);
+        // Control: any other is.
+        const other = reload('plans');
+        expect(covered()).toBe(true);
+        await other;
+        expect(covered()).toBe(false);
+    });
+
     it('goes on saying it for the later of two', async() => {
         await open('plans');
         const answers: ((value: unknown) => void)[] = [];

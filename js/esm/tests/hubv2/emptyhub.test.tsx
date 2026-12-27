@@ -32,6 +32,7 @@ import {FRAME, WAY} from './frames';
 
 const follow = jest.fn();
 const showFramework = jest.fn().mockResolvedValue(undefined);
+const toast = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/repository', () => ({CATEGORY_PAGE: 25, searchCategories: jest.fn().mockResolvedValue([])}));
 jest.mock('../../src/hubv2/amd', () => ({
@@ -40,7 +41,7 @@ jest.mock('../../src/hubv2/amd', () => ({
         'local_dimensions/central/context': {follow},
         'local_dimensions/central/preferences': {getNav: () => ({showhiddencats: false})},
         'local_dimensions/central/structure': {showFramework, whenNothingIsOpen: (task: () => void) => task()},
-        'local_dimensions/central/toast': {add: jest.fn().mockResolvedValue(undefined)},
+        'local_dimensions/central/toast': {add: (...said: unknown[]) => toast(...said)},
     }[name] ?? {}),
 }));
 
@@ -64,8 +65,8 @@ const labels = new Proxy({} as Labels, {
  * @param {object} props The props.
  * @returns {object} The tab.
  */
-const Tab = ({children, stalled}: {children: ReactNode, stalled?: string}): ReactNode => (
-    <div data-tab-content="structure">
+const Tab = ({children, stalled, competencyid}: {children: ReactNode, stalled?: string, competencyid?: string}): ReactNode => (
+    <div data-tab-content="structure" data-competencyid={competencyid}>
         <div data-region="structure" data-testid="region" data-stalled={stalled}>{children}</div>
     </div>
 );
@@ -82,7 +83,7 @@ const settle = (): Promise<void> => act(async() => {
 });
 
 beforeEach(() => {
-    [follow, showFramework].forEach((mock) => mock.mockClear());
+    [follow, showFramework, toast].forEach((mock) => mock.mockClear());
     window.matchMedia = jest.fn().mockReturnValue({matches: false});
     takeFocus();
 });
@@ -91,10 +92,10 @@ describe('the hub with no structure', () => {
     const SITE = {type: 'system' as const, id: 0, name: '', path: '', hidden: false, locked: false, needscategory: false,
         cansystem: true, offershidden: false};
     const STRUCTURES = {contextid: 12, children: false, cancreate: true, canscalespage: true, scalesurl: '/scales'};
-    const hub = (extra: Partial<EmptyProps> = {}, stalled?: string): ReactNode => (
-        <Tab stalled={stalled}>
+    const hub = (extra: Partial<EmptyProps> = {}, stalled?: string, competencyid?: string): ReactNode => (
+        <Tab stalled={stalled} competencyid={competencyid}>
             <EmptyHub framework={null} context={SITE} wayout={WAY} frame={FRAME}
-                structures={STRUCTURES} rtl={false} labels={labels} {...extra} />
+                structures={STRUCTURES} rtl={false} linkgone={false} labels={labels} {...extra} />
         </Tab>
     );
     const named = (name: string): HTMLElement | null => screen.queryByRole('button', {name});
@@ -225,12 +226,28 @@ describe('the hub with no structure', () => {
         fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
         // Whoever stays in the category they came from has nowhere to go, and whoever may make one makes it.
         rerender(hub({context: {...arts, locked: true}, structures: reads}));
-        expect(named('hubv2_empty_change')).toBeNull();
+        expect([named('hubv2_empty_change'), screen.queryByText(/^in /)]).toEqual([null, null]);
+        expect(screen.getByText('Arts')).toBeInTheDocument();
         rerender(hub({context: arts}));
         expect([named('hubv2_empty_change'), named('central_frameworks_new') !== null]).toEqual([null, true]);
         // Where a category is still to be chosen nothing was looked at.
         rerender(hub({context: {...arts, id: 0, name: '', needscategory: true}, structures: reads}));
         expect(screen.queryByText(/^in /)).toBeNull();
+    });
+
+    it('tells of the competency the address names, which is not here either, once however often it is drawn', async() => {
+        const tell = async(linkgone: boolean, competencyid: string): Promise<string | undefined> => {
+            const {unmount} = render(hub({linkgone}, undefined, competencyid));
+            await settle();
+            const {competencyid: names} = (screen.getByTestId('region').parentElement as HTMLElement).dataset;
+            unmount();
+            return names;
+        };
+        // Control: a category is still to be chosen, so the server found nothing out.
+        expect([await tell(false, '905'), toast.mock.calls]).toEqual(['905', []]);
+        expect([await tell(true, '905'), toast.mock.calls]).toEqual(['0', [['hubv2_reveal_gone', {type: 'warning'}]]]);
+        await tell(true, '905');
+        expect(toast).toHaveBeenCalledTimes(1);
     });
 
     it('covers the page\'s line again when it comes late, and leaves it alone when it does not', async() => {

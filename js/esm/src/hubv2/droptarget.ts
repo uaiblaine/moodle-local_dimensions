@@ -31,7 +31,7 @@
 import {parentKey} from './graph';
 import type {Place} from './movesteps';
 import type {OutlineRow} from './outlinerows';
-import {ROOT, ancestors, isWithin} from './tree';
+import {ROOT, ancestors, childrenOf, isWithin} from './tree';
 import type {Tree} from './tree';
 
 /** The part of a row, from its top, that is before it, and the part from which it is after it. */
@@ -71,7 +71,7 @@ export type Gap = {row: number, inset: number} | null;
  * Where a drop would land.
  *
  * A place has a line under a row at a level, or none when it is "inside, last"; the row of the parent that would receive it,
- * null when that is not drawn; and how many children the parent would have, null while its branch was never read.
+ * null when that is not drawn; and how many children the parent would have, null where nobody told of one whose branch is not read.
  */
 export type Target =
     | {kind: 'place', place: Place, line: {row: number, level: number} | null, inside: number | null, total: number | null}
@@ -156,6 +156,8 @@ const under = ({rows, tree, source}: Scene, parent: number, after: number | null
         return {kind: 'same'};
     }
     const inside = rows.findIndex((row) => row.key === parentKey(parent));
+    // The source is drawn, so it is not among children that are not read.
+    const known = tree.branches[parent] ? total : childrenOf(tree, parent);
     return {
         kind: 'place',
         place: after === 'last'
@@ -163,7 +165,7 @@ const under = ({rows, tree, source}: Scene, parent: number, after: number | null
             : {parent, position, after, before: others[position] ?? null},
         line,
         inside: inside < 0 ? null : inside,
-        total: tree.branches[parent] ? total + 1 : null,
+        total: known === null ? null : known + 1,
     };
 };
 

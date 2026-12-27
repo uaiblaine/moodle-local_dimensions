@@ -169,7 +169,8 @@ class structure extends \core\output\dynamic_tabs\base {
             hub_map::resolve_lens((string) ($data['lens'] ?? ''), (string) $display['lens']),
             $display,
             $saved['classicgone'],
-            hub_map::link_gone($asked, $reveal)
+            // While a category is still to be chosen nothing was looked for, so nothing is known of it.
+            !$resolved['needscategory'] && hub_map::link_gone($asked, $reveal)
         );
 
         return [
