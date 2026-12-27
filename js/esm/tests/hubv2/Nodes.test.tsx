@@ -21,10 +21,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
+import type {Viewport} from '../../src/hubv2/keynav';
 import type {ItemMark} from '../../src/hubv2/lenses';
+import type {MoreWords} from '../../src/hubv2/morewords';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from '../../src/hubv2/Nodes';
 import type {CanvasActions} from '../../src/hubv2/Nodes';
 import type {Labels} from '../../src/hubv2/strings';
@@ -33,8 +35,9 @@ import type {StructureNode} from '../../src/hubv2/types';
 // The library's parts need its store, and draw nothing that these tests read.
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({
     Handle: () => null,
-    NodeToolbar: ({children, className}: {children: unknown, className: string}) =>
-        jest.requireActual('react').createElement('div', {className}, children),
+    // What stands by a card, and on which side.
+    NodeToolbar: ({position, className, children}: {position: string, className: string, children: ReactNode}) =>
+        <div className={className} data-position={position}>{children}</div>,
     Position: {Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom'},
 }));
 
@@ -46,7 +49,7 @@ const labels: Labels = new Proxy({
 const toggle = jest.fn();
 const actions: CanvasActions = {
     labels, pagesize: 25, rtl: false, toggle, loadMore: jest.fn(), toolsFor: () => null, menuOpen: null, press: jest.fn(),
-    hover: jest.fn(), multiselect: false, pick: jest.fn(),
+    hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
 };
 
 /**
@@ -75,8 +78,8 @@ const draw = (Card: (props: never) => ReactNode, data: unknown, context: Partial
 const competency = (node: Partial<StructureNode> = {}, extra: Partial<CompetencyData> = {}): CompetencyData => ({
     kind: 'competency', node: {id: 7, shortname: 'Domain A', idnumber: 'DA', taxonomy: 'Competency', haschildren: false,
         ruletype: null, rulelabel: '', bgcolor: '', ...node} as StructureNode,
-    expanded: false, childcount: null, depth: 1, moving: false, mark: null, relations: 0, findings: 0, impact: false, picked: false,
-    inside: 0, link: null,
+    expanded: false, opening: false, childcount: null, depth: 1, moving: false, mark: null, relations: 0, findings: 0,
+    impact: false, picked: false, inside: 0, link: null,
     ...extra,
 });
 
@@ -150,8 +153,17 @@ describe('a competency\'s card', () => {
     });
 });
 
+/**
+ * The words of a card in the place of children that are not read.
+ *
+ * @param {string} state What it says.
+ * @returns {object} The words.
+ */
+const words = (state: MoreWords['state']): MoreWords =>
+    ({state, line: 'LINE', action: state === 'busy' ? '' : 'ACTION', name: 'NAME'});
+
 describe('a card while a press links two', () => {
-    const words = (card: HTMLElement) => card.querySelector(`${P}linkwords`)?.textContent ?? null;
+    const told = (card: HTMLElement) => card.querySelector(`${P}linkwords`)?.textContent ?? null;
     const looks = {open: {look: 'open', words: 'Press', said: ''}, related: {look: 'related', words: 'Its line', said: ''},
         refused: {look: 'refused', words: 'Never', said: 'Never'}, first: {look: 'first', words: '', said: 'chosen'}} as const;
 
@@ -163,19 +175,35 @@ describe('a card while a press links two', () => {
 
     it('says under it what a press would do, once the pointer is on it', () => {
         const card = draw(CompetencyNode, competency({}, {link: looks.open}));
-        expect(words(card)).toBeNull();
+        expect(told(card)).toBeNull();
         fireEvent.mouseEnter(card);
-        expect(words(card)).toBe('Press');
+        expect(told(card)).toBe('Press');
         // Drawing alone: its name says why it is refused.
         expect(card.querySelector(`${P}dragwords`)).toHaveAttribute('aria-hidden', 'true');
         fireEvent.mouseLeave(card);
-        expect(words(card)).toBeNull();
+        expect(told(card)).toBeNull();
+    });
+
+    it('says it over the card where there is no room under it, and asks again as the map moves', () => {
+        let [room, moved] = [true, (): void => undefined];
+        const side = {over: (id: number) => id === 4 && !room, read: () => ({x: 0, y: 0, zoom: 1}),
+            subscribe: (listener: (view: Viewport) => void) => {
+                moved = () => listener({x: 0, y: 9, zoom: 1});
+                return () => undefined;
+            }};
+        const card = draw(CompetencyNode, competency({id: 4}, {link: looks.open}), {side});
+        fireEvent.mouseEnter(card);
+        const where = () => card.querySelector(`${P}linkwords`)?.getAttribute('data-position');
+        expect(where()).toBe('bottom');
+        room = false;
+        act(() => moved());
+        expect(where()).toBe('top');
     });
 
     it('says it to the keyboard too, but for what Enter does on every card', () => {
-        const at = (look: keyof typeof looks) => words(draw(CompetencyNode, competency({}, {link: looks[look], standing: true})));
+        const at = (look: keyof typeof looks) => told(draw(CompetencyNode, competency({}, {link: looks[look], standing: true})));
         expect([at('open'), at('related'), at('refused'), at('first')]).toEqual([null, 'Its line', 'Never', null]);
-        expect(words(draw(CompetencyNode, competency({}, {standing: true})))).toBeNull();
+        expect(told(draw(CompetencyNode, competency({}, {standing: true})))).toBeNull();
     });
 });
 
@@ -196,6 +224,14 @@ describe('the dots a line is drawn from', () => {
         const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, link};
         expect(count(draw(FrameworkNode, framework, {linking: true}))).toEqual([1, 0]);
     });
+
+    it('are not on the card of children that were lost, which is pressed to try again', () => {
+        const loadMore = jest.fn();
+        const card = draw(MoreNode, {kind: 'more', parent: 4, words: words('failed')}, {linking: true, loadMore});
+        expect(count(card)).toEqual([0, 0]);
+        fireEvent.click(card);
+        expect(loadMore.mock.calls).toEqual([[4]]);
+    });
 });
 
 describe('the other cards', () => {
@@ -205,9 +241,80 @@ describe('the other cards', () => {
         expect(card.querySelector(`${P}cardband-framework`)).not.toBeNull();
         expect(card.querySelector(LINE)).toHaveTextContent(/^43 competencies2$/);
         expect(card.querySelector('button')).toBeNull();
-        const more = draw(MoreNode, {kind: 'more', parent: 0, remaining: 3});
+        const more = draw(MoreNode, {kind: 'more', parent: 0, words: words('more')});
         expect(more).toHaveClass('local-dimensions-hubv2-card-more');
         expect(more.querySelector(`${P}cardband`)).toBeNull();
+    });
+});
+
+describe('the card in the place of children that are not read', () => {
+    const more = (state: MoreWords['state'], loadMore = jest.fn()): HTMLElement => {
+        const {container} = render(
+            <div className="react-flow__node" tabIndex={-1} data-testid="item">
+                <CanvasContext.Provider value={{...actions, loadMore}}>
+                    <Lone data={{kind: 'more', parent: 4, words: words(state)}} />
+                </CanvasContext.Provider>
+            </div>
+        );
+        return container.querySelector(`${P}card-more`) as HTMLElement;
+    };
+    const Lone = MoreNode as unknown as (props: {data: unknown}) => ReactNode;
+
+    it('loads them, says that they are on their way with nothing to press, or that they were lost', () => {
+        expect(more('more')).toHaveTextContent(/^ACTION$/);
+        const busy = more('busy');
+        expect([busy.textContent, busy.getAttribute('aria-busy'), busy.querySelectorAll('button, .spinner-border').length])
+            .toEqual(['LINE', 'true', 1]);
+        const failed = more('failed');
+        expect(failed).toHaveTextContent(/^LINEACTION$/);
+        expect(failed.querySelector('.fa-triangle-exclamation')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('gives the focus to the item as it is pressed: its button goes while they are on their way', () => {
+        const loadMore = jest.fn();
+        fireEvent.click(more('failed', loadMore).querySelector('button') as HTMLElement);
+        expect(loadMore.mock.calls).toEqual([[4]]);
+        expect(screen.getByTestId('item')).toHaveFocus();
+    });
+
+    it('is pressed all over, as the tree\'s row is, and not while they are on their way', () => {
+        const loadMore = jest.fn();
+        const failed = more('failed', loadMore);
+        fireEvent.click(failed);
+        fireEvent.click(failed.querySelector('.fa-triangle-exclamation') as HTMLElement);
+        expect(loadMore.mock.calls).toEqual([[4], [4]]);
+        fireEvent.click(more('busy', loadMore));
+        expect(loadMore).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('a competency whose children are on their way', () => {
+    it('has the spinner where its chevron was, and its number still', () => {
+        const button = (opening: boolean): HTMLElement => draw(CompetencyNode, competency({haschildren: true},
+            {childcount: 3, opening})).querySelector('button') as HTMLElement;
+        expect(button(true)).toHaveAttribute('aria-busy', 'true');
+        expect(button(true).querySelectorAll('.spinner-border')).toHaveLength(1);
+        expect(button(true).querySelector('.fa')).toBeNull();
+        expect(button(true)).toHaveTextContent('3');
+        expect(button(false)).not.toHaveAttribute('aria-busy');
+        expect(button(false).querySelector('.spinner-border')).toBeNull();
+    });
+});
+
+describe('what stands under the structure\'s card', () => {
+    it('is what the workspace says of a structure with nothing in it, whose press is not the card\'s', () => {
+        const [pressed, added] = [jest.fn(), jest.fn()];
+        const Card = FrameworkNode as unknown as (props: {data: unknown}) => ReactNode;
+        const data = {kind: 'framework', framework: {shortname: 'DigComp'}, count: 0, findings: 0, impact: false};
+        render(
+            <div onClick={pressed}>
+                <CanvasContext.Provider value={{...actions, empty: <button type="button" onClick={added}>Add</button>}}>
+                    <Card data={data} />
+                </CanvasContext.Provider>
+            </div>
+        );
+        fireEvent.click(screen.getByRole('button', {name: 'Add'}));
+        expect([added.mock.calls.length, pressed.mock.calls.length]).toEqual([1, 0]);
     });
 });
 

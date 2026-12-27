@@ -207,7 +207,7 @@ const LensList = /* @__PURE__ */ __name((props) => {
       lineNumber: 173,
       columnNumber: 32
     }),
-    /* @__PURE__ */ jsxDEV(InsightsStatus, { labels, state, onRetry, headingRef, quiet: true }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(InsightsStatus, { labels, state, onRetry, headingRef, quiet: true, told: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LensList.tsx",
       lineNumber: 175,
       columnNumber: 13

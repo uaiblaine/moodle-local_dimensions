@@ -273,6 +273,30 @@ describe('a card of the map', () => {
         expect([GRID.columnWidth - CARD.width, GRID.rowHeight - CARD.height]).toEqual([68, 28]);
     });
 
+    it('takes the pointer back where React Flow leaves a node none, for the button that loads its children', () => {
+        // The card in the place of children that are not read can be neither selected nor dragged.
+        expect(rule(`${P}card${P}card-more`)['pointer-events']).toBe('all');
+    });
+
+    it('has the whole of a search that found nothing in the room its popover asks for: its last line is the button', () => {
+        const within = `${P}search-results ${P}oempty`;
+        const px = (value: string): number => parseFloat(value) * 16;
+        const [loose, tight] = [rule(within), rule(`${P}popover ${within}`)];
+        const box = {...rule(`${P}oempty`), ...loose, ...tight};
+        // The picture, a line of a title, two of text and a small button, with three gaps, as measured with the theme at 390 px.
+        const [picture, words] = [px(rule(`${P}oempty-icon`).height), 97];
+        // ROOM of LinkSearch.tsx, less a field for a finger and what stands round the list.
+        expect(picture + words + 3 * px(box.gap) + 2 * px(box['padding-block'])).toBeLessThanOrEqual(240 - 44 - 12);
+    });
+
+    it('has the words of an empty structure end over the map\'s tools in a low window: two lines and no more', () => {
+        const low = css.slice(css.indexOf('@media (max-height: 30rem) {\n    .local-dimensions-hubv2-mapempty'));
+        const within = low.slice(0, low.indexOf('\n}\n'));
+        expect(within).toMatch(/-mapempty \S+-oempty \{\s+flex-flow: row wrap;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-title \{\s+flex: 1 0 100%;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-text \{\s+display: none;/);
+    });
+
     it('has an edge that takes no room, so no state of it moves the text', () => {
         expect(rule(`${P}card`).border).toBeUndefined();
         expect(rule(`${P}card::before`)).toMatchObject({'position': 'absolute', 'inset': '0', 'pointer-events': 'none',
@@ -450,7 +474,7 @@ describe('a narrow workspace', () => {
         // Where a line stands at the end it is cut at, they hang past it, and the box would cut them.
         const clamped = rules.filter(({names, body}) => (/[^-]line-clamp: /).test(body) && names[0].includes('-hubv2-'))
             .flatMap(({names}) => names).filter((name) => says(name).includes('text-align: left;'));
-        expect(clamped).toEqual([`${P}peek-name`, `${P}card-title`]);
+        expect(clamped).toEqual([`${P}peek-name`, `${P}card-lines`, `${P}card-title`]);
         clamped.forEach((name) => {
             const [out, room] = [rule(name)['margin-inline'], rule(name)['padding-inline']].map(parseFloat);
             expect([name, out + room, room >= 0.75]).toEqual([name, 0, true]);
@@ -476,6 +500,37 @@ describe('a narrow workspace', () => {
         tips.forEach(([name, body]) =>
             expect([name.includes(':not(:focus-visible)'), body.trim()]).toEqual([true, 'display: none;']));
     });
+});
+
+describe('the frame in a narrow workspace\'s place', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('has two lines in its bar whatever the way out is called, which is cut where the second one ends', () => {
+        // Neither is wider than its part of the line, so the way out never asks for a third one.
+        const way = says(`${P}frame:not(${P}frame-none) ${P}frameway`);
+        const view = Number(/max-width: ([\d.]+)rem;/.exec(says(`${P}frame ${P}framename-view`))?.[1]);
+        const rest = Number(/max-width: calc\(100% - ([\d.]+)rem\);/.exec(way)?.[1]);
+        expect(rest - view).toBe(Number(/([\d.]+)rem/.exec(rule(`${P}framebar`).gap)?.[1]));
+        ['overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;'].forEach((part) => expect(way).toContain(part));
+    });
+
+    it('has room for the three lines a long wait takes on the narrowest page', () => {
+        const least = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/.exec(says(`${P}frame ${P}frameblocks`))?.[1]);
+        const slow = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/
+            .exec(says(`.local-dimensions-central-structure[data-slow] ${P}frameblocks`))?.[1]);
+        // A line of its words is 21 px: 0.875rem at 1.5.
+        expect(slow - least).toBeGreaterThanOrEqual(1.25);
+    });
+});
+
+describe('what is said of a wait, of nothing found and of a failure', () => {
+    it.each(['frameslow', 'search-wait', 'palette-none', 'framesaid', 'oempty-title', 'oempty-text', 'failed > p',
+        'insights-failed > p', 'legend-failed > span'].map((name) => [name]))(
+        'ends at its own end on a page written right to left: %s', (name) => {
+            const said = rules.filter(({names}) => names.some((selector) => selector.endsWith(`-hubv2-${name}`)));
+            expect(said.map(({body}) => body).join()).toContain('unicode-bidi: plaintext;');
+        }
+    );
 });
 
 describe('the message about a move', () => {
@@ -687,11 +742,13 @@ describe('the height of the window', () => {
     const P = '.local-dimensions-hubv2-';
 
     it('is what is in sight for everything that lies over the page, and the layout\'s for the panes alone', () => {
-        // The workspace's own height and the place it leaves are the page's, which a keyboard does not move.
+        // The workspace's own height, that of the frame before it and the place it leaves are the page's, which a keyboard
+        // does not move.
         const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
             .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
             .map((part) => part.split('{').slice(-2)[0].trim());
-        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}layout`, `${P}stacked ${P}outline`, `${P}stacked`]);
+        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}frame:not(${P}frame-none) ${P}framebody`, `${P}layout`,
+            `${P}stacked ${P}outline`, `${P}stacked`]);
         expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
         // Nor does a dialogue leave its veil for the layout's window: on a phone the lists of the uses are placed in it.
         const placed = rules.filter(({names}) => names.includes(`${P}usagewin`)).map(({body}) => body)
@@ -798,6 +855,35 @@ describe('the lines of the relations', () => {
         const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]);
         expect(low.filter((block) => block.includes(`${P}linetools--foot {\n        order: 1;`))).toHaveLength(1);
     });
+});
+
+describe('what says that a press links two', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('gives up its sentence for the last one, over the map, over both panes and on a narrow page, and has one line then', () => {
+        ['stacked ', 'capsule--strip', 'capsule--map'].forEach((place) =>
+            expect(says(`${P}${place}${P}capsule--known > ${P}capsule-words`).trim()).toBe('display: none;'));
+        expect(rule(`${P}capsule--map${P}capsule--known`)).toEqual({'flex-wrap': 'nowrap'});
+        // What is cut for it is the last one's name.
+        expect(rule(`${P}capsule ${P}capsule-again`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0'});
+    });
+
+    it('leaves a low window one line of what became of the two, whose names are cut and the rest is not', () => {
+        const named = `${P}linking ${P}movetoast--named`;
+        const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes(`${named} {`));
+        expect(low).toHaveLength(1);
+        expect(says(named)).toContain('flex-wrap: nowrap;');
+        expect(says(`${named} ${P}movetoast-text > *`).trim()).toBe('flex: none;');
+        expect(says(`${named}\n    ${P}movetoast-text > ${P}movetoast-name`))
+            .toMatch(/flex: 0 1 auto;[^]*text-overflow: ellipsis;/);
+    });
+});
+
+it('has no ring of a wait in the brand\'s fill, which is dark on a dark ground', () => {
+    const rings = rules.filter(({names}) => names.some((name) => /spinner-border|search-spin/.test(name)));
+    expect(rings.length).toBeGreaterThan(3);
+    expect(rings.filter(({body}) => /(^|\s)color: var\(--local-dimensions-brand-fill\)/.test(body))).toEqual([]);
 });
 
 describe('the line drawn from one card to another', () => {

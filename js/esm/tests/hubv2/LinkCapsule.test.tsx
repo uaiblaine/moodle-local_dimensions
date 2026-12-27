@@ -44,8 +44,8 @@ const list: LinkCapsuleProps['list'] = {rtl: false, canmanage: true, out: new Se
 const draw = (props: Partial<LinkCapsuleProps> = {}): ((next: Partial<LinkCapsuleProps>) => void) => {
     const {result} = renderHook(() => useLastInput());
     const all: LinkCapsuleProps = {labels, place: 'map', name: null, refused: null, note: null, low: false,
-        input: result.current, draws: false, again: null, made: [], list, search: null, onSearch, onAgain, onRetry, onDone,
-        onRoom: () => undefined, ...props};
+        searching: false, input: result.current, draws: false, again: null, made: [], list, search: null, onSearch, onAgain,
+        onRetry, onDone, onRoom: () => undefined, ...props};
     const {rerender} = render(<LinkCapsule {...all} />);
     return (next) => rerender(<LinkCapsule {...all} {...next} />);
 };
@@ -78,6 +78,39 @@ describe('its sentence', () => {
         fireEvent.keyDown(document.body, {key: 'Enter'});
         fireEvent.pointerDown(screen.getByRole('button', {name: 'hubv2_several_done'}));
         expect(says()).toBe('hubv2_relate_startkeys');
+    });
+
+    it('is the pointer\'s again once such a press is over, and not by a key that presses', () => {
+        draw({name: 'A'});
+        fireEvent.keyDown(document.body, {key: 'Enter'});
+        const search = screen.getByRole('button', {name: 'hubv2_link_search'});
+        // What a key makes of a press counts none.
+        fireEvent.click(search, {detail: 0});
+        expect(says()).toBe('Enter then A');
+        fireEvent.pointerDown(search);
+        fireEvent.click(search, {detail: 1});
+        expect(says()).toBe('then A');
+    });
+
+    it('is not the keys\' for what is typed in a field, which a phone types too', () => {
+        draw({name: 'A'});
+        const field = document.body.appendChild(document.createElement('input'));
+        ['i', 'Unidentified', ' ', 'Backspace'].forEach((key) => fireEvent.keyDown(field, {key}));
+        expect(says()).toBe('then A');
+        fireEvent.keyDown(field, {key: 'ArrowDown'});
+        expect(says()).toBe('Enter then A');
+        fireEvent.pointerDown(document.body);
+        // Out of a field a letter is a key like any other.
+        fireEvent.keyDown(document.body, {key: 'i'});
+        expect(says()).toBe('Enter then A');
+        field.remove();
+    });
+
+    it('says nothing of the panes\' keys while the search is open, whose Escape closes that alone', () => {
+        const again = draw({name: 'A'});
+        fireEvent.keyDown(document.body, {key: 'Enter'});
+        again({searching: true});
+        expect(says()).toBe('then A');
     });
 
     it('names the one chosen, as text, and gives way to why the last press was refused', () => {
@@ -134,6 +167,20 @@ it('offers the last one again by its name, as text, and gives the focus to the s
     expect(button('hubv2_link_search')).toHaveFocus();
 });
 
+it('takes a key that is held on one of its buttons for one press: the next one has the focus by then', () => {
+    draw({again: 'A'});
+    const offer = button('another to A');
+    expect([false, true].map((repeat) => fireEvent.keyDown(offer, {key: 'Enter', repeat}))).toEqual([true, false]);
+});
+
+it.each<[string, Partial<LinkCapsuleProps>, boolean]>([
+    ['the last one is there to choose again', {again: 'A'}, true], ['nobody was related yet', {}, false],
+    ['a press was refused', {again: 'A', refused: 'NO'}, false], ['there is something to know', {again: 'A', note: 'waits'}, false],
+])('gives up its sentence for want of room only where %s', (name, props, known) => {
+    draw(props);
+    expect(screen.getByRole('group').classList.contains('local-dimensions-hubv2-capsule--known')).toBe(known);
+});
+
 describe('the pairs of this visit', () => {
     const MADE: MadePair[] = [{pair: [2, 4], names: {}}, {pair: [1, 3], names: {}}];
 
@@ -154,6 +201,20 @@ describe('the pairs of this visit', () => {
             .toEqual(['<i>C2</i><i>C4</i>', '<i>C1</i><i>C3</i>']);
         fireEvent.click(within(box).getByRole('button', {name: 'undo <i>C1</i> and <i>C3</i>'}), {detail: 1});
         expect(onUndo).toHaveBeenCalledWith([1, 3]);
+    });
+
+    it('stay where they are as what is undone there moves their button', () => {
+        const next = draw({made: MADE});
+        const at = (left: number): void => {
+            button('2 made').getBoundingClientRect = () => ({left, right: left + 70, top: 40, bottom: 76} as DOMRect);
+        };
+        at(100);
+        fireEvent.click(button('2 made'));
+        const {left} = screen.getByRole('dialog').style;
+        at(200);
+        next({made: MADE, again: 'A'});
+        fireEvent.scroll(window);
+        expect([left, screen.getByRole('dialog').style.left]).toEqual(['100px', '100px']);
     });
 
     it('close with the last one undone, and leave the focus on the search', () => {

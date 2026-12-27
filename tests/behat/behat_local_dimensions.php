@@ -262,6 +262,7 @@ class behat_local_dimensions extends behat_base {
      * | View plan competency | Learning plan name > competency idnumber    | The plan overview, opening that competency |
      * | View competency | Learning plan name > competency idnumber         | The competency tracker |
      * | Competency hub  | Course category idnumber                         | The hub's category entry |
+     * | Competency hub link | Framework idnumber > competency idnumber     | The hub's address of a competency |
      *
      * @param string $type Identifies which type of page this is.
      * @param string $identifier Identifies the particular page.
@@ -291,6 +292,13 @@ class behat_local_dimensions extends behat_base {
                 // competencies may open too: the Site administration entry wants competencymanage.
                 return new moodle_url('/local/dimensions/central.php', [
                     'pagecontextid' => \context_coursecat::instance($this->get_category_id($identifier))->id,
+                ]);
+            case 'competency hub link':
+                [$framework, $idnumber] = array_map('trim', array_pad(explode('>', $identifier, 2), 2, ''));
+                return new moodle_url('/local/dimensions/central.php', [
+                    'contexttype' => 'system',
+                    'frameworkid' => $this->get_framework_id_by_idnumber($framework),
+                    'competencyid' => $this->get_competency_id_by_idnumber($idnumber),
                 ]);
             default:
                 throw new Exception('Unrecognised local_dimensions page type "' . $type . '."');
@@ -1003,5 +1011,17 @@ class behat_local_dimensions extends behat_base {
         global $DB;
 
         return (int) $DB->get_field('competency', 'id', ['idnumber' => $idnumber], MUST_EXIST);
+    }
+
+    /**
+     * The id of a competency framework, looked up by idnumber.
+     *
+     * @param string $idnumber The framework idnumber.
+     * @return int
+     */
+    protected function get_framework_id_by_idnumber(string $idnumber): int {
+        global $DB;
+
+        return (int) $DB->get_field('competency_framework', 'id', ['idnumber' => $idnumber], MUST_EXIST);
     }
 }

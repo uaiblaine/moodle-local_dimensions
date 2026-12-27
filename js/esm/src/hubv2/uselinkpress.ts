@@ -32,16 +32,18 @@
 
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
-import {ownsPress} from './gestures';
+import {ownsPress, withinReach} from './gestures';
 import {hearPresses} from './mappress';
 import type {Point} from './layout';
 import {QUICK} from './usetreedrag';
 
 /** What draws a line from an item the pointer left with the button down. */
 export type LinkLine = {
-    // Begin one: answers whether there is one from this item.
-    begin: (id: number) => boolean,
+    // Begin one, saying whether it was the item that went from under the pointer: answers whether there is one from this item.
+    begin: (id: number, pointer: Point, moved: boolean) => boolean,
     follow: (pointer: Point) => void,
+    // Whether letting go now is meant for nothing: what is under the pointer came there by itself, or the line is gone.
+    strayed: (pointer: Point) => boolean,
     // It is let go of, away from the item it began on; or given up, which a press on that item is too.
     end: (pointer: Point) => void,
     drop: () => void,
@@ -88,8 +90,9 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
         if (!on || !box) {
             return undefined;
         }
-        // Whether the pointer left the item of this press, and whether a line is drawn since then.
+        // Whether the pointer left the item of this press, and whether a line is drawn since then; and where the item was.
         let [left, draws] = [false, false];
+        let stood = {left: 0, top: 0};
 
         /**
          * Whether the pointer is on the item its press began on.
@@ -120,8 +123,11 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
              * @param {object} press The press.
              * @returns {boolean} Whether it is one.
              */
-            takes: ({pointerType, button, ctrlKey, metaKey}, {item, target}) => pointerType !== 'touch' && button === 0
-                && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target),
+            takes: ({pointerType, button, ctrlKey, metaKey}, {item, target}) => {
+                stood = item?.getBoundingClientRect() ?? stood;
+                return pointerType !== 'touch' && button === 0
+                    && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target);
+            },
             /**
              * Draw a line once the pointer is off the item.
              *
@@ -135,8 +141,10 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
                     return;
                 }
                 if (!left && !isHome(pointer, item)) {
+                    const now = item.getBoundingClientRect();
                     left = true;
-                    draws = line.begin(idOf(item) as number);
+                    draws = line.begin(idOf(item) as number, pointer, !withinReach({x: stood.left, y: stood.top},
+                        {x: now.left, y: now.top}));
                 }
                 if (draws) {
                     line.follow(pointer);
@@ -156,7 +164,9 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
                 const {line, idOf} = latest.current;
                 const id = idOf(item);
                 const drawn = stop();
-                if (id !== null && (up.at - at < QUICK || isHome(up.pointer, item))) {
+                if (drawn && up.at - at >= QUICK && line?.strayed(up.pointer)) {
+                    line.drop();
+                } else if (id !== null && (up.at - at < QUICK || isHome(up.pointer, item))) {
                     // What was chosen before the line is chosen again first, or the press would be another.
                     if (drawn) {
                         line?.drop();

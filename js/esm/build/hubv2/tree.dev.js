@@ -7,7 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * Pure and immutable: every function returns a new tree and leaves its argument alone, so React
  * state holds it as it is and Jest reads it without a DOM. A branch is the loaded part of a
  * parent's direct children, in the server's sort order, with the parent's total beside it: fewer
- * ids than the total means more pages to load.
+ * ids than the total means more pages to load. A page that was asked for and never came is noted beside the branches and
+ * makes none: a branch says what is known of a parent's children, and whoever finds one asks nothing more.
  *
  * @module     local_dimensions/hubv2/tree
  * @copyright  2026 Anderson Blaine
@@ -17,9 +18,14 @@ const ROOT = 0;
 const copy = /* @__PURE__ */ __name((tree) => ({
   nodes: { ...tree.nodes },
   branches: { ...tree.branches },
-  expanded: [...tree.expanded]
+  expanded: [...tree.expanded],
+  failed: tree.failed
 }), "copy");
+const forgive = /* @__PURE__ */ __name((tree, id) => {
+  tree.failed = tree.failed.filter((parent) => parent !== id);
+}, "forgive");
 const pruneBelow = /* @__PURE__ */ __name((tree, id) => {
+  forgive(tree, id);
   const branch = tree.branches[id];
   if (!branch) {
     return;
@@ -31,9 +37,10 @@ const pruneBelow = /* @__PURE__ */ __name((tree, id) => {
   });
   delete tree.branches[id];
 }, "pruneBelow");
-const createTree = /* @__PURE__ */ __name((roots) => insertChildren({ nodes: {}, branches: {}, expanded: [] }, ROOT, roots), "createTree");
+const createTree = /* @__PURE__ */ __name((roots) => insertChildren({ nodes: {}, branches: {}, expanded: [], failed: [] }, ROOT, roots), "createTree");
 const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = false) => {
   const next = copy(tree);
+  forgive(next, parentid);
   const incoming = page.items.map((item) => item.id);
   const previous = next.branches[parentid]?.ids ?? [];
   if (!append) {
@@ -52,6 +59,15 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
 }, "insertChildren");
 const isExpanded = /* @__PURE__ */ __name((tree, id) => id === ROOT || tree.expanded.includes(id), "isExpanded");
 const hasBranch = /* @__PURE__ */ __name((tree, id) => tree.branches[id] !== void 0, "hasBranch");
+const failBranch = /* @__PURE__ */ __name((tree, id) => {
+  if (id !== ROOT && !tree.nodes[id]?.haschildren) {
+    return tree;
+  }
+  const next = copy(setExpanded(tree, id, true));
+  forgive(next, id);
+  next.failed = [...next.failed, id];
+  return next;
+}, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
 const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   if (id === ROOT || isExpanded(tree, id) === open) {
@@ -59,6 +75,9 @@ const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   }
   const next = copy(tree);
   next.expanded = open ? [...next.expanded, id] : next.expanded.filter((other) => other !== id);
+  if (!open) {
+    forgive(next, id);
+  }
   return next;
 }, "setExpanded");
 const replaceNode = /* @__PURE__ */ __name((tree, node) => {
@@ -138,7 +157,14 @@ const visibleItems = /* @__PURE__ */ __name((tree) => {
   const items = [];
   const walk = /* @__PURE__ */ __name((parent, depth) => {
     const branch = tree.branches[parent];
-    if (!branch || !isExpanded(tree, parent)) {
+    const failed = tree.failed.includes(parent);
+    if (!isExpanded(tree, parent)) {
+      return;
+    }
+    if (!branch) {
+      if (failed) {
+        items.push({ kind: "more", parent, depth, remaining: 0, failed });
+      }
       return;
     }
     branch.ids.forEach((id) => {
@@ -149,7 +175,7 @@ const visibleItems = /* @__PURE__ */ __name((tree) => {
       walk(id, depth + 1);
     });
     if (branch.ids.length < branch.total) {
-      items.push({ kind: "more", parent, depth, remaining: branch.total - branch.ids.length });
+      items.push({ kind: "more", parent, depth, remaining: branch.total - branch.ids.length, failed });
     }
   }, "walk");
   walk(ROOT, 1);
@@ -162,6 +188,7 @@ export {
   childrenOf,
   createTree,
   expandPath,
+  failBranch,
   followMove,
   forgetBranch,
   hasBranch,

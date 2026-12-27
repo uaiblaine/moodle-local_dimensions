@@ -25,9 +25,9 @@
  * together as the button, stands what the person has to know of the lines meanwhile: that not every relation was read, that the
  * page has something new to show, that the map does not draw them all.
  *
- * Its buttons, in the order of the keys: what reads the relations again; another for the one that was chosen last, by its name; the
- * pairs made in this visit, each with what undoes it (madepairs.ts); the search, which is there all through, for the first of a
- * pair and for the second; and the way out, which is never cut.
+ * Its buttons, each pressed once by a key that is held, in the order of the keys: what reads the relations again; another for the
+ * one that was chosen last, by its name; the pairs made in this visit, each with what undoes it (madepairs.ts); the search, which
+ * is there all through, for the first of a pair and for the second; and the way out, which is never cut.
  *
  * It says nothing to a screen reader by itself: the workspace's live region says each sentence, once.
  *
@@ -38,6 +38,7 @@
 
 import {useEffect, useId, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
+import {heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
 import {linkSays} from './linkmode';
 import type {CapsulePlace, LinkNote} from './linkview';
@@ -68,6 +69,8 @@ export type LinkCapsuleProps = {
     // The pairs made in this visit, the newest first, and what their list needs.
     made: MadePair[],
     list: Pick<PairListProps, 'rtl' | 'names' | 'canmanage' | 'out' | 'onGo' | 'onUndo' | 'onPressed'>,
+    // Whether the search is open, from its button or from the end of a line.
+    searching: boolean,
     // The search, given its button; null while it is closed.
     search: ((button: HTMLElement) => ReactNode) | null,
     onSearch: () => void,
@@ -116,7 +119,7 @@ const Made = ({labels, made, list}: Pick<LinkCapsuleProps, 'labels' | 'made' | '
             </button>
             {anchor ? (
                 <PairList {...list} labels={labels} pairs={made.map(({pair}) => pair)} region="made-list" id={id} anchor={anchor}
-                    title={labels.hubv2_link_madetitle} onList={() => undefined} onClose={() => setAnchor(null)}
+                    tied title={labels.hubv2_link_madetitle} onList={() => undefined} onClose={() => setAnchor(null)}
                     onGo={(competency) => {
                         setAnchor(null);
                         list.onGo(competency);
@@ -154,8 +157,8 @@ const Find = ({labels, search, onSearch}: Pick<LinkCapsuleProps, 'labels' | 'sea
  * @returns {ReactNode} The capsule.
  */
 const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
-    const {labels, place, name, refused, note, low, input, draws, again, made, list, search, onSearch, onAgain, onRetry, onDone,
-        onRoom} = props;
+    const {labels, place, name, refused, note, low, input, draws, again, made, list, searching, search, onSearch, onAgain, onRetry,
+        onDone, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const keys = useKeysLast(input);
     /**
@@ -169,16 +172,18 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
     const held = useHeldFocus(find);
     useRoom(box, onRoom);
     const pointed = draws ? 'draw' : 'press';
-    const says = refused ?? linkSays(labels, name, keys ? 'keys' : pointed);
+    const says = refused ?? linkSays(labels, name, keys ? 'keys' : pointed, searching);
     const notes: Record<Exclude<LinkNote, null>, string> = {
         unread: labels.hubv2_link_unread, waits: labels.hubv2_link_waits, reading: labels.hubv2_link_reading,
         many: labels.hubv2_link_many,
     };
+    const classes = [PLACES[place], ...(low ? ['local-dimensions-hubv2-capsule--low'] : []),
+        // What can be done with the last one says enough: there is nothing else to know.
+        ...(again === null || refused !== null || note !== null ? [] : ['local-dimensions-hubv2-capsule--known'])];
     return (
-        <div ref={box} role="group" aria-label={labels.hubv2_relate} data-region="link-capsule"
-            className={low ? `${PLACES[place]} local-dimensions-hubv2-capsule--low` : PLACES[place]} {...held}>
-            <div className={again === null || refused !== null || note !== null ? 'local-dimensions-hubv2-capsule-words'
-                : 'local-dimensions-hubv2-capsule-words local-dimensions-hubv2-capsule-words--known'}>
+        <div ref={box} role="group" aria-label={labels.hubv2_relate} data-region="link-capsule" className={classes.join(' ')}
+            onKeyDown={heldKey} {...held}>
+            <div className="local-dimensions-hubv2-capsule-words">
                 <p data-region="link-says" title={says} className={refused === null ? 'local-dimensions-hubv2-capsule-says'
                     : 'local-dimensions-hubv2-capsule-says local-dimensions-hubv2-capsule-says--refused'}>
                     {/* The space stands on whichever side the words are, which are read in their own direction. */}

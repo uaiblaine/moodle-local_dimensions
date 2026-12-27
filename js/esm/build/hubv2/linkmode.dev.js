@@ -111,6 +111,8 @@ const stepOn = /* @__PURE__ */ __name((mode, act, facts) => {
       return pressed(mode.search ? over(mode).mode : mode, act.id, facts);
     case "another":
       return first === null && last !== void 0 ? pressed(mode, last, facts) : { mode, does: null };
+    case "unlined":
+      return { mode: plain(mode, null, act.a), does: { does: "write", a: act.a, b: act.b } };
     case "draw":
     case "drop":
     case "giveup":
@@ -143,7 +145,8 @@ const step = /* @__PURE__ */ __name((mode, act, facts) => {
   return mode === null ? { mode, does: null } : stepOn(mode, act, facts);
 }, "step");
 const pointedWay = /* @__PURE__ */ __name((map, mouse) => map && mouse ? "draw" : "press", "pointedWay");
-const linkSays = /* @__PURE__ */ __name((labels, name, way) => {
+const linkSays = /* @__PURE__ */ __name((labels, name, known, searching) => {
+  const way = searching && known === "keys" ? "press" : known;
   if (name === null) {
     return labels[{ keys: "hubv2_relate_startkeys", draw: "hubv2_relate_start", press: "hubv2_relate_startpress" }[way]];
   }

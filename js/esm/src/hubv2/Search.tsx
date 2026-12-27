@@ -26,20 +26,15 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {FocusEvent, KeyboardEvent, ReactNode, RefObject} from 'react';
-import {notifyError} from './amd';
-import {track} from './pending';
-import {search} from './repository';
-import {fillCount} from './strings';
+import {heldKey} from './gestures';
+import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import type {PathItem} from './types';
-
-/** The wait after the last key before the search runs, in milliseconds. */
-const DEBOUNCE_MS = 300;
-
-/** The shortest text the service searches for (search_structure::MIN_QUERY_LENGTH). */
-const MIN_QUERY = 2;
+import {useSearch} from './usesearch';
+import type {Found} from './usesearch';
+import {useSlowly} from './useslowly';
 
 /** The search's props. */
 export type SearchProps = {
@@ -53,6 +48,9 @@ export type SearchProps = {
     // The competency that is no hit, and what is said at the end of one, '' for nothing.
     leaves?: number | null,
     note?: (id: number) => string,
+    // What is in the field at first, and what is told of each change, for whoever keeps it while the search is drawn anew.
+    text?: string,
+    onText?: (text: string) => void,
 };
 
 /**
@@ -63,46 +61,53 @@ export type SearchProps = {
  */
 const underName = (item: PathItem): string => [item.idnumber, item.path].filter(Boolean).join(' · ');
 
+/** What stands where the hits would be: a picture, words, and what can be done. */
+type NoHitsProps = {
+    icon: string,
+    title: string,
+    text?: string,
+    button: string,
+    onPress: () => void,
+};
+
+/**
+ * A search that found nothing, or was not made. The search says it to a screen reader in a line of its own.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The empty state.
+ */
+const NoHits = ({icon, title, text, button, onPress}: NoHitsProps): ReactNode => (
+    <div className="local-dimensions-hubv2-oempty" data-region="search-empty">
+        <span className="local-dimensions-hubv2-oempty-icon" aria-hidden="true"><i className={`fa ${icon}`} /></span>
+        <p className="local-dimensions-hubv2-oempty-title">{title}</p>
+        {text ? <p className="local-dimensions-hubv2-oempty-text">{text}</p> : null}
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onPress}>{button}</button>
+    </div>
+);
+
 /**
  * The search.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The field and its hits.
  */
-const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves = null, note}: SearchProps): ReactNode => {
-    const [query, setQuery] = useState('');
-    const [hits, setHits] = useState<{items: PathItem[], total: number} | null>(null);
+const Search = (props: SearchProps): ReactNode => {
+    const {labels, frameworkid, onChoose, fieldRef, stays = false, leaves = null, note, text = '', onText} = props;
+    const [query, setQuery] = useState(text);
     const [open, setOpen] = useState(false);
     const listid = useId();
     const fieldid = useId();
     const box = useRef<HTMLDivElement>(null);
-    const list = useRef<HTMLUListElement>(null);
-    const asked = useRef(0);
+    const results = useRef<HTMLDivElement>(null);
     // Escape closed the results: an answer still on its way keeps them closed until the next text or visit.
     const dismissed = useRef(false);
 
-    useEffect(() => {
-        const text = query.trim();
-        // Every change of the text retires the answer still on its way, a cleared text included.
-        const ask = ++asked.current;
-        if (text.length < MIN_QUERY) {
-            setHits(null);
-            return undefined;
-        }
-        const timer = window.setTimeout(() => {
-            track('search', search(frameworkid, text))
-                .then((answer) => {
-                    if (ask === asked.current) {
-                        setHits(answer);
-                        // A reader who left meanwhile finds the results on coming back to the field.
-                        setOpen(!dismissed.current && (box.current?.contains(document.activeElement) ?? false));
-                    }
-                    return null;
-                })
-                .catch(notifyError);
-        }, DEBOUNCE_MS);
-        return () => window.clearTimeout(timer);
-    }, [query, frameworkid]);
+    const {status, found, again} = useSearch(frameworkid, query, () => {
+        // A reader who left meanwhile finds the results on coming back to the field, and at once where they stay.
+        setOpen(stays || (!dismissed.current && (box.current?.contains(document.activeElement) ?? false)));
+    });
+    const waiting = status === 'waiting';
+    const slowly = useSlowly(waiting ? labels.hubv2_search_waiting : '');
 
     // A press outside the search closes the results.
     useEffect(() => {
@@ -150,7 +155,7 @@ const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves 
         if (stays) {
             return;
         }
-        if (open && hits !== null) {
+        if (open && status !== 'idle') {
             // A search field clears itself on it.
             event.preventDefault();
             event.stopPropagation();
@@ -168,20 +173,34 @@ const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves 
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
             dismiss(event);
-        } else if (event.key === 'ArrowDown' && open && list.current) {
+        } else if (event.key === 'ArrowDown' && open && results.current) {
             event.preventDefault();
-            list.current.querySelector('button')?.focus();
+            results.current.querySelector('button')?.focus();
         }
     };
 
     /**
-     * Move between hits with the arrows; Escape goes back to the field.
+     * Take what is in the field now.
+     *
+     * @param {string} next The text.
+     * @returns {void}
+     */
+    const write = (next: string): void => {
+        setQuery(next);
+        onText?.(next);
+    };
+
+    /**
+     * Move between hits with the arrows; Escape goes back to the field. Where the hits stay a key held on one presses it once.
      *
      * @param {object} event The key event.
      * @returns {void}
      */
-    const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>): void => {
-        const buttons = [...(list.current?.querySelectorAll('button') ?? [])];
+    const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+        if (stays && heldKey(event)) {
+            return;
+        }
+        const buttons = [...(results.current?.querySelectorAll('button') ?? [])];
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
@@ -194,12 +213,73 @@ const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves 
         }
     };
 
-    const shown = open && hits !== null;
-    const listed = hits?.items.filter(({id}) => id !== leaves) ?? [];
+    const listed = found?.items.filter(({id}) => id !== leaves) ?? [];
+
+    /**
+     * Give the focus to the field: what was pressed goes with what it stood in.
+     *
+     * @returns {void}
+     */
+    const toField = (): void => document.getElementById(fieldid)?.focus();
+
+    /**
+     * What the search has to say where the hits are drawn, in the order it comes to be known. A text that finds only the one
+     * that is no hit found something: nothing is said of it.
+     *
+     * @param {object|null} hits The hits, those of the text before while the next ones are waited for.
+     * @returns {ReactNode} It.
+     */
+    const told = (hits: Found | null): ReactNode => {
+        if (status === 'failed') {
+            return (
+                <NoHits icon="fa-triangle-exclamation" title={labels.hubv2_search_failed} button={labels.hubv2_insights_retry}
+                    onPress={() => {
+                        toField();
+                        again();
+                    }} />
+            );
+        }
+        if (hits === null || (waiting && listed.length === 0)) {
+            return <p className="local-dimensions-hubv2-search-wait">{labels.hubv2_search_waiting}</p>;
+        }
+        return hits.items.length > 0 ? null : (
+            <NoHits icon="fa-magnifying-glass" title={fill(labels.hubv2_search_none, hits.query)}
+                text={labels.hubv2_search_nonehelp} button={labels.hubv2_search_clear} onPress={() => {
+                    write('');
+                    toField();
+                }} />
+        );
+    };
+
+    // Counted as the answer comes and not again: whoever chooses one of the hits did not ask how many are left.
+    const counted = useMemo((): string => {
+        const hits = found?.items.filter(({id}) => id !== leaves).length ?? 0;
+        return found === null || (hits === 0 && found.items.length > 0) ? ''
+            : fillCount(labels, 'hubv2_searchresults', found.total - found.items.length + hits);
+    }, [found, labels]);
+
+    /**
+     * What is said to a screen reader: a wait that lasts, what was found, or that there is no answer.
+     *
+     * @returns {string} The words, empty for none.
+     */
+    const said = (): string => {
+        if (waiting) {
+            return slowly;
+        }
+        return status === 'failed' ? labels.hubv2_search_failed : counted;
+    };
+
+    const words = told(found);
+    const shown = open && status !== 'idle' && (words !== null || listed.length > 0);
     return (
         <div ref={box} className="local-dimensions-hubv2-search" onBlur={onBlur}>
             <label className="visually-hidden" htmlFor={fieldid}>{labels.hubv2_search}</label>
-            <i className="fa fa-magnifying-glass local-dimensions-hubv2-search-icon" aria-hidden="true" />
+            {waiting ? (
+                <span className="local-dimensions-hubv2-search-spin" aria-hidden="true">
+                    <span className="spinner-border spinner-border-sm" />
+                </span>
+            ) : <i className="fa fa-magnifying-glass local-dimensions-hubv2-search-icon" aria-hidden="true" />}
             <input
                 ref={fieldRef}
                 id={fieldid}
@@ -212,22 +292,20 @@ const Search = ({labels, frameworkid, onChoose, fieldRef, stays = false, leaves 
                 aria-controls={listid}
                 onChange={(event) => {
                     dismissed.current = false;
-                    setQuery(event.target.value);
+                    setOpen(true);
+                    write(event.target.value);
                 }}
                 onFocus={() => {
                     dismissed.current = false;
-                    setOpen(hits !== null);
+                    setOpen(status !== 'idle');
                 }}
                 onKeyDown={onKeyDown}
             />
-            <div className="visually-hidden" aria-live="polite">
-                {hits !== null ? fillCount(labels, 'hubv2_searchresults', hits.total) : ''}
-            </div>
+            <div className="visually-hidden" aria-live="polite">{said()}</div>
             {shown ? (
-                <div className="local-dimensions-hubv2-search-results">
-                    {/* The one that is left out matched: it was chosen from here. */}
-                    {hits.items.length === 0 ? <p className="text-muted small m-2">{labels.hubv2_searchnone}</p> : null}
-                    <ul id={listid} ref={list} className="list-unstyled mb-0" onKeyDown={onListKeyDown}>
+                <div ref={results} className="local-dimensions-hubv2-search-results" onKeyDown={onListKeyDown}>
+                    {words}
+                    <ul id={listid} className="list-unstyled mb-0">
                         {listed.map((item) => (
                             <li key={item.id}>
                                 <button

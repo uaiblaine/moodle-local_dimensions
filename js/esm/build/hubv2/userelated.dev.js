@@ -16,14 +16,19 @@ import { notifyError } from "./amd";
 import { track } from "./pending";
 import { relatedTo } from "./repository";
 const WAITING = { status: "loading", items: [] };
-const useRelated = /* @__PURE__ */ __name(() => {
+const useRelated = /* @__PURE__ */ __name((told) => {
   const [state, setState] = useState(WAITING);
+  const latest = useRef(told);
+  latest.current = told;
   const last = useRef(0);
   const read = useCallback((id) => {
     const ticket = ++last.current;
     track("related", relatedTo(id)).then((items) => ({ status: "ready", items }), () => ({ status: "failed", items: [] })).then((answer) => {
       if (ticket === last.current) {
         setState(answer);
+        if (answer.status === "ready") {
+          latest.current?.(id, answer.items);
+        }
       }
       return null;
     }).catch(notifyError);

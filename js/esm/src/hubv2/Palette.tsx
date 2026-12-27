@@ -29,22 +29,17 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useId, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
-import {notifyError} from './amd';
 import {ariaShortcut, iconClass, shortcutCaps} from './commands';
 import Dialog from './Dialog';
 import Keys from './Keys';
-import {flatEntries, paletteGroups, searchable, stepEntry} from './paletteitems';
+import {flatEntries, paletteGroups, stepEntry} from './paletteitems';
 import type {PaletteEntry} from './paletteitems';
-import {track} from './pending';
-import {search} from './repository';
 import {fillCount} from './strings';
 import type {Labels} from './strings';
 import type {PathItem} from './types';
-
-/** The wait after the last key before the search runs, in milliseconds (as Search.tsx). */
-const DEBOUNCE_MS = 300;
+import {useSearch} from './usesearch';
 
 /** The palette's props. */
 export type PaletteProps = {
@@ -70,35 +65,12 @@ export type PaletteProps = {
 const Palette = (props: PaletteProps): ReactNode => {
     const {labels, mac, frameworkid, actionstitle, actions, commands, onRun, onClose, onLostFocus} = props;
     const [query, setQuery] = useState('');
-    const [hits, setHits] = useState<{query: string, items: PathItem[], total: number} | null>(null);
+    const {status, found: hits, again} = useSearch(frameworkid, query);
     const [active, setActive] = useState(0);
     const field = useRef<HTMLInputElement>(null);
-    const asked = useRef(0);
     const id = useId();
     const titleid = `${id}-title`;
     const listid = `${id}-list`;
-
-    useEffect(() => {
-        const text = query.trim();
-        if (!searchable(text)) {
-            asked.current++;
-            setHits(null);
-            return undefined;
-        }
-        const timer = window.setTimeout(() => {
-            const ask = ++asked.current;
-            track('palette', search(frameworkid, text))
-                .then((answer) => {
-                    // A later text has been typed: this answer is for one no longer in the field.
-                    if (ask === asked.current) {
-                        setHits({query: text, ...answer});
-                    }
-                    return null;
-                })
-                .catch(notifyError);
-        }, DEBOUNCE_MS);
-        return () => window.clearTimeout(timer);
-    }, [query, frameworkid]);
 
     const gotos: PaletteEntry[] = useMemo(() => (hits ? hits.items.map((item) => ({
         id: `goto-${item.id}`,
@@ -152,6 +124,18 @@ const Palette = (props: PaletteProps): ReactNode => {
      * @returns {string} The id.
      */
     const optionId = (index: number): string => `${id}-option-${index}`;
+
+    /**
+     * What is said to a screen reader: what was found, or that there is no answer. What is waited for is not.
+     *
+     * @returns {string} The words, empty for none.
+     */
+    const said = (): string => {
+        if (status === 'failed') {
+            return labels.hubv2_search_failed;
+        }
+        return hits !== null && status === 'found' ? fillCount(labels, 'hubv2_searchresults', hits.total) : '';
+    };
 
     let index = -1;
     return (
@@ -221,10 +205,21 @@ const Palette = (props: PaletteProps): ReactNode => {
                     </div>
                 ))}
             </div>
-            {entries.length === 0 ? <p className="local-dimensions-hubv2-palette-none">{labels.hubv2_palette_none}</p> : null}
-            <div className="visually-hidden" aria-live="polite">
-                {hits !== null ? fillCount(labels, 'hubv2_searchresults', hits.total) : ''}
-            </div>
+            {status === 'failed' ? (
+                <p className="local-dimensions-hubv2-palette-none">
+                    {labels.hubv2_search_failed}{' '}
+                    <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => {
+                        field.current?.focus();
+                        again();
+                    }}>{labels.hubv2_insights_retry}</button>
+                </p>
+            ) : null}
+            {entries.length === 0 && status !== 'failed' ? (
+                <p className="local-dimensions-hubv2-palette-none">
+                    {status === 'waiting' ? labels.hubv2_search_waiting : labels.hubv2_palette_none}
+                </p>
+            ) : null}
+            <div className="visually-hidden" aria-live="polite">{said()}</div>
             <div className="local-dimensions-hubv2-palette-foot" aria-hidden="true">
                 <span><Keys caps={['↑', '↓']} />{labels.hubv2_palette_keys_move}</span>
                 <span><Keys caps={['Enter']} />{labels.hubv2_palette_keys_run}</span>

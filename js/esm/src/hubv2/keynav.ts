@@ -573,3 +573,21 @@ export const branchTarget = (
     // The flow point at the view's centre once the viewport has moved by (dx, dy).
     return {x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
 };
+
+/**
+ * Where to centre the map after a branch asked for on it was lost, or null when its card is in view. The card in the children's
+ * place has all that is said of it, and the button: it is brought in whole, and the parent as far as there is room beside it.
+ *
+ * @param {object} parent The parent node's box, in flow coordinates.
+ * @param {Array} cards The card's box, alone.
+ * @param {object} viewport The current viewport.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @param {boolean} rtl Whether the tree grows right to left.
+ * @returns {object|null} The point to centre on, in flow coordinates, or null.
+ */
+export const lostTarget = (
+    parent: Rect, cards: Rect[], viewport: Viewport, view: MapView, obstacles: Rect[], rtl: boolean = false,
+): {x: number, y: number} | null => cards.length === 0 ? null
+    // The side kept where both do not fit is the card's, which is the other one.
+    : branchTarget(cards[0], [parent], viewport, view, obstacles, !rtl);

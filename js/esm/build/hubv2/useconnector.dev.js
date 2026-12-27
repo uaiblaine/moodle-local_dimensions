@@ -7,6 +7,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The press is uselinkpress.ts's, which begins a line once the pointer is off the card. Its end is kept in the map's own measure,
  * so it stays where it is as the map moves under it; and it stays drawn for as long as the search it opened is there.
  *
+ * Cards move under it with nobody meaning it: a branch opens, a page comes, the map is fitted anew. Where something else is under a
+ * pointer that did not move since, letting go is not meant for it: the line says nothing then, and counts for nothing, until the
+ * pointer has gone on and QUICK has passed, as a row's drag does (usetreedrag.ts). The map it moves itself near an edge is another
+ * matter. A workspace that is laid out in another way gives it up.
+ *
  * It is drawn past React, one write a move; only another card under it, or another word, is drawn anew.
  *
  * @module     local_dimensions/hubv2/useconnector
@@ -14,14 +19,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EDGE_WAIT, ROUND, cardNear, edgePoint, edgeStep, spreadOf } from "./connector";
+import { EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf } from "./connector";
+import { withinReach } from "./gestures";
 import { CARD, competencyKey } from "./graph";
 import { pageSight } from "./scroller";
+import { QUICK } from "./usetreedrag";
 const PANE = ".react-flow__renderer";
 const FRAME = 1e3 / 60;
 const LATE = 3;
-const WORDS = { wide: 304, high: 72 };
 const GROUND = { kind: "ground" };
+const OFF = { kind: "off" };
+const spotOf = /* @__PURE__ */ __name((aim) => aim.kind === "card" ? String(aim.id) : aim.kind, "spotOf");
 const nameOf = /* @__PURE__ */ __name((aim) => aim.kind === "card" ? `${aim.id} ${JSON.stringify(aim.verdict)}` : aim.kind, "nameOf");
 const seenOf = /* @__PURE__ */ __name((box) => {
   const [room, sight] = [box.getBoundingClientRect(), pageSight(box)];
@@ -36,6 +44,9 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
   const end = useRef({ x: 0, y: 0 });
   const pointer = useRef({ x: 0, y: 0 });
   const frame = useRef(0);
+  const beneath = useRef("");
+  const woke = useRef(null);
+  const pans = useRef(false);
   const originOf = useCallback(() => {
     const box = (canvas.current?.querySelector(".react-flow") ?? canvas.current)?.getBoundingClientRect();
     return { x: box?.left ?? 0, y: box?.top ?? 0 };
@@ -68,7 +79,7 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
     const under = /* @__PURE__ */ __name((from) => {
       const { x, y } = pointer.current;
       if (!document.elementFromPoint(x, y)?.closest(PANE) || !canvas.current?.contains(document.elementFromPoint(x, y))) {
-        return { kind: "off" };
+        return OFF;
       }
       const key = cardNear(end.current, latest.current.positions());
       const id = key === null ? null : latest.current.itemOf(key);
@@ -78,19 +89,42 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
       const verdict = id === from ? null : latest.current.verdict(id);
       return verdict ? { kind: "card", id, verdict } : { kind: "home" };
     }, "under");
+    const look = /* @__PURE__ */ __name((from) => {
+      const [{ x, y, zoom }, origin] = [latest.current.read(), originOf()];
+      end.current = { x: (pointer.current.x - origin.x - x) / zoom, y: (pointer.current.y - origin.y - y) / zoom };
+      return under(from);
+    }, "look");
+    const stir = /* @__PURE__ */ __name(() => {
+      if (held.current && !pans.current && spotOf(look(held.current.from)) !== beneath.current) {
+        woke.current = { ...pointer.current, at: performance.now(), left: false };
+      }
+    }, "stir");
     const aim = /* @__PURE__ */ __name(() => {
       const now = held.current;
       if (!now) {
         return;
       }
-      const [{ x, y, zoom }, origin] = [latest.current.read(), originOf()];
-      end.current = { x: (pointer.current.x - origin.x - x) / zoom, y: (pointer.current.y - origin.y - y) / zoom };
-      const next = under(now.from);
+      const seen = look(now.from);
+      beneath.current = spotOf(seen);
+      const next = woke.current ? OFF : seen;
       place();
       if (nameOf(next) !== nameOf(now.aim)) {
         hold2({ ...now, aim: next });
       }
     }, "aim");
+    const go = /* @__PURE__ */ __name((at) => {
+      stir();
+      pointer.current = at;
+      if (woke.current && !withinReach(woke.current, at)) {
+        woke.current.left = true;
+      }
+      settle();
+    }, "go");
+    const settle = /* @__PURE__ */ __name(() => {
+      if (woke.current?.left && performance.now() - woke.current.at >= QUICK) {
+        woke.current = null;
+      }
+    }, "settle");
     const pan = /* @__PURE__ */ __name((since, came = null) => (now) => {
       const box = canvas.current;
       if (frame.current === 0 || !box) {
@@ -101,7 +135,12 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
       const near = step.x !== 0 || step.y !== 0 ? came ?? now : null;
       if (near !== null && now - near >= EDGE_WAIT) {
         const frames = Math.min(LATE, Math.max(0, now - since) / FRAME);
+        pans.current = true;
         latest.current.move({ ...view, x: view.x + step.x * frames, y: view.y + step.y * frames });
+        pans.current = false;
+        aim();
+      } else if (woke.current?.left) {
+        settle();
         aim();
       }
       frame.current = window.requestAnimationFrame(pan(now, near));
@@ -115,12 +154,17 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
        * Begin a line.
        *
        * @param {number} id The item.
+       * @param {object} at The pointer.
+       * @param {boolean} moved Whether it was the item that went, and not the pointer.
        * @returns {boolean} Whether there is one.
        */
-      begin: /* @__PURE__ */ __name((id) => {
+      begin: /* @__PURE__ */ __name((id, at, moved) => {
         const draws = latest.current.draw(id);
         if (draws) {
+          pointer.current = at;
+          woke.current = moved ? { ...at, at: performance.now(), left: false } : null;
           hold2({ from: id, aim: GROUND });
+          beneath.current = spotOf(look(id));
           frame.current = window.requestAnimationFrame(pan(performance.now()));
         }
         return draws;
@@ -132,9 +176,20 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
        * @returns {void}
        */
       follow: /* @__PURE__ */ __name((at) => {
-        pointer.current = at;
+        go(at);
         aim();
       }, "follow"),
+      /**
+       * Whether letting go is meant for nothing: something else came under a pointer that has not gone on since, or the line
+       * is given up already.
+       *
+       * @param {object} at The pointer.
+       * @returns {boolean} Whether it is.
+       */
+      strayed: /* @__PURE__ */ __name((at) => {
+        go(at);
+        return held.current === null || woke.current !== null;
+      }, "strayed"),
       /**
        * Take where it is let go of: on a card, on the ground, which opens the search, or where there is no map.
        *
@@ -172,6 +227,19 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
       hold: hold2,
       rest: rest2,
       /**
+       * Place it where the map and the cards are now, and look again at what is under it while the pointer has it.
+       *
+       * @returns {void}
+       */
+      again: /* @__PURE__ */ __name(() => {
+        if (frame.current === 0) {
+          place();
+        } else if (!pans.current) {
+          stir();
+          aim();
+        }
+      }, "again"),
+      /**
        * Whether one is being drawn.
        *
        * @returns {boolean} Whether it is.
@@ -185,7 +253,7 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
       round: /* @__PURE__ */ __name(() => ROUND * latest.current.read().zoom, "round")
     };
   }, [canvas, originOf, place]);
-  const { hold, rest } = acts;
+  const { hold, rest, line: { drop } } = acts;
   const was = useRef(false);
   useEffect(() => {
     if (was.current && !searching) {
@@ -194,7 +262,14 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
     was.current = searching;
   }, [searching, hold]);
   useEffect(() => rest, [rest]);
-  const { drawn: onmap } = host;
+  const { drawn: onmap, laid } = host;
+  const stood = useRef(laid);
+  useEffect(() => {
+    if (stood.current !== laid && frame.current !== 0) {
+      drop();
+    }
+    stood.current = laid;
+  }, [laid, drop]);
   useEffect(() => {
     if (searching && !onmap) {
       latest.current.close();
@@ -208,7 +283,7 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
     held: drawn !== null && !searching,
     aim: drawn?.aim ?? GROUND,
     layer,
-    place
+    place: acts.again
   };
 }, "useConnector");
 export {

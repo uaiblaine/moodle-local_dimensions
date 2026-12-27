@@ -18,7 +18,8 @@
  * nothing on the map tells one from another. They are kept with the names they were made with, and in memory alone.
  *
  * One is in it when the write itself made it: of a pair that was there, or that nobody answered for, nothing says whose it is. What
- * was undone goes, wherever it was undone, and comes back when that is undone too.
+ * was undone goes, wherever it was undone, and comes back when that is undone too. What was read since it was made wins over it: a
+ * pair a colleague undid is none any more, though this visit made it, and a press on the two relates them anew.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -35,18 +36,34 @@ import type {RelationAsk, RelationEnd, RelationNames} from './relations';
 export type MadePair = {pair: Pair, names: RelationNames};
 
 /**
- * The list after a write.
+ * The list once what one competency is related to was read, or what everybody is. Whoever reads asks again when a write ends
+ * meanwhile, so that no reading is older than what is in the list.
  *
  * @param {Array} made The list.
- * @param {object} ask What was asked.
- * @param {object} end How it ended.
+ * @param {Array} pairs What was read.
+ * @param {number|null} id The competency, null for a reading of everybody's.
  * @returns {Array} The list, the same one when nothing of it changed.
  */
-export const madeAfter = (made: MadePair[], {a, b, names = {}}: RelationAsk, end: RelationEnd): MadePair[] => {
+export const madeSince = (made: MadePair[], pairs: Pair[], id: number | null = null): MadePair[] => {
+    const read = new Set(pairs.map((pair) => pairName(...pair)));
+    const left = made.filter(({pair}) => (id !== null && !pair.includes(id)) || read.has(pairName(...pair)));
+    return left.length === made.length ? made : left;
+};
+
+/**
+ * The list after a write.
+ *
+ * @param {Array} all The list.
+ * @param {object} ask What was asked.
+ * @param {object} end How it ended, with the first one's own list where that was read.
+ * @returns {Array} The list, the same one when nothing of it changed.
+ */
+export const madeAfter = (all: MadePair[], {a, b, names = {}}: RelationAsk, end: RelationEnd): MadePair[] => {
     const {kind} = end;
     if (kind === 'gone') {
-        return made.filter(({pair}) => !pair.some((id) => end.gone.includes(id)));
+        return all.filter(({pair}) => !pair.some((id) => end.gone.includes(id)));
     }
+    const made = 'after' in end ? madeSince(all, end.after.map((item) => pairOf(a, item.id)), a) : all;
     const without = made.filter(({pair}) => pairName(...pair) !== pairName(a, b));
     if (kind === 'made' && end.undo) {
         return [{pair: pairOf(a, b), names}, ...without];
@@ -68,8 +85,8 @@ export const undoOf = (made: MadePair[], pair: Pair, current: number | null): Re
 };
 
 /**
- * Whom a competency is related to, as far as the page knows: by what was read of the relations, and by what was made in this visit,
- * which a reading that is on its way has not.
+ * Whom a competency is related to, as far as the page knows: by what was read of the relations, and by what was made in this visit
+ * and no reading has denied since: its own list may not be read, nor everybody's.
  *
  * @param {number|null} id The competency, null for none.
  * @param {object} facts What was read (relationlines.relatedOf()).

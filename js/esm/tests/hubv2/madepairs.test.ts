@@ -20,14 +20,17 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {madeAfter, partnersOf, undoOf} from '../../src/hubv2/madepairs';
+import {madeAfter, madeSince, partnersOf, undoOf} from '../../src/hubv2/madepairs';
 import type {MadePair} from '../../src/hubv2/madepairs';
 import type {RelationAsk, RelationEnd} from '../../src/hubv2/relations';
+import type {PathItem} from '../../src/hubv2/types';
 
 const relate = (a: number, b: number): RelationAsk => ({a, b, on: true, names: {[a]: `C${a}`, [b]: `C${b}`}});
 const part = (a: number, b: number): RelationAsk => ({...relate(a, b), on: false});
-const end = (kind: 'made' | 'undone' | 'already' | 'notthere' | 'still' | 'unmade' | 'lost', undo: boolean = false): RelationEnd =>
-    ({kind, undo, after: []});
+const item = (id: number): PathItem => ({id, shortname: `C${id}`, idnumber: '', path: '', pathids: []});
+/** How a write ended, with the first one's list as it was read after it: nothing of this visit is missing in it when not said. */
+const end = (kind: 'made' | 'undone' | 'already' | 'notthere' | 'still' | 'unmade' | 'lost', undo: boolean = false,
+    after: number[] = [1, 2, 3, 4]): RelationEnd => ({kind, undo, after: after.map(item)});
 const pairs = (made: MadePair[]): string => made.map(({pair}) => pair.join('-')).join(' ');
 // 3 and 1 first, then 2 and 4.
 const TWO = madeAfter(madeAfter([], relate(3, 1), end('made', true)), relate(2, 4), end('made', true));
@@ -54,6 +57,16 @@ it.each<[string, RelationAsk, RelationEnd, string]>([
 
 it('is the same list when nothing of it changed', () => {
     expect(madeAfter(TWO, part(7, 8), end('undone', true))).toBe(TWO);
+    expect(madeSince(TWO, [[1, 3], [2, 4]])).toBe(TWO);
+});
+
+it('gives way to what was read since: of one, whose list has only its own, and of everybody', () => {
+    // 1 and 3 were undone by somebody else; of 2 and 4 the list of 1 says nothing.
+    expect(pairs(madeSince(TWO, [[1, 5]], 1))).toBe('2-4');
+    expect(pairs(madeSince(TWO, [[1, 3]], 1))).toBe('2-4 1-3');
+    expect(pairs(madeSince(TWO, [[2, 4], [1, 5]]))).toBe('2-4');
+    // And to the list a write came with.
+    expect(pairs(madeAfter(TWO, relate(1, 9), end('made', true, [9])))).toBe('1-9 2-4');
 });
 
 it('knows whom one is related to, by what was read and by what was made since', () => {

@@ -96,14 +96,15 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
   items.forEach((item) => {
     if (item.kind === "more") {
       const key2 = moreKey(item.parent);
+      const words = labels.more(item.parent, { remaining: item.remaining, failed: item.failed });
       nodes.push({
         id: key2,
         type: "more",
         position: positions[key2],
-        data: { kind: "more", parent: item.parent, remaining: item.remaining },
+        data: { kind: "more", parent: item.parent, words },
         ...CARD,
         selectable: false,
-        ariaLabel: labels.more(item.remaining),
+        ariaLabel: words.name,
         ariaRole: "group",
         domAttributes: NODE_ATTRIBUTES
       });
@@ -158,6 +159,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         kind: "competency",
         node,
         expanded: isExpanded(tree, item.id),
+        opening: !!input.opening?.includes(item.id),
         childcount,
         depth: item.depth,
         moving: moving === item.id,

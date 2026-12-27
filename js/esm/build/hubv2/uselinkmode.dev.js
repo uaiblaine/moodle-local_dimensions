@@ -11,6 +11,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * that was being picked, the picks, the rectangle. The first chosen is selected, so that the panel says whom it is related to; the
  * second is not. One a line is drawn from is selected once the line has come to something.
  *
+ * It is over once the structure has no competency left, which others may take while it is on: nobody is left to press.
+ *
  * A hit of the search may be in a branch nobody has opened: what it says of the competency is kept, since the tree has no name or
  * place of it.
  *
@@ -18,7 +20,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { linkSays, refusalOf, step, verdictOf } from "./linkmode";
 import { fill } from "./strings";
 const OFF = { mode: null, name: null, last: "", refused: null };
@@ -28,10 +30,11 @@ const searchOf = /* @__PURE__ */ __name((mode) => {
   }
   return mode.before === void 0 ? "button" : "line";
 }, "searchOf");
-const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
+const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
   const [state, setState] = useState(OFF);
   const held = useRef(OFF);
   const hits = useRef(/* @__PURE__ */ new Map());
+  const typed = useRef("");
   const acts = useMemo(() => {
     const at = /* @__PURE__ */ __name(() => host.current, "at");
     const take = /* @__PURE__ */ __name((act) => {
@@ -43,7 +46,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
       held.current = { mode: mode2, name: first === null ? null : called, last: again, refused: null };
       return does;
     }, "take");
-    const says = /* @__PURE__ */ __name(() => linkSays(labels, held.current.name, at().way()), "says");
+    const says = /* @__PURE__ */ __name(() => linkSays(labels, held.current.name, at().way(), searchOf(held.current.mode) !== null), "says");
     const carry = /* @__PURE__ */ __name((does, from) => {
       switch (does?.does) {
         case "choose":
@@ -58,7 +61,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
           break;
         case "line":
           if (!at().open(does.a, does.b, from)) {
-            at().write(does.a, does.b);
+            carry(take({ act: "unlined", a: does.a, b: does.b }), from);
           }
           break;
         case "refuse":
@@ -174,6 +177,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
        * @returns {void}
        */
       drop: /* @__PURE__ */ __name((id) => {
+        typed.current = "";
         land(take(id === null ? { act: "search" } : { act: "drop", id }), "map");
         draw();
       }, "drop"),
@@ -192,9 +196,25 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
        * @returns {void}
        */
       search: /* @__PURE__ */ __name(() => {
+        typed.current = "";
         take({ act: "search" });
         draw();
       }, "search"),
+      /**
+       * What is typed in the search.
+       *
+       * @returns {string} The text.
+       */
+      typed: /* @__PURE__ */ __name(() => typed.current, "typed"),
+      /**
+       * Keep it.
+       *
+       * @param {string} text The text.
+       * @returns {void}
+       */
+      type: /* @__PURE__ */ __name((text) => {
+        typed.current = text;
+      }, "type"),
       /**
        * Take a hit.
        *
@@ -282,6 +302,12 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host) => {
     };
   }, [labels, host]);
   const { mode, name, last, refused } = state;
+  const on = mode !== null;
+  useEffect(() => {
+    if (empty && on) {
+      acts.end();
+    }
+  }, [empty, on, acts]);
   return {
     ...acts,
     mode,

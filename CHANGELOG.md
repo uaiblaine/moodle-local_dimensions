@@ -15,22 +15,53 @@ Version `2026100582`.
   another competency*, which begins with that one chosen, and the commands *Relate competencies* and *Stop relating*.
 - **A line is drawn from one card to another** with a mouse or a pen, from anywhere on the card, and says what letting go does. Let go
   of on the empty map it opens the search; Escape gives it up. A finger goes on moving the map.
+  Where a branch that opens, or a page of another shape, puts another card under a pointer that is still, letting go relates nobody.
 - **One is pressed and then the other**, on the map and in the outline alike, with a mouse, a finger or the arrows and Enter, and with the
   outline alone. A press that trembles counts, however far it went on its card, and so does a quick one that slips off it.
-- ***Search…* finds either of the two by its name**, in a closed branch too, and its list stays open for the next one. *Relate another to*
+- ***Search…* finds either of the two by its name**, in a closed branch too, and its list stays open, and where it is, for the next one. *Relate another to*
   chooses the first of the last pair again, and the pairs made in this visit are listed behind one button, each with what undoes it.
 - **Two that are related already open their line**, with *Undo relation* in focus, so an old relation is undone with arrows and Enter
-  alone. With no map drawn its toolbar stands at the outline's foot.
+  alone. With no map drawn its toolbar stands at the outline's foot. A pair somebody else undid meanwhile is related anew by a press.
 - While it is on every relation of the framework has its line, up to 1,500; with more, those of the selected competency and of the one
   chosen. It says when not every relation could be read, with a way to try again.
 - Escape ends one thing at a time: the line that is open, the one chosen, the mode. *Undo* and Ctrl+Z go on undoing the last thing done.
 - Picking a new parent and relating end each other. An Escape meant for something else, as for the search, no longer cancels the move.
-- Another framework or context, or *Refresh*, ends it at once. A drawing of the page nobody asked for waits, and the mode says so.
+- The search says that it searches, that nothing was found and that it could not be made, as the other searches do, and stays open for the
+  same competency. A branch that could not be read is no end of a relation: a press on it tries again.
+- A relation that takes more than half a second is said to be on its way, where its end is told. In a low window its end is one line, whose
+  names are cut and whole in the tooltip.
+- Another framework or context, or *Refresh*, ends it at once, and so does a framework that has no competency left. A drawing of the page nobody asked for waits, and the mode says so.
 
 ### Removed: the related competencies' dialogue
 
 - The dialogue *Relate to other competencies…* opened, with its script `local_dimensions/central/related_competencies`, its template and
   the ten `central_related_*` strings. What it did is done by *Relate*, above, and every relation can be undone from its line.
+
+### Changed: what waits, is empty or fails in the hub's workspace says so where it is
+
+Version `2026100580`.
+
+- **Until the workspace is there its place has its shape**: the bar with the context, the structure and the view by name, and grey blocks where
+  the panes will be, so nothing moves as it comes. It says so when that takes more than 10 seconds and when it does not come in 20. When
+  its words do not come it said nothing and waited for ever: it offers *Reload the page*. When it cannot be drawn it offers *Refresh the tab*,
+  and the focus is on the button for whoever was in it. Whoever waits on the way out keeps the focus as the workspace comes, or does not.
+- **A tab that is read again** has its ring in the part of it that is in sight, and a screen reader is told, on the Learning plans tab too. On a
+  narrow page the bar stood over the veil.
+- **A branch that could not be read** is a row of the outline and a card of the map, with *Try again*, where a message of the page's was all
+  there was. The arrows stop at it, and *Expand all* asks for it again, goes on with the others and says how many it could not load. A tab
+  drawn again opens the others and keeps what was selected and picked: one lost branch stopped it all.
+- **The search says that it searches**, that it found nothing, with *Clear the search*, and that it could not be made. The commands' list
+  said "No command or competency matches." before the competencies had been searched.
+- **A structure with no competency says how to start**, by the name its first level has, on the map alone as well, where nothing was said. A
+  context with no structure says which one it is, and leads whoever only reads to another.
+- **An address to a competency that is not here says so**, once, with the same words whatever the reason, where there is no structure too.
+- A failure of the insights was told twice with a lens on, and *Some details could not be loaded.* had no way to try again.
+
+### Fixed: "Load more" could not be pressed on the map
+
+Version `2026100580`.
+
+- The card's button had no pointer: it was reached by the keyboard alone. All of the card is pressed now, as the outline's row is.
 
 ### Added: the relations between competencies as lines on the hub's map
 

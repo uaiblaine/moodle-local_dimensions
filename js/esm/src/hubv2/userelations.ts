@@ -19,6 +19,9 @@
  * A write goes in the moves' lane (usemoves.ts), so what was done last has one order, whatever it was: a relation waits for the
  * move that is out, and a move for it. One pair is written once at a time: pressed again while it is out, nothing happens.
  *
+ * One that takes long is said to be on its way (useslowly.ts), by the names of the two: the first chosen is let go of as it is
+ * asked for, and nothing else would tell that it was.
+ *
  * Nothing is read after it but what it may have changed: the list it came with is the truth about the first of the two, and the
  * workspace puts it where the relations are shown.
  *
@@ -27,16 +30,17 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {notifyError} from './amd';
 import {pairName} from './relationlines';
-import {readRelation, relationWords, runRelation, withNames} from './relations';
+import {readRelation, relationWait, relationWords, runRelation, withNames} from './relations';
 import type {RelationAsk, RelationDeps, RelationEnd} from './relations';
 import {getNodes, relatedTo, writeRelation} from './repository';
 import type {Labels} from './strings';
 import type {PathItem} from './types';
 import type {Moves} from './usemoves';
+import {useSlowly} from './useslowly';
 
 /** What it needs of the workspace, read when it is needed. */
 export type RelationsHost = {
@@ -53,6 +57,8 @@ export type RelationsHost = {
 export type Relations = {
     // The pairs whose write is out (relationlines.pairName()).
     out: ReadonlySet<string>,
+    // What is said of the last one that was asked for while it is out, once that has lasted; empty for nothing.
+    slowly: string,
     // Relate two, or undo it. Resolves once it is told; never rejects.
     write: (ask: RelationAsk) => Promise<void>,
     // Read again what nobody answered.
@@ -71,25 +77,27 @@ const DEPS: RelationDeps = {write: writeRelation, list: relatedTo, nodes: getNod
  * @returns {object} The relations.
  */
 export const useRelations = (labels: Labels, moves: Moves, host: RefObject<RelationsHost | null>): Relations => {
-    const [out, setOut] = useState<ReadonlySet<string>>(new Set());
-    const held = useRef(out);
+    // By the pair, what is said of each while it is out, in the order they were asked for.
+    const [waits, setWaits] = useState<ReadonlyMap<string, string>>(new Map());
+    const held = useRef(waits);
+    const out = useMemo(() => new Set(waits.keys()), [waits]);
+    const slowly = useSlowly([...waits.values()].at(-1) ?? '');
 
     /**
      * Note a pair as out, or as answered.
      *
      * @param {string} pair The pair.
-     * @param {boolean} on Whether it is out.
+     * @param {string|null} words What is said of it while it is out, null once it is answered.
      * @returns {void}
      */
-    const hold = (pair: string, on: boolean): void => {
-        const next = new Set(held.current);
-        if (on) {
-            next.add(pair);
-        } else {
-            next.delete(pair);
+    const hold = (pair: string, words: string | null): void => {
+        const next = new Map(held.current);
+        next.delete(pair);
+        if (words !== null) {
+            next.set(pair, words);
         }
         held.current = next;
-        setOut(next);
+        setWaits(next);
     };
 
     /**
@@ -105,7 +113,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
         if (held.current.has(pair)) {
             return;
         }
-        hold(pair, true);
+        hold(pair, relationWait(labels, withNames(ask, (host.current as RelationsHost).nameOf), writes));
         const told = await moves.run(async({live}) => {
             if (writes) {
                 // Here and not as it was asked for: what the lane had before it may have made an offer meanwhile.
@@ -134,7 +142,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
             notifyError(error);
             return true;
         });
-        hold(pair, false);
+        hold(pair, null);
         if (told === null && writes) {
             // The page was left and brought back: nobody waits for that answer any more, and it may have been written.
             await carry(ask, () => readRelation(ask, DEPS), false);
@@ -142,7 +150,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
     };
 
     return {
-        out,
+        out, slowly,
         /**
          * Relate two, or undo it.
          *

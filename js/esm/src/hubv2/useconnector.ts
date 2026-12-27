@@ -20,6 +20,11 @@
  * The press is uselinkpress.ts's, which begins a line once the pointer is off the card. Its end is kept in the map's own measure,
  * so it stays where it is as the map moves under it; and it stays drawn for as long as the search it opened is there.
  *
+ * Cards move under it with nobody meaning it: a branch opens, a page comes, the map is fitted anew. Where something else is under a
+ * pointer that did not move since, letting go is not meant for it: the line says nothing then, and counts for nothing, until the
+ * pointer has gone on and QUICK has passed, as a row's drag does (usetreedrag.ts). The map it moves itself near an edge is another
+ * matter. A workspace that is laid out in another way gives it up.
+ *
  * It is drawn past React, one write a move; only another card under it, or another word, is drawn anew.
  *
  * @module     local_dimensions/hubv2/useconnector
@@ -29,14 +34,16 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
-import {EDGE_WAIT, ROUND, cardNear, edgePoint, edgeStep, spreadOf} from './connector';
+import {EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf} from './connector';
 import type {Sides} from './connector';
+import {withinReach} from './gestures';
 import {CARD, competencyKey} from './graph';
 import type {Viewport} from './keynav';
 import type {Point} from './layout';
 import type {Verdict} from './linkmode';
 import {pageSight} from './scroller';
 import type {LinkLine} from './uselinkpress';
+import {QUICK} from './usetreedrag';
 
 /** What draws and pans. What stands on the map is outside it, and over the cards. */
 const PANE = '.react-flow__renderer';
@@ -47,8 +54,9 @@ const LATE = 3;
 
 /** What the line needs of the workspace, read when it is needed. */
 export type ConnectorHost = {
-    // Whether the map is drawn.
+    // Whether the map is drawn; and how the workspace is laid out, another value whenever that changes.
     drawn: boolean,
+    laid: string,
     positions: () => Record<string, Point>,
     // The item a card draws, null for one that is none.
     itemOf: (key: string) => number | null,
@@ -65,9 +73,6 @@ export type ConnectorHost = {
     close: () => void,
 };
 
-/** The room the words by the pointer ask for, in pixels: where there is less they stand on its other side, or over it. */
-const WORDS = {wide: 304, high: 72};
-
 /** What is under the end of the line: the ground, the card it began on, what is no place to end, or a card, and what that is. */
 export type Aim = {kind: 'ground' | 'home' | 'off'} | {kind: 'card', id: number, verdict: Verdict};
 
@@ -83,13 +88,22 @@ export type Connector = {
     drawing: () => boolean,
     // How far round a card counts as the card, in pixels of the screen.
     round: () => number,
-    // Its drawing, and what places it.
+    // Its drawing, and what places it, as the map or the cards move among others: what is under it is looked at again then.
     layer: RefObject<HTMLDivElement | null>,
     place: () => void,
 };
 
-/** Over nothing yet. */
+/** Over nothing yet; and over what is not to be told, since it came there by itself. */
 const GROUND: Aim = {kind: 'ground'};
+const OFF: Aim = {kind: 'off'};
+
+/**
+ * What a line would end on, whatever it is to the mode.
+ *
+ * @param {object} aim What is under it.
+ * @returns {string} Its name.
+ */
+const spotOf = (aim: Aim): string => (aim.kind === 'card' ? String(aim.id) : aim.kind);
 
 /**
  * What tells one thing under the line from another.
@@ -128,6 +142,11 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
     const end = useRef<Point>({x: 0, y: 0});
     const pointer = useRef<Point>({x: 0, y: 0});
     const frame = useRef(0);
+    // What was under it as the pointer, or its own moving of the map, last left it; where the pointer stood as something else came
+    // there by itself, since when, and whether it went on from there; and whether it moves the map now.
+    const beneath = useRef('');
+    const woke = useRef<(Point & {at: number, left: boolean}) | null>(null);
+    const pans = useRef(false);
 
     /**
      * The map's own corner, in the window.
@@ -195,7 +214,7 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
         const under = (from: number): Aim => {
             const {x, y} = pointer.current;
             if (!document.elementFromPoint(x, y)?.closest(PANE) || !canvas.current?.contains(document.elementFromPoint(x, y))) {
-                return {kind: 'off'};
+                return OFF;
             }
             const key = cardNear(end.current, latest.current.positions());
             const id = key === null ? null : latest.current.itemOf(key);
@@ -204,6 +223,29 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
             }
             const verdict = id === from ? null : latest.current.verdict(id);
             return verdict ? {kind: 'card', id, verdict} : {kind: 'home'};
+        };
+
+        /**
+         * What is under the pointer now, where the cards and the map are now.
+         *
+         * @param {number} from The card the line began on.
+         * @returns {object} It.
+         */
+        const look = (from: number): Aim => {
+            const [{x, y, zoom}, origin] = [latest.current.read(), originOf()];
+            end.current = {x: (pointer.current.x - origin.x - x) / zoom, y: (pointer.current.y - origin.y - y) / zoom};
+            return under(from);
+        };
+
+        /**
+         * Take note of something else that came under a pointer that did not move.
+         *
+         * @returns {void}
+         */
+        const stir = (): void => {
+            if (held.current && !pans.current && spotOf(look(held.current.from)) !== beneath.current) {
+                woke.current = {...pointer.current, at: performance.now(), left: false};
+            }
         };
 
         /**
@@ -216,12 +258,38 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
             if (!now) {
                 return;
             }
-            const [{x, y, zoom}, origin] = [latest.current.read(), originOf()];
-            end.current = {x: (pointer.current.x - origin.x - x) / zoom, y: (pointer.current.y - origin.y - y) / zoom};
-            const next = under(now.from);
+            const seen = look(now.from);
+            beneath.current = spotOf(seen);
+            const next = woke.current ? OFF : seen;
             place();
             if (nameOf(next) !== nameOf(now.aim)) {
                 hold({...now, aim: next});
+            }
+        };
+
+        /**
+         * Follow the pointer, once what moved under it before is known.
+         *
+         * @param {object} at The pointer.
+         * @returns {void}
+         */
+        const go = (at: Point): void => {
+            stir();
+            pointer.current = at;
+            if (woke.current && !withinReach(woke.current, at)) {
+                woke.current.left = true;
+            }
+            settle();
+        };
+
+        /**
+         * Let what is under the pointer count again, once it has gone on for long enough.
+         *
+         * @returns {void}
+         */
+        const settle = (): void => {
+            if (woke.current?.left && performance.now() - woke.current.at >= QUICK) {
+                woke.current = null;
             }
         };
 
@@ -242,7 +310,13 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
             const near = step.x !== 0 || step.y !== 0 ? came ?? now : null;
             if (near !== null && now - near >= EDGE_WAIT) {
                 const frames = Math.min(LATE, Math.max(0, now - since) / FRAME);
+                pans.current = true;
                 latest.current.move({...view, x: view.x + step.x * frames, y: view.y + step.y * frames});
+                pans.current = false;
+                aim();
+            } else if (woke.current?.left) {
+                // The pointer went on and rests: what it is on counts once the time is up.
+                settle();
                 aim();
             }
             frame.current = window.requestAnimationFrame(pan(now, near));
@@ -263,12 +337,17 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
              * Begin a line.
              *
              * @param {number} id The item.
+             * @param {object} at The pointer.
+             * @param {boolean} moved Whether it was the item that went, and not the pointer.
              * @returns {boolean} Whether there is one.
              */
-            begin: (id) => {
+            begin: (id, at, moved) => {
                 const draws = latest.current.draw(id);
                 if (draws) {
+                    pointer.current = at;
+                    woke.current = moved ? {...at, at: performance.now(), left: false} : null;
                     hold({from: id, aim: GROUND});
+                    beneath.current = spotOf(look(id));
                     frame.current = window.requestAnimationFrame(pan(performance.now()));
                 }
                 return draws;
@@ -280,8 +359,19 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
              * @returns {void}
              */
             follow: (at) => {
-                pointer.current = at;
+                go(at);
                 aim();
+            },
+            /**
+             * Whether letting go is meant for nothing: something else came under a pointer that has not gone on since, or the line
+             * is given up already.
+             *
+             * @param {object} at The pointer.
+             * @returns {boolean} Whether it is.
+             */
+            strayed: (at) => {
+                go(at);
+                return held.current === null || woke.current !== null;
             },
             /**
              * Take where it is let go of: on a card, on the ground, which opens the search, or where there is no map.
@@ -318,6 +408,19 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
         return {
             line, hold, rest,
             /**
+             * Place it where the map and the cards are now, and look again at what is under it while the pointer has it.
+             *
+             * @returns {void}
+             */
+            again: (): void => {
+                if (frame.current === 0) {
+                    place();
+                } else if (!pans.current) {
+                    stir();
+                    aim();
+                }
+            },
+            /**
              * Whether one is being drawn.
              *
              * @returns {boolean} Whether it is.
@@ -331,7 +434,7 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
             round: () => ROUND * latest.current.read().zoom,
         };
     }, [canvas, originOf, place]);
-    const {hold, rest} = acts;
+    const {hold, rest, line: {drop}} = acts;
 
     // The line goes with the search it opened.
     const was = useRef(false);
@@ -342,8 +445,16 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
         was.current = searching;
     }, [searching, hold]);
     useEffect(() => rest, [rest]);
+    // A workspace laid out in another way has other places for everything.
+    const {drawn: onmap, laid} = host;
+    const stood = useRef(laid);
+    useEffect(() => {
+        if (stood.current !== laid && frame.current !== 0) {
+            drop();
+        }
+        stood.current = laid;
+    }, [laid, drop]);
     // And that search with the line it hangs from: without a map nobody would see that it is open.
-    const {drawn: onmap} = host;
     useEffect(() => {
         if (searching && !onmap) {
             latest.current.close();
@@ -352,7 +463,6 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
 
     return {
         line: acts.line, drawing: acts.drawing, round: acts.round, from: drawn?.from ?? null,
-        held: drawn !== null && !searching, aim: drawn?.aim ?? GROUND, layer,
-        place,
+        held: drawn !== null && !searching, aim: drawn?.aim ?? GROUND, layer, place: acts.again,
     };
 };

@@ -15,13 +15,13 @@
 
 /**
  * Tests for the line drawn between two cards as numbers: how near a card counts as the card, where the line leaves the one it began
- * on, and how the map moves near an edge, and stops.
+ * on, how the map moves near an edge, and stops, and on which side of a card what a press on it does is told.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EDGE_STEP, ROUND, cardNear, edgePoint, edgeStep, spreadOf} from '../../src/hubv2/connector';
+import {EDGE_STEP, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf, wordsOver} from '../../src/hubv2/connector';
 import {CARD} from '../../src/hubv2/graph';
 
 // Two cards of a column, 28 px apart as the map has them, and one of the next.
@@ -96,5 +96,35 @@ describe('the map near an edge of what is seen of it', () => {
 it('takes the cards together as the window has them', () => {
     expect(spreadOf(CARDS, {x: 10, y: 20, zoom: 0.5}, {x: 100, y: 200})).toEqual({
         left: 110, right: 110 + (2 * CARD.width + 68) / 2, top: 220, bottom: 220 + (2 * CARD.height + 28) / 2,
+    });
+});
+
+describe('what a press on a card does is told', () => {
+    const view = {width: 1000, height: 600};
+    const tools = {x: 20, y: 540, width: 400, height: 40};
+    // A card whose foot leaves the words exactly the room they ask for over the tools.
+    const card = {x: 100, y: 540 - WORDS.high - 80, width: 240, height: 80};
+    const over = (at: object, more: object = {}, obstacles = [tools], rtl = false): boolean =>
+        wordsOver({...card, ...at}, {view: {...view, ...more}, obstacles}, rtl);
+
+    it('under it where there is room, and over it where the map\'s tools stand there', () => {
+        expect([over({}), over({y: card.y + 1})]).toEqual([false, true]);
+        // Beside the tools there is room to the map's foot, by the side the words begin at.
+        expect([over({x: 420, y: card.y + 1}), over({x: 419, y: card.y + 1})]).toEqual([false, true]);
+        expect([over({x: 420, y: card.y + 1}, {}, [tools], true), over({x: 484, y: card.y + 1}, {}, [tools], true)])
+            .toEqual([true, false]);
+    });
+
+    it('over it where what is seen of the map ends', () => {
+        expect([over({}, {to: 540}, []), over({}, {to: 539}, [])]).toEqual([false, true]);
+    });
+
+    it('on the side with more room where neither has enough', () => {
+        // The capsule over the map, and the headings.
+        const capsule = {x: 0, y: 40, width: 1000, height: 50};
+        const low = {height: 260, to: 260};
+        expect(over({y: 100}, low, [capsule])).toBe(false);
+        expect(over({y: 150}, low, [capsule])).toBe(true);
+        expect(over({y: 110}, {...low, from: 60}, [])).toBe(false);
     });
 });

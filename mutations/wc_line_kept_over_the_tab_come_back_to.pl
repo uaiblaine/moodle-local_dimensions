@@ -1,1 +1,1 @@
-s/(window\.clearTimeout\(waiting\);\n)    unread = false;\n/$1/;
+s/(window\.clearTimeout\(slowly\);\n)    unread = false;\n/$1/;

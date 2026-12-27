@@ -26,10 +26,13 @@ const dropWords = /* @__PURE__ */ __name((labels, target, nameOf) => {
   if (position === "last") {
     return parent === ROOT ? labels.hubv2_drag_intotop : fill(labels.hubv2_drag_into, nameOf(parent));
   }
+  if (target.total === null) {
+    return fill(labels.hubv2_drag_first, nameOf(parent));
+  }
   return fillObject(parent === ROOT ? labels.hubv2_drag_intop : labels.hubv2_drag_in, {
     parent: nameOf(parent),
     position: String(position + 1),
-    total: String(target.total ?? position + 1)
+    total: String(target.total)
   });
 }, "dropWords");
 const withWords = /* @__PURE__ */ __name((labels, children) => {
@@ -45,32 +48,32 @@ const DragLayer = /* @__PURE__ */ __name(({ labels, copy, words, refused, layerR
     copy ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dragcopy", children: [
       /* @__PURE__ */ jsxDEV("span", { className: copy.band.className, style: copy.band.style }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-        lineNumber: 110,
+        lineNumber: 114,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-dragcopy-name", children: copy.name }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-        lineNumber: 111,
+        lineNumber: 115,
         columnNumber: 21
       }),
       along ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-dragcopy-with", children: along }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-        lineNumber: 112,
+        lineNumber: 116,
         columnNumber: 30
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-      lineNumber: 109,
+      lineNumber: 113,
       columnNumber: 17
     }) : null,
     words ? /* @__PURE__ */ jsxDEV("div", { className: refused ? "local-dimensions-hubv2-dragwords local-dimensions-hubv2-dragwords--refused" : "local-dimensions-hubv2-dragwords", children: words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-      lineNumber: 116,
+      lineNumber: 120,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-    lineNumber: 107,
+    lineNumber: 111,
     columnNumber: 9
   });
 }, "DragLayer");
@@ -84,12 +87,12 @@ const DropLine = /* @__PURE__ */ __name(({ indent, boxed }) => /* @__PURE__ */ j
     children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-dropline-ring" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-        lineNumber: 137,
+        lineNumber: 141,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-dropline-rule" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-        lineNumber: 138,
+        lineNumber: 142,
         columnNumber: 9
       })
     ]
@@ -98,7 +101,7 @@ const DropLine = /* @__PURE__ */ __name(({ indent, boxed }) => /* @__PURE__ */ j
   true,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/DragLayer.tsx",
-    lineNumber: 134,
+    lineNumber: 138,
     columnNumber: 5
   }
 ), "DropLine");

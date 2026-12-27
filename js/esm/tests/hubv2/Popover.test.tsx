@@ -33,12 +33,13 @@ const field = createRef<HTMLInputElement>();
  * A button of the page with its popover, inside something that hears keys.
  *
  * @param {Function} passes Which keys are not the popover's.
+ * @param {boolean} tied Whether it is tied to its button.
  * @returns {object} The page.
  */
-const page = (passes?: (event: KeyboardEvent) => boolean): ReactNode => (
+const page = (passes?: (event: KeyboardEvent) => boolean, tied?: boolean): ReactNode => (
     <div onKeyDown={heard}>
         <Popover label="Places" region="places" id="places" anchor={document.getElementById('anchor') as HTMLElement} width={300}
-            listroom={100} initialFocus={field} rtl={false} passes={passes} onClose={onClose}
+            listroom={100} initialFocus={field} rtl={false} tied={tied} passes={passes} onClose={onClose}
             head={<input ref={field} aria-label="find" />}
             foot={<button type="button">last</button>}>
             <button type="button">one</button><button type="button" tabIndex={-1}>two</button>
@@ -154,6 +155,79 @@ describe('its place in a short window', () => {
         expect(top()).toBe('162px');
         fireEvent(window, new Event('resize'));
         expect(top()).toBe('192px');
+    });
+});
+
+describe('one that is tied to its button', () => {
+    const box = (): CSSStyleDeclaration => screen.getByRole('dialog', {name: 'Places'}).style;
+    const button = (left: number, top: number): jest.SpyInstance => jest.spyOn(document.getElementById('anchor') as HTMLElement,
+        'getBoundingClientRect').mockReturnValue({left, right: left + 80, top, bottom: top + 40} as DOMRect);
+    /** What tells the popover that a part of it is another size. */
+    let grown: () => void = () => undefined;
+    const {ResizeObserver: observer, innerHeight} = window;
+    beforeEach(() => {
+        cleanup();
+        window.ResizeObserver = class {
+            /**
+             * Keep what is to be told.
+             *
+             * @param {Function} told It.
+             */
+            constructor(told: () => void) {
+                grown = () => act(told);
+            }
+            observe = (): void => undefined;
+            unobserve = (): void => undefined;
+            disconnect = (): void => undefined;
+        } as unknown as typeof ResizeObserver;
+        window.innerHeight = 500;
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+        Object.assign(window, {ResizeObserver: observer, innerHeight});
+    });
+
+    it('stays where it is while what is done in it moves the button, however the page is scrolled', () => {
+        for (const [tied, left] of [[true, '100px'], [false, '160px']] as const) {
+            button(100, 40);
+            render(page(undefined, tied));
+            button(160, 90);
+            fireEvent.scroll(window);
+            expect(box().left).toBe(left);
+            cleanup();
+        }
+        button(100, 40);
+        render(page(undefined, true));
+        button(160, 40);
+        fireEvent(window, new Event('resize'));
+        expect(box().left).toBe('160px');
+    });
+
+    it('ends right at a button under it from the first, and does not come down once its list was taller', () => {
+        button(100, 400);
+        render(page(undefined, true));
+        const dialog = screen.getByRole('dialog', {name: 'Places'});
+        const tall = (height: number): void => {
+            ['offsetHeight', 'clientHeight'].forEach((name) =>
+                Object.defineProperty(dialog, name, {value: height, configurable: true}));
+            grown();
+        };
+        // Six over the button, whatever it holds; jsdom's window is 500 tall.
+        expect([box().bottom, box().top]).toEqual(['106px', '']);
+        tall(60);
+        expect(box().minHeight).toBe('60px');
+        tall(90);
+        tall(40);
+        expect([box().minHeight, box().bottom]).toEqual(['90px', '106px']);
+        // It is as tall as the least it asked for at most.
+        tall(400);
+        expect([box().minHeight, box().maxHeight]).toEqual(['100px', '100px']);
+    });
+
+    it('is held by its top when it is not, as the lists of the bar are', () => {
+        button(100, 400);
+        render(page());
+        expect([box().bottom, box().minHeight, box().top !== '']).toEqual(['', '', true]);
     });
 });
 

@@ -146,6 +146,8 @@ describe('a line drawn from an item, or the search', () => {
         // Another for the last one.
         ['a press that relates leaves the first to be offered again', ONE, {act: 'press', id: 3}, [null, 1, false],
             {does: 'write', a: 1, b: 3}],
+        ['and so does one taken for related whose line nothing draws', ONE, {act: 'unlined', a: 1, b: 2}, [null, 1, false],
+            {does: 'write', a: 1, b: 2}],
         ['and so does an undoing in its line', ONE, {act: 'undone', pair: [1, 2]}, [null, 1, false], null],
         ['another for the last one chooses it', {...NOBODY, last: 3}, {act: 'another'}, [3, 3, false], {does: 'choose', id: 3}],
         ['with no last one it is nothing', NOBODY, {act: 'another'}, [null, null, false], null],
@@ -201,14 +203,18 @@ describe('the Escapes that lead out', () => {
 
 describe('what is said', () => {
     it.each([
-        ['nobody chosen', null, 'press', 'hubv2_relate_startpress'],
-        ['nobody chosen, where a line can be drawn', null, 'draw', 'hubv2_relate_start'],
-        ['nobody chosen, by the keys', null, 'keys', 'hubv2_relate_startkeys'],
-        ['one chosen', 'A', 'press', 'then A'],
-        ['one chosen, where a line can be drawn', 'A', 'draw', 'then A'],
-        ['one chosen, by the keys', 'A', 'keys', 'Enter then A'],
-    ] as const)('with %s', (name, first, way, words) => {
-        expect(linkSays(labels, first, way)).toBe(words);
+        ['nobody chosen', null, 'press', false, 'hubv2_relate_startpress'],
+        ['nobody chosen, where a line can be drawn', null, 'draw', false, 'hubv2_relate_start'],
+        ['nobody chosen, by the keys', null, 'keys', false, 'hubv2_relate_startkeys'],
+        ['one chosen', 'A', 'press', false, 'then A'],
+        ['one chosen, where a line can be drawn', 'A', 'draw', false, 'then A'],
+        ['one chosen, by the keys', 'A', 'keys', false, 'Enter then A'],
+        // Its Escape closes the search and lets go of nobody.
+        ['one chosen, by the keys in the search', 'A', 'keys', true, 'then A'],
+        ['nobody chosen, by the keys in the search', null, 'keys', true, 'hubv2_relate_startpress'],
+        ['nobody chosen, with a mouse in the search', null, 'draw', true, 'hubv2_relate_start'],
+    ] as const)('with %s', (name, first, way, searching, words) => {
+        expect(linkSays(labels, first, way, searching)).toBe(words);
     });
 
     it.each<[string, LinkMode, number, string | null, string, string]>([

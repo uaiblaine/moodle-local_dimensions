@@ -49,10 +49,13 @@ const WAITING: RelatedState = {status: 'loading', items: []};
 /**
  * The current competency's list.
  *
+ * @param {Function} told Told of a list that was read and counts, with the competency's id.
  * @returns {object} The list.
  */
-export const useRelated = (): Related => {
+export const useRelated = (told?: (id: number, items: PathItem[]) => void): Related => {
     const [state, setState] = useState<RelatedState>(WAITING);
+    const latest = useRef(told);
+    latest.current = told;
     const last = useRef(0);
     const read = useCallback((id: number): void => {
         const ticket = ++last.current;
@@ -60,6 +63,9 @@ export const useRelated = (): Related => {
             ({status: 'failed', items: []})).then((answer) => {
             if (ticket === last.current) {
                 setState(answer);
+                if (answer.status === 'ready') {
+                    latest.current?.(id, answer.items);
+                }
             }
             return null;
         }).catch(notifyError);

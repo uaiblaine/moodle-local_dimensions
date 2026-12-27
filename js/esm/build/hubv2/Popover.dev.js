@@ -14,6 +14,11 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
  * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
+ * One that is tied to its button (`tied`) stays where it was put while what is done in it moves that button, and is placed again in
+ * a window of another size alone: a list that slid under a pointer that did not move would have the next press land on something
+ * else. Over its button it ends right at it, however little it holds yet, and once it was taller it stays so, or its field would
+ * dance.
+ *
  * It keeps every key it hears, but one its content says is the workspace's. React hands a portal's keys to the workspace, whose
  * Escape would release the picks and whose other keys are the tree's. A control inside that uses Escape itself stops it before it
  * gets here.
@@ -30,18 +35,36 @@ import { inSight, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), [tabindex="0"]';
 const ALONGSIDE = '.local-dimensions-hubv2-menu, [data-region="move-toast"]';
 const Popover = /* @__PURE__ */ __name((props) => {
-  const { label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, passes, onClose } = props;
+  const {
+    label,
+    region,
+    id,
+    anchor,
+    width,
+    listroom,
+    initialFocus,
+    rtl,
+    tied = false,
+    head,
+    children,
+    foot,
+    passes,
+    onClose
+  } = props;
   const box = useRef(null);
   const headbox = useRef(null);
   const footbox = useRef(null);
+  const listbox = useRef(null);
   const [place, setPlace] = useState(null);
   const [short, setShort] = useState(false);
   const still = useRef(true);
   const needed = useRef(0);
-  const latest = useRef({ onClose, anchor, width, listroom, rtl });
-  latest.current = { onClose, anchor, width, listroom, rtl };
+  const at = useRef(null);
+  const [tallest, setTallest] = useState(0);
+  const latest = useRef({ onClose, anchor, width, listroom, rtl, tied });
+  latest.current = { onClose, anchor, width, listroom, rtl, tied };
   const position = useCallback(() => {
-    const { anchor: from, width: wide, listroom: room, rtl: backwards } = latest.current;
+    const { anchor: from, width: wide, listroom: room, rtl: backwards, tied: holds } = latest.current;
     const element = box.current;
     if (!element) {
       return;
@@ -57,16 +80,19 @@ const Popover = /* @__PURE__ */ __name((props) => {
     );
     needed.current = least;
     const view = { width: window.innerWidth, height: inSight().height };
-    const next = placePopover(from.getBoundingClientRect(), { width: wide, least }, view, backwards);
+    at.current = (holds ? at.current : null) ?? from.getBoundingClientRect();
+    const next = placePopover(at.current, { width: wide, least }, view, backwards);
     setPlace(next);
+    setTallest((before) => holds && next.foot !== null ? Math.max(before, element.offsetHeight) : 0);
     setShort(next.maxheight < least);
   }, []);
   useLayoutEffect(() => {
     position();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
-    [headbox.current, footbox.current].forEach((part) => part && observer?.observe(part));
+    [headbox.current, footbox.current, latest.current.tied ? listbox.current : null].forEach((part) => part && observer?.observe(part));
     const onResize = /* @__PURE__ */ __name(() => {
       needed.current = 0;
+      at.current = null;
       position();
     }, "onResize");
     window.addEventListener("resize", onResize);
@@ -103,7 +129,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
     };
   }, []);
   const onClickCapture = /* @__PURE__ */ __name((event) => {
-    const { left, right, top, bottom } = anchor.getBoundingClientRect();
+    const { left, right, top, bottom } = (tied ? at.current : null) ?? anchor.getBoundingClientRect();
     const over = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
     if (still.current && over && event.nativeEvent.pointerType === "mouse") {
       event.preventDefault();
@@ -129,7 +155,8 @@ const Popover = /* @__PURE__ */ __name((props) => {
     anchor.focus();
     onClose();
   }, "onKeyDown");
-  const style = place ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxheight } : { left: 0, top: 0, width };
+  const ends = /* @__PURE__ */ __name(({ top, foot: over, maxheight }) => tied && over !== null ? { bottom: window.innerHeight - over, minHeight: Math.min(tallest, maxheight) } : { top }, "ends");
+  const style = place ? { left: place.left, width: place.width, maxHeight: place.maxheight, ...ends(place) } : { left: 0, top: 0, width };
   return createPortal(
     /* @__PURE__ */ jsxDEV(
       "div",
@@ -147,23 +174,23 @@ const Popover = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("div", { ref: headbox, className: "local-dimensions-hubv2-popover-head", children: head }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 257,
+            lineNumber: 281,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-body", children: [
-            /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
+            /* @__PURE__ */ jsxDEV("div", { ref: listbox, className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 259,
+              lineNumber: 283,
               columnNumber: 17
             }),
             foot ? /* @__PURE__ */ jsxDEV("div", { ref: footbox, className: "local-dimensions-hubv2-popover-foot", children: foot }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 260,
+              lineNumber: 284,
               columnNumber: 25
             }) : null
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 258,
+            lineNumber: 282,
             columnNumber: 13
           })
         ]
@@ -172,7 +199,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 244,
+        lineNumber: 268,
         columnNumber: 9
       }
     ),

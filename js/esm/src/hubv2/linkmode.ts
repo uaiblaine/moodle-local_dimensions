@@ -92,13 +92,14 @@ export const verdictOf = ({first}: NonNullable<LinkMode>, id: number, facts: Lin
 
 /**
  * What can happen to the mode. `press` is of an item, whatever pressed it, and `another` of the first of the last pair, by its
- * name; `draw` a line begun from an item, `drop` its end on another and `giveup` its end on nobody; `search` the search opened, by
- * its button or by a line that ended on nothing, `hit` one of its hits and `closed` its end; `undone` a relation undone from its
- * line; `left` the line closed with nothing done; `gone` what is not there any more; `back` an Escape, and `end` whatever else ends
- * it.
+ * name; `unlined` a pair taken for related whose line nothing draws; `draw` a line begun from an item, `drop` its end on another
+ * and `giveup` its end on nobody; `search` the search opened, by its button or by a line that ended on nothing, `hit` one of its
+ * hits and `closed` its end; `undone` a relation undone from its line; `left` the line closed with nothing done; `gone` what is not
+ * there any more; `back` an Escape, and `end` whatever else ends it.
  */
 export type LinkAct =
     {act: 'begin', kind: LinkKind, first: number | null} | {act: 'press', id: number} | {act: 'another'}
+    | {act: 'unlined', a: number, b: number}
     | {act: 'draw', id: number} | {act: 'drop', id: number} | {act: 'giveup'}
     | {act: 'search'} | {act: 'hit', id: number} | {act: 'closed'}
     | {act: 'undone', pair: number[]} | {act: 'left'} | {act: 'gone', ids: number[]} | {act: 'back'} | {act: 'end'};
@@ -266,6 +267,9 @@ const stepOn = (mode: On, act: Exclude<LinkAct, {act: 'begin'}>, facts: LinkFact
             return pressed(mode.search ? over(mode).mode as On : mode, act.id, facts);
         case 'another':
             return first === null && last !== undefined ? pressed(mode, last, facts) : {mode, does: null};
+        case 'unlined':
+            // As any pair that is written: there is no line whose end would find the first still chosen.
+            return {mode: plain(mode, null, act.a), does: {does: 'write', a: act.a, b: act.b}};
         case 'draw':
         case 'drop':
         case 'giveup':
@@ -321,14 +325,17 @@ export type LinkWay = 'keys' | 'draw' | 'press';
 export const pointedWay = (map: boolean, mouse: boolean): Exclude<LinkWay, 'keys'> => (map && mouse ? 'draw' : 'press');
 
 /**
- * What the mode says to do now.
+ * What the mode says to do now. The keys are those of the panes: while the search is open its Escape closes that alone, and a hit
+ * is pressed by whatever the person has.
  *
  * @param {object} labels The labels.
  * @param {string|null} name What the first chosen is called, null for none.
- * @param {string} way How the person links: the last thing pressed was a key, or there is a map and a mouse to draw on it with.
+ * @param {string} known How the person links: the last thing pressed was a key, or there is a map and a mouse to draw on it with.
+ * @param {boolean} searching Whether the search is open.
  * @returns {string} The sentence.
  */
-export const linkSays = (labels: Labels, name: string | null, way: LinkWay): string => {
+export const linkSays = (labels: Labels, name: string | null, known: LinkWay, searching: boolean): string => {
+    const way = searching && known === 'keys' ? 'press' : known;
     if (name === null) {
         return labels[{keys: 'hubv2_relate_startkeys', draw: 'hubv2_relate_start', press: 'hubv2_relate_startpress'}[way]];
     }

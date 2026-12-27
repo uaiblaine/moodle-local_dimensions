@@ -218,8 +218,11 @@ export const placeMenu = (
     return {left, top: Math.max(margin, Math.min(top, view.height - margin - size.height)), above: roomBelow < roomAbove};
 };
 
-/** Where a popover is drawn, in viewport pixels, and how tall it may be. It is held by its top: its head has the search. */
-export type PopoverPlace = {left: number, top: number, width: number, maxheight: number};
+/**
+ * Where a popover is drawn, in viewport pixels, and how tall it may be. It is held by its top: its head has the search. `foot` is
+ * where it ends when it is as tall as that over its anchor, null anywhere else.
+ */
+export type PopoverPlace = {left: number, top: number, width: number, maxheight: number, foot: number | null};
 
 /**
  * Where a popover goes: its start edge on its anchor's, under it where the least of it fits, else over it, and where neither
@@ -251,11 +254,11 @@ export const placePopover = (
     const below = view.height - margin - (anchor.bottom + gap);
     const above = anchor.top - gap - margin;
     if (below >= size.least) {
-        return {left, top: anchor.bottom + gap, width, maxheight: below};
+        return {left, top: anchor.bottom + gap, width, maxheight: below, foot: null};
     }
     if (above >= size.least) {
-        return {left, top: anchor.top - gap - size.least, width, maxheight: size.least};
+        return {left, top: anchor.top - gap - size.least, width, maxheight: size.least, foot: anchor.top - gap};
     }
     const top = Math.max(margin, view.height - margin - size.least);
-    return {left, top, width, maxheight: view.height - margin - top};
+    return {left, top, width, maxheight: view.height - margin - top, foot: null};
 };

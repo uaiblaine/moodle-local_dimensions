@@ -17,7 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useRef } from "react";
-import { ownsPress } from "./gestures";
+import { ownsPress, withinReach } from "./gestures";
 import { hearPresses } from "./mappress";
 import { QUICK } from "./usetreedrag";
 const isIn = /* @__PURE__ */ __name(({ x, y }, element, round) => {
@@ -33,6 +33,7 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
       return void 0;
     }
     let [left, draws] = [false, false];
+    let stood = { left: 0, top: 0 };
     const isHome = /* @__PURE__ */ __name((pointer, item) => isIn(pointer, item, latest.current.round?.() ?? 0), "isHome");
     const stop = /* @__PURE__ */ __name(() => {
       const was = draws;
@@ -48,7 +49,10 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
        * @param {object} press The press.
        * @returns {boolean} Whether it is one.
        */
-      takes: /* @__PURE__ */ __name(({ pointerType, button, ctrlKey, metaKey }, { item, target }) => pointerType !== "touch" && button === 0 && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target), "takes"),
+      takes: /* @__PURE__ */ __name(({ pointerType, button, ctrlKey, metaKey }, { item, target }) => {
+        stood = item?.getBoundingClientRect() ?? stood;
+        return pointerType !== "touch" && button === 0 && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target);
+      }, "takes"),
       /**
        * Draw a line once the pointer is off the item.
        *
@@ -62,8 +66,12 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
           return;
         }
         if (!left && !isHome(pointer, item)) {
+          const now = item.getBoundingClientRect();
           left = true;
-          draws = line.begin(idOf(item));
+          draws = line.begin(idOf(item), pointer, !withinReach(
+            { x: stood.left, y: stood.top },
+            { x: now.left, y: now.top }
+          ));
         }
         if (draws) {
           line.follow(pointer);
@@ -83,7 +91,9 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
         const { line, idOf } = latest.current;
         const id = idOf(item);
         const drawn = stop();
-        if (id !== null && (up.at - at < QUICK || isHome(up.pointer, item))) {
+        if (drawn && up.at - at >= QUICK && line?.strayed(up.pointer)) {
+          line.drop();
+        } else if (id !== null && (up.at - at < QUICK || isHome(up.pointer, item))) {
           if (drawn) {
             line?.drop();
           }

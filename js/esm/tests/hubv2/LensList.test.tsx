@@ -166,10 +166,12 @@ describe('an answer read again', () => {
         expect(screen.getByRole('heading', {name: 'Rules (1)'})).toHaveFocus();
     });
 
-    it('that fails leaves the list as it was, and says so without a second alert beside the legend\'s', () => {
+    it('that fails leaves the list as it was, and says so without telling it beside the legend', () => {
         render(list({state: {...ready(), status: 'failed'}}));
         expect(entries()).toHaveLength(3);
-        expect(within(screen.getByRole('status')).getByRole('button', {name: 'Try again'})).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Try again'})).toBeInTheDocument();
+        // The legend tells it, once.
+        expect(screen.queryByRole('status')).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
     });
 });

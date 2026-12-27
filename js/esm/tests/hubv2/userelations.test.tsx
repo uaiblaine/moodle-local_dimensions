@@ -39,6 +39,7 @@ import type {MadePair} from '../../src/hubv2/madepairs';
 import type {MovesHost} from '../../src/hubv2/usemoves';
 import {useRelations} from '../../src/hubv2/userelations';
 import type {RelationsHost} from '../../src/hubv2/userelations';
+import {SLOW} from '../../src/hubv2/useslowly';
 import {fakeCore, refusal} from './fakecore';
 import type {FakeCore, RelationCall} from './fakecore';
 
@@ -48,6 +49,7 @@ jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
     'hubv2_rel_made': '{$a->a}+{$a->b}', 'hubv2_rel_undone': '{$a->a}-{$a->b}', 'hubv2_rel_already': 'HAD {$a->a}+{$a->b}',
+    'hubv2_rel_making': '{$a->a}~{$a->b}', 'hubv2_rel_undoing': '{$a->a}/{$a->b}',
     'hubv2_rel_notmade': 'NO {$a->a}+{$a->b}', 'hubv2_rel_unknown': '{$a->a}?{$a->b}', 'hubv2_move_gone': 'GONE {$a}',
     'hubv2_moved_to': 'MOVED {$a->name}', 'hubv2_undo_key': 'PRESS {$a}',
 } as unknown as Labels;
@@ -255,6 +257,28 @@ describe('a relation', () => {
         await letgo();
         expect(core.relations.calls).toEqual(['list 1', 'add 1 2', 'list 1']);
         expect(hooks.current.relations.out.size).toBe(0);
+    });
+
+    it('that is long on its way is said to be, by the names of the two and by what is done, and no quick one is', async() => {
+        const hooks = draw();
+        const said = (): string => hooks.current.relations.slowly;
+        const letgo = hold();
+        act(() => {
+            hooks.current.relations.write(ASK);
+        });
+        await pass(SLOW - 1);
+        expect(said()).toBe('');
+        await pass(1);
+        expect(said()).toBe('C1~C2');
+        // Another asked for meanwhile waits for it in the lane, and its own time.
+        act(() => {
+            hooks.current.relations.write({a: 3, b: 4, on: false});
+        });
+        expect(said()).toBe('');
+        await pass(SLOW);
+        expect(said()).toBe('C3/C4');
+        await letgo();
+        expect(said()).toBe('');
     });
 
     it('one of which is gone is said and taken out, and what is not known can be read again', async() => {

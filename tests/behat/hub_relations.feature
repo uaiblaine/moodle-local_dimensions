@@ -351,6 +351,22 @@ Feature: See the relations between competencies on the Competency hub's map, and
     And I press the enter key
     Then "[data-region='link-capsule']" "css_element" should not exist
 
+  Scenario: A search that finds nobody to relate is cleared, and the one chosen stays chosen
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
+    And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Bravo']" "xpath_element"
+    And I click on "Search…" "button" in the "[data-region='link-capsule']" "css_element"
+    And I set the field "Search the tree" in the "[data-region='link-search']" "css_element" to "zzz"
+    Then I should see "No competency with “zzz”" in the "[data-region='link-search']" "css_element"
+    When I click on "Clear the search" "button" in the "[data-region='link-search']" "css_element"
+    Then the "aria-label" attribute of "[data-region='link-search']" "css_element" should contain "Relate \"Bravo\" to"
+    And "[data-region='search-empty']" "css_element" should not exist
+    # The field has the focus again: what is typed goes there.
+    When I type "Echo"
+    And I click on "Echo" "button" in the "[data-region='link-search']" "css_element"
+    Then I should see "\"Bravo\" and \"Echo\" are now related." in the "[data-region='move-toast']" "css_element"
+
   Scenario: Another structure asked for ends the mode, and the tree alone relates too
     Given the following "local_dimensions > frameworks" exist:
       | shortname     | idnumber | category |

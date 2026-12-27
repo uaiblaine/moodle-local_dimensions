@@ -74,6 +74,8 @@ export const pickerTree = (tree: Tree, open: number[], moving: number | number[]
     return {
         nodes,
         branches: tree.branches,
+        // What the panes lost is asked for again here, by opening it.
+        failed: [],
         expanded: open.filter((id) => !subjects.includes(id) && tree.branches[id] !== undefined && !!tree.nodes[id]?.haschildren),
     };
 };

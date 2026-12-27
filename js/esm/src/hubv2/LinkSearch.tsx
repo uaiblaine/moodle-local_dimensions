@@ -19,7 +19,8 @@
  *
  * With nobody chosen a hit is the first, and the search stays for the second; with one chosen a hit relates, and the list stays, so
  * that several are related in a row. A hit related already says so. It hangs from its button, or from the end of a line that was
- * let go of on nothing. Closing it, by Escape or by a press elsewhere, is all it does by itself (uselinkmode.ts has the rest).
+ * let go of on nothing, and keeps its place while what is chosen in it makes the capsule another width. Closing it, by Escape or by
+ * a press elsewhere, is all it does by itself (uselinkmode.ts has the rest).
  *
  * @module     local_dimensions/hubv2/LinkSearch
  * @copyright  2026 Anderson Blaine
@@ -50,6 +51,9 @@ export type LinkSearchProps = {
     chosen: number | null,
     name: string | null,
     related: (id: number) => boolean,
+    // What was typed in it before it was drawn here, and what keeps it.
+    text?: string,
+    onText?: (text: string) => void,
     onHit: (item: PathItem) => void,
     onClose: () => void,
 };
@@ -61,7 +65,7 @@ export type LinkSearchProps = {
  * @returns {ReactNode} The popover.
  */
 const LinkSearch = (props: LinkSearchProps): ReactNode => {
-    const {labels, rtl, frameworkid, anchor, chosen, name, related, onHit, onClose} = props;
+    const {labels, rtl, frameworkid, anchor, chosen, name, related, text, onText, onHit, onClose} = props;
     const id = useId();
     const field = useRef<HTMLInputElement>(null);
     const title = name === null ? labels.hubv2_link_searchfirst : fill(labels.hubv2_link_searchname, name);
@@ -76,12 +80,13 @@ const LinkSearch = (props: LinkSearchProps): ReactNode => {
     }, [chosen]);
     return (
         <Popover label={title} region="link-search" id={id} anchor={anchor} width={WIDTH} listroom={ROOM} initialFocus={field}
-            rtl={rtl} passes={isUndoKey} onClose={onClose} head={(
+            rtl={rtl} tied passes={isUndoKey} onClose={onClose} head={(
                 <p className="local-dimensions-hubv2-linelist-title local-dimensions-hubv2-linksearch-title" title={title}>
                     {title}
                 </p>
             )}>
             <Search labels={labels} frameworkid={frameworkid} fieldRef={field} onChoose={onHit} stays leaves={chosen}
+                text={text} onText={onText}
                 note={(hit) => (chosen !== null && related(hit) ? labels.hubv2_link_note : '')} />
         </Popover>
     );

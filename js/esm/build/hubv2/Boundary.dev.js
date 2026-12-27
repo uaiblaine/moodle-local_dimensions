@@ -2,50 +2,62 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * What the workspace is drawn in before it is there, and when it cannot be.
+ * What takes the workspace's place when it cannot be drawn: the page's frame (Skeleton.tsx), whose bar has the way out, with what
+ * happened and the button that has the workspace again.
  *
- * Frame has the workspace's edge, its bar's room and its height, so nothing moves as the bar arrives; the page draws the same
- * one until the script runs (templates/central/structure.mustache). Each has the same link in its bar, to core's own page of the
- * structures, and says the same while it waits: the way out is there from the first paint until the workspace is. The address
- * and the words are the page's, since the workspace's own words may be what never comes.
- *
- * Boundary takes an error of the drawing, at any time: React would leave an empty box, with the page's own context line covered.
- * It marks the tab, and the page's script then brings that line back, with "Refresh".
+ * WordsLost stands for words that did not come: core keeps a string that failed for as long as the page lives, so the button loads
+ * the page. Boundary takes an error of the drawing, at any time, where React would leave an empty box with the page's own context
+ * line covered: its button draws the tab again. Both mark the tab, and the page's script then brings that line back at once, with
+ * "Refresh"; without the mark it would come twenty seconds later, as a second message.
  *
  * @module     local_dimensions/hubv2/Boundary
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { Component, createRef } from "react";
+import { Component, createRef, useEffect, useRef } from "react";
 import { load, notifyError } from "./amd";
-const Frame = /* @__PURE__ */ __name(({ wayout, busy = false, place, children }) => /* @__PURE__ */ jsxDEV("div", { ref: place, className: "local-dimensions-hubv2-layout local-dimensions-hubv2-frame", children: [
-  /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framebar", children: /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-frameway", href: wayout.url, children: wayout.label }, void 0, false, {
+import { loadPageAgain } from "./deeplink";
+import Fallen from "./Fallen";
+import { track } from "./pending";
+import Skeleton from "./Skeleton";
+const endWait = /* @__PURE__ */ __name((within, onLine = () => void 0) => {
+  const region = within?.closest('[data-region="structure"]');
+  if (region) {
+    region.dataset.stalled = "1";
+    load("local_dimensions/central/context").then((page) => {
+      page.follow();
+      onLine();
+      return null;
+    }).catch(notifyError);
+  }
+}, "endWait");
+const keepInSight = /* @__PURE__ */ __name((button) => {
+  if (button && document.activeElement === button) {
+    button.scrollIntoView({ block: "nearest" });
+  }
+}, "keepInSight");
+const WordsLost = /* @__PURE__ */ __name(({ wayout, frame }) => {
+  const place = useRef(null);
+  const button = useRef(null);
+  useEffect(() => endWait(place.current, () => keepInSight(button.current)), []);
+  return /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, place, children: /* @__PURE__ */ jsxDEV(Fallen, { title: wayout.lost, button: wayout.reload, buttonRef: button, onPress: loadPageAgain }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 56,
+    lineNumber: 87,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 55,
+    lineNumber: 86,
     columnNumber: 9
-  }),
-  busy ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-frameline", children: wayout.waiting }, void 0, false, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 58,
-    columnNumber: 17
-  }) : null,
-  children
-] }, void 0, true, {
-  fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-  lineNumber: 54,
-  columnNumber: 5
-}), "Frame");
+  });
+}, "WordsLost");
 class Boundary extends Component {
   static {
     __name(this, "Boundary");
   }
-  state = { broken: false };
-  /** Where it is on the page, which React still has as it takes the error. */
+  state = { broken: false, busy: false };
+  /** Where it is on the page, which React still has as it takes the error, and the button that draws the tab again. */
   place = createRef();
+  button = createRef();
   /**
    * Draw the words from now on.
    *
@@ -55,40 +67,86 @@ class Boundary extends Component {
     return { broken: true };
   }
   /**
+   * What has the focus before the drawing that breaks takes the workspace away.
+   *
+   * @returns {Element|null} It.
+   */
+  getSnapshotBeforeUpdate() {
+    return document.activeElement;
+  }
+  /**
+   * Give the focus on when what had it went with the workspace, in one of its windows too; somebody elsewhere on the page keeps
+   * it.
+   *
+   * @param {object} props The props before.
+   * @param {object} state The state before.
+   * @param {Element|null} had What had the focus.
+   * @returns {void}
+   */
+  componentDidUpdate(props, state, had) {
+    if (this.state.broken && !state.broken && had && !had.isConnected) {
+      this.button.current?.focus({ preventScroll: true });
+    }
+  }
+  /**
    * Mark the tab, and have the page bring its context line back.
    *
    * @returns {void}
    */
   componentDidCatch() {
-    const region = this.place.current?.closest('[data-region="structure"]');
-    if (region) {
-      region.dataset.stalled = "1";
-      load("local_dimensions/central/context").then((page) => page.follow()).catch(notifyError);
-    }
+    endWait(this.place.current, () => keepInSight(this.button.current));
   }
+  /**
+   * Draw the tab again, once at a time. The button turns meanwhile, so the page puts no cover with a ring of its own over it.
+   *
+   * @returns {void}
+   */
+  refresh = /* @__PURE__ */ __name(() => {
+    const pane = this.place.current?.closest("[data-tab-content]");
+    if (!pane) {
+      return;
+    }
+    this.setState({ busy: true });
+    track("refresh", load("local_dimensions/central/tabs").then((tabs) => tabs.reloadPane(pane, null, { uncovered: true }))).catch(notifyError).finally(() => this.setState({ busy: false }));
+  }, "refresh");
   /**
    * Draw what it holds, or the words.
    *
    * @returns {ReactNode} It.
    */
   render() {
-    return /* @__PURE__ */ jsxDEV("div", { ref: this.place, className: "local-dimensions-hubv2-root", children: this.state.broken ? /* @__PURE__ */ jsxDEV(Frame, { wayout: this.props.wayout, children: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-broken", role: "alert", children: this.props.words }, void 0, false, {
+    const { labels, wayout, frame, children } = this.props;
+    return /* @__PURE__ */ jsxDEV("div", { ref: this.place, className: "local-dimensions-hubv2-root", children: this.state.broken ? /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, children: /* @__PURE__ */ jsxDEV(
+      Fallen,
+      {
+        title: labels.hubv2_broken,
+        text: labels.hubv2_broken_safe,
+        button: wayout.refresh,
+        busy: this.state.busy,
+        buttonRef: this.button,
+        onPress: this.refresh
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
+        lineNumber: 171,
+        columnNumber: 25
+      },
+      this
+    ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 111,
-      columnNumber: 29
-    }, this) }, void 0, false, {
+      lineNumber: 170,
+      columnNumber: 21
+    }, this) : children }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 110,
-      columnNumber: 25
-    }, this) : this.props.children }, void 0, false, {
-      fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 107,
+      lineNumber: 168,
       columnNumber: 13
     }, this);
   }
 }
 export {
   Boundary,
-  Frame
+  WordsLost
 };
 //# sourceMappingURL=Boundary.dev.js.map

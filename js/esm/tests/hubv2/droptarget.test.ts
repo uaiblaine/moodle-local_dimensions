@@ -28,7 +28,7 @@ import {moveAsk, runMove} from '../../src/hubv2/moves';
 import type {Place} from '../../src/hubv2/movesteps';
 import {outlineRows} from '../../src/hubv2/outlinerows';
 import {positionControl} from '../../src/hubv2/placeoptions';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, replaceNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {fakeCore} from './fakecore';
 import type {FakeCore, Seed} from './fakecore';
@@ -97,10 +97,10 @@ describe('where a drop lands', () => {
     it.each<[string, number, number, number, Target]>([
         ['the top of a row: before it, under its parent', 2, 3, TOP, place([1, 1, 11, 12], [2, 3], 1, 3)],
         ['the top of a first child: the start of its parent', 2, 2, TOP, place([1, 0, null, 11], [1, 3], 1, 3)],
-        ['the middle: inside, last', 11, 6, MIDDLE, place([2, 'last', null, null], null, 6, null)],
+        ['the middle: inside, last', 11, 6, MIDDLE, place([2, 'last', null, null], null, 6, 1)],
         ['the middle of an open parent: after its children', 2, 3, MIDDLE, place([12, 'last', 122, null], null, 3, 3)],
-        ['the middle of a closed parent never read: its total is not known', 11, 7, MIDDLE,
-            place([3, 'last', null, null], null, 7, null)],
+        ['the middle of a closed parent never read: its own number says how many it has', 11, 7, MIDDLE,
+            place([3, 'last', null, null], null, 7, 2)],
         ['the bottom of an open parent: its first child', 2, 3, BOTTOM, place([12, 0, null, 121], [3, 4], 3, 3)],
         ['the bottom of any other row: after it', 2, 2, BOTTOM, place([1, 1, 11, 12], [2, 3], 1, 3)],
         ['the bottom of a last child: after it, at its own level', 2, 5, BOTTOM, place([12, 2, 122, null], [5, 4], 3, 3)],
@@ -201,6 +201,23 @@ describe('a branch loaded in part', () => {
         // Inside, last: the last one is not known, and it is not where the last one loaded is.
         expect(dropTarget(partrows, part, 1024, {row: 1, ratio: MIDDLE, climb: 0})).toEqual(
             place([1, 'last', null, null], null, 1, 300));
+    });
+
+    it('is no place on the row of a branch that was lost, whose parent takes a drop all the same', () => {
+        const lost = failBranch(createTree(fakeCore(SEEDS).browse(ROOT, 0, 25)), 3);
+        const lostrows = outlineRows(lost, 'Framework');
+        const at = lostrows.findIndex((row) => row.key === 'm3');
+        [TOP, MIDDLE, BOTTOM].forEach((ratio) =>
+            expect(dropTarget(lostrows, lost, 2, {row: at, ratio, climb: 0})).toEqual({kind: 'none'}));
+        expect(dropTarget(lostrows, lost, 2, {row: at - 1, ratio: MIDDLE, climb: 0}))
+            .toMatchObject({kind: 'place', place: {parent: 3, position: 'last'}});
+        // The branch is not read, and its own number says how many it would have.
+        const inside = {row: at - 1, ratio: BOTTOM, climb: 0};
+        expect(dropTarget(lostrows, lost, 2, inside))
+            .toMatchObject({kind: 'place', place: {parent: 3, position: 0}, total: 2});
+        const untold = replaceNode(lost, {...lost.nodes[3], childcount: undefined});
+        expect(dropTarget(lostrows, untold, 2, inside))
+            .toMatchObject({kind: 'place', place: {parent: 3, position: 0}, total: null});
     });
 
     it('is refused at the "load more" of the competency itself', () => {

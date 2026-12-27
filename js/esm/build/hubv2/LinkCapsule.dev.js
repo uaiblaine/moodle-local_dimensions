@@ -13,9 +13,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * together as the button, stands what the person has to know of the lines meanwhile: that not every relation was read, that the
  * page has something new to show, that the map does not draw them all.
  *
- * Its buttons, in the order of the keys: what reads the relations again; another for the one that was chosen last, by its name; the
- * pairs made in this visit, each with what undoes it (madepairs.ts); the search, which is there all through, for the first of a
- * pair and for the second; and the way out, which is never cut.
+ * Its buttons, each pressed once by a key that is held, in the order of the keys: what reads the relations again; another for the
+ * one that was chosen last, by its name; the pairs made in this visit, each with what undoes it (madepairs.ts); the search, which
+ * is there all through, for the first of a pair and for the second; and the way out, which is never cut.
  *
  * It says nothing to a screen reader by itself: the workspace's live region says each sentence, once.
  *
@@ -24,6 +24,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { heldKey } from "./gestures";
 import { useHeldFocus } from "./heldfocus";
 import { linkSays } from "./linkmode";
 import { PairList } from "./LineTools";
@@ -67,7 +68,7 @@ const Made = /* @__PURE__ */ __name(({ labels, made, list }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 112,
+        lineNumber: 115,
         columnNumber: 13
       }
     ),
@@ -80,6 +81,7 @@ const Made = /* @__PURE__ */ __name(({ labels, made, list }) => {
         region: "made-list",
         id,
         anchor,
+        tied: true,
         title: labels.hubv2_link_madetitle,
         onList: () => void 0,
         onClose: () => setAnchor(null),
@@ -92,13 +94,13 @@ const Made = /* @__PURE__ */ __name(({ labels, made, list }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 118,
+        lineNumber: 121,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-    lineNumber: 111,
+    lineNumber: 114,
     columnNumber: 9
   });
 }, "Made");
@@ -120,12 +122,12 @@ const Find = /* @__PURE__ */ __name(({ labels, search, onSearch }) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 142,
+            lineNumber: 145,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_link_search }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 143,
+            lineNumber: 146,
             columnNumber: 17
           })
         ]
@@ -134,14 +136,14 @@ const Find = /* @__PURE__ */ __name(({ labels, search, onSearch }) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 139,
+        lineNumber: 142,
         columnNumber: 13
       }
     ),
     button && search ? search(button) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-    lineNumber: 138,
+    lineNumber: 141,
     columnNumber: 9
   });
 }, "Find");
@@ -158,6 +160,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
     again,
     made,
     list,
+    searching,
     search,
     onSearch,
     onAgain,
@@ -171,13 +174,19 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
   const held = useHeldFocus(find);
   useRoom(box, onRoom);
   const pointed = draws ? "draw" : "press";
-  const says = refused ?? linkSays(labels, name, keys ? "keys" : pointed);
+  const says = refused ?? linkSays(labels, name, keys ? "keys" : pointed, searching);
   const notes = {
     unread: labels.hubv2_link_unread,
     waits: labels.hubv2_link_waits,
     reading: labels.hubv2_link_reading,
     many: labels.hubv2_link_many
   };
+  const classes = [
+    PLACES[place],
+    ...low ? ["local-dimensions-hubv2-capsule--low"] : [],
+    // What can be done with the last one says enough: there is nothing else to know.
+    ...again === null || refused !== null || note !== null ? [] : ["local-dimensions-hubv2-capsule--known"]
+  ];
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -185,41 +194,42 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
       role: "group",
       "aria-label": labels.hubv2_relate,
       "data-region": "link-capsule",
-      className: low ? `${PLACES[place]} local-dimensions-hubv2-capsule--low` : PLACES[place],
+      className: classes.join(" "),
+      onKeyDown: heldKey,
       ...held,
       children: [
-        /* @__PURE__ */ jsxDEV("div", { className: again === null || refused !== null || note !== null ? "local-dimensions-hubv2-capsule-words" : "local-dimensions-hubv2-capsule-words local-dimensions-hubv2-capsule-words--known", children: [
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-words", children: [
           /* @__PURE__ */ jsxDEV("p", { "data-region": "link-says", title: says, className: refused === null ? "local-dimensions-hubv2-capsule-says" : "local-dimensions-hubv2-capsule-says local-dimensions-hubv2-capsule-says--refused", children: [
             refused === null ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-                lineNumber: 185,
+                lineNumber: 190,
                 columnNumber: 50
               }),
               " "
             ] }, void 0, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 185,
+              lineNumber: 190,
               columnNumber: 48
             }),
             /* @__PURE__ */ jsxDEV("span", { children: says }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 186,
+              lineNumber: 191,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 182,
+            lineNumber: 187,
             columnNumber: 17
           }),
           note === null ? null : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-capsule-note", "data-note": note, title: notes[note], children: notes[note] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 189,
+            lineNumber: 194,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 180,
+          lineNumber: 186,
           columnNumber: 13
         }),
         again === null ? null : /* @__PURE__ */ jsxDEV(
@@ -232,7 +242,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
             onClick: onAgain,
             children: /* @__PURE__ */ jsxDEV("span", { children: fill(labels.hubv2_link_again, again) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 195,
+              lineNumber: 200,
               columnNumber: 21
             })
           },
@@ -240,34 +250,34 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 193,
+            lineNumber: 198,
             columnNumber: 17
           }
         ),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-acts", children: [
           note === "unread" ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 200,
+            lineNumber: 205,
             columnNumber: 21
           }) : null,
           /* @__PURE__ */ jsxDEV(Made, { labels, made, list }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 204,
+            lineNumber: 209,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(Find, { labels, search, onSearch }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 205,
+            lineNumber: 210,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", "data-action": "link-done", className: "btn btn-outline-secondary", onClick: onDone, children: labels.hubv2_several_done }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 206,
+            lineNumber: 211,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 198,
+          lineNumber: 203,
           columnNumber: 13
         })
       ]
@@ -276,7 +286,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-      lineNumber: 178,
+      lineNumber: 184,
       columnNumber: 9
     }
   );

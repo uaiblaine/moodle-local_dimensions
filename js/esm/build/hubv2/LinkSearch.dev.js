@@ -7,7 +7,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * With nobody chosen a hit is the first, and the search stays for the second; with one chosen a hit relates, and the list stays, so
  * that several are related in a row. A hit related already says so. It hangs from its button, or from the end of a line that was
- * let go of on nothing. Closing it, by Escape or by a press elsewhere, is all it does by itself (uselinkmode.ts has the rest).
+ * let go of on nothing, and keeps its place while what is chosen in it makes the capsule another width. Closing it, by Escape or by
+ * a press elsewhere, is all it does by itself (uselinkmode.ts has the rest).
  *
  * @module     local_dimensions/hubv2/LinkSearch
  * @copyright  2026 Anderson Blaine
@@ -21,7 +22,7 @@ import { fill } from "./strings";
 const WIDTH = 320;
 const ROOM = 240;
 const LinkSearch = /* @__PURE__ */ __name((props) => {
-  const { labels, rtl, frameworkid, anchor, chosen, name, related, onHit, onClose } = props;
+  const { labels, rtl, frameworkid, anchor, chosen, name, related, text, onText, onHit, onClose } = props;
   const id = useId();
   const field = useRef(null);
   const title = name === null ? labels.hubv2_link_searchfirst : fill(labels.hubv2_link_searchname, name);
@@ -44,11 +45,12 @@ const LinkSearch = /* @__PURE__ */ __name((props) => {
       listroom: ROOM,
       initialFocus: field,
       rtl,
+      tied: true,
       passes: isUndoKey,
       onClose,
       head: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linelist-title local-dimensions-hubv2-linksearch-title", title, children: title }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkSearch.tsx",
-        lineNumber: 80,
+        lineNumber: 84,
         columnNumber: 17
       }),
       children: /* @__PURE__ */ jsxDEV(
@@ -60,13 +62,15 @@ const LinkSearch = /* @__PURE__ */ __name((props) => {
           onChoose: onHit,
           stays: true,
           leaves: chosen,
+          text,
+          onText,
           note: (hit) => chosen !== null && related(hit) ? labels.hubv2_link_note : ""
         },
         void 0,
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkSearch.tsx",
-          lineNumber: 84,
+          lineNumber: 88,
           columnNumber: 13
         }
       )
@@ -75,7 +79,7 @@ const LinkSearch = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkSearch.tsx",
-      lineNumber: 78,
+      lineNumber: 82,
       columnNumber: 9
     }
   );

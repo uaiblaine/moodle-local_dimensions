@@ -130,7 +130,8 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      (FormWindow.tsx), a competency's rule (RuleWindow.tsx) and its links (LinksWindow.tsx,
                      uselinks.ts), a scale's marks (ScaleWindow.tsx), the questions (Question.tsx,
                      DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), a narrow
-                     page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), the relations'
+                     page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), what
+                     waits or fails (Skeleton.tsx, Boundary.tsx, usebranches.ts, usesearch.ts), the relations'
                      lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts), relating two by two presses,
                      by a line drawn from one card to another and by a search (linkmode.ts, uselinkmode.ts, useconnector.ts,
                      LinkCapsule.tsx, LinkSearch.tsx); bundled into
@@ -544,8 +545,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   two that were related meanwhile is told so in the message.
 - **A mode holds back a drawing of the tab that nobody asked for, never a place the person asks for** (`onAsked` of `usePlaces()`), which
   ends it. It is asked by whoever asks for `moving` (`isPressTaken()`, `linking` of the registry), but it is no layer: Ctrl+Z works in it.
-- **What is drawn by the last key or pointer (`uselastinput.ts`) does not change for a press on itself**: its button went from under the
-  pointer before it was let go of, and *Done* did nothing.
+- **What is drawn by the last key or pointer (`uselastinput.ts`) does not change for a press on itself** before its click: its button went
+  from under the pointer before it was let go of, and *Done* did nothing. A letter typed in a field is no key of the workspace's: a phone,
+  which has neither Enter on a card nor Esc, was told of both.
 - **What stands at a workspace's foot or over its panes meanwhile is `LinkCapsule.tsx`'s, in the place `linkView()` gives it**: over both
   panes it takes its height from them, so that the button that was pressed stays under the pointer.
 - **A line drawn from a card decides nothing** (`useconnector.ts`): it asks the mode what is under it and tells it where it ended, or a drag
@@ -555,11 +557,29 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `-card-round` in the stylesheet are one number. A dot stands half outside its card, and a press that missed it panned the map.
 - **The map waits before it moves under a line near its edge** (`EDGE_WAIT` in `connector.ts`): it moved at once, and in a low window the card
   somebody meant to let go on, 40 px from the edge, went from under the pointer; the search opened in its place.
+- **A line counts only where the pointer took it** (`woke` and `laid` in `useconnector.ts`): a branch that opened, or the map fitted anew, put
+  another card under a pointer that was still, and letting go related that one. It says nothing then, and is given up as it is let go of,
+  until the pointer has gone on, as a row's drag is; a workspace laid out in another way gives it up. Only the map it moves itself is no such
+  change.
 - **A finger draws no line**: it moves the map, so no dot is drawn where there is no mouse or pen. The two presses and the search are its ways.
 - **The pairs of this visit are those its own writes made** (`madepairs.ts`): of one that was there, or that nobody answered for, nothing says
-  whose it is, and undoing it from the list could take a colleague's.
+  whose it is, and undoing it from the list could take a colleague's. What is read later wins over them (`madeSince()`), from each place that
+  reads who is related: a pair a colleague had undone was still taken for one, and a press on it left the first chosen for the next.
+- **A layer whose button moves with what is done in it is `tied`** (`Popover.tsx`: the mode's search and its list of pairs): it keeps its place
+  until the window has another size. At the first scroll it went to where its button was by then, and the press landed on a card.
 - **A layer about relations joins `LIST` in `focusreturn.ts`** and lets Ctrl+Z through (`isUndoKey()`): the next pair is asked for there, and
-  an answer that took the focus to the map would end a series at its first. Gates of these twenty-seven: `mutations/hub_relate.conf`.
+  an answer that took the focus to the map would end a series at its first.
+- **A search that stays keeps what it says too** (`stays` of `Search.tsx`): the answer opens the list wherever the focus is by then, since only
+  what is around it closes it. What it leaves out (`leaves`) is no hit, and no "none" either. Its hits are counted once, as the answer comes:
+  "0 results" was said right after a choice that worked. What is typed in it is the mode's (`typed()`), since a width that changes draws the
+  capsule, and the search in it, in another place.
+- **A key held down presses once** (`heldKey()` of `gestures.ts`) in whatever stays, or gives its focus on, as it is pressed: the repeats of the
+  Enter that related two opened their line, with *Undo relation* in focus.
+- **A branch that was lost is no end of a link**: its row and its card go on trying again at a press while one links two, since what is under
+  it is what the person wants to link. A line let go of on it opens the search, which finds what is in it.
+- **A mode ends with the last competency** (`empty` of `useLinkMode()`), which others may take meanwhile.
+- **A relation that is long on its way is said where its end will be**, by its two names (`slowly` of `userelations.ts`), and never in the
+  capsule, which would grow and shrink at each pair. Gates of these thirty-four: `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its
@@ -635,8 +655,26 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   first, and closes none, so the strip, the panes and the fragment have to agree first. No event tells the page which tab it opened
   on: `context.js` `init()` reads it.
 - **The way out of a workspace that does not start is core's own page** (`hub_map::way_out()`), built from the context the tab
-  resolved, never from the request: in the page's frame (`structure.mustache`) and in every frame React draws in the workspace's
-  place (`Frame`), with its words, since the workspace's own may be what is missing.
+  resolved, never from the request, with its words, since the workspace's own may be what is missing: it is in the frame below.
+- **What stands in the workspace's place is one frame drawn twice** (`workspace_skeleton.mustache` and `Skeleton.tsx`), or the page moves as
+  the script takes over: both are compared with `tests/fixtures/hub_frames.json`, so a change goes in the three. The names in it are on the
+  page before the workspace is: a Behat step that waits for the workspace asks a region of it (the tree, `hub-bar`), never a name.
+- **`aria-busy` is on grey blocks alone**, never round words: a screen reader may hold back what is in it. The words of the long wait are
+  in the page from the start and shown by a mark of the page's script (`data-slow`, `data-stalled`), since a bundle that never comes writes
+  none. Whoever ends the wait marks the region (`endWait()`), or a second message comes at 20 s.
+- **What was lost of the tree is noted beside the branches** (`tree.failed`, `failBranch()`), never as an empty branch: `hasBranch()` would
+  stop everybody from asking again. It is a `more` item with `failed`, so the row, the card, the arrows and a drag know it already. What
+  a person opens or reads on is asked by `usebranches.ts`, once at a time (`asked()`); what else reads a branch hands its loss to `miss()`,
+  all of them in one call, each with how many children it had: another request may have brought the same (`cameAnyway()`). A refusal of the
+  server's is no loss (`isRefusal()`). What a reload opens again is `openagain.ts`, where no branch stops the others.
+- **What goes with the focus gives it on**: the frame through `useframefocus.ts`, the workspace that falls through `Boundary`. A new thing in the
+  frame that takes the focus has to be one of its cases.
+- **A wait is told by `useSlowly()`**, after half a second, in a region outside of what waits, once for both panes; a failure at once, once:
+  with a lens on the legend has it, and the panel has no role (`told`). Something that has no answer yet is `waiting`, never "none"
+  (`usesearch.ts`).
+- **An address to what is not here has one answer** (`hub_map::link_gone()`), whichever way it is not: a word that told them apart would tell
+  that the competency exists. The page tells it once (`linkgone.ts`), since core draws the tab twice as it opens, with a structure or none
+  (`uselinkgone.ts`), and not while a category is still to be chosen. Gates of these six: `mutations/hub_widths.conf`.
 - **What the classic hub alone read is retired** (`hub_map::RETIRED_DISPLAY`): `clean_display()` drops it from every write and
   `legacy_repair` took it out of what was stored. `structure.showhidden` is the workspace's own list's and stays. The mark
   `classicgone` is made by the upgrade alone and taken away by a write that names it `false` alone. Gates: `mutations/hub_without_classic.conf`.

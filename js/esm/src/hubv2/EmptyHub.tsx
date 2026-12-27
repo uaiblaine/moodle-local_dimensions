@@ -38,9 +38,11 @@ import type {BarButtons} from './barfocus';
 import {contextName} from './ContextPicker';
 import FormWindow from './FormWindow';
 import {useImporting} from './importing';
+import {fill} from './strings';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
 import {useNoList} from './openlist';
+import {useLinkGone} from './uselinkgone';
 import {usePlaces} from './useplace';
 import {useExpandedVisit} from './useexpanded';
 import {useRedraw} from './useredraw';
@@ -53,7 +55,7 @@ import type {StructureForm} from './usestructures';
  * @param {object} props The page's props and the loaded labels.
  * @returns {ReactNode} It.
  */
-const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labels}): ReactNode => {
+const EmptyHub = ({labels, context, structures, rtl, linkgone}: EmptyProps & {labels: Labels}): ReactNode => {
     const root = useRef<HTMLDivElement>(null);
     const title = useRef<HTMLParagraphElement>(null);
     const contextbutton = useRef<HTMLButtonElement>(null);
@@ -73,10 +75,11 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
          */
         busy: () => layer !== null || formRef.current !== null,
     }, [layer, form]);
-    // Whichever button asked, this is what there is of the bar now; where the category is fixed, not even that.
-    useBarFocus(root, () => contextbutton.current ?? title.current);
+    // The context's button has it again where that is what was changed. Any other that asked is not here: what it led to is said.
+    useBarFocus(root, (place) => (place === 'context' ? contextbutton.current : null) ?? title.current);
     useExpandedVisit(root);
     useNoList(root);
+    useLinkGone(root, linkgone, labels);
 
     /**
      * Open the form's window, or close it with null.
@@ -138,6 +141,12 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                         </button>
                     </>
                 ) : null}
+                {/* A hub entered from a category's own menu stays there: no other context to advise, and the bar has the name. */}
+                {waiting || context.locked ? null : (
+                    <p className="local-dimensions-hubv2-oempty-text">
+                        {fill(labels.hubv2_empty_context, contextName(labels, context))}
+                    </p>
+                )}
                 {!waiting && structures.cancreate ? (
                     <div className="local-dimensions-hubv2-emptyways">
                         {came ? (
@@ -154,11 +163,16 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                         </button>
                     </div>
                 ) : null}
+                {!waiting && !structures.cancreate && !context.locked ? (
+                    <button type="button" className="btn btn-primary" onClick={() => setLayer('context')}>
+                        {labels.hubv2_empty_change}
+                    </button>
+                ) : null}
                 {!waiting && structures.canscalespage ? (
                     <a href={structures.scalesurl}>{labels.hubv2_structures_scales}</a>
                 ) : null}
                 <div className="local-dimensions-hubv2-emptyways">
-                    <button type="button" className="local-dimensions-hubv2-quiet" onClick={() => show(0, {from: 'context'})}>
+                    <button type="button" className="local-dimensions-hubv2-quiet" onClick={() => show(0, {from: 'structure'})}>
                         <i className="fa fa-rotate" aria-hidden="true" />{labels['core:refresh']}
                     </button>
                 </div>

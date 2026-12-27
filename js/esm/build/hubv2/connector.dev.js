@@ -2,7 +2,7 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * The line somebody draws from one card of the map to another while a press links two: which card it is over, where it leaves the
- * one it began on, and how the map moves under it near an edge.
+ * one it began on, and how the map moves under it near an edge; and on which side of a card what a press on it does is told.
  *
  * A card, the dots on its sides and 8 px round it are one place to aim at, for the press and for the end alike: the dots stand half
  * outside the card, and a hand that means one lands beside it.
@@ -15,6 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { CARD } from "./graph";
 const ROUND = 8;
+const WORDS = { wide: 304, high: 72 };
 const EDGE_ZONE = 40;
 const EDGE_STEP = 12;
 const EDGE_WAIT = 300;
@@ -67,14 +68,24 @@ const spreadOf = /* @__PURE__ */ __name((positions, { x, y, zoom }, origin) => {
     bottom: origin.y + y + all.bottom * zoom
   };
 }, "spreadOf");
+const wordsOver = /* @__PURE__ */ __name((card, { view, obstacles }, rtl) => {
+  const left = rtl ? card.x + card.width - WORDS.wide : card.x;
+  const near = obstacles.filter(({ x, width, height }) => height > 0 && x < left + WORDS.wide && x + width > left);
+  const [head, foot] = [card.y, card.y + card.height];
+  const under = Math.min(view.to ?? view.height, ...near.filter(({ y, height }) => y + height > foot).map(({ y }) => y)) - foot;
+  const over = head - Math.max(view.from ?? 0, ...near.filter(({ y }) => y < head).map(({ y, height }) => y + height));
+  return under < WORDS.high && over > under;
+}, "wordsOver");
 export {
   EDGE_STEP,
   EDGE_WAIT,
   EDGE_ZONE,
   ROUND,
+  WORDS,
   cardNear,
   edgePoint,
   edgeStep,
-  spreadOf
+  spreadOf,
+  wordsOver
 };
 //# sourceMappingURL=connector.dev.js.map

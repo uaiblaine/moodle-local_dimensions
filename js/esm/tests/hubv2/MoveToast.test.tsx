@@ -83,6 +83,20 @@ describe('the message about a move', () => {
         expect(screen.queryAllByRole('button')).toHaveLength(0);
     });
 
+    it('names two as text, in parts that a low window cuts, unless something went wrong', () => {
+        const parts = [{text: '"', name: false}, {text: '<b>A</b>', name: true}, {text: '" is.', name: false}];
+        const {unmount} = draw({text: '"<b>A</b>" is.', said: 'S', whole: true, parts});
+        const names = (): string[] => [...document.querySelectorAll('.local-dimensions-hubv2-movetoast-name')]
+            .map((name) => name.textContent ?? '');
+        const named = (): boolean => box().classList.contains('local-dimensions-hubv2-movetoast--named');
+        expect([box().querySelector('p')?.textContent, box().querySelector('p')?.title, names(), named()])
+            .toEqual(['"<b>A</b>" is.', 'S', ['<b>A</b>'], true]);
+        unmount();
+        draw({text: '"<b>A</b>" is.', whole: true, parts,
+            standing: [{serial: 0, text: 'WRONG', said: 'WRONG', flight: null}]});
+        expect(named()).toBe(false);
+    });
+
     it('stays while the pointer is on it, and counts again once it leaves', () => {
         const {onTold} = draw();
         fireEvent.mouseEnter(box());

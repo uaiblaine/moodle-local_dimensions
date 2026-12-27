@@ -51,6 +51,8 @@ const BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimens
 export type CheckerProps = {
     labels: Labels,
     state: InsightsState,
+    // Whether a lens is on, whose legend tells when they cannot be read.
+    told?: boolean,
     // Where the person left it, and what changes that.
     view: CheckView,
     onTurn: (change: (view: CheckView) => CheckView) => void,
@@ -202,7 +204,7 @@ const cleanWords = (labels: Labels, {answer}: InsightsIndex): string => {
  * @returns {ReactNode} The panel's content.
  */
 const Checker = (props: CheckerProps): ReactNode => {
-    const {labels, state, view, onTurn, need, onAgain, onClose, headingRef} = props;
+    const {labels, state, told, view, onTurn, need, onAgain, onClose, headingRef} = props;
     const {index} = state;
     const root = useRef<HTMLElement>(null);
     // The finding that takes the focus from a "Show more" that goes with its own press.
@@ -248,7 +250,7 @@ const Checker = (props: CheckerProps): ReactNode => {
                         {index ? fillCount(labels, 'hubv2_findings', index.findings.length) : labels.hubv2_checker_title}
                     </h4>
                 )}
-                <InsightsStatus labels={labels} state={state} onRetry={onAgain} headingRef={headingRef} />
+                <InsightsStatus labels={labels} state={state} onRetry={onAgain} headingRef={headingRef} told={told} />
             </div>
             {nothing ? (
                 <div className="local-dimensions-hubv2-oempty">

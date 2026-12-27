@@ -86,6 +86,9 @@ const withNames = /* @__PURE__ */ __name((ask, nameOf) => ({
   ...ask,
   names: Object.fromEntries([ask.a, ask.b].map((id) => [id, nameOf(id) || (ask.names?.[id] ?? "")]))
 }), "withNames");
+const relationWait = /* @__PURE__ */ __name((labels, { a, b, on, names }, writes) => writes ? fillObject(labels[on ? "hubv2_rel_making" : "hubv2_rel_undoing"], { a: names[a], b: names[b] }) : labels["core:loading"], "relationWait");
+const [FIRST, OTHER] = ["", ""];
+const partsOf = /* @__PURE__ */ __name((template, a, b) => fillObject(template, { a: FIRST, b: OTHER }).split(new RegExp(`([${FIRST}${OTHER}])`)).filter((part) => part !== "").map((part) => ({ text: { [FIRST]: a, [OTHER]: b }[part] ?? part, name: part === FIRST || part === OTHER })), "partsOf");
 const relationWords = /* @__PURE__ */ __name((labels, ask, end, nameOf) => {
   const { a, b, on } = ask;
   const { names } = withNames(ask, nameOf);
@@ -101,10 +104,11 @@ const relationWords = /* @__PURE__ */ __name((labels, ask, end, nameOf) => {
   }
   const [key, failed] = WORDS[end.kind];
   const words = both(key);
-  return { text: words, said: words, failed, whole: true };
+  return { text: words, said: words, failed, whole: true, ...failed ? {} : { parts: partsOf(labels[key], names[a], names[b]) } };
 }, "relationWords");
 export {
   readRelation,
+  relationWait,
   relationWords,
   runRelation,
   withNames

@@ -966,10 +966,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * drawing and the places are driven together by uselinkmode.test.tsx, and the line drawn between two cards by
      * useconnector.test.tsx, wired as this holds them.
      *
-     * Changes that must make it fail: leave another structure waiting until it ends; drag a row, or pick, while it is on; count it
-     * among the layers that Ctrl+Z waits for; take a press on the empty map for letting go of the current one; let a line drawn
-     * between two cards decide or write by itself; leave the search open under a question; keep a pair of which one is gone; bring
-     * the current card clear of what says so with a toolbar it does not have then.
+     * Changes that must make it fail: leave another structure waiting until it ends; drag a row, or pick, while it is on;
+     * count it among the layers that Ctrl+Z waits for; take a press on the empty map for letting go of the current one; let a
+     * line drawn between two cards decide or write by itself, or keep it as the workspace is laid out in another way; lose
+     * what is typed in the search as the page turns narrow; leave the search open under a question; keep a pair of which one
+     * is gone, or that was read since to be none; bring the current card clear of what says so with a toolbar it does not have
+     * then; say nothing of a relation that is long on its way.
      *
      * @return void
      */
@@ -986,21 +988,37 @@ final class hub_javascript_guards_test extends \basic_testcase {
         foreach (['link.verdict', 'link.draw(', 'link.drop', 'link.giveUp'] as $act) {
             $this->assertStringContainsString($act, $connector);
         }
+        // What gives it up as the workspace is laid out in another way: the panes, a narrow page, the whole of it.
+        foreach (['layout', 'stacked', 'expanded'] as $way) {
+            $this->assertMatchesRegularExpression('/laid: [^,]*\b' . $way . '\b/', $connector);
+        }
         $this->assertStringContainsString('link.closed();', $this->between($hub, 'const closeLayers = (', "\n    };"));
+        // What is typed in its search is kept where a width that changes draws that anew.
+        $search = $this->between($hub, 'const linkSearch = (', "\n    );");
+        $this->assertStringContainsString('link.typed()', $search);
+        $this->assertStringContainsString('link.type}', $search);
         $this->assertStringContainsString('link.holds()', $this->between($hub, 'const dropGone = (', "\n    };"));
         $this->assertStringContainsString('madeAfter(', $this->between($hub, 'relationsHost.current = {', "\n    };"));
+        // What is read later wins over what this visit made: one competency's own list, and everybody's.
+        $this->assertStringContainsString('madeSince(', $this->between($hub, '= useRelated(', ";\n"));
+        $this->assertStringContainsString('madeSince(', $this->between($hub, 'const loadInsights = useCallback(', "\n    }, ["));
         $this->assertStringContainsString('!link.on()', $this->between($hub, 'const boxOf = (', "\n    };"));
+        // A relation that is long on its way is told to who sees and to who listens.
+        $this->assertStringContainsString('relations.slowly', $this->between($hub, 'const message = (pane', "\n    };"));
+        $this->assertStringContainsString('role="status">{relations.slowly}<', $hub);
     }
 
     /**
-     * How the workspace leads to the mode in which a press links two, which decides everything else by itself (linkmode.ts): it is
-     * told who may relate, and only they have its button; what is the press before it once more, by a key held down or a double
-     * click, is told as that; a click on a card comes to it before React Flow, which says nothing of the card that is current; and
-     * as it begins it ends what else a press meant and reads who is related, as the picking of a new parent ends it.
+     * How the workspace leads to the mode in which a press links two, which decides everything else by itself (linkmode.ts):
+     * it is told who may relate, and only they have its button, and whether there is anybody to relate; what is the press
+     * before it once more, by a key held down or a double click, is told as that; a click on a card comes to it before React
+     * Flow, which says nothing of the card that is current; and as it begins it ends what else a press meant and reads who is
+     * related, as the picking of a new parent ends it.
      *
      * Changes that must make it fail: let a reader relate, or give them the button; count a held key or the second click of a
      * double one as another press; ask it after React Flow, or after the picks; keep the picks, the rectangle or the picking of a
-     * new parent as it begins; begin without reading the relations; pick a new parent with it on.
+     * new parent as it begins; begin without reading the relations; pick a new parent with it on; leave it on, or begin it, in a
+     * structure with no competency.
      *
      * @return void
      */
@@ -1008,6 +1026,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $hub = $this->workspace_source('Hub.tsx');
         $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
         $this->assertStringContainsString('may: framework.canmanage', $lent);
+        $this->assertMatchesRegularExpression('/useLinkMode\([^;]*count === 0\);/', $hub);
         $clears = $this->between($lent, 'clear: () => {', "\n        },");
         foreach (['endMove(', 'closeLayers(', 'area.turn(false)', 'several.clear(', 'ensureInsights('] as $ends) {
             $this->assertStringContainsString($ends, $clears);
@@ -1419,7 +1438,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     public function test_the_walk_waits_for_a_reading_on_its_way(): void {
         $hub = $this->workspace_source('Hub.tsx');
-        $reads = $this->between($hub, 'const loadInsights = useCallback(', '}, [framework.id, insightsAsk, labels, turnCheck]);');
+        $reads = $this->between($hub, 'const loadInsights = useCallback(', "\n    }, [");
         $this->assertMatchesRegularExpression('/insightsAsk\.keep\(read\);\s+return read;/', $reads);
         $ensures = $this->between($hub, 'const ensureInsights = useCallback(', '}, [insightsAsk, loadInsights]);');
         $this->assertSame(1, preg_match_all('/return [^;]+;/', $ensures, $returns));

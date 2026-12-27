@@ -1,1 +1,1 @@
-s/madeRef\.current = madeAfter\(madeRef\.current, ask, end\);/madeRef.current = [...madeRef.current];/;
+s/keepMade\(madeAfter\(madeRef\.current, ask, end\)\);/keepMade([...madeRef.current]);/;

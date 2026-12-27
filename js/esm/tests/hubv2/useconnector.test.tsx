@@ -48,7 +48,12 @@ const moved = jest.fn();
 let link: Link;
 /** Who may, and what the page knows of who is related. */
 const at = {may: true, known: '1-3'};
-let turn: (drawn: boolean) => void;
+let turn: (drawn: boolean, laid?: string) => void;
+/** Where the cards are now, which the layout may change. */
+let places = PLACES;
+/** What draws the map again, and what has the line placed. */
+let redraw: () => void;
+let place: () => void;
 
 /**
  * Where a card's middle is in the window, or a place beside it.
@@ -65,10 +70,10 @@ const on = (key: string, beside?: number): {x: number, y: number} => ({
 /**
  * A map with its cards, a tool that stands on it, and the line.
  *
- * @param {object} props Whether the map is drawn.
+ * @param {object} props Whether the map is drawn, and how the workspace is laid out.
  * @returns {object} The map.
  */
-const Stage = ({drawn = true}: {drawn?: boolean}) => {
+const Stage = ({drawn = true, laid = 'wide'}: {drawn?: boolean, laid?: string}) => {
     const canvas = useRef<HTMLDivElement>(null);
     const host = useRef<LinkHost | null>(null);
     link = useLinkMode(labels, host);
@@ -83,9 +88,10 @@ const Stage = ({drawn = true}: {drawn?: boolean}) => {
         release: () => undefined,
     };
     const connector = useConnector(canvas, link.searching === 'line', {
-        positions: () => PLACES, itemOf, read: () => ({x: 300, y: 0, zoom: ZOOM}), move: moved, rtl: false,
+        positions: () => places, laid, itemOf, read: () => ({x: 300, y: 0, zoom: ZOOM}), move: moved, rtl: false,
         verdict: link.verdict, draw: link.draw, drop: link.drop, giveUp: link.giveUp, close: link.closed, drawn,
     });
+    ({place} = connector);
     useLinkPress(canvas, drawn && link.mode !== null, {
         item: '.react-flow__node', idOf: ({dataset}) => itemOf(dataset.id ?? ''), press: (id) => link.press(id, 'map'),
         round: connector.round, line: connector.line,
@@ -98,7 +104,7 @@ const Stage = ({drawn = true}: {drawn?: boolean}) => {
             <div data-testid="tool" />
             {connector.from === null ? null : (
                 <ConnectorLayer labels={labels} aim={connector.aim} rests={link.searching === 'line'} layerRef={connector.layer}
-                    place={connector.place} subscribe={() => () => undefined} positions={PLACES}>
+                    place={connector.place} subscribe={() => () => undefined} positions={places}>
                     {() => <i data-testid="search" />}
                 </ConnectorLayer>
             )}
@@ -146,8 +152,9 @@ beforeEach(() => {
     [write, selected, said, moved].forEach((mock) => mock.mockClear());
     Object.assign(at, {may: true, known: '1-3'});
     over = null;
+    places = PLACES;
     const boxOf = (element: Element): DOMRect => {
-        const place = PLACES[(element as HTMLElement).dataset?.id ?? ''];
+        const place = places[(element as HTMLElement).dataset?.id ?? ''];
         const [left, top, width, height] = place
             ? [400 + place.x * ZOOM, 100 + place.y * ZOOM, CARD.width * ZOOM, CARD.height * ZOOM] : [100, 100, 900, 500];
         return {left, top, width, height, right: left + width, bottom: top + height} as DOMRect;
@@ -167,7 +174,8 @@ beforeEach(() => {
         return card ?? screen.getByTestId('ground');
     };
     const {rerender} = render(<Stage />);
-    turn = (drawn) => rerender(<Stage drawn={drawn} />);
+    turn = (drawn, laid) => rerender(<Stage drawn={drawn} laid={laid} />);
+    redraw = () => act(() => rerender(<Stage />));
     act(() => link.begin());
     said.mockClear();
 });
@@ -305,6 +313,153 @@ describe('a press that comes back', () => {
         send('move', GROUND, 60);
         send('up', GROUND, 60);
         expect([link.first(), link.searching, line(), write.mock.calls]).toEqual([2, null, null, []]);
+    });
+});
+
+describe('where the cards move under a pointer that does not', () => {
+    let now = 0;
+    /**
+     * Let time pass, by the page's own clock.
+     *
+     * @param {number} takes How long, in milliseconds.
+     * @returns {void}
+     */
+    const wait = (takes: number): void => {
+        now += takes;
+    };
+    beforeEach(() => {
+        now = 1000;
+        jest.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    /**
+     * Put c2 where c3 was, as a branch that opens over it does.
+     *
+     * @returns {void}
+     */
+    const shift = (): void => {
+        places = {...PLACES, c2: PLACES.c3, c3: {x: 0, y: 400}};
+        redraw();
+    };
+    const relates = (): unknown[] => [write.mock.calls.flat(), link.first(), link.searching];
+
+    beforeEach(() => {
+        at.known = '';
+        act(() => {
+            link.press(9, 'map');
+        });
+    });
+
+    it('relates nobody as it is let go of there, says nothing meanwhile, and gives back who was chosen', () => {
+        drag(on('c1'), on('c3'));
+        expect(line()).toBe('hubv2_aim_relate');
+        const still = on('c3');
+        shift();
+        expect(line()).toBe('');
+        wait(500);
+        send('up', still);
+        expect([...relates(), line()]).toEqual([[], 9, null, null]);
+    });
+
+    it('relates the one it is taken on to, once the pointer went further than a click and a moment has passed', () => {
+        drag(on('c1'), on('c3'));
+        const {x, y} = on('c3');
+        shift();
+        send('move', {x: x + 3, y});
+        wait(500);
+        send('move', {x: x + 4, y});
+        expect(line()).toBe('');
+        send('move', {x: x + 9, y});
+        expect(line()).toBe('hubv2_aim_relate');
+        send('up', {x: x + 9, y});
+        expect(relates()).toEqual([['1-2'], null, null]);
+    });
+
+    it('is not taken on by a pointer that was moving as they did', () => {
+        drag(on('c1'), on('c3'));
+        const {x, y} = on('c3');
+        shift();
+        wait(100);
+        send('move', {x: x + 9, y});
+        send('up', {x: x + 9, y});
+        expect(relates()).toEqual([[], 9, null]);
+    });
+
+    it('is told of again as the moment has passed, with the pointer at rest', () => {
+        const frames: FrameRequestCallback[] = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+        drag(on('c1'), on('c3'));
+        const {x, y} = on('c3');
+        shift();
+        send('move', {x: x + 9, y});
+        expect(line()).toBe('');
+        wait(200);
+        act(() => frames.splice(0).forEach((run) => run(now)));
+        expect(line()).toBe('hubv2_aim_relate');
+    });
+
+    it('counts as ever where the same card is under it still', () => {
+        drag(on('c1'), on('c3'));
+        const still = on('c3');
+        places = {...PLACES, c2: {x: 0, y: 500}};
+        redraw();
+        send('up', still);
+        expect(relates()).toEqual([['1-3'], null, null]);
+    });
+
+    it('is no press on the card it began on that came under it', () => {
+        drag(on('c1'), on('c3'));
+        const still = on('c3');
+        places = {...PLACES, c1: PLACES.c3, c3: PLACES.c1};
+        redraw();
+        send('up', still);
+        expect(relates()).toEqual([[], 9, null]);
+        // The control: brought back by the hand.
+        places = PLACES;
+        redraw();
+        drag(on('c1'), on('c3'), on('c1'));
+        send('up', on('c1'));
+        expect(relates()).toEqual([['9-1'], null, null]);
+    });
+
+    it('is not begun by the card it was pressed on that went away', () => {
+        const {x, y} = on('c3');
+        send('down', {x, y});
+        shift();
+        // The hand trembles, further than a click.
+        send('move', {x: x + 8, y});
+        send('up', {x: x + 8, y});
+        expect(relates()).toEqual([[], 9, null]);
+    });
+
+    it('is no other thing under it for the map it moves by itself', () => {
+        const frames: FrameRequestCallback[] = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+        const frame = (): void => act(() => frames.splice(0).forEach((run) => run(now)));
+        // At the map's end, where what is seen of it moves towards c9; the map says so as it moves, which has the line placed.
+        const edge = {x: 999, y: 126};
+        moved.mockImplementation(() => {
+            places = {...PLACES, c9: {x: 1100, y: 0}};
+            place();
+        });
+        drag(on('c1'), edge);
+        frame();
+        wait(EDGE_WAIT);
+        frame();
+        expect(moved).toHaveBeenCalled();
+        expect(line()).toBe('hubv2_aim_relate');
+        send('up', edge);
+        expect(write.mock.calls.flat()).toEqual(['1-9']);
+        moved.mockReset();
+    });
+
+    it('is given up as the workspace is laid out in another way, whatever is under it then', () => {
+        drag(on('c1'), on('c3'));
+        act(() => turn(true, 'narrow'));
+        expect([line(), link.first()]).toEqual([null, 9]);
+        wait(500);
+        send('move', on('c2'));
+        send('up', on('c2'));
+        expect(relates()).toEqual([[], 9, null]);
     });
 });
 

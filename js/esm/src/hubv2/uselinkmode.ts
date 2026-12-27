@@ -24,6 +24,8 @@
  * that was being picked, the picks, the rectangle. The first chosen is selected, so that the panel says whom it is related to; the
  * second is not. One a line is drawn from is selected once the line has come to something.
  *
+ * It is over once the structure has no competency left, which others may take while it is on: nobody is left to press.
+ *
  * A hit of the search may be in a branch nobody has opened: what it says of the competency is kept, since the tree has no name or
  * place of it.
  *
@@ -32,7 +34,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {Pane} from './focusreturn';
 import {linkSays, refusalOf, step, verdictOf} from './linkmode';
@@ -97,6 +99,9 @@ export type Link = {
     // Open the search, take one of its hits, and close it.
     search: () => void,
     hit: (item: PathItem) => void,
+    // What is typed in it, kept for as long as it is open: it is drawn anew where the width puts it.
+    typed: () => string,
+    type: (text: string) => void,
     closed: () => void,
     // What a hit said of a competency, null for one that was none.
     known: (id: number) => PathItem | null,
@@ -133,12 +138,14 @@ const searchOf = (mode: LinkMode): Link['searching'] => {
  *
  * @param {object} labels The labels.
  * @param {object} host What it needs of the workspace; set before anything is pressed.
+ * @param {boolean} empty Whether the structure has no competency.
  * @returns {object} The mode.
  */
-export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): Link => {
+export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, empty: boolean = false): Link => {
     const [state, setState] = useState<State>(OFF);
     const held = useRef<State>(OFF);
     const hits = useRef<ReadonlyMap<number, PathItem>>(new Map());
+    const typed = useRef('');
     const acts = useMemo(() => {
         /**
          * What the workspace does.
@@ -169,7 +176,7 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): L
          *
          * @returns {string} The sentence.
          */
-        const says = (): string => linkSays(labels, held.current.name, at().way());
+        const says = (): string => linkSays(labels, held.current.name, at().way(), searchOf(held.current.mode) !== null);
 
         /**
          * Do what a press asks for.
@@ -192,8 +199,8 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): L
                     break;
                 case 'line':
                     if (!at().open(does.a, does.b, from)) {
-                        // Nothing draws it: the write says that they were related already, and changes nothing.
-                        at().write(does.a, does.b);
+                        // Nothing draws it, so somebody may have undone it: the write says whether they were related already.
+                        carry(take({act: 'unlined', a: does.a, b: does.b}), from);
                     }
                     break;
                 case 'refuse':
@@ -330,6 +337,7 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): L
              * @returns {void}
              */
             drop: (id: number | null) => {
+                typed.current = '';
                 land(take(id === null ? {act: 'search'} : {act: 'drop', id}), 'map');
                 draw();
             },
@@ -348,8 +356,24 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): L
              * @returns {void}
              */
             search: () => {
+                typed.current = '';
                 take({act: 'search'});
                 draw();
+            },
+            /**
+             * What is typed in the search.
+             *
+             * @returns {string} The text.
+             */
+            typed: () => typed.current,
+            /**
+             * Keep it.
+             *
+             * @param {string} text The text.
+             * @returns {void}
+             */
+            type: (text: string) => {
+                typed.current = text;
             },
             /**
              * Take a hit.
@@ -438,6 +462,12 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>): L
         };
     }, [labels, host]);
     const {mode, name, last, refused} = state;
+    const on = mode !== null;
+    useEffect(() => {
+        if (empty && on) {
+            acts.end();
+        }
+    }, [empty, on, acts]);
     return {
         ...acts, mode, name, refused, chosen: mode?.first ?? null, searching: searchOf(mode),
         again: mode?.last !== undefined && mode.first === null && !mode.search ? last : null,

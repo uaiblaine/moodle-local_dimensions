@@ -1,1 +1,1 @@
-s/\{busy \? (<p className=\"local-dimensions-hubv2-frameline\">\{wayout\.waiting\}<\/p>) : null\}/{null}/;
+s/<span className="local-dimensions-hubv2-framewait">\{wayout\.waiting\}<\/span>//;

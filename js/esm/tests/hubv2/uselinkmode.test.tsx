@@ -65,7 +65,8 @@ const seen = {said: [] as string[], selected: [] as [number, Pane][], opened: []
     started: [] as (number | null)[], drawn: 0};
 /** What the workspace is: who may, what the page knows to be related, whether a line can be drawn, whose move is out, the last key.
  * */
-const at = {may: true, known: [] as string[], line: true, moving: null as number | null, keys: false, cleared: '', open: false};
+const at = {may: true, known: [] as string[], line: true, moving: null as number | null, keys: false, cleared: '', open: false,
+    empty: false};
 
 /**
  * The mode with what it stands on, as the workspace wires them.
@@ -83,7 +84,7 @@ const useStage = (): void => {
         focusPlace: () => 'map', focus: () => undefined, relate: () => undefined,
     } as unknown as MovesHost;
     const host = useRef<LinkHost | null>(null);
-    link = useLinkMode(labels, host);
+    link = useLinkMode(labels, host, at.empty);
     host.current = {
         facts: () => ({may: at.may, moving: (id) => id === at.moving,
             related: (a, b) => at.known.includes([a, b].sort((one, other) => one - other).join('-'))}),
@@ -153,7 +154,7 @@ const stored = (): string[] => core.related().map((pair) => pair.join('-')).sort
 beforeEach(() => {
     core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}]);
     Object.assign(seen, {said: [], selected: [], opened: [], released: 0, started: [], drawn: 0});
-    Object.assign(at, {may: true, known: [], line: true, moving: null, keys: false, cleared: '', open: false});
+    Object.assign(at, {may: true, known: [], line: true, moving: null, keys: false, cleared: '', open: false, empty: false});
     document.body.innerHTML = '<div data-tab-content="structure"><div id="workspace"></div></div>';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
         call: (requests: RelationCall[]) => core.relate(requests),
@@ -208,6 +209,16 @@ describe('the presses', () => {
         act(() => link.begin());
         await press(1, 2);
         expect([seen.said.at(-1), stored()]).toEqual(['HAD C1+C2', ['1-2']]);
+    });
+
+    it('on a pair somebody undid meanwhile relate the two, and let go of the first as any other does', async() => {
+        Object.assign(at, {known: ['1-2'], line: false});
+        act(() => link.begin());
+        await press(1, 2);
+        expect([seen.said.at(-1), stored(), link.first(), link.again]).toEqual(['C1+C2', ['1-2'], null, 'C1']);
+        // The next one begins another pair.
+        await press(3);
+        expect([stored(), link.first()]).toEqual([['1-2'], 3]);
     });
 
     it('twice before anything is drawn are two, and an echo of one is none', async() => {
@@ -305,6 +316,33 @@ describe('a line, the search and the last one again', () => {
         expect([link.searching, seen.opened, stored()]).toEqual([null, [[1, 2, 'outline']], []]);
     });
 
+    it('keep what is typed in the search until it is closed', async() => {
+        act(() => link.begin(1));
+        act(() => link.search());
+        act(() => link.type('inter'));
+        hit(2);
+        await settle();
+        expect(link.typed()).toBe('inter');
+        act(() => link.closed());
+        act(() => link.search());
+        expect(link.typed()).toBe('');
+        act(() => link.type('inter'));
+        act(() => link.closed());
+        act(() => {
+            link.draw(3);
+        });
+        act(() => link.drop(null));
+        expect([link.searching, link.typed()]).toEqual(['line', '']);
+    });
+
+    it('say nothing of the keys of the panes while the search is open', () => {
+        at.keys = true;
+        act(() => link.begin());
+        act(() => link.search());
+        hit(1);
+        expect(seen.said.at(-1)).toBe('THEN C1');
+    });
+
     it('keep what a hit said of a competency the tree has not read', () => {
         act(() => link.begin());
         act(() => link.search());
@@ -385,6 +423,17 @@ it('lets go of the first once it is gone, and goes on', async() => {
     expect(link.first()).toBe(1);
     act(() => link.gone([1]));
     expect([link.on(), link.first(), link.name]).toEqual([true, null, null]);
+});
+
+it('is over, and says so, once the structure has nobody left to press, and does not begin in such a one', async() => {
+    act(() => link.begin());
+    await press(1);
+    at.empty = true;
+    act(() => link.gone([1]));
+    expect([link.on(), seen.said.at(-1), seen.released]).toEqual([false, 'OFF', 1]);
+    act(() => link.begin());
+    await settle();
+    expect(link.on()).toBe(false);
 });
 
 describe('the tab', () => {

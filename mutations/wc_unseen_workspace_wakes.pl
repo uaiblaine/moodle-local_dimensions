@@ -1,1 +1,1 @@
-s/if \(frame\.current\?\.isConnected\) \{/if (frame.current) {/;
+s/if \(place\.current\?\.isConnected\) \{/if (place.current) {/;

@@ -271,3 +271,19 @@ Feature: Run the Competency hub's commands from the keyboard
     And I press the escape key
     And "Keyboard shortcuts" "dialogue" should not exist
     And the focused element is "Keyboard shortcuts" "button" in the "[data-region='hub-bar']" "css_element"
+
+  Scenario: A search that finds nothing is cleared
+    Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I set the focus on the "Search the tree" "field"
+    When I type "zzz"
+    Then I should see "No competency with “zzz”" in the "[data-region='search-empty']" "css_element"
+    And I should see "0 results" in the ".local-dimensions-hubv2-search > [aria-live='polite']" "css_element"
+    When I click on "Clear the search" "button" in the "[data-region='search-empty']" "css_element"
+    Then the focused element is "Search the tree" "field"
+    And the field "Search the tree" matches value ""
+    And "[data-region='search-empty']" "css_element" should not exist
+    # The commands look for competencies too, and say that there are none only once they know.
+    When I press the ctrl k key
+    And I type "zzz"
+    Then I should see "No command or competency matches." in the ".local-dimensions-hubv2-palette" "css_element"

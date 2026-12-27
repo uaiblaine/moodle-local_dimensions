@@ -15,7 +15,8 @@
 
 /**
  * Whether the last thing pressed on the page was a key, for what is said of the keys to who uses them, as the browser's own
- * :focus-visible does for the ring. A key that only changes what another does is none.
+ * :focus-visible does for the ring. A key that only changes what another does is none, and neither is one typed in a field: a phone
+ * has those too, and none of the others.
  *
  * Whoever shows it subscribes: the workspace itself is not drawn again for it.
  *
@@ -25,9 +26,13 @@
  */
 
 import {useEffect, useState, useSyncExternalStore} from 'react';
+import {isTextField} from './gestures';
 
 /** The keys that only change what another does. */
 const HELD = ['Shift', 'Control', 'Alt', 'Meta'];
+
+/** The keys that go somewhere, or do something, in a text field too; every other one is typed there. */
+const GOES = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'Escape'];
 
 /** What is drawn by it (LinkCapsule.tsx), and what hangs from that. */
 const SHOWS = '[data-region="link-capsule"], [data-region="link-search"], [data-region="made-list"]';
@@ -89,7 +94,8 @@ export const useLastInput = (): LastInput => {
          * @returns {void}
          */
         const onKey = (event: KeyboardEvent): void => {
-            if (!HELD.includes(event.key)) {
+            const typed = isTextField(event.target as Element) && !GOES.includes(event.key);
+            if (!HELD.includes(event.key) && !typed) {
                 store.take(true);
             }
         };
@@ -105,11 +111,24 @@ export const useLastInput = (): LastInput => {
                 store.take(false);
             }
         };
+        /**
+         * Take that press once it is over, when nothing goes from under it any more. A key's click counts no presses.
+         *
+         * @param {object} event The click.
+         * @returns {void}
+         */
+        const onClick = (event: MouseEvent): void => {
+            if (event.detail > 0) {
+                store.take(false);
+            }
+        };
         document.addEventListener('keydown', onKey, true);
         document.addEventListener('pointerdown', onPointer, true);
+        document.addEventListener('click', onClick, true);
         return () => {
             document.removeEventListener('keydown', onKey, true);
             document.removeEventListener('pointerdown', onPointer, true);
+            document.removeEventListener('click', onClick, true);
         };
     }, [store]);
     return store;

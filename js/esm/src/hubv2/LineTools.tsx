@@ -34,7 +34,7 @@
 import {Fragment, useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {shortcutAction} from './commands';
-import {DOUBLE_TIME} from './gestures';
+import {DOUBLE_TIME, heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
 import type {Viewport} from './keynav';
 import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from './lineform';
@@ -236,20 +236,6 @@ const NameButton = ({labels, known, onGo, ...rest}: {labels: Labels, known: Know
 };
 
 /**
- * Do nothing at the repeats of a key that is held: what it would press by then is another button.
- *
- * @param {object} event The key event.
- * @returns {boolean} Whether it was one.
- */
-const heldKey = (event: KeyboardEvent): boolean => {
-    const held = event.repeat && (event.key === 'Enter' || event.key === ' ');
-    if (held) {
-        event.preventDefault();
-    }
-    return held;
-};
-
-/**
  * Whether a key pressed in a layer about relations is the workspace's: the one that undoes, which the page tells of as a relation
  * is made or undone there.
  *
@@ -263,7 +249,9 @@ const BETWEEN = <i className="fa fa-arrows-left-right local-dimensions-hubv2-lin
 
 /** What a list of relations has: which, what the toolbar gives it, and the button it hangs from. */
 export type PairListProps = Pick<LineToolsProps, 'labels' | 'rtl' | 'names' | 'canmanage' | 'out' | 'onGo' | 'onUndo' | 'onList'
-    | 'onPressed'> & {pairs: Pair[], region?: string, id: string, anchor: HTMLElement, title: string, onClose: () => void};
+    | 'onPressed'> & {pairs: Pair[], region?: string, id: string, anchor: HTMLElement, title: string, onClose: () => void,
+    // Whether it is tied to its button (Popover.tsx).
+    tied?: boolean};
 
 /**
  * Some relations, those a line stands for or those made in this visit (LinkCapsule.tsx), each with its two names and what undoes
@@ -274,7 +262,7 @@ export type PairListProps = Pick<LineToolsProps, 'labels' | 'rtl' | 'names' | 'c
  */
 export const PairList = (props: PairListProps): ReactNode => {
     const {labels, rtl, pairs, names, canmanage, out, onGo, onUndo, onList, onPressed, region = 'line-list', id, anchor, title,
-        onClose} = props;
+        onClose, tied} = props;
     const [shown, setShown] = useState(PAGE);
     const list = useRef<HTMLUListElement>(null);
     // What the list gives the focus to: undoing the first of them, for a reader its first name.
@@ -296,6 +284,7 @@ export const PairList = (props: PairListProps): ReactNode => {
     return (
         <Popover label={title} region={region} id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
             head={<p className="local-dimensions-hubv2-linelist-title"><bdi>{title}</bdi></p>} passes={isUndoKey} onClose={onClose}
+            tied={tied}
             foot={names.failed || pairs.length > shown ? (
                 <div className="local-dimensions-hubv2-useend">
                     {names.failed ? <span role="alert">{labels.hubv2_line_unread}</span> : null}

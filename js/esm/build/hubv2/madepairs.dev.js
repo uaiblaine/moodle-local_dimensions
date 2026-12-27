@@ -5,7 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * nothing on the map tells one from another. They are kept with the names they were made with, and in memory alone.
  *
  * One is in it when the write itself made it: of a pair that was there, or that nobody answered for, nothing says whose it is. What
- * was undone goes, wherever it was undone, and comes back when that is undone too.
+ * was undone goes, wherever it was undone, and comes back when that is undone too. What was read since it was made wins over it: a
+ * pair a colleague undid is none any more, though this visit made it, and a press on the two relates them anew.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -14,11 +15,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { currentFirst, pairName, pairOf, relatedOf } from "./relationlines";
-const madeAfter = /* @__PURE__ */ __name((made, { a, b, names = {} }, end) => {
+const madeSince = /* @__PURE__ */ __name((made, pairs, id = null) => {
+  const read = new Set(pairs.map((pair) => pairName(...pair)));
+  const left = made.filter(({ pair }) => id !== null && !pair.includes(id) || read.has(pairName(...pair)));
+  return left.length === made.length ? made : left;
+}, "madeSince");
+const madeAfter = /* @__PURE__ */ __name((all, { a, b, names = {} }, end) => {
   const { kind } = end;
   if (kind === "gone") {
-    return made.filter(({ pair }) => !pair.some((id) => end.gone.includes(id)));
+    return all.filter(({ pair }) => !pair.some((id) => end.gone.includes(id)));
   }
+  const made = "after" in end ? madeSince(all, end.after.map((item) => pairOf(a, item.id)), a) : all;
   const without = made.filter(({ pair }) => pairName(...pair) !== pairName(a, b));
   if (kind === "made" && end.undo) {
     return [{ pair: pairOf(a, b), names }, ...without];
@@ -32,6 +39,7 @@ const undoOf = /* @__PURE__ */ __name((made, pair, current) => {
 const partnersOf = /* @__PURE__ */ __name((id, facts, made) => /* @__PURE__ */ new Set([...relatedOf(id, facts), ...made.map(({ pair }) => pair).filter((pair) => pair.includes(id)).map(([one, other]) => one === id ? other : one)]), "partnersOf");
 export {
   madeAfter,
+  madeSince,
   partnersOf,
   undoOf
 };
