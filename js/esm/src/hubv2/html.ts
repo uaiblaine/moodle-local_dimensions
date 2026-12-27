@@ -15,7 +15,8 @@
 
 /**
  * Escaping for the few strings the canvas hands to an HTML sink of core's (a dialogue's title or
- * question), and the check an admin colour passes before it reaches a style.
+ * question), the way back for the names core's own services answer escaped, and the check an admin colour passes before it
+ * reaches a style.
  *
  * @module     local_dimensions/hubv2/html
  * @copyright  2026 Anderson Blaine
@@ -34,6 +35,19 @@ export const escapeHtml = (text: string): string => text
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+
+/**
+ * The text of a name that a service of core's answered escaped, for React, which escapes it again. Once: of a name that holds an
+ * entity as it was typed, a second time would take it away.
+ *
+ * @param {string} html The escaped name.
+ * @returns {string} The plain text. A text area reads the entities and makes no element.
+ */
+export const plainText = (html: string): string => {
+    const area = document.createElement('textarea');
+    area.innerHTML = html;
+    return area.value;
+};
 
 /**
  * Whether a custom-field colour is a hex colour, the only value written into a style.

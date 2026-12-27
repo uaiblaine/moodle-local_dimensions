@@ -9,7 +9,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * The page is held for as long as one that holds a form is open, whichever closes first, and is let go of with the last of them.
  *
- * Dialog.tsx calls it, and nothing else does.
+ * Dialog.tsx opens and closes them here, and nothing else does; untold.ts hears of the last one closed.
  *
  * @module     local_dimensions/hubv2/dialogstack
  * @copyright  2026 Anderson Blaine
@@ -18,6 +18,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 const HELD = "local-dimensions-hubv2-held";
 const SCROLLBAR = "--local-dimensions-hubv2-scrollbar";
 let open = [];
+const listeners = /* @__PURE__ */ new Set();
 let held = [];
 const stilled = /* @__PURE__ */ new Set();
 const arrange = /* @__PURE__ */ __name(() => {
@@ -58,9 +59,18 @@ const enter = /* @__PURE__ */ __name((veil, page) => {
     if (page !== void 0) {
       release(page);
     }
+    if (open.length === 0) {
+      listeners.forEach((listener) => listener());
+    }
   };
 }, "enter");
+const isAnyOpen = /* @__PURE__ */ __name(() => open.length > 0, "isAnyOpen");
+const onLastClosed = /* @__PURE__ */ __name((listener) => {
+  listeners.add(listener);
+}, "onLastClosed");
 export {
-  enter
+  enter,
+  isAnyOpen,
+  onLastClosed
 };
 //# sourceMappingURL=dialogstack.dev.js.map

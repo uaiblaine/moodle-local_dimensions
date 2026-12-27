@@ -56,7 +56,7 @@ palette itself, so the depiction and the live UI share one set of colours.
 | `screens/mod-links.html` | Modal · Courses & activities (history since `2026100575`) | `MOD.LINKS` — two-level outcome, course card with lazy activities |
 | `screens/mod-related.html` | Modal · Related competencies | `MOD.RELATED` — shared tree + current relations |
 | `screens/mod-rule.html` | Modal · Completion rule (history since `2026100574`) | `MOD.RULE` — the outcome → rule → points cascade |
-| `screens/mod-scale.html` | Modal · Scale and proficiency | `MOD.SCALE` — one row per scale value + the popup validation |
+| `screens/mod-scale.html` | Modal · Scale and proficiency (history since `2026100576`) | `MOD.SCALE` — one row per scale value + the popup validation |
 | `screens/mod-participants.html` | Modal · Participants | `MOD.PART` (+ `MOD.COHORT` / `MOD.ROLES`) — 4 tabs, header actions, footer admin links |
 | `screens/mod-enrolmethods.html` | Modal · Enrolment methods | `MOD.ENROL` — the participants modal's 4th tab: cohort + method + role, asynchronous bulk action |
 | `screens/mod-delplans.html` | Modal · Delete template with plans | `MOD.DELPLANS` — the two `has_related_data` paths |

@@ -167,6 +167,14 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/ScaleOfForm": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ScaleWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Search": {
     "eject": "risky",
     "wrap": "risky"

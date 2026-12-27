@@ -1,0 +1,1 @@
+s/            ended\.current\?\.\(\);\n//;

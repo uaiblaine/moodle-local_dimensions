@@ -44,6 +44,9 @@ class held_lock_factory implements \core\lock\lock_factory {
     /** @var string[] The keys granted so far. */
     public static array $taken = [];
 
+    /** @var string[] The keys handed back so far. */
+    public static array $released = [];
+
     /**
      * Nothing to set up.
      *
@@ -106,6 +109,7 @@ class held_lock_factory implements \core\lock\lock_factory {
      * @return bool
      */
     public function release_lock(\core\lock\lock $lock) {
+        self::$released[] = $lock->get_key();
         return true;
     }
 }

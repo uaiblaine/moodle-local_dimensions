@@ -564,6 +564,48 @@ final class template_import_analyser_test extends \advanced_testcase {
     }
 
     /**
+     * What stands in a category that was deleted under it is told as what the viewer cannot read, a template and a structure alike:
+     * core's get_context() throws for both, and the file could not be looked at.
+     *
+     * Change that must make it fail: ask either for its context.
+     *
+     * @return void
+     */
+    public function test_what_lost_its_category_is_not_named(): void {
+        global $DB;
+        $site = $this->prepare_site();
+        $mine = \context_coursecat::instance((int) $this->getDataGenerator()->create_category(['name' => 'Alpha school'])->id);
+        $lost = \context_coursecat::instance((int) $this->getDataGenerator()->create_category(['name' => 'Old school'])->id);
+        $elsewhere = $site['generator']->create_template(['shortname' => 'Elsewhere', 'contextid' => $lost->id]);
+        $this->set_template_idnumber((int) $elsewhere->get('id'), 'TPL-ELSE');
+        $other = $site['generator']->create_framework([
+            'shortname' => 'Old framework',
+            'idnumber' => 'FW-2',
+            'contextid' => $lost->id,
+        ]);
+        $site['generator']->create_competency(['competencyframeworkid' => (int) $other->get('id'), 'idnumber' => 'C-MOVED']);
+        $template = $this->csv([['rowtype' => 'template', 'template_idnumber' => 'TPL-ELSE', 'shortname' => 'Elsewhere']]);
+        $link = $this->csv([
+            ['rowtype' => 'template', 'template_idnumber' => 'TPL-NEW', 'shortname' => 'Wants moved'],
+            ['rowtype' => 'link', 'template_idnumber' => 'TPL-NEW', 'framework_idnumber' => 'FW-1',
+             'competency_idnumber' => 'C-MOVED', 'sortorder' => '0'],
+        ]);
+        $details = fn(): array => [
+            $this->first_item($this->analyse($template, $mine, false))['detail'],
+            current($this->first_item($this->analyse($link, $mine, false))['links'])['detail'],
+        ];
+        [$ofcontext, $offramework] = $details();
+        $this->assertStringContainsString('Old school', $ofcontext, 'Control: the category is there');
+        $this->assertStringContainsString('Old framework', $offramework, 'Control: the category is there');
+
+        $DB->delete_records('context', ['id' => $lost->id]);
+        \context_helper::reset_caches();
+        [$ofcontext, $offramework] = $details();
+        $this->assertStringContainsString(get_string('central_plans_import_hiddencontext', 'local_dimensions'), $ofcontext);
+        $this->assertStringContainsString(get_string('central_plans_import_hiddenframework', 'local_dimensions'), $offramework);
+    }
+
+    /**
      * A structure the viewer cannot read is not named in the missing-competency hint; with read
      * access (the control) it is.
      *

@@ -22,7 +22,7 @@
  * says the whole sentence, once.
  *
  * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
- * wrong stays until it is closed, also once the time of what is told under it is up.
+ * wrong stays until it is closed, also once the time of what is told under it is up. So does what leads somewhere else than back.
  *
  * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
  *
@@ -116,7 +116,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
     latest.current = onTold;
     const [pointed, setPointed] = useState(false);
     const [focused, setFocused] = useState(false);
-    const kept = toast.failed || toast.going || pointed || focused;
+    const kept = toast.failed || toast.going || toast.notice?.way !== undefined || pointed || focused;
 
     useEffect(() => {
         if (kept) {
@@ -158,7 +158,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
             ))}
             {toast.undo ? (
                 <button type="button" className="local-dimensions-hubv2-movetoast-button" onClick={onUndo}>
-                    {labels.hubv2_undo}
+                    {toast.notice?.way ?? labels.hubv2_undo}
                 </button>
             ) : null}
             {/* What is under way stays told, as the only sign of it: there is nothing to close but what went wrong. */}

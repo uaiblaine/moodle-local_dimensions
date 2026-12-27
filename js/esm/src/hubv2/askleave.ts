@@ -18,6 +18,8 @@
  * It is the window's own: core's dialogues with a form have none. It is drawn over the window that asks, which draws it beside
  * itself and stays what is open.
  *
+ * What is waited for may have words of its own, as an import has, which goes on for minutes.
+ *
  * Whether to stop waiting is asked only while there is something to wait for. Once the save was answered the question goes and a
  * yes to it counts no more, or the window would go with an answer nobody saw.
  *
@@ -41,13 +43,17 @@ export type AskToLeave = {
     layer: ReactNode,
 };
 
+/** What is asked before a save that is out is left. */
+export type LeaveWords = {title: string, body: string};
+
 /**
  * Ask whether to lose what was changed, or to stop waiting for a save.
  *
  * @param {object} labels The labels.
+ * @param {object} words What to ask of a save that is out, when it is not a form's plain save.
  * @returns {object} What asks, and what to draw beside the window.
  */
-export const useAskToLeave = (labels: Labels): AskToLeave => {
+export const useAskToLeave = (labels: Labels, words?: LeaveWords): AskToLeave => {
     const {ask, drop, open, layer} = useQuestion(labels);
     // The question whether to stop waiting, from its opening until the save is answered.
     const waiting = useRef<Promise<boolean> | null>(null);
@@ -67,8 +73,8 @@ export const useAskToLeave = (labels: Labels): AskToLeave => {
                 });
             }
             const answer = ask({
-                title: labels.hubv2_form_leave_title,
-                body: labels.hubv2_form_leave,
+                title: words?.title ?? labels.hubv2_form_leave_title,
+                body: words?.body ?? labels.hubv2_form_leave,
                 yes: labels.hubv2_form_leave_button,
                 no: labels.hubv2_form_keepwaiting,
             });

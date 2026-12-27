@@ -19,6 +19,9 @@
  * Either a category is still to be chosen, or the context has no structure the viewer is shown. A person who manages there makes
  * or imports the first one here. Both offer "Refresh", for whoever waits for a colleague's.
  *
+ * An import whose window was closed takes nobody anywhere as it ends. There is no list here to look for its structure in, so what
+ * said that there is none says that the import is over, with the way to see it.
+ *
  * The tab asks this one too before it draws itself again (useredraw.ts): an open list would go with the drawing.
  *
  * @module     local_dimensions/hubv2/EmptyHub
@@ -32,7 +35,9 @@ import Bar from './Bar';
 import type {BarLayer} from './Bar';
 import {useBarFocus} from './barfocus';
 import type {BarButtons} from './barfocus';
+import {contextName} from './ContextPicker';
 import FormWindow from './FormWindow';
+import {useImporting} from './importing';
 import type {Labels} from './strings';
 import type {EmptyProps} from './types';
 import {useNoList} from './openlist';
@@ -83,8 +88,18 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
         formRef.current = next;
         setForm(next);
     };
+    // The structure an import has made since, with what is said of it.
+    const [came, setCame] = useState<{id: number, words: string} | null>(null);
     const run = useStructures({
-        labels, structures, places, openForm: showForm,
+        labels, structures, places, place: contextName(labels, context), openForm: showForm,
+        /**
+         * Take the structure an import has made.
+         *
+         * @param {number} id The structure.
+         * @param {string} words What is said of it.
+         * @returns {void}
+         */
+        came: (id, words) => setCame({id, words}),
         /**
          * Whether the form is open as of this moment.
          *
@@ -93,6 +108,7 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
         formOpen: () => formRef.current !== null,
     });
 
+    const importing = useImporting();
     const waiting = context.needscategory;
     return (
         <div ref={root} className="local-dimensions-hubv2-layout local-dimensions-hubv2-emptyhub">
@@ -102,9 +118,18 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                 <span className="local-dimensions-hubv2-oempty-icon" aria-hidden="true">
                     <i className={`fa ${waiting ? 'fa-folder' : 'fa-sitemap'}`} />
                 </span>
-                <p ref={title} tabIndex={-1} className="local-dimensions-hubv2-oempty-title">
-                    {waiting ? labels.managecompetencies_category_placeholder : labels.noframeworks}
-                </p>
+                {/* As long as the page: words that come together with what announces them are often not read. */}
+                <div role="status" className="local-dimensions-hubv2-emptysaid">
+                    <p ref={title} tabIndex={-1} className="local-dimensions-hubv2-oempty-title">
+                        {came?.words ?? (waiting ? labels.managecompetencies_category_placeholder : labels.noframeworks)}
+                    </p>
+                    {importing ? (
+                        <p className="local-dimensions-hubv2-importing">
+                            <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                            {labels.central_frameworks_importing}
+                        </p>
+                    ) : null}
+                </div>
                 {waiting ? (
                     <>
                         <p className="local-dimensions-hubv2-oempty-text">{labels.managecompetencies_selectcategory_help}</p>
@@ -115,7 +140,13 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                 ) : null}
                 {!waiting && structures.cancreate ? (
                     <div className="local-dimensions-hubv2-emptyways">
-                        <button type="button" className="btn btn-primary" onClick={() => run('fwnew', null, null)}>
+                        {came ? (
+                            <button type="button" className="btn btn-primary" onClick={() => show(came.id, {from: 'context'})}>
+                                {labels.hubv2_import_show}
+                            </button>
+                        ) : null}
+                        <button type="button" className={came ? 'btn btn-outline-secondary' : 'btn btn-primary'}
+                            onClick={() => run('fwnew', null, null)}>
                             <i className="fa fa-plus me-1" aria-hidden="true" />{labels.central_frameworks_new}
                         </button>
                         <button type="button" className="btn btn-outline-secondary" onClick={() => run('fwimport', null, null)}>
@@ -133,13 +164,13 @@ const EmptyHub = ({labels, context, structures, rtl}: EmptyProps & {labels: Labe
                 </div>
             </div>
             {form ? (
-                <FormWindow labels={labels} title={form.title} formclass={form.formclass} args={form.args} links={form.links}
-                    onSaved={(answer) => {
+                <FormWindow {...form} labels={labels}
+                    onSaved={(answer, late) => {
                         // It may come after the person stopped waiting, with another form open.
                         if (formRef.current === form) {
                             showForm(null);
                         }
-                        form.saved(answer);
+                        form.saved(answer, late);
                     }}
                     onClose={() => showForm(null)}
                     onLostFocus={() => (contextbutton.current ?? title.current)?.focus()} />
