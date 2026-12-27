@@ -298,6 +298,9 @@ sheet. What was settled that the board (Estreito) does not show, and what is sti
 - Weak, seen in the page without a site: at 320 by 256 (400 %) the map's tools lie over the last 7 px of a card one is led to, and an open
   legend covers most of the map; on a tablet held upright the map opens on one column with room to spare beside it; in a low window the bar
   scrolls away, so after a phone is turned in the middle of a move "Cancel" can be under the window's end until the page is scrolled.
+- Settled after the reviews: a map that is drawn again keeps the view it was left with (X6), so a page loaded wide with nothing selected and
+  then made narrow shows the desk's whole tree at the first press on "Map", and not one column; "Fit everything", pressed twice, goes to it. The
+  map brings back no more than the current card.
 - Left alone: the rows of the list in "Move to…" are under 44 px for a finger; at 1366 by 768 the map opens at about 55 %, as before.
 - Not looked at: a real phone with its bars and its keyboard, a finger's drag against the browser's own "pull to refresh", Safari, VoiceOver and
   TalkBack. `hub-narrow-tree` and `hub-narrow-sheet` are in `shots.json`, to be taken on the demo site.
