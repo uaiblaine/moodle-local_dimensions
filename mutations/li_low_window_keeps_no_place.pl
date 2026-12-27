@@ -1,1 +1,1 @@
-s/window\.matchMedia\(LOW_WINDOW\)\.matches/false/;
+s/list\?\.closest<HTMLElement>\([^\n]*?\) \?\? list/list/;

@@ -101,6 +101,8 @@ const OTHER_KEYS = [
     heard: "keyWidth",
     chords: [{ key: "ArrowLeft" }, { key: "ArrowRight" }]
   },
+  { id: "widest", group: "panes", words: "hubv2_keys_widest", heard: "keyWidth", chords: [{ key: "Home" }, { key: "End" }] },
+  { id: "firstwidth", group: "panes", words: "hubv2_keys_firstwidth", heard: "Splitter", chords: [{ gesture: "doubleclick" }] },
   { id: "hide", group: "panes", words: "hubv2_keys_hide", heard: "Splitter", chords: [{ key: "Enter" }] },
   { id: "escape", group: "panes", words: "hubv2_keys_escape", heard: "escapeUse", chords: [{ key: "Escape" }] }
 ];

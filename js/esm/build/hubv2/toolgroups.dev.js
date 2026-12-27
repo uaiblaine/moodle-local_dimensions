@@ -18,6 +18,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { fill } from "./strings";
 const ZOOM = { min: 0.2, max: 1.5 };
 const TOOLS_ZOOM = 0.75;
+const LOW_PAGE = "(max-height: 30rem)";
 const farRoom = /* @__PURE__ */ __name((comes, low) => comes && !low ? 60 : 0, "farRoom");
 const toolsAway = /* @__PURE__ */ __name((zoom, stacked) => stacked && zoom < TOOLS_ZOOM, "toolsAway");
 const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse) => toolsAway(zoom, stacked) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
@@ -82,6 +83,7 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
 }, "mapTools");
 const fitOptions = /* @__PURE__ */ __name((foot, margin = 32) => ({ padding: { top: `${margin + 24}px`, right: `${margin}px`, bottom: `${foot + margin}px`, left: `${margin}px` }, maxZoom: 1 }), "fitOptions");
 export {
+  LOW_PAGE,
   TOOLS_ZOOM,
   ZOOM,
   farRoom,

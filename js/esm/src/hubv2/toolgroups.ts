@@ -44,6 +44,13 @@ export const ZOOM = {min: 0.2, max: 1.5};
 export const TOOLS_ZOOM = 0.75;
 
 /**
+ * A window in which the workspace's own foot is lower: the peek and the dock are one line, and the item's toolbar stands beside the
+ * map's own. The stylesheet has the same for them. They hold no field, so it is the page's window that is asked; a dialogue goes by
+ * what is in sight of it (visibleheight.ts).
+ */
+export const LOW_PAGE = '(max-height: 30rem)';
+
+/**
  * How much of the foot the current card's toolbar will take once it stands there, with the gap under it, by which the whole tree is
  * framed before it comes.
  *

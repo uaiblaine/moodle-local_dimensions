@@ -443,9 +443,14 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   of what is below: 20 at most, looked for among 500 the tree has not read. A structure has it only when a measure marks some.
 - **What goes takes the Tab stop with it unless told** (`roving.ts` `standAt()`): while the focus is outside a pane its stop is the
   selection. The dock's deletion has both panes entered beside the last that goes, before the first leaves the tree.
-- **In a window under 30rem high** (a page at 200 %) a question, the dock's deletion and the two windows with a list scroll as a whole: head,
-  warning and foot give no room back, so a body that scrolls alone would have none. What scrolls a list is asked of `scrollerOf()`
-  (`listscroll.ts`), and what watches its end has the page as its root: the list would hold its own end in sight and read every page.
+- **How low the window is for a dialogue is a class of its veil** (`markLow()` in `visibleheight.ts`), by what is in sight and never by a
+  media query: a phone's keyboard leaves the browser's window as tall as before. Up to 30rem (a page at 200 %) a question, the dock's
+  deletion, a window as tall as its fields and the two windows with a list scroll as a whole: head, warning and foot give no room back, so a
+  body that scrolls alone would have none. Up to 15rem so do a form's window and *Move to…*. A new window joins `LEAST_SCROLLS`
+  (`stylesheet.test.ts`), which finds it in the source. What scrolls a list is asked of `scrollerOf()` (`listscroll.ts`), and what watches
+  its end has the page as its root: the list would hold its own end in sight and read every page.
+- **What takes the focus to the page and is no dialogue closes what lies over the page first** (`openEditor()`, `startMove()` in `Hub.tsx`):
+  it may come long after it was asked for, and an Escape does not reach a list it left open.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
 - **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both
@@ -582,7 +587,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **An effect never hands on what a scroll returns**: a newer Chrome answers `scrollIntoView()` with a promise, React takes it for what
   cleans up, and the whole workspace is gone as that part leaves. The body stands in braces; the types say `void` and catch nothing.
 - **A key joins the list of the keys the day it works** (`shortcuts.ts`): an action's comes from `commands.ts` by itself, any other is a row of
-  `OTHER_KEYS` that names what hears it. `shortcuts.test.tsx` presses every row and every key, since a list kept by hand had come to lie.
+  `OTHER_KEYS` that names what hears it. `shortcuts.test.tsx` presses every row and every key, since a list kept by hand had come to lie. A
+  divider's are pressed on a divider: the panes have rows for the same keys.
 - **"?" is heard on an item and on the bar's buttons alone** (`asksForKeys()`): a printed character heard on the whole page would have to
   be one that can be turned off (WCAG 2.1.4), and in a field somebody is typing it.
 - **What lies over the page is as tall as `--local-dimensions-hubv2-window`**, never `100vh`, which a phone's keyboard leaves less of:
@@ -590,6 +596,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   is measured, or its last item is under the window's end. `stylesheet.test.ts` lists every bare `100vh`.
 - **An icon that points to a side says `turns`** in `commands.ts` and is drawn by `iconClass()`, and what is centred by `translateX(-50%)`
   is given `translateX(50%)` under `.dir-rtl`: core turns `left` into `right` for a page written right to left, and neither of these.
+- **A text of the workspace that is cut has `text-align: left` and `unicode-bidi: plaintext`**, or a page written right to left cuts the
+  start of a Latin one: a site has English words wherever the plugin has none of its own language. `stylesheet.test.ts` lists every one.
+- **A list of a layer shades its foot while more is below** (one rule, after `.local-dimensions-hubv2-menu`): a phone and a Mac draw no
+  scroll bar at rest. A new list joins the rule, its line under forced colours and the test's table.
 - **A ground that alone says something has an edge under forced colours**, which paint no ground (the last block of the hub's part of
   `styles.css`). An outline on an item of a tree outweighs core's `[role="treeitem"][aria-expanded="true"]`, which takes it off.
 - **The competency form moves a parent only when the person changed it** (`parent_change()`): it posts the parent and the

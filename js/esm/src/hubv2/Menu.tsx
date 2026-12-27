@@ -24,7 +24,8 @@
  *
  * It is drawn in a layer of its own on the page's body, fixed to the viewport under its anchor's real
  * bottom (menukeys.placeMenu), so neither the map nor the outline, both of which clip what overflows them,
- * can cut it. In a window too low for it, it scrolls, and what the arrows reach is brought into sight. One opened by a right
+ * can cut it. In a window too low for it, it scrolls, and what the arrows reach is brought into sight, as is the active item when
+ * the window gets another height. One opened by a right
  * click hangs from the pointer's place on its anchor instead, and follows it as the page scrolls. React still delivers its events
  * through the workspace.
  *
@@ -180,8 +181,26 @@ const Menu = (props: MenuProps): ReactNode => {
     const box = useRef<HTMLDivElement>(null);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const typed = useRef({text: '', at: 0});
-    const latest = useRef({onClose, anchor, at, pane, rtl});
-    latest.current = {onClose, anchor, at, pane, rtl};
+    const latest = useRef({onClose, anchor, at, pane, rtl, active});
+    latest.current = {onClose, anchor, at, pane, rtl, active};
+
+    /**
+     * Bring the active item into sight: the menu alone scrolls for it, never the page. The first one brings what is written over
+     * it.
+     *
+     * @returns {void}
+     */
+    const showActive = useCallback((): void => {
+        const {active: index} = latest.current;
+        const menu = box.current;
+        const item = buttons.current[index];
+        if (!menu || !item) {
+            return;
+        }
+        const top = index === 0 ? 0 : item.offsetTop;
+        menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight)
+            ?? menu.scrollTop;
+    }, []);
 
     /**
      * Put the menu under its anchor, above it or at the pointer; it closes when its anchor has left the page. It is no taller
@@ -208,7 +227,10 @@ const Menu = (props: MenuProps): ReactNode => {
             ? placeAtPoint({x: frombox.left + point.x, y: frombox.top + point.y}, size, view, backwards)
             : placeMenu(frombox, size, view, around ? boxOf(around) : null, backwards);
         setPlace({left: placement.left, top: placement.top});
-    }, []);
+        if (event?.type === 'resize') {
+            showActive();
+        }
+    }, [showActive]);
 
     useLayoutEffect(() => {
         position();
@@ -244,20 +266,13 @@ const Menu = (props: MenuProps): ReactNode => {
         return () => document.removeEventListener('pointerdown', onPointer, true);
     }, []);
 
-    // The active item holds the focus, and is in sight: the menu alone scrolls for it, never the page. The first one brings what is
-    // written over it. One that is taken out of the menu while it is open leaves the focus to what has its place.
+    // The active item holds the focus, and is in sight. One that is taken out of the menu while it is open leaves the focus to what
+    // has its place.
     const holder = items[active]?.id;
     useEffect(() => {
-        const menu = box.current;
-        const item = buttons.current[active];
-        if (!menu || !item) {
-            return;
-        }
-        item.focus({preventScroll: true});
-        const top = active === 0 ? 0 : item.offsetTop;
-        menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight)
-            ?? menu.scrollTop;
-    }, [active, holder]);
+        buttons.current[active]?.focus({preventScroll: true});
+        showActive();
+    }, [active, holder, showActive]);
 
     /**
      * The menu's keys (menukeys.menuKey).

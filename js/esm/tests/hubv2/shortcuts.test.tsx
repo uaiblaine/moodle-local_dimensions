@@ -79,6 +79,23 @@ const GESTURES: Record<Gesture, (held: {mod?: boolean, shift?: boolean}) => bool
 };
 
 /**
+ * A divider, and whether anything done to it has an effect.
+ *
+ * @param {Viewer} viewer For whom.
+ * @returns {object} What does something to it, and its end.
+ */
+const divider = (viewer: Viewer): {hears: (act: (element: HTMLElement) => void) => boolean, unmount: () => void} => {
+    const effect = jest.fn();
+    const {unmount} = render(<Splitter label="Panel" controls="p" side="end" width={360} bounds={() => BOUNDS}
+        rtl={viewer.rtl} onWidth={effect} onReset={effect} onToggle={effect} />);
+    return {unmount, hears: (act) => {
+        effect.mockClear();
+        act(screen.getByRole('separator'));
+        return effect.mock.calls.length > 0;
+    }};
+};
+
+/**
  * Whether what a row names hears one of its chords.
  *
  * @param {object} row The row.
@@ -87,6 +104,13 @@ const GESTURES: Record<Gesture, (held: {mod?: boolean, shift?: boolean}) => bool
  * @returns {boolean} Whether it does.
  */
 const works = (row: KeyRow, chord: Chord, viewer: Viewer): boolean => {
+    if (row.heard === 'Splitter') {
+        const {hears, unmount} = divider(viewer);
+        const heard = hears((element) => ('gesture' in chord ? chord.gesture === 'doubleclick' && fireEvent.doubleClick(element)
+            : fireEvent.keyDown(element, pressOf(chord, viewer.mac))));
+        unmount();
+        return heard;
+    }
     if ('gesture' in chord) {
         return GESTURES[chord.gesture](chord);
     }
@@ -101,14 +125,6 @@ const works = (row: KeyRow, chord: Chord, viewer: Viewer): boolean => {
                 || shortcutAction(press, 'map') === row.id;
         case 'keyWidth':
             return keyWidth(BOUNDS, {side: 'start', rtl: viewer.rtl}, chord.key, 360) !== null;
-        case 'Splitter': {
-            const toggled = jest.fn();
-            const {unmount} = render(<Splitter label="Panel" controls="p" side="end" width={360} bounds={() => BOUNDS}
-                rtl={viewer.rtl} onWidth={jest.fn()} onReset={jest.fn()} onToggle={toggled} />);
-            fireEvent.keyDown(screen.getByRole('separator'), press);
-            unmount();
-            return toggled.mock.calls.length === 1;
-        }
         case 'escapeUse':
             return chord.key === 'Escape'
                 && escapeUse({layer: false, field: false, move: false, area: false, picks: true, expanded: true}) === 'picks';
@@ -117,10 +133,10 @@ const works = (row: KeyRow, chord: Chord, viewer: Viewer): boolean => {
     }
 };
 
-/** The keys there are to press: the named ones, those that act with another, and a letter. */
-const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Enter', ' ', 'Tab', 'Escape',
+/** The keys there are to press: the named ones, and every letter, digit and sign a keyboard prints. */
+const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Enter', 'Tab', 'Escape',
     'Backspace', 'Delete', 'Insert', 'ContextMenu', ...Array.from({length: 12}, (_, index) => `F${index + 1}`),
-    'a', 'k', 'z', '?', '/'];
+    ...Array.from({length: 95}, (_, index) => String.fromCharCode(32 + index)).filter((key) => key === key.toLowerCase())];
 
 /** Each of them under every set of modifiers. */
 const HELD = [false, true];
@@ -187,6 +203,19 @@ describe.each(VIEWERS)('the list for %s', (_, viewer) => {
         // The control: the panes do hear keys here.
         expect(UNIVERSE.filter(heard).length).toBeGreaterThan(viewer.canmanage ? 25 : 12);
     });
+
+    it('leaves nothing out that works on a divider, and does not take a row of the panes for one of its own', () => {
+        const own = rows.filter((row) => ['keyWidth', 'Splitter'].includes(row.heard));
+        const {hears, unmount} = divider(viewer);
+        const heard = UNIVERSE.filter((press) => hears((element) => fireEvent.keyDown(element, press)));
+        expect(heard.length).toBeGreaterThan(4);
+        expect(heard.filter((press) => !said(own, press, viewer.mac)).map(nameOf)).toEqual([]);
+        // Its one gesture that is no drag. A finger has none.
+        const doubled = hears((element) => fireEvent.doubleClick(element));
+        expect([doubled, own.some((row) => row.chords.some((chord) => 'gesture' in chord && chord.gesture === 'doubleclick'))])
+            .toEqual([true, viewer.pointer]);
+        unmount();
+    });
 });
 
 describe('who is told of what', () => {
@@ -198,7 +227,7 @@ describe('who is told of what', () => {
         expect(ids({canmanage: false}).filter((id) => WRITES.includes(id))).toEqual([]);
         expect(ids({}).filter((id) => WRITES.includes(id)).sort()).toEqual([...WRITES].sort());
         expect(ids({canmanage: false})).toEqual(['step', 'open', 'close', 'ends', 'letters', 'showspace', 'palette', 'nextfinding',
-            'prevfinding', 'shortcuts', 'zoom', 'resize', 'hide', 'escape']);
+            'prevfinding', 'shortcuts', 'zoom', 'resize', 'widest', 'firstwidth', 'hide', 'escape']);
     });
 
     it('has a row for every action with a key, under its own name', () => {

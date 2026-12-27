@@ -265,7 +265,11 @@ The design of the three and the decisions on the objections to it are told in th
   a mouse it stayed. Mended in part 2: it is an item of "View options" at both.
 - A row of the list is a table's to a screen reader and a line of its own to the eye, since one long shortcut narrowed the words of all.
 - A menu lower than what it holds has its foot shaded, which the design did not have: at 844 by 390 it ended right after an item, and nothing
-  showed that "Delete" was below. Forced colours have no shade.
+  showed that "Delete" was below. The review found the same in the list of the keys and in every list of a layer, which have the shade too.
+  Forced colours have none. What scrolls in a form's window has a foot of buttons under it and no shade.
+- The review found that a phone lying down with its keyboard left a form a strip of 32 px: how low the window is for a dialogue is now what
+  is in sight of it, and no media query. In the plans' tab the dialogues are core's and were not looked at.
+- The list does not tell that the map's empty ground is dragged to move it: X3 did not name it, and the owner may want it.
 - Under forced colours the row that would receive the one dragged and the current row have the same edge; the words beside the pointer name
   the place.
 - "?" is not heard with Alt or Ctrl held, and a keyboard that types it with AltGr or Option was not tried. The button and the commands do

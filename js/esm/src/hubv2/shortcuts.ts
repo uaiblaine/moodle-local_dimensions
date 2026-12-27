@@ -58,7 +58,7 @@ export type Gesture = 'letters' | 'click' | 'doubleclick' | 'rightclick' | 'drag
 /** A key with its modifiers, or a gesture with them. */
 export type Chord = Shortcut | {gesture: Gesture, mod?: boolean, shift?: boolean};
 
-/** What hears a row: a function of the workspace's, by its name, the panel's divider, or the pointer. */
+/** What hears a row: a function of the workspace's, by its name, a divider (keyWidth is its keys' too), or the pointer. */
 export type Heard = 'keyAction' | 'isTypeAheadKey' | 'pickGesture' | 'shortcutAction' | 'keyWidth' | 'Splitter' | 'escapeUse'
     | 'pointer';
 
@@ -112,6 +112,8 @@ const OTHER_KEYS: OtherRow[] = [
     {id: 'zoom', group: 'panes', words: 'hubv2_keys_zoom', heard: 'pointer', chords: [{gesture: 'wheel', mod: true}]},
     {id: 'resize', group: 'panes', words: 'hubv2_keys_resize', heard: 'keyWidth',
         chords: [{key: 'ArrowLeft'}, {key: 'ArrowRight'}]},
+    {id: 'widest', group: 'panes', words: 'hubv2_keys_widest', heard: 'keyWidth', chords: [{key: 'Home'}, {key: 'End'}]},
+    {id: 'firstwidth', group: 'panes', words: 'hubv2_keys_firstwidth', heard: 'Splitter', chords: [{gesture: 'doubleclick'}]},
     {id: 'hide', group: 'panes', words: 'hubv2_keys_hide', heard: 'Splitter', chords: [{key: 'Enter'}]},
     {id: 'escape', group: 'panes', words: 'hubv2_keys_escape', heard: 'escapeUse', chords: [{key: 'Escape'}]},
 ];
