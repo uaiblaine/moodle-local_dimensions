@@ -347,8 +347,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A narrow workspace shows one view and writes none** (`useview.ts`): what is pressed there is `KeptView.narrow`; `layout` is the one
   drawn, and `chosen` goes to the panes' bounds alone. The inline editor holds the outline through a change of width (`holds`); a press on
   another view closes it. What goes in the view options of a narrow bar is an item of `viewmenu.ts`.
-- **What a change of width takes has its row in `turn.ts`**: where the focus goes, and which layer of the bar closes. A spot is known by the
-  part that leaves the page, since what is around it stays. A new button or list of the bar joins that table and `barMenuButton()`.
+- **What a change of width takes has its row in `turn.ts`**: where the focus goes, which layer of the bar closes, and whether an item's menu
+  does. Where the focus is is noted while that is still in the page (`useturn.ts`): a button may go alone, and out of the page nothing is
+  around it. What goes later than the width, as what a row's toolbar has room for, is given to the hook. A new button or list of the bar joins
+  that table and `barMenuButton()`.
 - **The panel's sheet rises by a press and never by a selection** (`usesheet.ts`): what fills the panel asks for it in `usefilling.ts`, and is
   lowered with it (`lowered()`). It goes down as a competency is selected (`reveal()`), not as it is pressed; each way out of it is a walk
   (`narrowWalk()`), which putting it down cancels. While it is up nothing outside it is given the focus. Its peek has the usage too
@@ -363,7 +365,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   just selected, ends the way there. What is known of its view is asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
 - **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of the button
   Moodle floats there. What depends on the finger asks `pointer: coarse` or `hover: none`, what depends on the room the class, what depends on
-  the height `max-height: 30rem`; no rule asks for a phone, since a desktop page at 200 % is as narrow and has a mouse.
+  the height `max-height: 30rem`; no rule asks for a phone, since a desktop page at 200 % is as narrow and has a mouse. What the browser
+  takes to be in the window it does not uncover: what gets the focus under such a thing, or in one that is parked under the site's bar, has a
+  scroll margin or is brought into sight by the script.
 - **A ground is the current one, a box the picked one**: they share no sign, in the tree or on the map (`stylesheet.test.ts`), and a
   ground on a card is a lens's. What a picked card is seen by from far, its box and its edge (`picked-line`, 3:1), is divided by the zoom.
 - **Every way of picking goes through `useBulk()`** (`usebulk.ts`), whose `byHand()` asks the one rule, `mayPick()`; `WAYS` in its test

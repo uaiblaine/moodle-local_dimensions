@@ -25,7 +25,7 @@
 import {act, render, renderHook} from '@testing-library/react';
 import {createRef} from 'react';
 import type {ReactNode} from 'react';
-import {keepMapLeft, keepView, mapLeft} from '../../src/hubv2/panelstate';
+import {keepMapLeft, keepMapStood, keepView, mapLeft} from '../../src/hubv2/panelstate';
 import type {Narrow} from '../../src/hubv2/panelstate';
 import {STACK_BELOW} from '../../src/hubv2/panelwidth';
 import {LAYOUT_EVENT} from '../../src/hubv2/selection';
@@ -55,6 +55,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     keepView(null);
     keepMapLeft(null);
+    keepMapStood(null);
     // As the page's script does: it writes the view down and tells the workspace.
     show.mockImplementation(async(next: Layout) => {
         document.dispatchEvent(new CustomEvent(LAYOUT_EVENT, {detail: {layout: next}}));
@@ -215,7 +216,7 @@ describe('a map that is drawn again', () => {
         act(() => feed.publish({x: -40, y: 12, zoom: 0.9}));
         return {...hook, at};
     };
-    const stood = {view: {x: -40, y: 12, zoom: 0.9}, follow: false};
+    const stood = {view: {x: -40, y: 12, zoom: 0.9}, stood: null, follow: false};
 
     it('stands where it was when the width alone had taken it, and brings what became current since', () => {
         const {result, rerender, at} = maps({});
@@ -239,6 +240,14 @@ describe('a map that is drawn again', () => {
         await act(async() => result.current.switchTo('outline'));
         await act(async() => result.current.switchTo('map'));
         expect(result.current.back()).toEqual(stood);
+    });
+
+    it('comes with how large it was, by which a card that was in sight is told', () => {
+        const {result, rerender} = maps({});
+        const measure = {view: {width: 604, height: 500}, obstacles: [], sight: {top: 60, bottom: 800}};
+        keepMapStood(measure);
+        rerender({stacked: true});
+        expect(result.current.back()).toEqual({...stood, stood: measure});
     });
 
     it('is another map in another structure', () => {

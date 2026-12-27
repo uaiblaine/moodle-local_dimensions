@@ -22,11 +22,18 @@ const SPOTS = [
   ["viewmenu", '[data-action="view-options"], [data-menu="view"]'],
   ["views", ".local-dimensions-central-viewswitch-cell"],
   ["tools", '.local-dimensions-hubv2-ohead, [data-menu="display"], [data-menu="lens"], .local-dimensions-hubv2-bartools, .local-dimensions-hubv2-bar-context, [data-region="context-picker"]'],
+  // Its buttons are others on each side, and the one that was pressed last may be on both.
+  ["maptools", ".local-dimensions-hubv2-maptools"],
+  ["legend", ".local-dimensions-hubv2-legend"],
+  // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
   ["pane", ".local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter"]
 ];
 const spotOf = /* @__PURE__ */ __name((element) => SPOTS.find(([, selector]) => element?.closest(selector))?.[0] ?? "other", "spotOf");
+const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], [data-region="peek"] [data-way="movecancel"]';
 const FOCUS = {
   pane: { narrow: "item", wide: "item" },
+  maptools: { narrow: "maptools", wide: "maptools" },
+  legend: { narrow: "legend", wide: "legend" },
   panel: { narrow: "foot", wide: null },
   sheet: { narrow: null, wide: "panel" },
   peek: { narrow: null, wide: "panel" },
@@ -47,9 +54,23 @@ const LAYERS = {
   view: { narrow: "stays", wide: "tools" }
 };
 const layerAfterTurn = /* @__PURE__ */ __name((layer, stacked) => layer === null ? "stays" : LAYERS[layer][stacked ? "narrow" : "wide"], "layerAfterTurn");
+const menuAfterTurn = /* @__PURE__ */ __name((menu) => menu === null || menu.drawn && menu.holds ? null : menu.key, "menuAfterTurn");
+const focusFirst = /* @__PURE__ */ __name((places) => {
+  places.some((place) => {
+    if (typeof place === "function") {
+      place();
+    } else {
+      place?.focus({ preventScroll: true });
+    }
+    return place && document.activeElement !== null && document.activeElement !== document.body;
+  });
+}, "focusFirst");
 export {
+  FOOT_BUTTON,
   afterTurn,
+  focusFirst,
   layerAfterTurn,
+  menuAfterTurn,
   spotOf
 };
 //# sourceMappingURL=turn.dev.js.map

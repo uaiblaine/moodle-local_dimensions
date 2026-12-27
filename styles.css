@@ -8799,6 +8799,12 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
         top: calc(var(--local-dimensions-hubv2-sitebar) - var(--local-dimensions-hubv2-barline) - 0.5rem);
         z-index: 6;
     }
+
+    /* Both of them while the keyboard is on the first one, or a list hangs from it: a sticky bar is in the window for the browser,
+       which scrolls nothing to uncover what has the focus there. */
+    .local-dimensions-hubv2-bar-stacked:has(.local-dimensions-hubv2-bar-structure > :is(:focus-visible, [aria-expanded="true"])) {
+        top: var(--local-dimensions-hubv2-sitebar);
+    }
 }
 
 @media (pointer: coarse) {
@@ -9366,9 +9372,12 @@ p.local-dimensions-hubv2-popline {
     user-select: none;
 }
 
-/* The whole row can be pressed, and a manager's dragged. */
-.local-dimensions-hubv2-orow:hover {
-    background-color: var(--local-dimensions-hover);
+/* The whole row can be pressed, and a manager's dragged. Where nothing hovers this would stay on the row pressed last, as a state
+   of its own, and over the ground of the one that is moved. */
+@media (hover: hover) {
+    .local-dimensions-hubv2-orow:hover {
+        background-color: var(--local-dimensions-hover);
+    }
 }
 
 /* Core rings an item however it took the focus, a press included, and rings the first child of an open one instead, which in
@@ -9913,7 +9922,10 @@ p.local-dimensions-hubv2-popline {
     overflow-wrap: anywhere;
     font-size: 1rem;
     font-weight: 600;
-    /* Cut at its own end, as in the tree. */
+    /* Cut at its own end, as in the tree. The dots of a name in Latin letters hang past its line on a page written right to left,
+       and those of the other kind on this one: the box is wider than the lines by as much, at both ends. */
+    margin-inline: -1rem;
+    padding-inline: 1rem;
     text-align: left;
     unicode-bidi: plaintext;
     -webkit-box-orient: vertical;
@@ -10683,6 +10695,9 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-card-title {
     display: -webkit-box;
+    /* Wider than its lines at both ends, for the dots that hang past one of the other direction, as in the peek. */
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
     overflow: hidden;
     font-size: 0.875rem;
     font-weight: 600;
@@ -11329,8 +11344,11 @@ button.local-dimensions-hubv2-fold-row:hover {
     bottom: 0.5rem;
 }
 
-/* Where the page scrolls for a row, it stops short of the message, the legend and what is at the window's foot, and of the site's
-   bar at its head with what stays there of the workspace's own. */
+/* Where the page scrolls for a row, or for the inline editor and what has the focus in it, it stops short of the message, the
+   legend and what is at the window's foot, and of the site's bar at its head with what stays there of the workspace's own. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .form-control,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .btn,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-orow {
     --local-dimensions-hubv2-head: calc(var(--local-dimensions-hubv2-sitebar) + 0.75rem);
     --local-dimensions-hubv2-foot: calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot));
@@ -11341,6 +11359,9 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (min-height: 30.01rem) {
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .form-control,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor .btn,
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-orow {
         --local-dimensions-hubv2-head: calc(var(--local-dimensions-hubv2-sitebar) + 4.5rem);
     }
@@ -11646,6 +11667,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     flex: 1 1 6rem;
     width: auto;
     min-width: 0;
+}
+
+/* The two buttons, which share a line whatever the name takes. */
+.local-dimensions-hubv2-oeditor-ways {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.375rem;
 }
 
 .local-dimensions-hubv2-outline .local-dimensions-hubv2-oeditor-error {
@@ -12766,16 +12794,35 @@ button.local-dimensions-hubv2-linkname:hover {
     height: 2.75rem;
 }
 
-@media (min-height: 30.01rem) {
-    .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head,
-    .local-dimensions-hubv2-sheet [data-region="checker"] > .local-dimensions-hubv2-sec:first-child,
-    .local-dimensions-hubv2-sheet [data-region="picks"] > .local-dimensions-hubv2-head-top,
-    .local-dimensions-hubv2-sheet .local-dimensions-hubv2-checker-head {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        background-color: var(--local-dimensions-surface);
-    }
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-head,
+.local-dimensions-hubv2-sheet [data-region="checker"] > .local-dimensions-hubv2-sec:first-child,
+.local-dimensions-hubv2-sheet [data-region="picks"] > .local-dimensions-hubv2-head-top,
+.local-dimensions-hubv2-sheet .local-dimensions-hubv2-checker-head,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head > .local-dimensions-hubv2-head-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* In a low window a name of some lines would leave what is under it no room: the line with the cross stays, and the name goes. The
+   head's own box would take that line with it. */
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head {
+    display: contents;
+}
+
+/* What the keyboard comes to stops under it: the checker's, with its number, is the tallest. */
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-panel {
+    scroll-padding-top: 6rem;
+}
+
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-sheet .local-dimensions-hubv2-head > * {
+    padding-inline: 1.25rem;
+}
+
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-head:not(.local-dimensions-hubv2-head--joined) > :last-child {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
 }
 
 /* In a low window it has the whole height: the veil of a sheet keeps no room of its own. */
@@ -14155,19 +14202,18 @@ button.local-dimensions-hubv2-linkname:hover {
         font-size: 1rem;
     }
 
-    /* The two of them on one line, whatever the name takes. */
-    .local-dimensions-hubv2-oeditor-group > .btn {
+    /* Half each of what the name leaves of its line, or of a line of their own. */
+    .local-dimensions-hubv2-oeditor-group > .local-dimensions-hubv2-oeditor-ways {
+        flex-grow: 1;
+    }
+
+    .local-dimensions-hubv2-oeditor-ways > .btn {
         flex: 1 1 0;
     }
 }
 
-/* Where nothing hovers a tooltip would stay after a tap: it is the keyboard's alone. So would the ground of the row pressed last,
-   which among picked ones looks like a state of its own. */
+/* Where nothing hovers a tooltip would stay after a tap: it is the keyboard's alone. */
 @media (hover: none) {
-    .local-dimensions-hubv2-orow:hover {
-        background-color: transparent;
-    }
-
     .local-dimensions-hubv2-layout .local-dimensions-tip:not(:focus-visible)::after,
     .local-dimensions-hubv2-layout .local-dimensions-tip:not(:focus-visible)::before,
     .local-dimensions-hubv2-scrim .local-dimensions-tip:not(:focus-visible)::after,

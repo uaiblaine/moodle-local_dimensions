@@ -141,8 +141,10 @@ export type FramingOptions = {
     // low map, where that was out of sight already.
     current: () => Rect | null,
     bare?: () => Rect | null,
-    // Told the view the map was framed in, which React Flow tells nobody.
+    // Told the view the map was framed in, which React Flow tells nobody; and, as the map goes, how large it was and what stood on
+    // it, for the one drawn after it.
     onView: (viewport: Viewport) => void,
+    onStands?: (measure: MapMeasure) => void,
 };
 
 /**
@@ -154,6 +156,18 @@ export type FramingOptions = {
  */
 const sameView = (left: Viewport | null, now: Viewport): boolean =>
     left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom;
+
+/**
+ * What the map was, for a card that is asked for as it was then: its size, and what is seen of it as the page is scrolled now.
+ *
+ * @param {object} before The measure taken then.
+ * @param {HTMLElement|null} canvas The map's box.
+ * @returns {object} The map.
+ */
+const asItWas = ({view, sight}: MapMeasure, canvas: HTMLElement | null): MapView => {
+    const top = canvas?.querySelector('.react-flow')?.getBoundingClientRect().top ?? 0;
+    return {width: view.width, height: view.height, ...mapSight(sight, top, view.height)};
+};
 
 /** The ways of taking the map somewhere at once, and what tells whether it still stands over the whole tree. */
 export type Framing = {
@@ -234,6 +248,21 @@ export const useFraming = (options: FramingOptions): Framing => {
     }, [show]);
 
     /**
+     * The current card as it is brought back into sight after the map changed: with its toolbar or alone, whichever was in sight.
+     * One that was out of sight, or covered already, was left so by whoever moved the map or the page.
+     *
+     * @param {object} viewport Where the map stands.
+     * @param {object} before The map before.
+     * @returns {object|undefined} Its box, in the map's coordinates; undefined for none.
+     */
+    const seenBefore = useCallback((viewport: Viewport, before: MapMeasure): Rect | undefined => {
+        const {canvas, current, bare} = latest.current;
+        const was = asItWas(before, canvas.current);
+        return [current(), bare?.() ?? null].find((box): box is Rect => box !== null
+            && branchTarget(box, [], viewport, was, before.obstacles) === null);
+    }, []);
+
+    /**
      * Frame the first view.
      *
      * @returns {void}
@@ -243,7 +272,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         const back = first?.() ?? null;
         if (back) {
             const measure = measureMap(canvas.current);
-            const card = back.follow ? current() : null;
+            const card = back.follow ? current() : back.stood && seenBefore(back.view, back.stood);
             const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
             // The point at the middle of the map, as the corner the map is drawn from.
             const view = target && measure ? {
@@ -261,7 +290,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         }).catch(() => {
             framing.current = false;
         });
-    }, [show, reframe]);
+    }, [show, reframe, seenBefore]);
 
     // Whether what stands on the map changed while somebody had it in their hand, or while it was on its way to a view: the peek is
     // as tall as the name of what was just selected, and the least move from halfway there would end the way.
@@ -294,7 +323,7 @@ export const useFraming = (options: FramingOptions): Framing => {
      * @returns {void}
      */
     const take = useCallback((): void => {
-        const {flow, canvas, current, bare, settled} = latest.current;
+        const {flow, canvas, settled} = latest.current;
         const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
         const before = stood.current;
         owed.current = measure !== null && before !== null && (placing.current !== 0 || held.current());
@@ -314,17 +343,12 @@ export const useFraming = (options: FramingOptions): Framing => {
         if (staysWhole(viewport)) {
             return;
         }
-        const top = canvas.current?.querySelector('.react-flow')?.getBoundingClientRect().top ?? 0;
-        const {width, height} = before.view;
-        const was = {width, height, ...mapSight(before.sight, top, height)};
-        // One that was out of sight, or covered already, was left so by whoever moved the map or the page.
-        const card = [current(), bare?.() ?? null].find((box) => box !== null
-            && branchTarget(box, [], viewport, was, before.obstacles) === null);
+        const card = seenBefore(viewport, before);
         const target = card ? branchTarget(card, [], viewport, measure.view, measure.obstacles) : null;
         if (target) {
             flow.setCenter(target.x, target.y, {zoom: viewport.zoom, duration: motionDuration(200)}).catch(() => null);
         }
-    }, [frame, staysWhole]);
+    }, [frame, staysWhole, seenBefore]);
     held.current = useHand(options.canvas, foot > 0, () => {
         if (owed.current) {
             take();
@@ -349,6 +373,9 @@ export const useFraming = (options: FramingOptions): Framing => {
         return () => {
             window.clearTimeout(timer);
             observer.disconnect();
+            if (stood.current) {
+                latest.current.onStands?.(stood.current);
+            }
         };
     }, [drawn, take]);
 

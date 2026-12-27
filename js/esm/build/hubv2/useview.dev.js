@@ -15,7 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { keepMapLeft, keepView, keptView, mapLeft } from "./panelstate";
+import { keepMapLeft, keepView, keptView, mapLeft, mapStood } from "./panelstate";
 import { siteBarHeight } from "./scroller";
 import { LAYOUT_EVENT, isLayout, panesOf } from "./selection";
 const drawnLayout = /* @__PURE__ */ __name((chosen, narrow, stacked, holds = false) => {
@@ -102,7 +102,7 @@ const useMapLeft = /* @__PURE__ */ __name((frameworkid, subscribe, current, retu
   );
   return useCallback(() => {
     const was = latest.current.returns() ? mapLeft(frameworkid) : null;
-    return was && { view: was.view, follow: was.current !== latest.current.current() };
+    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current() };
   }, [frameworkid]);
 }, "useMapLeft");
 export {

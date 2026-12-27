@@ -16,17 +16,19 @@ Feature: Work on a competency framework in the Competency hub on a narrow page
     And the following "core_competency > competencies" exist:
       | shortname | idnumber | competencyframework | ruletype                            | ruleoutcome |
       | Domain A  | DA       | BF1                 | core_competency\competency_rule_all | 1           |
-    # The one finding of the structure check: no course has it.
+    # The one finding of the structure check: no course has it. Domain A has two children, since a rule over one alone is another.
     And the following "core_competency > competencies" exist:
       | shortname | idnumber | competencyframework |
       | Domain B  | DB       | BF1                 |
     And the following "core_competency > competencies" exist:
       | shortname | idnumber | competencyframework | parent |
       | Leaf A1   | LA1      | BF1                 | DA     |
+      | Leaf A2   | LA2      | BF1                 | DA     |
     And the following "core_competency > course_competencies" exist:
       | course | competency |
       | LC1    | DA         |
       | LC1    | LA1        |
+      | LC1    | LA2        |
     And I log in as "admin"
     # The viewport and not the window, whose own bars would leave the rows under what stands at the page's foot.
     And I change viewport size to "375x700"

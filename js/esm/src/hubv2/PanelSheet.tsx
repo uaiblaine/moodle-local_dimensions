@@ -27,7 +27,7 @@
  */
 
 import {useId, useRef} from 'react';
-import type {PointerEvent, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 import Dialog from './Dialog';
 import type {Sheet} from './usesheet';
 import {useSheetDrag} from './usesheetdrag';
@@ -56,6 +56,7 @@ const PanelSheet = ({label, sheet, onClose, children}: PanelSheetProps): ReactNo
     const inner = useRef<HTMLDivElement | null>(null);
     const drag = useSheetDrag({
         from: 'sheet',
+        by: HEAD,
         /**
          * The dialogue's box goes down with the finger.
          *
@@ -75,11 +76,6 @@ const PanelSheet = ({label, sheet, onClose, children}: PanelSheetProps): ReactNo
                 className="local-dimensions-hubv2-sheet-inner"
                 data-region="panel-sheet"
                 {...drag}
-                onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
-                    if ((event.target as Element).closest(HEAD)) {
-                        drag.onPointerDown(event);
-                    }
-                }}
             >
                 <h2 id={`${id}-title`} data-region="title" className="visually-hidden">{label}</h2>
                 <div className="local-dimensions-hubv2-sheet-band" aria-hidden="true">

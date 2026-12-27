@@ -26,7 +26,10 @@ Version `2026100578`.
 - **A finger has 44 px for every button**, at any width, but for the switch and the wide bar's tools (36 in a strip of 44), and a field's text
   is large enough for a phone not to zoom into it. A tooltip no longer stays after a tap.
 - A phone lying down, and a page at 200 or 400 %, see a whole pane: the panes were at least 512 px tall in any window.
-- The focus goes on to what takes the place of what a change of width takes away, and a list that lost its button closes.
+- The focus goes on to what takes the place of what a change of width takes away, a single button of the map's or of a row's toolbar
+  included, and a list that lost its button, or a menu with nothing left in it, closes.
+- A name typed in the outline is never behind what is selected at the page's foot: the page brings the whole editor into sight as it opens,
+  and its two buttons stay side by side. The bar's first line comes out from under the site's bar while the keyboard is on it.
 - While a new parent is picked, the peek has *Cancel* and *Top-level*.
 
 ### Fixed: the chosen card goes out of sight as the map gets smaller
@@ -34,7 +37,9 @@ Version `2026100578`.
 Version `2026100578`.
 
 - The check, a drawer or the panel opened beside the map could leave the chosen card under them. The map moves by the least that brings it
-  back, once its size rests. A card somebody had moved or scrolled out of sight stays there.
+  back, once its size rests. A card somebody had moved or scrolled out of sight stays there. So does the map of a page made narrow, which
+  is drawn again as it was left.
+- A name of more than two lines on a card has its three dots on a page written right to left too.
 - In a low window the map is placed by what is seen of it wherever a card fits in that.
 
 ### Added: the list of the keys in the hub's workspace

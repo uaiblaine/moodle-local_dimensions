@@ -19,7 +19,8 @@
  * drag does a button does too (WCAG 2.5.7).
  *
  * The sheet follows the finger downwards, by a transform that React is not asked for at each frame. The click that ends a drag is
- * nobody's: it would press what the finger stopped on.
+ * nobody's: it would press what the finger stopped on. A drag further than a few pixels has none, so what is waited for is that
+ * one click, right after the finger went up, and never the next press or key.
  *
  * @module     local_dimensions/hubv2/usesheetdrag
  * @copyright  2026 Anderson Blaine
@@ -43,11 +44,16 @@ export type DragHandlers = {
 /** What the hook needs. */
 export type SheetDragOptions = {
     from: Dragged['from'],
+    // What of the element it is dragged by, a selector; the whole of it when left out.
+    by?: string,
     // What follows the finger down, null for nothing.
     follows: () => HTMLElement | null,
     // The sheet rises, or goes down.
     onEnd: () => void,
 };
+
+/** How long after the finger went up its own click may come, in milliseconds. */
+const CLICK_COMES = 300;
 
 /**
  * Follow a finger.
@@ -55,10 +61,10 @@ export type SheetDragOptions = {
  * @param {object} options What it needs.
  * @returns {object} What hears the finger.
  */
-export const useSheetDrag = ({from, follows, onEnd}: SheetDragOptions): DragHandlers => {
+export const useSheetDrag = ({from, by, follows, onEnd}: SheetDragOptions): DragHandlers => {
     const press = useRef<{id: number, y: number, at: number, drags: boolean} | null>(null);
-    // Whether the click to come is the end of a drag.
-    const spent = useRef(false);
+    // When a drag ended whose click may be still to come, null for none.
+    const spent = useRef<number | null>(null);
 
     /**
      * Put what follows the finger somewhere.
@@ -75,14 +81,19 @@ export const useSheetDrag = ({from, follows, onEnd}: SheetDragOptions): DragHand
 
     return {
         /**
-         * Take a press of a finger.
+         * Take a press of a finger. Wherever it is, a click that comes from here on is its own. A second finger ends no drag of the
+         * first, which would leave the sheet where that had it.
          *
          * @param {object} event The pointer event.
          * @returns {void}
          */
         onPointerDown: (event) => {
-            spent.current = false;
-            press.current = event.pointerType === 'mouse' || !event.isPrimary ? null
+            if (press.current?.drags) {
+                return;
+            }
+            spent.current = null;
+            const drags = by === undefined || (event.target as Element).closest(by) !== null;
+            press.current = event.pointerType === 'mouse' || !event.isPrimary || !drags ? null
                 : {id: event.pointerId, y: event.clientY, at: event.timeStamp, drags: false};
         },
         /**
@@ -113,11 +124,14 @@ export const useSheetDrag = ({from, follows, onEnd}: SheetDragOptions): DragHand
          */
         onPointerUp: (event) => {
             const down = press.current;
-            press.current = null;
-            if (!down?.drags || down.id !== event.pointerId) {
+            if (!down || down.id !== event.pointerId) {
                 return;
             }
-            spent.current = true;
+            press.current = null;
+            if (!down.drags) {
+                return;
+            }
+            spent.current = event.timeStamp;
             follow(0);
             if (endOf({from, dy: event.clientY - down.y, dt: event.timeStamp - down.at}) !== 'stays') {
                 onEnd();
@@ -139,8 +153,9 @@ export const useSheetDrag = ({from, follows, onEnd}: SheetDragOptions): DragHand
          * @returns {void}
          */
         onClickCapture: (event) => {
-            if (spent.current) {
-                spent.current = false;
+            const ended = spent.current;
+            spent.current = null;
+            if (ended !== null && event.timeStamp - ended < CLICK_COMES) {
                 event.preventDefault();
                 event.stopPropagation();
             }

@@ -27,6 +27,7 @@ import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {OVERLAYS, coveredFoot, measureMap, useFraming} from '../../src/hubv2/useframing';
+import type {MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import type {MapBack} from '../../src/hubv2/useview';
 
@@ -61,6 +62,7 @@ const flow = {
     getZoom: () => view.zoom,
 };
 const onView = jest.fn();
+const onStands = jest.fn();
 
 /**
  * A box on the screen.
@@ -85,7 +87,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, d
     const canvas = useRef<HTMLDivElement>(null);
     ({fit: refit, zoom: zoomed, place, isWhole} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
-        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, onView,
+        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, onView, onStands,
     }));
     return room === 0 ? null : (
         <div ref={canvas} data-testid="canvas">
@@ -411,7 +413,7 @@ describe('a map that comes back', () => {
     const stood = {x: -120, y: 30, zoom: 0.9};
 
     it('stands where it was left, and is not framed over it', async() => {
-        back = {view: stood, follow: false};
+        back = {view: stood, stood: null, follow: false};
         render(<Canvas room={40} />);
         await settle();
         expect([flow.setViewport.mock.calls, flow.fitView.mock.calls.length]).toEqual([[[stood]], 0]);
@@ -420,12 +422,50 @@ describe('a map that comes back', () => {
 
     it('brings what became current since into sight, by the least', async() => {
         card = {x: 700, y: 100, width: 200, height: 72};
-        back = {view: stood, follow: true};
+        back = {view: stood, stood: null, follow: true};
         render(<Canvas room={40} />);
         await settle();
         // At 510 to 690 of 600: 106 to the left, with 16 round it.
         const [[next]] = flow.setViewport.mock.calls;
         expect([Math.round(next.x), Math.round(next.y), next.zoom]).toEqual([-226, 30, 0.9]);
+    });
+
+    describe('smaller than it was', () => {
+        // The map of a desk, 600 wide, and the narrow page's, 364.
+        const desk: MapMeasure = {view: {width: 600, height: 500}, obstacles: [], sight: {top: 0, bottom: 768}};
+        /**
+         * Draw the narrow map where the desk's was left, the same card being current.
+         *
+         * @returns {Promise} Resolves to where it stands.
+         */
+        const drawn = async(): Promise<Viewport> => {
+            map = {width: 364, height: 500, top: 0};
+            back = {view: {x: 0, y: 0, zoom: 1}, stood: desk, follow: false};
+            render(<Canvas room={40} />);
+            await settle();
+            return flow.setViewport.mock.lastCall?.[0] as Viewport;
+        };
+
+        it('brings back, by the least, the current card that was in sight there and is not here', async() => {
+            card = {x: 380, y: 100, width: 200, height: 72};
+            // It would end at 580: 232 further than a map of 364 has room for, with 16 round it.
+            expect(await drawn()).toEqual({x: -232, y: 0, zoom: 1});
+        });
+
+        it('leaves one that somebody had moved out of sight there, and one that is in sight here', async() => {
+            card = {x: 640, y: 100, width: 200, height: 72};
+            expect(await drawn()).toEqual({x: 0, y: 0, zoom: 1});
+            card = {x: 40, y: 100, width: 200, height: 72};
+            expect(await drawn()).toEqual({x: 0, y: 0, zoom: 1});
+        });
+    });
+
+    it('was as large as it was when it went, which is told once and as it goes', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        expect(onStands).not.toHaveBeenCalled();
+        rerender(<Canvas room={0} />);
+        expect(onStands.mock.calls.map(([{view: {width, height}}]) => [width, height])).toEqual([[600, 500]]);
     });
 });
 

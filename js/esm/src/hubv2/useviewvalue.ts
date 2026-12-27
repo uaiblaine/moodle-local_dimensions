@@ -26,6 +26,9 @@ import {useEffect, useState} from 'react';
 import type {Viewport} from './keynav';
 import type {ViewportFeed} from './viewportfeed';
 
+/** An answer, with what was asked for it. */
+type Held<Value> = {of: (viewport: Viewport) => Value, value: Value};
+
 /**
  * Follow something of the view: a number, a word or a yes.
  *
@@ -39,7 +42,7 @@ export const useViewValue = <Value extends number | string | boolean>(
     subscribe: ViewportFeed['subscribe'],
     of: (viewport: Viewport) => Value,
 ): Value => {
-    const [value, setValue] = useState<Value>(() => of(read()));
+    const [held, setHeld] = useState<Held<Value>>(() => ({of, value: of(read())}));
     useEffect(() => {
         /**
          * Take a view.
@@ -47,9 +50,13 @@ export const useViewValue = <Value extends number | string | boolean>(
          * @param {object} viewport The view.
          * @returns {void}
          */
-        const take = (viewport: Viewport): void => setValue(() => of(viewport));
+        const take = (viewport: Viewport): void => {
+            const value = of(viewport);
+            setHeld((before) => (before.of === of && before.value === value ? before : {of, value}));
+        };
         take(read());
         return subscribe(take);
     }, [read, subscribe, of]);
-    return value;
+    // Another question is answered as it is asked: what it takes from the page goes with what else the same drawing takes.
+    return held.of === of ? held.value : of(read());
 };

@@ -43,6 +43,7 @@
 import type {Measure} from './insights';
 import type {Viewport} from './keynav';
 import type {UsageKind} from './types';
+import type {MapMeasure} from './useframing';
 
 /** What fills the panel in place of what is selected. */
 export type Filling = 'checker' | 'list' | 'picks';
@@ -321,6 +322,26 @@ export const mapLeft = (frameworkid: number): MapLeft | null => (left?.framework
  */
 export const keepMapLeft = (now: MapLeft | null): void => {
     left = now;
+};
+
+/** The size of the map that was drawn last and what stood on it, null before one was. */
+let stands: MapMeasure | null = null;
+
+/**
+ * How large the map drawn last was, and what stood on it: what tells whether a card was in sight where the map was left.
+ *
+ * @returns {object|null} It, null when none was drawn on this page.
+ */
+export const mapStood = (): MapMeasure | null => stands;
+
+/**
+ * Keep that. Apart from where the map stands, which changes at every frame of a pan while this does not.
+ *
+ * @param {object|null} now It; null forgets it.
+ * @returns {void}
+ */
+export const keepMapStood = (now: MapMeasure | null): void => {
+    stands = now;
 };
 
 /**

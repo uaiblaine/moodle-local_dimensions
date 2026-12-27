@@ -22,6 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {act, createEvent, fireEvent, render, screen} from '@testing-library/react';
 import {useRef} from 'react';
 import type {ReactNode} from 'react';
@@ -284,6 +286,16 @@ describe('the way to the details', () => {
         forgetWay();
         expect([tellsWay(), tellsWay()]).toEqual([true, false]);
     });
+
+    it.each(['en', 'pt_br'])('names the button by its own words, and no menu, which a reader is shown no button of: %s', (lang) => {
+        const file = readFileSync(join(__dirname, '../../../../lang', lang, 'local_dimensions.php'), 'utf8');
+        const [hint, see, open] = ['hint', 'see', 'open'].map((key) =>
+            new RegExp(`\\['hubv2_sheet_${key}'\\] = '(.*)';`).exec(file)?.[1] ?? '');
+        expect(see).not.toBe('');
+        expect(hint).toContain(`“${see}”`);
+        expect(open.startsWith(see)).toBe(true);
+        expect(hint).not.toMatch(/menu/i);
+    });
 });
 
 describe('a drag', () => {
@@ -326,5 +338,60 @@ describe('a drag', () => {
         swipe(grip, 90);
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(button('Peek')).toHaveFocus();
+    });
+
+    /**
+     * Click on an element at a moment, in the clock of the swipes, whose finger goes up at 1900.
+     *
+     * @param {HTMLElement} element The element.
+     * @param {number} timeStamp The moment.
+     * @returns {void}
+     */
+    const click = (element: HTMLElement, timeStamp: number): void => {
+        const event = createEvent.click(element);
+        Object.defineProperty(event, 'timeStamp', {value: timeStamp});
+        fireEvent(element, event);
+    };
+
+    it('goes on, and gives the sheet its place back, though a second finger comes down in it and goes up', () => {
+        render(<Holder />);
+        fireEvent.click(button('Peek'));
+        const grip = document.querySelector('.local-dimensions-hubv2-sheet-band') as HTMLElement;
+        const send = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', element: HTMLElement, pointerId: number, clientY: number):
+            void => {
+            const event = createEvent[type](element);
+            Object.entries({pointerType: 'touch', pointerId, isPrimary: pointerId === 1, clientY, timeStamp: 1000 + clientY})
+                .forEach(([key, value]) => Object.defineProperty(event, key, {value}));
+            fireEvent(element, event);
+        };
+        send('pointerDown', grip, 1, 100);
+        send('pointerMove', grip, 1, 140);
+        expect(screen.getByRole('dialog').style.transform).toBe('translateY(40px)');
+        const body = screen.getByRole('heading', {name: 'Summary'});
+        send('pointerDown', body, 2, 300);
+        send('pointerUp', body, 2, 300);
+        send('pointerUp', grip, 1, 110);
+        expect(screen.getByRole('dialog').style.transform).toBe('');
+    });
+
+    it('that stays keeps its own click and no later one: the next tap in the sheet, or a key, does what it says', () => {
+        render(<Holder />);
+        fireEvent.click(button('Peek'));
+        const grip = document.querySelector('.local-dimensions-hubv2-sheet-band') as HTMLElement;
+        const cross = document.querySelector('[data-action="close-sheet"]') as HTMLElement;
+        // The control: the click of that same release is nobody's.
+        swipe(grip, 40);
+        click(cross, 1910);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        // A tap anywhere in the sheet is another press, however soon it comes.
+        swipe(grip, 40);
+        fireEvent.pointerDown(cross);
+        click(cross, 1950);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // A key gives a click and no press.
+        fireEvent.click(button('Peek'));
+        swipe(document.querySelector('.local-dimensions-hubv2-sheet-band') as HTMLElement, 40);
+        click(document.querySelector('[data-action="close-sheet"]') as HTMLElement, 2400);
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 });

@@ -229,7 +229,7 @@ describe('a row under the pointer, or with the focus', () => {
     const ROW = `:root ${P}tree ${P}orow`;
 
     it('changes its ground to the family\'s hover, which is never the pane\'s own colour', () => {
-        expect(rule(`${P}orow:hover`)).toEqual({'background-color': 'var(--local-dimensions-hover)'});
+        expect(says(`${P}orow:hover`).trim()).toBe('background-color: var(--local-dimensions-hover);');
     });
 
     it('has one ring, its own and for the keyboard, a leaf and an open parent alike', () => {
@@ -412,6 +412,51 @@ describe('a narrow workspace', () => {
             .forEach((field) => expect([field, pressed(field).includes('font-size: 1rem;')]).toEqual([field, true]));
     });
 
+    it('has the inline editor\'s two buttons go to another line together, half of it each', () => {
+        expect(rule(`${P}oeditor-ways`)).toEqual({display: 'flex', flex: '0 0 auto', gap: '0.375rem'});
+        expect(pressed(`${P}oeditor-group > ${P}oeditor-ways`).trim()).toBe('flex-grow: 1;');
+        expect(pressed(`${P}oeditor-ways > .btn`).trim()).toBe('flex: 1 1 0;');
+        const editor = readFileSync(join(__dirname, '../../src/hubv2/Editor.tsx'), 'utf8');
+        expect(editor.split('hubv2-oeditor-ways')[1].split('</div>')[0].match(/<button /g)).toHaveLength(2);
+    });
+
+    it('has both lines of its bar in sight while the keyboard is on the first, or a list hangs from it', () => {
+        // The browser scrolls nothing for what is in a sticky bar, which it takes to be in the window.
+        const shown = under('min-height: 30.01rem').filter(([name]) => name.includes(`${P}bar-stacked`))
+            .map(([name, body]) => [name.replace(/\s+/g, ' '), (/(?:^|\s)top: ([^;]+);/).exec(body)?.[1]]);
+        const bar = `${P}bar${P}bar-stacked`;
+        expect(shown).toEqual([
+            [bar, 'calc(var(--local-dimensions-hubv2-sitebar) - var(--local-dimensions-hubv2-barline) - 0.5rem)'],
+            [`${P}bar-stacked:has(${P}bar-structure > :is(:focus-visible, [aria-expanded="true"]))`,
+                'var(--local-dimensions-hubv2-sitebar)'],
+        ]);
+    });
+
+    it('has the sheet\'s cross in sight however far what it holds is scrolled, in a low window too', () => {
+        const low = `.${LOW} ${P}sheet`;
+        const line = `${low} ${P}head > ${P}head-top`;
+        const heads = [`${P}sheet ${P}head`, `${P}sheet [data-region="checker"] > ${P}sec:first-child`,
+            `${P}sheet [data-region="picks"] > ${P}head-top`, `${P}sheet ${P}checker-head`, line];
+        const stays = rules.filter(({names, body}) => body.includes('position: sticky') && names[0].startsWith(`${P}sheet`));
+        expect(stays.map(({names}) => names)).toEqual([heads]);
+        // Under no condition of the window's height: what is not in a block of its own begins at the line's start.
+        expect(css).toContain(`\n${heads.join(',\n')} {`);
+        // The line stays by itself where the head's box is none, and what the keyboard comes to stops under it.
+        expect(rule(`${low} ${P}head`)).toEqual({display: 'contents'});
+        expect(parseFloat(rule(`${low} ${P}panel`)['scroll-padding-top'])).toBeGreaterThanOrEqual(2.75);
+    });
+
+    it('has room past the lines of a name cut at two of them for the dots of the other direction', () => {
+        // Where a line stands at the end it is cut at, they hang past it, and the box would cut them.
+        const clamped = rules.filter(({names, body}) => (/[^-]line-clamp: /).test(body) && names[0].includes('-hubv2-'))
+            .flatMap(({names}) => names).filter((name) => says(name).includes('text-align: left;'));
+        expect(clamped).toEqual([`${P}peek-name`, `${P}card-title`]);
+        clamped.forEach((name) => {
+            const [out, room] = [rule(name)['margin-inline'], rule(name)['padding-inline']].map(parseFloat);
+            expect([name, out + room, room >= 0.75]).toEqual([name, 0, true]);
+        });
+    });
+
     it('has the chevron and the box of a row pressed over the row\'s height, each on its own side', () => {
         const chevron = pressed(`${P}otoggle-on::after`);
         const [up, side] = ['inset-block', 'inset-inline'].map((name) => parseFloat(new RegExp(`${name}: ([-\\d.]+)rem`)
@@ -422,9 +467,10 @@ describe('a narrow workspace', () => {
     });
 
     it('leaves no tooltip after a tap, and the keyboard its own, nor a ground on the row that was pressed', () => {
-        expect(under('hover: none')).toContainEqual([`${P}orow:hover`, expect.stringContaining('background-color: transparent;')]);
-        // As heavy as what it takes away and after it; what is current or picked weighs more.
-        expect(css.lastIndexOf(`${P}orow:hover {`)).toBeGreaterThan(css.indexOf(`\n${P}orow:hover {`));
+        // It has none to take away again, which would take the current row's too, and that of the one being moved.
+        expect(under('hover: hover')).toContainEqual([`${P}orow:hover`, expect.stringContaining('background-color: var(')]);
+        expect(rule(`${P}orow:hover`)).toEqual({});
+        expect(under('hover: none').filter(([name]) => name.endsWith(':hover'))).toEqual([]);
         const tips = under('hover: none').filter(([name]) => name.includes('-tip'));
         expect(tips.length).toBeGreaterThan(0);
         tips.forEach(([name, body]) =>
@@ -453,6 +499,9 @@ describe('the message about a move', () => {
             .toMatch(/^var\(\S+-head\)\s+calc\(var\(\S+-foot\) \+ var\(--local-dimensions-hubv2-standroom\)\)$/);
         expect(rule(`${P}stacked ${P}orow`)['--local-dimensions-hubv2-foot'])
             .toBe('calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot))');
+        // So is it for the inline editor and what has the focus in it.
+        [`${P}oeditor`, `${P}oeditor .form-control`, `${P}oeditor .btn`].forEach((name) =>
+            expect(says(`${P}stacked ${name}`)).toBe(says(`${P}stacked ${P}orow`)));
         // The dock is over everything at the window's foot, and the message above it.
         expect(rule(`${P}treestand`)).toMatchObject({position: 'sticky', bottom: 'var(--local-dimensions-hubv2-messagefoot)'});
         expect(parseFloat(rule(`${P}main ${P}dock`).bottom) * 16).toBe(Number((/const DOCK_STANDS = (\d+);/).exec(hub)?.[1]));

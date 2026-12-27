@@ -19,7 +19,9 @@
  * and closes what lost its button (turn.ts has the table).
  *
  * What had the focus is noted as the workspace is drawn, before what goes is taken from the page: the browser says nothing of a
- * focus that a drawing takes away. A press on another view leaves the focus on the press, so nothing is asked of it here.
+ * focus that a drawing takes away. Where it stood is noted with it: a button may go alone from a pane that stays, and once it is
+ * out of the page nothing tells whose it was. What a row's toolbar has room for is measured after the width, and followed as well.
+ * A press on another view leaves the focus on the press, so nothing is asked of it here.
  *
  * @module     local_dimensions/hubv2/useturn
  * @copyright  2026 Anderson Blaine
@@ -29,20 +31,48 @@
 import {useLayoutEffect, useRef} from 'react';
 import type {BarLayer} from './Bar';
 import type {Layout} from './selection';
-import {afterTurn, layerAfterTurn, spotOf} from './turn';
-import type {Target} from './turn';
+import {afterTurn, layerAfterTurn, menuAfterTurn, spotOf} from './turn';
+import type {Spot, Target} from './turn';
 
 /** What the hook needs of the workspace. */
 export type TurnOptions = {
     stacked: boolean,
     layout: Layout,
+    // What the outline's rows have room for, another object whenever that is measured: it comes after the width, and takes a button
+    // of a row's toolbar with it.
+    room: unknown,
     // What of the bar is open, and what closes it.
     barlayer: BarLayer | null,
     onLayer: (layer: null) => void,
-    // Close the menu of an item whose pane is gone; answers the item's key, null when none was open there.
-    closeMenu: () => string | null,
+    // The menu of an item that is open, by the item's key, whether its pane is drawn and whether it still holds anything; null
+    // for none. And what closes it.
+    menu: () => {key: string, drawn: boolean, holds: boolean} | null,
+    closeMenu: () => void,
     // Give the focus to a place of the table. The item is the one that had it, by its key; null for the current one.
     focus: (target: Exclude<Target, null>, item: string | null) => void,
+};
+
+/** What had the focus, where that was, and the item it was on or about, by its key. */
+type Had = {element: Element | null, spot: Spot, item: string | null};
+
+/**
+ * Whether an element is in the page and drawn: the stylesheet hides some on one side of the width, and those lose the focus a
+ * moment after this is asked.
+ *
+ * @param {Element} element The element.
+ * @returns {boolean} Whether it is.
+ */
+const drawn = (element: Element): boolean => element.isConnected && element.checkVisibility?.() !== false;
+
+/**
+ * What has the focus, while it is still in the page.
+ *
+ * @returns {object} It.
+ */
+const hadNow = (): Had => {
+    const element = document.activeElement;
+    const item = element?.closest<HTMLElement>('[data-key], .react-flow__node');
+    return {element, spot: spotOf(element), item: item?.dataset.key ?? item?.dataset.id ?? null};
 };
 
 /**
@@ -52,38 +82,40 @@ export type TurnOptions = {
  * @returns {void}
  */
 export const useTurn = (options: TurnOptions): void => {
-    const {stacked, layout} = options;
+    const {stacked, layout, room} = options;
     const latest = useRef(options);
     latest.current = options;
-    const had = useRef<Element | null>(null);
-    had.current = document.activeElement;
+    const had = useRef<Had | null>(null);
+    had.current = hadNow();
     const before = useRef(stacked);
     useLayoutEffect(() => {
-        const {barlayer, onLayer, closeMenu, focus} = latest.current;
+        const {barlayer, onLayer, menu, closeMenu, focus} = latest.current;
         const turned = before.current !== stacked;
         before.current = stacked;
-        const menued = closeMenu();
+        const menued = menuAfterTurn(menu());
+        if (menued !== null) {
+            closeMenu();
+        }
         const layered = turned ? layerAfterTurn(barlayer, stacked) : 'stays';
         if (layered !== 'stays') {
             onLayer(null);
         }
         const active = document.activeElement;
-        const gone = had.current;
+        const {element: gone = null, spot = 'other', item = null} = had.current ?? {};
         if (menued !== null) {
             focus('item', menued);
         } else if (layered !== 'stays' && layered !== null) {
             focus(layered, null);
-        } else if ((active === null || active === document.body) && gone && gone !== document.body) {
-            if (gone.isConnected) {
+        } else if ((active === null || active === document.body || !drawn(active)) && gone && gone !== document.body) {
+            if (drawn(gone)) {
                 // It was only moved in the page.
                 (gone as HTMLElement).focus({preventScroll: true});
                 return;
             }
-            const target = afterTurn(spotOf(gone), stacked);
-            const item = gone.closest<HTMLElement>('[data-key], .react-flow__node');
+            const target = afterTurn(spot, stacked);
             if (target !== null) {
-                focus(target, item?.dataset.key ?? item?.dataset.id ?? null);
+                focus(target, item);
             }
         }
-    }, [stacked, layout]);
+    }, [stacked, layout, room]);
 };

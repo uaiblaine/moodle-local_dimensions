@@ -186,7 +186,7 @@ another shape. Nothing of it is written down: a wide page shows again the view t
   name is being typed keeps the words.
 - **The bar is two lines**: the structure with its menu, and the views, the search and **View options**, the three dots at the end. That
   menu has **Pick several**, the lens, the check, the display options with **Expand all** and **Collapse all**, the context, the commands and
-  the keys. The second line stays at the head as the page scrolls.
+  the keys. The second line stays at the head as the page scrolls, and the first one with it while the keyboard is on it.
 - **At the foot stands what is selected**: its level and ID number, its name, and how many courses, activities and plan templates it is
   used in. A press on it, or a drag upwards, brings the panel up as a sheet. So does **See the details**, the first item of an item's
   menu; for whoever only reads it is the only one. Selecting never opens the sheet. Its cross, Escape, a press beside it or a drag

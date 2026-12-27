@@ -35,9 +35,12 @@ it('is told of a pan by nothing, of a zoom that crosses it once, and is asked an
     });
     const under = (view: Viewport): boolean => view.zoom < 0.75;
     let drawn = 0;
+    const said: boolean[] = [];
     const {result, rerender} = renderHook(({of}: {of: (view: Viewport) => boolean}) => {
         drawn++;
-        return useViewValue(read, feed.subscribe, of);
+        const value = useViewValue(read, feed.subscribe, of);
+        said.push(value);
+        return value;
     }, {initialProps: {of: under}});
     const first = drawn;
     [10, 20, 30].forEach((x) => go({x}));
@@ -48,6 +51,9 @@ it('is told of a pan by nothing, of a zoom that crosses it once, and is asked an
     // React draws once more for a value that is the same right after one that changed, and then no more.
     [0.4, 0.3, 0.25].forEach((zoom) => go({zoom}));
     expect(drawn - crossed).toBeLessThanOrEqual(1);
-    rerender({of: () => false});
-    expect(result.current).toBe(false);
+    said.length = 0;
+    const never = (): boolean => false;
+    rerender({of: never});
+    // At once, and never the answer to what was asked before: what goes with it goes with the rest of that drawing.
+    expect([result.current, said.includes(true)]).toEqual([false, false]);
 });

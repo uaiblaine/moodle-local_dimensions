@@ -187,7 +187,7 @@ import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {BackProps, PanelActions, RelatedState} from './Panel';
 import PanelSheet from './PanelSheet';
-import {leftLast, peekDrawn, toggleFold} from './panelstate';
+import {keepMapStood, leftLast, peekDrawn, toggleFold} from './panelstate';
 import type {Cause} from './panelstate';
 import Peek from './Peek';
 import {peekLine} from './peekline';
@@ -251,6 +251,7 @@ import type {SheetHost} from './usesheet';
 import {useStructures, useWrites} from './usestructures';
 import type {StructureForm} from './usestructures';
 import {useTurn} from './useturn';
+import {FOOT_BUTTON, focusFirst} from './turn';
 import type {Target} from './turn';
 import {useTreeDrag} from './usetreedrag';
 import type {DragHost, Dragged} from './usetreedrag';
@@ -422,8 +423,11 @@ const DOCK_ACTION = '.local-dimensions-hubv2-dockactions button';
 /** The panel's list of the picks. */
 const PICKS_REGION = '[data-region="picks"]';
 
-/** The dock's own button on a narrow workspace: the one that lists the picks or, with none, the one that ends the picking. */
-const DOCK_BUTTON = '[data-action="list-picks"], [data-action="end-picking"]';
+/** The first field of the inline editor. */
+const EDITOR_FIELD = '.local-dimensions-hubv2-oeditor input';
+
+/** The Tab stop of the map's toolbar. */
+const MAP_TOOL = '[data-tool][tabindex="0"]';
 
 /** The view that is shown, in the bar's switch. */
 const VIEW_PRESSED = '.local-dimensions-hubv2-bar-views [aria-pressed="true"]';
@@ -604,7 +608,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // The panel's sheet, on a narrow workspace (usesheet.ts), lent what it needs further down; and the peek's button.
     const sheetHost = useRef<SheetHost | null>(null);
     const sheet = useSheet(stacked, sheetHost);
-    const peekbutton = useRef<HTMLButtonElement>(null);
     const filling = useFilling({heading: fillingHeading, summary: summaryRef, listbutton: listButton, lensbutton: lensButton},
         several, {
             stacked, open: sheet.open,
@@ -3577,12 +3580,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         giveFocusBack({kind: 'layer'}, key ?? entryKey(treeRef.current, navOrder(treeRef.current), selectedRef.current));
 
     /**
-     * What stands at a narrow workspace's foot and leads to its panel: the peek's button, or the dock's.
+     * What stands at a narrow workspace's foot for its panel (turn.ts).
      *
      * @returns {HTMLElement|null} It.
      */
     const footButton = (): HTMLElement | null =>
-        peekbutton.current ?? rootRef.current?.querySelector<HTMLElement>(DOCK_BUTTON) ?? null;
+        rootRef.current?.querySelector<HTMLElement>(FOOT_BUTTON) ?? null;
 
     /**
      * Give the focus to the Tab stop of the pane last acted in, or of the one that is drawn, and bring it into sight under the
@@ -3706,19 +3709,19 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     useTurn({
-        stacked, layout, barlayer, onLayer: setBarlayer,
+        stacked, layout, room: rowroom, barlayer, onLayer: setBarlayer,
         /**
-         * Close the menu of an item whose pane is gone.
+         * The menu of an item that is open.
          *
-         * @returns {string|null} The item's key, null when none was open there.
+         * @returns {object|null} It, null for none.
          */
-        closeMenu: () => {
-            if (menu === null || panes[menu.pane]) {
-                return null;
-            }
-            setMenu(null);
-            return itemKey(menu.id);
-        },
+        menu: () => menu && {key: itemKey(menu.id), drawn: panes[menu.pane], holds: hasMenu(menu.id)},
+        /**
+         * Close it.
+         *
+         * @returns {void}
+         */
+        closeMenu: () => setMenu(null),
         /**
          * Give the focus to what stands for where it was.
          *
@@ -3727,11 +3730,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {void}
          */
         focus: (target, item) => {
+            // A row that is being renamed is not drawn: its editor is there in its place.
+            const field = rootRef.current?.querySelector<HTMLElement>(EDITOR_FIELD);
             if (target === 'item') {
-                focusCurrent(item);
+                focusFirst([() => focusCurrent(item), field]);
                 return;
             }
             const places: Record<Exclude<Target, 'item' | null>, HTMLElement | null | undefined> = {
+                maptools: rootRef.current?.querySelector<HTMLElement>(MAP_TOOL),
+                legend: listButton.current,
                 foot: footButton(),
                 panel: side.refs.name.current ?? fillingHeading.current ?? side.refs.rail.current,
                 view: viewbutton.current,
@@ -3739,7 +3746,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 tools: lensButton.current,
                 context: contextbutton.current,
             };
-            places[target]?.focus({preventScroll: true});
+            focusFirst([places[target], () => focusCurrent(item), field]);
         },
     });
 
@@ -4842,7 +4849,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {object|null} The box.
          */
         bare: () => (stacked ? bareBox(mapStop.activeRef.current) : null),
-        onView: viewfeed.publish,
+        onView: viewfeed.publish, onStands: keepMapStood,
     });
     /**
      * Turn picking by area on or off, and say so, with the ways of the keyboard, for which it does nothing.
@@ -5851,7 +5858,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                     name: movingnode.shortname, actions: actionsFor(['move'], selectedcontext), run: actions.run,
                 }}
                 onOpen={() => seeDetails()}
-                buttonRef={peekbutton}
                 onRoom={setCoverroom}
             />
         );

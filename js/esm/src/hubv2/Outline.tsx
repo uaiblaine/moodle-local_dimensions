@@ -686,7 +686,9 @@ const SkeletonRows = ({level, parent, narrow, multiselect}: {level: number, pare
 );
 
 /**
- * Keep the inline editor, which has the focus while a message comes, from staying behind it.
+ * Have the inline editor in sight, all of it, as it opens and as something comes over it or makes it taller: a message about a
+ * move, what the server says of what was typed. It holds the focus, and the browser brings into sight no more than the field, and
+ * not from under what sticks to the window's foot.
  *
  * @param {object} listRef The list's ref.
  * @param {object|null} editor The editor.
@@ -698,9 +700,19 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
     useEffect(() => {
         const list = listRef.current;
         const fields = list?.querySelector<HTMLElement>(EDITOR_SELECTOR);
-        if (list && fields && covered > 0) {
-            bringIntoSight(list, fields, covered, 'always');
+        if (!list || !fields) {
+            return undefined;
         }
+        /**
+         * Bring it.
+         *
+         * @returns {void}
+         */
+        const bring = (): void => bringIntoSight(list, fields, covered, 'always');
+        bring();
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(bring);
+        observer?.observe(fields);
+        return () => observer?.disconnect();
     }, [at, covered, listRef]);
 };
 

@@ -30,12 +30,13 @@
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
-import {keepMapLeft, keepView, keptView, mapLeft} from './panelstate';
+import {keepMapLeft, keepView, keptView, mapLeft, mapStood} from './panelstate';
 import type {KeptView, Narrow} from './panelstate';
 import {siteBarHeight} from './scroller';
 import {LAYOUT_EVENT, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
 import type {Viewport} from './keynav';
+import type {MapMeasure} from './useframing';
 
 /**
  * The view that is drawn.
@@ -197,8 +198,11 @@ export const useView = (options: ViewOptions): View => {
     return {chosen, layout, switchTo, returns};
 };
 
-/** Where the map is drawn when it is drawn again: where it stood, and whether what is current now has to come into sight. */
-export type MapBack = {view: Viewport, follow: boolean};
+/**
+ * Where the map is drawn when it is drawn again: where it stood, how large it was and what stood on it then, null when that is not
+ * known, and whether what is current now has to come into sight.
+ */
+export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean};
 
 /**
  * Keep where the map stands, each time it moves, for the one drawn after it.
@@ -221,6 +225,6 @@ export const useMapLeft = (
         [frameworkid, subscribe]);
     return useCallback(() => {
         const was = latest.current.returns() ? mapLeft(frameworkid) : null;
-        return was && {view: was.view, follow: was.current !== latest.current.current()};
+        return was && {view: was.view, stood: mapStood(), follow: was.current !== latest.current.current()};
     }, [frameworkid]);
 };

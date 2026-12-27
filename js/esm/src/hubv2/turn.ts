@@ -32,18 +32,18 @@
 
 import type {BarLayer} from './Bar';
 
-/** Where the focus was: an item of a pane, what stands round the panes, the panel, the peek, or a part of the bar. */
-export type Spot = 'pane' | 'panel' | 'sheet' | 'peek' | 'tools' | 'viewmenu' | 'views' | 'other';
+/** Where the focus was: an item of a pane, what stands round the panes or on them, the panel, the peek, or a part of the bar. */
+export type Spot = 'pane' | 'maptools' | 'legend' | 'panel' | 'sheet' | 'peek' | 'tools' | 'viewmenu' | 'views' | 'other';
 
 /**
- * Where it goes: the same item in the pane that is drawn; the peek, or the dock while something is picked; the panel at the side,
- * or its rail; the view options; the view that is shown, in the switch; the first of the tools; the context's button; nowhere.
+ * Where it goes: the same item in the pane that is drawn; the map's toolbar; the legend's list; the peek, or the dock while
+ * something is picked; the panel at the side, or its rail; the view options; the view that is shown, in the switch; the first of
+ * the tools; the context's button; nowhere. A place that is not drawn is the item's.
  */
-export type Target = 'item' | 'foot' | 'panel' | 'view' | 'cell' | 'tools' | 'context' | null;
+export type Target = 'item' | 'maptools' | 'legend' | 'foot' | 'panel' | 'view' | 'cell' | 'tools' | 'context' | null;
 
 /**
- * What each spot is known by, asked in this order of an element that may have left the page: with it goes what was round it as far
- * as the part that is no longer drawn, so each is the part itself and nothing that stays.
+ * What each spot is known by, asked in this order of what has the focus while it is still in the page.
  */
 const SPOTS: [Spot, string][] = [
     ['sheet', '[data-region="panel-sheet"]'],
@@ -53,20 +53,34 @@ const SPOTS: [Spot, string][] = [
     ['views', '.local-dimensions-central-viewswitch-cell'],
     ['tools', '.local-dimensions-hubv2-ohead, [data-menu="display"], [data-menu="lens"], .local-dimensions-hubv2-bartools, '
         + '.local-dimensions-hubv2-bar-context, [data-region="context-picker"]'],
+    // Its buttons are others on each side, and the one that was pressed last may be on both.
+    ['maptools', '.local-dimensions-hubv2-maptools'],
+    ['legend', '.local-dimensions-hubv2-legend'],
+    // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
     ['pane', '.local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter'],
 ];
 
 /**
- * Where an element stands, or stood.
+ * Where an element stands.
  *
  * @param {Element|null} element What had the focus.
  * @returns {string} The spot.
  */
 export const spotOf = (element: Element | null): Spot => SPOTS.find(([, selector]) => element?.closest(selector))?.[0] ?? 'other';
 
+/**
+ * What stands at a narrow workspace's foot and leads to its panel: the peek's button, or the dock's, which lists the picks or, with
+ * none, ends the picking. While a new parent is picked the peek has the way out of that instead, as the panel does. One of them is
+ * drawn at a time.
+ */
+export const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], '
+    + '[data-region="peek"] [data-way="movecancel"]';
+
 /** The table: from each spot, as the workspace turns narrow and as it turns wide. */
 const FOCUS: Record<Spot, {narrow: Target, wide: Target}> = {
     pane: {narrow: 'item', wide: 'item'},
+    maptools: {narrow: 'maptools', wide: 'maptools'},
+    legend: {narrow: 'legend', wide: 'legend'},
     panel: {narrow: 'foot', wide: null},
     sheet: {narrow: null, wide: 'panel'},
     peek: {narrow: null, wide: 'panel'},
@@ -109,3 +123,30 @@ const LAYERS: Record<BarLayer, {narrow: Target | 'stays', wide: Target | 'stays'
  */
 export const layerAfterTurn = (layer: BarLayer | null, stacked: boolean): Target | 'stays' =>
     (layer === null ? 'stays' : LAYERS[layer][stacked ? 'narrow' : 'wide']);
+
+/**
+ * Whether the menu of an item closes: its pane is gone, or what it held was for the other side of the width, and an empty box would
+ * have no item to hear a key.
+ *
+ * @param {object|null} menu The menu: its item's key, whether its pane is drawn, and whether it holds anything; null for none.
+ * @returns {string|null} The item that has the focus as it closes, by its key; null for a menu that stays, or for none.
+ */
+export const menuAfterTurn = (menu: {key: string, drawn: boolean, holds: boolean} | null): string | null =>
+    (menu === null || (menu.drawn && menu.holds) ? null : menu.key);
+
+/**
+ * Give the focus to the first of some places that takes it: one may not be drawn, and an item knows by itself where it is.
+ *
+ * @param {Array} places The places, each an element, or what gives the focus to one; nothing for one that is not drawn.
+ * @returns {void}
+ */
+export const focusFirst = (places: (HTMLElement | (() => void) | null | undefined)[]): void => {
+    places.some((place) => {
+        if (typeof place === 'function') {
+            place();
+        } else {
+            place?.focus({preventScroll: true});
+        }
+        return place && document.activeElement !== null && document.activeElement !== document.body;
+    });
+};

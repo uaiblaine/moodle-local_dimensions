@@ -30,32 +30,32 @@ const Line = /* @__PURE__ */ __name(({ labels, line }) => "words" in line ? line
       before,
       total === null ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-count" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 81,
+        lineNumber: 79,
         columnNumber: 29
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 80,
+        lineNumber: 78,
         columnNumber: 25
       }) : /* @__PURE__ */ jsxDEV(Floor, { labels, total, partial }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 83,
+        lineNumber: 81,
         columnNumber: 25
       }),
       after
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-      lineNumber: 77,
+      lineNumber: 75,
       columnNumber: 17
     })
   ] }, kind, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-    lineNumber: 75,
+    lineNumber: 73,
     columnNumber: 13
   })),
   line.unread ? `${line.counts.length > 0 ? " \xB7 " : ""}${labels.hubv2_peek_unread}` : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-  lineNumber: 73,
+  lineNumber: 71,
   columnNumber: 5
 }), "Line");
 const Move = /* @__PURE__ */ __name(({ labels, move }) => {
@@ -63,7 +63,7 @@ const Move = /* @__PURE__ */ __name(({ labels, move }) => {
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-peek-ask", children: fill(labels.hubv2_peek_move, move.name) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-      lineNumber: 102,
+      lineNumber: 100,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-peek-ways", children: [...move.actions].reverse().map(({ spec }) => /* @__PURE__ */ jsxDEV(
@@ -77,7 +77,7 @@ const Move = /* @__PURE__ */ __name(({ labels, move }) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: `${iconClass(spec)} me-1`, "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-            lineNumber: 107,
+            lineNumber: 105,
             columnNumber: 25
           }),
           words[spec.id] ?? labels[spec.label]
@@ -87,22 +87,22 @@ const Move = /* @__PURE__ */ __name(({ labels, move }) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 105,
+        lineNumber: 103,
         columnNumber: 21
       }
     )) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-      lineNumber: 103,
+      lineNumber: 101,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-    lineNumber: 101,
+    lineNumber: 99,
     columnNumber: 9
   });
 }, "Move");
 const Peek = /* @__PURE__ */ __name((props) => {
-  const { labels, kind, idnumber, name, line, back, move, onOpen, buttonRef, onRoom } = props;
+  const { labels, kind, idnumber, name, line, back, move, onOpen, onRoom } = props;
   const box = useRef(null);
   useRoom(box, onRoom);
   const drag = useSheetDrag({
@@ -125,7 +125,7 @@ const Peek = /* @__PURE__ */ __name((props) => {
         className: "local-dimensions-hubv2-peek local-dimensions-hubv2-peek--mode",
         children: /* @__PURE__ */ jsxDEV(Move, { labels, move }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-          lineNumber: 139,
+          lineNumber: 137,
           columnNumber: 17
         })
       },
@@ -133,7 +133,7 @@ const Peek = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 137,
+        lineNumber: 135,
         columnNumber: 13
       }
     );
@@ -141,14 +141,14 @@ const Peek = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("aside", { ref: box, "data-region": "peek", "aria-label": name, className: "local-dimensions-hubv2-peek", ...drag, children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-grip", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-      lineNumber: 145,
+      lineNumber: 143,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-peek-words", children: [
       /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-kicker local-dimensions-hubv2-peek-kind", children: [
         /* @__PURE__ */ jsxDEV("span", { children: idnumber ? `${kind} \xB7 ` : kind }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-          lineNumber: 148,
+          lineNumber: 146,
           columnNumber: 21
         }),
         idnumber ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -157,27 +157,27 @@ const Peek = /* @__PURE__ */ __name((props) => {
             " "
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-            lineNumber: 150,
+            lineNumber: 148,
             columnNumber: 27
           }),
           /* @__PURE__ */ jsxDEV("bdi", { children: idnumber }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-            lineNumber: 150,
+            lineNumber: 148,
             columnNumber: 94
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-          lineNumber: 150,
+          lineNumber: 148,
           columnNumber: 25
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 147,
+        lineNumber: 145,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-peek-name", children: name }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 153,
+        lineNumber: 151,
         columnNumber: 17
       }),
       back ? /* @__PURE__ */ jsxDEV(
@@ -190,24 +190,24 @@ const Peek = /* @__PURE__ */ __name((props) => {
           children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrow-left local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-              lineNumber: 157,
+              lineNumber: 155,
               columnNumber: 25
             }),
             /* @__PURE__ */ jsxDEV("span", { children: back.words }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-              lineNumber: 158,
+              lineNumber: 156,
               columnNumber: 25
             }),
             back.count === void 0 ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
               " ",
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-count", children: back.count }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-                lineNumber: 160,
+                lineNumber: 158,
                 columnNumber: 38
               })
             ] }, void 0, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-              lineNumber: 160,
+              lineNumber: 158,
               columnNumber: 31
             })
           ]
@@ -216,27 +216,26 @@ const Peek = /* @__PURE__ */ __name((props) => {
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-          lineNumber: 155,
+          lineNumber: 153,
           columnNumber: 21
         }
       ) : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-peek-line", children: /* @__PURE__ */ jsxDEV(Line, { labels, line }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 162,
+        lineNumber: 160,
         columnNumber: 69
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 162,
+        lineNumber: 160,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-      lineNumber: 146,
+      lineNumber: 144,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
       "button",
       {
-        ref: buttonRef,
         type: "button",
         "data-action": "see-details",
         "aria-haspopup": "dialog",
@@ -245,7 +244,7 @@ const Peek = /* @__PURE__ */ __name((props) => {
         onClick: onOpen,
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-up", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-          lineNumber: 167,
+          lineNumber: 165,
           columnNumber: 17
         })
       },
@@ -253,13 +252,13 @@ const Peek = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-        lineNumber: 164,
+        lineNumber: 162,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Peek.tsx",
-    lineNumber: 144,
+    lineNumber: 142,
     columnNumber: 9
   });
 }, "Peek");

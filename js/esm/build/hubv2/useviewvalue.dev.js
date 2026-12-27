@@ -10,13 +10,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useEffect, useState } from "react";
 const useViewValue = /* @__PURE__ */ __name((read, subscribe, of) => {
-  const [value, setValue] = useState(() => of(read()));
+  const [held, setHeld] = useState(() => ({ of, value: of(read()) }));
   useEffect(() => {
-    const take = /* @__PURE__ */ __name((viewport) => setValue(() => of(viewport)), "take");
+    const take = /* @__PURE__ */ __name((viewport) => {
+      const value = of(viewport);
+      setHeld((before) => before.of === of && before.value === value ? before : { of, value });
+    }, "take");
     take(read());
     return subscribe(take);
   }, [read, subscribe, of]);
-  return value;
+  return held.of === of ? held.value : of(read());
 }, "useViewValue");
 export {
   useViewValue

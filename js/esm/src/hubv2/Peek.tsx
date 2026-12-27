@@ -32,7 +32,7 @@
  */
 
 import {Fragment, useRef} from 'react';
-import type {ReactNode, RefObject} from 'react';
+import type {ReactNode} from 'react';
 import {iconClass} from './commands';
 import type {ActionId, ActionView} from './commands';
 import type {BackProps} from './Panel';
@@ -57,8 +57,6 @@ export type PeekProps = {
     // The competency whose new parent is being picked, with the move's actions; null for none.
     move: {name: string, actions: ActionView[], run: (id: ActionId) => void} | null,
     onOpen: () => void,
-    // The button that opens the details.
-    buttonRef: RefObject<HTMLButtonElement | null>,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
 };
@@ -119,7 +117,7 @@ const Move = ({labels, move}: {labels: Labels, move: Exclude<PeekProps['move'], 
  * @returns {ReactNode} The peek.
  */
 const Peek = (props: PeekProps): ReactNode => {
-    const {labels, kind, idnumber, name, line, back, move, onOpen, buttonRef, onRoom} = props;
+    const {labels, kind, idnumber, name, line, back, move, onOpen, onRoom} = props;
     const box = useRef<HTMLElement>(null);
     useRoom(box, onRoom);
     const drag = useSheetDrag({
@@ -161,7 +159,7 @@ const Peek = (props: PeekProps): ReactNode => {
                     </button>
                 ) : <p className="local-dimensions-hubv2-peek-line"><Line labels={labels} line={line} /></p>}
             </div>
-            <button ref={buttonRef} type="button" data-action="see-details" aria-haspopup="dialog"
+            <button type="button" data-action="see-details" aria-haspopup="dialog"
                 className="local-dimensions-hubv2-iconbtn local-dimensions-hubv2-peek-open"
                 aria-label={fill(labels.hubv2_sheet_open, name)} onClick={onOpen}>
                 <i className="fa fa-chevron-up" aria-hidden="true" />

@@ -92,17 +92,24 @@ const mapLeft = /* @__PURE__ */ __name((frameworkid) => left?.frameworkid === fr
 const keepMapLeft = /* @__PURE__ */ __name((now) => {
   left = now;
 }, "keepMapLeft");
+let stands = null;
+const mapStood = /* @__PURE__ */ __name(() => stands, "mapStood");
+const keepMapStood = /* @__PURE__ */ __name((now) => {
+  stands = now;
+}, "keepMapStood");
 const toggleFold = /* @__PURE__ */ __name((folds, key) => folds.includes(key) ? folds.filter((other) => other !== key) : [...folds, key], "toggleFold");
 export {
   PLAIN,
   afterPick,
   afterSelection,
   keepMapLeft,
+  keepMapStood,
   keepView,
   keptView,
   leftLast,
   lowered,
   mapLeft,
+  mapStood,
   opened,
   panelDrawn,
   peekDrawn,

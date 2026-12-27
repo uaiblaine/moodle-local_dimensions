@@ -23,12 +23,12 @@
  */
 
 import {createEvent, fireEvent, render, screen} from '@testing-library/react';
-import {createRef} from 'react';
 import {specOf} from '../../src/hubv2/commands';
 import Peek from '../../src/hubv2/Peek';
 import type {PeekProps} from '../../src/hubv2/Peek';
 import {peekLine} from '../../src/hubv2/peekline';
 import type {Labels} from '../../src/hubv2/strings';
+import {FOOT_BUTTON} from '../../src/hubv2/turn';
 import type {UsageAccess} from '../../src/hubv2/types';
 import type {UsageCell, UsageState} from '../../src/hubv2/usage';
 
@@ -74,7 +74,7 @@ const [onOpen, onRoom, run, onBack] = [jest.fn(), jest.fn(), jest.fn(), jest.fn(
 const draw = (props: Partial<PeekProps> = {}) => render(
     <Peek labels={labels} kind="Competency" idnumber="HUBUX-2.1" name="Selection" back={null} move={null} onOpen={onOpen}
         line={peekLine(labels, usage({courses: read(38), activities: read(12), templates: read(3)}), 38)}
-        buttonRef={createRef()} onRoom={onRoom} {...props} />
+        onRoom={onRoom} {...props} />
 );
 const line = (cells: UsageState['cells'], coursecount: number = 0, access: UsageAccess = ALL): string | null => {
     const {container, unmount} = draw({line: peekLine(labels, usage(cells, access), coursecount)});
@@ -114,6 +114,36 @@ describe('the peek\'s third line', () => {
 });
 
 describe('the peek', () => {
+    /**
+     * Drag the peek up by a finger, which goes up at 1002.
+     *
+     * @param {HTMLElement} peek The peek.
+     * @param {number} by How far, in pixels.
+     * @returns {void}
+     */
+    const drag = (peek: HTMLElement, by: number): void => {
+        (['pointerDown', 'pointerMove', 'pointerUp'] as const).forEach((type, index) => {
+            const event = createEvent[type](peek);
+            const said = {pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 100 - by / 2 * index,
+                timeStamp: 1000 + index};
+            Object.entries(said).forEach(([key, value]) => Object.defineProperty(event, key, {value}));
+            fireEvent(peek, event);
+        });
+    };
+
+    /**
+     * Click on the peek's button at a moment, with no press before it, as a key does.
+     *
+     * @param {number} timeStamp The moment.
+     * @returns {void}
+     */
+    const click = (timeStamp: number): void => {
+        const button = screen.getByRole('button');
+        const event = createEvent.click(button);
+        Object.defineProperty(event, 'timeStamp', {value: timeStamp});
+        fireEvent(button, event);
+    };
+
     it('says what is selected, and has one control, which opens its details', () => {
         const {container} = draw();
         expect(container.querySelector('.local-dimensions-hubv2-peek-words')?.textContent)
@@ -138,15 +168,22 @@ describe('the peek', () => {
 
     it('is dragged up by a finger, whose release then presses nothing', () => {
         const {container} = draw();
-        const peek = container.firstElementChild as HTMLElement;
-        (['pointerDown', 'pointerMove', 'pointerUp'] as const).forEach((type, index) => {
-            const event = createEvent[type](peek);
-            const said = {pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 100 - 20 * index, timeStamp: 1000 + index};
-            Object.entries(said).forEach(([key, value]) => Object.defineProperty(event, key, {value}));
-            fireEvent(peek, event);
-        });
-        fireEvent.click(screen.getByRole('button'));
+        drag(container.firstElementChild as HTMLElement, 40);
+        click(1010);
         expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('is opened by the first Enter after a drag, whatever that came to', () => {
+        const {container} = draw();
+        const peek = container.firstElementChild as HTMLElement;
+        // One that stays, and no click of its own: a finger that went this far gives none.
+        drag(peek, 18);
+        expect(onOpen).not.toHaveBeenCalled();
+        click(1500);
+        expect(onOpen).toHaveBeenCalledTimes(1);
+        drag(peek, 40);
+        click(1500);
+        expect(onOpen).toHaveBeenCalledTimes(3);
     });
 });
 
@@ -166,6 +203,17 @@ describe('the peek while a new parent is picked', () => {
         });
         expect(run.mock.calls).toEqual([['movecancel'], ['moveroot']]);
         expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it('has at the workspace\'s foot what leads to the panel, and the way out of the move in its place', () => {
+        const at = (props: Partial<PeekProps>): string | null | undefined => {
+            const {container, unmount} = draw(props);
+            const found = [...container.querySelectorAll(FOOT_BUTTON)].map((button) => button.getAttribute('aria-label'));
+            unmount();
+            expect(found).toHaveLength(1);
+            return found[0];
+        };
+        expect([at({}), at({move: {name: 'Selection', actions, run}})]).toEqual(['See the details of Selection', 'Cancel move']);
     });
 
     it('has the way out alone for one that is at the top already', () => {

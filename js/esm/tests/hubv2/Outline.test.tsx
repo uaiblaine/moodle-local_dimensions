@@ -416,6 +416,40 @@ describe('the message about a move', () => {
         restore();
     });
 
+    it('has all of the inline editor in sight as it opens, by the page where the panes stack, and as it grows', () => {
+        const shown = jest.fn();
+        const told: (() => void)[] = [];
+        HTMLElement.prototype.scrollIntoView = shown;
+        window.ResizeObserver = class {
+            /**
+             * Keep what is told of a new size.
+             *
+             * @param {Function} tell What to call.
+             */
+            constructor(tell: () => void) {
+                told.push(tell);
+            }
+
+            observe = jest.fn();
+            unobserve = jest.fn();
+            disconnect = jest.fn();
+        } as unknown as typeof ResizeObserver;
+        document.body.className = 'local-dimensions-hubv2-stacked';
+        const {again} = draw({active: 'none', narrow: true});
+        expect(shown).not.toHaveBeenCalled();
+        const editor = {key: 'c12', replace: false, node: <li key="editor" className="local-dimensions-hubv2-oeditor" />};
+        // With no message over the tree: the peek is there all the same.
+        again({active: 'none', narrow: true, editor});
+        expect(shown.mock.instances).toEqual([document.querySelector('.local-dimensions-hubv2-oeditor')]);
+        expect(shown).toHaveBeenLastCalledWith({block: 'nearest'});
+        // What the server says of the words comes under them.
+        told.forEach((tell) => tell());
+        expect(shown.mock.calls.length).toBeGreaterThan(1);
+        document.body.className = '';
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+        Reflect.deleteProperty(window, 'ResizeObserver');
+    });
+
     it('closes the display options\' menu when a move asks its question', () => {
         const {again} = draw();
         fireEvent.click(screen.getByRole('button', {name: 'managecompetencies_displayoptions'}));

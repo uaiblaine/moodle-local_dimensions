@@ -26,14 +26,15 @@ import {render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {BarLayer} from '../../src/hubv2/Bar';
 import type {Layout} from '../../src/hubv2/selection';
-import {afterTurn, layerAfterTurn, spotOf} from '../../src/hubv2/turn';
+import {afterTurn, focusFirst, layerAfterTurn, menuAfterTurn, spotOf} from '../../src/hubv2/turn';
 import type {Spot, Target} from '../../src/hubv2/turn';
 import {useTurn} from '../../src/hubv2/useturn';
 
 describe('the table of the crossings', () => {
     it.each([
         // The spot, and where the focus goes from it as the page turns narrow, and wide.
-        ['pane', 'item', 'item'], ['panel', 'foot', null], ['sheet', null, 'panel'], ['peek', null, 'panel'],
+        ['pane', 'item', 'item'], ['maptools', 'maptools', 'maptools'], ['legend', 'legend', 'legend'],
+        ['panel', 'foot', null], ['sheet', null, 'panel'], ['peek', null, 'panel'],
         ['tools', 'view', 'tools'], ['viewmenu', null, 'tools'], ['views', 'cell', 'cell'], ['other', null, null],
     ] as [Spot, Target, Target][])('gives the focus on from %s', (spot, narrow, wide) => {
         expect([afterTurn(spot, true), afterTurn(spot, false)]).toEqual([narrow, wide]);
@@ -49,11 +50,11 @@ describe('the table of the crossings', () => {
     });
 });
 
-const [onLayer, focus] = [jest.fn(), jest.fn()];
-let openmenu: string | null;
+const [onLayer, focus, closeMenu] = [jest.fn(), jest.fn(), jest.fn()];
+let openmenu: {key: string, drawn: boolean, holds: boolean} | null;
 
 /** What a page of a test has. */
-type Page = {stacked: boolean, layout: Layout, barlayer?: BarLayer | null, children: ReactNode};
+type Page = {stacked: boolean, layout: Layout, room?: number, barlayer?: BarLayer | null, children: ReactNode};
 
 /**
  * A workspace, with what a test draws in it.
@@ -61,8 +62,8 @@ type Page = {stacked: boolean, layout: Layout, barlayer?: BarLayer | null, child
  * @param {object} props The page.
  * @returns {ReactNode} It.
  */
-const Holder = ({stacked, layout, barlayer = null, children}: Page): ReactNode => {
-    useTurn({stacked, layout, barlayer, onLayer, closeMenu: () => openmenu, focus});
+const Holder = ({stacked, layout, room = 0, barlayer = null, children}: Page): ReactNode => {
+    useTurn({stacked, layout, room, barlayer, onLayer, menu: () => openmenu, closeMenu, focus});
     return <div className="local-dimensions-hubv2-panes">{children}</div>;
 };
 
@@ -144,9 +145,67 @@ describe('the workspace as it turns', () => {
 
     it('closes the menu of an item whose pane went, and gives the focus to that item', () => {
         const {rerender} = render(<Holder stacked={false} layout="both">{card}</Holder>);
-        openmenu = 'c7';
+        openmenu = {key: 'c7', drawn: false, holds: true};
         rerender(<Holder stacked layout="outline">{pane}</Holder>);
-        expect(focus.mock.calls).toEqual([['item', 'c7']]);
+        expect([focus.mock.calls, closeMenu.mock.calls.length]).toEqual([[['item', 'c7']], 1]);
+    });
+
+    it('closes the menu of an item that has nothing left in it on this side, and leaves one that has', () => {
+        const {rerender} = render(<Holder stacked layout="outline">{pane}</Holder>);
+        openmenu = {key: 'c5', drawn: true, holds: true};
+        rerender(<Holder stacked={false} layout="both">{pane}</Holder>);
+        expect([focus.mock.calls.length, closeMenu.mock.calls.length]).toEqual([0, 0]);
+        openmenu = {key: 'c5', drawn: true, holds: false};
+        rerender(<Holder stacked layout="outline">{pane}</Holder>);
+        expect([focus.mock.calls, closeMenu.mock.calls.length]).toEqual([[['item', 'c5']], 1]);
+    });
+
+    it.each([
+        // What the button is of, what is round it and stays, and where the focus goes.
+        ['a tool of the map', 'local-dimensions-hubv2-canvas', 'local-dimensions-hubv2-maptools', 'maptools', null],
+        ['the current card\'s toolbar at the map\'s foot', 'local-dimensions-hubv2-canvas', 'local-dimensions-hubv2-fartools',
+            'item', null],
+        ['the legend at the tree\'s foot', 'local-dimensions-hubv2-outline', 'local-dimensions-hubv2-legend', 'legend', null],
+        ['a button of a row', 'local-dimensions-hubv2-outline', 'local-dimensions-hubv2-tools', 'item', 'c5'],
+    ] as [string, string, string, Target, string | null][])('gives the focus on from what goes alone: %s', (
+        what, around, part, target, item
+    ) => {
+        const round = (inner: ReactNode): ReactNode => (
+            <div className={around}><div data-key={item ?? undefined}><p>Stays</p><span className={part}>{inner}</span></div></div>
+        );
+        const {rerender} = render(
+            <Holder stacked={false} layout="map">{round(<button type="button">Goes</button>)}</Holder>);
+        screen.getByText('Goes').focus();
+        const stays = screen.getByText('Stays');
+        rerender(<Holder stacked layout="map">{round(null)}</Holder>);
+        expect(stays).toBeInTheDocument();
+        expect(focus.mock.calls).toEqual([[target, item]]);
+    });
+
+    it('gives the focus on from a button of a row that goes once the row is measured, after the width', () => {
+        const row = (button: ReactNode): ReactNode => (
+            <ul className="local-dimensions-hubv2-outline"><li data-key="c5" tabIndex={0}>{button}</li></ul>
+        );
+        const button = <button type="button">Add</button>;
+        const {rerender} = render(<Holder stacked={false} layout="both">{row(button)}</Holder>);
+        screen.getByText('Add').focus();
+        rerender(<Holder stacked layout="outline">{row(button)}</Holder>);
+        expect(focus).not.toHaveBeenCalled();
+        rerender(<Holder stacked layout="outline" room={350}>{row(null)}</Holder>);
+        expect(focus.mock.calls).toEqual([['item', 'c5']]);
+    });
+
+    it('gives the focus on from what the stylesheet hides on this side, which the browser has not taken it from yet', () => {
+        const {rerender} = render(<Holder stacked={false} layout="outline">{pane}</Holder>);
+        const row = screen.getByText('Row');
+        row.focus();
+        row.checkVisibility = () => true;
+        rerender(<Holder stacked layout="outline">{pane}</Holder>);
+        expect(focus).not.toHaveBeenCalled();
+        row.checkVisibility = () => false;
+        rerender(<Holder stacked={false} layout="outline">{pane}</Holder>);
+        expect(row).toHaveFocus();
+        expect(focus.mock.calls).toEqual([['item', 'c5']]);
     });
 
     it('gives the focus on from the outline once what was typed there is done with, at the same width', () => {
@@ -154,6 +213,26 @@ describe('the workspace as it turns', () => {
         screen.getByText('Row').focus();
         rerender(<Holder stacked={false} layout="map">{card}</Holder>);
         expect(focus.mock.calls).toEqual([['item', 'c5']]);
+    });
+});
+
+describe('an item\'s menu', () => {
+    it('stays with its pane and what it holds, and with one of them gone closes to its item', () => {
+        const all = [[true, true], [true, false], [false, true]].map(([drawn, holds]) => menuAfterTurn({key: 'c5', drawn, holds}));
+        expect([...all, menuAfterTurn(null)]).toEqual([null, 'c5', 'c5', null]);
+    });
+});
+
+describe('the first place that takes the focus', () => {
+    it('is the one that is drawn, and for an item that is not, the editor in its place', () => {
+        render(<><button type="button">Tool</button><input aria-label="Name" /></>);
+        const [tool, name] = [screen.getByText('Tool'), screen.getByLabelText('Name')];
+        focusFirst([() => tool.focus(), name]);
+        expect(tool).toHaveFocus();
+        tool.blur();
+        // The row of a competency that is being renamed.
+        focusFirst([null, () => undefined, name]);
+        expect(name).toHaveFocus();
     });
 });
 
@@ -165,6 +244,12 @@ describe('a spot', () => {
         ['<div data-menu="view"><button></button></div>', 'viewmenu'],
         ['<button data-action="view-options"></button>', 'viewmenu'],
         ['<div data-region="panel-sheet"><aside id="local-dimensions-hubv2-panel"><button></button></aside></div>', 'sheet'],
+        ['<div class="local-dimensions-hubv2-canvas"><div class="local-dimensions-hubv2-maptools"><button></button></div></div>',
+            'maptools'],
+        ['<div class="local-dimensions-hubv2-canvas"><div class="local-dimensions-hubv2-fartools"><button></button></div></div>',
+            'pane'],
+        ['<section class="local-dimensions-hubv2-outline"><div class="local-dimensions-hubv2-legend"><button></button></div>'
+            + '</section>', 'legend'],
         ['<div role="dialog"><button></button></div>', 'other'],
     ])('is known by what stands round it: %s', (html, spot) => {
         const box = document.createElement('div');

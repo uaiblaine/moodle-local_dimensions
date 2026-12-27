@@ -21,6 +21,7 @@ const PanelSheet = /* @__PURE__ */ __name(({ label, sheet, onClose, children }) 
   const inner = useRef(null);
   const drag = useSheetDrag({
     from: "sheet",
+    by: HEAD,
     /**
      * The dialogue's box goes down with the finger.
      *
@@ -49,24 +50,19 @@ const PanelSheet = /* @__PURE__ */ __name(({ label, sheet, onClose, children }) 
           className: "local-dimensions-hubv2-sheet-inner",
           "data-region": "panel-sheet",
           ...drag,
-          onPointerDown: (event) => {
-            if (event.target.closest(HEAD)) {
-              drag.onPointerDown(event);
-            }
-          },
           children: [
             /* @__PURE__ */ jsxDEV("h2", { id: `${id}-title`, "data-region": "title", className: "visually-hidden", children: label }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/PanelSheet.tsx",
-              lineNumber: 84,
+              lineNumber: 80,
               columnNumber: 17
             }),
             /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-sheet-band", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-grip" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/PanelSheet.tsx",
-              lineNumber: 86,
+              lineNumber: 82,
               columnNumber: 21
             }) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/PanelSheet.tsx",
-              lineNumber: 85,
+              lineNumber: 81,
               columnNumber: 17
             }),
             children
@@ -76,7 +72,7 @@ const PanelSheet = /* @__PURE__ */ __name(({ label, sheet, onClose, children }) 
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/PanelSheet.tsx",
-          lineNumber: 70,
+          lineNumber: 71,
           columnNumber: 13
         }
       )
@@ -85,7 +81,7 @@ const PanelSheet = /* @__PURE__ */ __name(({ label, sheet, onClose, children }) 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PanelSheet.tsx",
-      lineNumber: 68,
+      lineNumber: 69,
       columnNumber: 9
     }
   );

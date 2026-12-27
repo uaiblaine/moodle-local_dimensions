@@ -56,6 +56,10 @@ const coveredFoot = /* @__PURE__ */ __name((canvas) => {
 }, "coveredFoot");
 const NARROW_MARGIN = 16;
 const sameView = /* @__PURE__ */ __name((left, now) => left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom, "sameView");
+const asItWas = /* @__PURE__ */ __name(({ view, sight }, canvas) => {
+  const top = canvas?.querySelector(".react-flow")?.getBoundingClientRect().top ?? 0;
+  return { width: view.width, height: view.height, ...mapSight(sight, top, view.height) };
+}, "asItWas");
 const PLACING = { way: 300, step: 150, after: 50 };
 const useFraming = /* @__PURE__ */ __name((options) => {
   const { foot, dock, shows } = options;
@@ -95,12 +99,17 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       }).catch(() => null);
     }
   }, [show]);
+  const seenBefore = useCallback((viewport, before) => {
+    const { canvas, current, bare } = latest.current;
+    const was = asItWas(before, canvas.current);
+    return [current(), bare?.() ?? null].find((box) => box !== null && branchTarget(box, [], viewport, was, before.obstacles) === null);
+  }, []);
   const frame = useCallback(() => {
     const { flow, canvas, current, first } = latest.current;
     const back = first?.() ?? null;
     if (back) {
       const measure = measureMap(canvas.current);
-      const card = back.follow ? current() : null;
+      const card = back.follow ? current() : back.stood && seenBefore(back.view, back.stood);
       const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
       const view = target && measure ? {
         x: measure.view.width / 2 - target.x * back.view.zoom,
@@ -118,7 +127,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     }).catch(() => {
       framing.current = false;
     });
-  }, [show, reframe]);
+  }, [show, reframe, seenBefore]);
   const owed = useRef(false);
   const placing = useRef(0);
   const held = useRef(() => false);
@@ -133,7 +142,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     return true;
   }, [fit]);
   const take = useCallback(() => {
-    const { flow, canvas, current, bare, settled } = latest.current;
+    const { flow, canvas, settled } = latest.current;
     const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
     const before = stood.current;
     owed.current = measure !== null && before !== null && (placing.current !== 0 || held.current());
@@ -153,15 +162,12 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     if (staysWhole(viewport)) {
       return;
     }
-    const top = canvas.current?.querySelector(".react-flow")?.getBoundingClientRect().top ?? 0;
-    const { width, height } = before.view;
-    const was = { width, height, ...mapSight(before.sight, top, height) };
-    const card = [current(), bare?.() ?? null].find((box) => box !== null && branchTarget(box, [], viewport, was, before.obstacles) === null);
+    const card = seenBefore(viewport, before);
     const target = card ? branchTarget(card, [], viewport, measure.view, measure.obstacles) : null;
     if (target) {
       flow.setCenter(target.x, target.y, { zoom: viewport.zoom, duration: motionDuration(200) }).catch(() => null);
     }
-  }, [frame, staysWhole]);
+  }, [frame, staysWhole, seenBefore]);
   held.current = useHand(options.canvas, foot > 0, () => {
     if (owed.current) {
       take();
@@ -183,6 +189,9 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     return () => {
       window.clearTimeout(timer);
       observer.disconnect();
+      if (stood.current) {
+        latest.current.onStands?.(stood.current);
+      }
     };
   }, [drawn, take]);
   const travel = useCallback((way, move) => {

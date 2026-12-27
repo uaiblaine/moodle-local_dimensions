@@ -5,7 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * drag does a button does too (WCAG 2.5.7).
  *
  * The sheet follows the finger downwards, by a transform that React is not asked for at each frame. The click that ends a drag is
- * nobody's: it would press what the finger stopped on.
+ * nobody's: it would press what the finger stopped on. A drag further than a few pixels has none, so what is waited for is that
+ * one click, right after the finger went up, and never the next press or key.
  *
  * @module     local_dimensions/hubv2/usesheetdrag
  * @copyright  2026 Anderson Blaine
@@ -13,9 +14,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useRef } from "react";
 import { SLOP, endOf } from "./sheetdrag";
-const useSheetDrag = /* @__PURE__ */ __name(({ from, follows, onEnd }) => {
+const CLICK_COMES = 300;
+const useSheetDrag = /* @__PURE__ */ __name(({ from, by, follows, onEnd }) => {
   const press = useRef(null);
-  const spent = useRef(false);
+  const spent = useRef(null);
   const follow = /* @__PURE__ */ __name((dy) => {
     const element = follows();
     if (element) {
@@ -24,14 +26,19 @@ const useSheetDrag = /* @__PURE__ */ __name(({ from, follows, onEnd }) => {
   }, "follow");
   return {
     /**
-     * Take a press of a finger.
+     * Take a press of a finger. Wherever it is, a click that comes from here on is its own. A second finger ends no drag of the
+     * first, which would leave the sheet where that had it.
      *
      * @param {object} event The pointer event.
      * @returns {void}
      */
     onPointerDown: /* @__PURE__ */ __name((event) => {
-      spent.current = false;
-      press.current = event.pointerType === "mouse" || !event.isPrimary ? null : { id: event.pointerId, y: event.clientY, at: event.timeStamp, drags: false };
+      if (press.current?.drags) {
+        return;
+      }
+      spent.current = null;
+      const drags = by === void 0 || event.target.closest(by) !== null;
+      press.current = event.pointerType === "mouse" || !event.isPrimary || !drags ? null : { id: event.pointerId, y: event.clientY, at: event.timeStamp, drags: false };
     }, "onPointerDown"),
     /**
      * Follow it, once it goes further than a press does.
@@ -61,11 +68,14 @@ const useSheetDrag = /* @__PURE__ */ __name(({ from, follows, onEnd }) => {
      */
     onPointerUp: /* @__PURE__ */ __name((event) => {
       const down = press.current;
-      press.current = null;
-      if (!down?.drags || down.id !== event.pointerId) {
+      if (!down || down.id !== event.pointerId) {
         return;
       }
-      spent.current = true;
+      press.current = null;
+      if (!down.drags) {
+        return;
+      }
+      spent.current = event.timeStamp;
       follow(0);
       if (endOf({ from, dy: event.clientY - down.y, dt: event.timeStamp - down.at }) !== "stays") {
         onEnd();
@@ -87,8 +97,9 @@ const useSheetDrag = /* @__PURE__ */ __name(({ from, follows, onEnd }) => {
      * @returns {void}
      */
     onClickCapture: /* @__PURE__ */ __name((event) => {
-      if (spent.current) {
-        spent.current = false;
+      const ended = spent.current;
+      spent.current = null;
+      if (ended !== null && event.timeStamp - ended < CLICK_COMES) {
         event.preventDefault();
         event.stopPropagation();
       }
