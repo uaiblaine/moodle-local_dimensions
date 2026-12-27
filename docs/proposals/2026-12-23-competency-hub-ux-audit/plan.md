@@ -299,7 +299,12 @@ three and the decisions on the objections to it are told in the pull request.
   through `over` of `MapFoot`, where its `FarTools` go. The two have to be joined.
 - For S7's part 2 or part 2 here: the list of the keys does not tell that a line can be pressed, as it does not tell that the ground can be
   dragged. The keyboard's way is in the menu and has no key.
-- *Fit everything* counts the cards alone: at 390 px a wide arc runs past the map's edge. Its toolbar still names the two.
+- *Fit everything* counts the arcs past the last column with the cards. With the lens at 1024 px beside the tree the map is at 43 % for it,
+  where it was at 47.
+- Going on to the next line with the pointer keeps the toolbar still, so it may cover a card of that line; by a key it never does where there
+  is room.
+- For who has the usage lens open what is used (`openUses()` in `whereused.ts`): a map that shows as many competencies as it can opens nothing
+  and says nothing.
 - In a message written in English on a page right to left the quotes and the full stop stand at the wrong end, as in the moves' messages.
 - `hub-relations` is in `shots.json`, to be taken on the demo site once two competencies near the one it opens on are related; the shots with a
   map in `docs/screenshots` show the old dotted lines.
