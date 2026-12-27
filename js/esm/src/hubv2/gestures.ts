@@ -31,10 +31,10 @@
 export type Press = {id: number, x: number, y: number, at: number, moving: boolean};
 
 /** How long two presses of one double click may be apart, in milliseconds. */
-const DOUBLE_TIME = 500;
+export const DOUBLE_TIME = 500;
 
 /** How far a hand that means to stay still may go, in pixels: between the two presses of a double click, and in one press. */
-const REACH = 5;
+export const REACH = 5;
 
 /** What has a press of its own inside an item: its controls, the row's chevron, the inline editor, the toolbar. */
 const OWN_PRESS = 'button, a, input, label, select, textarea, [role="toolbar"], .local-dimensions-hubv2-otoggle-on, '

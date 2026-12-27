@@ -25,8 +25,8 @@
  * Usage: a competency's own use by the measure chosen, never its children's sum, in four buckets (0; 1 to 2;
  * 3 to 5; 6 or more) under exact counts, or used and unused under presence counts. Rules: each rule on its
  * parent, the points it asks against those its children give, the children it counts with their points and
- * "required", and whether it can ever fire. Relations: every related pair of the framework; a pair whose two
- * ends are drawn is a dotted edge, one with a single end drawn is counted on that end's card.
+ * "required", and whether it can ever fire. Relations: every related pair of the framework, whose lines are
+ * relationlines.ts's; one with a single end drawn is counted on that end's card.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -259,31 +259,32 @@ export const rulesLegend = (index: InsightsIndex): RulesLegend => {
     };
 };
 
-/** The relations a map draws: the pairs with both ends drawn, and per drawn end the pairs whose other end is not. */
-export type MapPairs = {edges: [number, number][], elsewhere: Map<number, number>};
+/**
+ * How many of a drawn competency's relations are with one that is not drawn. The map leads their lines to the nearest card, which
+ * says where they go and not how many they are.
+ *
+ * @param {Array} pairs The structure's pairs, each once.
+ * @param {Set} drawn The competencies drawn.
+ * @returns {Map} The counts, by the drawn competency.
+ */
+export const relatedElsewhere = (pairs: {a: number, b: number}[], drawn: Set<number>): Map<number, number> => {
+    const elsewhere = new Map<number, number>();
+    pairs.filter(({a, b}) => drawn.has(a) !== drawn.has(b)).forEach(({a, b}) => {
+        const end = drawn.has(a) ? a : b;
+        elsewhere.set(end, (elsewhere.get(end) ?? 0) + 1);
+    });
+    return elsewhere;
+};
 
 /**
- * Split the framework's related pairs by what the map draws.
+ * Whether any of the structure's relations is with one that is not drawn: its line leads elsewhere.
  *
- * @param {Array} pairs The pairs, each once.
+ * @param {object|null} index The insights, null while the lens is not the relations'.
  * @param {Set} drawn The competencies drawn.
- * @returns {object} The edges and the counts elsewhere.
+ * @returns {boolean} Whether one is.
  */
-export const pairsOnMap = (pairs: {a: number, b: number}[], drawn: Set<number>): MapPairs => {
-    const edges: [number, number][] = [];
-    const elsewhere = new Map<number, number>();
-    pairs.forEach(({a, b}) => {
-        const hasa = drawn.has(a);
-        const hasb = drawn.has(b);
-        if (hasa && hasb) {
-            edges.push([a, b]);
-        } else if (hasa || hasb) {
-            const end = hasa ? a : b;
-            elsewhere.set(end, (elsewhere.get(end) ?? 0) + 1);
-        }
-    });
-    return {edges, elsewhere};
-};
+export const leadsAway = (index: InsightsIndex | null, drawn: Set<number>): boolean =>
+    index !== null && index.pairs.some((pair) => pair.some((id) => !drawn.has(id)));
 
 /** The relations legend: competencies with a relation and without. */
 export type RelationsLegend = {related: number, unrelated: number};
@@ -329,7 +330,7 @@ export type MarkContext = {
     labels: Labels,
     index: InsightsIndex,
     measure: Measure,
-    // Related competencies not drawn, by drawn competency (pairsOnMap).
+    // Related competencies not drawn, by drawn competency (relatedElsewhere).
     elsewhere: Map<number, number>,
     // A competency's name: the parent a child's points belong to is named.
     nameOf: (id: number) => string,

@@ -1,1 +1,1 @@
-s/            timer = window\.setTimeout\(take, SIZE_RESTS\);\n//;
+s/            timer = window\.setTimeout\(\(\) => take\(true\), SIZE_RESTS\);\n//;

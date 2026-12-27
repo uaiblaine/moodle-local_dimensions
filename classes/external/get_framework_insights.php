@@ -243,7 +243,11 @@ class get_framework_insights extends external_api {
         }
         $relationrows = [];
         foreach ($relations as $id => $count) {
-            $relationrows[] = ['competencyid' => $id, 'count' => $count];
+            $relationrows[] = [
+                'competencyid' => $id,
+                'count' => $count,
+                'pathids' => helper::path_ids((string) $competencies[$id]->path),
+            ];
         }
 
         return [
@@ -808,7 +812,11 @@ class get_framework_insights extends external_api {
             'relations' => new external_multiple_structure(new external_single_structure([
                 'competencyid' => new external_value(PARAM_INT, 'Competency id'),
                 'count' => new external_value(PARAM_INT, 'Number of related competencies'),
-            ])),
+                'pathids' => new external_multiple_structure(
+                    new external_value(PARAM_INT, 'Ancestor competency id'),
+                    'Its ancestors, the first level first; empty on that level'
+                ),
+            ]), 'The competencies with a relation, each with those above it'),
             'pairs' => new external_multiple_structure(new external_single_structure([
                 'a' => new external_value(PARAM_INT, 'The lower competency id of the pair'),
                 'b' => new external_value(PARAM_INT, 'The higher competency id of the pair'),

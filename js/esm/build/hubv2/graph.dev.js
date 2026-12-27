@@ -2,8 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * From the tree to what React Flow draws: one node per visible competency, the framework at the
- * left, a "load more" node after a partly loaded branch, the parent-child edges and, for the
- * selected competency, a dotted edge to each related competency on the canvas.
+ * left, a "load more" node after a partly loaded branch, and the parent-child edges. The lines of the relations are
+ * relationlines.ts's.
  *
  * Every edge is drawing only: what an edge says (a parent, a rule, a relation) the nodes and the panel
  * say in words, so each edge is left out of the accessibility tree ({@see EDGE_A11Y}). Every node is a
@@ -22,6 +22,7 @@ import { ROOT, childrenOf, isExpanded, visibleItems } from "./tree";
 const CARD = { width: 232, height: 72 };
 const FRAMEWORK_ID = "f";
 const EDGE_A11Y = { ariaRole: "presentation", ariaLabel: null, domAttributes: { "aria-hidden": true } };
+const EDGE = { ...EDGE_A11Y, interactionWidth: 0 };
 const cardCount = /* @__PURE__ */ __name((node, childcount) => node.haschildren ? childcount : null, "cardCount");
 const competencyKey = /* @__PURE__ */ __name((id) => `c${id}`, "competencyKey");
 const parentKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "parentKey");
@@ -108,7 +109,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         target: key2,
         type: "smoothstep",
         className: "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more",
-        ...EDGE_A11Y
+        ...EDGE
       });
       return;
     }
@@ -177,39 +178,15 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       target: key,
       type: "smoothstep",
       className: hasrule ? "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule" : "local-dimensions-hubv2-edge",
-      ...EDGE_A11Y
+      ...EDGE
     });
   });
   edges.push(...counted);
-  const paired = /* @__PURE__ */ new Set();
-  (decor.pairs ?? []).forEach(([a, b]) => {
-    paired.add(`${a}-${b}`);
-    edges.push({
-      id: `p-${a}-${b}`,
-      source: competencyKey(a),
-      target: competencyKey(b),
-      type: "default",
-      className: "local-dimensions-hubv2-edge-related",
-      ...EDGE_A11Y
-    });
-  });
-  if (selected !== null && drawn.has(selected)) {
-    const pairKey = /* @__PURE__ */ __name((id) => `${Math.min(id, selected)}-${Math.max(id, selected)}`, "pairKey");
-    related.filter((id) => id !== selected && drawn.has(id) && !paired.has(pairKey(id))).forEach((id) => {
-      edges.push({
-        id: `r-${selected}-${id}`,
-        source: competencyKey(selected),
-        target: competencyKey(id),
-        type: "default",
-        className: "local-dimensions-hubv2-edge-related",
-        ...EDGE_A11Y
-      });
-    });
-  }
   return { nodes, edges, positions };
 }, "buildGraph");
 export {
   CARD,
+  EDGE,
   EDGE_A11Y,
   FRAMEWORK_ID,
   buildGraph,

@@ -61,7 +61,8 @@ export const LOW_PAGE = '(max-height: 30rem)';
 export const farRoom = (comes: boolean, low: boolean): number => (comes && !low ? 60 : 0);
 
 /**
- * Whether the cards are too small for their toolbars, which the current one's then leaves for the map's foot.
+ * Whether the cards are too small for their toolbars, which the current one's then leaves for the map's foot, as does that of a
+ * relation's line that is open: a line may be a few pixels long there.
  *
  * @param {number} zoom The map's zoom.
  * @param {boolean} stacked Whether the workspace is narrow: on a wide one a card carries it at any zoom.
@@ -155,13 +156,36 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
     return [zoom, view, whole].filter((group) => group.length > 0);
 };
 
+/** How far the cards stand from the map's sides as the whole tree is framed, and at least a relation's line, in pixels. */
+const SIDE = 32;
+const LINE_SIDE = 8;
+
+/** What the column headings take of the map's head besides the margin, in pixels. */
+const HEADS = 24;
+
+/**
+ * What the lines of the relations take beside the cards, which the library does not count: how wide the map and all its cards are,
+ * how far the widest line goes past the last column, in the map's own measure, and whether that is the left one.
+ */
+export type Beside = {width: number, cards: number, over: number, rtl: boolean};
+
 /**
  * How the whole tree is framed: a margin all round, above it the room of the column headings, and below it what stands at the
- * map's foot, so that no card is under any of them.
+ * map's foot, so that no card is under any of them. Past the last column the margin holds the relations' lines as well.
  *
  * @param {number} foot How much of the map's foot is covered, in pixels.
+ * @param {object|null} beside What the lines take beside the cards, null for none.
  * @param {number} margin The margin, in pixels: a narrow workspace has less to give.
  * @returns {object} The options.
  */
-export const fitOptions = (foot: number, margin: number = 32): FitViewOptions =>
-    ({padding: {top: `${margin + 24}px`, right: `${margin}px`, bottom: `${foot + margin}px`, left: `${margin}px`}, maxZoom: 1});
+export const fitOptions = (foot: number, beside: Beside | null = null, margin: number = SIDE): FitViewOptions => {
+    const {width, cards, over, rtl} = beside ?? {width: 0, cards: 0, over: 0, rtl: false};
+    // The zoom at which the cards and the line past them fill the width; a map framed by its height stands further out.
+    const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
+    const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px` as const;
+    const start = `${margin}px` as const;
+    return {
+        padding: {top: `${margin + HEADS}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start},
+        maxZoom: 1,
+    };
+};

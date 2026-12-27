@@ -96,6 +96,16 @@ const ACTIONS = [
   { id: "appearance", scope: "node", group: 3, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
   { id: "relate", scope: "node", group: 3, label: "hubv2_cmd_relate", icon: "fa-share-nodes", changes: true },
   {
+    id: "lines",
+    scope: "node",
+    group: 3,
+    label: "hubv2_cmd_lines",
+    icon: "fa-bezier-curve",
+    maponly: true,
+    looks: true,
+    drawsmap: true
+  },
+  {
     id: "delete",
     scope: "node",
     group: 4,
@@ -187,17 +197,17 @@ const LENS_ACTIONS = {
 };
 const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
+const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
-  if (!node || !node.canmanage || context.moving) {
-    return "hidden";
-  }
-  if (spec.outlineonly && context.layout === "map" || spec.maponly && context.layout === "outline") {
+  if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
     return "hidden";
   }
   switch (spec.id) {
     case "rule":
       return node.haschildren ? "enabled" : "disabled";
+    case "lines":
+      return context.relations === 0 ? "disabled" : "enabled";
     case "moveup":
       return context.first ? "disabled" : "enabled";
     case "movedown":
@@ -297,15 +307,15 @@ const actionState = /* @__PURE__ */ __name((id, context) => {
   return workspaceState(spec, context);
 }, "actionState");
 const waitsForMoves = /* @__PURE__ */ __name((id) => {
-  const { scope } = specOf(id);
-  return id === "addtop" || !["workspace", "move"].includes(scope) && id !== "moveup" && id !== "movedown";
+  const { scope, looks } = specOf(id);
+  return id === "addtop" || !looks && !["workspace", "move"].includes(scope) && id !== "moveup" && id !== "movedown";
 }, "waitsForMoves");
 const OPENS_NOTHING = ["fwhide", "fwshow", "fwduplicate", "fwexport"];
 const opensSomething = /* @__PURE__ */ __name((id) => !OPENS_NOTHING.includes(id), "opensSomething");
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
 const menuActionsFor = /* @__PURE__ */ __name((context) => {
   if (context.node) {
-    return actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
+    return !context.node.canmanage ? [] : actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
   }
   return actionsFor(["framework"], context).flatMap((view) => {
     if (view.spec.id === "fwedit") {

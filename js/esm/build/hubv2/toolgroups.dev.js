@@ -81,7 +81,19 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
   ];
   return [zoom, view, whole].filter((group) => group.length > 0);
 }, "mapTools");
-const fitOptions = /* @__PURE__ */ __name((foot, margin = 32) => ({ padding: { top: `${margin + 24}px`, right: `${margin}px`, bottom: `${foot + margin}px`, left: `${margin}px` }, maxZoom: 1 }), "fitOptions");
+const SIDE = 32;
+const LINE_SIDE = 8;
+const HEADS = 24;
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE) => {
+  const { width, cards, over, rtl } = beside ?? { width: 0, cards: 0, over: 0, rtl: false };
+  const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
+  const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px`;
+  const start = `${margin}px`;
+  return {
+    padding: { top: `${margin + HEADS}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start },
+    maxZoom: 1
+  };
+}, "fitOptions");
 export {
   LOW_PAGE,
   TOOLS_ZOOM,

@@ -1,0 +1,1 @@
+s/ && textOf\(active\) === text//;

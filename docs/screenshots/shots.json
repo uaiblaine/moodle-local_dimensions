@@ -213,6 +213,34 @@
     ]
   },
   {
+    "name": "hub-relations",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&lens=relations&competencyid=86",
+    "caption": "The Relations lens: a line for every relation, dotted to a closed branch, and the toolbar of the one that is open",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-edge-relation--own"
+      },
+      {
+        "click": ".local-dimensions-hubv2-cardtools button:last-of-type"
+      },
+      {
+        "wait-for": "body > .local-dimensions-hubv2-menu"
+      },
+      {
+        "click": "body > .local-dimensions-hubv2-menu [role=\"menuitem\"]:has(.fa-bezier-curve)"
+      },
+      {
+        "wait-for": "[data-region=\"line-tools\"]"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-narrow-tree",
     "user": "admin",
     "theme": "boost",

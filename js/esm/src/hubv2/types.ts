@@ -292,7 +292,8 @@ export type Insights = {
     usagelevel: UsageLevel,
     usage: InsightUsage[],
     rules: InsightRule[],
-    relations: {competencyid: number, count: number}[],
+    // Each with those above it, the first level first.
+    relations: {competencyid: number, count: number, pathids: number[]}[],
     pairs: {a: number, b: number}[],
     // The findings in the tree's order, and the names of the first-level competencies they are under.
     checks: InsightCheck[],

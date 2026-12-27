@@ -73,6 +73,8 @@ export type Edge<EdgeData extends Record<string, unknown> = Record<string, unkno
     focusable?: boolean,
     deletable?: boolean,
     zIndex?: number,
+    /** How wide the band round the line that hears the pointer is; 0 draws none. */
+    interactionWidth?: number,
     /**
      * The edge's name. The library names an edge without one "Edge from <source> to <target>", and
      * writes no name at all for null: its EdgeWrapper tests `edge.ariaLabel === null`, though its own
@@ -180,6 +182,8 @@ export type ReactFlowProps<NodeType extends Node = Node, EdgeType extends Edge =
     elementsSelectable?: boolean,
     elevateEdgesOnSelect?: boolean,
     selectNodesOnDrag?: boolean,
+    // How far the pointer goes before a press on the ground pans, in pixels; a press that went less is a click still.
+    paneDragThreshold?: number,
     deleteKeyCode?: string | string[] | null,
     selectionKeyCode?: string | string[] | null,
     multiSelectionKeyCode?: string | string[] | null,

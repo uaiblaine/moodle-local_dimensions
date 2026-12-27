@@ -40,6 +40,9 @@ const PLACES: [FocusPlace, string][] = [
     ['map', '.local-dimensions-hubv2-canvas'],
 ];
 
+/** The list of a line's relations (LineTools.tsx): a layer over the workspace, whose Undo is told with the key that undoes it. */
+const LIST = '[data-region="line-list"]';
+
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';
 
@@ -86,7 +89,7 @@ export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {
  *
  * @param {Element|null} active What has the focus.
  * @param {Element|null} workspace The workspace.
- * @returns {string} One of the panes, the message, nothing, a text field, or elsewhere.
+ * @returns {string} One of the panes, a line's list, the message, nothing, a text field, or elsewhere.
  */
 export const focusPlace = (active: Element | null, workspace: Element | null): FocusPlace => {
     if (active === null || active === document.body) {
@@ -94,6 +97,9 @@ export const focusPlace = (active: Element | null, workspace: Element | null): F
     }
     if (isTextField(active)) {
         return 'field';
+    }
+    if (active.closest(LIST) !== null) {
+        return 'list';
     }
     const place = workspace?.contains(active) ? PLACES.find(([, selector]) => active.closest(selector) !== null) : undefined;
     return place ? place[0] : 'elsewhere';
@@ -107,7 +113,7 @@ export const focusPlace = (active: Element | null, workspace: Element | null): F
  * @returns {boolean} Whether it is on nothing, in a pane or in the message about a move.
  */
 export const mayTakeFocus = (active: Element | null, workspace: Element | null): boolean =>
-    !['field', 'elsewhere'].includes(focusPlace(active, workspace));
+    !['field', 'list', 'elsewhere'].includes(focusPlace(active, workspace));
 
 /**
  * Whether the person is still where they were when they asked for something, so that its answer may take the focus. A layer that
@@ -119,6 +125,36 @@ export const mayTakeFocus = (active: Element | null, workspace: Element | null):
  */
 export const stayedPut = (had: Element | null, active: Element | null): boolean =>
     active === had || active === null || active === document.body || had?.isConnected === false;
+
+/** What had the focus as something was asked for, and what was written in it, when that is a field. */
+export type AskedFrom = {had: Element | null, text: string};
+
+/**
+ * What is written in a field.
+ *
+ * @param {Element|null} element What may be one.
+ * @returns {string} It, '' for anything else.
+ */
+const textOf = (element: Element | null): string => (element as HTMLInputElement | null)?.value ?? '';
+
+/**
+ * Note where somebody asks from. Asked in a layer, that is what the layer gives the focus back to: it is noted once that is gone.
+ *
+ * @param {Element|null} active What has the focus.
+ * @returns {object} It.
+ */
+export const askedFrom = (active: Element | null): AskedFrom => ({had: active, text: textOf(active)});
+
+/**
+ * Whether the focus is on the very control something was asked from: a button of the bar, or a field nobody has typed in since.
+ * What is not there any more is no place to be at, so this answers less than stayedPut() does.
+ *
+ * @param {object} from Where it was asked from.
+ * @param {Element|null} active What has the focus now.
+ * @returns {boolean} Whether it is.
+ */
+export const stillAt = ({had, text}: AskedFrom, active: Element | null): boolean =>
+    active !== null && active === had && textOf(active) === text;
 
 /** Where a walk to a competency began: what had the focus then, and the panel's sheet when it was up, null when it was not. */
 export type WalkFrom = {had: Element | null, sheet: Element | null};

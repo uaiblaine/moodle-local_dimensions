@@ -14,8 +14,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
  * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
- * It keeps every key it hears. React hands a portal's keys to the workspace, whose Escape would release the picks and whose
- * other keys are the tree's. A control inside that uses Escape itself stops it before it gets here.
+ * It keeps every key it hears, but one its content says is the workspace's. React hands a portal's keys to the workspace, whose
+ * Escape would release the picks and whose other keys are the tree's. A control inside that uses Escape itself stops it before it
+ * gets here.
  *
  * @module     local_dimensions/hubv2/Popover
  * @copyright  2026 Anderson Blaine
@@ -29,7 +30,7 @@ import { inSight, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), [tabindex="0"]';
 const ALONGSIDE = '.local-dimensions-hubv2-menu, [data-region="move-toast"]';
 const Popover = /* @__PURE__ */ __name((props) => {
-  const { label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, onClose } = props;
+  const { label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, passes, onClose } = props;
   const box = useRef(null);
   const headbox = useRef(null);
   const footbox = useRef(null);
@@ -117,6 +118,9 @@ const Popover = /* @__PURE__ */ __name((props) => {
     return stops.length === 0 || (backwards ? active === stops[0] || active === box.current : active === stops[stops.length - 1]);
   }, "leaves");
   const onKeyDown = /* @__PURE__ */ __name((event) => {
+    if (passes?.(event)) {
+      return;
+    }
     event.stopPropagation();
     if (event.defaultPrevented || !(event.key === "Escape" || event.key === "Tab" && leaves(event.shiftKey))) {
       return;
@@ -143,23 +147,23 @@ const Popover = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("div", { ref: headbox, className: "local-dimensions-hubv2-popover-head", children: head }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 251,
+            lineNumber: 257,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-body", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popover-list", children }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 253,
+              lineNumber: 259,
               columnNumber: 17
             }),
             foot ? /* @__PURE__ */ jsxDEV("div", { ref: footbox, className: "local-dimensions-hubv2-popover-foot", children: foot }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-              lineNumber: 254,
+              lineNumber: 260,
               columnNumber: 25
             }) : null
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-            lineNumber: 252,
+            lineNumber: 258,
             columnNumber: 13
           })
         ]
@@ -168,7 +172,7 @@ const Popover = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Popover.tsx",
-        lineNumber: 238,
+        lineNumber: 244,
         columnNumber: 9
       }
     ),
