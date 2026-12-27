@@ -1,0 +1,1 @@
+s/aria-describedby=\{warning\} //;

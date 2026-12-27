@@ -72,7 +72,8 @@
  * small window never changes a choice. Where the workspace itself is too narrow the panes stand one under the other, and
  * there is neither divider nor rail. "Expand the workspace" lays it over the whole page for the visit, and
  * Escape gives the page back once nothing else has a use for the key (useexpanded.ts). Where a competency is used opens
- * from the panel's numbers in a window of its own (UsageWindow.tsx) when there are more than a few.
+ * from the panel's numbers in a window of its own (UsageWindow.tsx) when there are more than a few, and is changed in another
+ * (LinksWindow.tsx), a command of the item's.
  *
  * @module     local_dimensions/hubv2/Hub
  * @copyright  2026 Anderson Blaine
@@ -109,6 +110,7 @@ import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {lensLegend, listsNothing} from './legendview';
 import Legend from './Legend';
 import type {LegendProps} from './Legend';
+import LinksWindow from './LinksWindow';
 import LensButton from './LensButton';
 import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
 import type {ItemMark} from './lenses';
@@ -229,6 +231,8 @@ import {useDeletion} from './usedeletion';
 import type {DeletionSubject} from './usedeletion';
 import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
+import {useLinks} from './uselinks';
+import type {LinksHost} from './uselinks';
 import {useRule} from './userule';
 import type {RuleHost} from './userule';
 import {useSections} from './usesections';
@@ -600,6 +604,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // The rule of one competency (userule.ts), lent what it needs further down.
     const ruleHost = useRef<RuleHost | null>(null);
     const rules = useRule(labels, framework.id, moves, ruleHost);
+    // What one competency is linked to (uselinks.ts), the same way.
+    const linksHost = useRef<LinksHost | null>(null);
+    const links = useLinks(labels, moves, linksHost);
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -615,7 +622,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
-    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer, rules.layer];
+    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer, rules.layer, links.layer];
     const layers = [editor, ...windows, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
@@ -626,7 +633,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {boolean} Whether it is.
          */
         busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy() || deletion.busy() || rules.busy()
-            || writes.busy(),
+            || links.busy() || writes.busy(),
         /**
          * Hand what went wrong with a move to the page's own messages, which outlive this workspace. What was asked to be drawn
          * is not held back for it: the person would find another structure's name dead until they closed a message.
@@ -641,7 +648,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                     .then((toast) => toast.add(escapeHtml(words), {type: 'danger', autohide: false})).catch(notifyError);
             }
         },
-    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, rules.working, writes.working]);
+    }, [form, ...layers, dragged, moves.working, runs.working, deletion.working, rules.working, links.working, writes.working]);
     const places = usePlaces(rootRef, barbuttons, labels);
     const frombar = useBarFocus(rootRef, (place) => barbuttons[place].current ?? namebutton.current);
 
@@ -1693,29 +1700,15 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * Open the hub's courses and activities dialogue; its counts are refreshed when it closes.
+     * Open the window of what a competency is linked to, unless something else is on its way to its dialogue.
      *
      * @param {object} node The competency.
      * @returns {void}
      */
     const openLinks = (node: StructureNode): void => {
-        /**
-         * Refresh the competency's counts.
-         *
-         * @returns {void}
-         */
-        const onClose = (): void => {
-            track('refresh', refreshNode(node.id)).then(() => settled('links')).catch(notifyError);
-        };
-        load('local_dimensions/central/competency_links')
-            .then((module) => module.open({
-                competencyid: node.id,
-                competencyname: node.shortname,
-                courseoutcomes: props.courseoutcomes,
-                moduleoutcomes: props.moduleoutcomes,
-                onClose,
-            }))
-            .catch(notifyError);
+        if (!asking.current) {
+            links.ask(node, framework.visible);
+        }
     };
 
     /**
@@ -3419,7 +3412,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      *
      * @returns {boolean} Whether one is.
      */
-    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open() || rules.open();
+    const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open() || rules.open()
+        || links.open();
 
     /**
      * Whether something is open over the panes, core's own dialogues included.
@@ -3713,6 +3707,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {void}
          */
         back: (id) => giveFocusBack({kind: 'layer'}, entryKey(treeRef.current, navOrder(treeRef.current), id)),
+    };
+    linksHost.current = {
+        gone: ruleHost.current.gone,
+        /**
+         * Read a competency again after something of it was linked, removed or given another outcome, with what is said of the
+         * structure. It may come long after the window closed: nobody is taken anywhere, and a move made since can still be undone.
+         *
+         * @param {number} id The competency.
+         * @returns {Promise} Resolves once read; never rejects.
+         */
+        reread: (id) => track('refresh', getNode(id)).then(({node: fresh}) => {
+            if (fresh) {
+                putRead(fresh);
+                if (selectedRef.current === id) {
+                    loadSelection(id);
+                }
+            }
+            rereadAfter('links');
+            return undefined;
+        }).catch(notifyError),
     };
     movesHost.current = {
         /**
@@ -4080,8 +4094,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         return () => document.removeEventListener('keydown', onKey);
     }, [moving, endMove]);
 
-    // Any dialogue of core's closing (the related competencies', the links') refreshes the panel's lists; the competency's
-    // form, in a window of the workspace's, does it itself (openForm), and the framework's reloads the tab.
+    // Any dialogue of core's closing (the related competencies') refreshes the panel's lists; a window of the workspace's does it
+    // itself, and the framework's form reloads the tab.
     useEffect(() => {
         /**
          * Unbind the listener; replaced once jQuery has loaded.
@@ -4962,6 +4976,26 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     );
 
     /**
+     * The window of what a competency is linked to.
+     *
+     * @returns {ReactNode} It, nothing while it is closed.
+     */
+    const linksWindow = (): ReactNode => (links.layer ? (
+        <LinksWindow
+            key={links.layer.serial}
+            labels={labels}
+            rtl={rtl}
+            name={links.layer.name}
+            session={links.layer.session}
+            access={usage.state.access}
+            courseoutcomes={props.courseoutcomes}
+            moduleoutcomes={props.moduleoutcomes}
+            onClose={links.close}
+            onLostFocus={() => ruleHost.current?.back(links.layer?.id ?? ROOT)}
+        />
+    ) : null);
+
+    /**
      * The layers over the workspace: a node's menu, the command palette, the form's window, the "Move to" dialogue,
      * the usage window, the bulk dock's dialogues.
      *
@@ -5159,6 +5193,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         onLostFocus={() => ruleHost.current?.back(rules.layer?.id ?? ROOT)}
                     />
                 ) : null}
+                {linksWindow()}
                 {bulk?.kind === 'delete' ? (
                     <DeleteDialog
                         labels={labels}

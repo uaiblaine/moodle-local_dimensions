@@ -746,8 +746,8 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
      * @return void
      */
     public function test_a_pickers_prompt_fits_a_phone(): void {
-        $keys = ['central_links_addcourse_placeholder', 'managecompetencies_category_placeholder', 'central_searchcompetency',
-            'central_participants_add', 'central_roles_selectuser', 'central_cohorts_add'];
+        $keys = ['managecompetencies_category_placeholder', 'central_searchcompetency', 'central_participants_add',
+            'central_roles_selectuser', 'central_cohorts_add'];
         foreach (['en', 'pt_br'] as $lang) {
             $string = [];
             include($this->plugin_root() . "/lang/{$lang}/local_dimensions.php");

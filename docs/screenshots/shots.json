@@ -166,7 +166,7 @@
     "user": "admin",
     "theme": "boost",
     "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
-    "caption": "The courses and activities a competency is linked to, each with its outcome",
+    "caption": "The courses a competency is linked to in their window, each with what completing it gives; one open, with its activities",
     "actions": [
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
@@ -178,7 +178,13 @@
         "click": "[role=\"menu\"] button:has(.fa-link)"
       },
       {
-        "wait-for": ".modal.show [data-region=\"competency-links\"]"
+        "wait-for": ".local-dimensions-hubv2-linkswin [data-course]"
+      },
+      {
+        "click": ".local-dimensions-hubv2-linkswin [data-course] button[data-control=\"course\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-linkswin [data-activity], .local-dimensions-hubv2-linkswin [data-control=\"addactivity\"]"
       },
       {
         "wait": 800

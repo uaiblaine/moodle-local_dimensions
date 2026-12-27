@@ -25,9 +25,11 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import Dialog from "./Dialog";
 import { useHeldDialogue } from "./heldfocus";
+import { scrollerOf } from "./listscroll";
 import { track } from "./pending";
 import { readUsage } from "./repository";
 import { fill, fillCount, fillObject } from "./strings";
+import Tabs, { CHOSEN_TAB } from "./Tabs";
 import { isPartial } from "./usage";
 import { COLUMNS, UsageSkeleton, UsageTable } from "./UsageRows";
 import { PAGE, countsOf, nextStep, openWindow, orderOf, shownRows, windowReducer } from "./usagepages";
@@ -43,7 +45,7 @@ const Floor = /* @__PURE__ */ __name(({ labels, total, partial }) => /* @__PURE_
   partial ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: "+" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 99,
+      lineNumber: 101,
       columnNumber: 15
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: [
@@ -51,17 +53,17 @@ const Floor = /* @__PURE__ */ __name(({ labels, total, partial }) => /* @__PURE_
       labels.hubv2_usage_ormore
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 99,
+      lineNumber: 101,
       columnNumber: 48
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-    lineNumber: 99,
+    lineNumber: 101,
     columnNumber: 13
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-  lineNumber: 96,
+  lineNumber: 98,
   columnNumber: 5
 }), "Floor");
 const foundWords = /* @__PURE__ */ __name((labels, state) => {
@@ -112,102 +114,37 @@ const Nothing = /* @__PURE__ */ __name(({ labels, state, onward, onClear }) => {
   return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${finding ? "fa-magnifying-glass" : "fa-link-slash"}`, "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 193,
+      lineNumber: 195,
       columnNumber: 17
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 192,
+      lineNumber: 194,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-title", children: words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 195,
+      lineNumber: 197,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "d-flex flex-wrap justify-content-center gap-2", children: [
       onward,
       finding ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onClear, children: labels.hubv2_usage_clear }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-        lineNumber: 199,
+        lineNumber: 201,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 196,
+      lineNumber: 198,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-    lineNumber: 191,
+    lineNumber: 193,
     columnNumber: 9
   });
 }, "Nothing");
-const Tabs = /* @__PURE__ */ __name(({ labels, id, kinds, chosen, counts, rtl, onChoose }) => {
-  const onKeyDown = /* @__PURE__ */ __name((event) => {
-    const at = kinds.indexOf(chosen);
-    const count = kinds.length;
-    const places = {
-      Home: 0,
-      End: count - 1,
-      [rtl ? "ArrowLeft" : "ArrowRight"]: (at + 1) % count,
-      [rtl ? "ArrowRight" : "ArrowLeft"]: (at + count - 1) % count
-    };
-    const to = places[event.key];
-    if (to === void 0) {
-      return;
-    }
-    event.preventDefault();
-    onChoose(kinds[to]);
-    const tab = event.currentTarget.querySelectorAll('[role="tab"]')[to];
-    tab.focus();
-    tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, "onKeyDown");
-  return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-usetabs", role: "tablist", "aria-label": labels.hubv2_usage, onKeyDown, children: kinds.map((kind) => {
-    const count = counts[kind];
-    const one = count?.total === 1 && !count.partial ? "_one" : "";
-    return /* @__PURE__ */ jsxDEV(
-      "button",
-      {
-        type: "button",
-        role: "tab",
-        id: `${id}-${kind}`,
-        "aria-selected": kind === chosen,
-        "aria-controls": `${id}-list`,
-        tabIndex: kind === chosen ? 0 : -1,
-        className: "local-dimensions-hubv2-usetab",
-        onClick: () => onChoose(kind),
-        children: [
-          labels[`hubv2_usage_${kind}${one}`],
-          count ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-usetab-count", children: [
-            " ",
-            /* @__PURE__ */ jsxDEV(Floor, { labels, total: count.total, partial: count.partial }, void 0, false, {
-              fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-              lineNumber: 264,
-              columnNumber: 38
-            })
-          ] }, void 0, true, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 263,
-            columnNumber: 29
-          }) : null
-        ]
-      },
-      kind,
-      true,
-      {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-        lineNumber: 258,
-        columnNumber: 21
-      }
-    );
-  }) }, void 0, false, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-    lineNumber: 253,
-    columnNumber: 9
-  });
-}, "Tabs");
 const CONTROL = "data-control";
-const CHOSEN_TAB = '[role="tab"][aria-selected="true"]';
 const useTabCounts = /* @__PURE__ */ __name((counts) => {
   const [own, setOwn] = useState({});
   const told = useRef({});
@@ -312,7 +249,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         send({ type: "more" });
       }
-    }, { root: scroller.current });
+    }, { root: null });
     observer.observe(end);
     return () => observer.disconnect();
   }, [status, step, rows.length]);
@@ -350,8 +287,9 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
     drawn.current = rows.length;
   });
   useLayoutEffect(() => {
-    if (status === "loading" && scroller.current) {
-      scroller.current.scrollTop = 0;
+    const box = scrollerOf(scroller.current);
+    if (status === "loading" && box) {
+      box.scrollTop = 0;
     }
   }, [status, ask]);
   const clearSearch = /* @__PURE__ */ __name(() => {
@@ -374,7 +312,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 504,
+      lineNumber: 441,
       columnNumber: 9
     }
   ) : null, "onward");
@@ -387,6 +325,13 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
       initialFocus: heading,
       returnTo: "opener",
       onClose,
+      onEscape: () => {
+        const hastext = state.typed !== "";
+        if (hastext) {
+          send({ type: "type", text: "" });
+        }
+        return hastext;
+      },
       onLostFocus,
       held,
       children: [
@@ -405,7 +350,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-              lineNumber: 518,
+              lineNumber: 461,
               columnNumber: 17
             }
           ),
@@ -418,7 +363,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
               onClick: onClose,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 524,
+                lineNumber: 467,
                 columnNumber: 21
               })
             },
@@ -426,49 +371,60 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-              lineNumber: 522,
+              lineNumber: 465,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-          lineNumber: 517,
+          lineNumber: 460,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
           Tabs,
           {
-            labels,
             id,
-            kinds,
+            label: labels.hubv2_usage,
             chosen: state.kind,
-            counts,
             rtl,
-            onChoose: (each) => send({ type: "tab", kind: each })
+            panelOf: () => `${id}-list`,
+            onChoose: (each) => send({ type: "tab", kind: each }),
+            tabs: kinds.map((each) => {
+              const count = counts[each];
+              return {
+                key: each,
+                label: labels[`hubv2_usage_${each}${count?.total === 1 && !count.partial ? "_one" : ""}`],
+                count: count ? /* @__PURE__ */ jsxDEV(Floor, { labels, total: count.total, partial: count.partial }, void 0, false, {
+                  fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
+                  lineNumber: 476,
+                  columnNumber: 40
+                }) : void 0
+              };
+            })
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 527,
+            lineNumber: 470,
             columnNumber: 13
           }
         ),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-usebar", children: [
           withheld.map((key) => /* @__PURE__ */ jsxDEV("p", { className: "text-muted small mb-0", children: labels[key] }, key, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 530,
+            lineNumber: 480,
             columnNumber: 40
           })),
           /* @__PURE__ */ jsxDEV("label", { className: "visually-hidden", htmlFor: `${id}-search`, children: labels[`hubv2_usage_search_${state.kind}`] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 531,
+            lineNumber: 481,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-usefield", children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-              lineNumber: 535,
+              lineNumber: 485,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(
@@ -482,30 +438,24 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
                 maxLength: 100,
                 placeholder: labels[`hubv2_usage_find_${state.kind}`],
                 value: state.typed,
-                onChange: (event) => send({ type: "type", text: event.target.value }),
-                onKeyDown: (event) => {
-                  if (event.key === "Escape" && state.typed !== "") {
-                    event.preventDefault();
-                    clearSearch();
-                  }
-                }
+                onChange: (event) => send({ type: "type", text: event.target.value })
               },
               void 0,
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 536,
+                lineNumber: 486,
                 columnNumber: 21
               }
             )
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 534,
+            lineNumber: 484,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-          lineNumber: 529,
+          lineNumber: 479,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
@@ -541,7 +491,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
                         false,
                         {
                           fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                          lineNumber: 559,
+                          lineNumber: 502,
                           columnNumber: 37
                         }
                       )
@@ -551,29 +501,29 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
                   true,
                   {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                    lineNumber: 555,
+                    lineNumber: 498,
                     columnNumber: 29
                   }
                 )
               } }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 551,
+                lineNumber: 494,
                 columnNumber: 21
               }) : null,
               waiting && rows.length === 0 ? /* @__PURE__ */ jsxDEV(UsageSkeleton, { labels, lines: 6 }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 566,
+                lineNumber: 509,
                 columnNumber: 49
               }) : null,
               state.status === "ready" && rows.length === 0 ? /* @__PURE__ */ jsxDEV(Nothing, { labels, state, onward: onward(), onClear: clearSearch }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 568,
+                lineNumber: 511,
                 columnNumber: 21
               }) : null,
               state.status === "failed" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-usefailed", children: [
                 /* @__PURE__ */ jsxDEV("p", { className: "mb-2", children: labels.hubv2_usage_failed }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                  lineNumber: 572,
+                  lineNumber: 515,
                   columnNumber: 25
                 }),
                 /* @__PURE__ */ jsxDEV(
@@ -589,25 +539,25 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
                   false,
                   {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                    lineNumber: 573,
+                    lineNumber: 516,
                     columnNumber: 25
                   }
                 )
               ] }, void 0, true, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 571,
+                lineNumber: 514,
                 columnNumber: 21
               }) : null,
               rows.length > 0 && next && state.status !== "failed" ? /* @__PURE__ */ jsxDEV("div", { ref: sentinel, className: "local-dimensions-hubv2-useend", children: [
                 next.step === "courses" ? /* @__PURE__ */ jsxDEV("span", { children: fillObject(labels.hubv2_usage_read, readwords) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                  lineNumber: 581,
+                  lineNumber: 524,
                   columnNumber: 52
                 }) : null,
                 onward()
               ] }, void 0, true, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-                lineNumber: 580,
+                lineNumber: 523,
                 columnNumber: 21
               }) : null
             ]
@@ -616,29 +566,29 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 548,
+            lineNumber: 491,
             columnNumber: 13
           }
         ),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-usefoot", children: [
           rows.length > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: shownWords(labels, state) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 588,
+            lineNumber: 531,
             columnNumber: 21
           }) : null,
           scoped ? /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubv2_usage_scoped }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 590,
+            lineNumber: 533,
             columnNumber: 27
           }) : null,
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: spoken(labels, state) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-            lineNumber: 591,
+            lineNumber: 534,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-          lineNumber: 586,
+          lineNumber: 529,
           columnNumber: 13
         })
       ]
@@ -647,7 +597,7 @@ const UsageWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/UsageWindow.tsx",
-      lineNumber: 514,
+      lineNumber: 451,
       columnNumber: 9
     }
   );

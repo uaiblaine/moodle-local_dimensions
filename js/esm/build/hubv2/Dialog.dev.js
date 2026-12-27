@@ -47,6 +47,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     holds = "controls",
     rises = false,
     onClose,
+    onEscape,
     onLostFocus,
     held,
     children
@@ -79,7 +80,9 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       }
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      if (!onEscape?.()) {
+        onClose();
+      }
       return;
     }
     if (event.key !== "Tab" || !box.current) {
@@ -135,12 +138,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 181,
+        lineNumber: 185,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 179,
+      lineNumber: 183,
       columnNumber: 9
     }),
     document.body
@@ -148,13 +151,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 193,
+      lineNumber: 197,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 193,
+    lineNumber: 197,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

@@ -59,17 +59,6 @@ export type ChangeCheckerModule = {
     resetFormDirtyState: (form: HTMLElement) => void,
 };
 
-/** Local_dimensions/central/competency_links. */
-export type LinksModule = {
-    open: (opts: {
-        competencyid: number,
-        competencyname: string,
-        courseoutcomes: {value: number, label: string}[],
-        moduleoutcomes: {value: number, label: string}[],
-        onClose: (count: number | null) => void,
-    }) => Promise<void>,
-};
-
 /** Local_dimensions/central/related_competencies. */
 export type RelatedModule = {
     open: (opts: {competencyid: number, competencyname: string, frameworkid: number}) => Promise<void>,
@@ -139,7 +128,6 @@ export interface Modules {
     'jquery': JQueryModule,
     'core_form/changechecker': ChangeCheckerModule,
     'core_form/dynamicform': DynamicFormModule,
-    'local_dimensions/central/competency_links': LinksModule,
     'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,
     'local_dimensions/central/preferences': PreferencesModule,

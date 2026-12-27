@@ -35,6 +35,14 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/CourseActivities": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/CourseRow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/DeletionQuestion": {
     "eject": "risky",
     "wrap": "risky"
@@ -79,6 +87,18 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LinkableCourses": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LinkedCourses": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LinksWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/MapFoot": {
     "eject": "risky",
     "wrap": "risky"
@@ -96,6 +116,10 @@
     "wrap": "risky"
   },
   "hubv2/MoveToast": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/OutcomeSelect": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -156,6 +180,10 @@
     "wrap": "risky"
   },
   "hubv2/StructurePicker": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Tabs": {
     "eject": "risky",
     "wrap": "risky"
   },

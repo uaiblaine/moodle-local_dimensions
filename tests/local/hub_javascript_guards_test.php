@@ -34,35 +34,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class hub_javascript_guards_test extends \basic_testcase {
     /**
-     * Closing the Courses and activities modal reports the server's linked-course count.
-     *
-     * The cards on screen are only the pages Load more fetched, so counting them understates any
-     * competency linked to more courses than one page holds.
-     *
-     * @return void
-     */
-    public function test_links_modal_reports_the_server_count_on_close(): void {
-        $source = $this->source('competency_links');
-        $this->assertSame(
-            1,
-            preg_match('/on\(ModalEvents\.hidden, \(\) => \{\n(.*?)\n    \}\);/s', $source, $match),
-            'The hidden handler of the links modal was not found.'
-        );
-        $handler = $match[1];
-        $this->assertMatchesRegularExpression(
-            '/opts\.onClose\(\s*state\.totalknown\s*\?\s*state\.total\s*:\s*null\s*\)/',
-            $handler
-        );
-        $this->assertStringNotContainsString('children.length', $handler);
-
-        // The count is known only once a page has answered, and a reload forgets it again.
-        $load = $this->body($source, 'loadCourses');
-        $this->assert_in_order($load, ['state.total = response.total;', 'state.totalknown = true;']);
-        $this->assertStringContainsString('state.totalknown = false;', $this->body($source, 'reloadCourses'));
-        $this->assertMatchesRegularExpression('/\n        totalknown: false,\n/', $this->body($source, 'open'));
-    }
-
-    /**
      * A competency whose node tells no number of activities has them counted by the service behind their list, and says
      * so when more courses are left to read. An answer for a competency no longer shown writes nothing. The answer's word
      * is read before its zeros: a viewer without access gets a dash for the courses and the activities, whose word is one,
@@ -629,8 +600,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertGreaterThan(100, $workspace);
         sort($own);
         $this->assertSame([
-            'cohort_manager.js', 'competency_links.js', 'enrol_methods.js', 'participants_users.js', 'plans.js',
-            'related_competencies.js', 'roles_manager.js',
+            'cohort_manager.js', 'enrol_methods.js', 'participants_users.js', 'plans.js', 'related_competencies.js',
+            'roles_manager.js',
         ], $own);
     }
 
@@ -654,8 +625,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
                 'if (!await askSave('],
             'related_competencies' => ["removeRelated(state, event.target.closest('[data-relatedid]')).catch(notifyError);",
-                'if (!await askDelete('],
-            'competency_links' => ["removeCourse(state, event.target.closest('[data-courseid]')).catch(notifyError);",
                 'if (!await askDelete('],
         ];
         foreach ($callers as $module => $fragments) {
@@ -958,7 +927,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         // What is on its way there counts as open.
         $this->assertStringContainsString(
             'const taken = (): boolean => formRef.current !== null || asking.current !== null || deletion.open()'
-                . ' || rules.open();',
+                . " || rules.open()\n        || links.open();",
             $hub
         );
 
@@ -1000,8 +969,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
      *
      * Changes that must make it fail: leave the palette, a menu or the usage window open under the question; send a step
      * without asking; let an Undo start under a dialogue that was asked for; drop either without a word; open a deletion's window,
-     * or a rule's, under a question on its way, or the commands over a window; go to a competency whose rule was saved; read no
-     * insights again for a rule that somebody changed.
+     * a rule's or the links', under a question on its way, or the commands over a window; go to a competency whose rule was saved,
+     * or that was linked; end the offer to undo a move as the links are read again; read no insights again for a rule that somebody
+     * changed.
      *
      * @return void
      */
@@ -1038,6 +1008,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/put: \(fresh\) => \{\s*putRead\(fresh\);\s*rereadAfter\(\'rule\'\);\s*\},/',
             $rule
         );
+        // The window of the links is the same: it opens over nothing, and what was linked is read again once, which takes nobody
+        // anywhere and ends no offer to undo a move that was made since.
+        $this->assertMatchesRegularExpression(
+            '/if \(!asking\.current\) \{\s*links\.ask\(node, framework\.visible\);\s*\}/',
+            $this->between($hub, 'const openLinks = (', "\n    };")
+        );
+        $this->assertSame(1, substr_count($hub, 'links.ask('));
+        $linked = $this->between($hub, 'linksHost.current = {', "\n    };");
+        foreach (['reveal(', 'relocate(', 'refreshNode(', 'choose(', 'settled(', 'wrote('] as $takes) {
+            $this->assertStringNotContainsString($takes, $linked);
+        }
+        $this->assert_in_order($linked, ['putRead(fresh);', "rereadAfter('links');"]);
         // Under any window the commands and the walk of the findings are no keys of the workspace's.
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
             'windows.some((layer) => layer !== null)',
@@ -1303,7 +1285,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
-            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer, rules\.layer\];\s*'
+            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer, '
+                . 'rules\.layer, links\.layer\];\s*'
                 . 'const layers = \[editor, \.\.\.windows, barlayer\];\s*'
                 . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',
             $hub
@@ -1311,11 +1294,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
         $this->assertStringContainsString(
             'busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy()'
-                . " || deletion.busy() || rules.busy()\n            || writes.busy(),",
+                . " || deletion.busy() || rules.busy()\n            || links.busy() || writes.busy(),",
             $listens
         );
         $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, runs.working, deletion.working, '
-            . 'rules.working, writes.working]', $listens);
+            . 'rules.working, links.working, writes.working]', $listens);
         // What went wrong with a move outlives the workspace it was told in.
         $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
 

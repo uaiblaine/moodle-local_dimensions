@@ -6282,11 +6282,11 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 /*
- * Hide the second scrollbar on our two data-dense modals. The .modal container is position:fixed
+ * Hide the second scrollbar on our data-dense modal. The .modal container is position:fixed
  * over the viewport with overflow-y:auto, so when it is tall it shows its own scrollbar at the
- * viewport edge on top of the modal-body's. Both modals are scrollable, so the dialog always fits
+ * viewport edge on top of the modal-body's. That modal is scrollable, so the dialog always fits
  * and the container never needs to scroll. Scoped via :has(.local-dimensions-modal-sizetoggle),
- * the expander control only the links and participants modals carry, so the hub's file picker,
+ * the expander control only the participants modal carries here, so the hub's file picker,
  * TinyMCE media and confirmation modals keep their own overflow-y:auto and are never clipped.
  */
 .local-dimensions-central-page .modal:has(.local-dimensions-modal-sizetoggle) {
@@ -6386,7 +6386,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 /*
  * Group the header controls (expand/restore + close) on the right of any modal carrying the
  * expander — let the title take the remaining width. Keyed off the expander's own button so it
- * covers the participants and links modals. Core gives .modal-header .btn-close margin-left:auto,
+ * covers the participants modal. Core gives .modal-header .btn-close margin-left:auto,
  * which alone would strand the size toggles beside a short title.
  */
 .modal-header:has(.local-dimensions-modal-sizetoggle) .modal-title {
@@ -7886,151 +7886,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 
-/* ============================================
-      COURSES & ACTIVITIES MODAL (CENTRAL HUB)
-      ============================================ */
-
 /*
- * Course cards inside the "Courses & activities" modal. Rendered at body
- * level (core/modal), outside .local-dimensions-manage; the colour tokens are
- * declared on body, so they resolve here as they do inside the hub.
- * Each linked course is one bordered card; its expanded activities stay
- * inside the border, separated by a dashed rule.
- */
-.local-dimensions-central-links-card {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.5rem;
-}
-
-.local-dimensions-central-links-card + .local-dimensions-central-links-card {
-    margin-top: 0.5rem;
-}
-
-.local-dimensions-central-links-name {
-    min-width: 0;
-    font-weight: 500;
-}
-
-.local-dimensions-central-links-acts {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px dashed var(--local-dimensions-line);
-}
-
-.local-dimensions-central-links-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.05rem 0.5rem;
-    border-radius: 10px;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    text-decoration: none;
-}
-
-a.local-dimensions-central-links-badge:hover,
-a.local-dimensions-central-links-badge:focus {
-    text-decoration: underline;
-}
-
-.local-dimensions-central-links-badge-ok {
-    border: 1px solid var(--local-dimensions-success-edge);
-    background: var(--local-dimensions-success-tint);
-    color: var(--local-dimensions-success-ink);
-}
-
-a.local-dimensions-central-links-badge-ok:hover,
-a.local-dimensions-central-links-badge-ok:focus {
-    color: var(--local-dimensions-success-ink);
-}
-
-.local-dimensions-central-links-badge-warn {
-    border: 1px solid var(--local-dimensions-warning-edge);
-    background: var(--local-dimensions-warning-tint);
-    color: var(--local-dimensions-warning-ink);
-}
-
-a.local-dimensions-central-links-badge-warn:hover,
-a.local-dimensions-central-links-badge-warn:focus {
-    color: var(--local-dimensions-warning-ink);
-}
-
-/*
- * Activity rows inside an expanded course card: comfortable vertical rhythm with
- * dashed dividers; the name gets its own line, wraps to two lines and then
- * ellipsizes (full name stays on the title attribute), so the controls line
- * below never gets pushed off the edge.
- */
-.local-dimensions-central-links-act {
-    padding: 0.5625rem 0.125rem;
-}
-
-.local-dimensions-central-links-act + .local-dimensions-central-links-act {
-    border-top: 1px dashed var(--local-dimensions-line);
-}
-
-.local-dimensions-central-links-actname {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    min-width: 0;
-    line-height: 1.4;
-    word-break: break-word;
-}
-
-.local-dimensions-central-links-mtype {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    padding: 0 0.4rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.375rem;
-    background: var(--local-dimensions-surface-alt);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.7rem;
-    white-space: nowrap;
-}
-
-/* Add-activity search: in-flow result list under the input, matching the card border. */
-.local-dimensions-central-links-actsearch-list {
-    margin-top: 0.25rem;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 0.5rem;
-    background: var(--local-dimensions-surface);
-    max-height: 12rem;
-    overflow: auto;
-}
-
-.local-dimensions-central-links-actsearch-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 0.25rem 0.5rem;
-    border: 0;
-    background: var(--local-dimensions-surface);
-    text-align: left;
-    font-size: 0.875rem;
-}
-
-.local-dimensions-central-links-actsearch-item + .local-dimensions-central-links-actsearch-item {
-    border-top: 1px solid var(--local-dimensions-line);
-}
-
-.local-dimensions-central-links-actsearch-item:hover,
-.local-dimensions-central-links-actsearch-item:focus {
-    background: var(--local-dimensions-brand-tint);
-}
-
-.local-dimensions-central-links-actsearch-item:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-/*
- * Muted secondary text (course shortname, user identity) inside autocomplete suggestions:
+ * Muted secondary text (a user's identity) inside autocomplete suggestions:
  * inherit the inverted colour when the row is highlighted, instead of text-muted's fixed
  * grey that loses contrast on the active-row background.
  */
@@ -8046,15 +7903,11 @@ a.local-dimensions-central-links-badge-warn:focus {
 }
 
 /*
- * The add-course picker links the picked course immediately and then resets itself,
- * so the autocomplete's selected-items strip is never meaningful here: it sits blank
- * above the field and only flashes the picked course for an instant before its card
- * appears in the list below. Hide it — the linked-course cards are the selection.
- * The cohort and assign-user pickers in the Plans-tab participants modal follow the
- * same instant-add pattern (and only suggest entries that can still be added), so
- * their strips are hidden too.
+ * The cohort and assign-user pickers in the Plans-tab participants modal add what is picked
+ * immediately and then reset themselves, so the autocomplete's selected-items strip is never
+ * meaningful there: it sits blank above the field and only flashes the picked entry for an
+ * instant before its row appears in the list below. Hide it — the rows are the selection.
  */
-.local-dimensions-central-links .form-autocomplete-selection,
 .local-dimensions-cohort-manager .form-autocomplete-selection,
 .local-dimensions-participants .form-autocomplete-selection {
     display: none;
@@ -11545,6 +11398,8 @@ body.local-dimensions-hubv2-held {
    of a button and its class. */
 .local-dimensions-hubv2-window .btn[aria-disabled="true"],
 .local-dimensions-hubv2-window .btn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-linkswin .btn[aria-disabled="true"],
+.local-dimensions-hubv2-linkswin .btn[aria-disabled="true"]:hover,
 .local-dimensions-hubv2-question .btn[aria-disabled="true"],
 .local-dimensions-hubv2-question .btn[aria-disabled="true"]:hover {
     border-color: var(--bs-btn-disabled-border-color);
@@ -11556,6 +11411,8 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
 .local-dimensions-hubv2-window .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover,
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover,
 .local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"],
 .local-dimensions-hubv2-question .local-dimensions-hubv2-iconbtn[aria-disabled="true"]:hover {
     background-color: transparent;
@@ -11686,6 +11543,14 @@ body.local-dimensions-hubv2-held {
     border-bottom-color: var(--local-dimensions-accent);
     color: var(--local-dimensions-ink);
     font-weight: 600;
+}
+
+/* Forced colours draw a transparent edge: only the chosen tab has one there. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-usetab[aria-selected="false"] {
+        margin-bottom: 2px;
+        border-bottom: 0;
+    }
 }
 
 .local-dimensions-hubv2-usetab-count {
@@ -11840,6 +11705,403 @@ body.local-dimensions-hubv2-held {
     }
 }
 
+/* What a competency is linked to, in the frame of the usage window: two lists, a tab each. A row is a course: its name, what
+   completing it does and what removes it over a second line of facts, whose height is there from the first, so that what is said
+   of a save moves nothing. */
+.local-dimensions-hubv2-linkpanel {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.local-dimensions-hubv2-linkpanel[hidden] {
+    display: none;
+}
+
+.local-dimensions-hubv2-linkmain,
+.local-dimensions-hubv2-linkheads {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14rem 2rem;
+    align-items: center;
+    column-gap: 0.5rem;
+}
+
+.local-dimensions-hubv2-linkheads {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linkheads--stays {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.local-dimensions-hubv2-linkgroup {
+    margin: 0.75rem 0 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linkrow {
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-linkname {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+/* A course that has nothing to open stands under the names of those that have. */
+[data-course] > .local-dimensions-hubv2-linkmain > span.local-dimensions-hubv2-linkname {
+    padding-inline-start: 1.25rem;
+}
+
+.local-dimensions-hubv2-linkname .fa {
+    flex: none;
+    width: 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+/* Room for the ring, which is drawn inside, beside the chevron. */
+button.local-dimensions-hubv2-linkname {
+    margin-inline-start: -0.25rem;
+    padding-inline: 0.25rem;
+}
+
+button.local-dimensions-hubv2-linkname:hover {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linkname:focus-visible,
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linksee:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-hubv2-linkoutcome {
+    min-width: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linkoutcome .form-select {
+    width: 100%;
+}
+
+/* What takes the focus is not brought under the heading, which stays. */
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-uselist {
+    scroll-padding-top: 2.5rem;
+}
+
+/* Over the selects the heading says it, and to a screen reader the select's own name. */
+.local-dimensions-hubv2-linkword {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-linkmeta {
+    display: flex;
+    grid-column: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+    min-width: 0;
+    min-height: 1.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+/* Under the name, past the chevron. */
+[data-course] > .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkmeta {
+    padding-inline-start: 1.25rem;
+}
+
+/* Clear of the select's ring, and as tall with no word in it. */
+.local-dimensions-hubv2-linkword-state {
+    display: flex;
+    grid-column: 2 / -1;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 1.5rem;
+    padding-top: 0.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linkword-state .spinner-border {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
+.local-dimensions-hubv2-linksaved,
+.local-dimensions-hubv2-linknever {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linksaved {
+    color: var(--local-dimensions-success-ink);
+}
+
+.local-dimensions-hubv2-linknever {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-hubv2-linksee {
+    padding: 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-accent);
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-linksee:hover {
+    color: var(--local-dimensions-accent-hover);
+}
+
+/* What went wrong with a link, or never happens, and a plain fact, on lines of their own. */
+.local-dimensions-hubv2-linktrouble,
+.local-dimensions-hubv2-linkfact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-linktrouble {
+    align-items: baseline;
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-hubv2-linktrouble--refused {
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-hubv2-linkfact {
+    color: var(--local-dimensions-ink-muted);
+}
+
+/* The last activity that was linked, over what can be: the list it went up into may be out of sight. It stays under the heading,
+   whose edge is over it, and what takes the focus is not brought under it. */
+.local-dimensions-hubv2-linkmade {
+    position: sticky;
+    top: 2.125rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    margin: 0.5rem 0 0;
+    padding: 0.25rem 0;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-success-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* The words wrap beside the sign, which stays where they begin. */
+.local-dimensions-hubv2-linktrouble > .fa + span {
+    flex: 0 1 auto;
+    max-width: calc(100% - 1.5rem);
+}
+
+[data-course] > .local-dimensions-hubv2-linktrouble,
+.local-dimensions-hubv2-linkinside {
+    margin-inline-start: 1.25rem;
+}
+
+.local-dimensions-hubv2-linkinside {
+    padding-bottom: 0.5rem;
+}
+
+.local-dimensions-hubv2-linkinside > .local-dimensions-hubv2-linkheads {
+    margin-top: 0.25rem;
+}
+
+.local-dimensions-hubv2-linkactivity {
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-linkactivity-name,
+.local-dimensions-hubv2-linkoffer-name {
+    min-width: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-hubv2-linkadd.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.local-dimensions-hubv2-linkoffers {
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+.local-dimensions-hubv2-linkoffers ul {
+    margin-top: 0.5rem;
+}
+
+.local-dimensions-hubv2-linkoffer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.local-dimensions-hubv2-linkoffer-name {
+    flex: 1 1 0;
+}
+
+.local-dimensions-hubv2-linkoffer-name .local-dimensions-hubv2-linkmeta {
+    display: inline;
+}
+
+.local-dimensions-hubv2-linkoffer .btn {
+    scroll-margin-top: 2rem;
+}
+
+.local-dimensions-hubv2-linkoffer > .local-dimensions-hubv2-linktrouble {
+    flex: 1 0 100%;
+}
+
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-usefoot {
+    flex-wrap: nowrap;
+}
+
+.local-dimensions-hubv2-linkswin .local-dimensions-hubv2-usefoot > .btn {
+    flex: none;
+    margin-inline-start: auto;
+}
+
+/* Where the outcome has no room beside the name it goes under it, with its heading. */
+@media (max-width: 575.98px) {
+    .local-dimensions-hubv2-linkmain,
+    .local-dimensions-hubv2-linkheads {
+        grid-template-columns: minmax(0, 1fr) 2rem;
+    }
+
+    .local-dimensions-hubv2-linkheads > span + span {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkoutcome,
+    .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkword-state {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
+    /* At the end of the heading's line, or a save would push down what follows. */
+    .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkword-state {
+        align-self: start;
+        justify-self: end;
+    }
+
+    /* A button has room beside the name. */
+    [data-choice] > .local-dimensions-hubv2-linkmain {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkoutcome.local-dimensions-hubv2-linkoutcome--button {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    .local-dimensions-hubv2-linkmain > .local-dimensions-hubv2-linkmeta {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .local-dimensions-hubv2-linkword {
+        position: static;
+        display: block;
+        width: auto;
+        height: auto;
+        margin: 0.25rem 0;
+        clip-path: none;
+        color: var(--local-dimensions-ink-muted);
+        font-size: 0.75rem;
+        white-space: normal;
+    }
+
+    [data-course] > .local-dimensions-hubv2-linktrouble,
+    .local-dimensions-hubv2-linkinside {
+        margin-inline-start: 0.75rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-linkswin .btn,
+    .local-dimensions-hubv2-linkswin .form-select,
+    .local-dimensions-hubv2-linkswin .form-control,
+    .local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linkname,
+    .local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linksee,
+    .local-dimensions-hubv2-linkswin .local-dimensions-hubv2-linkout {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-linkswin .local-dimensions-hubv2-iconbtn {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-linkmain,
+    .local-dimensions-hubv2-linkheads {
+        grid-template-columns: minmax(0, 1fr) 14rem 2.75rem;
+    }
+
+    .local-dimensions-hubv2-linkout {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+@media (pointer: coarse) and (max-width: 575.98px) {
+    .local-dimensions-hubv2-linkmain,
+    .local-dimensions-hubv2-linkheads {
+        grid-template-columns: minmax(0, 1fr) 2.75rem;
+    }
+}
+
 .local-dimensions-hubv2-movedialog {
     max-width: 32rem;
 }
@@ -11922,6 +12184,25 @@ body.local-dimensions-hubv2-held {
     .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
         top: 0;
         max-height: calc(100vh - 1rem);
+    }
+
+    /* So do the two windows with a list, which their title, tabs, search and foot would leave half a row. Nothing of them stays
+       as it scrolls, and what scrolls is told by listscroll.ts too. */
+    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-usagewin {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkpanel,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-uselist {
+        flex: 1 0 auto;
+        overflow-y: visible;
+    }
+
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkheads--stays,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkmade,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable thead,
+    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable th {
+        position: static;
     }
 }
 
@@ -13751,7 +14032,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-central-plan-drag,
 #page-wrapper #page .local-dimensions-enrol .btn-link,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link,
-.modal .local-dimensions-central-links .btn-link,
 .modal .local-dimensions-central-related .btn-link,
 .modal .local-dimensions-cb-scroll .btn-link,
 .modal .local-dimensions-modal-footer-links .btn-link {
@@ -13766,8 +14046,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-enrol .btn-link:focus,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:focus,
-.modal .local-dimensions-central-links .btn-link:hover,
-.modal .local-dimensions-central-links .btn-link:focus,
 .modal .local-dimensions-central-related .btn-link:hover,
 .modal .local-dimensions-central-related .btn-link:focus,
 .modal .local-dimensions-cb-scroll .btn-link:hover,

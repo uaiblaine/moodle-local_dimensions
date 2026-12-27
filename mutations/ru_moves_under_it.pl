@@ -1,1 +1,1 @@
-s/ \|\| rules\.open\(\);/;/;
+s/ \|\| rules\.open\(\)//;

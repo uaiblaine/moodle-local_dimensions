@@ -16,7 +16,9 @@
 
 namespace local_dimensions\external;
 
+use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the competency activity-link external functions.
@@ -187,6 +189,113 @@ final class competency_module_links_test extends \advanced_testcase {
         $this->assertTrue(unlink_competency_module::execute($competencyid, $cmid1)['success']);
         $count = $DB->count_records('competency_modulecomp', ['competencyid' => $competencyid, 'cmid' => $cmid1]);
         $this->assertSame(0, $count);
+    }
+
+    /**
+     * Ask a service as the page does.
+     *
+     * @param string $service Its name, without the component.
+     * @param array $args Its arguments.
+     * @return array call_external_function()'s answer.
+     */
+    private function ask(string $service, array $args): array {
+        $_POST['sesskey'] = sesskey();
+        return external_api::call_external_function("local_dimensions_{$service}", $args, true);
+    }
+
+    /**
+     * What a site shows of its debugging.
+     *
+     * @return array [int $level, string $row, string $activity] each: the level, core's code for a row that is not there, and for
+     *     an activity.
+     */
+    public static function debugging_provider(): array {
+        return [
+            'in production' => [DEBUG_NONE, 'invalidrecordunknown', 'invalidrecordunknown'],
+            'under development' => [DEBUG_DEVELOPER, 'invalidrecord', 'invalidcoursemodule'],
+        ];
+    }
+
+    /**
+     * What is not there any more is refused with a code of core's, which is another where the site shows no debugging. The hub's
+     * workspace knows them all by isGone() of moves.ts, whose list is this one and the plugin's own.
+     *
+     * @param int $level The site's debugging.
+     * @param string $row The code for a row.
+     * @param string $activity The code for an activity.
+     * @return void
+     */
+    #[DataProvider('debugging_provider')]
+    public function test_what_is_gone_is_refused_with_a_code_the_workspace_knows(int $level, string $row, string $activity): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$competencyid, $courseid, $cmid, $deleted] = $this->fixture();
+        $course = ['competencyid' => $competencyid, 'courseid' => $courseid, 'ruleoutcome' => 1];
+        $module = ['competencyid' => $competencyid, 'cmid' => $cmid, 'ruleoutcome' => 1];
+        link_competency_module::execute($competencyid, $cmid);
+        set_debugging($level);
+        // The control: while they are there both are answered.
+        $this->assertFalse($this->ask('set_course_link_outcome', $course)['error']);
+        $this->assertFalse($this->ask('set_module_link_outcome', $module)['error']);
+
+        unlink_competency_course::execute($competencyid, $courseid);
+        \core_courseformat\formatactions::cm($courseid)->delete($deleted);
+        $codes = [];
+        foreach (
+            [
+                ['set_course_link_outcome', $course],
+                ['set_module_link_outcome', $module],
+                ['set_module_link_outcome', ['cmid' => $deleted] + $module],
+                ['get_competency_links', ['competencyid' => $competencyid + 1000]],
+            ] as [$service, $args]
+        ) {
+            $codes[] = $this->ask($service, $args)['exception']->errorcode;
+        }
+        $this->assertSame([$row, $row, $activity, $row], $codes);
+
+        $source = file_get_contents($CFG->dirroot . '/local/dimensions/js/esm/src/hubv2/moves.ts');
+        $this->assertSame(1, preg_match('/^const GONE = \[([^\]]+)\];$/m', $source, $found));
+        foreach (array_unique($codes) as $code) {
+            $this->assertStringContainsString("'{$code}'", $found[1]);
+        }
+    }
+
+    /**
+     * Core takes an activity of a course that is not linked, and a course under a hidden structure, for a mistake in the program,
+     * and its words say so. The window looks for the reason then, in what it reads of the course alone.
+     *
+     * @return void
+     */
+    public function test_a_link_core_has_no_room_for_is_told_by_the_reading_of_its_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$competencyid, $courseid, $cmid, $other] = $this->fixture();
+        $links = ['competencyid' => $competencyid];
+        $alone = ['competencyid' => $competencyid, 'onlycourseid' => $courseid];
+        // The control: with the course linked the activity is, and the reading has the course.
+        $this->assertFalse($this->ask('link_competency_module', ['competencyid' => $competencyid, 'cmid' => $cmid])['error']);
+        $this->assertCount(1, $this->ask('get_competency_links', $alone)['data']['items']);
+
+        unlink_competency_course::execute($competencyid, $courseid);
+        foreach ([DEBUG_NONE, DEBUG_DEVELOPER] as $level) {
+            set_debugging($level);
+            $answer = $this->ask('link_competency_module', ['competencyid' => $competencyid, 'cmid' => $other]);
+            $this->assertSame('codingerror', $answer['exception']->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('competency_modulecomp', $links));
+        $reading = $this->ask('get_competency_links', $alone)['data'];
+        $this->assertSame([[], true], [$reading['items'], $reading['canlink']]);
+
+        $frameworkid = (int) $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid], MUST_EXIST);
+        $framework = new \core_competency\competency_framework($frameworkid);
+        $framework->set('visible', 0);
+        $framework->update();
+        $answer = $this->ask('link_competency_course', ['competencyid' => $competencyid, 'courseid' => $courseid]);
+        $this->assertSame('codingerror', $answer['exception']->errorcode);
+        $this->assertSame(0, $DB->count_records('competency_coursecomp', $links));
+        $this->assertFalse($this->ask('get_competency_links', $alone)['data']['canlink']);
     }
 
     /**
