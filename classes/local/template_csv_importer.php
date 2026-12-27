@@ -106,7 +106,8 @@ class template_csv_importer {
      *
      * @param array $selections Each an array of itemkey, verdict, fingerprint, remedies and links.
      * @return array Each an array of itemkey, outcome, message and templateid.
-     * @throws \moodle_exception central_plans_import_busy when another import is still running; nothing is written.
+     * @throws \moodle_exception central_plans_import_busy when another import is still running, category_gone when the category
+     *     it is imported into was deleted meanwhile; nothing is written.
      */
     public function apply(array $selections): array {
         $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')->get_lock('template_import', 10);
@@ -127,6 +128,7 @@ class template_csv_importer {
      * @return array See apply().
      */
     private function apply_locked(array $selections): array {
+        helper::require_stored_context($this->target);
         $analyser = new template_import_analyser($this->parsed, $this->target, $this->updateexisting);
         $this->plan = $analyser->analyse();
 
@@ -273,6 +275,8 @@ class template_csv_importer {
             $templateid = $this->write_core_row($item, $row, $remedies, $isnew);
             $this->write_customfields($item, $row, $templateid, $isnew, $selection);
             $added = $this->write_links($templateid, $links);
+            // As the structures' import does: a category deleted meanwhile was seen without this template.
+            helper::require_stored_context($this->target);
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             /* Catch \Throwable, not only moodle_exception: an \Error or \TypeError escaping here

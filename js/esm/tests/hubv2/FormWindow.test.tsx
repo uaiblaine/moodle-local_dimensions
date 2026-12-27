@@ -25,8 +25,8 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
-import type {ReactNode} from 'react';
 import FormWindow, {statusOf} from '../../src/hubv2/FormWindow';
+import type {FormWindowProps} from '../../src/hubv2/FormWindow';
 import {load, notifyError} from '../../src/hubv2/amd';
 import {PATIENCE} from '../../src/hubv2/formphase';
 import type {Labels} from '../../src/hubv2/strings';
@@ -55,6 +55,9 @@ const SCALED = '<div class="fitem"><input name="shortname" id="shortname" value=
 
 /** The same, refused. */
 const REFUSED = '<div class="fitem has-danger"><input name="shortname" id="shortname" value="New"></div>';
+
+/** The same with its reason, which core does not tie to every control. */
+const SAID = REFUSED.replace('></div>', '><div class="form-control-feedback" id="error_shortname">Taken.</div></div>');
 
 /** Core_form/dynamicform, as far as the window sees it: the order of its events and of its drawing is core's. */
 class FakeForm {
@@ -90,11 +93,12 @@ class FakeForm {
     load(): Promise<unknown> {
         return FakeForm.failing ? Promise.reject(new Error('refused')) : Promise.resolve().then(() => this.updateForm());
     }
-    updateForm(): void {
-        this.draw(FakeForm.html);
+    updateForm(answer: {html: string} = {html: FakeForm.html}): void {
+        this.draw(answer.html);
     }
-    refuse(): void {
-        this.draw(REFUSED);
+    // As core does, through what the window may have put in its place.
+    refuse(html: string = REFUSED): void {
+        this.updateForm({html});
         this.trigger(EVENTS.SERVER_VALIDATION_ERROR);
     }
     enableButtons(): void {
@@ -128,7 +132,7 @@ const onLostFocus = jest.fn();
  * @param {object} extra More of the window's props.
  * @returns {Promise} Resolves with what closes it as its owner would.
  */
-const open = async(extra: {section?: string, links?: ReactNode} = {}): Promise<{close: () => void}> => {
+const open = async(extra: Partial<FormWindowProps> = {}): Promise<{close: () => void}> => {
     const page = document.createElement('div');
     page.id = 'page-wrapper';
     page.innerHTML = '<button id="opener">Row</button><div id="root"></div>';
@@ -462,9 +466,10 @@ describe('a save nobody answers', () => {
         const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
         fireEvent.keyDown(box(), {key: 'Escape'});
         expect(question()).toHaveAccessibleDescription('hubv2_form_leave');
-        await act(async() => FakeForm.last.refuse());
+        await act(async() => FakeForm.last.refuse(SAID));
         expect([question(), onClose.mock.calls.length]).toEqual([null, 0]);
         expect(document.activeElement).toBe(document.getElementById('shortname'));
+        expect(document.activeElement).toHaveAccessibleDescription('Taken.');
         rects.mockRestore();
     });
 
@@ -473,14 +478,15 @@ describe('a save nobody answers', () => {
         const form = FakeForm.last;
         close();
         form.trigger(EVENTS.FORM_SUBMITTED, {competencyid: 7});
-        expect(onSaved).toHaveBeenCalledWith({competencyid: 7});
+        expect(onSaved).toHaveBeenCalledWith({competencyid: 7}, true);
     });
 
     it('says when it was refused after the window closed, and draws nothing', async() => {
         const {close} = await waitInVain();
         const form = FakeForm.last;
         close();
-        form.trigger(EVENTS.SERVER_VALIDATION_ERROR);
+        form.refuse();
+        expect(form.container.innerHTML).not.toContain('has-danger');
         await waitFor(() => expect(addToast).toHaveBeenCalledWith('hubv2_form_refusedlate', {type: 'danger'}));
     });
 });
@@ -519,7 +525,7 @@ describe('saving', () => {
         act(() => {
             FakeForm.last.trigger(EVENTS.FORM_SUBMITTED, {competencyid: 7});
         });
-        expect(onSaved).toHaveBeenCalledWith({competencyid: 7});
+        expect(onSaved).toHaveBeenCalledWith({competencyid: 7}, false);
         expect(question()).toBeNull();
     });
 
@@ -529,9 +535,10 @@ describe('saving', () => {
         // Jsdom lays nothing out: every element is drawn.
         const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
         fireEvent.click(save());
-        act(() => FakeForm.last.refuse());
+        act(() => FakeForm.last.refuse(SAID));
         rects.mockRestore();
         expect(document.activeElement).toBe(document.getElementById('shortname'));
+        expect(document.activeElement).toHaveAccessibleDescription('Taken.');
         expect(save()).not.toHaveAttribute('aria-disabled');
         // Leaving the page asks too: core reads it on the form.
         expect(FakeForm.last.container.querySelector('form')?.dataset.formDirty).toBe('true');
@@ -610,5 +617,159 @@ describe('a form that does not come', () => {
         unmount();
         FakeForm.last.updateForm();
         expect(container.querySelector('form')).toBeNull();
+    });
+});
+
+describe('a form that takes long', () => {
+    const WORDS = {sending: 'SENDING', waiting: 'STILL', leavetitle: 'hubv2_form_leave_title', leave: 'GOES ON', lost: 'LOST',
+        refusedlate: 'REFUSED.'};
+    const BUSY = {errorcode: 'busy', message: 'Another <one> is running.'};
+    const send = (): HTMLElement => screen.getByRole('button', {name: 'Import'});
+    const line = (): Element | null => box().querySelector('.local-dimensions-hubv2-dialog-foot [role="status"]');
+
+    /**
+     * Send it, and close its window once it was waited for for long enough.
+     *
+     * @returns {Promise} Resolves with the form, which goes on, and with what is run as it ends.
+     */
+    const leave = async(): Promise<{form: FakeForm, ended: jest.Mock}> => {
+        const ended = jest.fn();
+        const onLeft = jest.fn(() => ended);
+        const {close} = await open({submit: 'Import', words: WORDS, fits: true, onLeft});
+        jest.useFakeTimers();
+        fireEvent.click(send());
+        act(() => {
+            jest.advanceTimersByTime(PATIENCE);
+        });
+        jest.useRealTimers();
+        const form = FakeForm.last;
+        fireEvent.keyDown(box(), {key: 'Escape'});
+        expect([question(), onLeft.mock.calls.length]).toEqual([expect.anything(), 0]);
+        expect(question()).toHaveAccessibleDescription('GOES ON');
+        await answer('hubv2_form_leave_button');
+        expect([onLeft.mock.calls.length, onClose.mock.calls.length, ended.mock.calls.length]).toEqual([1, 1, 0]);
+        close();
+        return {form, ended};
+    };
+
+    it('says its own words while it waits, in sight, and has its own button', async() => {
+        await open({submit: 'Import', words: WORDS, fits: true});
+        expect(screen.queryByRole('button', {name: 'core:savechanges'})).toBeNull();
+        expect(line()).toHaveClass('visually-hidden');
+        jest.useFakeTimers();
+        fireEvent.click(send());
+        expect(line()).toHaveTextContent('SENDING');
+        expect(line()).not.toHaveClass('visually-hidden');
+        act(() => {
+            jest.advanceTimersByTime(PATIENCE);
+        });
+        jest.useRealTimers();
+        expect(line()).toHaveTextContent('STILL');
+        expect(line()).not.toHaveClass('visually-hidden');
+    });
+
+    it('tells in the window why it came to nothing, the server\'s words or that nobody knows, and is sent again', async() => {
+        await open({submit: 'Import', words: WORDS});
+        fireEvent.click(send());
+        act(() => {
+            FakeForm.last.trigger(EVENTS.ERROR, BUSY);
+        });
+        expect(screen.getByRole('alert')).toHaveTextContent('Another <one> is running.');
+        expect(notifyError).not.toHaveBeenCalled();
+        fireEvent.click(send());
+        expect(screen.queryByRole('alert')).toBeNull();
+        act(() => {
+            FakeForm.last.trigger(EVENTS.ERROR, new Error('Failed to fetch'));
+        });
+        expect(screen.getByRole('alert')).toHaveTextContent('LOST');
+        expect(FakeForm.last.sent).toBe(2);
+        // What a field was refused for goes as it is sent again, and not from a form that is saved in a moment.
+        fireEvent.click(send());
+        act(() => FakeForm.last.refuse());
+        await act(async() => undefined);
+        expect(FakeForm.last.container.querySelector('.has-danger')).not.toBeNull();
+        fireEvent.click(send());
+        expect(FakeForm.last.container.querySelector('.has-danger')).toBeNull();
+    });
+
+    it('says so to its owner as it is left, and again as it ends, with the answer that came after', async() => {
+        const {form, ended} = await leave();
+        form.trigger(EVENTS.FORM_SUBMITTED, {frameworkid: 7});
+        expect([onSaved.mock.calls, ended.mock.calls.length]).toEqual([[[{frameworkid: 7}, true]], 1]);
+    });
+
+    const ENDS: [string, (form: FakeForm) => void, string][] = [
+        ['refused on a field', (form) => form.refuse(`${REFUSED}<div class="form-control-feedback">Taken &amp; gone.</div>`),
+            'REFUSED. Taken &amp; gone.'],
+        ['refused', (form) => form.trigger(EVENTS.ERROR, BUSY), 'REFUSED. Another &lt;one&gt; is running.'],
+        ['lost', (form) => form.trigger(EVENTS.ERROR, new Error('Failed to fetch')), 'LOST'],
+    ];
+    it.each(ENDS)('is named in the page, with the reason, when it was left and then %s', async(name, end, words) => {
+        const {form, ended} = await leave();
+        end(form);
+        await waitFor(() => expect(addToast.mock.calls).toEqual([[words, {type: 'danger', autohide: false}]]));
+        expect([ended.mock.calls.length, (notifyError as jest.Mock).mock.calls.length]).toEqual([1, 0]);
+    });
+
+    it('is told of in the page once the window that is open by then has closed, and not in it', async() => {
+        const {form} = await leave();
+        document.getElementById('page-wrapper')?.remove();
+        const {close} = await open();
+        expect(FakeForm.last).not.toBe(form);
+        form.trigger(EVENTS.ERROR, BUSY);
+        await act(async() => undefined);
+        expect(addToast).not.toHaveBeenCalled();
+        close();
+        await waitFor(() => expect(addToast.mock.calls)
+            .toEqual([['REFUSED. Another &lt;one&gt; is running.', {type: 'danger', autohide: false}]]));
+    });
+
+    it.each([[false, 'STILL', 'GOES ON'], [true, 'WAITS', 'ALL WAITS']])('has other words when its box is ticked: %s',
+        async(ticked, waiting, leaving) => {
+            FakeForm.html = `${FORM}<input type="hidden" name="update" value="0"><input type="checkbox" name="update" value="1">`;
+            await open({submit: 'Import', words: {...WORDS, ticked: {box: 'update', waiting: 'WAITS', leave: 'ALL WAITS'}}});
+            (FakeForm.last.container.querySelector('[type="checkbox"]') as HTMLInputElement).checked = ticked;
+            jest.useFakeTimers();
+            fireEvent.click(send());
+            expect(line()).toHaveTextContent('SENDING');
+            act(() => {
+                jest.advanceTimersByTime(PATIENCE);
+            });
+            jest.useRealTimers();
+            expect(line()).toHaveTextContent(new RegExp(`^${waiting}$`));
+            fireEvent.keyDown(box(), {key: 'Escape'});
+            expect(question()).toHaveAccessibleDescription(leaving);
+        });
+
+    it('is no import that goes on when it is closed before it is sent', async() => {
+        const onLeft = jest.fn();
+        await open({submit: 'Import', words: WORDS, onLeft});
+        fireEvent.click(screen.getByRole('button', {name: 'core:cancel'}));
+        expect([onLeft.mock.calls.length, onClose.mock.calls.length]).toEqual([0, 1]);
+    });
+});
+
+describe('what stands beside the window', () => {
+    it('is told whether the form takes changes: not while it is being saved, and again once it was refused', async() => {
+        await open({beside: (host, ready) => <output>{ready ? 'READY' : 'BUSY'}</output>});
+        expect(await screen.findByText('READY')).toBeInTheDocument();
+        fireEvent.click(save());
+        expect(screen.getByText('BUSY')).toBeInTheDocument();
+        act(() => FakeForm.last.refuse());
+        await act(async() => undefined);
+        expect(screen.getByText('READY')).toBeInTheDocument();
+    });
+
+    it('comes once the form is there, is given its element, and has its own keys', async() => {
+        const hosts: HTMLElement[] = [];
+        await open({beside: (host) => {
+            hosts.push(host);
+            return <button type="button">Beside</button>;
+        }});
+        const beside = await screen.findByRole('button', {name: 'Beside'});
+        expect(hosts[0].querySelector('form')).not.toBeNull();
+        expect(box()).not.toContainElement(beside);
+        fireEvent.keyDown(beside, {key: 'Escape'});
+        expect(onClose).not.toHaveBeenCalled();
     });
 });

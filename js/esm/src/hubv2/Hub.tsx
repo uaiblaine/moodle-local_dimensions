@@ -2760,6 +2760,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const runStructure = useStructures({
         labels,
         structures: props.structures,
+        place: contextName(labels, props.context),
         places,
         /**
          * Open the form's window.
@@ -2811,11 +2812,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
              *
              * @param {number} id The structure.
              * @param {object} words The words.
-             * @param {Function|null} undo What undoes it.
+             * @param {Function|null} undo What undoes it, or what its button does instead.
+             * @param {string} way The word of the button then.
              * @returns {void}
              */
-            notify: (id, words, undo) => moves.notify(words, {
+            notify: (id, words, undo, way) => moves.notify(words, {
                 undo,
+                way,
                 /**
                  * Give the focus to the structure's row, or to the bar.
                  *
@@ -5077,18 +5080,14 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 {keysWindow()}
                 {form ? (
                     <FormWindow
+                        {...form}
                         labels={labels}
-                        title={form.title}
-                        formclass={form.formclass}
-                        args={form.args}
-                        section={form.section}
-                        links={form.links}
-                        onSaved={(answer) => {
+                        onSaved={(answer, late) => {
                             // It may come after the person stopped waiting, with another form open.
                             if (formRef.current === form) {
                                 showForm(null);
                             }
-                            form.saved(answer);
+                            form.saved(answer, late);
                         }}
                         onClose={() => showForm(null)}
                         onUnread={form.unread}

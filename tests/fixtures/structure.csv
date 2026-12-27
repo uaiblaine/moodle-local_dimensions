@@ -1,0 +1,5 @@
+"parentidnumber","idnumber","shortname","description","descriptionformat","scalevalues","scaleconfiguration","ruletype","ruleoutcome","ruleconfig","relatedidnumbers","exportid","isframework","taxonomies","cf_bgcolor","cf_textcolor","cf_tag1","cf_tag2","cf_type","cf_enrollmentfilter","cf_singlecourseredirect","cf_lockedcardmode","cf_showlockeddate"
+"","IMPFW","Imported structure","<p>Made by the export.</p>","1","Not yet competent,Competent","[{""scaleid"":""2""},{""id"":1,""scaledefault"":0,""proficient"":0},{""id"":2,""scaledefault"":1,""proficient"":1}]","","","","","","1","competency,competency,competency,competency","","","","","","","","",""
+"","IMP1","Imported domain","","1","","","","0","null","","1","","","","","","","","","","",""
+"IMP1","IMP1A","Imported leaf","","1","","","","0","null","","2","","","","","","","","","","",""
+"","IMP2","Imported skill","","1","Low,High","[{""scaleid"":""3""},{""id"":1,""scaledefault"":0,""proficient"":0},{""id"":2,""scaledefault"":1,""proficient"":1}]","","0","null","","3","","","","","","","","","","",""

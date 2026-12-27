@@ -23,6 +23,7 @@
 
 import {load} from './amd';
 import type {AjaxRequest} from './amd';
+import {plainText} from './html';
 import type {FieldEntry} from './bulk';
 import type {ReadAsk, Reading} from './moves';
 import {PAGE_MAX} from './movesteps';
@@ -496,3 +497,13 @@ export const countCompetencies = (frameworkid: number): Promise<number> =>
     call<number>('core_competency_count_competencies', {
         filters: [{column: 'competencyframeworkid', value: String(frameworkid)}],
     });
+
+/**
+ * The values of a scale, in their order, by the numbers the marks on them go by.
+ *
+ * @param {number} scaleid The scale.
+ * @returns {Promise} Resolves with the values, whose names core answers escaped, in plain text.
+ */
+export const scaleValues = (scaleid: number): Promise<{id: number, name: string}[]> =>
+    call<{id: number, name: string}[]>('core_competency_get_scale_values', {scaleid})
+        .then((values) => values.map(({id, name}) => ({id: Number(id), name: plainText(name)})));

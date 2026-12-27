@@ -360,7 +360,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
                 'format' => $competency->get('descriptionformat'),
             ];
             $data->scaleid = $competency->get('scaleid');
-            $data->scaleconfiguration = $competency->get('scaleconfiguration');
+            $data->scaleconfiguration = helper::scaleconfig_as_core((string) $competency->get('scaleconfiguration'));
             $data->parentid = (int) $competency->get('parentid');
             competency_handler::create()->instance_form_before_set_data_with_image($data);
         }
@@ -493,8 +493,35 @@ class competency_dynamic_form extends \core_form\dynamic_form {
     }
 
     /**
-     * Validate id number uniqueness within the framework, the parent against what the form showed, the custom fields and
-     * the custom SCSS.
+     * What is wrong with a scale of the competency's own, which core's save would refuse with an exception and no field.
+     *
+     * The rules are competency::validate_scaleid()'s and validate_scaleconfiguration()'s. The structure's scale is always let back
+     * in, as there. A scale the select no longer offers, as one deleted since it was drawn, is dropped from the values: that is no
+     * choice of the structure's.
+     *
+     * @param array $data The submitted values.
+     * @return string The refusal, '' for none.
+     */
+    private function scale_error(array $data): string {
+        if (!isset($data['scaleid']) && $this->optional_param('scaleid', 0, PARAM_INT) > 0) {
+            return get_string('competency_scale_gone', 'local_dimensions');
+        }
+        $scaleid = (int) ($data['scaleid'] ?? 0);
+        $configuration = (string) ($data['scaleconfiguration'] ?? '');
+        if ($scaleid <= 0) {
+            return '';
+        }
+        $competency = $this->get_competencyid() ? competency::get_record(['id' => $this->get_competencyid()]) : false;
+        if ($competency && (int) $competency->get('scaleid') !== $scaleid && $competency->has_user_competencies()) {
+            return get_string('errorscalealreadyused', 'core_competency');
+        }
+        return helper::scaleconfig_is_complete($configuration) && helper::scaleconfig_is_of($configuration, $scaleid)
+            ? '' : get_string('central_frameworks_scaleincomplete', 'local_dimensions');
+    }
+
+    /**
+     * Validate id number uniqueness within the framework, the parent against what the form showed, the scale, the custom fields
+     * and the custom SCSS.
      *
      * @param array $data
      * @param array $files
@@ -515,6 +542,11 @@ class competency_dynamic_form extends \core_form\dynamic_form {
         $parenterror = $this->parent_change($data)['error'];
         if ($parenterror !== '') {
             $errors['parentid'] = $parenterror;
+        }
+
+        $scaleerror = $this->scale_error($data);
+        if ($scaleerror !== '') {
+            $errors['scaleid'] = $scaleerror;
         }
 
         // The fields' own rules (required, unique values, lengths), as core's forms apply them.

@@ -725,7 +725,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         // An answer that comes after its window was left closes no other.
         $this->assertMatchesRegularExpression(
-            '/if \(formRef\.current === form\) \{\s*showForm\(null\);\s*\}\s*form\.saved\(answer\);/',
+            '/if \(formRef\.current === form\) \{\s*showForm\(null\);\s*\}\s*form\.saved\(answer, late\);/',
             $hub
         );
         $this->assertSame(1, substr_count($hub, 'formRef.current = '));

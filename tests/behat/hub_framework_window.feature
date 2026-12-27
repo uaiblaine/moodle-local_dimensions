@@ -90,16 +90,52 @@ Feature: Edit a structure in the workspace's window
     Then the focused element is "Scale" "field"
     And "Configure scale" "button" should be visible
     And I click on "Configure scale" "button" in the "Edit structure" "dialogue"
-    And I should see "Proficient" in the "Configure scale" "dialogue"
-    And I click on "Cancel" "button" in the "Configure scale" "dialogue"
-    And "Configure scale" "dialogue" should not exist
+    # The marks the form holds, in the workspace's own window over the form's.
+    And the field with xpath "//input[@aria-label='C: Default']" matches value "1"
+    And the field with xpath "//input[@aria-label='D: Proficient']" matches value "1"
+    And the field with xpath "//input[@aria-label='B: Proficient']" matches value ""
+    And ".modal.show" "css_element" should not exist
+    And I click on "Cancel" "button" in the "Configure scale: Test scale 1" "dialogue"
+    And "Configure scale: Test scale 1" "dialogue" should not exist
     And the focused element is "Configure scale" "button" in the "Edit structure" "dialogue"
     And I click on "Configure scale" "button" in the "Edit structure" "dialogue"
-    And I click on "[data-value='2'] [data-role='proficient']" "css_element" in the "Configure scale" "dialogue"
-    And I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    And I click on "[aria-label='B: Proficient']" "css_element" in the "Configure scale: Test scale 1" "dialogue"
+    And I click on "Apply" "button" in the "Configure scale: Test scale 1" "dialogue"
+    And "Configure scale: Test scale 1" "dialogue" should not exist
+    And the focused element is "Configure scale" "button" in the "Edit structure" "dialogue"
     And I should see "Configured" in the "Edit structure" "dialogue"
     And I click on "Cancel" "button" in the "Edit structure" "dialogue"
     And I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
+
+  Scenario: Marks missing are said in the scale's window, and each layer over the form closes alone
+    Given I press the alt enter key
+    And I should see "Configured" in the "[data-region='scaleconfig-summary']" "css_element"
+    # The marks of one scale mean nothing on another.
+    When I set the field "Scale" in the "Edit structure" "dialogue" to "Default competence scale"
+    Then I should not see "Configured" in the "Edit structure" "dialogue"
+    And I click on "Configure scale" "button" in the "Edit structure" "dialogue"
+    And I click on "Apply" "button" in the "Configure scale: Default competence scale" "dialogue"
+    And I should see "Choose the default value." in the "Configure scale: Default competence scale" "dialogue"
+    And I should see "Tick at least one proficient value." in the "Configure scale: Default competence scale" "dialogue"
+    And the focused element is "//input[@aria-label='Not yet competent: Default']" "xpath_element"
+    And I click on "[aria-label='Not yet competent: Default']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I should not see "Choose the default value." in the "Configure scale: Default competence scale" "dialogue"
+    And I click on "Apply" "button" in the "Configure scale: Default competence scale" "dialogue"
+    And the focused element is "//input[@aria-label='Not yet competent: Proficient']" "xpath_element"
+    And I press the escape key
+    And I should see "What you changed here has not been saved." in the "Close without saving?" "dialogue"
+    And I press the escape key
+    And "Close without saving?" "dialogue" should not exist
+    And the focused element is "//input[@aria-label='Not yet competent: Proficient']" "xpath_element"
+    # A default that is not proficient is warned of, and let be.
+    And I click on "[aria-label='Competent: Proficient']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I should see "The default value is not proficient" in the "Configure scale: Default competence scale" "dialogue"
+    And I press the escape key
+    And I click on "Discard changes" "button" in the "Close without saving?" "dialogue"
+    And "Configure scale: Default competence scale" "dialogue" should not exist
+    And "Edit structure" "dialogue" should exist
+    And the focused element is "Configure scale" "button" in the "Edit structure" "dialogue"
+    And I should not see "Configured" in the "Edit structure" "dialogue"
 
   Scenario: On the map the focus goes back to the structure's card
     Given I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
@@ -111,7 +147,7 @@ Feature: Edit a structure in the workspace's window
     And "Structure: Renamed on the map" "button" should exist
     And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][@data-id='f']" "xpath_element"
 
-  Scenario: "New structure" opens in the same window, and the import keeps Moodle's own dialogue
+  Scenario: "New structure" and the import open in the same window, each with its own button
     When I click on "Structure: Behat framework" "button"
     And I click on "New structure" "button" in the "[data-region='structure-picker']" "css_element"
     Then ".local-dimensions-hubv2-window" "css_element" should exist
@@ -123,8 +159,15 @@ Feature: Edit a structure in the workspace's window
     And the focused element is "Structure: Behat framework" "button"
     When I press the enter key
     And I click on "Import from CSV" "button" in the "[data-region='structure-picker']" "css_element"
-    Then ".modal.show .modal-form-dialogue" "css_element" should exist
-    And ".local-dimensions-hubv2-window" "css_element" should not exist
+    Then ".local-dimensions-hubv2-window" "css_element" should exist
+    And ".modal.show" "css_element" should not exist
+    And I should see "CSV file" in the "Import structure from CSV" "dialogue"
+    And "Import" "button" should exist in the "Import structure from CSV" "dialogue"
+    And "Save changes" "button" should not exist in the "Import structure from CSV" "dialogue"
+    And I press the escape key
+    And "Import structure from CSV" "dialogue" should not exist
+    And "Close without saving?" "dialogue" should not exist
+    And the focused element is "Structure: Behat framework" "button"
 
   Scenario: A new structure that was refused still says that its scale is configured, and is saved with it
     Given I click on "Structure: Behat framework" "button"
@@ -132,10 +175,11 @@ Feature: Edit a structure in the workspace's window
     And I set the following fields in the "New structure" "dialogue" to these values:
       | Name      | Third framework |
       | ID number | BF2             |
+    And I set the field "Scale" in the "New structure" "dialogue" to "Default competence scale"
     And I click on "Configure scale" "button" in the "New structure" "dialogue"
-    And I click on "[data-value='2'] [data-role='default']" "css_element" in the "Configure scale" "dialogue"
-    And I click on "[data-value='2'] [data-role='proficient']" "css_element" in the "Configure scale" "dialogue"
-    And I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    And I click on "[aria-label='Competent: Default']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I click on "[aria-label='Competent: Proficient']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I click on "Apply" "button" in the "Configure scale: Default competence scale" "dialogue"
     And I should see "Configured" in the "[data-region='scaleconfig-summary']" "css_element"
     When I click on "Save changes" "button" in the "New structure" "dialogue"
     Then I should see "This ID number is already in use" in the "New structure" "dialogue"

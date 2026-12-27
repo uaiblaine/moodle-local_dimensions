@@ -1,1 +1,1 @@
-s/places\.leaving\(\) \|\| places\.show\(made/places.show(made/;
+s/if \(!latest\.current\.places\.leaving\(\)\) \{(\s+latest\.current\.places\.show\(made)/if (true) {$1/;

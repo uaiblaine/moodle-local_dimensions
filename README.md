@@ -191,8 +191,11 @@ takes it off the tree. When the structure cannot be read at that moment nothing 
 dialogue.
 
 **Edit structure** opens the framework's form in the same window, with a link to the scales page for who may open it, and
-**Configure scale** opens it at the scale, **Level names** at the first level's. **New structure** opens it empty; the import
-uses Moodle's dialogue. A framework that somebody else deleted meanwhile is said to be gone, drawn or saved, and nothing is
+**Configure scale** opens it at the scale, **Level names** at the first level's. **New structure** opens it empty. The form's own
+**Configure scale** button opens a small window over it, a line for each value of the scale with its **Default** and its **Proficient**
+mark. **Apply** puts the marks in the form, which saves them. A column without a mark is said under the values; a default that is
+not proficient, which a rule would give without completing anything, and a scale that ratings were given on are told and stop
+nothing. Another scale clears the marks. A framework that somebody else deleted meanwhile is said to be gone, drawn or saved, and nothing is
 made in its place. So is a course category: what was being made or imported for it, a framework or a learning plan template, is not
 made at the site.
 
@@ -435,13 +438,25 @@ The workspace is a React component built into one file, `js/esm/build/bundle.js`
 
 ### Importing a structure
 
-**Import from CSV** is at the foot of the structures' list, and **Export to CSV** in the menu of the structure shown. An import with
-*Update the existing structure*
+**Import from CSV** is at the foot of the structures' list, and where there is no structure yet, and **Export to CSV** in the menu
+of the structure shown. An import with *Update the existing structure*
 writes the file over the structure of the same ID number: a description or a completion rule the file
-leaves empty is emptied, a hidden structure stays hidden, and no competency is removed. A file with a
-competency whose parent it does not have, with a row without an ID number or a short name, with an ID
-number two rows have, or with a description format Moodle does not have, and a new structure whose ID
-number the site already uses, are refused before anything is written.
+leaves empty is emptied, a hidden structure stays hidden, competencies keep the scale they have, and no competency is removed. A
+file with a competency whose parent it does not have, with a row without an ID number or a short name, with an ID
+number two rows have, or with a description format Moodle does not have, a new structure whose ID
+number the site already uses, and a scale the site does not have and you may not create, are refused before anything is written, and
+said on the file. A long list of rows is cut at twenty, with how many more there are.
+
+A large file takes a while: 3,000 competencies took between 24 and 51 seconds on a developer's machine. The window says so after eight
+seconds and can be closed, after a question, and the rest of the hub used meanwhile. While an existing structure is updated, what you
+open or change on the site waits for the import instead: a change made to the structure halfway would put old values back. A change made
+by somebody else is not held, so agree on the moment with whoever manages the same structure.
+
+"Importing…" stands at the foot of the structures' list until it ends, and how it ended is told in the page, once no window is open; it
+takes nobody to the structure then. The message has **Show it** when the structure on the screen was updated, and names the context when
+the page is on another one. Where there was no structure, the page says that it ended, with **Show it**. One import runs at a time in the
+whole site; another one waits ten seconds and is refused. When the course category is deleted while the import runs, nothing is
+imported.
 
 ### Competencies and their rules
 

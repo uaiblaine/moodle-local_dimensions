@@ -8,6 +8,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { load } from "./amd";
+import { plainText } from "./html";
 import { PAGE_MAX } from "./movesteps";
 import { ROOT } from "./tree";
 const PATIENCE = 9e4;
@@ -116,6 +117,7 @@ const updateRule = /* @__PURE__ */ __name((id, config) => call("core_competency_
 const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_competency_count_competencies", {
   filters: [{ column: "competencyframeworkid", value: String(frameworkid) }]
 }), "countCompetencies");
+const scaleValues = /* @__PURE__ */ __name((scaleid) => call("core_competency_get_scale_values", { scaleid }).then((values) => values.map(({ id, name }) => ({ id: Number(id), name: plainText(name) }))), "scaleValues");
 export {
   CATEGORY_PAGE,
   PATIENCE,
@@ -141,6 +143,7 @@ export {
   readUsage,
   relatedTo,
   renameCompetency,
+  scaleValues,
   search,
   searchCategories,
   sendMoves,

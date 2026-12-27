@@ -24,6 +24,7 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {createRef} from 'react';
 import {menuActionsFor} from '../../src/hubv2/commands';
+import {leaveImport} from '../../src/hubv2/importing';
 import {listStructures} from '../../src/hubv2/repository';
 import type {Labels} from '../../src/hubv2/strings';
 import StructurePicker, {forgetPicker} from '../../src/hubv2/StructurePicker';
@@ -401,5 +402,30 @@ describe('opened again', () => {
         await settle();
         press('ArrowDown');
         expect(onRow()).toBe('Maths');
+    });
+});
+
+describe('an import whose window was closed', () => {
+    it('is said to go on at the list\'s foot until it ends, and its structure is in the list then', async() => {
+        jest.useFakeTimers();
+        server = [item(1, 'Maths')];
+        asked.mockImplementation((request: StructureRequest) => Promise.resolve(answer(request)));
+        await open();
+        expect(screen.queryByText('central_frameworks_importing')).toBeNull();
+        let ended: () => void = () => undefined;
+        act(() => {
+            ended = leaveImport(jest.fn());
+        });
+        expect(screen.getByText('central_frameworks_importing')).toHaveAttribute('role', 'status');
+        const before = asked.mock.calls.length;
+        server = [item(1, 'Maths'), item(2, 'Imported')];
+        act(() => ended());
+        expect(screen.queryByText('central_frameworks_importing')).toBeNull();
+        await act(async() => {
+            await jest.advanceTimersByTimeAsync(1);
+        });
+        expect(asked).toHaveBeenCalledTimes(before + 1);
+        expect(screen.getByText('Imported')).toBeInTheDocument();
+        jest.useRealTimers();
     });
 });

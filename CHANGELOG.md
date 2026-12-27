@@ -34,6 +34,52 @@ Version `2026100577`.
   move, the row being moved, the button whose menu is open, the lines between groups, the message about a move, what is being read. The
   current row keeps its edge while it is open.
 
+### Changed: a structure's scale and the import of a structure in the hub's workspace
+
+Version `2026100576`.
+
+- ***Configure scale* is a window of the workspace** over the structure's form: a table of the scale's values, with the default and the
+  proficient ones. *Apply* fills the form, which saves them. What is missing is said under the table, with the focus on it, in place of a
+  third dialogue. A default that is not proficient, and a scale that ratings were given on, are told and stop nothing. Marks that were
+  changed are asked about before they are lost. While the form is being saved the button does nothing.
+- With no scale chosen the button says "Choose a scale first." on the field. It used to do nothing.
+- ***Import from CSV* is a window of the workspace**, with its own button. It says "Importing…" from the press on and, after eight seconds,
+  that a large file can take minutes. It can be closed then, after a question, and the rest of the hub used while the import goes on: the
+  session is let go before it begins. An import that updates a structure keeps the session, and says that what you open or change waits
+  for it: a competency moved halfway would get its old name and description back.
+- **An import that ends after its window was closed takes nobody anywhere.** The page says how it ended, once no other window is open, and
+  an open list of structures shows the new one. When it updated the structure on screen, the message has *Show it*, also when the tab was
+  drawn again meanwhile; on another context it names the one the structure is in. "Importing…" stands at the foot of the list, and
+  where there is no structure, until then; there the page then says that it is over, with *Show it*.
+- **A file that is refused is said to a screen reader**: the reason is read with the button that chooses the file.
+- **One import at a time in the whole site.** Another one waits ten seconds and is refused, with what to do.
+- **A structure that is already in the context is refused with the way on**: the box that updates it, named, or another ID number.
+- Under that box, once it is ticked: what the file leaves empty is erased, and competencies keep the scale they have. Its help says that
+  too, and that related competencies are added and never removed.
+- A list of wrong rows is cut at twenty of each kind, with how many more there are.
+- No capability, setting, table or service changed.
+
+### Fixed: scales that Moodle's own dialogue opened without their marks
+
+Version `2026100576`.
+
+- **A structure or a competency that came from a file kept its scale's number in a form Moodle's dialogue does not recognise**: it opened
+  without the marks, and saving it lost them. The import writes it as Moodle does, and both forms mend what was stored as they open. Moodle's
+  own page of such a structure is right once it was saved here.
+- **A competency's own scale without its marks, with the marks of another scale, or changed after somebody was rated**, was an error page.
+  Each is said on the field. So is a structure's scale that was pinned by a rating while its form was open.
+- **A site scale the file needs and you may not create** is said on the file as the form is sent, not after it.
+- **A competency's scale that was deleted while its form was open** was saved as the structure's, and the marks with it lost. It is refused
+  on the field.
+
+### Fixed: what was imported into a category that was being deleted
+
+Version `2026100576`.
+
+- **A structure imported into a course category that somebody deleted meanwhile stayed where nobody could open or delete it**, and its ID
+  number ended every later import of it in "Can't find data record in database". The import is refused whole, and an ID number that such a
+  structure still has is said to be in use. The import of learning plan templates had both.
+
 ### Changed: linking courses and activities in the hub's workspace
 
 Version `2026100575`.

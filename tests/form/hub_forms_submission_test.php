@@ -394,4 +394,194 @@ final class hub_forms_submission_test extends \advanced_testcase {
         $this->assertNotFalse($row, 'The SCSS was saved');
         $this->assertSame((int) FORMAT_PLAIN, (int) $row->valueformat);
     }
+
+    /**
+     * A competency's own scale is refused on its field while its marks are missing, or are another scale's, and so is another scale
+     * once somebody was rated: core answers each with an exception and no field. The structure's scale is always let back in.
+     *
+     * Change that must make it fail: leave any of them to core.
+     *
+     * @return void
+     */
+    public function test_a_competencys_scale_is_refused_on_its_field(): void {
+        $category = $this->category();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['contextid' => $category->id]);
+        [$scale, $other] = [(int) $dg->create_scale()->id, (int) $dg->create_scale()->id];
+        $config = static fn(int $id, int $proficient = 1): string => json_encode([
+            ['scaleid' => (string) $id],
+            ['id' => 1, 'scaledefault' => 1, 'proficient' => $proficient],
+        ]);
+        $post = [
+            'id' => 0,
+            'competencyframeworkid' => (int) $framework->get('id'),
+            'shortname' => 'Scaled',
+            'idnumber' => 'C-SCALED',
+            'description' => ['text' => '', 'format' => FORMAT_HTML],
+        ];
+        $error = function (array $scaled) use (&$post): string {
+            $form = new competency_dynamic_form(null, null, 'post', '', [], true, $post);
+            return (string) ($form->validation($scaled + $post, [])['scaleid'] ?? '');
+        };
+        $incomplete = get_string('central_frameworks_scaleincomplete', 'local_dimensions');
+        $marks = [
+            'none' => ['', $incomplete],
+            'no proficient value' => [$config($scale, 0), $incomplete],
+            'of another scale' => [$config($other), $incomplete],
+            'complete' => [$config($scale), ''],
+        ];
+        foreach ($marks as $label => [$json, $expected]) {
+            $this->assertSame($expected, $error(['scaleid' => $scale, 'scaleconfiguration' => $json]), $label);
+        }
+
+        // A refusal writes nothing, and the control is saved.
+        $refused = $this->submit(competency_dynamic_form::class, ['scaleid' => $scale, 'scaleconfiguration' => ''] + $post);
+        $this->assertFalse($refused['submitted']);
+        $this->assertSame(0, competency::count_records(['competencyframeworkid' => $framework->get('id')]));
+        $complete = ['scaleid' => $scale, 'scaleconfiguration' => $config($scale)];
+        $saved = $this->submit(competency_dynamic_form::class, $complete + $post);
+        $this->assertTrue($saved['submitted']);
+
+        $post['id'] = (int) json_decode($saved['data'], true)['competencyid'];
+        $change = ['scaleid' => $other, 'scaleconfiguration' => $config($other)];
+        $this->assertSame('', $error($change), 'Control: nobody was rated yet');
+        $ccg->create_user_competency(['userid' => $dg->create_user()->id, 'competencyid' => $post['id']]);
+        $this->assertSame(get_string('errorscalealreadyused', 'core_competency'), $error($change));
+        $this->assertSame('', $error($complete), 'The one it has');
+        foreach (['', '0'] as $structures) {
+            $this->assertSame('', $error(['scaleid' => $structures, 'scaleconfiguration' => '']), "Back to the structure's");
+        }
+    }
+
+    /**
+     * A scale chosen for a competency and deleted before the save is refused on its field, and nothing of the competency changes.
+     * The select drops a value it does not offer, which is no choice of the structure's scale.
+     *
+     * Change that must make it fail: read a scale that did not arrive as the structure's.
+     *
+     * @return void
+     */
+    public function test_a_competencys_scale_deleted_meanwhile_is_refused_on_its_field(): void {
+        global $DB;
+        $category = $this->category();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['contextid' => $category->id]);
+        [$kept, $chosen] = [(int) $dg->create_scale()->id, (int) $dg->create_scale()->id];
+        $marked = static fn(int $id): array => ['scaleid' => $id, 'scaleconfiguration' => json_encode([
+            ['scaleid' => (string) $id],
+            ['id' => 1, 'scaledefault' => 1, 'proficient' => 1],
+        ])];
+        $post = static fn(int $id, string $idnumber): array => [
+            'id' => $id,
+            'competencyframeworkid' => (int) $framework->get('id'),
+            'shortname' => "Named $idnumber",
+            'idnumber' => $idnumber,
+            'description' => ['text' => '', 'format' => FORMAT_HTML],
+        ];
+        $own = $marked($kept) + ['competencyframeworkid' => $framework->get('id')];
+        $free = (int) $ccg->create_competency($own + ['idnumber' => 'FREE'])->get('id');
+        $rated = (int) $ccg->create_competency($own + ['idnumber' => 'RATED'])->get('id');
+        $ccg->create_user_competency(['userid' => $dg->create_user()->id, 'competencyid' => $rated]);
+        $changed = $this->submit(competency_dynamic_form::class, $marked($chosen) + $post($free, 'FREE'));
+        $this->assertTrue($changed['submitted'], 'Control');
+        $this->submit(competency_dynamic_form::class, $marked($kept) + $post($free, 'FREE'));
+
+        $DB->delete_records('scale', ['id' => $chosen]);
+        $fields = 'id, idnumber, shortname, scaleid, scaleconfiguration';
+        $rows = static fn(): array => $DB->get_records('competency', null, 'id', $fields);
+        $before = $rows();
+        $this->assertEquals($kept, $before[$free]->scaleid, 'Premise');
+        foreach (['NEW' => 0, 'FREE' => $free, 'RATED' => $rated] as $idnumber => $id) {
+            $answer = $this->submit(competency_dynamic_form::class, $marked($chosen) + $post($id, $idnumber));
+            $this->assertFalse($answer['submitted'], $idnumber);
+            $this->assertStringContainsString(get_string('competency_scale_gone', 'local_dimensions'), $answer['html'], $idnumber);
+        }
+        $this->assertEquals($before, $rows());
+
+        // Control: the structure's scale, chosen as the select offers it.
+        $structures = ['scaleid' => '', 'scaleconfiguration' => ''] + $post($free, 'FREE');
+        $this->assertTrue($this->submit(competency_dynamic_form::class, $structures)['submitted']);
+        $this->assertNull($rows()[$free]->scaleid);
+    }
+
+    /**
+     * A stored configuration that names its scale by a number is drawn with text, in both forms: core's dialogue reads no other.
+     *
+     * Change that must make it fail: draw what is stored.
+     *
+     * @return void
+     */
+    public function test_a_stored_number_is_drawn_as_text(): void {
+        $category = $this->category();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $scale = (int) $dg->create_scale()->id;
+        $marks = ['id' => 1, 'scaledefault' => 1, 'proficient' => 1];
+        $stored = ['scaleid' => $scale, 'scaleconfiguration' => json_encode([['scaleid' => $scale], $marks])];
+        $framework = $ccg->create_framework($stored + ['contextid' => $category->id]);
+        $competency = $ccg->create_competency($stored + ['competencyframeworkid' => $framework->get('id')]);
+        $this->assertStringContainsString('"scaleid":' . $scale, $framework->get('scaleconfiguration'), 'Premise: a number');
+        $forms = [
+            framework_dynamic_form::class => ['id' => (int) $framework->get('id')],
+            competency_dynamic_form::class => [
+                'id' => (int) $competency->get('id'),
+                'competencyframeworkid' => (int) $framework->get('id'),
+            ],
+        ];
+        foreach ($forms as $formclass => $args) {
+            $html = \core_form\external\dynamic_form::execute($formclass, http_build_query($args, '', '&'))['html'];
+            $document = new \DOMDocument();
+            libxml_use_internal_errors(true);
+            $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+            libxml_clear_errors();
+            $value = (new \DOMXPath($document))->evaluate('string(//input[@name="scaleconfiguration"]/@value)');
+            $this->assertSame(json_encode([['scaleid' => (string) $scale], $marks]), $value, $formclass);
+        }
+    }
+
+    /**
+     * Another scale chosen for a structure, whose scale ratings pin before the form is sent, is refused on the field, and the form
+     * drawn again has the structure's scale, not configured: core answers the marks of another scale with an exception.
+     *
+     * Change that must make it fail: ask only whether the marks are complete.
+     *
+     * @return void
+     */
+    public function test_a_structures_scale_pinned_meanwhile_is_refused_on_its_field(): void {
+        $category = $this->category();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework(['contextid' => $category->id]);
+        $competency = $ccg->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        $stored = (int) $framework->get('scaleid');
+        $other = (int) $dg->create_scale()->id;
+        $config = json_encode([['scaleid' => (string) $other], ['id' => 1, 'scaledefault' => 1, 'proficient' => 1]]);
+        $post = [
+            'id' => (int) $framework->get('id'),
+            'contextid' => (int) $category->id,
+            'shortname' => $framework->get('shortname'),
+            'idnumber' => $framework->get('idnumber'),
+            'description' => ['text' => '', 'format' => FORMAT_HTML],
+            'scaleid' => $other,
+            'scaleconfiguration' => $config,
+        ];
+
+        $rating = $ccg->create_user_competency([
+            'userid' => $dg->create_user()->id,
+            'competencyid' => $competency->get('id'),
+        ]);
+        $refused = $this->submit(framework_dynamic_form::class, $post);
+        $this->assertFalse($refused['submitted']);
+        $this->assertStringContainsString(get_string('central_frameworks_scaleincomplete', 'local_dimensions'), $refused['html']);
+        $configured = get_string('central_frameworks_scaleconfigured', 'local_dimensions');
+        $this->assertStringNotContainsString($configured, $refused['html']);
+        $this->assertSame($stored, (int) (new \core_competency\competency_framework($framework->get('id')))->get('scaleid'));
+
+        // Control: without the rating the same post is saved.
+        $rating->delete();
+        $this->assertTrue($this->submit(framework_dynamic_form::class, $post)['submitted']);
+        $this->assertSame($other, (int) (new \core_competency\competency_framework($framework->get('id')))->get('scaleid'));
+    }
 }

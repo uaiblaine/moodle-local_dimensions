@@ -13,13 +13,13 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * Tests for what a scale's marks mean for a rule that completes a competency.
+ * Tests for a scale's marks: how they are written and read, and what they mean for a rule that completes a competency.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {valuesOf, weakDefault} from '../../src/hubv2/scalefacts';
+import {configOf, isSameMarks, marksOf, missingMarks, valuesOf, weakDefault} from '../../src/hubv2/scalefacts';
 
 /**
  * A scale of two values, the second one proficient.
@@ -39,5 +39,40 @@ describe('a scale', () => {
     it('names its default value only when that completes nothing', () => {
         expect([1, 2, 0].map((marked) => weakDefault(scale(marked)))).toEqual(['V1', null, null]);
         expect(weakDefault([])).toBeNull();
+    });
+});
+
+describe('the marks', () => {
+    const VALUES = [{id: 1}, {id: 2}, {id: 3}];
+
+    it('are written with the scale\'s id as text, which core\'s dialogue compares by type, and read back', () => {
+        const json = configOf(5, VALUES, {chosen: 1, proficient: [2, 3]});
+        expect(JSON.parse(json)).toEqual([
+            {scaleid: '5'}, {id: 1, scaledefault: 1, proficient: 0}, {id: 2, scaledefault: 0, proficient: 1},
+            {id: 3, scaledefault: 0, proficient: 1},
+        ]);
+        expect(marksOf(json, 5)).toEqual({chosen: 1, proficient: [2, 3]});
+    });
+
+    it('are read of a number too, and of core\'s shorter form, which leaves out what has none', () => {
+        expect(marksOf('[{"scaleid":5},{"id":2,"scaledefault":1,"proficient":1}]', 5)).toEqual({chosen: 2, proficient: [2]});
+    });
+
+    it('are none for another scale, and for what cannot be read', () => {
+        const other = configOf(6, VALUES, {chosen: 1, proficient: [1]});
+        ['', 'null', '{}', '[]', '[null]', 'no json', other].forEach((json) =>
+            expect([json, marksOf(json, 5)]).toEqual([json, {chosen: 0, proficient: []}]));
+    });
+
+    it('miss a column until each has one', () => {
+        expect([[0, []], [1, []], [0, [1]], [1, [2]]].map(([chosen, proficient]) =>
+            missingMarks({chosen: chosen as number, proficient: proficient as number[]})))
+            .toEqual([['default', 'proficient'], ['proficient'], ['default'], []]);
+    });
+
+    it('are the same whatever order they were put in', () => {
+        expect(isSameMarks({chosen: 1, proficient: [3, 2]}, {chosen: 1, proficient: [2, 3]})).toBe(true);
+        expect(isSameMarks({chosen: 1, proficient: [2]}, {chosen: 2, proficient: [2]})).toBe(false);
+        expect(isSameMarks({chosen: 1, proficient: [2]}, {chosen: 1, proficient: [2, 3]})).toBe(false);
     });
 });

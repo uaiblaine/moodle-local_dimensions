@@ -87,9 +87,9 @@ Feature: Manage a competency framework from the root of the Competency hub's wor
     And I set the field "ID number" in the "New structure" "dialogue" to "FRESH"
     And I set the field "Scale" in the "New structure" "dialogue" to "Default competence scale"
     And I click on "Configure scale" "button" in the "New structure" "dialogue"
-    And I click on "[data-value='2'] [data-role='default']" "css_element" in the "Configure scale" "dialogue"
-    And I click on "[data-value='2'] [data-role='proficient']" "css_element" in the "Configure scale" "dialogue"
-    And I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    And I click on "[aria-label='Competent: Default']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I click on "[aria-label='Competent: Proficient']" "css_element" in the "Configure scale: Default competence scale" "dialogue"
+    And I click on "Apply" "button" in the "Configure scale: Default competence scale" "dialogue"
     And I click on "Save changes" "button" in the "New structure" "dialogue"
     Then I should see "Fresh framework" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And "Structure: Fresh framework" "button" should exist

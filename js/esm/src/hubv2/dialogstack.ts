@@ -21,7 +21,7 @@
  *
  * The page is held for as long as one that holds a form is open, whichever closes first, and is let go of with the last of them.
  *
- * Dialog.tsx calls it, and nothing else does.
+ * Dialog.tsx opens and closes them here, and nothing else does; untold.ts hears of the last one closed.
  *
  * @module     local_dimensions/hubv2/dialogstack
  * @copyright  2026 Anderson Blaine
@@ -34,6 +34,9 @@ const SCROLLBAR = '--local-dimensions-hubv2-scrollbar';
 
 /** The open dialogues' veils, the last one opened at the end. */
 let open: HTMLElement[] = [];
+
+/** Who is told once none is open any more. */
+const listeners = new Set<() => void>();
 
 /** The pages held, one entry for each window that holds one; null for a window with none around it. */
 let held: (HTMLElement | null)[] = [];
@@ -108,5 +111,25 @@ export const enter = (veil: HTMLElement, page?: HTMLElement | null): (() => void
         if (page !== undefined) {
             release(page);
         }
+        if (open.length === 0) {
+            listeners.forEach((listener) => listener());
+        }
     };
+};
+
+/**
+ * Whether a dialogue is open.
+ *
+ * @returns {boolean} Whether one is.
+ */
+export const isAnyOpen = (): boolean => open.length > 0;
+
+/**
+ * Hear of the last dialogue closed.
+ *
+ * @param {Function} listener Told each time none is open any more, once the page is let go of.
+ * @returns {void}
+ */
+export const onLastClosed = (listener: () => void): void => {
+    listeners.add(listener);
 };
