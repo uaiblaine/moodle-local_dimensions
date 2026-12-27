@@ -66,6 +66,8 @@ export type DialogProps = {
     // Whether it begins near the top of a low window, for what it needs the room of.
     rises?: boolean,
     onClose: () => void,
+    // What an Escape ends before the dialogue, wherever in it the focus is; answers whether there was anything.
+    onEscape?: () => boolean,
     onLostFocus: () => void,
     // Keeps the focus inside it (heldfocus.ts), where its controls go as it is drawn.
     held?: HeldDialogue,
@@ -94,8 +96,8 @@ const pageOf = (element: HTMLElement | null): HTMLElement | null => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, onClose, onLostFocus,
-        held, children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, onClose, onEscape,
+        onLostFocus, held, children} = props;
     const veil = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
@@ -121,7 +123,7 @@ const Dialog = (props: DialogProps): ReactNode => {
     }, [initialFocus, holds]);
 
     /**
-     * Escape closes, unless a control inside has used it; Tab and Shift+Tab wrap inside the dialogue.
+     * Escape closes, unless a control inside has used it or something is to end first; Tab and Shift+Tab wrap inside the dialogue.
      *
      * @param {object} event The key event.
      * @returns {void}
@@ -133,7 +135,9 @@ const Dialog = (props: DialogProps): ReactNode => {
             }
             event.preventDefault();
             event.stopPropagation();
-            onClose();
+            if (!onEscape?.()) {
+                onClose();
+            }
             return;
         }
         if (event.key !== 'Tab' || !box.current) {

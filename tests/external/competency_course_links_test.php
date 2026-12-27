@@ -109,6 +109,111 @@ final class competency_course_links_test extends \advanced_testcase {
     }
 
     /**
+     * A user who reads competencies on the site and manages the competencies of some courses.
+     *
+     * @param array $courseids The courses.
+     * @return \stdClass The user.
+     */
+    private function manager_of(array $courseids): \stdClass {
+        $dg = $this->getDataGenerator();
+        $user = $dg->create_user();
+        $system = \core\context\system::instance();
+        $reader = $dg->create_role();
+        assign_capability('moodle/competency:competencyview', CAP_ALLOW, $reader, $system->id);
+        role_assign($reader, $user->id, $system->id);
+        $manager = $dg->create_role();
+        assign_capability('moodle/competency:coursecompetencymanage', CAP_ALLOW, $manager, $system->id);
+        assign_capability('moodle/course:view', CAP_ALLOW, $manager, $system->id);
+        foreach ($courseids as $courseid) {
+            role_assign($manager, $user->id, \core\context\course::instance($courseid)->id);
+        }
+        accesslib_clear_all_caches_for_unit_testing();
+        return $user;
+    }
+
+    /**
+     * The list is found by a course's ID number as the picker is. One the viewer does not manage is neither listed nor counted for
+     * it, or the search would tell that it is linked.
+     *
+     * @return void
+     */
+    public function test_the_list_is_found_by_id_number(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        [$competencyid, $other] = $this->fixture();
+        $mine = (int) $dg->create_course(['fullname' => 'Mine', 'shortname' => 'M1', 'idnumber' => 'EXT-77A'])->id;
+        $theirs = (int) $dg->create_course(['fullname' => 'Theirs', 'shortname' => 'T1', 'idnumber' => 'EXT-77B'])->id;
+        foreach ([$other, $mine, $theirs] as $courseid) {
+            link_competency_course::execute($competencyid, $courseid);
+        }
+        $find = static function () use ($competencyid): array {
+            $result = \core_external\external_api::clean_returnvalue(
+                get_competency_links::execute_returns(),
+                get_competency_links::execute($competencyid, 'ext-77', 0, 25)
+            );
+            // The number is searched and never given.
+            self::assertStringNotContainsString('EXT-77', json_encode($result));
+            return [array_column($result['items'], 'courseid'), $result['total']];
+        };
+
+        $this->assertSame([[$mine, $theirs], 2], $find(), 'The administrator');
+        $this->setUser($this->manager_of([$other, $mine]));
+        $this->assertSame([[$mine], 1], $find(), 'Who manages one of the two');
+    }
+
+    /**
+     * One course can be asked for alone, to know what is stored after a write nobody answered: by the same rule as the list, and
+     * a number that names no course asks for none, never for all.
+     *
+     * @return void
+     */
+    public function test_one_course_is_read_alone(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$competencyid, $mine, $theirs] = $this->fixture();
+        $free = (int) $this->getDataGenerator()->create_course()->id;
+        link_competency_course::execute($competencyid, $mine);
+        link_competency_course::execute($competencyid, $theirs);
+        $read = static function (?int $courseid) use ($competencyid): array {
+            $result = get_competency_links::execute($competencyid, '', 0, 25, '', $courseid);
+            return [array_column($result['items'], 'courseid'), $result['total']];
+        };
+
+        $this->assertSame([[$theirs], 1], $read($theirs));
+        $this->assertSame([[], 0], $read($free), 'Not linked');
+        $this->assertSame([[], 0], $read(0));
+        $this->assertSame(2, $read(null)[1]);
+        $this->setUser($this->manager_of([$mine]));
+        $this->assertSame([[$mine], 1], $read($mine));
+        $this->assertSame([[], 0], $read($theirs), 'Not theirs to know of');
+    }
+
+    /**
+     * What the window of the links tells by the number of an outcome: the one that does nothing, of a course and of an activity
+     * alike. The others it takes from the page, since a link's numbers are not those of a competency's own rule.
+     *
+     * @return void
+     */
+    public function test_the_outcome_that_does_nothing_is_zero(): void {
+        $this->assertSame(0, \core_competency\course_competency::OUTCOME_NONE);
+        $this->assertSame(0, \core_competency\course_module_competency::OUTCOME_NONE);
+        $this->assertNotSame(
+            \core_competency\competency::OUTCOME_COMPLETE,
+            \core_competency\course_competency::OUTCOME_COMPLETE
+        );
+        $numbers = static fn(array $options): array => array_map(intval(...), array_column($options, 'value'));
+        $this->assertSame(
+            array_keys(\core_competency\course_competency::get_ruleoutcome_list()),
+            $numbers(\local_dimensions\helper::course_outcome_options())
+        );
+        $this->assertSame(
+            array_keys(\core_competency\course_module_competency::get_ruleoutcome_list()),
+            $numbers(\local_dimensions\helper::module_outcome_options())
+        );
+    }
+
+    /**
      * The course row exposes completion-rule state and the linked-activity count.
      *
      * @return void

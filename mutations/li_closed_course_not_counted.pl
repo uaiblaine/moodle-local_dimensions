@@ -1,0 +1,1 @@
+s/\}, answer\?\.linked\.length\);/});/;

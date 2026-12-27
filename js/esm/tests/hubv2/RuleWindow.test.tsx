@@ -574,7 +574,8 @@ describe('a save', () => {
         server.state.found = true;
         await open();
         type('Points of Judges', '4');
-        server.state.refusal = {errorcode: 'invalidrecord', message: 'x'};
+        // As a site that shows no debugging says it.
+        server.state.refusal = {errorcode: 'invalidrecordunknown', message: 'x'};
         await press('Save changes');
         expect([screen.queryByRole('dialog'), host.gone.mock.calls, document.activeElement?.textContent])
             .toEqual([null, [[5, NAME], [5, NAME]], 'Row']);

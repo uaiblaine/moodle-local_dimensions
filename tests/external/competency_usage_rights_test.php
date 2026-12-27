@@ -381,7 +381,7 @@ final class competency_usage_rights_test extends \advanced_testcase {
     }
 
     /**
-     * The number of activities beside a course in the links dialogue is the length of the list it opens there, whoever
+     * The number of activities beside a course in the window of the links is the length of the list it opens there, whoever
      * reads it: a greater one tells how many activities are hidden.
      *
      * @return void
@@ -507,7 +507,7 @@ final class competency_usage_rights_test extends \advanced_testcase {
             $framework,
             $framework->get_context()
         )[0]['activitycount'];
-        // The two other numbers of the same links, for the administrator: the insights' and the links dialogue's.
+        // The two other numbers of the same links, for the administrator: the insights' and the window of the links'.
         $others = static function () use ($competency): array {
             $id = (int) $competency->get('id');
             $insights = get_framework_insights::execute((int) $competency->get('competencyframeworkid'));
@@ -1209,7 +1209,7 @@ final class competency_usage_rights_test extends \advanced_testcase {
     }
 
     /**
-     * The numbers of the links dialogue cost one statement for each course of its page that has a linked activity, core's
+     * The numbers of the window of the links cost one statement for each course of its page that has a linked activity, core's
      * for the contexts of its activities, and none for the others nor for the administrator.
      *
      * @return void

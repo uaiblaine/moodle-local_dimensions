@@ -670,12 +670,8 @@ final class hub_plain_names_test extends \advanced_testcase {
     public function test_hub_javascript_escapes_plain_names_at_html_sinks(): void {
         $sites = [
             'category_datasource' => ['/label: \x60\$\{escapeHtml\(item\.name\)\} \(/'],
-            // The linkable-course and competency searches now send plain names, and the user search
-            // raw ones: these escapes are the only ones before core/form-autocomplete's HTML label.
-            'course_datasource' => [
-                '/let label = escapeHtml\(course\.fullname\);/',
-                '/\+ \x60\$\{escapeHtml\(course\.shortname\)\}<\/span>\x60;/',
-            ],
+            // The competency search sends plain names, and the user search raw ones: these escapes are the only ones before
+            // core/form-autocomplete's HTML label.
             'competency_datasource' => [
                 '/<span class="fw-medium">\$\{escapeHtml\(competency\.shortname\)\}<\/span>/',
                 '/<div class="small text-muted">\$\{escapeHtml\(trail\)\}<\/div>/',
@@ -683,11 +679,6 @@ final class hub_plain_names_test extends \advanced_testcase {
             'user_datasource' => [
                 '/let label = escapeHtml\(user\.fullname\);/',
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
-            ],
-            'competency_links' => [
-                '/const name = escapeHtml\(courseEl\.dataset\.fullname \|\| \'\'\);/',
-                '/const name = escapeHtml\(moduleEl\.dataset\.name \|\| \'\'\);/',
-                '/getString\(\'central_links_title\', \'local_dimensions\', escapeHtml\(opts\.competencyname\)\)/',
             ],
             'related_competencies' => [
                 '/const name = escapeHtml\(rowEl\.querySelector\(\'\.fw-medium\'\)\.textContent\);/',

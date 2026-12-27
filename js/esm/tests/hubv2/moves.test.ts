@@ -20,8 +20,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {SETTLE_READINGS, SETTLE_WAIT, decide, isRefusal, moveAsk, offerEvent, readAgain, reasonOf, resolvePlace, runMove, undoAsk}
-    from '../../src/hubv2/moves';
+import {
+    SETTLE_READINGS, SETTLE_WAIT, decide, isGone, isRefusal, moveAsk, offerEvent, readAgain, reasonOf, resolvePlace, runMove,
+    undoAsk,
+} from '../../src/hubv2/moves';
 import type {Flight, MoveAsk, MoveOutcome, MoveProgress} from '../../src/hubv2/moves';
 import {atTheEnd} from '../../src/hubv2/movesteps';
 import type {Place} from '../../src/hubv2/movesteps';
@@ -732,6 +734,11 @@ describe('the parts', () => {
         expect(isRefusal(new Error('missing response'))).toBe(false);
         expect(isRefusal(new TypeError('Failed to fetch'))).toBe(false);
         expect(isRefusal(null)).toBe(false);
+        // What is not there any more, by the plugin's code and by each of core's: in production, and with the debugging shown.
+        ['framework_gone', 'invalidrecordunknown', 'invalidrecord', 'invalidcoursemodule']
+            .forEach((code) => expect([code, isGone(refusal(code))]).toEqual([code, true]));
+        expect(isGone(refusal('nopermissions'))).toBe(false);
+        expect(isGone(new Error('invalidrecord'))).toBe(false);
         expect(reasonOf({error: 'Cannot connect'})).toBe('Cannot connect');
         expect(reasonOf({error: true, exception: {message: 'Turned off', errorcode: 'y'}})).toBe('Turned off');
         expect(reasonOf(new Error('HTTP 504'))).toBe('HTTP 504');

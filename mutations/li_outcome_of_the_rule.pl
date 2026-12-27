@@ -1,0 +1,1 @@
+s/\{outcomes\.map\(\(outcome\) => <option key=\{outcome\.value\} value=\{outcome\.value\}>\{outcome\.label\}/{outcomes.map((outcome, at) => <option key={outcome.value} value={outcome.value}>{outcomes[[0, 1, 3, 2][at]].label}/;

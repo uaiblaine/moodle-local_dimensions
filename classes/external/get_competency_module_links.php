@@ -101,7 +101,7 @@ class get_competency_module_links extends external_api {
                 continue;
             }
             if (array_key_exists((int) $cm->id, $outcomes)) {
-                // Plain spelling: the links modal writes activity names through textContent.
+                // Plain spelling: the window of the links draws the names as text.
                 $row = [
                     'cmid' => (int) $cm->id,
                     'name' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),

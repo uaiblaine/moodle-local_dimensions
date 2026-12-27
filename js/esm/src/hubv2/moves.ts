@@ -161,8 +161,12 @@ type Sight = {gone: true, readable: boolean} | {gone: false, at: Stand, others: 
 export const isRefusal = (error: unknown): boolean =>
     typeof error === 'object' && error !== null && ('errorcode' in error || ('error' in error && !(error instanceof Error)));
 
-/** The codes of a refusal of something that is not there: the plugin's own for a structure, and core's. */
-const GONE = ['framework_gone', 'invalidrecord'];
+/**
+ * The codes of a refusal of something that is not there: the plugin's own for a structure, and core's. Core names the table only
+ * while the site shows debugging (dml_missing_record_exception), and each table then has a code of its own: a site in production
+ * says `invalidrecordunknown` of them all.
+ */
+const GONE = ['framework_gone', 'invalidrecordunknown', 'invalidrecord', 'invalidcoursemodule'];
 
 /**
  * Whether a structure, or a competency, was refused because it is not there any more.
