@@ -90,6 +90,8 @@ export type Opened = {
     linked: ActivityLink[],
     available: ActivityChoice[],
     canmanage: boolean,
+    // Whether the last reading failed over one that had not: what is shown is of before.
+    old?: boolean,
 };
 
 /** What a reading of the list is for: its beginning, its next page, or what is shown once more. */
@@ -260,7 +262,17 @@ export const searched = (linked: Linked, query: string): Linked =>
     asked({...linked, query, fresh: query === '' ? linked.fresh : [], stale: false}, 'first');
 
 /**
- * Take a page. Once the last one of the whole list is here, a course that is in none was unlinked by somebody else.
+ * Whether a page ends the whole list, which then says of a course that is in none of its pages that it is not linked.
+ *
+ * @param {object} linked The list.
+ * @param {object} page The page.
+ * @returns {boolean} Whether it does.
+ */
+export const isWhole = ({query}: Linked, {done}: Pick<Page, 'done'>): boolean => done && query === '';
+
+/**
+ * Take a page. Once the last one of the whole list is here, a course that is in none was unlinked by somebody else, and what was
+ * open of it is of a link that is no more.
  *
  * @param {object} linked The list.
  * @param {object} page The page.
@@ -271,10 +283,11 @@ export const paged = (linked: Linked, page: Page, isnewer: (id: number) => boole
     const here = new Set(shownCourses(linked));
     const rows = [...linked.rows, ...page.courses.map(({id}) => id).filter((id) => !here.has(id))];
     const links = merged(linked.links, page.courses, isnewer);
-    const isall = page.done && linked.query === '';
+    const known = isWhole(linked, page) ? [...linked.fresh, ...rows] : null;
     return {
         ...linked,
-        links: isall ? Object.fromEntries([...linked.fresh, ...rows].map((id) => [id, links[id]])) : links,
+        links: known ? Object.fromEntries(known.map((id) => [id, links[id]])) : links,
+        open: known ? Object.fromEntries(known.filter((id) => linked.open[id]).map((id) => [id, linked.open[id]])) : linked.open,
         rows, reading: null, total: page.total, whole: linked.query === '' ? page.total : linked.whole, done: page.done,
         canlink: page.canlink,
     };
@@ -297,7 +310,8 @@ export const reread = (linked: Linked, page: Page, isnewer: (id: number) => bool
 };
 
 /**
- * A course was linked here. One whose row says that it was gone has it again, in its place.
+ * A course was linked here. One whose row says that it was gone has it again, in its place. It is a new link: what was open of one
+ * before it is not its own.
  *
  * @param {object} linked The list.
  * @param {object} course The course.
@@ -309,8 +323,10 @@ export const joined = (linked: Linked, course: CourseLink): Linked => {
         return {...linked, links};
     }
     const isshown = shownCourses(linked).includes(course.id);
+    const open = {...linked.open};
+    delete open[course.id];
     return {
-        ...linked, links,
+        ...linked, links, open,
         fresh: isshown || linked.fresh.includes(course.id) ? linked.fresh : [course.id, ...linked.fresh],
         total: linked.query === '' || isshown ? linked.total + 1 : linked.total,
         whole: linked.whole === null ? null : linked.whole + 1,
@@ -375,21 +391,22 @@ export const led = (linked: Linked, id: number): Linked => {
 };
 
 /**
- * Change a course that is open.
+ * Change a course that is open. One that was closed meanwhile has its row alone to tell how many are linked.
  *
  * @param {object} linked The list.
  * @param {number} id The course.
  * @param {Function} change From what it holds to the next.
- * @returns {object} The next list; the same when it was closed meanwhile.
+ * @param {number|null} count How many are linked, for one that is closed: null for not known, left out for no other than before.
+ * @returns {object} The next list.
  */
-const withOpen = (linked: Linked, id: number, change: (opened: Opened) => Opened): Linked => {
+const withOpen = (linked: Linked, id: number, change: (opened: Opened) => Opened, count?: number | null): Linked => {
     const opened = linked.open[id];
     if (!opened) {
-        return linked;
+        return count === undefined ? linked : withLink(linked, id, {count});
     }
     const next = change(opened);
-    const count = next.linked.filter(({gone}) => !gone).length;
-    return {...(next.status === 'ready' ? withLink(linked, id, {count}) : linked), open: {...linked.open, [id]: next}};
+    const live = next.linked.filter(({gone}) => !gone).length;
+    return {...(next.status === 'ready' ? withLink(linked, id, {count: live}) : linked), open: {...linked.open, [id]: next}};
 };
 
 /**
@@ -404,7 +421,7 @@ const withOpen = (linked: Linked, id: number, change: (opened: Opened) => Opened
 export const withActivities = (linked: Linked, id: number, answer: Omit<Opened, 'status'> | null,
     isnewer: (activity: number) => boolean): Linked => withOpen(linked, id, (opened) => {
     if (!answer) {
-        return opened.status === 'ready' ? opened : {...opened, status: 'failed'};
+        return opened.status === 'ready' ? {...opened, old: true} : {...opened, status: 'failed'};
     }
     const known = new Map(opened.linked.map((activity) => [activity.id, activity.outcome]));
     return {
@@ -412,7 +429,7 @@ export const withActivities = (linked: Linked, id: number, answer: Omit<Opened, 
         linked: answer.linked.map((activity) => (isnewer(activity.id)
             ? {...activity, outcome: known.get(activity.id) ?? activity.outcome} : activity)),
     };
-});
+}, answer?.linked.length);
 
 /**
  * Ask for a course's activities again after they could not be read.
@@ -422,7 +439,7 @@ export const withActivities = (linked: Linked, id: number, answer: Omit<Opened, 
  * @returns {object} The next list.
  */
 export const reopened = (linked: Linked, id: number): Linked =>
-    withOpen(linked, id, (opened) => (opened.status === 'failed' ? OPENING : opened));
+    withOpen(linked, id, (opened) => (opened.status === 'failed' ? OPENING : {...opened, old: false}));
 
 /**
  * An activity was linked. What the service says of it is little: the rest comes as the course's are read again.
@@ -451,7 +468,7 @@ export const activityJoined = (linked: Linked, id: number, activity: number, out
             }],
             available: opened.available.filter((one) => one.id !== activity),
         };
-    });
+    }, null);
 
 /**
  * An activity is linked no more: removed here, or by somebody else, whose row stays and says so.
@@ -467,7 +484,7 @@ export const activityParted = (linked: Linked, id: number, activity: number, sta
         ...opened,
         linked: stays ? opened.linked.map((one) => (one.id === activity ? {...one, gone: true} : one))
             : opened.linked.filter((one) => one.id !== activity),
-    }));
+    }), null);
 
 /**
  * Another outcome of an activity is stored.

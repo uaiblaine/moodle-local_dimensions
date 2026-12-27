@@ -9,7 +9,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { memo } from "react";
+import { memo, useId } from "react";
 import { LinkButton } from "./CourseActivities";
 import { isLinked, neverHappens } from "./courselinks";
 import { ListEnd, ListHeads, ListSearch, NoRows, Nothing } from "./ListParts";
@@ -21,16 +21,18 @@ import { keyOf } from "./uselinks";
 const LinkableRow = memo(({ labels, course: { id, name, code }, link, writes = IDLE, outcomes, actions, onSee }) => {
   const target = { kind: "course", id };
   const value = shownOutcome(writes, link?.outcome ?? 0);
+  const warning = useId();
+  const isnever = link !== null && neverHappens(link, value);
   const isending = writes.out?.kind === "remove" || writes.next?.kind === "remove";
   return /* @__PURE__ */ jsxDEV("li", { className: "local-dimensions-hubv2-linkrow", "data-choice": id, children: [
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkmain", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname", children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 72,
+        lineNumber: 74,
         columnNumber: 67
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 72,
+        lineNumber: 74,
         columnNumber: 17
       }),
       link ? /* @__PURE__ */ jsxDEV(
@@ -42,53 +44,54 @@ const LinkableRow = memo(({ labels, course: { id, name, code }, link, writes = I
           heading: labels.hubv2_links_oncourse,
           fixed: !link.canmanage,
           ending: isending,
+          warning: isnever ? warning : void 0,
           onChoose: (next) => actions.onOutcome(target, name, next)
         },
         void 0,
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-          lineNumber: 74,
+          lineNumber: 76,
           columnNumber: 21
         }
       ) : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkoutcome local-dimensions-hubv2-linkoutcome--button", children: /* @__PURE__ */ jsxDEV(LinkButton, { labels, name, writes, onLink: () => actions.onLink(target, name) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 79,
+        lineNumber: 81,
         columnNumber: 25
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 78,
+        lineNumber: 80,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkmeta", children: [
         /* @__PURE__ */ jsxDEV("bdi", { children: code }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-          lineNumber: 83,
+          lineNumber: 85,
           columnNumber: 21
         }),
         link ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linksaved", children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-              lineNumber: 87,
+              lineNumber: 89,
               columnNumber: 33
             }),
             labels.hubv2_links_islinked
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-            lineNumber: 86,
+            lineNumber: 88,
             columnNumber: 29
           }),
-          neverHappens(link, value) ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linknever", children: [
+          isnever ? /* @__PURE__ */ jsxDEV("span", { id: warning, className: "local-dimensions-hubv2-linknever", children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-              lineNumber: 91,
+              lineNumber: 93,
               columnNumber: 37
             }),
             labels.hubv2_links_never
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-            lineNumber: 90,
+            lineNumber: 92,
             columnNumber: 33
           }) : null,
           /* @__PURE__ */ jsxDEV(
@@ -104,38 +107,38 @@ const LinkableRow = memo(({ labels, course: { id, name, code }, link, writes = I
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-              lineNumber: 94,
+              lineNumber: 96,
               columnNumber: 29
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-          lineNumber: 85,
+          lineNumber: 87,
           columnNumber: 25
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 82,
+        lineNumber: 84,
         columnNumber: 17
       }),
       link ? /* @__PURE__ */ jsxDEV(LinkWord, { labels, writes }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 101,
+        lineNumber: 103,
         columnNumber: 25
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 71,
+      lineNumber: 73,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(LinkTrouble, { labels, writes, onAgain: () => actions.onResend(target) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 103,
+      lineNumber: 105,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-    lineNumber: 70,
+    lineNumber: 72,
     columnNumber: 9
   });
 });
@@ -152,11 +155,11 @@ const LinkableCourses = /* @__PURE__ */ __name((props) => {
   if (linked.canlink === false) {
     return /* @__PURE__ */ jsxDEV("div", { ref: boxRef, ...panel, children: /* @__PURE__ */ jsxDEV(Nothing, { icon: "fa-eye-slash", words: labels.hubv2_links_hiddenfw }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 141,
+      lineNumber: 143,
       columnNumber: 45
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 141,
+      lineNumber: 143,
       columnNumber: 16
     });
   }
@@ -165,13 +168,13 @@ const LinkableCourses = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV(ListSearch, { id: search, label: labels.hubv2_links_findnew, text: list.typed, onType }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 147,
+      lineNumber: 149,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { ref: boxRef, ...panel, "aria-busy": list.reading ? true : void 0, children: [
       list.rows.length > 0 ? /* @__PURE__ */ jsxDEV(ListHeads, { labels }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 149,
+        lineNumber: 151,
         columnNumber: 41
       }) : null,
       list.rows.length > 0 ? /* @__PURE__ */ jsxDEV("ul", { className: "list-unstyled mb-0", "aria-label": labels.hubv2_links_add, children: list.rows.map((course) => /* @__PURE__ */ jsxDEV(
@@ -189,17 +192,17 @@ const LinkableCourses = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-          lineNumber: 153,
+          lineNumber: 155,
           columnNumber: 29
         }
       )) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 151,
+        lineNumber: 153,
         columnNumber: 21
       }) : null,
       isreading ? /* @__PURE__ */ jsxDEV(UsageSkeleton, { labels, lines: 6 }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 159,
+        lineNumber: 161,
         columnNumber: 30
       }) : null,
       !isreading && !list.failed && list.rows.length === 0 && next === 0 ? /* @__PURE__ */ jsxDEV(NoRows, { labels, query: list.query, words: labels.hubv2_links_nochoice, onClear: () => {
@@ -207,22 +210,22 @@ const LinkableCourses = /* @__PURE__ */ __name((props) => {
         document.getElementById(search)?.focus();
       } }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 161,
+        lineNumber: 163,
         columnNumber: 21
       }) : null,
       isreading ? null : /* @__PURE__ */ jsxDEV(ListEnd, { labels, reading: list.reading, failed: list.failed, next, onMore }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-        lineNumber: 167,
+        lineNumber: 169,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-      lineNumber: 148,
+      lineNumber: 150,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
-    lineNumber: 146,
+    lineNumber: 148,
     columnNumber: 9
   });
 }, "LinkableCourses");

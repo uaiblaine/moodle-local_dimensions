@@ -17,7 +17,8 @@
 /**
  * The server of a competency's links, for the tests of its window: the nine services, as they answer. What they leave out or say
  * otherwise than one would think is here: a course linked twice is answered as a new one, the count of what can be linked is not
- * narrowed by what is on screen, removing what is not there is no error, and an outcome of what is not there is one.
+ * narrowed by what is on screen, removing what is not there is no error, and an outcome of what is not there is one. A new link
+ * that core has no room for, in a course that is not linked or under a hidden structure, is refused as a mistake in the program.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -63,8 +64,11 @@ export type LinksServer = ReturnType<typeof linksServer>;
 
 const ORIGIN = 'http://localhost';
 
-/** What core refuses with when there is no such row. */
-export const GONE = {errorcode: 'invalidrecord', message: 'Can not find data record in database.'};
+/** What core refuses with when there is no such row, on a site that shows no debugging: no table is named. */
+export const GONE = {errorcode: 'invalidrecordunknown', message: 'Can\'t find data record in database.'};
+
+/** What core refuses with when it takes what was asked for a mistake in the program. */
+export const FAULT = {errorcode: 'codingerror', message: 'Coding error detected, it must be fixed by a programmer.'};
 
 /**
  * A course.
@@ -163,11 +167,17 @@ export const linksServer = (courses: FakeCourse[], origin: string = ORIGIN) => {
         },
         'link_competency_course': ({courseid}) => {
             const one = of(courseid);
+            if (!state.canlink) {
+                throw FAULT;
+            }
             one.outcome ??= 1;
             return {...row(one), modulecount: 0};
         },
         'link_competency_module': ({cmid}) => {
             const [one, each] = holder(cmid);
+            if (one.outcome === null) {
+                throw FAULT;
+            }
             each.outcome ??= 1;
             return {cmid, name: each.name, modname: 'assign', ruleoutcome: each.outcome, canmanage: Number(one.manages)};
         },

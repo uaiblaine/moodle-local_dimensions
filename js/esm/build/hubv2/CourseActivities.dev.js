@@ -5,8 +5,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * What a linked course shows once it is open: what it lacks for its outcome to happen, the way to it, its linked activities with
  * what completing each does, and the ones that can be linked.
  *
- * The search of the activities is in the page: all of a course's are here. Escape in it closes it, and not the window. An activity
- * that is linked goes up into the list, and the focus to the next that can be (LinksWindow.tsx).
+ * The search of the activities is in the page: all of a course's are here. Escape closes it before the window, which does it by
+ * its button (LinksWindow.tsx). An activity that is linked goes up into the list, and the focus to the next that can be. The list
+ * may be out of sight by then, so the search says what was linked last.
  *
  * @module     local_dimensions/hubv2/CourseActivities
  * @copyright  2026 Anderson Blaine
@@ -18,11 +19,12 @@ import OutcomeSelect, { LinkTrouble, LinkWord } from "./OutcomeSelect";
 import { IDLE, shownOutcome } from "./rowwrites";
 import { fill, fillCount } from "./strings";
 import { keyOf } from "./uselinks";
+import { useRested } from "./userested";
 const OutLink = /* @__PURE__ */ __name(({ labels, href, onFollow, children }) => /* @__PURE__ */ jsxDEV("a", { href, target: "_blank", rel: "noopener noreferrer", className: "local-dimensions-hubv2-linkout", onClick: onFollow, children: [
   children,
   /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrow-up-right-from-square local-dimensions-hubv2-newtab", "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 67,
+    lineNumber: 70,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: [
@@ -30,33 +32,33 @@ const OutLink = /* @__PURE__ */ __name(({ labels, href, onFollow, children }) =>
     labels["core:opensinnewwindow"]
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 68,
+    lineNumber: 71,
     columnNumber: 9
   })
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-  lineNumber: 65,
+  lineNumber: 68,
   columnNumber: 5
 }), "OutLink");
-const Never = /* @__PURE__ */ __name(({ labels, url, onFollow }) => /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linktrouble", children: [
+const Never = /* @__PURE__ */ __name(({ labels, id, url, onFollow }) => /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linktrouble", children: [
   /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 80,
+    lineNumber: 83,
     columnNumber: 9
   }),
-  /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_rulemissing }, void 0, false, {
+  /* @__PURE__ */ jsxDEV("span", { id, children: labels.hubv2_links_rulemissing }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 81,
+    lineNumber: 84,
     columnNumber: 9
   }),
   url ? /* @__PURE__ */ jsxDEV(OutLink, { labels, href: url, onFollow, children: labels.hubv2_links_setrule }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 82,
+    lineNumber: 85,
     columnNumber: 16
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-  lineNumber: 79,
+  lineNumber: 82,
   columnNumber: 5
 }), "Never");
 const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes = IDLE, outcomes, actions }) => {
@@ -64,15 +66,17 @@ const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes =
   const target = { kind: "activity", id, course };
   const value = shownOutcome(writes, activity.outcome);
   const isending = writes.out?.kind === "remove" || writes.next?.kind === "remove";
+  const warning = useId();
+  const isnever = neverHappens(activity, value);
   return /* @__PURE__ */ jsxDEV("li", { className: "local-dimensions-hubv2-linkactivity", "data-activity": id, children: [
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkmain", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkactivity-name", children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 102,
+        lineNumber: 107,
         columnNumber: 76
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 102,
+        lineNumber: 107,
         columnNumber: 17
       }),
       gone ? null : /* @__PURE__ */ jsxDEV(
@@ -84,13 +88,14 @@ const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes =
           heading: labels.hubv2_links_onactivity,
           fixed: !canmanage,
           ending: isending,
+          warning: isnever ? warning : void 0,
           onChoose: (next) => actions.onOutcome(target, name, next)
         },
         void 0,
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 104,
+          lineNumber: 109,
           columnNumber: 21
         }
       ),
@@ -105,7 +110,7 @@ const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes =
           onClick: () => actions.onRemove(target, name),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-            lineNumber: 112,
+            lineNumber: 117,
             columnNumber: 25
           })
         },
@@ -113,23 +118,23 @@ const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes =
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 109,
+          lineNumber: 114,
           columnNumber: 21
         }
       ),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkmeta", children: type }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 115,
+        lineNumber: 120,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(LinkWord, { labels, writes }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 116,
+        lineNumber: 121,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 101,
+      lineNumber: 106,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -143,56 +148,61 @@ const ActivityRow = /* @__PURE__ */ __name(({ labels, course, activity, writes =
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 118,
+        lineNumber: 123,
         columnNumber: 13
       }
     ),
-    !gone && neverHappens(activity, value) ? /* @__PURE__ */ jsxDEV(Never, { labels, url: activity.editurl, onFollow: actions.onFollow }, void 0, false, {
+    !gone && isnever ? /* @__PURE__ */ jsxDEV(Never, { labels, id: warning, url: activity.editurl, onFollow: actions.onFollow }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 121,
+      lineNumber: 126,
       columnNumber: 19
     }) : null,
     !gone && activity.shared > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: [
       /* @__PURE__ */ jsxDEV("span", { children: fillCount(labels, "hubv2_links_shared", activity.shared) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 124,
+        lineNumber: 129,
         columnNumber: 21
       }),
       activity.competenciesurl ? /* @__PURE__ */ jsxDEV(OutLink, { labels, href: activity.competenciesurl, onFollow: actions.onFollow, children: labels.hubv2_links_opencompetencies }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 126,
+        lineNumber: 131,
         columnNumber: 25
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 123,
+      lineNumber: 128,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 100,
+    lineNumber: 105,
     columnNumber: 9
   });
 }, "ActivityRow");
-const Offers = /* @__PURE__ */ __name(({ labels, course, available, writes, onLink, onResend, onClose }) => {
+const Offers = /* @__PURE__ */ __name(({ labels, course, opened: { available, linked }, writes, actions: { onLink, onResend, onSay } }) => {
   const [text, setText] = useState("");
+  const [asked, setAsked] = useState([]);
+  const made = asked.filter(({ id }) => linked.some((one) => one.id === id && !one.gone)).at(-1);
   const box = useRef(null);
   useEffect(() => {
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const { shown, more } = offered(available, text);
   const label = fill(labels.hubv2_links_findactivity, course.name);
-  const onKeyDown = /* @__PURE__ */ __name((event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
+  const nomatch = fill(labels.hubv2_usage_nomatch, text.trim());
+  const told = useRef("");
+  useRested(text, () => {
+    if (text.trim() !== told.current) {
+      told.current = text.trim();
+      const count = shown.length + more;
+      onSay(count === 0 ? nomatch : fillCount(labels, "hubv2_searchresults", count));
     }
-  }, "onKeyDown");
-  return /* @__PURE__ */ jsxDEV("div", { ref: box, className: "local-dimensions-hubv2-linkoffers", onKeyDown, children: [
+  });
+  return /* @__PURE__ */ jsxDEV("div", { ref: box, className: "local-dimensions-hubv2-linkoffers", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-usefield", children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 169,
+        lineNumber: 174,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -213,19 +223,35 @@ const Offers = /* @__PURE__ */ __name(({ labels, course, available, writes, onLi
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 170,
+          lineNumber: 175,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 168,
+      lineNumber: 173,
       columnNumber: 13
     }),
-    shown.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", role: "status", children: fill(labels.hubv2_usage_nomatch, text.trim()) }, void 0, false, {
+    made ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkmade", children: [
+      /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check", "aria-hidden": "true" }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+        lineNumber: 182,
+        columnNumber: 21
+      }),
+      /* @__PURE__ */ jsxDEV("span", { children: fill(labels.hubv2_links_made, made.name) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+        lineNumber: 182,
+        columnNumber: 69
+      })
+    ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 176,
+      lineNumber: 181,
       columnNumber: 17
+    }) : null,
+    shown.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: nomatch }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+      lineNumber: 185,
+      columnNumber: 35
     }) : null,
     /* @__PURE__ */ jsxDEV("ul", { className: "list-unstyled mb-0", children: shown.map(({ id, name, type }) => {
       const target = { kind: "activity", id, course: course.id };
@@ -234,48 +260,51 @@ const Offers = /* @__PURE__ */ __name(({ labels, course, available, writes, onLi
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkoffer-name", children: [
           /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-            lineNumber: 185,
+            lineNumber: 193,
             columnNumber: 33
           }),
           " ",
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkmeta", children: type }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-            lineNumber: 185,
+            lineNumber: 193,
             columnNumber: 51
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 184,
+          lineNumber: 192,
           columnNumber: 29
         }),
-        /* @__PURE__ */ jsxDEV(LinkButton, { labels, name, writes: own, onLink: () => onLink(target, name) }, void 0, false, {
+        /* @__PURE__ */ jsxDEV(LinkButton, { labels, name, writes: own, onLink: () => {
+          setAsked([...asked, { id, name }]);
+          onLink(target, name);
+        } }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 187,
+          lineNumber: 195,
           columnNumber: 29
         }),
         /* @__PURE__ */ jsxDEV(LinkTrouble, { labels, writes: own, onAgain: () => onResend(target) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 188,
+          lineNumber: 199,
           columnNumber: 29
         })
       ] }, id, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 183,
+        lineNumber: 191,
         columnNumber: 25
       });
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 178,
+      lineNumber: 186,
       columnNumber: 13
     }),
     more > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: fill(labels.hubv2_links_moreactivities, String(more)) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 194,
+      lineNumber: 205,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 167,
+    lineNumber: 172,
     columnNumber: 9
   });
 }, "Offers");
@@ -287,11 +316,20 @@ const LinkButton = /* @__PURE__ */ __name(({ labels, name, writes, onLink }) => 
     "data-control": "link",
     "aria-disabled": writes?.out ? true : void 0,
     "aria-label": fill(labels.hubv2_links_link_of, name),
-    onClick: writes?.out ? void 0 : onLink,
+    onKeyDown: (event) => {
+      if (event.repeat && event.key === "Enter") {
+        event.preventDefault();
+      }
+    },
+    onClick: (event) => {
+      if (!writes?.out && event.detail < 2) {
+        onLink();
+      }
+    },
     children: [
       writes?.out ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 213,
+        lineNumber: 236,
         columnNumber: 24
       }) : null,
       labels.hubv2_links_link
@@ -301,13 +339,49 @@ const LinkButton = /* @__PURE__ */ __name(({ labels, name, writes, onLink }) => 
   true,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 210,
+    lineNumber: 224,
     columnNumber: 5
   }
 ), "LinkButton");
-const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, outcome, opened, writes, outcomes, actions }) => {
+const Unread = /* @__PURE__ */ __name(({ labels, onAgain }) => /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linktrouble", children: [
+  /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+    lineNumber: 249,
+    columnNumber: 9
+  }),
+  /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_unread_activities }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+    lineNumber: 250,
+    columnNumber: 9
+  }),
+  /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", "data-control": "reopen", onClick: onAgain, children: labels.hubv2_insights_retry }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+    lineNumber: 251,
+    columnNumber: 9
+  })
+] }, void 0, true, {
+  fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+  lineNumber: 248,
+  columnNumber: 5
+}), "Unread");
+const NoneLinked = /* @__PURE__ */ __name(({ labels, opened: { canmanage, available } }) => /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: [
+  /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_noactivity }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+    lineNumber: 265,
+    columnNumber: 9
+  }),
+  canmanage && available.length === 0 ? /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_nonehere }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+    lineNumber: 266,
+    columnNumber: 48
+  }) : null
+] }, void 0, true, {
+  fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+  lineNumber: 264,
+  columnNumber: 5
+}), "NoneLinked");
+const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, warning, opened, writes, outcomes, actions }) => {
   const [finding, setFinding] = useState(false);
-  const add = useRef(null);
   const heading = useId();
   const canadd = opened.canmanage && opened.available.length > 0;
   const isover = opened.status === "ready" && !canadd;
@@ -319,90 +393,62 @@ const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, outcome, 
   return /* @__PURE__ */ jsxDEV("div", { id, className: "local-dimensions-hubv2-linkinside", children: [
     course.canmanage ? null : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: labels.hubv2_links_locked }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 243,
+      lineNumber: 294,
       columnNumber: 40
     }),
-    neverHappens(course, outcome) ? /* @__PURE__ */ jsxDEV(Never, { labels, url: course.completionurl, onFollow: actions.onFollow }, void 0, false, {
+    warning !== void 0 ? /* @__PURE__ */ jsxDEV(Never, { labels, id: warning, url: course.completionurl, onFollow: actions.onFollow }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 245,
+      lineNumber: 296,
       columnNumber: 19
     }) : null,
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: [
       course.completes ? /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_ruleset }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 247,
+        lineNumber: 298,
         columnNumber: 37
       }) : null,
       course.url ? /* @__PURE__ */ jsxDEV(OutLink, { labels, href: course.url, children: labels.hubv2_links_open }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 248,
+        lineNumber: 299,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 246,
+      lineNumber: 297,
       columnNumber: 13
     }),
     opened.status === "loading" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 252,
+        lineNumber: 303,
         columnNumber: 21
       }),
       labels["core:loading"]
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 251,
+      lineNumber: 302,
       columnNumber: 17
     }) : null,
-    opened.status === "failed" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linktrouble", children: [
-      /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 257,
-        columnNumber: 21
-      }),
-      /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_links_unread_activities }, void 0, false, {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 258,
-        columnNumber: 21
-      }),
-      /* @__PURE__ */ jsxDEV(
-        "button",
-        {
-          type: "button",
-          className: "btn btn-sm btn-outline-secondary",
-          "data-control": "reopen",
-          onClick: () => actions.onReopen(course.id),
-          children: labels.hubv2_insights_retry
-        },
-        void 0,
-        false,
-        {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 259,
-          columnNumber: 21
-        }
-      )
-    ] }, void 0, true, {
+    opened.status === "failed" || opened.old ? /* @__PURE__ */ jsxDEV(Unread, { labels, onAgain: () => actions.onReopen(course.id) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 256,
-      columnNumber: 17
+      lineNumber: 307,
+      columnNumber: 19
     }) : null,
     opened.status === "ready" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkheads", children: [
         /* @__PURE__ */ jsxDEV("span", { id: heading, children: labels.hubv2_links_activities }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 268,
+          lineNumber: 311,
           columnNumber: 25
         }),
         opened.linked.length > 0 ? /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: labels.hubv2_links_onactivity }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 269,
+          lineNumber: 312,
           columnNumber: 53
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 267,
+        lineNumber: 310,
         columnNumber: 21
       }),
       opened.linked.length > 0 ? /* @__PURE__ */ jsxDEV("ul", { className: "list-unstyled mb-0", "aria-labelledby": heading, children: opened.linked.map((activity) => /* @__PURE__ */ jsxDEV(
@@ -419,22 +465,21 @@ const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, outcome, 
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 274,
+          lineNumber: 317,
           columnNumber: 33
         }
       )) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 272,
+        lineNumber: 315,
         columnNumber: 25
-      }) : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: labels.hubv2_links_noactivity }, void 0, false, {
+      }) : /* @__PURE__ */ jsxDEV(NoneLinked, { labels, opened }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 279,
+        lineNumber: 322,
         columnNumber: 25
       }),
       canadd ? /* @__PURE__ */ jsxDEV(
         "button",
         {
-          ref: add,
           type: "button",
           className: "btn btn-sm btn-outline-secondary local-dimensions-hubv2-linkadd",
           "data-control": "addactivity",
@@ -443,7 +488,7 @@ const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, outcome, 
           children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-              lineNumber: 283,
+              lineNumber: 326,
               columnNumber: 29
             }),
             labels.hubv2_links_addactivity
@@ -453,45 +498,28 @@ const CourseActivities = /* @__PURE__ */ __name(({ labels, id, course, outcome, 
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 281,
+          lineNumber: 324,
           columnNumber: 25
         }
       ) : null,
       opened.canmanage && !canadd && opened.linked.length > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linkfact", children: labels.hubv2_links_noneleft }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-        lineNumber: 287,
+        lineNumber: 330,
         columnNumber: 27
       }) : null,
-      canadd && finding ? /* @__PURE__ */ jsxDEV(
-        Offers,
-        {
-          labels,
-          course,
-          available: opened.available,
-          writes,
-          onLink: actions.onLink,
-          onResend: actions.onResend,
-          onClose: () => {
-            setFinding(false);
-            add.current?.focus();
-          }
-        },
-        void 0,
-        false,
-        {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-          lineNumber: 289,
-          columnNumber: 25
-        }
-      ) : null
+      canadd && finding ? /* @__PURE__ */ jsxDEV(Offers, { labels, course, opened, writes, actions }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
+        lineNumber: 332,
+        columnNumber: 25
+      }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-      lineNumber: 266,
+      lineNumber: 309,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/CourseActivities.tsx",
-    lineNumber: 242,
+    lineNumber: 293,
     columnNumber: 9
   });
 }, "CourseActivities");

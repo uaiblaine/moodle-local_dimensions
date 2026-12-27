@@ -34,7 +34,7 @@ import type {StructureNode} from '../../src/hubv2/types';
 import {useLinks} from '../../src/hubv2/uselinks';
 import type {Links, LinksHost} from '../../src/hubv2/uselinks';
 import type {Moves} from '../../src/hubv2/usemoves';
-import {activity, course, linksServer} from './fakelinks';
+import {FAULT, GONE, activity, course, linksServer} from './fakelinks';
 import type {FakeCourse, Fate, LinksServer} from './fakelinks';
 
 let server: LinksServer;
@@ -65,6 +65,7 @@ const labels = {
     'hubv2_links_now': 'Linked now',
     'hubv2_links_unread_activities': 'ACTIVITIES UNREAD', 'hubv2_links_hiddenfw': 'HIDDEN STRUCTURE',
     'hubv2_links_locked': 'LOCKED',
+    'hubv2_links_nonehere': 'NONE HERE', 'hubv2_links_noactivity': 'NONE LINKED',
     'hubv2_links_noneleft': 'NONE LEFT', 'hubv2_links_atonce': 'AT ONCE.', 'hubv2_links_nochoice': 'NO OTHER',
     'central_links_nocourses': 'NO COURSES', 'hubv2_usage_noaccess_courses': 'NO ACCESS', 'hubv2_usage_scoped': 'SCOPED',
     'hubv2_usage_nomatch': 'NOTHING MATCHES {$a}', 'hubv2_usage_clear': 'Clear', 'hubv2_loadmore': 'Load {$a} more',
@@ -295,9 +296,103 @@ describe('opening and closing', () => {
         expect(document.activeElement).toBe(select(1));
     });
 
+    it('is asked about for as long as no reading has what is stored of it, and no longer', async() => {
+        await open(some());
+        server.state.fate = () => ({lose: 'before'});
+        choose(select(1), 3);
+        await wait();
+        await press('Refresh');
+        expect(said()).toBe('UNREAD');
+        expect(row(1).textContent).toContain('UNKNOWN');
+        expect(within(row(1)).getByRole('button', {name: 'Try again'})).toBeTruthy();
+        expect(select(1).value).toBe('3');
+        escape();
+        expect(screen.getByRole('dialog', {name: 'Leave?'}).textContent).toContain(`UNKNOWN OF ${named(1)}`);
+        await press('Cancel');
+        // The control: the list is read, from the button at its end.
+        server.state.fate = null;
+        fireEvent.click(within(document.querySelector('.local-dimensions-hubv2-useend') as HTMLElement).getByRole('button'));
+        await wait();
+        expect(row(1).textContent).not.toContain('UNKNOWN');
+        expect(select(1).value).toBe('1');
+        escape();
+        await wait();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('is asked about a new link for as long, which the list of what can be linked tells of as well', async() => {
+        // More are linked than a reading shows: that it is in none of them says nothing.
+        await open([...Array.from({length: 60}, (unused, at) => course(at + 1, {outcome: 1})), course(70), course(71)]);
+        await goTo('Link courses');
+        const asked = async(): Promise<boolean> => {
+            escape();
+            const isasked = screen.queryByRole('dialog', {name: 'Leave?'}) !== null;
+            if (isasked) {
+                await press('Cancel');
+            }
+            return isasked;
+        };
+        server.state.fate = () => ({lose: 'before'});
+        await press(`Link ${named(70)}`);
+        await press('Refresh');
+        expect(await asked()).toBe(true);
+        server.state.fate = null;
+        await goTo(/^Linked/);
+        await press('Refresh');
+        expect(await asked()).toBe(true);
+        await goTo('Link courses');
+        await press('Refresh');
+        expect(document.querySelector('[data-choice="70"]')?.textContent).not.toContain('UNKNOWN');
+        expect(await asked()).toBe(false);
+    });
+
+    it('is asked about an activity for as long, whether its course is open or not, and says that it could not be read', async() => {
+        await open(some());
+        await press(named(1));
+        const its = (): HTMLSelectElement => screen.getByRole('combobox', {name: 'On activity Activity 11'});
+        server.state.fate = (service) => (service.includes('module') ? {lose: 'before'} : null);
+        choose(its(), 3);
+        await wait();
+        await press('Refresh');
+        expect(said()).toBe(`${named(1)}: ACTIVITIES UNREAD`);
+        expect(row(1).textContent).toContain('ACTIVITIES UNREAD');
+        expect(row(1).querySelector('[data-activity="11"]')?.textContent).toContain('UNKNOWN');
+        expect(its().value).toBe('3');
+        await press(named(1));
+        await press('Refresh');
+        escape();
+        expect(screen.getByRole('dialog', {name: 'Leave?'}).textContent).toContain('UNKNOWN OF Activity 11');
+        await press('Cancel');
+        // The control: read, of a course that is closed.
+        server.state.fate = null;
+        await press('Refresh');
+        escape();
+        await wait();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('is not asked about an activity whose link went with its course\'s', async() => {
+        await open(some());
+        await press(named(1));
+        server.state.fate = (service) => (service.includes('module') ? {lose: 'before'} : null);
+        choose(screen.getByRole('combobox', {name: 'On activity Activity 11'}), 3);
+        await wait();
+        server.state.fate = null;
+        // The control: with the course there it is.
+        escape();
+        expect(screen.getByRole('dialog', {name: 'Leave?'}).textContent).toContain('Activity 11');
+        await press('Cancel');
+        await press(`Remove ${named(1)}`);
+        await press('Remove');
+        expect(listed('course')).toEqual([2, 3]);
+        escape();
+        await wait();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('goes when the competency is not there any more, and says so once it is gone', async() => {
         await open(some());
-        server.state.fate = () => ({refuse: {errorcode: 'invalidrecord', message: 'x'}});
+        server.state.fate = () => ({refuse: GONE});
         await press('Refresh');
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(host.gone.mock.calls).toEqual([[5, NAME]]);
@@ -350,7 +445,7 @@ describe('an outcome', () => {
         ['refused', REFUSAL, 'NOT SAVED: You may not.', '1'],
         ['never answered, and not stored', {lose: 'before'}, 'UNKNOWN', '1'],
         ['never answered, and stored', {lose: 'after'}, 'SAVED', '3'],
-        ['refused for a link that is not there', {refuse: {errorcode: 'invalidrecord', message: 'x'}}, 'GONE', ''],
+        ['refused for a link that is not there', {refuse: GONE}, 'GONE', ''],
     ])('%s: the row shows what is stored, and says it', async(name, fate, words, value) => {
         await open(some());
         server.state.fate = (service) => (service.startsWith('set') ? fate : null);
@@ -402,6 +497,39 @@ describe('an outcome', () => {
         choose(select(1), 2);
         await wait();
         expect(row(1).textContent).toContain('NEVER');
+    });
+
+    it('that can never happen is said of its select, and with what was saved, in both lists and of an activity', async() => {
+        const activities = [activity(11, {outcome: 0, completes: false}), activity(12, {completes: false}), activity(13)];
+        await open([course(1, {outcome: 0, completes: false, activities}), course(7), course(8, {completes: false})]);
+        const its = (name: string): HTMLElement => screen.getByRole('combobox', {name});
+        const words = (name: string): string =>
+            document.getElementById(its(name).getAttribute('aria-describedby') ?? '-')?.textContent ?? '';
+        expect(words(`On ${named(1)}`)).toBe('');
+        choose(select(1), 3);
+        await wait();
+        expect(said()).toBe(`${named(1)}: SAVED. NEVER.`);
+        expect(words(`On ${named(1)}`)).toBe('NEVER');
+        await press(named(1));
+        expect(words(`On ${named(1)}`)).toBe('NEVER HAPPENS');
+        expect(words('On activity Activity 11')).toBe('');
+        choose(its('On activity Activity 11'), 1);
+        await wait();
+        expect(said()).toBe('Activity 11: SAVED. NEVER.');
+        expect(words('On activity Activity 11')).toBe('NEVER HAPPENS');
+        await press('Link an activity');
+        await press('Link Activity 12');
+        expect(said()).toBe('Activity 12 LINKED. NEVER.');
+        // The control: one that something completes.
+        await press('Link Activity 13');
+        expect(said()).toBe('Activity 13 LINKED');
+        await goTo('Link courses');
+        await press(`Link ${named(8)}`);
+        expect(said()).toBe(`${named(8)} LINKED. NEVER.`);
+        expect(words(`On ${named(8)}`)).toBe('NEVER');
+        choose(its(`On ${named(8)}`), 0);
+        await wait();
+        expect([said(), words(`On ${named(8)}`)]).toEqual([`${named(8)}: SAVED`, '']);
     });
 
     it('is read again once the person is back from setting the completion, and what was open stays open', async() => {
@@ -500,6 +628,197 @@ describe('the activities of a course', () => {
         expect(screen.queryByRole('searchbox', {name: `Find in ${named(1)}`})).toBeNull();
     });
 
+    it('are not linked by the second press of a double click, nor by a held key, and the last one linked is said', async() => {
+        await open(some());
+        await press(named(1));
+        await press('Link an activity');
+        await press('Link Activity 12');
+        const offers = (): HTMLElement => document.querySelector('.local-dimensions-hubv2-linkoffers') as HTMLElement;
+        expect(offers().querySelector('.local-dimensions-hubv2-linkmade')?.textContent).toBe('Activity 12 LINKED');
+        const next = screen.getByRole('button', {name: 'Link Activity 13'});
+        fireEvent.click(next, {detail: 2});
+        expect(fireEvent.keyDown(next, {key: 'Enter', repeat: true})).toBe(false);
+        await wait();
+        expect(server.of(1).activities[2].outcome).toBeNull();
+        // The control: the first press of another click, and of the key.
+        expect(fireEvent.keyDown(next, {key: 'Enter'})).toBe(true);
+        fireEvent.click(next, {detail: 1});
+        await wait();
+        expect(server.of(1).activities[2].outcome).toBe(1);
+        expect(offers().querySelector('.local-dimensions-hubv2-linkmade')?.textContent).toBe('Activity 13 LINKED');
+        await press('Remove Activity 13');
+        await press('Remove');
+        expect(offers().querySelector('.local-dimensions-hubv2-linkmade')?.textContent).toBe('Activity 12 LINKED');
+    });
+
+    it('are counted by the row of a course that was closed before the answer', async() => {
+        await open(some());
+        await press(named(1));
+        await press('Link an activity');
+        const answers: (() => void)[] = [];
+        /** Hold the writes alone. */
+        const hold = (): void => {
+            server.state.wait = (service) => (service.includes('link_competency_module') ? new Promise<void>((resolve) => {
+                answers.push(resolve);
+            }) : null);
+        };
+        hold();
+        await press('Link Activity 12');
+        await press(named(1));
+        answers.shift()?.();
+        await wait();
+        expect(row(1).textContent).toContain('2 activities');
+        await press(named(1));
+        await press('Remove Activity 12');
+        await press('Remove');
+        await press(named(1));
+        // Not known until the course was read again: nothing is said then.
+        server.state.fate = (service) => (service === 'get_competency_module_links' ? {lose: 'before'} : null);
+        answers.shift()?.();
+        await wait();
+        expect(server.of(1).activities[1].outcome).toBeNull();
+        expect(row(1).textContent).not.toMatch(/activit/);
+    });
+
+    it('of a course that somebody unlinked cannot be linked: it is the course that is said to be gone', async() => {
+        await open(some());
+        await press(named(1));
+        await press('Link an activity');
+        server.of(1).outcome = null;
+        server.sent();
+        await press('Link Activity 12');
+        expect(server.sent()).toEqual(['link_competency_module 12', 'get_competency_links only 1']);
+        expect(said()).toBe(`${named(1)}: GONE`);
+        expect(row(1).textContent).toBe(`${named(1)}C1GONE`);
+        expect(document.activeElement).toBe(within(row(2)).getByRole('button', {name: named(2)}));
+        // The control: refused for another reason in a course that is linked, the activity says it.
+        server.of(3).activities.push(activity(31));
+        await press(named(3));
+        await press('Link an activity');
+        server.state.fate = (service) => (service.startsWith('link') ? {refuse: FAULT} : null);
+        await press('Link Activity 31');
+        expect(said()).toBe(`Activity 31: NOT SAVED: ${FAULT.message}`);
+        expect(row(3).querySelector('[data-offer="31"]')?.textContent).toContain(FAULT.message);
+    });
+
+    it('of a course that may only not be read any more leave it as it is', async() => {
+        await open(some());
+        await press(named(1));
+        await press('Link an activity');
+        server.state.fate = (service) => (service.startsWith('link') ? REFUSAL : null);
+        server.of(1).outcome = null;
+        server.sent();
+        await press('Link Activity 12');
+        expect(server.sent()).toEqual(['link_competency_module 12']);
+        expect(said()).toBe('Activity 12: NOT SAVED: You may not.');
+        expect(select(1)).toBeTruthy();
+    });
+
+    it('come into sight as the course opens, once, for whoever is still in its row', async() => {
+        await open(some());
+        const scrolls = jest.fn(() => Promise.resolve());
+        HTMLElement.prototype.scrollIntoView = scrolls as unknown as HTMLElement['scrollIntoView'];
+        await press(named(3));
+        expect(scrolls.mock.calls).toEqual([[{block: 'nearest'}]]);
+        expect(scrolls.mock.contexts).toEqual([row(3)]);
+        // Nothing that is done or read in it afterwards moves it.
+        choose(select(3), 2);
+        await wait();
+        await press('Refresh');
+        expect(scrolls).toHaveBeenCalledTimes(1);
+        // Whoever went on is left where they are.
+        const name = within(row(1)).getByRole('button', {name: named(1)});
+        name.focus();
+        fireEvent.click(name);
+        select(2).focus();
+        await wait();
+        expect(row(1).querySelector('[data-activity="11"]')).toBeTruthy();
+        expect(scrolls).toHaveBeenCalledTimes(1);
+        // From the other list: as the course is led to, and once more as its activities come.
+        await goTo('Link courses');
+        await press(`Link ${named(7)}`);
+        await press(`See ${named(7)}`);
+        expect(scrolls.mock.contexts.slice(1)).toEqual([row(7), row(7)]);
+        delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    });
+
+    it('say how many their search finds, once the text has rested, and nothing as it opens', async() => {
+        await open(some());
+        await press(named(1));
+        const before = said();
+        await press('Link an activity');
+        await wait(400);
+        expect(said()).toBe(before);
+        const field = screen.getByRole('searchbox', {name: `Find in ${named(1)}`});
+        for (const [value, words] of [['activity 1', '3 RESULTS'], ['13', 'hubv2_searchresults_one'],
+            ['zzz', 'NOTHING MATCHES zzz'], ['', '3 RESULTS']]) {
+            fireEvent.change(field, {target: {value}});
+            await wait(400);
+            expect(said()).toBe(words);
+        }
+        // One line says it all: nothing beside it is a live region.
+        expect(document.querySelectorAll('.local-dimensions-hubv2-linkswin [role="status"]')).toHaveLength(1);
+    });
+
+    it('that a course does not have are said not to be there, to whoever could link one', async() => {
+        await open([course(1, {outcome: 1}), course(2, {outcome: 1, activities: [activity(21)]}),
+            course(3, {outcome: 1, manages: false})]);
+        for (const id of [1, 2, 3]) {
+            await press(named(id));
+        }
+        expect([1, 2, 3].map((id) => [row(id).textContent?.includes('NONE LINKED'), row(id).textContent?.includes('NONE HERE')]))
+            .toEqual([[true, true], [true, false], [true, false]]);
+    });
+
+    it('are of the last time the course was opened, whichever answer comes last', async() => {
+        await open(some());
+        const answers: (() => void)[] = [];
+        const serve = server.serve;
+        // Each answer is of the moment it was asked for.
+        server.serve = async(name, args) => {
+            const answer = await serve(name, args);
+            await new Promise<void>((resolve) => {
+                answers.push(resolve);
+            });
+            return answer;
+        };
+        await press(named(1));
+        await press(named(1));
+        server.of(1).activities[1].outcome = 2;
+        await press(named(1));
+        answers[1]();
+        await wait();
+        expect(row(1).querySelectorAll('[data-activity]')).toHaveLength(2);
+        answers[0]();
+        await wait();
+        expect(row(1).querySelectorAll('[data-activity]')).toHaveLength(2);
+    });
+
+    it('have their search closed by Escape wherever the focus is, the one it is in first', async() => {
+        const courses = some();
+        courses[2].activities.push(activity(31));
+        await open(courses);
+        for (const id of [1, 3]) {
+            await press(named(id));
+            fireEvent.click(within(row(id)).getByRole('button', {name: 'Link an activity'}));
+        }
+        const searches = (): string[] => screen.queryAllByRole('searchbox')
+            .map((one) => one.getAttribute('aria-label') ?? '').filter(Boolean);
+        expect(searches()).toEqual([`Find in ${named(1)}`, `Find in ${named(3)}`]);
+        screen.getByRole('combobox', {name: 'On activity Activity 11'}).focus();
+        escape();
+        expect(searches()).toEqual([`Find in ${named(3)}`]);
+        expect(document.activeElement).toBe(within(row(1)).getByRole('button', {name: 'Link an activity'}));
+        // Elsewhere: it is closed, and the person stays.
+        select(2).focus();
+        escape();
+        expect(searches()).toEqual([]);
+        expect(document.activeElement).toBe(select(2));
+        escape();
+        await wait();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('have their search closed by Escape, before the window', async() => {
         await open(some());
         await press(named(1));
@@ -567,7 +886,7 @@ describe('the list of what can be linked', () => {
         await open(some());
         await goTo('Link courses');
         await press(`Link ${named(8)}`);
-        expect(said()).toBe(`${named(8)} LINKED`);
+        expect(said()).toBe(`${named(8)} LINKED. NEVER.`);
         const own = screen.getByRole('combobox', {name: `On ${named(8)}`});
         expect(document.activeElement).toBe(own);
         choose(own, 3);
@@ -607,12 +926,104 @@ describe('the list of what can be linked', () => {
             box().scrollTop = 500;
         });
         HTMLElement.prototype.scrollIntoView = scrolls;
+        // At once, and not with its activities, which bring it once more.
+        server.state.wait = (service) => (service === 'get_competency_module_links' ? new Promise(() => undefined) : null);
         await press(`See ${named(3)}`);
+        expect(row(3).textContent).toContain('LOADING');
         delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
         expect(listed('course')).toEqual([1, 2, 3]);
         expect(scrolls).toHaveBeenCalled();
         expect(document.activeElement).toBe(within(row(3)).getByRole('combobox', {name: `On ${named(3)}`}));
         expect(box().scrollTop).toBe(500);
+    });
+
+    it('has a course that was open when somebody unlinked it come back closed, with nothing of the link before', async() => {
+        await open(some());
+        await press(named(1));
+        server.of(1).outcome = null;
+        server.of(1).activities[0].outcome = null;
+        const field = screen.getByRole('searchbox', {name: 'Find linked'});
+        for (const value of ['zzz', '']) {
+            fireEvent.change(field, {target: {value}});
+            await wait(400);
+        }
+        expect(listed('course')).toEqual([2, 3]);
+        await goTo('Link courses');
+        await press(`Link ${named(1)}`);
+        await goTo('Linked 3');
+        expect(within(row(1)).getByRole('button', {name: named(1)}).getAttribute('aria-expanded')).toBe('false');
+        await press(named(1));
+        expect(row(1).querySelectorAll('[data-activity]')).toHaveLength(0);
+    });
+
+    it('offers no more courses than there are after a removal, and keeps its rows and its place', async() => {
+        const courses = [...some(), course(9, {outcome: 1, visible: false})];
+        await open(courses);
+        await goTo('Link courses');
+        await press(`Link ${named(8)}`);
+        fireEvent.change(screen.getByRole('searchbox', {name: 'Find courses'}), {target: {value: '00'}});
+        await wait(400);
+        const box = document.querySelector('[id$="-list-add"]') as HTMLElement;
+        box.scrollTop = 40;
+        /** Unlink a course in the other list and come back. */
+        const without = async(id: number): Promise<void> => {
+            await goTo(/^Linked/);
+            await press(`Remove ${named(id)}`);
+            await press('Remove');
+            server.sent();
+            await goTo('Link courses');
+        };
+        // A hidden one is not to be had.
+        await without(9);
+        expect(server.sent()).toEqual(['search_linkable_courses 00']);
+        expect([listed('choice'), said()]).toEqual([[7], '1 OF 1']);
+        expect(screen.queryByRole('button', {name: /^Load/})).toBeNull();
+        // The control: one that is comes, after those that are there.
+        await without(1);
+        expect([listed('choice'), said(), box.scrollTop]).toEqual([[7, 1], '2 OF 2', 40]);
+        // Nor is one that the text does not find.
+        fireEvent.change(screen.getByRole('searchbox', {name: 'Find courses'}), {target: {value: named(7)}});
+        await wait(400);
+        await without(2);
+        expect(listed('choice')).toEqual([7]);
+        expect(screen.queryByRole('button', {name: /^Load/})).toBeNull();
+        server.sent();
+        // Once: it is as it was the next time.
+        await goTo(/^Linked/);
+        await goTo('Link courses');
+        expect(server.sent()).toEqual([]);
+    });
+
+    it('asks how many there are when a removal ends once the person is back in it', async() => {
+        await open(some());
+        await goTo('Link courses');
+        await goTo('Linked 3');
+        let answer = (): void => undefined;
+        server.state.wait = (service) => (service === 'unlink_competency_course' ? new Promise<void>((resolve) => {
+            answer = resolve;
+        }) : null);
+        await press(`Remove ${named(1)}`);
+        await press('Remove');
+        await goTo('Link courses');
+        expect(listed('choice')).toEqual([7, 8]);
+        answer();
+        await wait();
+        expect(listed('choice')).toEqual([7, 8, 1]);
+    });
+
+    it('is closed for a structure that somebody hid, in words of its own and not in core\'s', async() => {
+        await open(some());
+        await goTo('Link courses');
+        server.state.canlink = false;
+        const foot = document.querySelector('.local-dimensions-hubv2-usefoot p') as HTMLElement;
+        expect(foot.textContent).toContain('2 OF 2');
+        await press(`Link ${named(7)}`);
+        expect(foot.textContent).toBe('AT ONCE. SCOPED');
+        expect(said()).toBe('HIDDEN STRUCTURE');
+        expect(screen.getByRole('tabpanel').textContent).toBe('HIDDEN STRUCTURE');
+        expect(document.activeElement).toBe(screen.getByRole('tabpanel'));
+        await goTo('Linked 3');
+        expect(select(1).disabled).toBe(false);
     });
 
     it('has the other list, when it is of a text, read again as it comes into sight, with the text kept', async() => {
@@ -727,6 +1138,32 @@ describe('what the window shows in place of rows', () => {
         expect(server.sent()).toEqual([]);
     });
 
+    it('scrolls as a whole in a low window: each list has its place all the same, and its end is the page\'s to see', async() => {
+        const {matchMedia, IntersectionObserver: observer} = window;
+        const roots: unknown[] = [];
+        window.matchMedia = ((query: string) => ({matches: query === '(max-height: 30rem)'})) as typeof window.matchMedia;
+        window.IntersectionObserver = class {
+            observe = jest.fn();
+            disconnect = jest.fn();
+            constructor(heard: IntersectionObserverCallback, {root}: IntersectionObserverInit) {
+                roots.push(root);
+            }
+        } as unknown as typeof IntersectionObserver;
+        await open(Array.from({length: 60}, (unused, at) => course(at + 1, {outcome: 1})));
+        const box = screen.getByRole('dialog');
+        box.scrollTop = 40;
+        await goTo('Link courses');
+        expect(box.scrollTop).toBe(0);
+        await goTo(/^Linked/);
+        expect(box.scrollTop).toBe(40);
+        fireEvent.change(screen.getByRole('searchbox', {name: 'Find linked'}), {target: {value: 'course'}});
+        await wait(400);
+        expect(box.scrollTop).toBe(0);
+        expect(roots.length).toBeGreaterThan(0);
+        expect(roots.every((root) => root === null)).toBe(true);
+        Object.assign(window, {matchMedia, IntersectionObserver: observer});
+    });
+
     it('says nothing of activities it cannot see', async() => {
         await open(some());
         expect(row(3).textContent).toContain('NONE SEEN');
@@ -753,9 +1190,43 @@ describe('what the window shows in place of rows', () => {
         escape();
         await wait(400);
         expect(listed('course')).toEqual([1, 2, 3]);
+        // From a row it found as well, where the focus stays while the row does.
+        fireEvent.change(field, {target: {value: named(2)}});
+        await wait(400);
+        select(2).focus();
+        escape();
+        expect(field).toHaveProperty('value', '');
+        await wait(400);
+        expect(listed('course')).toEqual([1, 2, 3]);
+        expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
         escape();
         await wait();
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it.each(['linked', 'add'] as const)('is what the last text found, whichever answer comes last: %s', async(tab) => {
+        await open(some());
+        await goTo('Link courses');
+        const [text, only] = tab === 'linked' ? [named(2), 2] : [named(8), 8];
+        if (tab === 'linked') {
+            await goTo('Linked 3');
+        }
+        const answers: (() => void)[] = [];
+        server.state.wait = () => new Promise<void>((resolve) => {
+            answers.push(resolve);
+        });
+        const field = screen.getByRole('searchbox', {name: tab === 'linked' ? 'Find linked' : 'Find courses'});
+        for (const value of ['course', text]) {
+            fireEvent.change(field, {target: {value}});
+            await wait(400);
+        }
+        const kind = tab === 'linked' ? 'course' : 'choice';
+        answers[1]();
+        await wait();
+        expect(listed(kind)).toEqual([only]);
+        answers[0]();
+        await wait();
+        expect(listed(kind)).toEqual([only]);
     });
 
     it('says when the courses cannot be read, tries again, and goes to the first', async() => {

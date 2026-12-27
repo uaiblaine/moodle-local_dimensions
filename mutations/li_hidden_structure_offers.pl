@@ -1,1 +1,1 @@
-s/ && !failed && state\.linked\.canlink !== false\)/ && !failed)/;
+s/ && !reading && state\.linked\.canlink !== false && / \&\& !reading \&\& /;

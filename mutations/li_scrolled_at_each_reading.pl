@@ -1,0 +1,1 @@
+s/isshown && !wasshown\.current && row\.current\?\.contains\(document\.activeElement\)\) \{\n([^\n]*\n[^\n]*\n[^\n]*\n)    \}, \[isshown\]\);/isshown \&\& row.current?.contains(document.activeElement)) {\n$1    });/;

@@ -53,12 +53,24 @@ it('has every course once when the next page brings one that is here', () => {
     expect(next.rows.map(({id}) => id)).toEqual(Array.from({length: 27}, (unused, at) => at + 1));
 });
 
-it('has a page to ask for once one that is not on screen can be linked again', () => {
+it('is known to be old once one that is not on screen was unlinked, and offers no page of it by a guess', () => {
     const now = turned(list(3, 3), 99, false);
-    expect(countsOf(now, none)).toEqual({shown: 3, total: 4, left: 1});
-    // The control: one on screen brings nothing more.
+    expect(now.stale).toBe(true);
+    expect(countsOf(now, none)).toEqual({shown: 3, total: 3, left: 0});
+    // The control: one on screen is counted, and brings nothing more.
     const back = turned(turned(list(3, 3), 2, true), 2, false);
-    expect(countsOf(back, none).left).toBe(0);
+    expect(back.stale).toBe(false);
+    expect(countsOf(back, none)).toEqual({shown: 3, total: 3, left: 0});
+});
+
+it('takes the number alone while there is more to read, and the course itself when it had them all', () => {
+    const page = {items: [course(99)], total: 215, done: true};
+    const more = paged(asked(turned(list(PAGE, 214), 99, false), 'again'), page);
+    expect(more).toMatchObject({rows: {length: PAGE}, reading: null, stale: false});
+    expect(countsOf(more, none)).toEqual({shown: PAGE, total: 215, left: 215 - PAGE});
+    const all = paged(asked(turned(list(3, 3), 99, false), 'again'), {...page, total: 4});
+    expect(all.rows.map(({id}) => id)).toEqual([1, 2, 3, 99]);
+    expect(countsOf(all, none)).toEqual({shown: 4, total: 4, left: 0});
 });
 
 it('counts nothing before it was read, and keeps its rows when a page cannot be', () => {

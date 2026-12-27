@@ -23,6 +23,13 @@ Version `2026100575`.
   the workspace's message.
 - A course's name opens it by one button and each course takes three stops of the Tab key, where it took about five. The window has no
   *Expand* any more: the list has a search and scrolls by itself.
+- Escape ends one thing at a time, wherever the focus is: *Link an activity*, then the text of the search, then the window. The window of
+  where a competency is used empties its search the same way.
+- What a course holds comes into sight as it is opened. The activity linked last is named over those that can be, since the list it went up
+  into may be out of sight, and a course with no activity to link says so.
+- To a screen reader, an outcome that can never happen is part of its select, and said with "Saved"; so is how many activities a search finds.
+- In a window under 480 px high, as a page at 200 % is, the window scrolls as a whole, and so does the one of where a competency is used:
+  half a row was left to their lists.
 - `local_dimensions_search_linkable_courses` takes `excludecourseids`, the courses on screen, and `local_dimensions_get_competency_links`
   takes `onlycourseid`, one course to read alone. Both may be left out. No capability, setting or table changed.
 
@@ -41,6 +48,12 @@ Version `2026100575`.
   longer loses the keyboard's focus: it goes to the next one.
 - Closing the window without a change ended the offer to undo the last move and read the insights again. It does nothing now.
 - The contexts of a page of courses that can be linked are read in one query, where each course had its own.
+- **On a site in production nothing was ever known to be gone**: without debugging core has one code for every record that is not there, and
+  the workspace knew only the other. It holds for the rule, the deletions and the structures as well.
+- What nobody answered stays said, with *Try again*, until what is saved was read: *Refresh* took it away even when it could read nothing.
+- Linking an activity of a course that a colleague unlinked, or a course of a structure that was hidden meanwhile, was refused with "Coding
+  error detected, it must be fixed by a programmer". The window says what happened.
+- A double click on *Link*, or Enter held down, linked the next activity too.
 
 ### Changed: setting a competency's rule in the hub's workspace
 

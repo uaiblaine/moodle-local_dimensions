@@ -1065,6 +1065,7 @@ $string['hubv2_links_moreactivities'] = '{$a} more: type to narrow the list.';
 $string['hubv2_links_never'] = 'Completion not set';
 $string['hubv2_links_noactivity'] = 'No activity linked in this course.';
 $string['hubv2_links_nochoice'] = 'There is no other course you can link.';
+$string['hubv2_links_nonehere'] = 'This course has no activity you can link.';
 $string['hubv2_links_noneleft'] = 'Every activity you can see in this course is linked.';
 $string['hubv2_links_noneseen'] = 'No activity you can see';
 $string['hubv2_links_notsaved'] = 'Not saved. {$a}';

@@ -46,6 +46,8 @@ export type OutcomeSelectProps = {
     fixed: boolean,
     // The link is being removed: nothing can be chosen of it any more.
     ending: boolean,
+    // The id of what says that the outcome can never happen, when it cannot: beside the select it is out of its name.
+    warning?: string,
     onChoose: (value: number) => void,
 };
 
@@ -55,12 +57,13 @@ export type OutcomeSelectProps = {
  * @param {object} props The props.
  * @returns {ReactNode} A select, or its words.
  */
-const OutcomeSelect = ({outcomes, value, label, heading, fixed, ending, onChoose}: OutcomeSelectProps): ReactNode => (
+const OutcomeSelect = ({outcomes, value, label, heading, fixed, ending, warning, onChoose}:
+OutcomeSelectProps): ReactNode => (
     <span className="local-dimensions-hubv2-linkoutcome">
         <span className="local-dimensions-hubv2-linkword" aria-hidden={fixed ? undefined : true}>{heading}</span>
         {fixed ? <span>{outcomes.find((outcome) => outcome.value === value)?.label}</span> : (
             <select className="form-select form-select-sm" aria-label={label} value={value} disabled={ending}
-                onChange={(event) => onChoose(Number(event.target.value))}>
+                aria-describedby={warning} onChange={(event) => onChoose(Number(event.target.value))}>
                 {outcomes.map((outcome) => <option key={outcome.value} value={outcome.value}>{outcome.label}</option>)}
             </select>
         )}

@@ -91,14 +91,16 @@ const asked = /* @__PURE__ */ __name((linked, step) => ({
 }), "asked");
 const unread = /* @__PURE__ */ __name((linked) => ({ ...linked, reading: null, failed: linked.reading }), "unread");
 const searched = /* @__PURE__ */ __name((linked, query) => asked({ ...linked, query, fresh: query === "" ? linked.fresh : [], stale: false }, "first"), "searched");
+const isWhole = /* @__PURE__ */ __name(({ query }, { done }) => done && query === "", "isWhole");
 const paged = /* @__PURE__ */ __name((linked, page, isnewer) => {
   const here = new Set(shownCourses(linked));
   const rows = [...linked.rows, ...page.courses.map(({ id }) => id).filter((id) => !here.has(id))];
   const links = merged(linked.links, page.courses, isnewer);
-  const isall = page.done && linked.query === "";
+  const known = isWhole(linked, page) ? [...linked.fresh, ...rows] : null;
   return {
     ...linked,
-    links: isall ? Object.fromEntries([...linked.fresh, ...rows].map((id) => [id, links[id]])) : links,
+    links: known ? Object.fromEntries(known.map((id) => [id, links[id]])) : links,
+    open: known ? Object.fromEntries(known.filter((id) => linked.open[id]).map((id) => [id, linked.open[id]])) : linked.open,
     rows,
     reading: null,
     total: page.total,
@@ -120,9 +122,12 @@ const joined = /* @__PURE__ */ __name((linked, course) => {
     return { ...linked, links };
   }
   const isshown = shownCourses(linked).includes(course.id);
+  const open = { ...linked.open };
+  delete open[course.id];
   return {
     ...linked,
     links,
+    open,
     fresh: isshown || linked.fresh.includes(course.id) ? linked.fresh : [course.id, ...linked.fresh],
     total: linked.query === "" || isshown ? linked.total + 1 : linked.total,
     whole: linked.whole === null ? null : linked.whole + 1,
@@ -161,18 +166,18 @@ const led = /* @__PURE__ */ __name((linked, id) => {
     open: { ...whole.open, [id]: whole.open[id] ?? OPENING }
   };
 }, "led");
-const withOpen = /* @__PURE__ */ __name((linked, id, change) => {
+const withOpen = /* @__PURE__ */ __name((linked, id, change, count) => {
   const opened = linked.open[id];
   if (!opened) {
-    return linked;
+    return count === void 0 ? linked : withLink(linked, id, { count });
   }
   const next = change(opened);
-  const count = next.linked.filter(({ gone }) => !gone).length;
-  return { ...next.status === "ready" ? withLink(linked, id, { count }) : linked, open: { ...linked.open, [id]: next } };
+  const live = next.linked.filter(({ gone }) => !gone).length;
+  return { ...next.status === "ready" ? withLink(linked, id, { count: live }) : linked, open: { ...linked.open, [id]: next } };
 }, "withOpen");
 const withActivities = /* @__PURE__ */ __name((linked, id, answer, isnewer) => withOpen(linked, id, (opened) => {
   if (!answer) {
-    return opened.status === "ready" ? opened : { ...opened, status: "failed" };
+    return opened.status === "ready" ? { ...opened, old: true } : { ...opened, status: "failed" };
   }
   const known = new Map(opened.linked.map((activity) => [activity.id, activity.outcome]));
   return {
@@ -180,8 +185,8 @@ const withActivities = /* @__PURE__ */ __name((linked, id, answer, isnewer) => w
     status: "ready",
     linked: answer.linked.map((activity) => isnewer(activity.id) ? { ...activity, outcome: known.get(activity.id) ?? activity.outcome } : activity)
   };
-}), "withActivities");
-const reopened = /* @__PURE__ */ __name((linked, id) => withOpen(linked, id, (opened) => opened.status === "failed" ? OPENING : opened), "reopened");
+}, answer?.linked.length), "withActivities");
+const reopened = /* @__PURE__ */ __name((linked, id) => withOpen(linked, id, (opened) => opened.status === "failed" ? OPENING : { ...opened, old: false }), "reopened");
 const activityJoined = /* @__PURE__ */ __name((linked, id, activity, outcome) => withOpen(linked, id, (opened) => {
   const choice = opened.available.find((one) => one.id === activity);
   const others = opened.linked.filter((one) => one.id !== activity);
@@ -207,11 +212,11 @@ const activityJoined = /* @__PURE__ */ __name((linked, id, activity, outcome) =>
     }],
     available: opened.available.filter((one) => one.id !== activity)
   };
-}), "activityJoined");
+}, null), "activityJoined");
 const activityParted = /* @__PURE__ */ __name((linked, id, activity, stays) => withOpen(linked, id, (opened) => ({
   ...opened,
   linked: stays ? opened.linked.map((one) => one.id === activity ? { ...one, gone: true } : one) : opened.linked.filter((one) => one.id !== activity)
-})), "activityParted");
+}), null), "activityParted");
 const activityOutcome = /* @__PURE__ */ __name((linked, id, activity, outcome) => withOpen(linked, id, (opened) => ({
   ...opened,
   linked: opened.linked.map((one) => one.id === activity ? { ...one, outcome } : one)
@@ -242,6 +247,7 @@ export {
   followerOf,
   freshShown,
   isLinked,
+  isWhole,
   joined,
   led,
   neverHappens,

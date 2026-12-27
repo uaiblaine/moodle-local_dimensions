@@ -28,6 +28,7 @@ import LinkableCourses from "./LinkableCourses";
 import LinkedCourses from "./LinkedCourses";
 import { drawnIn, inCourse, landing, placeOf } from "./linksfocus";
 import { Nothing } from "./ListParts";
+import { scrollerOf } from "./listscroll";
 import { fill, fillObject } from "./strings";
 import Tabs from "./Tabs";
 import { keyOf } from "./uselinks";
@@ -35,6 +36,7 @@ import { useAnnouncer } from "./useannouncer";
 import { useQuestion } from "./usequestion";
 import { useRested } from "./userested";
 const MORE = '[data-control="more"]';
+const choicesShown = /* @__PURE__ */ __name(({ canlink }, { rows }) => canlink === false ? 0 : rows.length, "choicesShown");
 const LinksWindow = /* @__PURE__ */ __name((props) => {
   const { labels, rtl, name, session, access, courseoutcomes, moduleoutcomes, onClose, onLostFocus } = props;
   const id = useId();
@@ -59,6 +61,12 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
       session.start();
     }
   }, []);
+  const isold = (tab === "linked" ? linked : linkable).stale;
+  useEffect(() => {
+    if (isold) {
+      session.show(tab);
+    }
+  }, [isold, tab, session]);
   useEffect(() => {
     if (said.words !== "") {
       announce(said.words);
@@ -95,7 +103,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         session.more("linked");
       }
-    }, { root: lists.linked.current });
+    }, { root: null });
     observer.observe(end);
     return () => observer.disconnect();
   }, [canscroll, rows.length, session]);
@@ -125,12 +133,12 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
       linked: lists.linked.current,
       before: drawn.current,
       courses: rows.filter((course) => isLinked(linked, course))
-    })) ?? (barred ? heading.current : searchField());
+    })) ?? (barred ? heading.current : searchField()) ?? lists[tab].current;
   });
   useLayoutEffect(() => {
-    const list = lists[tab].current;
-    if (list) {
-      list.scrollTop = scrolled.current[tab];
+    const box = scrollerOf(lists[tab].current);
+    if (box) {
+      box.scrollTop = scrolled.current[tab];
     }
   }, [tab]);
   useLayoutEffect(() => {
@@ -156,19 +164,21 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
     drawn.current = drawnIn(lists.linked.current);
   });
   const choose = /* @__PURE__ */ __name((to) => {
-    scrolled.current[tab] = lists[tab].current?.scrollTop ?? 0;
+    scrolled.current[tab] = scrollerOf(lists[tab].current)?.scrollTop ?? 0;
     setTab(to);
     session.show(to);
   }, "choose");
   const [restarted, researched] = [linked.reading === "first", linkable.reading === "first"];
   useLayoutEffect(() => {
-    if (restarted && lists.linked.current) {
-      lists.linked.current.scrollTop = 0;
+    const box = scrollerOf(lists.linked.current);
+    if (restarted && box) {
+      box.scrollTop = 0;
     }
   }, [restarted]);
   useLayoutEffect(() => {
-    if (researched && lists.add.current) {
-      lists.add.current.scrollTop = 0;
+    const box = scrollerOf(lists.add.current);
+    if (researched && box) {
+      box.scrollTop = 0;
     }
   }, [researched]);
   const more = /* @__PURE__ */ __name((from) => {
@@ -229,8 +239,9 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
      */
     onFollow: /* @__PURE__ */ __name(() => {
       away.current = true;
-    }, "onFollow")
-  }), [session]);
+    }, "onFollow"),
+    onSay: announce
+  }), [session, announce]);
   const chooseRef = useRef(choose);
   chooseRef.current = choose;
   const see = useCallback((course) => {
@@ -260,6 +271,21 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
       return yes && isasked ? onClose() : void 0;
     }).catch(notifyError);
   }, "dismiss");
+  const endOne = /* @__PURE__ */ __name(() => {
+    const active = document.activeElement;
+    const searches = '[data-control="addactivity"][aria-expanded="true"]';
+    const open = tab === "linked" ? [...lists.linked.current?.querySelectorAll(searches) ?? []] : [];
+    const own = open.find((button) => button.closest("[data-course]")?.contains(active));
+    const field = searchField();
+    if (!own && (tab === "linked" ? linked : linkable).typed !== "" && (open.length === 0 || active === field)) {
+      session.type(tab, "");
+      return true;
+    }
+    const search = own ?? open.at(-1);
+    search?.click();
+    own?.focus();
+    return search !== void 0;
+  }, "endOne");
   const goAdd = /* @__PURE__ */ __name(() => {
     want.current = { kind: "field", tab: "add" };
     choose("add");
@@ -268,7 +294,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
   const shown = tab === "linked" ? { shown: counts.shown, total: counts.total } : found;
   const isreading = Boolean(linked.reading || tab === "add" && linkable.reading);
   const isbeginning = (tab === "linked" ? linked : linkable).reading === "first";
-  const hascount = !isbeginning && (tab === "linked" ? rows : linkable.rows).length > 0;
+  const hascount = !isbeginning && (tab === "linked" ? rows.length : choicesShown(linked, linkable)) > 0;
   const showing = hascount ? `${fillObject(labels.hubv2_usage_shown, { shown: String(shown.shown), total: String(shown.total) })}. ` : "";
   const frame = /* @__PURE__ */ jsxDEV(
     Dialog,
@@ -277,6 +303,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
       initialFocus: heading,
       returnTo: "opener",
       onClose: dismiss,
+      onEscape: endOne,
       onLostFocus,
       className: "local-dimensions-hubv2-dialog local-dimensions-hubv2-usagewin local-dimensions-hubv2-linkswin",
       held: {
@@ -308,7 +335,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 406,
+              lineNumber: 454,
               columnNumber: 17
             }
           ),
@@ -323,7 +350,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
               onClick: isreading ? void 0 : () => session.again(tab),
               children: /* @__PURE__ */ jsxDEV("i", { className: `fa fa-rotate-right${linked.reading === "again" ? " fa-spin" : ""}`, "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-                lineNumber: 412,
+                lineNumber: 460,
                 columnNumber: 25
               })
             },
@@ -331,7 +358,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 409,
+              lineNumber: 457,
               columnNumber: 21
             }
           ),
@@ -344,7 +371,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
               onClick: dismiss,
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-                lineNumber: 417,
+                lineNumber: 465,
                 columnNumber: 21
               })
             },
@@ -352,22 +379,22 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 415,
+              lineNumber: 463,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-          lineNumber: 405,
+          lineNumber: 453,
           columnNumber: 13
         }),
         barred ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-uselist", children: /* @__PURE__ */ jsxDEV(Nothing, { icon: "fa-lock", words: labels.hubv2_usage_noaccess_courses }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-          lineNumber: 422,
+          lineNumber: 470,
           columnNumber: 21
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-          lineNumber: 421,
+          lineNumber: 469,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV(
@@ -388,7 +415,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 426,
+              lineNumber: 474,
               columnNumber: 21
             }
           ),
@@ -411,12 +438,12 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 432,
+              lineNumber: 480,
               columnNumber: 25
             }
           ) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-            lineNumber: 431,
+            lineNumber: 479,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkpanel", hidden: tab !== "add", children: /* @__PURE__ */ jsxDEV(
@@ -436,17 +463,17 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-              lineNumber: 437,
+              lineNumber: 485,
               columnNumber: 25
             }
           ) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-            lineNumber: 436,
+            lineNumber: 484,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-          lineNumber: 425,
+          lineNumber: 473,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-usefoot", children: [
@@ -456,22 +483,22 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
             access.courses === "some" ? ` ${labels.hubv2_usage_scoped}` : ""
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-            lineNumber: 445,
+            lineNumber: 493,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: words }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-            lineNumber: 449,
+            lineNumber: 497,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: dismiss, children: labels["core:closebuttontitle"] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-            lineNumber: 450,
+            lineNumber: 498,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-          lineNumber: 443,
+          lineNumber: 491,
           columnNumber: 13
         })
       ]
@@ -480,7 +507,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-      lineNumber: 391,
+      lineNumber: 438,
       columnNumber: 9
     }
   );
@@ -489,7 +516,7 @@ const LinksWindow = /* @__PURE__ */ __name((props) => {
     question.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinksWindow.tsx",
-    lineNumber: 456,
+    lineNumber: 504,
     columnNumber: 12
   });
 }, "LinksWindow");

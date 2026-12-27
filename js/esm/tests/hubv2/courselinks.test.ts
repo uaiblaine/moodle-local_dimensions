@@ -23,7 +23,8 @@
 
 import {
     NO_LINKS, NOTHING, OFFERED, PAGE, activityJoined, activityLink, activityParted, asked, countsOf, courseLink, followerOf,
-    isLinked, joined, led, neverHappens, offered, paged, parted, reread, searched, shownCourses, toggled, withActivities, withLink,
+    isLinked, joined, led, neverHappens, offered, paged, parted, reopened, reread, searched, shownCourses, toggled, withActivities,
+    withLink,
 } from '../../src/hubv2/courselinks';
 import type {CourseLink, Linked} from '../../src/hubv2/courselinks';
 
@@ -139,6 +140,17 @@ describe('a course that is linked no more', () => {
         expect(isLinked(paged(asked(before, 'first'), {...page(3, true), courses: [link(1)]}, older), 7)).toBe(true);
     });
 
+    it('takes what was open of it along, when the list is read without it and when it is linked again', () => {
+        const page = {courses: [link(2)], total: 1, canlink: true, done: true};
+        expect(paged(asked(opened(), 'first'), page, older).open).toEqual({});
+        expect(paged(asked(opened(), 'first'), {...page, courses: [link(1), link(2)]}, older).open[1]).toBeDefined();
+        // A part of the list says nothing of it.
+        expect(paged(asked(opened(), 'first'), {...page, done: false}, older).open[1]).toBeDefined();
+        const before = {...parted(opened(), 1, true), open: opened().open};
+        expect(joined(before, link(1)).open).toEqual({});
+        expect(joined(opened(), link(1)).open[1]).toBeDefined();
+    });
+
     it('has its row again, in its place, once it is linked again', () => {
         const now = joined(parted(list([1, 2], 2), 1, true), link(1, {outcome: 2}));
         expect(shownCourses(now)).toEqual([1, 2]);
@@ -168,6 +180,17 @@ describe('what is open', () => {
         expect(gone.open[1].linked).toHaveLength(2);
     });
 
+    it('has the number of its activities told by its row alone once it is closed: none while it is not known', () => {
+        const closed = toggled(opened(), 1);
+        expect(closed.links[1].count).toBe(1);
+        expect(activityJoined(closed, 1, 8, 1).links[1].count).toBeNull();
+        expect(activityParted(closed, 1, 9, false).links[1].count).toBeNull();
+        const answer = {linked: [], available: [], canmanage: true};
+        const read = withActivities(activityParted(closed, 1, 9, false), 1, answer, older);
+        expect([read.links[1].count, read.open]).toEqual([0, {}]);
+        expect(withActivities(closed, 1, null, older).links[1].count).toBe(1);
+    });
+
     it('says nothing of the completion of an activity it was not told of', () => {
         const [, quiz] = activityJoined(opened(), 1, 8, 3).open[1].linked;
         expect(neverHappens(quiz, 3)).toBe(false);
@@ -175,7 +198,10 @@ describe('what is open', () => {
     });
 
     it('keeps what it had when it could not be read again', () => {
-        expect(withActivities(opened(), 1, null, older).open[1].status).toBe('ready');
+        const kept = withActivities(opened(), 1, null, older);
+        expect(kept.open[1]).toMatchObject({status: 'ready', old: true, linked: [{id: 9}]});
+        // Asked for again, it says so no more, and shows what it had until the answer.
+        expect(reopened(kept, 1).open[1]).toMatchObject({status: 'ready', old: false, linked: [{id: 9}]});
         expect(withActivities(toggled(list([1], 1), 1), 1, null, older).open[1].status).toBe('failed');
         // Closed meanwhile, it stays closed.
         expect(withActivities(list([1], 1), 1, null, older).open).toEqual({});

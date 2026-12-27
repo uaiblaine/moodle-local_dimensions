@@ -1,1 +1,1 @@
-s/isGone\(error\) && command\.kind !== 'link' \?/false ?/;
+s/if \(isGone\(error\) && command\.kind !== 'link'\) \{/if (false) {/;

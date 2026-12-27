@@ -25,6 +25,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
+import {LOW_WINDOW} from '../../src/hubv2/listscroll';
 import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
@@ -372,6 +373,21 @@ describe('a dialogue in a window as low as a page at 200 per cent', () => {
         expect(there(`${P}scrim > ${P}bulkdialog`)).toContain('overflow-y: auto;');
         const body = there(`${P}scrim > ${P}bulkdialog > ${P}dialog-body`);
         expect([body.includes('flex: none;'), body.includes('overflow-y: visible;')]).toEqual([true, true]);
+    });
+
+    it('scrolls as a whole when it holds a list, at the height the script takes for low, with nothing that stays', () => {
+        expect(css).toContain(`@media ${LOW_WINDOW} {`);
+        expect(there(`${P}scrim > ${P}usagewin`)).toContain('overflow-y: auto;');
+        const list = there(`${P}usagewin ${P}uselist`);
+        expect([list.includes('flex: 1 0 auto;'), list.includes('overflow-y: visible;')]).toEqual([true, true]);
+        expect(there(`${P}usagewin ${P}usetable th`)).toContain('position: static;');
+        // Everything of the two windows that stays as their list scrolls is let go of there.
+        const flat = css.replace(/\/\*[^]*?\*\//g, '');
+        const stays = [...flat.matchAll(/([^{}]+)\{([^{}]*position: sticky[^{}]*)\}/g)].flatMap(([, names]) => names.split(','))
+            .map((name) => name.trim().split(' ').slice(-2).join(' ').replace(`${P}uselist `, ''))
+            .filter((name) => (/-(link|use)/).test(name));
+        expect(stays.length).toBeGreaterThan(2);
+        stays.forEach((name) => expect(low).toContain(`${P}usagewin ${name}`));
     });
 });
 

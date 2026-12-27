@@ -37,14 +37,17 @@ import {notifyError} from './amd';
 import {preview} from './bulk';
 import type {LinkActions} from './CourseActivities';
 import {PAGE, countsOf, isLinked, shownCourses} from './courselinks';
+import type {Linked} from './courselinks';
 import Dialog from './Dialog';
 import {useHeldDialogue} from './heldfocus';
 import * as choices from './linkables';
+import type {Linkables} from './linkables';
 import LinkableCourses from './LinkableCourses';
 import LinkedCourses from './LinkedCourses';
 import {drawnIn, inCourse, landing, placeOf} from './linksfocus';
 import type {Drawn, Place} from './linksfocus';
 import {Nothing} from './ListParts';
+import {scrollerOf} from './listscroll';
 import type {Outcomes} from './OutcomeSelect';
 import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
@@ -76,6 +79,15 @@ const MORE = '[data-control="more"]';
 
 /** What is to have the focus once it is drawn. */
 type Want = {kind: 'outcome', course: number} | {kind: 'row', tab: LinksTab, at: number} | {kind: 'field', tab: LinksTab};
+
+/**
+ * How many of the courses that can be linked are shown: none under a structure that was hidden meanwhile, whatever was read before.
+ *
+ * @param {object} linked The linked courses, which say whether more can be.
+ * @param {object} linkable The others.
+ * @returns {number} The number.
+ */
+const choicesShown = ({canlink}: Linked, {rows}: Linkables): number => (canlink === false ? 0 : rows.length);
 
 /**
  * The window.
@@ -111,6 +123,13 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
         }
         // Once, as the window opens.
     }, []);
+    // A list that is known to be old by the time it is in sight, as when a removal ends after the person went to the other.
+    const isold = (tab === 'linked' ? linked : linkable).stale;
+    useEffect(() => {
+        if (isold) {
+            session.show(tab);
+        }
+    }, [isold, tab, session]);
     useEffect(() => {
         if (said.words !== '') {
             announce(said.words);
@@ -156,7 +175,8 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
             if (entries.some((entry) => entry.isIntersecting)) {
                 session.more('linked');
             }
-        }, {root: lists.linked.current});
+            // Of the page, and not of the list, which is not what scrolls in a low window: there its end is always in it.
+        }, {root: null});
         observer.observe(end);
         return () => observer.disconnect();
     }, [canscroll, rows.length, session]);
@@ -199,14 +219,14 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
         return (where.current && landing(where.current, {
             list: lists[tab].current, linked: lists.linked.current, before: drawn.current,
             courses: rows.filter((course) => isLinked(linked, course)),
-        })) ?? (barred ? heading.current : searchField());
+        })) ?? (barred ? heading.current : searchField()) ?? lists[tab].current;
     });
 
     // A list is shown where it was left. Before what follows, which may bring the course one was led to into sight.
     useLayoutEffect(() => {
-        const list = lists[tab].current;
-        if (list) {
-            list.scrollTop = scrolled.current[tab];
+        const box = scrollerOf(lists[tab].current);
+        if (box) {
+            box.scrollTop = scrolled.current[tab];
         }
     }, [tab]);
 
@@ -242,20 +262,22 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
      * @returns {void}
      */
     const choose = (to: LinksTab): void => {
-        scrolled.current[tab] = lists[tab].current?.scrollTop ?? 0;
+        scrolled.current[tab] = scrollerOf(lists[tab].current)?.scrollTop ?? 0;
         setTab(to);
         session.show(to);
     };
     // A new list starts at its beginning.
     const [restarted, researched] = [linked.reading === 'first', linkable.reading === 'first'];
     useLayoutEffect(() => {
-        if (restarted && lists.linked.current) {
-            lists.linked.current.scrollTop = 0;
+        const box = scrollerOf(lists.linked.current);
+        if (restarted && box) {
+            box.scrollTop = 0;
         }
     }, [restarted]);
     useLayoutEffect(() => {
-        if (researched && lists.add.current) {
-            lists.add.current.scrollTop = 0;
+        const box = scrollerOf(lists.add.current);
+        if (researched && box) {
+            box.scrollTop = 0;
         }
     }, [researched]);
 
@@ -334,7 +356,8 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
         onFollow: () => {
             away.current = true;
         },
-    }), [session]);
+        onSay: announce,
+    }), [session, announce]);
 
     const chooseRef = useRef(choose);
     chooseRef.current = choose;
@@ -371,6 +394,30 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
     };
 
     /**
+     * What an Escape ends before the window, wherever the focus is: the search of the activities it is in or nearest to, and the
+     * text of the list in sight. One at a time: with the focus in that text's field, or with no other search open, the text goes
+     * first.
+     *
+     * @returns {boolean} Whether there was anything.
+     */
+    const endOne = (): boolean => {
+        const active = document.activeElement;
+        const searches = '[data-control="addactivity"][aria-expanded="true"]';
+        const open = tab === 'linked' ? [...lists.linked.current?.querySelectorAll<HTMLElement>(searches) ?? []] : [];
+        const own = open.find((button) => button.closest('[data-course]')?.contains(active));
+        const field = searchField();
+        if (!own && (tab === 'linked' ? linked : linkable).typed !== '' && (open.length === 0 || active === field)) {
+            session.type(tab, '');
+            return true;
+        }
+        const search = own ?? open.at(-1);
+        search?.click();
+        // What had the focus may have gone with it. Whoever is elsewhere stays there.
+        own?.focus();
+        return search !== undefined;
+    };
+
+    /**
      * Go to the list of what can be linked, to look for a course.
      *
      * @returns {void}
@@ -384,11 +431,12 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
     const shown = tab === 'linked' ? {shown: counts.shown, total: counts.total} : found;
     const isreading = Boolean(linked.reading || (tab === 'add' && linkable.reading));
     const isbeginning = (tab === 'linked' ? linked : linkable).reading === 'first';
-    const hascount = !isbeginning && (tab === 'linked' ? rows : linkable.rows).length > 0;
+    const hascount = !isbeginning && (tab === 'linked' ? rows.length : choicesShown(linked, linkable)) > 0;
     const showing = hascount
         ? `${fillObject(labels.hubv2_usage_shown, {shown: String(shown.shown), total: String(shown.total)})}. ` : '';
     const frame = (
-        <Dialog labelledby={`${id}-title`} initialFocus={heading} returnTo="opener" onClose={dismiss} onLostFocus={onLostFocus}
+        <Dialog labelledby={`${id}-title`} initialFocus={heading} returnTo="opener" onClose={dismiss} onEscape={endOne}
+            onLostFocus={onLostFocus}
             className="local-dimensions-hubv2-dialog local-dimensions-hubv2-usagewin local-dimensions-hubv2-linkswin" held={{
                 ...held,
                 /**
