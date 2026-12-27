@@ -64,7 +64,17 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
   ];
   return [zoom, view, whole].filter((group) => group.length > 0);
 }, "mapTools");
-const fitOptions = /* @__PURE__ */ __name((foot) => ({ padding: { top: "56px", right: "32px", bottom: `${foot + 32}px`, left: "32px" }, maxZoom: 1 }), "fitOptions");
+const SIDE = 32;
+const LINE_SIDE = 8;
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null) => {
+  const zoom = beside ? Math.max(0, Math.min(1, (beside.width - SIDE - LINE_SIDE) / Math.max(1, beside.cards + beside.over))) : 0;
+  const end = `${Math.max(SIDE, Math.ceil((beside?.over ?? 0) * zoom) + LINE_SIDE)}px`;
+  const start = `${SIDE}px`;
+  return {
+    padding: { top: "56px", right: beside?.rtl ? start : end, bottom: `${foot + SIDE}px`, left: beside?.rtl ? end : start },
+    maxZoom: 1
+  };
+}, "fitOptions");
 export {
   ZOOM,
   fitOptions,

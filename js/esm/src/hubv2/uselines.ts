@@ -70,8 +70,8 @@ export type Lines = {
     edges: CanvasEdge[],
     // Whether there are so many that they are drawn thin.
     crowded: boolean,
-    // The line that is open and what it is among, null for none.
-    open: (OpenLine & {line: PlacedLine, index: number}) | null,
+    // The line that is open, its place among those there are to go on to, and those with it, null for none.
+    open: (OpenLine & {line: PlacedLine, index: number, round: PlacedLine[]}) | null,
     // Whether one is, as of this moment.
     active: () => boolean,
     // Open the first of several; with none, whatever is open closes.
@@ -105,7 +105,11 @@ export const useLines = (facts: LinesFacts): Lines => {
     const edges = useMemo(() => lineEdges(lines, {current, out}), [lines, current, out]);
 
     const line = asked === null ? undefined : lines.find(({key}) => key === asked.key);
-    const open = asked && line ? {...asked, line, index: asked.among.indexOf(asked.key)} : null;
+    const round = useMemo(() => {
+        const keys = new Set(asked?.among);
+        return keys.size > 1 ? lines.filter(({key}) => keys.has(key)) : [];
+    }, [asked, lines]);
+    const open = asked && line ? {...asked, line, index: asked.among.indexOf(asked.key), round} : null;
     const opened = useRef(0);
     const latest = useRef({lines, open});
     latest.current = {lines, open};

@@ -15,7 +15,7 @@ Version `2026100579`.
   nearest card above it. The lens's legend says so.
 - **A press on a line opens its toolbar**, which names the two, goes to either and undoes the relation without asking: *Undo* in the
   message and Ctrl+Z give it back. A line that stands for several relations lists them, each with its own undoing, and opens their
-  branches. The two cards are marked and the other lines go faint.
+  branches. The two cards are marked and the other lines go faint, and the toolbar covers neither card where the map has a place for it.
 - **By keyboard**, *Relations on the map*, in a competency's menu and in the commands, goes through its lines one by one. A reader has it
   too, and undoes nothing.
 - *Undo* is offered only for what the press itself did. What somebody else related or undid meanwhile is told as it is, and a write the
@@ -30,6 +30,11 @@ Version `2026100579`.
   on one another. With more than 400 lines at once they are thin and solid, but for the selected competency's.
 - *Undo the last move* in the commands is *Undo the last move or relation*.
 - The message about what was done no longer covers the current card of the map.
+- A press on a card or a line whose pointer moves by up to five pixels is a press. The map used to move from the first one, and nothing was
+  pressed.
+- *Fit everything* leaves the room of the relations' lines past the last column of cards.
+- A second click on *Undo* in the message, as in a double click, no longer presses what lies under it.
+- A name in the panel or in a list leads to its competency where it is now when somebody moved it meanwhile. It was said to be deleted.
 - `local_dimensions_get_framework_insights` returns `relations[].pathids`, the competencies above each one that has a relation, the first
   level first. It costs no query.
 

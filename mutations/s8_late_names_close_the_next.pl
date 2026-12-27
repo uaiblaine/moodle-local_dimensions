@@ -1,1 +1,1 @@
-s/ticket !== ask\.current \|\| found\.size === missing\.length/found.size === missing.length/;
+s/if \(ticket !== ask\.current\) \{/if (false) {/;

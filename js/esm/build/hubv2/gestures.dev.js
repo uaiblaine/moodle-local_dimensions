@@ -24,6 +24,7 @@ const ownsPress = /* @__PURE__ */ __name((target) => target.closest(OWN_PRESS) !
 const isTextField = /* @__PURE__ */ __name((target) => target.closest(TEXT) !== null, "isTextField");
 export {
   DOUBLE_TIME,
+  REACH,
   isSecondPress,
   isTextField,
   ownsPress,

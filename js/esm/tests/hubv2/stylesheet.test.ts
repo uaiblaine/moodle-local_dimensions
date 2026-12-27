@@ -587,6 +587,16 @@ describe('the lines of the relations', () => {
         expect(says(`${P}canvas[data-line] .react-flow__edges`)).toMatch(/opacity: 0\.35/);
         expect(says(`${P}canvas[data-line-open] ${P}cardtools`)).toMatch(/visibility: hidden/);
     });
+
+    it('have a toolbar whose icon alone is in the middle of the button a finger gets', () => {
+        // The button is a flex box of one icon, made wider than it.
+        expect(rule(`${P}linetools .btn`)).toMatchObject({'display': 'inline-flex', 'justify-content': 'center'});
+    });
+
+    it('have what the toolbar does at its end at the map\'s foot: the way to the next one stays whatever the names are', () => {
+        expect(rule(`${P}linetools--foot ${P}linetools-acts`)).toEqual({'margin-inline-start': 'auto'});
+        expect(rule(`${P}linetools--stacked ${P}linetools-acts`)['justify-content']).toBe('flex-end');
+    });
 });
 
 describe('forced colours', () => {

@@ -483,7 +483,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   soon as the focus is in it, and the tree's row would not have it back. `showMap()` comes first: stacked, the map may be under the window.
 - **A key still held presses nothing in a line's toolbar nor in its list** (`heldKey()`), and undoing in the list counts one click: the focus goes
   to the next row as one goes, and a held Enter would undo them all.
-- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these eight:
+- **What a press closes keeps the second click of a double click from what was under it** (`usesecondclick.ts`: the line's toolbar, its list and
+  the message about the last thing done): it would open a card's form over the *Undo*, or let go of the current competency.
+- **What a relation is told with carries its two names** (`withNames()` in `relations.ts`): the one in a closed branch is named by the current
+  one's list alone, which is another by the time of the answer or of the Undo.
+- **The line's toolbar covers neither of its two cards where there is a place that does not** (`toolsPlace()`), and stays where it is while the
+  pointer goes from line to line by its button (`toolsStay()`); by a key it goes to each line.
+- **What reads the names or the places of a line's ends reads all of them, with one known to be there** (`lineends.ts`): only that one's coming
+  back tells an end that is gone from a structure that may not be read. An end that is not where the page has it is opened where it is now.
+- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these twelve:
   `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.

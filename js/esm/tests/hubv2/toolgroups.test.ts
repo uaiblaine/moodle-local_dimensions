@@ -89,4 +89,18 @@ describe('the map\'s framing', () => {
         expect(fitOptions(40)).toEqual({padding: {top: '56px', right: '32px', bottom: '72px', left: '32px'}, maxZoom: 1});
         expect(fitOptions(192).padding).toMatchObject({bottom: '224px'});
     });
+
+    it('leaves past the last column what the widest line takes there at the zoom it comes to, on the tree\'s growing side', () => {
+        // Two columns of 532 and an arc 83 past them, in a map 312 wide: at 44 % the arc takes 37 of its pixels, and 8 are left.
+        const beside = {width: 312, cards: 532, over: 83, rtl: false};
+        const right = parseInt(String((fitOptions(40, beside).padding as {right: string}).right), 10);
+        expect(fitOptions(40, beside).padding).toEqual({top: '56px', right: '45px', bottom: '72px', left: '32px'});
+        const zoom = (312 - 32 - right) / 532;
+        expect(right).toBeGreaterThanOrEqual(83 * zoom + 8);
+        expect(fitOptions(40, {...beside, rtl: true}).padding).toEqual({top: '56px', right: '32px', bottom: '72px', left: '45px'});
+        // Never enlarged, so no more than the arc itself; and nothing where the margin holds it, or before the map is measured.
+        expect(fitOptions(40, {...beside, width: 4000}).padding).toMatchObject({right: '91px'});
+        [{over: 0}, {over: 20}, {width: 0, cards: 0, over: 0}].forEach((less) =>
+            expect(fitOptions(40, {...beside, ...less}).padding).toMatchObject({right: '32px', left: '32px'}));
+    });
 });

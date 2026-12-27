@@ -16,7 +16,7 @@
 /**
  * Opening the way to the ends of the relations a line stands for, when they are in closed branches.
  *
- * As many relations as a lens opens the uses of (whereused.ts), and no more cards than "Expand all" draws.
+ * As many relations as a lens opens the uses of (whereused.ts), and of several no more cards than "Expand all" draws.
  *
  * @module     local_dimensions/hubv2/linebranches
  * @copyright  2026 Anderson Blaine
@@ -24,6 +24,8 @@
  */
 
 import {EXPAND_ALL_BOUND, visibleCount} from './expandall';
+import {drawnSet} from './lenses';
+import {readEnds} from './lineends';
 import type {Pair} from './relationlines';
 import type {NodeAnswer} from './repository';
 import type {Tree} from './tree';
@@ -34,6 +36,8 @@ export type BranchesHost = {
     tree: () => Tree,
     // Those above a competency, the first level first; null when nobody told.
     above: (id: number) => number[] | null,
+    // A competency of the structure that is on the page, null for none.
+    witness: () => number | null,
     // Where competencies are.
     read: (ids: number[]) => Promise<NodeAnswer[]>,
     // Have a competency drawn, those above it open.
@@ -41,13 +45,30 @@ export type BranchesHost = {
 };
 
 /**
- * Open the way to both ends of each relation.
+ * What came of it: how many of the relations have both ends drawn now, the ends that are not there any more, and whether where some
+ * are could not be read.
+ */
+export type Opened = {opened: number, gone: number[], unread: boolean};
+
+/**
+ * Whether the map has no room for the ends of some relations: it draws as many cards as it may. One relation alone has, as a
+ * competency that is gone to has.
+ *
+ * @param {Array} pairs The relations.
+ * @param {object} tree The tree.
+ * @returns {boolean} Whether it has none.
+ */
+export const isFull = (pairs: Pair[], tree: Tree): boolean => pairs.length > 1 && visibleCount(tree) >= EXPAND_ALL_BOUND;
+
+/**
+ * Open the way to both ends of each relation. One that is not where the page has it was moved or deleted since, by somebody else:
+ * it is read again, and opened where it is now.
  *
  * @param {Array} pairs The relations.
  * @param {object} host What it needs of the workspace.
- * @returns {Promise} Resolves with how many of the relations it was opened for.
+ * @returns {Promise} Resolves with what came of it.
  */
-export const openEnds = async(pairs: Pair[], host: BranchesHost): Promise<number> => {
+export const openEnds = async(pairs: Pair[], host: BranchesHost): Promise<Opened> => {
     const first = pairs.slice(0, OPENED);
     const paths = new Map(first.flat().map((id) => [id, host.above(id)]));
     const unknown = [...paths].filter(([, path]) => path === null).map(([id]) => id);
@@ -55,17 +76,24 @@ export const openEnds = async(pairs: Pair[], host: BranchesHost): Promise<number
         const answers = await host.read(unknown);
         unknown.forEach((id, index) => paths.set(id, answers[index]?.found ? answers[index].pathids ?? [] : null));
     }
-    for (const [index, pair] of first.entries()) {
-        if (visibleCount(host.tree()) >= EXPAND_ALL_BOUND) {
-            return index;
+    const tried: Pair[] = [];
+    for (const pair of first) {
+        if (isFull(pairs, host.tree())) {
+            break;
         }
+        tried.push(pair);
         for (const id of pair) {
             const path = paths.get(id);
-            // One that is gone is said to be by whoever reads its name.
             if (path) {
                 await host.open(id, path);
             }
         }
     }
-    return first.length;
+    const lost = [...new Set(tried.flat())].filter((id) => host.tree().nodes[id] === undefined);
+    const {found, gone, unread} = await readEnds(lost, host.witness(), host.read);
+    for (const [id, {pathids}] of found) {
+        await host.open(id, pathids ?? []);
+    }
+    const drawn = drawnSet(host.tree());
+    return {opened: first.filter((pair) => pair.every((id) => drawn.has(id))).length, gone, unread};
 };

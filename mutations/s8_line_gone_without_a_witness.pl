@@ -1,1 +1,1 @@
-s/if \(seen !== null && answers\[missing\.length\]\.found\) \{/if (seen !== null) {/;
+s/if \(witness !== null && answers\[batch\.length\]\?\.found\) \{/if (witness !== null) {/;

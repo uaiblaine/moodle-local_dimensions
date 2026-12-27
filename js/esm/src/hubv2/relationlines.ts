@@ -205,6 +205,23 @@ export const placeLines = (lines: RelationLine[], positions: Record<string, Poin
 };
 
 /**
+ * What the lines take past the last column, and how wide the cards are together: what frames the whole tree counts the cards alone.
+ * Only an arc goes there, and its middle is the furthest it goes.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} positions The cards' places, by key.
+ * @param {boolean} rtl Whether the tree grows from right to left.
+ * @returns {object} How wide the cards are, and how far the widest line goes past them, 0 for none.
+ */
+export const besideCards = (lines: PlacedLine[], positions: Record<string, Point>, rtl: boolean): {cards: number, over: number} => {
+    // One by one: a map may have thousands of either, and a call takes only so many arguments.
+    const [from, to] = Object.values(positions).reduce(([least, most], {x}) => [Math.min(least, x), Math.max(most, x + CARD.width)],
+        [Infinity, -Infinity]);
+    const over = lines.reduce((most, {curve: {middle}}) => Math.max(most, rtl ? from - middle.x : middle.x - to), 0);
+    return {cards: Math.max(0, to - from), over};
+};
+
+/**
  * The lines a point is on, the nearest first.
  *
  * @param {object} point The point, in the map's own measure.

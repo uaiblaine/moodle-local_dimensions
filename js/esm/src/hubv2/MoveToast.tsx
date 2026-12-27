@@ -32,7 +32,7 @@
  */
 
 import {Fragment, useEffect, useRef, useState} from 'react';
-import type {KeyboardEvent, ReactNode} from 'react';
+import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
 import type {Labels} from './strings';
 import type {Lost, Standing, Toast} from './usemoves';
 import {useRoom} from './useroom';
@@ -53,6 +53,9 @@ export type MoveToastProps = {
     onTold: () => void,
     // Told how much room it takes, in pixels, and 0 once it is gone.
     onRoom?: (height: number) => void,
+    // The person pressed one of its buttons, which may close it: a second click there is not for what was under it
+    // (usesecondclick.ts).
+    onPressed?: (event: MouseEvent) => void,
 };
 
 /**
@@ -109,7 +112,7 @@ const Told = ({labels, item, tail = '', onAgain}: {labels: Labels, item: Standin
  * @returns {ReactNode} The message.
  */
 const MoveToast = (props: MoveToastProps): ReactNode => {
-    const {labels, toast, onUndo, onAgain, onClose, onTold, onRoom} = props;
+    const {labels, toast, onUndo, onAgain, onClose, onTold, onRoom, onPressed} = props;
     const box = useRef<HTMLDivElement>(null);
     const latest = useRef(onTold);
     latest.current = onTold;
@@ -148,6 +151,7 @@ const MoveToast = (props: MoveToastProps): ReactNode => {
             onMouseLeave={() => setPointed(false)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
+            onClickCapture={onPressed}
             onKeyDown={onKeyDown}>
             {/* By their own numbers: one keeps its button, and the focus on it, when something is told under it. */}
             {[...toast.standing, toast].map((item) => (

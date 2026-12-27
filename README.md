@@ -288,7 +288,9 @@ thin and solid, but for the selected competency's.
 A press on a line, or within 12 px of it, opens its toolbar: the names of the two, each a button that goes to its competency, and
 **Undo relation**. It asks nothing, since **Undo** in the message, and Ctrl+Z, give the relation back. The two cards are marked
 meanwhile and the other lines go faint. A line that stands for several relations lists them, each with its own undoing, and **Open
-the branches** takes the map to where they are. Where several lines are within reach of the press, "1 of 3" goes on to the next.
+the branches** takes the map to where they are, also when somebody moved one of them since; a map that shows as many competencies
+as it can says so, and leaves the toolbar open. Where several lines are within reach of the press, "1 of 3" goes on to the next, and
+the toolbar stays under the pointer until the map moves. It covers neither of the two cards where the map has a place that does not.
 
 By keyboard, **Relations on the map** in a competency's menu, and in the commands, opens the first of its lines: Left and Right walk
 the toolbar, Enter does what a button says, and Escape gives the focus back to the item. A reader has the lines, the names and the
@@ -321,7 +323,7 @@ map and on the bar's buttons, and so do the commands. In a bar as narrow as a ph
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |
-| | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move or relation, while nothing else was written since; with the focus on the outline, the map, the message about it or on nothing |
+| | Ctrl+Z (Cmd+Z on a Mac) | Undo the last move or relation, while nothing else was written since; with the focus on the outline, the map, the list of a line's relations, the message about it or on nothing |
 | | Delete | Ask whether to delete the competency: the window says what goes with it, or why it is kept |
 | On a row of the outline | F2 | Rename the competency in place |
 | | Ctrl+Enter (Cmd+Enter), Insert | Type a new sibling right below: a name and an ID number (the next one is offered when the siblings' numbers show a pattern); Enter saves and opens the next one, Escape stops |

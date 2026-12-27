@@ -33,6 +33,7 @@ const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
 let foot = 40;
 let view: Viewport;
 let card: Rect | null;
+let beside: {cards: number, over: number, rtl: boolean};
 let frames: (() => void)[];
 let refit: () => void;
 const flow = {
@@ -68,7 +69,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, d
     ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
     refit = useFraming({flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
-        current: () => card, onView});
+        current: () => card, beside: () => beside, onView});
     return room === 0 ? null : (
         <div ref={canvas} data-testid="canvas">
             <div className="react-flow" />
@@ -90,6 +91,7 @@ beforeEach(() => {
     foot = 40;
     view = {x: 0, y: 0, zoom: 1};
     card = {x: 340, y: 340, width: 200, height: 72};
+    beside = {cards: 532, over: 0, rtl: false};
     frames = [];
     jest.clearAllMocks();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(0)));
@@ -283,6 +285,19 @@ describe('the way back to the whole tree', () => {
         foot = 144;
         refit();
         expect(bottoms()).toEqual(['176px']);
+    });
+
+    it('counts the relations\' lines as they are drawn now, in the width the map has', async() => {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => 600});
+        render(<Canvas room={40} />);
+        await settle();
+        flow.fitView.mockClear();
+        refit();
+        beside = {cards: 532, over: 100, rtl: false};
+        refit();
+        delete (HTMLElement.prototype as {clientWidth?: number}).clientWidth;
+        expect(flow.fitView.mock.calls.map((call) => (call as unknown as [{padding: {right: string}}])[0].padding.right))
+            .toEqual(['32px', '97px']);
     });
 });
 

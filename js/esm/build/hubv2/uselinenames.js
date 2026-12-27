@@ -1,12 +1,11 @@
-import{useCallback as x,useEffect as F,useRef as b,useState as m}from"react";import{track as L}from"./pending";import{getNodes as R}from"./repository";/**
+import{useCallback as E,useEffect as F,useRef as f,useState as s}from"react";import{notifyError as L}from"./amd";import{readEnds as M}from"./lineends";import{track as R}from"./pending";import{getNodes as v}from"./repository";/**
  * What the ends of a line that is open are called.
  *
  * The structure's answer has the relations' ids alone, and a line to a closed branch may end at a competency the tree has not read.
- * Its name is asked for when its line is opened, and never for every line that is drawn. With the names a competency known to be
- * there is asked for as well: the reading service gives one answer for one that is gone and for a structure that may not be read
- * any more, and only the other's coming back tells the two apart.
+ * Its name is asked for when its line is opened, and never for every line that is drawn; every one that is shown is asked for,
+ * however many a list has come to (lineends.ts).
  *
  * @module     local_dimensions/hubv2/uselinenames
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const v=50,S=(w,f)=>{const[o,h]=m(new Map),[g,a]=m(!1),[k,N]=m(0),s=b({facts:f,read:o});s.current={facts:f,read:o};const l=b(0),d=w.join();return F(()=>{const n=++l.current;a(!1);const{facts:{known:y,witness:K},read:M}=s.current,t=[...new Set(d.split(",").filter(e=>e!=="").map(Number))].filter(e=>y(e)===null&&!M.has(e)).slice(0,v);if(t.length===0)return;const c=K();L("names",R(c===null?t:[...t,c])).then(e=>{const u=new Map;return t.forEach((r,p)=>{const i=e[p].node;e[p].found&&i&&u.set(r,{name:i.shortname,idnumber:i.idnumber})}),h(r=>new Map([...r,...u])),n!==l.current||u.size===t.length||(c!==null&&e[t.length].found?s.current.facts.onGone(t.filter(r=>!u.has(r))):a(!0)),null}).catch(()=>{n===l.current&&a(!0)})},[d,k]),{of:x(n=>s.current.facts.known(n)??o.get(n)??null,[o]),failed:g,retry:()=>N(n=>n+1)}};export{S as useLineNames};
+ */const q=(p,o)=>{const[t,d]=s(new Map),[b,a]=s(!1),[w,k]=s(0),r=f({facts:o,read:t});r.current={facts:o,read:t};const u=f(0),m=p.join();return F(()=>{const e=++u.current;a(!1);const{facts:{known:h,witness:y},read:N}=r.current,i=[...new Set(m.split(",").filter(n=>n!=="").map(Number))].filter(n=>h(n)===null&&!N.has(n));i.length!==0&&R("names",M(i,y(),v)).then(({found:n,gone:l,unread:g})=>(d(K=>new Map([...K,...[...n].map(([x,{node:c}])=>[x,{name:c?.shortname??"",idnumber:c?.idnumber??""}])])),e!==u.current||(l.length>0?r.current.facts.onGone(l):a(g)),null)).catch(L)},[m,w]),{of:E(e=>r.current.facts.known(e)??t.get(e)??null,[t]),failed:b,retry:()=>k(e=>e+1)}};export{q as useLineNames};

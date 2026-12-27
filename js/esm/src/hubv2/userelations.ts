@@ -31,7 +31,7 @@ import {useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {notifyError} from './amd';
 import {pairName} from './relationlines';
-import {readRelation, relationWords, runRelation} from './relations';
+import {readRelation, relationWords, runRelation, withNames} from './relations';
 import type {RelationAsk, RelationDeps, RelationEnd} from './relations';
 import {getNodes, relatedTo, writeRelation} from './repository';
 import type {Labels} from './strings';
@@ -120,7 +120,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
             }
             const words = relationWords(labels, ask, end, at.nameOf);
             moves.related(words, writes ? stamp : null, {
-                undo: 'undo' in end && end.undo && !ask.undoing ? {a: ask.a, b: ask.b, made: ask.on} : null,
+                undo: 'undo' in end && end.undo && !ask.undoing ? {a: ask.a, b: ask.b, made: ask.on, names: ask.names} : null,
                 lost: end.kind === 'unknown' ? ask : null,
             });
             if (end.kind === 'gone') {
@@ -146,7 +146,11 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
          * @param {object} ask What is asked.
          * @returns {Promise} Resolves once it is told.
          */
-        write: (ask) => carry(ask, () => runRelation(ask, DEPS), true),
+        write: (ask) => {
+            // As it is asked for: who is named by the current competency's list alone has no name once another is current.
+            const named = withNames(ask, (host.current as RelationsHost).nameOf);
+            return carry(named, () => runRelation(named, DEPS), true);
+        },
         /**
          * Read again what nobody answered.
          *

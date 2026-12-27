@@ -1,1 +1,1 @@
-s/Math\.round\(Math\.max\(roof, Math\.min\(middle\.y - height \/ 2, least\)\)\)/Math.round(Math.min(middle.y - height \/ 2, least))/;
+s/Math\.round\(Math\.max\(roof, Math\.min\(y, least\)\)\)/Math.round(Math.min(y, least))/;

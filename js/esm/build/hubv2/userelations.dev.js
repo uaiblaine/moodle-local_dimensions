@@ -16,7 +16,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useRef, useState } from "react";
 import { notifyError } from "./amd";
 import { pairName } from "./relationlines";
-import { readRelation, relationWords, runRelation } from "./relations";
+import { readRelation, relationWords, runRelation, withNames } from "./relations";
 import { getNodes, relatedTo, writeRelation } from "./repository";
 const DEPS = { write: writeRelation, list: relatedTo, nodes: getNodes };
 const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
@@ -53,7 +53,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
       }
       const words = relationWords(labels, ask, end, at.nameOf);
       moves.related(words, writes ? stamp : null, {
-        undo: "undo" in end && end.undo && !ask.undoing ? { a: ask.a, b: ask.b, made: ask.on } : null,
+        undo: "undo" in end && end.undo && !ask.undoing ? { a: ask.a, b: ask.b, made: ask.on, names: ask.names } : null,
         lost: end.kind === "unknown" ? ask : null
       });
       if (end.kind === "gone") {
@@ -77,7 +77,10 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
      * @param {object} ask What is asked.
      * @returns {Promise} Resolves once it is told.
      */
-    write: /* @__PURE__ */ __name((ask) => carry(ask, () => runRelation(ask, DEPS), true), "write"),
+    write: /* @__PURE__ */ __name((ask) => {
+      const named = withNames(ask, host.current.nameOf);
+      return carry(named, () => runRelation(named, DEPS), true);
+    }, "write"),
     /**
      * Read again what nobody answered.
      *

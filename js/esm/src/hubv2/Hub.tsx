@@ -129,7 +129,7 @@ import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
 import {cueOf} from './droptarget';
 import type {Cue} from './droptarget';
-import {isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
+import {REACH, isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
 import type {Press} from './gestures';
 import {goTo} from './goto';
 import {itemTools, toolbarHome} from './itemtools';
@@ -194,6 +194,7 @@ import {
     browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
     insights as readInsights, listStructures, readForMove, renameCompetency, sendMoves,
 } from './repository';
+import {besideCards} from './relationlines';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
 import {ZOOM_KEYS, asksForKeys} from './shortcuts';
@@ -239,6 +240,7 @@ import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
 import {useRelated} from './userelated';
 import {useRelations} from './userelations';
+import {useSecondClick} from './usesecondclick';
 import type {RelationsHost} from './userelations';
 import {useLinks} from './uselinks';
 import type {LinksHost} from './uselinks';
@@ -630,6 +632,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // it needs further down.
     const relationsHost = useRef<RelationsHost | null>(null);
     const relations = useRelations(labels, moves, relationsHost);
+    const messagePressed = useSecondClick();
     const linesRef = useRef<MapLines | null>(null);
     const maplinesHost = useRef<MapLinesHost | null>(null);
     // Where the last press on the panes began.
@@ -846,6 +849,13 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         walk: Walk | null = null): Promise<boolean> =>
         goTo(id, pathids, {
             open: ensureVisible,
+            /**
+             * Where it is now.
+             *
+             * @param {number} asked The competency.
+             * @returns {Promise} Resolves with those above it, null for one that is gone.
+             */
+            find: (asked) => getNode(asked).then((answer) => (answer.found ? answer.pathids ?? [] : null)),
             /**
              * Whether the tree has it now.
              *
@@ -4619,6 +4629,12 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          * @returns {object|null} The box.
          */
         current: () => boxOf(mapStop.activeRef.current),
+        /**
+         * What the relations' lines take beside the cards.
+         *
+         * @returns {object} It.
+         */
+        beside: () => ({...besideCards(lines.lines, graph.positions, rtl), rtl}),
         onView: viewfeed.publish,
     });
     maplinesHost.current = {
@@ -5670,6 +5686,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                 }}
                 onTold={() => moves.closeToast(false)}
                 onRoom={onRoom}
+                onPressed={messagePressed}
             />
         ) : null;
     };
@@ -5936,6 +5953,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                         // The selected card's edges stay under the other cards.
                                         elevateEdgesOnSelect={false}
                                         selectNodesOnDrag={false}
+                                        // A hand that means to stay still goes a little way: that is a press on a card or on a
+                                        // line, and no pan.
+                                        paneDragThreshold={REACH}
                                         deleteKeyCode={null}
                                         selectionKeyCode={null}
                                         multiSelectionKeyCode={null}

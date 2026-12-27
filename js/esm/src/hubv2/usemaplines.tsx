@@ -36,13 +36,13 @@ import {escapeHtml} from './html';
 import type {InsightsIndex} from './insights';
 import type {Viewport} from './keynav';
 import type {Point} from './layout';
-import {openEnds} from './linebranches';
+import {isFull, openEnds} from './linebranches';
 import LineTools, {lineName} from './LineTools';
 import type {RelatedState} from './Panel';
 import {track} from './pending';
 import type {Pair, PlacedLine} from './relationlines';
 import {getNodes} from './repository';
-import {fill} from './strings';
+import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {ROOT} from './tree';
 import type {Tree} from './tree';
@@ -55,6 +55,7 @@ import {isGround, linesUnder} from './uselinepointer';
 import {useLines} from './uselines';
 import type {LineOrigin, Lines} from './uselines';
 import type {Relations} from './userelations';
+import {useSecondClick} from './usesecondclick';
 import type {ViewportFeed} from './viewportfeed';
 
 /** What the lines are drawn from, and where. */
@@ -264,6 +265,23 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     };
     useEscape(open !== null, {uses, ends: {line: leave}});
 
+    /**
+     * The first competency of the structure.
+     *
+     * @returns {number|null} It, null when nothing was read.
+     */
+    const witness = (): number | null => at().tree().branches[ROOT]?.ids[0] ?? null;
+
+    /**
+     * Say that an end is gone, and have what still draws it read again.
+     *
+     * @returns {void}
+     */
+    const tellGone = (): void => {
+        tell(labels.hubv2_reveal_gone, 'warning');
+        at().gone();
+    };
+
     const [listed, setListed] = useState<number[]>([]);
     const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
         /**
@@ -276,21 +294,15 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             const seen = at().tree().nodes[id] ?? related.items.find((item) => item.id === id);
             return seen ? {name: seen.shortname, idnumber: seen.idnumber} : null;
         },
+        witness,
         /**
-         * The first competency of the structure.
-         *
-         * @returns {number|null} It, null when nothing was read.
-         */
-        witness: () => at().tree().branches[ROOT]?.ids[0] ?? null,
-        /**
-         * Say that an end is gone, and have what still draws it read again.
+         * An end is gone: the line has nothing more to offer.
          *
          * @returns {void}
          */
         onGone: () => {
             leave();
-            tell(labels.hubv2_reveal_gone, 'warning');
-            at().gone();
+            tellGone();
         },
     });
 
@@ -383,23 +395,34 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     };
 
     /**
-     * Open the branches the ends of the line are in.
+     * Open the branches the ends of the line are in, and say what is not as it was asked for. In a map that has no room for them
+     * the line stays open: a branch has to be closed first.
      *
      * @param {object} line The line.
      * @returns {void}
      */
     const openBranches = (line: PlacedLine): void => {
+        if (isFull(line.pairs, at().tree())) {
+            tell(labels.hubv2_line_full, 'info');
+            return;
+        }
         const hung = cardOf(line, at().selected(), drawn);
         leave();
-        track('uses', openEnds(line.pairs, {tree: at().tree, above, read: getNodes, open: at().open})).then((opened) => {
-            askCard(hung);
-            if (opened < line.pairs.length) {
-                tell(fill(labels.hubv2_line_openedsome, String(opened)), 'info');
-            }
-            return undefined;
-        }).catch(notifyError);
+        track('uses', openEnds(line.pairs, {tree: at().tree, above, witness, read: getNodes, open: at().open}))
+            .then(({opened, gone, unread}) => {
+                askCard(hung);
+                if (gone.length > 0) {
+                    tellGone();
+                } else if (unread) {
+                    tell(labels.hubv2_line_unopened, 'warning');
+                } else if (opened < line.pairs.length) {
+                    tell(opened === 0 ? labels.hubv2_line_full : fillCount(labels, 'hubv2_line_openedsome', opened), 'info');
+                }
+                return undefined;
+            }).catch(notifyError);
     };
 
+    const pressed = useSecondClick();
     const toolbar = open ? (
         <LineTools
             labels={labels}
@@ -423,6 +446,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             onList={(pairs) => setListed(pairs.flat())}
             claims={claims}
             onAway={close}
+            onPressed={pressed}
         />
     ) : null;
     return {

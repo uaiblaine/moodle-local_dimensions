@@ -34,8 +34,8 @@ import type {Siblings, Stand} from './movesteps';
 /** One move that can be undone: the competency, where it stood before, and where the move left it. */
 export type UndoRecord = {id: number, was: Stand, at: Stand};
 
-/** One relation that can be given back: the two, and whether it was made or undone. */
-export type RelationUndo = {a: number, b: number, made: boolean};
+/** One relation that can be given back: the two, whether it was made or undone, and what the two were called. */
+export type RelationUndo = {a: number, b: number, made: boolean, names?: Record<number, string>};
 
 /** What is on offer to be undone. */
 export type Offer = UndoRecord | RelationUndo;
@@ -86,10 +86,10 @@ export const placeBack = (was: Stand, others: Siblings): number | null => {
 };
 
 /**
- * Where the focus is when the key is pressed: one of the panes, the message with the button, nothing at all, a field, or
- * another place of the page.
+ * Where the focus is when the key is pressed: one of the panes, the list of the relations a line stands for, the message with the
+ * button, nothing at all, a field, or another place of the page.
  */
-export type FocusPlace = 'tree' | 'map' | 'toast' | 'nothing' | 'field' | 'elsewhere';
+export type FocusPlace = 'tree' | 'map' | 'list' | 'toast' | 'nothing' | 'field' | 'elsewhere';
 
 /**
  * Whether Ctrl+Z (Cmd+Z) is the workspace's to take. Otherwise the browser keeps it.
@@ -100,7 +100,7 @@ export type FocusPlace = 'tree' | 'map' | 'toast' | 'nothing' | 'field' | 'elsew
  * @returns {boolean} Whether to undo it.
  */
 export const takesUndoKey = (offer: Offer | null, focus: FocusPlace, layeropen: boolean): boolean =>
-    offer !== null && !layeropen && ['tree', 'map', 'toast', 'nothing'].includes(focus);
+    offer !== null && !layeropen && ['tree', 'map', 'list', 'toast', 'nothing'].includes(focus);
 
 /**
  * What the offer hears of: a move or a relation that wrote, with what it can give back (null for an Undo, for a move that erased

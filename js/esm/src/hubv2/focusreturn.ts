@@ -40,6 +40,9 @@ const PLACES: [FocusPlace, string][] = [
     ['map', '.local-dimensions-hubv2-canvas'],
 ];
 
+/** The list of a line's relations (LineTools.tsx): a layer over the workspace, whose Undo is told with the key that undoes it. */
+const LIST = '[data-region="line-list"]';
+
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';
 
@@ -86,7 +89,7 @@ export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {
  *
  * @param {Element|null} active What has the focus.
  * @param {Element|null} workspace The workspace.
- * @returns {string} One of the panes, the message, nothing, a text field, or elsewhere.
+ * @returns {string} One of the panes, a line's list, the message, nothing, a text field, or elsewhere.
  */
 export const focusPlace = (active: Element | null, workspace: Element | null): FocusPlace => {
     if (active === null || active === document.body) {
@@ -94,6 +97,9 @@ export const focusPlace = (active: Element | null, workspace: Element | null): F
     }
     if (isTextField(active)) {
         return 'field';
+    }
+    if (active.closest(LIST) !== null) {
+        return 'list';
     }
     const place = workspace?.contains(active) ? PLACES.find(([, selector]) => active.closest(selector) !== null) : undefined;
     return place ? place[0] : 'elsewhere';
@@ -107,7 +113,7 @@ export const focusPlace = (active: Element | null, workspace: Element | null): F
  * @returns {boolean} Whether it is on nothing, in a pane or in the message about a move.
  */
 export const mayTakeFocus = (active: Element | null, workspace: Element | null): boolean =>
-    !['field', 'elsewhere'].includes(focusPlace(active, workspace));
+    !['field', 'list', 'elsewhere'].includes(focusPlace(active, workspace));
 
 /**
  * Whether the person is still where they were when they asked for something, so that its answer may take the focus. A layer that

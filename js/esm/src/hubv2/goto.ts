@@ -15,7 +15,8 @@
 
 /**
  * Going to a competency that is known by a name alone: one of a lens's list, a finding, a result of the search. The name may be
- * older than the framework, so it is selected only once the tree has it.
+ * older than the framework, so it is selected only once the tree has it; and so may its place be, so one that is not where it was
+ * said to be is looked for before it is said to be gone.
  *
  * @module     local_dimensions/hubv2/goto
  * @copyright  2026 Anderson Blaine
@@ -26,6 +27,8 @@
 export type GoHost = {
     // Read the branches along a path and open them.
     open: (id: number, pathids: number[]) => Promise<void>,
+    // Where the server has a competency now, its ancestors root first, null when it knows of none by that id.
+    find: (id: number) => Promise<number[] | null>,
     // Whether the tree has a competency now.
     has: (id: number) => boolean,
     // Select one the tree has, and take the view to it.
@@ -47,6 +50,11 @@ export type GoHost = {
 export const goTo = async(id: number, pathids: number[] | null, host: GoHost): Promise<boolean> => {
     if (pathids !== null) {
         await host.open(id, pathids);
+        // Somebody moved it since, or deleted it.
+        const place = host.has(id) || host.still?.() === false ? null : await host.find(id);
+        if (place !== null) {
+            await host.open(id, place);
+        }
     }
     if (host.still?.() === false) {
         return false;

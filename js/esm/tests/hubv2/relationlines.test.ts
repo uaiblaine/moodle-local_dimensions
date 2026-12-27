@@ -24,7 +24,7 @@
 import {FRAMEWORK_ID, buildGraph, competencyKey} from '../../src/hubv2/graph';
 import {drawnSet} from '../../src/hubv2/lenses';
 import {
-    LINES_MAX, REACH, endOf, lineEdges, linesAt, linesOf, pairName, pairsShown, placeLines, relationLines,
+    LINES_MAX, REACH, besideCards, endOf, lineEdges, linesAt, linesOf, pairName, pairsShown, placeLines, relationLines,
 } from '../../src/hubv2/relationlines';
 import type {EndFacts, Pair} from '../../src/hubv2/relationlines';
 import {ancestors, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
@@ -82,6 +82,24 @@ describe('which relations are drawn', () => {
     ] as const)('%s', (name, facts, expected) => {
         const shown = pairsShown({...facts, all: facts.all as Pair[] | null, related: facts.related as number[] | null});
         expect(shown.map(([a, b]) => `${a}-${b}`)).toEqual(expected);
+    });
+});
+
+describe('beside the cards', () => {
+    it.each([[false], [true]])('goes the arc of the last column, as far as its middle, and no other (right to left: %s)', (rtl) => {
+        const out = rtl ? -1 : 1;
+        const positions = {f: {x: 0, y: 0}, c1: {x: 300 * out, y: 0}, c2: {x: 300 * out, y: 900}};
+        const lines = placeLines(relationLines([[1, 2]], {drawn: new Set([1, 2]), above: () => []}), positions, rtl);
+        const {cards, over} = besideCards(lines, positions, rtl);
+        expect(cards).toBe(532);
+        const [{curve: {middle}}] = lines;
+        expect(over).toBe(rtl ? -300 - middle.x : middle.x - 532);
+        expect(over).toBeGreaterThan(100);
+        // Between two columns there is nothing past the last.
+        const inner = placeLines(relationLines([[1, 3]], {drawn: new Set([1]), above: () => []}), positions, rtl);
+        expect(inner).toHaveLength(1);
+        expect(besideCards(inner, positions, rtl).over).toBe(0);
+        expect(besideCards([], {}, rtl)).toEqual({cards: 0, over: 0});
     });
 });
 

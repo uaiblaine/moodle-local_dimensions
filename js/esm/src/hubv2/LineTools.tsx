@@ -21,7 +21,8 @@
  * one competency has several, it goes on to the next.
  *
  * It stands on the line's middle, outside React Flow, so that it keeps its size at any zoom, and is held inside what is seen of
- * the map; on a narrow page whose map is far out it stands at the map's foot (lineform.ts). It takes the focus as it opens, since
+ * the map; on a narrow page whose map is far out it stands at the map's foot (lineform.ts). Whoever goes on to the next line with
+ * the pointer has the button under it still: the toolbar stays until the map moves. It takes the focus as it opens, since
  * nothing else says to a screen reader that a line was pressed: the lines are drawing alone. A relation is not undone before both
  * its names are there.
  *
@@ -31,11 +32,12 @@
  */
 
 import {Fragment, useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
-import type {KeyboardEvent, ReactNode, RefObject} from 'react';
+import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
+import {shortcutAction} from './commands';
 import {DOUBLE_TIME} from './gestures';
 import {useHeldFocus} from './heldfocus';
 import type {Viewport} from './keynav';
-import {GAP, roomOf, toolsForm, toolsPlace} from './lineform';
+import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from './lineform';
 import type {ToolsForm} from './lineform';
 import {CARD} from './graph';
 import type {Point} from './layout';
@@ -46,7 +48,7 @@ import type {Pair, PlacedLine} from './relationlines';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
 import {toolbarKey} from './toolbarkeys';
-import {measureMap} from './useframing';
+import {measureMap, sameView} from './useframing';
 import type {Known, LineNames} from './uselinenames';
 import type {Lines} from './uselines';
 
@@ -81,6 +83,9 @@ export type LineToolsProps = {
     claims: (serial: number) => boolean,
     // The person pressed something outside the map: the line closes, and the focus is where the press puts it.
     onAway: () => void,
+    // The person pressed something of the toolbar or of its list, which may close it: a second click there is not for what was
+    // under it (usesecondclick.ts).
+    onPressed: (event: MouseEvent) => void,
 };
 
 /** What a press on leaves the toolbar open: the map round it, its own list, and the message about the last thing done. */
@@ -109,16 +114,24 @@ const useWidth = (canvas: RefObject<HTMLElement | null>): number => {
     return width;
 };
 
+/** Where the toolbar stood last, by the corner that can stay: in which opening, and in which view of the map. */
+type Stood = {serial: number, view: Viewport, corner: Point};
+
 /**
- * Keep the toolbar on the middle of its line as the map moves, past React.
+ * Keep the toolbar on the middle of its line as the map moves, past React; or where it stood, while the map does not move, for who
+ * went on to this line with the pointer.
  *
  * @param {object} box The toolbar.
  * @param {object} props The toolbar's props.
- * @param {string} shape What changes its size.
+ * @param {object} look What changes its size, how wide it may be, and whether it stays.
  * @returns {void}
  */
-const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps, shape: string): void => {
-    const {open: {line}, foot, positions, canvas, read, subscribe} = props;
+const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
+    {shape, width: wide, stays}: {shape: string, width: number, stays: RefObject<boolean>}): void => {
+    const {rtl, open: {line, serial, round}, foot, positions, canvas, read, subscribe} = props;
+    const stood = useRef<Stood | null>(null);
+    const {width: most, height: tallest} = largestTools(wide, round.map(({pairs, away}) =>
+        ({several: pairs.length > 1, branches: away, next: true})));
     useLayoutEffect(() => {
         const element = box.current;
         if (foot || !element) {
@@ -140,10 +153,15 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps, sha
              */
             const seen = (at: Point): Point => ({x: view.x + at.x * view.zoom, y: view.y + at.y * view.zoom});
             if (measure) {
-                const at = toolsPlace(seen(line.curve.middle), {width: element.offsetWidth, height: element.offsetHeight},
-                    roomOf(measure), [line.from, line.to].filter((key) => positions[key]).map((key) => ({
-                        ...seen(positions[key]), width: CARD.width * view.zoom, height: CARD.height * view.zoom,
-                    })));
+                const [size, room] = [{width: element.offsetWidth, height: element.offsetHeight}, roomOf(measure)];
+                const was = stood.current;
+                const at = stays.current && was?.serial === serial && sameView(was.view, view)
+                    ? toolsStay(was.corner, size, room, rtl)
+                    : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => positions[key])
+                        .map((key) => ({
+                            ...seen(positions[key]), width: CARD.width * view.zoom, height: CARD.height * view.zoom,
+                        })), {largest: {width: most, height: tallest}, rtl});
+                stood.current = {serial, view, corner: cornerOf(at, size, rtl)};
                 // The map is left to right in every language, and so is this.
                 element.style.left = `${at.x}px`;
                 element.style.top = `${at.y}px`;
@@ -157,7 +175,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps, sha
             stop();
             observer?.disconnect();
         };
-    }, [box, canvas, foot, line, positions, read, shape, subscribe]);
+    }, [box, canvas, foot, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
 };
 
 /**
@@ -218,6 +236,14 @@ const heldKey = (event: KeyboardEvent): boolean => {
     return held;
 };
 
+/**
+ * Whether a key pressed in the list is the workspace's: the one that undoes, which the page tells as a relation is undone there.
+ *
+ * @param {object} event The key event.
+ * @returns {boolean} Whether it is.
+ */
+const isUndoKey = (event: KeyboardEvent): boolean => shortcutAction(event, 'map') === 'undomove';
+
 /** The sign between two that are related. */
 const BETWEEN = <i className="fa fa-arrows-left-right local-dimensions-hubv2-linetools-sign" aria-hidden="true" />;
 
@@ -228,7 +254,8 @@ const BETWEEN = <i className="fa fa-arrows-left-right local-dimensions-hubv2-lin
  * @returns {ReactNode} The list, in a layer of its own.
  */
 const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, title: string, onClose: () => void}): ReactNode => {
-    const {labels, rtl, open: {line: {pairs}}, names, canmanage, out, onGo, onUndo, onList, id, anchor, title, onClose} = props;
+    const {labels, rtl, open: {line: {pairs}}, names, canmanage, out, onGo, onUndo, onList, onPressed, id, anchor, title,
+        onClose} = props;
     const [shown, setShown] = useState(PAGE);
     const list = useRef<HTMLUListElement>(null);
     // What the list gives the focus to: undoing the first of them, for a reader its first name.
@@ -249,7 +276,7 @@ const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, titl
     }, [key]);
     return (
         <Popover label={title} region="line-list" id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
-            head={<p className="local-dimensions-hubv2-linelist-title"><bdi>{title}</bdi></p>} onClose={onClose}
+            head={<p className="local-dimensions-hubv2-linelist-title"><bdi>{title}</bdi></p>} passes={isUndoKey} onClose={onClose}
             foot={names.failed || pairs.length > shown ? (
                 <div className="local-dimensions-hubv2-useend">
                     {names.failed ? <span role="alert">{labels.hubv2_line_unread}</span> : null}
@@ -261,7 +288,8 @@ const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, titl
                 </div>
             ) : undefined}
         >
-            <ul ref={list} className="local-dimensions-hubv2-linelist list-unstyled mb-0" onKeyDown={heldKey} {...held}>
+            <ul ref={list} className="local-dimensions-hubv2-linelist list-unstyled mb-0" onKeyDown={heldKey}
+                onClickCapture={onPressed} {...held}>
                 {visible.map((pair, index) => {
                     const [a, b] = [names.of(pair[0]), names.of(pair[1])];
                     const waits = a === null || b === null || out.has(pairName(...pair));
@@ -336,7 +364,8 @@ type Part = {'data-tool': Tool, tabIndex: number, onFocus: () => void};
  * @param {object} props The toolbar's props, with what it has and how.
  * @returns {ReactNode} The buttons, or nothing for a reader of a line between two cards.
  */
-const Acts = (props: LineToolsProps & {tools: Tool[], form: ToolsForm, waits: boolean, part: (tool: Tool) => Part}): ReactNode => {
+const Acts = (props: Omit<LineToolsProps, 'onNext'> & {tools: Tool[], form: ToolsForm, waits: boolean, part: (tool: Tool) => Part,
+    onNext: (event: MouseEvent) => void}): ReactNode => {
     const {labels, open: {line, among, index}, names, onUndo, onBranches, onNext, tools, form, waits, part} = props;
     const place = fillObject(labels.hubv2_a11y_position, {position: String(index + 1), total: String(among.length)});
     const each: Partial<Record<Tool, ReactNode>> = {
@@ -383,7 +412,7 @@ const Acts = (props: LineToolsProps & {tools: Tool[], form: ToolsForm, waits: bo
  * @returns {ReactNode} The toolbar.
  */
 const LineTools = (props: LineToolsProps): ReactNode => {
-    const {labels, rtl, open, names, out, foot, canvas, onGo} = props;
+    const {labels, rtl, open, names, out, foot, canvas, onGo, onNext, onPressed} = props;
     const {line, serial} = open;
     const box = useRef<HTMLDivElement>(null);
     const listid = useId();
@@ -392,9 +421,8 @@ const LineTools = (props: LineToolsProps): ReactNode => {
     const [first] = line.pairs;
     const ends = several ? [null, null] : [names.of(first[0]), names.of(first[1])];
     const tools = toolsOf(props);
-    const form: ToolsForm = toolsForm(useWidth(canvas), {
-        several, branches: tools.includes('branches'), next: tools.includes('next'),
-    });
+    const width = useWidth(canvas);
+    const form: ToolsForm = toolsForm(width, {several, branches: tools.includes('branches'), next: tools.includes('next')});
     const [chosen, choose] = useState<Tool | null>(null);
     // What takes the focus as it opens: undoing, else the first name; of several, their list.
     const main = (['list', 'undo', 'retry', 'a'] as const).find((tool) => tools.includes(tool)) as Tool;
@@ -407,7 +435,9 @@ const LineTools = (props: LineToolsProps): ReactNode => {
      */
     const find = (tool: Tool): HTMLElement | null => box.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`) ?? null;
     const held = useHeldFocus(() => find(main));
-    usePlace(box, props, `${form.stacked}${form.icons}${tools.join()}`);
+    // Whether the person went on to this line with the pointer, which is on the button still. By a key it stands by its line.
+    const stays = useRef(false);
+    usePlace(box, props, {shape: `${form.stacked}${form.icons}${tools.join()}`, width, stays});
 
     const {onAway, claims} = props;
     const away = useRef(onAway);
@@ -437,6 +467,7 @@ const LineTools = (props: LineToolsProps): ReactNode => {
     useEffect(() => {
         if (claim.current(serial)) {
             since.current = performance.now();
+            stays.current = false;
             choose(null);
             box.current?.querySelector<HTMLElement>(`[data-tool="${latest.current}"]`)?.focus({preventScroll: true});
         }
@@ -486,7 +517,9 @@ const LineTools = (props: LineToolsProps): ReactNode => {
                     if (event.detail > 1 && event.timeStamp - since.current < DOUBLE_TIME) {
                         event.preventDefault();
                         event.stopPropagation();
+                        return;
                     }
+                    onPressed(event);
                 }}
                 {...held}>
                 {tools.includes('retry') ? null : <span className="local-dimensions-hubv2-linetools-names">
@@ -506,7 +539,10 @@ const LineTools = (props: LineToolsProps): ReactNode => {
                         </>
                     )}
                 </span>}
-                <Acts {...props} tools={tools} form={form} waits={waits} part={part} />
+                <Acts {...props} tools={tools} form={form} waits={waits} part={part} onNext={(event) => {
+                    stays.current = event.detail > 0;
+                    onNext();
+                }} />
             </div>
             {anchor && several
                 ? <PairList {...props} id={listid} anchor={anchor} title={title} onClose={() => setAnchor(null)} /> : null}

@@ -1,1 +1,1 @@
-s/visibleCount\(host\.tree\(\)\) >= EXPAND_ALL_BOUND/visibleCount(host.tree()) < 0/;
+s/visibleCount\(tree\) >= EXPAND_ALL_BOUND/visibleCount(tree) < 0/;

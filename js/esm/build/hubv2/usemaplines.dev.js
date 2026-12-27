@@ -17,11 +17,11 @@ import { load, notifyError } from "./amd";
 import { withinReach } from "./gestures";
 import { FRAMEWORK_ID, competencyKey } from "./graph";
 import { escapeHtml } from "./html";
-import { openEnds } from "./linebranches";
+import { isFull, openEnds } from "./linebranches";
 import LineTools, { lineName } from "./LineTools";
 import { track } from "./pending";
 import { getNodes } from "./repository";
-import { fill } from "./strings";
+import { fill, fillCount } from "./strings";
 import { ROOT } from "./tree";
 import { useAtFoot } from "./useatfoot";
 import { useEscape } from "./useescape";
@@ -29,6 +29,7 @@ import { showMap } from "./useframing";
 import { useLineNames } from "./uselinenames";
 import { isGround, linesUnder } from "./uselinepointer";
 import { useLines } from "./uselines";
+import { useSecondClick } from "./usesecondclick";
 const tell = /* @__PURE__ */ __name((words, type) => {
   load("local_dimensions/central/toast").then((toast) => toast.add(escapeHtml(words), { type })).catch(notifyError);
 }, "tell");
@@ -116,6 +117,11 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     giveBack(open?.from ?? null);
   }, "leave");
   useEscape(open !== null, { uses, ends: { line: leave } });
+  const witness = /* @__PURE__ */ __name(() => at().tree().branches[ROOT]?.ids[0] ?? null, "witness");
+  const tellGone = /* @__PURE__ */ __name(() => {
+    tell(labels.hubv2_reveal_gone, "warning");
+    at().gone();
+  }, "tellGone");
   const [listed, setListed] = useState([]);
   const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
     /**
@@ -128,21 +134,15 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       const seen = at().tree().nodes[id] ?? related.items.find((item) => item.id === id);
       return seen ? { name: seen.shortname, idnumber: seen.idnumber } : null;
     }, "known"),
+    witness,
     /**
-     * The first competency of the structure.
-     *
-     * @returns {number|null} It, null when nothing was read.
-     */
-    witness: /* @__PURE__ */ __name(() => at().tree().branches[ROOT]?.ids[0] ?? null, "witness"),
-    /**
-     * Say that an end is gone, and have what still draws it read again.
+     * An end is gone: the line has nothing more to offer.
      *
      * @returns {void}
      */
     onGone: /* @__PURE__ */ __name(() => {
       leave();
-      tell(labels.hubv2_reveal_gone, "warning");
-      at().gone();
+      tellGone();
     }, "onGone")
   });
   const claimed = useRef(0);
@@ -199,16 +199,25 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     relations.write({ a, b, on: false }).catch(notifyError);
   }, "undo");
   const openBranches = /* @__PURE__ */ __name((line) => {
+    if (isFull(line.pairs, at().tree())) {
+      tell(labels.hubv2_line_full, "info");
+      return;
+    }
     const hung = cardOf(line, at().selected(), drawn);
     leave();
-    track("uses", openEnds(line.pairs, { tree: at().tree, above, read: getNodes, open: at().open })).then((opened) => {
+    track("uses", openEnds(line.pairs, { tree: at().tree, above, witness, read: getNodes, open: at().open })).then(({ opened, gone, unread }) => {
       askCard(hung);
-      if (opened < line.pairs.length) {
-        tell(fill(labels.hubv2_line_openedsome, String(opened)), "info");
+      if (gone.length > 0) {
+        tellGone();
+      } else if (unread) {
+        tell(labels.hubv2_line_unopened, "warning");
+      } else if (opened < line.pairs.length) {
+        tell(opened === 0 ? labels.hubv2_line_full : fillCount(labels, "hubv2_line_openedsome", opened), "info");
       }
       return void 0;
     }).catch(notifyError);
   }, "openBranches");
+  const pressed = useSecondClick();
   const toolbar = open ? /* @__PURE__ */ jsxDEV(
     LineTools,
     {
@@ -232,13 +241,14 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       },
       onList: (pairs) => setListed(pairs.flat()),
       claims,
-      onAway: close
+      onAway: close,
+      onPressed: pressed
     },
     void 0,
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 404,
+      lineNumber: 427,
       columnNumber: 9
     }
   ) : null;

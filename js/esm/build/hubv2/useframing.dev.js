@@ -69,8 +69,9 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   const waited = useRef(false);
   const framing = useRef(false);
   const fit = useCallback((duration) => {
-    const { flow, canvas, onView } = latest.current;
-    return flow.fitView({ ...fitOptions(coveredFoot(canvas.current)), duration }).then(() => onView(flow.getViewport()));
+    const { flow, canvas, beside, onView } = latest.current;
+    const width = canvas.current?.clientWidth ?? 0;
+    return flow.fitView({ ...fitOptions(coveredFoot(canvas.current), { width, ...beside() }), duration }).then(() => onView(flow.getViewport()));
   }, []);
   const reframe = useCallback(() => {
     const { flow, settled } = latest.current;
@@ -136,6 +137,7 @@ export {
   OVERLAYS,
   coveredFoot,
   measureMap,
+  sameView,
   showMap,
   useFraming
 };

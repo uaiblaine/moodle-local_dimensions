@@ -103,8 +103,8 @@ describe('the offer', () => {
         expect(offerAfter(null, {kind: 'asked'})).toBeNull();
     });
 
-    it.each<[FocusPlace, boolean]>([['tree', true], ['map', true], ['toast', true], ['nothing', true], ['field', false],
-        ['elsewhere', false]])('takes the key with the focus in or on: %s', (focus, taken) => {
+    it.each<[FocusPlace, boolean]>([['tree', true], ['map', true], ['list', true], ['toast', true], ['nothing', true],
+        ['field', false], ['elsewhere', false]])('takes the key with the focus in or on: %s', (focus, taken) => {
         expect(takesUndoKey(RECORD, focus, false)).toBe(taken);
         expect(takesUndoKey(RECORD, focus, true)).toBe(false);
         expect(takesUndoKey(null, focus, false)).toBe(false);

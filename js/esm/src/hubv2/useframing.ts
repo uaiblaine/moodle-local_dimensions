@@ -31,6 +31,7 @@ import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {branchTarget} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {fitOptions} from './toolgroups';
+import type {Beside} from './toolgroups';
 import {motionDuration} from './motion';
 import {pageShift} from './outlinerows';
 import {pageSight} from './scroller';
@@ -133,6 +134,8 @@ export type FramingOptions = {
     settled: boolean,
     // The box of the current card, in the map's coordinates, null while it is not drawn.
     current: () => Rect | null,
+    // What the relations' lines take past the last column of cards, in the same coordinates (relationlines.besideCards()).
+    beside: () => Omit<Beside, 'width'>,
     // Told the view the map was framed in, which React Flow tells nobody.
     onView: (viewport: Viewport) => void,
 };
@@ -144,7 +147,7 @@ export type FramingOptions = {
  * @param {object} now Where it stands.
  * @returns {boolean} Whether it does.
  */
-const sameView = (left: Viewport | null, now: Viewport): boolean =>
+export const sameView = (left: Viewport | null, now: Viewport): boolean =>
     left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom;
 
 /**
@@ -166,8 +169,10 @@ export const useFraming = (options: FramingOptions): (() => void) => {
     const framing = useRef(false);
 
     const fit = useCallback((duration: number): Promise<void> => {
-        const {flow, canvas, onView} = latest.current;
-        return flow.fitView({...fitOptions(coveredFoot(canvas.current)), duration}).then(() => onView(flow.getViewport()));
+        const {flow, canvas, beside, onView} = latest.current;
+        const width = canvas.current?.clientWidth ?? 0;
+        return flow.fitView({...fitOptions(coveredFoot(canvas.current), {width, ...beside()}), duration})
+            .then(() => onView(flow.getViewport()));
     }, []);
 
     /**

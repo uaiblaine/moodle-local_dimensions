@@ -598,6 +598,19 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         const undoable = (): boolean => offer !== null && !lane.busy();
 
         /**
+         * Give what an Undo is about the focus, but not from the list of a line's relations: what is undone there is one of its
+         * rows, and the person goes on among them.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        const giveFocus = (id: number): void => {
+            if (at().focusPlace() !== 'list') {
+                at().focus(id);
+            }
+        };
+
+        /**
          * Take away what is told of something that is being read again: what became of it takes its place.
          *
          * @param {object} lost What is.
@@ -628,13 +641,13 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                     return;
                 }
                 if (isRelation(offer)) {
-                    const {a, b, made} = offer;
-                    at().focus(a);
-                    at().relate({a, b, on: !made, undoing: true});
+                    const {a, b, made, names} = offer;
+                    giveFocus(a);
+                    at().relate({a, b, on: !made, undoing: true, names});
                     return;
                 }
                 const next = undoAsk(at().tree(), offer);
-                at().focus(next.id);
+                giveFocus(next.id);
                 carry(next, ({fly}) => fly(next));
             },
             /**

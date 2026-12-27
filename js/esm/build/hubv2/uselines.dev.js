@@ -31,7 +31,11 @@ const useLines = /* @__PURE__ */ __name((facts) => {
   const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
   const edges = useMemo(() => lineEdges(lines, { current, out }), [lines, current, out]);
   const line = asked === null ? void 0 : lines.find(({ key }) => key === asked.key);
-  const open = asked && line ? { ...asked, line, index: asked.among.indexOf(asked.key) } : null;
+  const round = useMemo(() => {
+    const keys = new Set(asked?.among);
+    return keys.size > 1 ? lines.filter(({ key }) => keys.has(key)) : [];
+  }, [asked, lines]);
+  const open = asked && line ? { ...asked, line, index: asked.among.indexOf(asked.key), round } : null;
   const opened = useRef(0);
   const latest = useRef({ lines, open });
   latest.current = { lines, open };

@@ -17,9 +17,8 @@
  * What the ends of a line that is open are called.
  *
  * The structure's answer has the relations' ids alone, and a line to a closed branch may end at a competency the tree has not read.
- * Its name is asked for when its line is opened, and never for every line that is drawn. With the names a competency known to be
- * there is asked for as well: the reading service gives one answer for one that is gone and for a structure that may not be read
- * any more, and only the other's coming back tells the two apart.
+ * Its name is asked for when its line is opened, and never for every line that is drawn; every one that is shown is asked for,
+ * however many a list has come to (lineends.ts).
  *
  * @module     local_dimensions/hubv2/uselinenames
  * @copyright  2026 Anderson Blaine
@@ -27,6 +26,8 @@
  */
 
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {notifyError} from './amd';
+import {readEnds} from './lineends';
 import {track} from './pending';
 import {getNodes} from './repository';
 
@@ -51,9 +52,6 @@ export type LineNames = {
     retry: () => void,
 };
 
-/** How many one request asks for. */
-const BATCH = 50;
-
 /**
  * The names of some competencies, read when nobody knows them.
  *
@@ -76,34 +74,23 @@ export const useLineNames = (ids: number[], facts: NamesFacts): LineNames => {
         const {facts: {known, witness}, read: had} = latest.current;
         // Each once: a competency may be an end of several of the relations.
         const missing = [...new Set(asked.split(',').filter((id) => id !== '').map(Number))]
-            .filter((id) => known(id) === null && !had.has(id)).slice(0, BATCH);
+            .filter((id) => known(id) === null && !had.has(id));
         if (missing.length === 0) {
             return;
         }
-        const seen = witness();
-        track('names', getNodes(seen === null ? missing : [...missing, seen])).then((answers) => {
-            const found = new Map<number, Known>();
-            missing.forEach((id, index) => {
-                const node = answers[index].node;
-                if (answers[index].found && node) {
-                    found.set(id, {name: node.shortname, idnumber: node.idnumber});
-                }
-            });
-            setRead((now) => new Map([...now, ...found]));
-            if (ticket !== ask.current || found.size === missing.length) {
+        track('names', readEnds(missing, witness(), getNodes)).then(({found, gone, unread}) => {
+            setRead((now) => new Map([...now, ...[...found].map(([id, {node}]): [number, Known] =>
+                [id, {name: node?.shortname ?? '', idnumber: node?.idnumber ?? ''}])]));
+            if (ticket !== ask.current) {
                 return null;
             }
-            if (seen !== null && answers[missing.length].found) {
-                latest.current.facts.onGone(missing.filter((id) => !found.has(id)));
+            if (gone.length > 0) {
+                latest.current.facts.onGone(gone);
             } else {
-                setFailed(true);
+                setFailed(unread);
             }
             return null;
-        }).catch(() => {
-            if (ticket === ask.current) {
-                setFailed(true);
-            }
-        });
+        }).catch(notifyError);
     }, [asked, turn]);
 
     return {

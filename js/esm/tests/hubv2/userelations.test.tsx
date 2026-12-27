@@ -32,6 +32,7 @@ import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 import {createTree, insertChildren, settleMove} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
+import type {FocusPlace} from '../../src/hubv2/undo';
 import {useMoves} from '../../src/hubv2/usemoves';
 import type {MovesHost} from '../../src/hubv2/usemoves';
 import {useRelations} from '../../src/hubv2/userelations';
@@ -51,6 +52,7 @@ const labels = {
 
 let core: FakeCore;
 let tree: Tree;
+let place: FocusPlace = 'map';
 const seen = {said: [] as string[], put: [] as [number, number[], number][], dropped: [] as number[], focused: [] as number[]};
 
 /** The services of a move, as the copy of core takes them. */
@@ -104,7 +106,7 @@ const draw = () => {
                 tree = settleMove(tree, placed);
             },
             drop: () => undefined, say: (words) => seen.said.push(words), focus: (id) => seen.focused.push(id),
-            focusPlace: () => 'map', layerOpen: () => false, taken: () => false, clear: () => undefined, changed: () => undefined,
+            focusPlace: () => place, layerOpen: () => false, taken: () => false, clear: () => undefined, changed: () => undefined,
             relate: (ask) => {
                 relations.write(ask);
             },
@@ -161,6 +163,7 @@ const ASK: RelationAsk = {a: 1, b: 2, on: true};
 
 beforeEach(() => {
     jest.useFakeTimers();
+    place = 'map';
     Object.assign(seen, {said: [], put: [], dropped: [], focused: []});
     (load as jest.Mock).mockImplementation(async() => ({call: answer}));
     (notifyError as unknown as jest.Mock).mockClear();
@@ -194,6 +197,15 @@ describe('a relation', () => {
         expect(await undoKey()).toBe(true);
         expect(core.related()).toEqual([[1, 2]]);
         expect(hooks.current.moves.toast).toMatchObject({text: 'C1+C2', undo: false});
+    });
+
+    it('that was undone in the list of a line comes back by Ctrl+Z with the focus where it is', async() => {
+        const hooks = draw();
+        core.others.relate([1, 2]);
+        await act(() => hooks.current.relations.write({...ASK, on: false}));
+        place = 'list';
+        expect(await undoKey()).toBe(true);
+        expect([core.related(), seen.focused]).toEqual([[[1, 2]], []]);
     });
 
     it('that was there already is not offered back, and neither is what was done before it', async() => {

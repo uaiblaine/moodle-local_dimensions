@@ -38,8 +38,11 @@ import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
 import type {PathItem} from './types';
 
+/** What the two were called as it was asked for, by id: one in a closed branch may be known from a list that is gone by then. */
+export type RelationNames = Record<number, string>;
+
 /** Two competencies to be related, or not to be any more; the first is the one whose list is read. Whether it is itself an Undo. */
-export type RelationAsk = {a: number, b: number, on: boolean, undoing?: boolean};
+export type RelationAsk = {a: number, b: number, on: boolean, undoing?: boolean, names?: RelationNames};
 
 /** The answers of the request: the list, core's own answer to the write, the list again. */
 export type RelationAnswers = [PromiseSettledResult<PathItem[]>, PromiseSettledResult<boolean>, PromiseSettledResult<PathItem[]>];
@@ -186,25 +189,37 @@ const WORDS = {
 } as const;
 
 /**
+ * Keep the names of the two with what is asked: as the workspace has them now, else as they came with it.
+ *
+ * @param {object} ask What is asked.
+ * @param {Function} nameOf A competency's name as the workspace knows it, empty for one it does not.
+ * @returns {object} The same, with the names.
+ */
+export const withNames = <T extends RelationAsk>(ask: T, nameOf: (id: number) => string): T & {names: RelationNames} => ({
+    ...ask, names: Object.fromEntries([ask.a, ask.b].map((id) => [id, nameOf(id) || (ask.names?.[id] ?? '')])),
+});
+
+/**
  * What is told of it.
  *
  * @param {object} labels The labels.
  * @param {object} ask What was asked.
  * @param {object} end How it ended.
- * @param {Function} nameOf A competency's name as the workspace knows it.
+ * @param {Function} nameOf A competency's name as the workspace knows it, empty for one it does not.
  * @returns {object} The words. They name two, so they are read whole: cut, they would not say what became of them.
  */
-export const relationWords = (labels: Labels, {a, b, on}: RelationAsk, end: RelationEnd,
-    nameOf: (id: number) => string): MoveWords => {
+export const relationWords = (labels: Labels, ask: RelationAsk, end: RelationEnd, nameOf: (id: number) => string): MoveWords => {
+    const {a, b, on} = ask;
+    const {names} = withNames(ask, nameOf);
     /**
      * A sentence that names the two.
      *
      * @param {string} key The string.
      * @returns {string} The sentence.
      */
-    const both = (key: string): string => fillObject(labels[key], {a: nameOf(a), b: nameOf(b)});
+    const both = (key: string): string => fillObject(labels[key], {a: names[a], b: names[b]});
     if (end.kind === 'gone') {
-        const words = fill(labels.hubv2_move_gone, nameOf(end.gone[0]));
+        const words = fill(labels.hubv2_move_gone, names[end.gone[0]]);
         return {text: words, said: words, failed: true, whole: true};
     }
     if (end.kind === 'refused') {

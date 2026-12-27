@@ -288,6 +288,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       }
     }, "wrote");
     const undoable = /* @__PURE__ */ __name(() => offer !== null && !lane.busy(), "undoable");
+    const giveFocus = /* @__PURE__ */ __name((id) => {
+      if (at().focusPlace() !== "list") {
+        at().focus(id);
+      }
+    }, "giveFocus");
     const forget2 = /* @__PURE__ */ __name((lost) => leave(standing().filter((item) => item.flight !== lost)), "forget");
     return {
       again: again2,
@@ -316,13 +321,13 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
           return;
         }
         if (isRelation(offer)) {
-          const { a, b, made } = offer;
-          at().focus(a);
-          at().relate({ a, b, on: !made, undoing: true });
+          const { a, b, made, names } = offer;
+          giveFocus(a);
+          at().relate({ a, b, on: !made, undoing: true, names });
           return;
         }
         const next = undoAsk(at().tree(), offer);
-        at().focus(next.id);
+        giveFocus(next.id);
         carry(next, ({ fly }) => fly(next));
       }, "undo"),
       /**

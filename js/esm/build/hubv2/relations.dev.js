@@ -82,10 +82,16 @@ const WORDS = {
   lost: ["hubv2_rel_lost", true],
   unknown: ["hubv2_rel_unknown", true]
 };
-const relationWords = /* @__PURE__ */ __name((labels, { a, b, on }, end, nameOf) => {
-  const both = /* @__PURE__ */ __name((key2) => fillObject(labels[key2], { a: nameOf(a), b: nameOf(b) }), "both");
+const withNames = /* @__PURE__ */ __name((ask, nameOf) => ({
+  ...ask,
+  names: Object.fromEntries([ask.a, ask.b].map((id) => [id, nameOf(id) || (ask.names?.[id] ?? "")]))
+}), "withNames");
+const relationWords = /* @__PURE__ */ __name((labels, ask, end, nameOf) => {
+  const { a, b, on } = ask;
+  const { names } = withNames(ask, nameOf);
+  const both = /* @__PURE__ */ __name((key2) => fillObject(labels[key2], { a: names[a], b: names[b] }), "both");
   if (end.kind === "gone") {
-    const words2 = fill(labels.hubv2_move_gone, nameOf(end.gone[0]));
+    const words2 = fill(labels.hubv2_move_gone, names[end.gone[0]]);
     return { text: words2, said: words2, failed: true, whole: true };
   }
   if (end.kind === "refused") {
@@ -100,6 +106,7 @@ const relationWords = /* @__PURE__ */ __name((labels, { a, b, on }, end, nameOf)
 export {
   readRelation,
   relationWords,
-  runRelation
+  runRelation,
+  withNames
 };
 //# sourceMappingURL=relations.dev.js.map

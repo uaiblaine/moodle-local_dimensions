@@ -11168,11 +11168,16 @@ button.local-dimensions-hubv2-fold-row:hover {
     justify-content: flex-end;
 }
 
-/* At the map's foot it has a line of its own, over the map's tools. */
+/* At the map's foot it has a line of its own, over the map's tools; what it does is at the end of it, so that the button that goes
+   on to the next line is in one place whatever the names are. */
 .local-dimensions-hubv2-linetools--foot {
     position: static;
     flex: 1 0 100%;
     max-width: 100%;
+}
+
+.local-dimensions-hubv2-linetools--foot .local-dimensions-hubv2-linetools-acts {
+    margin-inline-start: auto;
 }
 
 .local-dimensions-hubv2-linetools-name,
@@ -11241,6 +11246,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-linetools .btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.375rem;
     min-height: 2rem;
     white-space: nowrap;

@@ -44,22 +44,50 @@ export const FAR = 0.75;
 const ROW = {pair: 496, several: 236, branches: 144, icon: 48, next: 80};
 const ICONS = 384;
 
+/** How tall a toolbar of each form is at most, in pixels, as measured with a mouse. */
+const TALL = {row: 48, stacked: 92};
+
 /** The form: whether the names stand over the buttons, and whether the second action is an icon alone. */
 export type ToolsForm = {stacked: boolean, icons: boolean};
+
+/** What decides it: whether the line stands for several relations, and whether it has a way to the branches and to a next line. */
+export type ToolsHold = {several?: boolean, branches: boolean, next: boolean};
+
+/**
+ * How wide the toolbar is on one line, at most.
+ *
+ * @param {object} holds What it holds.
+ * @param {boolean} icons Whether the way to the branches is an icon alone.
+ * @returns {number} The width, in pixels.
+ */
+const rowWidth = ({several = false, branches, next}: ToolsHold, icons: boolean): number =>
+    (several ? ROW.several : ROW.pair) + (branches ? ROW[icons ? 'icon' : 'branches'] : 0) + (next ? ROW.next : 0);
 
 /**
  * The form the toolbar takes.
  *
  * @param {number} room How wide it may be, in pixels.
- * @param {object} holds Whether its line stands for several relations, and whether it holds the way to the branches and that to the
- *     next line.
+ * @param {object} holds What it holds.
  * @returns {object} The form.
  */
-export const toolsForm = (room: number, {several = false, branches, next}: {several?: boolean, branches: boolean, next: boolean}):
-ToolsForm => {
+export const toolsForm = (room: number, holds: ToolsHold): ToolsForm => {
     const icons = room < ICONS;
-    const away = icons ? ROW.icon : ROW.branches;
-    return {stacked: room < (several ? ROW.several : ROW.pair) + (branches ? away : 0) + (next ? ROW.next : 0), icons};
+    return {stacked: room < rowWidth(holds, icons), icons};
+};
+
+/**
+ * The most that the toolbars of several lines take, one after the other: with the names over the buttons, the whole room.
+ *
+ * @param {number} room How wide they may be, in pixels.
+ * @param {Array} all What each holds.
+ * @returns {object} The size.
+ */
+export const largestTools = (room: number, all: ToolsHold[]): Size => {
+    const stacked = all.some((holds) => toolsForm(room, holds).stacked);
+    return {
+        width: stacked ? room : Math.max(0, ...all.map((holds) => rowWidth(holds, room < ICONS))),
+        height: stacked ? TALL.stacked : TALL.row,
+    };
 };
 
 /**
@@ -96,35 +124,100 @@ export const roomOf = ({view, obstacles}: MapMeasure): ToolsRoom => {
     };
 };
 
-/**
- * Whether two boxes lie over each other.
- *
- * @param {object} a One.
- * @param {object} b The other.
- * @returns {boolean} Whether they do.
- */
-const meets = (a: Rect, b: Rect): boolean =>
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** A size, in pixels. */
+export type Size = {width: number, height: number};
+
+/** What the toolbars of the lines a person goes on to need, the largest of them, and whether the page is written right to left. */
+export type ToolsNeed = {largest: Size, rtl: boolean};
+
+const ALONE: ToolsNeed = {largest: {width: 0, height: 0}, rtl: false};
 
 /**
- * Where the toolbar stands: on the line's middle, held inside what is seen of the map, under its headings and over its foot. In a
- * map too low for that it lies over the foot, and never over the headings. Centred on it, else to one side of it, where it covers
- * neither card the line joins; where it covers one either way, centred.
+ * How much of a card a box covers.
+ *
+ * @param {object} a The box.
+ * @param {object} b The card.
+ * @returns {number} The area, 0 for nothing.
+ */
+const covered = (a: Rect, b: Rect): number =>
+    Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
+        * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+/**
+ * Hold the toolbar inside what is seen of the map, under its headings and over its foot. In a map too low for that it lies over the
+ * foot, and never over the headings.
+ *
+ * @param {object} at Its top left corner.
+ * @param {object} size Its size.
+ * @param {object} room The room.
+ * @returns {object} The corner.
+ */
+const held = ({x, y}: Point, {width, height}: Size, room: ToolsRoom): Point => {
+    const roof = room.head + GAP;
+    const floor = room.foot - GAP - height;
+    const least = Math.max(roof, floor >= roof ? floor : room.to - GAP - height);
+    return {
+        x: Math.round(Math.max(GAP, Math.min(x, room.width - GAP - width))),
+        y: Math.round(Math.max(roof, Math.min(y, least))),
+    };
+};
+
+/**
+ * Where the toolbar stands: at the line's middle, centred on it, else to one side of it, where it covers neither card the line
+ * joins; between two neighbours of a column there is no such place, and it stands over the upper one or under the lower. Where it
+ * covers them anywhere, where it covers the least.
+ *
+ * Where there are more lines to go on to, it leaves at its start and over it what the largest of their toolbars takes: the button
+ * that goes on is at its end, and stays under the pointer (toolsStay()).
  *
  * @param {object} middle The line's middle, in pixels from the map's top left corner.
  * @param {object} size The toolbar's size.
  * @param {object} room The room.
  * @param {Array} cards The boxes of the cards the line joins, in the same pixels.
+ * @param {object} need What the other toolbars need.
  * @returns {object} Its top left corner.
  */
-export const toolsPlace = (middle: Point, {width, height}: {width: number, height: number}, room: ToolsRoom,
-    cards: Rect[] = []): Point => {
-    const roof = room.head + GAP;
-    const floor = room.foot - GAP - height;
-    const least = Math.max(roof, floor >= roof ? floor : room.to - GAP - height);
-    const y = Math.round(Math.max(roof, Math.min(middle.y - height / 2, least)));
-    const places = [middle.x - width / 2, middle.x - ON_LINE, middle.x + ON_LINE - width]
-        .map((x) => Math.round(Math.max(GAP, Math.min(x, room.width - GAP - width))));
-    const x = places.find((left) => !cards.some((card) => meets({x: left, y, width, height}, card))) ?? places[0];
-    return {x, y};
+export const toolsPlace = (middle: Point, size: Size, room: ToolsRoom, cards: Rect[] = [], {largest, rtl}: ToolsNeed = ALONE):
+Point => {
+    const {width, height} = size;
+    const wide = Math.max(0, Math.min(largest.width, room.width - 2 * GAP) - width);
+    const tall = Math.max(0, largest.height - height);
+    const beside = [middle.x - width / 2, middle.x - ON_LINE, middle.x + ON_LINE - width];
+    const [left, right, top, end] = [Math.min(...cards.map(({x}) => x)), Math.max(...cards.map(({x, width: w}) => x + w)),
+        Math.min(...cards.map(({y}) => y)), Math.max(...cards.map(({y, height: h}) => y + h))];
+    const places: [number[], number][] = [
+        [cards.length > 0 ? [...beside, right + GAP, left - GAP - width] : beside, middle.y - height / 2],
+        ...[top - GAP - height, end + GAP].map((y): [number[], number] => [beside, y]),
+    ];
+    const all = places.flatMap(([xs, y]) => xs.map((x) => {
+        const at = held({
+            x: rtl ? Math.min(x, room.width - GAP - width - wide) : Math.max(x, GAP + wide),
+            y: Math.max(y, room.head + GAP + tall),
+        }, size, room);
+        return {at, over: cards.reduce((sum, card) => sum + covered({...at, ...size}, card), 0)};
+    }));
+    return all.reduce((best, one) => (one.over < best.over ? one : best)).at;
 };
+
+/**
+ * The corner of the toolbar that stays where it is as a person goes from line to line: the lower one at its end, where the button
+ * that goes on is.
+ *
+ * @param {object} at Its top left corner.
+ * @param {object} size Its size.
+ * @param {boolean} rtl Whether the page is written right to left.
+ * @returns {object} The corner.
+ */
+export const cornerOf = ({x, y}: Point, {width, height}: Size, rtl: boolean): Point => ({x: rtl ? x : x + width, y: y + height});
+
+/**
+ * Where the toolbar of the next line stands for that corner to stay: the pointer that pressed the button is on it still.
+ *
+ * @param {object} end The corner.
+ * @param {object} size The toolbar's size.
+ * @param {object} room The room.
+ * @param {boolean} rtl Whether the page is written right to left.
+ * @returns {object} Its top left corner.
+ */
+export const toolsStay = (end: Point, size: Size, room: ToolsRoom, rtl: boolean): Point =>
+    held({x: rtl ? end.x : end.x - size.width, y: end.y - size.height}, size, room);

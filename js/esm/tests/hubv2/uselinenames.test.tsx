@@ -64,7 +64,7 @@ const settle = (): Promise<void> => act(async() => {
 });
 
 beforeEach(() => {
-    core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}, {id: 5}]);
+    core = fakeCore(Array.from({length: 130}, (nothing, index) => ({id: index + 1})));
     asked = [];
     gate = null;
     gone.mockClear();
@@ -91,6 +91,31 @@ describe('the names of a line\'s ends', () => {
         rerender({ids: [3, 5]});
         await settle();
         expect(asked[1]).toEqual([5, 1]);
+    });
+
+    it('ask for all of them, however many, in requests of fifty', async() => {
+        const ids = Array.from({length: 120}, (nothing, index) => index + 3);
+        const {result} = draw(ids);
+        await settle();
+        expect(asked.map((batch) => [batch.length, batch[batch.length - 1]])).toEqual([[51, 1], [51, 1], [21, 1]]);
+        expect(ids.filter((id) => result.current.of(id) === null)).toEqual([]);
+    });
+
+    it('keep what one request brought when another is lost, and ask again for the rest alone', async() => {
+        core.plan.lostReads = [2];
+        const {result} = draw(Array.from({length: 60}, (nothing, index) => index + 3));
+        await settle();
+        expect([result.current.of(3)?.name, result.current.of(60), result.current.failed]).toEqual(['C3', null, true]);
+        act(() => result.current.retry());
+        await settle();
+        expect([asked[2].length, result.current.of(60)?.name, result.current.failed]).toEqual([11, 'C60', false]);
+    });
+
+    it('tell once of all that are gone, though they were asked for apart', async() => {
+        [4, 60].forEach((id) => core.others.remove(id));
+        draw(Array.from({length: 60}, (nothing, index) => index + 3));
+        await settle();
+        expect(gone.mock.calls).toEqual([[[4, 60]]]);
     });
 
     it('tell of one that is gone, since the one known to be there came back', async() => {

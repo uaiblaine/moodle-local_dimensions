@@ -182,6 +182,8 @@ export type ReactFlowProps<NodeType extends Node = Node, EdgeType extends Edge =
     elementsSelectable?: boolean,
     elevateEdgesOnSelect?: boolean,
     selectNodesOnDrag?: boolean,
+    // How far the pointer goes before a press on the ground pans, in pixels; a press that went less is a click still.
+    paneDragThreshold?: number,
     deleteKeyCode?: string | string[] | null,
     selectionKeyCode?: string | string[] | null,
     multiSelectionKeyCode?: string | string[] | null,

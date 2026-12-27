@@ -97,12 +97,31 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
     return [zoom, view, whole].filter((group) => group.length > 0);
 };
 
+/** How far the cards stand from the map's sides as the whole tree is framed, and at least a relation's line, in pixels. */
+const SIDE = 32;
+const LINE_SIDE = 8;
+
+/**
+ * What the lines of the relations take beside the cards, which the library does not count: how wide the map and all its cards are,
+ * how far the widest line goes past the last column, in the map's own measure, and whether that is the left one.
+ */
+export type Beside = {width: number, cards: number, over: number, rtl: boolean};
+
 /**
  * How the whole tree is framed: a margin all round, above it the room of the column headings, and below it what stands at the
- * map's foot, so that no card is under any of them.
+ * map's foot, so that no card is under any of them. Past the last column the margin holds the relations' lines as well.
  *
  * @param {number} foot How much of the map's foot is covered, in pixels.
+ * @param {object|null} beside What the lines take beside the cards, null for none.
  * @returns {object} The options.
  */
-export const fitOptions = (foot: number): FitViewOptions =>
-    ({padding: {top: '56px', right: '32px', bottom: `${foot + 32}px`, left: '32px'}, maxZoom: 1});
+export const fitOptions = (foot: number, beside: Beside | null = null): FitViewOptions => {
+    // The zoom at which the cards and the line past them fill the width; a map framed by its height stands further out.
+    const zoom = beside ? Math.max(0, Math.min(1, (beside.width - SIDE - LINE_SIDE) / Math.max(1, beside.cards + beside.over))) : 0;
+    const end = `${Math.max(SIDE, Math.ceil((beside?.over ?? 0) * zoom) + LINE_SIDE)}px` as const;
+    const start = `${SIDE}px` as const;
+    return {
+        padding: {top: '56px', right: beside?.rtl ? start : end, bottom: `${foot + SIDE}px`, left: beside?.rtl ? end : start},
+        maxZoom: 1,
+    };
+};

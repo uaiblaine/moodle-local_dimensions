@@ -83,6 +83,14 @@ const placeLines = /* @__PURE__ */ __name((lines, positions, rtl) => {
     })
   }));
 }, "placeLines");
+const besideCards = /* @__PURE__ */ __name((lines, positions, rtl) => {
+  const [from, to] = Object.values(positions).reduce(
+    ([least, most], { x }) => [Math.min(least, x), Math.max(most, x + CARD.width)],
+    [Infinity, -Infinity]
+  );
+  const over = lines.reduce((most, { curve: { middle } }) => Math.max(most, rtl ? from - middle.x : middle.x - to), 0);
+  return { cards: Math.max(0, to - from), over };
+}, "besideCards");
 const linesAt = /* @__PURE__ */ __name((point, lines, reach) => lines.filter(({ curve: { box } }) => point.x >= box.x - reach && point.x <= box.x + box.width + reach && point.y >= box.y - reach && point.y <= box.y + box.height + reach).map(({ key, curve }) => ({ key, far: distanceTo(point, curve) })).filter(({ far }) => far <= reach).sort((one, other) => one.far - other.far).map(({ key }) => key), "linesAt");
 const linesOf = /* @__PURE__ */ __name((id, lines) => lines.filter(({ pairs }) => pairs.some((pair) => pair.includes(id))).sort((one, other) => one.curve.middle.y - other.curve.middle.y).map(({ key }) => key), "linesOf");
 const pairName = /* @__PURE__ */ __name((one, other) => pairOf(one, other).join("-"), "pairName");
@@ -108,6 +116,7 @@ const lineEdges = /* @__PURE__ */ __name((lines, { current, out }) => lines.map(
 export {
   LINES_MAX,
   REACH,
+  besideCards,
   endOf,
   lineEdges,
   linesAt,

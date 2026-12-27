@@ -43,14 +43,17 @@ const labels = {
 const BOX = {x: 0, y: 0, width: 232, height: 72};
 const curve = curveOf(BOX, {...BOX, y: 100}, {rtl: false, followed: false, lane: 0, away: false});
 const did = {go: jest.fn(), undo: jest.fn(), branches: jest.fn(), next: jest.fn(), list: jest.fn(), away: jest.fn(),
-    retry: jest.fn()};
+    retry: jest.fn(), pressed: jest.fn()};
 const canvas = createRef<HTMLDivElement>();
+// How the map stands, and how large the toolbar is drawn.
+let view = {x: 0, y: 0, zoom: 1};
+let size = [0, 0];
 // The opening that had the focus last.
 let claimed = 0;
 
 /** What the tests change of the props. */
-type Case = {pairs?: Pair[], away?: boolean, among?: string[], serial?: number, unread?: number[], failed?: boolean,
-    canmanage?: boolean, out?: Pair[], names?: Record<number, string>};
+type Case = {rtl?: boolean, middle?: number, pairs?: Pair[], away?: boolean, among?: string[], serial?: number,
+    unread?: number[], failed?: boolean, canmanage?: boolean, out?: Pair[], names?: Record<number, string>};
 
 /**
  * The toolbar on a map as wide as one likes.
@@ -60,14 +63,16 @@ type Case = {pairs?: Pair[], away?: boolean, among?: string[], serial?: number, 
  */
 const tools = (given: Case = {}): ReactNode => {
     const {pairs = [[1, 2]], away = false, among = ['x'], serial = 1, unread = [], failed = false, canmanage = true,
-        out = []} = given;
+        out = [], rtl = false, middle = 50} = given;
+    const line = {key: among[0], from: 'c1', to: 'c2', pairs, away, curve: {...curve, middle: {x: 500, y: middle}}};
     const props: LineToolsProps = {
-        labels, rtl: false, canmanage, out: new Set(out.map((pair) => pairName(...pair))), foot: false, canvas, positions: {},
-        open: {key: among[0], among, from: null, serial, index: 0, line: {key: among[0], from: 'c1', to: 'c2', pairs, away, curve}},
+        labels, rtl, canmanage, out: new Set(out.map((pair) => pairName(...pair))), foot: false, canvas, positions: {},
+        open: {key: among[0], among, from: null, serial, index: 0, line, round: among.length > 1 ? [line] : []},
         names: {of: (id) => (unread.includes(id) ? null : {name: given.names?.[id] ?? `C${id}`, idnumber: `ID${id}`}), failed,
             retry: did.retry},
-        read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined,
-        onGo: did.go, onUndo: did.undo, onBranches: did.branches, onNext: did.next, onList: did.list, onAway: did.away,
+        read: () => view, subscribe: () => () => undefined,
+        onPressed: did.pressed, onGo: did.go, onUndo: did.undo, onBranches: did.branches, onNext: did.next,
+        onList: did.list, onAway: did.away,
         claims: (asked) => {
             const first = asked !== claimed;
             claimed = asked;
@@ -217,6 +222,56 @@ describe('the keys', () => {
     });
 });
 
+describe('going on to the next line', () => {
+    beforeEach(() => {
+        view = {x: 0, y: 0, zoom: 1};
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size[0]);
+        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => size[1]);
+        jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue({left: 0, top: 0, right: 1000, bottom: 700, width: 1000, height: 700} as DOMRect);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    /**
+     * Open a line, go on to another whose toolbar is of another size and whose middle is further down, and read where the toolbar
+     * is.
+     *
+     * @param {object} given Which click of the mouse presses the button, 0 for a key; and whether the page is right to left.
+     * @returns {object} The lower corner at the toolbar's end before and after, and what draws it again.
+     */
+    const goOn = ({detail, rtl = false}: {detail: number, rtl?: boolean}) => {
+        const corner = (): number[] => {
+            const {left, top} = toolbar().style;
+            return [parseFloat(left) + (rtl ? 0 : size[0]), parseFloat(top) + size[1]];
+        };
+        size = [500, 40];
+        // The map is there before any line of it is opened.
+        const {rerender} = render(<div ref={canvas}><div className="react-flow" /></div>);
+        rerender(tools({rtl, among: ['x', 'y'], middle: 200}));
+        const before = corner();
+        fireEvent.click(screen.getByRole('button', {name: '1 of 2, Next'}), {detail});
+        size = [420, 48];
+        rerender(tools({rtl, among: ['y', 'x'], middle: 500}));
+        return {before, after: corner(), corner, rerender};
+    };
+
+    it.each([[false], [true]])('with the pointer leaves the button under it (right to left: %s)', (rtl) => {
+        const {before, after, corner, rerender} = goOn({detail: 1, rtl});
+        expect(after).toEqual(before);
+        // Until the map moves, or another line is opened.
+        view = {x: 0, y: 60, zoom: 1};
+        rerender(tools({rtl, among: ['y', 'x'], middle: 500}));
+        expect(corner()[1]).toBe(584);
+        rerender(tools({rtl, among: ['x', 'y'], middle: 200, serial: 2}));
+        expect(corner()[1]).toBe(284);
+    });
+
+    it('by a key goes to the line, since nothing points at the button', () => {
+        const {before, after} = goOn({detail: 0});
+        expect([before[1], after[1]]).toEqual([220, 524]);
+    });
+});
+
 describe('the list of several', () => {
     const several = (count: number): Pair[] => Array.from({length: count}, (nothing, index) => [index + 1, index + 101]);
     const open = () => fireEvent.click(within(toolbar()).getByRole('button', {name: /relations$/}));
@@ -267,6 +322,23 @@ describe('the list of several', () => {
         // One is left: the toolbar names it, and has the focus.
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toHaveAccessibleName('Undo relation');
+    });
+
+    it('leaves the key that undoes to the workspace, which says it as one of them is undone, and keeps the others', () => {
+        const heard = jest.fn();
+        render(<div onKeyDown={heard}>{tools({pairs: several(2), away: true})}</div>);
+        open();
+        [{key: 'z', ctrlKey: true}, {key: 'z', metaKey: true}, {key: 'z'}, {key: 'Delete'}, {key: 'k', ctrlKey: true}]
+            .forEach((key) => fireEvent.keyDown(document.activeElement as Element, key));
+        expect(heard.mock.calls.map(([event]) => [event.key, event.ctrlKey || event.metaKey])).toEqual([['z', true], ['z', true]]);
+    });
+
+    it('tells of a press on one of its buttons, as the toolbar does of its own: the second click is for nothing else', () => {
+        render(tools({pairs: several(2), away: true}));
+        fireEvent.click(within(toolbar()).getByRole('button', {name: '2 relations'}), {detail: 1});
+        expect(did.pressed).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('button', {name: 'Undo C2 and C102'}), {detail: 1});
+        expect(did.pressed).toHaveBeenCalledTimes(2);
     });
 
     it('asks for the names of what it shows and no more, a page at a time', () => {

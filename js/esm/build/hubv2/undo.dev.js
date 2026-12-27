@@ -32,7 +32,7 @@ const placeBack = /* @__PURE__ */ __name((was, others) => {
   }
   return !aftergone && before === after + 1 ? before : Math.min(was.index, others.total);
 }, "placeBack");
-const takesUndoKey = /* @__PURE__ */ __name((offer, focus, layeropen) => offer !== null && !layeropen && ["tree", "map", "toast", "nothing"].includes(focus), "takesUndoKey");
+const takesUndoKey = /* @__PURE__ */ __name((offer, focus, layeropen) => offer !== null && !layeropen && ["tree", "map", "list", "toast", "nothing"].includes(focus), "takesUndoKey");
 const offerAfter = /* @__PURE__ */ __name((offer, event) => {
   if (event.kind === "moved") {
     return event.undo;
