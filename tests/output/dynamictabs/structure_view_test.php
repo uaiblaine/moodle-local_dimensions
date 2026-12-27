@@ -185,8 +185,9 @@ final class structure_view_test extends advanced_testcase {
 
         $props = $data['decoded'];
         $this->assertSame(
-            ['framework', 'context', 'wayout', 'structures', 'rtl', 'roots', 'pagesize', 'rulesmodules', 'courseoutcomes',
-                'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes', 'classicgone'],
+            ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'linkgone', 'roots', 'pagesize', 'rulesmodules',
+                'courseoutcomes', 'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes',
+                'classicgone'],
             array_keys($props)
         );
         $this->assertSame('none', $props['lens']);
@@ -410,7 +411,13 @@ final class structure_view_test extends advanced_testcase {
         $this->assertNotNull($this->export(['view' => 'map'])['decoded']['framework'], 'Control: the site has one');
 
         $waiting = $this->export(['contexttype' => 'coursecat', 'categoryid' => 0, 'view' => 'map']);
-        $this->assertSame(['framework', 'context', 'wayout', 'structures', 'rtl'], array_keys($waiting['decoded']));
+        $this->assertSame(
+            ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'linkgone'],
+            array_keys($waiting['decoded'])
+        );
+        // The frame is of the one the workspace is told about.
+        $this->assertTrue($waiting['frame']['none']);
+        $this->assertSame($waiting['decoded']['frame'], $waiting['frame']);
         $this->assertNull($waiting['decoded']['framework']);
         $this->assertSame(
             ['type' => 'coursecat', 'id' => 0, 'name' => '', 'path' => '', 'hidden' => false, 'locked' => false,
@@ -673,10 +680,22 @@ final class structure_view_test extends advanced_testcase {
             foreach (['framework-select', 'switch-view', 'class="alert', 'structure-subheader'] as $server) {
                 $this->assertStringNotContainsString($server, $html);
             }
-            $this->assertSame(1, preg_match('/<a class="local-dimensions-hubv2-frameway" href="([^"]+)">([^<]+)</', $html, $link));
-            $this->assertSame(1, preg_match('/<p class="local-dimensions-hubv2-frameline">([^<]+)</', $html, $said));
-            $drawn = ['url' => html_entity_decode($link[1]), 'label' => $link[2], 'waiting' => $said[1]];
-            $this->assertSame($drawn, json_decode($context['mapprops'], true)['wayout']);
+            $anchor = '/<a class="local-dimensions-hubv2-frameway" href="([^"]+)"[^>]*>([^<]+)</';
+            $this->assertSame(1, preg_match($anchor, $html, $link));
+            $drawn = ['url' => html_entity_decode($link[1]), 'label' => $link[2]];
+            $told = json_decode($context['mapprops'], true)['wayout'];
+            $this->assertSame($drawn, array_intersect_key($told, $drawn));
+            // What is said of the wait is in the page from the start, for the script that never comes.
+            foreach (['wait' => 'waiting', 'slow' => 'slow', 'lost' => 'lost'] as $part => $word) {
+                $this->assertStringContainsString(
+                    "<span class=\"local-dimensions-hubv2-frame{$part}\">{$told[$word]}</span>",
+                    $html
+                );
+            }
+            $this->assertSame(
+                [get_string('hubv2_frame_reload', 'local_dimensions'), get_string('hubv2_frame_refresh', 'local_dimensions')],
+                [$told['reload'], $told['refresh']]
+            );
             $this->assertSame(get_string('competencyframeworks', 'tool_lp'), $drawn['label']);
             $url = new \moodle_url($drawn['url']);
             $this->assertStringEndsWith('/admin/tool/lp/competencyframeworks.php', $url->out_omit_querystring());

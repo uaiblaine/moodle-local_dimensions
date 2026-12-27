@@ -164,7 +164,11 @@ final class hub_map {
         'hubv2_area',
         'hubv2_area_off',
         'hubv2_area_on',
+        'hubv2_branch_failed',
+        'hubv2_branch_opening',
+        'hubv2_branches_failed',
         'hubv2_broken',
+        'hubv2_broken_safe',
         'hubv2_bulk_act',
         'hubv2_bulk_appearance',
         'hubv2_bulk_appearance_commit',
@@ -393,6 +397,7 @@ final class hub_map {
         'hubv2_done_recommend',
         'hubv2_done_required',
         'hubv2_done_required_one',
+        'hubv2_drag_first',
         'hubv2_drag_in',
         'hubv2_drag_into',
         'hubv2_drag_intop',
@@ -411,6 +416,10 @@ final class hub_map {
         'hubv2_editor_renameunknown',
         'hubv2_editor_unknown',
         'hubv2_editor_unread',
+        'hubv2_empty_change',
+        'hubv2_empty_context',
+        'hubv2_empty_start',
+        'hubv2_empty_title',
         'hubv2_expand',
         'hubv2_expandall_capped',
         'hubv2_expandview',
@@ -648,9 +657,9 @@ final class hub_map {
         'hubv2_links_unread',
         'hubv2_links_unread_activities',
         'hubv2_links_whole',
-        'hubv2_loading',
         'hubv2_loadmore',
         'hubv2_minimap',
+        'hubv2_more_failed',
         'hubv2_moreactions',
         'hubv2_move',
         'hubv2_move_elsewhere',
@@ -795,6 +804,11 @@ final class hub_map {
         'hubv2_scale_values',
         'hubv2_scale_values_one',
         'hubv2_search',
+        'hubv2_search_clear',
+        'hubv2_search_failed',
+        'hubv2_search_none',
+        'hubv2_search_nonehelp',
+        'hubv2_search_waiting',
         'hubv2_searchnone',
         'hubv2_searchresults',
         'hubv2_searchresults_one',
@@ -877,7 +891,6 @@ final class hub_map {
         'managecompetencies_view_both',
         'managecompetencies_view_map',
         'managecompetencies_view_outline',
-        'nocompetencies',
         'noframeworks',
         'tag1',
         'tag2',
@@ -1080,24 +1093,89 @@ final class hub_map {
 
     /**
      * What stands in the workspace's place, for the page's frame and for the workspace's own: the way out, and what is said while
-     * it is waited for. The words go with the address, since the workspace's strings may be what is missing.
+     * it is waited for and when it never comes. The words go with the address, since the workspace's strings may be what is
+     * missing.
      *
      * @param \context $context The context the tab resolved.
-     * @return array Keys: url, label, waiting (strings).
+     * @return array Keys: url, label, waiting, slow (it takes long), lost (it did not come), reload and refresh (the buttons that
+     *     load the page and the tab again); strings.
      */
     public static function way_out(\context $context): array {
         return [
             'url' => self::core_page_url($context)->out(false),
             'label' => get_string('competencyframeworks', 'tool_lp'),
             'waiting' => get_string('hubv2_loading', 'local_dimensions'),
+            'slow' => get_string('hubv2_frame_slow', 'local_dimensions'),
+            'lost' => get_string('hubv2_frame_lost', 'local_dimensions'),
+            'reload' => get_string('hubv2_frame_reload', 'local_dimensions'),
+            'refresh' => get_string('hubv2_frame_refresh', 'local_dimensions'),
         ];
+    }
+
+    /**
+     * What the frame in the workspace's place shows of what is coming: the names the server knows, and which panes.
+     *
+     * The page's template and the workspace's own script draw one frame from it (workspace_skeleton.mustache, Skeleton.tsx;
+     * hub_workspace_contract_test).
+     *
+     * @param array|null $framework The facts of the framework shown ({@see framework_facts()}), or null.
+     * @param array $context Where the hub is ({@see context_facts()}).
+     * @param string $layout The view shown; it counts for nothing without a framework.
+     * @param array $panes The panes as they were saved ({@see clean_panes()}).
+     * @return array Keys: context, contexticon, structure, view, narrowview (strings, '' for a name there is none of), layout (the
+     *     view, or 'none'), outline, map, panel, rail, none (bool, what is drawn), outlinewidth, panelwidth (int, 0 for the first
+     *     one).
+     */
+    public static function frame(?array $framework, array $context, string $layout, array $panes): array {
+        $system = $context['type'] === 'system';
+        $names = [
+            'outline' => 'managecompetencies_view_outline',
+            'map' => 'managecompetencies_view_map',
+            'both' => 'managecompetencies_view_both',
+        ];
+        if ($system) {
+            $name = get_string('managecompetencies_context_system', 'local_dimensions');
+        } else {
+            $name = $context['needscategory'] ? get_string('hubv2_context_choose', 'local_dimensions') : $context['name'];
+        }
+        $hidden = $panes['panelhidden'] ?? false;
+        return [
+            'context' => $name,
+            'contexticon' => $system ? 'fa-globe' : 'fa-folder',
+            'structure' => $framework ? $framework['shortname'] : '',
+            'view' => $framework ? get_string($names[$layout], 'local_dimensions') : '',
+            // A narrow page shows one pane, the outline for both (js/esm/src/hubv2/useview.ts drawnLayout()).
+            'narrowview' => $framework ? get_string($names[$layout === 'both' ? 'outline' : $layout], 'local_dimensions') : '',
+            'layout' => $framework ? $layout : 'none',
+            'outline' => $framework && $layout !== 'map',
+            'map' => $framework && $layout !== 'outline',
+            'panel' => $framework && !$hidden,
+            'rail' => $framework && $hidden,
+            'none' => !$framework,
+            'outlinewidth' => $panes['outlinewidth'] ?? 0,
+            'panelwidth' => $panes['panelwidth'] ?? 0,
+        ];
+    }
+
+    /**
+     * Whether an address names a competency that is not to be shown here.
+     *
+     * One answer for one that is not there, one of another structure and one the viewer may not read: which of them it was is
+     * not told.
+     *
+     * @param int $competencyid The competency the address names, 0 for none.
+     * @param array|null $reveal What was found of it ({@see reveal_target()}), or null.
+     * @return bool
+     */
+    public static function link_gone(int $competencyid, ?array $reveal): bool {
+        return $competencyid > 0 && $reveal === null;
     }
 
     /**
      * The canvas's props, from what the tab resolved for the selected framework, or for none.
      *
      * Without a framework the workspace draws its bar and why it is empty, and nothing else is told: the keys are
-     * framework (null), context, wayout, structures and rtl. The two shapes are HubProps and EmptyProps in
+     * framework (null), context, wayout, frame, structures, rtl and linkgone. The two shapes are HubProps and EmptyProps in
      * js/esm/src/hubv2/types.ts, told apart by `framework`.
      *
      * @param competency_framework|null $framework The framework shown, null when the context lists none or waits for a
@@ -1114,9 +1192,10 @@ final class hub_map {
      * @param string $lens The lens to open with ({@see resolve_lens()}); anything else is none.
      * @param array $display The viewer's saved structure section (helper::get_central_prefs()); empty for none saved.
      * @param bool $classicgone Whether the viewer is still to be told that the classic view is gone.
-     * @return array Keys: framework, context, wayout, structures, rtl, roots, pagesize, rulesmodules, courseoutcomes,
-     *     moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a plugin adds panel
-     *     sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
+     * @param bool $linkgone Whether the address names a competency that is not here ({@see link_gone()}).
+     * @return array Keys: framework, context, wayout, frame ({@see frame()}), structures, rtl, linkgone, roots, pagesize,
+     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a
+     *     plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
      */
     public static function props(
         ?competency_framework $framework,
@@ -1131,12 +1210,18 @@ final class hub_map {
         array $wayout,
         string $lens = self::DEFAULT_LENS,
         array $display = [],
-        bool $classicgone = false
+        bool $classicgone = false,
+        bool $linkgone = false
     ): array {
+        $facts = $framework ? self::framework_facts($framework, $competencycount, $canmanage) : null;
+        // The workspace's first layout; the tab's switch tells it of every later one without a reload.
+        $layout = in_array($layout, \local_dimensions\output\dynamictabs\structure::WORKSPACE_VIEWS, true) ? $layout : 'map';
+        $panes = self::clean_panes($display);
         $everywhere = [
-            'framework' => $framework ? self::framework_facts($framework, $competencycount, $canmanage) : null,
+            'framework' => $facts,
             'context' => $context,
             'wayout' => $wayout,
+            'frame' => self::frame($facts, $context, $layout, $panes),
             // Creating and importing a framework where the tab lists them, what it lists, and the scales page; nothing of
             // these for a reader but where.
             'structures' => [
@@ -1148,12 +1233,12 @@ final class hub_map {
             ],
             // The page's language decides the direction the tree grows in, as it decides the page's.
             'rtl' => right_to_left(),
+            'linkgone' => $linkgone,
         ];
         if (!$framework) {
             return $everywhere;
         }
 
-        $panes = self::clean_panes($display);
         return $everywhere + [
             'roots' => [
                 'items' => array_values($roots),
@@ -1164,8 +1249,7 @@ final class hub_map {
             'courseoutcomes' => helper::course_outcome_options(),
             'moduleoutcomes' => helper::module_outcome_options(),
             'reveal' => $reveal,
-            // The workspace's first layout; the tab's switch tells it of every later one without a reload.
-            'layout' => in_array($layout, \local_dimensions\output\dynamictabs\structure::WORKSPACE_VIEWS, true) ? $layout : 'map',
+            'layout' => $layout,
             // The workspace's first lens; it then keeps the address, the pane and the preference in step itself.
             'lens' => in_array($lens, self::LENSES, true) ? $lens : self::DEFAULT_LENS,
             // The bulk dock's "Set appearance" choices; a reader has no dock, so none.

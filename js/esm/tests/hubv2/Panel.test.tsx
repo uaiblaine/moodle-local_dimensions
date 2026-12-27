@@ -95,7 +95,8 @@ const usage = (cells: UsageState['cells'], access: UsageAccess = SOME): UsageSta
     ({...startUsage(access), competencyid: 1, cells});
 
 const actions = Object.fromEntries(['run', 'reveal', 'locate', 'hide', 'fold', 'list', 'window', 'check', 'lens', 'retryUsage',
-    'retryRelated', 'retryInsights'].map((name) => [name, jest.fn()])) as unknown as Record<keyof PanelActions, jest.Mock>;
+    'retryRelated', 'retryInsights', 'retrySections']
+    .map((name) => [name, jest.fn()])) as unknown as Record<keyof PanelActions, jest.Mock>;
 
 const nameRef = createRef<HTMLHeadingElement>();
 const summaryRef = createRef<HTMLHeadingElement>();
@@ -109,8 +110,8 @@ const summaryRef = createRef<HTMLHeadingElement>();
 const panel = (props: Partial<PanelProps> = {}): React.JSX.Element => (
     <Panel labels={labels} framework={framework} node={node()} path={[]} list={null} folds={[]}
         usage={usage({courses: read(0), activities: read(0), templates: read(0)})} related={{status: 'ready', items: []}}
-        insights={IDLE} moving={null} moveactions={[]} actions={actions as unknown as PanelActions} canhide asrows={false}
-        astable={false} nameRef={nameRef} hideRef={createRef()} summaryRef={summaryRef} {...props} />
+        insights={IDLE} lenson={false} moving={null} moveactions={[]} actions={actions as unknown as PanelActions} canhide
+        asrows={false} astable={false} nameRef={nameRef} hideRef={createRef()} summaryRef={summaryRef} {...props} />
 );
 
 /**
@@ -400,5 +401,28 @@ describe('the framework, with nothing selected', () => {
         expect(titles()).toEqual(['hubv2_description', 'hubv2_summary_title', 'hubv2_summary_levels Domain, Competency',
             'hubv2_scale Default, 2 values']);
         expect(screen.queryByRole('button', {name: 'hubv2_panel_locate'})).toBeNull();
+    });
+});
+
+describe('what is said of a reading that failed', () => {
+    it('is left to the legend while a lens is on, and is a status without one', () => {
+        const failed = {node: null, insights: {status: 'failed' as const, index: null}};
+        const {rerender} = render(panel({...failed, lenson: true}));
+        expect(screen.getByText('hubv2_insights_failed')).toBeInTheDocument();
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+        rerender(panel(failed));
+        expect(screen.getByRole('status')).toHaveTextContent('hubv2_insights_failed');
+    });
+
+    it('has the companion sections asked for again, the focus going to the name with the button', () => {
+        const lost: PanelProps['sections'] = {competencyid: 1, ask: 1, status: 'failed', sections: []};
+        const {rerender} = render(panel({sections: lost}));
+        const again = within(screen.getByRole('status')).getByRole('button', {name: 'hubv2_insights_retry'});
+        again.focus();
+        fireEvent.click(again);
+        expect(actions.retrySections).toHaveBeenCalledTimes(1);
+        rerender(panel({sections: {...lost, ask: 2, status: 'loading'}}));
+        expect(nameRef.current).toHaveFocus();
     });
 });

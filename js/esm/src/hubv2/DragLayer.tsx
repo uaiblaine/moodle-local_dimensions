@@ -72,8 +72,12 @@ export const dropWords = (labels: Labels, target: Target, nameOf: (id: number) =
     if (position === 'last') {
         return parent === ROOT ? labels.hubv2_drag_intotop : fill(labels.hubv2_drag_into, nameOf(parent));
     }
+    if (target.total === null) {
+        // Nothing is read of its children, so the start is the only place among them, and nobody told how many they are.
+        return fill(labels.hubv2_drag_first, nameOf(parent));
+    }
     return fillObject(parent === ROOT ? labels.hubv2_drag_intop : labels.hubv2_drag_in, {
-        parent: nameOf(parent), position: String(position + 1), total: String(target.total ?? position + 1),
+        parent: nameOf(parent), position: String(position + 1), total: String(target.total),
     });
 };
 

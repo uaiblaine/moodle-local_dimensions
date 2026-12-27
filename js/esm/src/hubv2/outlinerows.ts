@@ -23,7 +23,7 @@
  * walk's order, one to one, which is what the shared key map moves through. The framework is the
  * root item at level 1; a competency's level is its depth plus one; a parent's set size is its total
  * from the server, not what is loaded. A "load more" item stands at the level of the children it
- * loads, after them, at the position the next child will take.
+ * loads, after them, at the position the next child will take; so does the row of a branch that could not be read.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -55,8 +55,11 @@ export type OutlineRow = {
     name: string,
     // How many children a parent has (tree.childrenOf()); null for one that has none, or whose number nobody told.
     childcount: number | null,
-    // How many children a "load more" row stands for; 0 on other rows.
+    // How many children a "load more" row stands for; 0 on other rows, and on one of a branch nothing was read of.
     remaining: number,
+    // Whether what a "load more" row stands for was lost, and the name of the parent it is under; false and empty on other rows.
+    failed: boolean,
+    of: string,
     node: StructureNode | null,
 };
 
@@ -70,7 +73,8 @@ export type OutlineRow = {
 export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => {
     const rows: OutlineRow[] = [{
         key: FRAMEWORK_ID, kind: 'framework', id: ROOT, parent: null, level: 1, setsize: 1, posinset: 1, expandable: true,
-        expanded: true, name: frameworkname, childcount: tree.branches[ROOT]?.total ?? 0, remaining: 0, node: null,
+        expanded: true, name: frameworkname, childcount: tree.branches[ROOT]?.total ?? 0, remaining: 0,
+        failed: false, of: '', node: null,
     }];
     visibleItems(tree).forEach((item) => {
         const siblings = tree.branches[item.parent];
@@ -79,7 +83,8 @@ export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => 
             rows.push({
                 key: moreKey(item.parent), kind: 'more', id: item.parent, parent: parentKey(item.parent), level: item.depth + 1,
                 setsize: total, posinset: (siblings ? siblings.ids.length : 0) + 1, expandable: false, expanded: false, name: '',
-                childcount: null, remaining: item.remaining, node: null,
+                childcount: null, remaining: item.remaining, failed: item.failed,
+                of: item.parent === ROOT ? frameworkname : tree.nodes[item.parent].shortname, node: null,
             });
             return;
         }
@@ -88,7 +93,7 @@ export const outlineRows = (tree: Tree, frameworkname: string): OutlineRow[] => 
             key: competencyKey(item.id), kind: 'competency', id: item.id, parent: parentKey(item.parent), level: item.depth + 1,
             setsize: total, posinset: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1, expandable: node.haschildren,
             expanded: node.haschildren && isExpanded(tree, item.id), name: node.shortname,
-            childcount: node.haschildren ? childrenOf(tree, item.id) : null, remaining: 0, node,
+            childcount: node.haschildren ? childrenOf(tree, item.id) : null, remaining: 0, failed: false, of: '', node,
         });
     });
     return rows;

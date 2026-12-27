@@ -44,6 +44,46 @@ const RELOAD_GENERATION = Symbol('reloadGeneration');
 const LOADING_CLASS = 'local-dimensions-central-tab-loading';
 
 /**
+ * The custom property with where the cover's spinner stands, from the pane's top.
+ *
+ * @type {String}
+ */
+const LOADING_AT = '--local-dimensions-loading-at';
+
+/**
+ * The live region beside the panes, which says that a tab is being read (templates/central/tab_status.mustache). A region in the
+ * pane would go with what is replaced, and is busy meanwhile.
+ *
+ * @type {String}
+ */
+const STATUS = '[data-region="tab-status"]';
+
+/**
+ * The middle of the part of a pane that the window shows, from the pane's top, in pixels: a pane may be taller than the window.
+ *
+ * @param {HTMLElement} pane The tab pane.
+ * @return {Number}
+ */
+const middleInSight = (pane) => {
+    const {top, bottom} = pane.getBoundingClientRect();
+    const from = Math.max(top, 0);
+    const to = Math.max(Math.min(bottom, window.innerHeight), from);
+    return Math.round((from + to) / 2 - top);
+};
+
+/**
+ * Say that a tab is being read, or nothing any more.
+ *
+ * @param {Boolean} loading Whether one is.
+ */
+const tell = (loading) => {
+    const status = document.querySelector(STATUS);
+    if (status) {
+        status.textContent = loading ? status.dataset.loading : '';
+    }
+};
+
+/**
  * The getContent arguments for a tab, read from the pane dataset (mirrors core
  * dynamic_tabs: every data-* attribute except the tab class/content markers).
  *
@@ -64,12 +104,13 @@ export const paneArgs = (pane) => {
  * @param {Object} [args] Override arguments; defaults to the pane dataset.
  * @param {Object} [options] Reload options.
  * @param {Boolean} [options.quiet] Suppress the busy cover — for the in-place, scroll-preserving reloads.
+ * @param {Boolean} [options.uncovered] Say that the tab is read and draw no cover over it, for a caller whose own button turns.
  * @param {Function} [options.commit] Writes down the place that `args` name (the pane's dataset, the address, the saved
  *     preference). Run once the answer is there, right before it is drawn: never by a reload that fails, which leaves the old
  *     content on the page, nor by one that a newer reload took over.
  * @return {Promise<void>}
  */
-export const reloadPane = async(pane, args, {quiet = false, commit = null} = {}) => {
+export const reloadPane = async(pane, args, {quiet = false, uncovered = false, commit = null} = {}) => {
     const useargs = args || paneArgs(pane);
     // Capture whether keyboard focus is inside the content we are about to replace.
     const refocus = pane.contains(document.activeElement);
@@ -78,8 +119,12 @@ export const reloadPane = async(pane, args, {quiet = false, commit = null} = {})
     pane[RELOAD_GENERATION] = generation;
     // Show the busy cover unless the caller keeps it quiet (the in-place, scroll-preserving paths).
     if (!quiet) {
-        pane.classList.add(LOADING_CLASS);
+        if (!uncovered) {
+            pane.style.setProperty(LOADING_AT, `${middleInSight(pane)}px`);
+            pane.classList.add(LOADING_CLASS);
+        }
         pane.setAttribute('aria-busy', 'true');
+        tell(true);
     }
     try {
         const response = await getContent(pane.dataset.tabClass, JSON.stringify(useargs));
@@ -108,7 +153,9 @@ export const reloadPane = async(pane, args, {quiet = false, commit = null} = {})
         // that still owns the pane clears it — a superseded reload must not unspin the newer one.
         if (!quiet && pane[RELOAD_GENERATION] === generation) {
             pane.classList.remove(LOADING_CLASS);
+            pane.style.removeProperty(LOADING_AT);
             pane.removeAttribute('aria-busy');
+            tell(false);
         }
     }
 };

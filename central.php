@@ -237,6 +237,9 @@ echo $OUTPUT->render_from_template('core/dynamic_tabs', $tabsdata);
 // Right after the tabs, whose strip it reads: core reads the fragment as it initialises, at the end of the page.
 echo $OUTPUT->render_from_template('local_dimensions/central/tab_hash', ['activetab' => $activetab]);
 
+// What says that one of them is being read again.
+echo $OUTPUT->render_from_template('local_dimensions/central/tab_status', []);
+
 // One page-level sticky footer shared by every tab; rendered disabled so it
 // stays hidden until a tab enables it on selection.
 $stickyfooter = new \core\output\sticky_footer();

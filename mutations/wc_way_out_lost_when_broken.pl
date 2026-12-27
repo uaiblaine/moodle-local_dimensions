@@ -1,1 +1,1 @@
-s/<Frame wayout=\{this\.props\.wayout\}>(.*?)<\/Frame>/<div>$1<\/div>/s;
+s/<Skeleton wayout=\{wayout\} frame=\{frame\}>(.*?)<\/Skeleton>/<div>$1<\/div>/s;

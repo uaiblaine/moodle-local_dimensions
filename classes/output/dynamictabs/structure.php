@@ -151,6 +151,8 @@ class structure extends \core\output\dynamic_tabs\base {
         [$rootnodes, $roottotal] = $selected ? $this->first_page_of_roots($selected) : [[], 0];
         $canmanage = $selected && competency_framework::can_manage_context($selected->get_context());
         $wayout = hub_map::way_out($resolved['context']);
+        $asked = (int) ($data['competencyid'] ?? 0);
+        $reveal = $selected ? hub_map::reveal_target($selected, $asked) : null;
 
         hub_map::require_strings($PAGE);
         $props = hub_map::props(
@@ -159,14 +161,16 @@ class structure extends \core\output\dynamic_tabs\base {
             $rootnodes,
             $roottotal,
             $canmanage,
-            $selected ? hub_map::reveal_target($selected, (int) ($data['competencyid'] ?? 0)) : null,
+            $reveal,
             $view,
             $structures,
             hub_map::context_facts($resolved, $locked),
             $wayout,
             hub_map::resolve_lens((string) ($data['lens'] ?? ''), (string) $display['lens']),
             $display,
-            $saved['classicgone']
+            $saved['classicgone'],
+            // While a category is still to be chosen nothing was looked for, so nothing is known of it.
+            !$resolved['needscategory'] && hub_map::link_gone($asked, $reveal)
         );
 
         return [
@@ -181,6 +185,7 @@ class structure extends \core\output\dynamic_tabs\base {
             ),
             'selectedframeworkid' => $selected ? (int) $selected->get('id') : 0,
             'wayout' => $wayout,
+            'frame' => $props['frame'],
         ];
     }
 

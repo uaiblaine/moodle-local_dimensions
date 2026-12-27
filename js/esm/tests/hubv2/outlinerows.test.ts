@@ -26,7 +26,7 @@ import {
     DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows, pageShift, rowIndent, rowMeta, scrollToShow,
 } from '../../src/hubv2/outlinerows';
 import type {OutlineRow} from '../../src/hubv2/outlinerows';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -94,6 +94,16 @@ describe('the outline\'s rows', () => {
         const rows = outlineRows(sample(), 'Framework');
         expect(rows.find((row) => row.key === 'm1')).toMatchObject({kind: 'more', id: 1, parent: 'c1', remaining: 28, name: ''});
         expect(rows.find((row) => row.key === 'm0')).toMatchObject({kind: 'more', id: ROOT, parent: 'f', remaining: 38});
+    });
+
+    it('have the row of a branch that was lost under its parent, whose name it knows, alone in its set', () => {
+        const rows = outlineRows(failBranch(failBranch(sample(), 2), ROOT), 'Framework');
+        expect(rows.find((row) => row.key === 'm2')).toMatchObject(
+            {kind: 'more', parent: 'c2', level: 3, setsize: 1, posinset: 1, remaining: 0, failed: true, of: 'C2', name: ''});
+        expect(rows.find((row) => row.key === 'm0')).toMatchObject({remaining: 38, failed: true, of: 'Framework'});
+        expect(rows.find((row) => row.key === 'm1')).toMatchObject({remaining: 28, failed: false, of: 'C1'});
+        // What the parent says of its children is what it came with.
+        expect(rows.find((row) => row.key === 'c2')).toMatchObject({expanded: true, childcount: 4});
     });
 
     it('follow a further page: positions go on from the loaded ones, and the last page drops the "load more" row', () => {

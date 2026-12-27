@@ -23,7 +23,8 @@
 import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf} from '../../src/hubv2/graph';
 import type {Graph} from '../../src/hubv2/graph';
 import type {NameInfo} from '../../src/hubv2/keynav';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import type {MoreWords} from '../../src/hubv2/morewords';
+import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -42,7 +43,11 @@ const node = (id: number, parentid: number = ROOT, extra: Partial<StructureNode>
 });
 
 const FRAMEWORK = {id: 23, shortname: 'DigCompEdu', idnumber: 'DCE', competencycount: 5, canmanage: true};
-const LABELS = {roledescription: 'competency', more: (remaining: number) => `Load ${remaining} more`};
+const LABELS = {
+    roledescription: 'competency',
+    more: (parent: number, {remaining, failed}: {remaining: number, failed: boolean}): MoreWords =>
+        ({state: failed ? 'failed' : 'more', line: `${parent}`, action: '', name: `Load ${remaining} more`}),
+};
 
 /**
  * A root with a points rule and three children, and a second root.
@@ -91,7 +96,8 @@ describe('the graph', () => {
         const tree = createTree({items: [node(1)], total: 30});
         const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS});
         const more = graph.nodes.find((n) => n.id === 'm0');
-        expect(more?.data).toEqual({kind: 'more', parent: ROOT, remaining: 29});
+        expect(more?.data).toEqual({kind: 'more', parent: ROOT,
+            words: {state: 'more', line: '0', action: '', name: 'Load 29 more'}});
         expect(more?.selectable).toBe(false);
         expect(more?.ariaLabel).toBe('Load 29 more');
     });
@@ -222,6 +228,17 @@ describe('the number on a card', () => {
 });
 
 describe('the graph for assistive technology and right to left', () => {
+    it('has a card where the children of a branch that was lost would be, and marks one whose children come', () => {
+        const tree = failBranch(createTree({items: [node(1, ROOT, {haschildren: true}), node(2, ROOT, {haschildren: true})],
+            total: 2}), 1);
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null, opening: [2],
+            labels: LABELS});
+        const lost = graph.nodes.find((n) => n.id === 'm1');
+        expect(lost?.data).toMatchObject({kind: 'more', parent: 1, words: {state: 'failed'}});
+        expect(graph.edges.find((edge) => edge.target === 'm1')?.source).toBe('c1');
+        expect(graph.nodes.filter((n) => (n.data as {opening?: boolean}).opening).map((n) => n.id)).toEqual(['c2']);
+    });
+
     it('leaves every edge, to a child and to "load more" alike, out of the accessibility tree and of the pointer\'s way', () => {
         let tree = ruled();
         tree = insertChildren(tree, 2, {items: [node(21, 2)], total: 30});

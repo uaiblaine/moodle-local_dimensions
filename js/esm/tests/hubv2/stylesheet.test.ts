@@ -273,6 +273,19 @@ describe('a card of the map', () => {
         expect([GRID.columnWidth - CARD.width, GRID.rowHeight - CARD.height]).toEqual([68, 28]);
     });
 
+    it('takes the pointer back where React Flow leaves a node none, for the button that loads its children', () => {
+        // The card in the place of children that are not read can be neither selected nor dragged.
+        expect(rule(`${P}card${P}card-more`)['pointer-events']).toBe('all');
+    });
+
+    it('has the words of an empty structure end over the map\'s tools in a low window: two lines and no more', () => {
+        const low = css.slice(css.indexOf('@media (max-height: 30rem) {\n    .local-dimensions-hubv2-mapempty'));
+        const within = low.slice(0, low.indexOf('\n}\n'));
+        expect(within).toMatch(/-mapempty \S+-oempty \{\s+flex-flow: row wrap;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-title \{\s+flex: 1 0 100%;/);
+        expect(within).toMatch(/-mapempty \S+-oempty-text \{\s+display: none;/);
+    });
+
     it('has an edge that takes no room, so no state of it moves the text', () => {
         expect(rule(`${P}card`).border).toBeUndefined();
         expect(rule(`${P}card::before`)).toMatchObject({'position': 'absolute', 'inset': '0', 'pointer-events': 'none',
@@ -450,7 +463,7 @@ describe('a narrow workspace', () => {
         // Where a line stands at the end it is cut at, they hang past it, and the box would cut them.
         const clamped = rules.filter(({names, body}) => (/[^-]line-clamp: /).test(body) && names[0].includes('-hubv2-'))
             .flatMap(({names}) => names).filter((name) => says(name).includes('text-align: left;'));
-        expect(clamped).toEqual([`${P}peek-name`, `${P}card-title`]);
+        expect(clamped).toEqual([`${P}peek-name`, `${P}card-lines`, `${P}card-title`]);
         clamped.forEach((name) => {
             const [out, room] = [rule(name)['margin-inline'], rule(name)['padding-inline']].map(parseFloat);
             expect([name, out + room, room >= 0.75]).toEqual([name, 0, true]);
@@ -476,6 +489,37 @@ describe('a narrow workspace', () => {
         tips.forEach(([name, body]) =>
             expect([name.includes(':not(:focus-visible)'), body.trim()]).toEqual([true, 'display: none;']));
     });
+});
+
+describe('the frame in a narrow workspace\'s place', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('has two lines in its bar whatever the way out is called, which is cut where the second one ends', () => {
+        // Neither is wider than its part of the line, so the way out never asks for a third one.
+        const way = says(`${P}frame:not(${P}frame-none) ${P}frameway`);
+        const view = Number(/max-width: ([\d.]+)rem;/.exec(says(`${P}frame ${P}framename-view`))?.[1]);
+        const rest = Number(/max-width: calc\(100% - ([\d.]+)rem\);/.exec(way)?.[1]);
+        expect(rest - view).toBe(Number(/([\d.]+)rem/.exec(rule(`${P}framebar`).gap)?.[1]));
+        ['overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;'].forEach((part) => expect(way).toContain(part));
+    });
+
+    it('has room for the three lines a long wait takes on the narrowest page', () => {
+        const least = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/.exec(says(`${P}frame ${P}frameblocks`))?.[1]);
+        const slow = Number(/--local-dimensions-hubv2-frame-head: ([\d.]+)rem/
+            .exec(says(`.local-dimensions-central-structure[data-slow] ${P}frameblocks`))?.[1]);
+        // A line of its words is 21 px: 0.875rem at 1.5.
+        expect(slow - least).toBeGreaterThanOrEqual(1.25);
+    });
+});
+
+describe('what is said of a wait, of nothing found and of a failure', () => {
+    it.each(['frameslow', 'search-wait', 'palette-none', 'framesaid', 'oempty-title', 'oempty-text', 'failed > p',
+        'insights-failed > p', 'legend-failed > span'].map((name) => [name]))(
+        'ends at its own end on a page written right to left: %s', (name) => {
+            const said = rules.filter(({names}) => names.some((selector) => selector.endsWith(`-hubv2-${name}`)));
+            expect(said.map(({body}) => body).join()).toContain('unicode-bidi: plaintext;');
+        }
+    );
 });
 
 describe('the message about a move', () => {
@@ -687,11 +731,13 @@ describe('the height of the window', () => {
     const P = '.local-dimensions-hubv2-';
 
     it('is what is in sight for everything that lies over the page, and the layout\'s for the panes alone', () => {
-        // The workspace's own height and the place it leaves are the page's, which a keyboard does not move.
+        // The workspace's own height, that of the frame before it and the place it leaves are the page's, which a keyboard
+        // does not move.
         const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
             .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
             .map((part) => part.split('{').slice(-2)[0].trim());
-        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}layout`, `${P}stacked ${P}outline`, `${P}stacked`]);
+        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}frame:not(${P}frame-none) ${P}framebody`, `${P}layout`,
+            `${P}stacked ${P}outline`, `${P}stacked`]);
         expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
         // Nor does a dialogue leave its veil for the layout's window: on a phone the lists of the uses are placed in it.
         const placed = rules.filter(({names}) => names.includes(`${P}usagewin`)).map(({body}) => body)

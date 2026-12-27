@@ -16,44 +16,22 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { notifyError } from "./amd";
+import { useId, useMemo, useRef, useState } from "react";
 import { ariaShortcut, iconClass, shortcutCaps } from "./commands";
 import Dialog from "./Dialog";
 import Keys from "./Keys";
-import { flatEntries, paletteGroups, searchable, stepEntry } from "./paletteitems";
-import { track } from "./pending";
-import { search } from "./repository";
+import { flatEntries, paletteGroups, stepEntry } from "./paletteitems";
 import { fillCount } from "./strings";
-const DEBOUNCE_MS = 300;
+import { useSearch } from "./usesearch";
 const Palette = /* @__PURE__ */ __name((props) => {
   const { labels, mac, frameworkid, actionstitle, actions, commands, onRun, onClose, onLostFocus } = props;
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState(null);
+  const { status, found: hits, again } = useSearch(frameworkid, query);
   const [active, setActive] = useState(0);
   const field = useRef(null);
-  const asked = useRef(0);
   const id = useId();
   const titleid = `${id}-title`;
   const listid = `${id}-list`;
-  useEffect(() => {
-    const text = query.trim();
-    if (!searchable(text)) {
-      asked.current++;
-      setHits(null);
-      return void 0;
-    }
-    const timer = window.setTimeout(() => {
-      const ask = ++asked.current;
-      track("palette", search(frameworkid, text)).then((answer) => {
-        if (ask === asked.current) {
-          setHits({ query: text, ...answer });
-        }
-        return null;
-      }).catch(notifyError);
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query, frameworkid]);
   const gotos = useMemo(() => hits ? hits.items.map((item) => ({
     id: `goto-${item.id}`,
     label: item.shortname,
@@ -84,6 +62,12 @@ const Palette = /* @__PURE__ */ __name((props) => {
     }
   }, "onKeyDown");
   const optionId = /* @__PURE__ */ __name((index2) => `${id}-option-${index2}`, "optionId");
+  const said = /* @__PURE__ */ __name(() => {
+    if (status === "failed") {
+      return labels.hubv2_search_failed;
+    }
+    return hits !== null && status === "found" ? fillCount(labels, "hubv2_searchresults", hits.total) : "";
+  }, "said");
   let index = -1;
   return /* @__PURE__ */ jsxDEV(
     Dialog,
@@ -97,13 +81,13 @@ const Palette = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV("h2", { id: titleid, className: "visually-hidden", "data-region": "title", children: labels.hubv2_commands }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-          lineNumber: 160,
+          lineNumber: 144,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-palette-field", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-            lineNumber: 162,
+            lineNumber: 146,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -131,13 +115,13 @@ const Palette = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-              lineNumber: 163,
+              lineNumber: 147,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-          lineNumber: 161,
+          lineNumber: 145,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
@@ -151,7 +135,7 @@ const Palette = /* @__PURE__ */ __name((props) => {
             children: groups.map((group) => /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-labelledby": `${id}-${group.key}`, children: [
               /* @__PURE__ */ jsxDEV("div", { id: `${id}-${group.key}`, className: "local-dimensions-hubv2-palette-head", role: "presentation", children: group.title }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                lineNumber: 195,
+                lineNumber: 179,
                 columnNumber: 25
               }),
               group.entries.map((entry) => {
@@ -170,22 +154,22 @@ const Palette = /* @__PURE__ */ __name((props) => {
                     children: [
                       /* @__PURE__ */ jsxDEV("i", { className: `${iconClass(entry)} local-dimensions-hubv2-menu-icon`, "aria-hidden": "true" }, void 0, false, {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                        lineNumber: 214,
+                        lineNumber: 198,
                         columnNumber: 37
                       }),
                       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-label", children: entry.label }, void 0, false, {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                        lineNumber: 215,
+                        lineNumber: 199,
                         columnNumber: 37
                       }),
                       entry.hint ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-palette-hint", children: entry.hint }, void 0, false, {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                        lineNumber: 216,
+                        lineNumber: 200,
                         columnNumber: 51
                       }) : null,
                       entry.shortcut ? /* @__PURE__ */ jsxDEV(Keys, { caps: shortcutCaps(entry.shortcut, mac) }, void 0, false, {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                        lineNumber: 217,
+                        lineNumber: 201,
                         columnNumber: 55
                       }) : null
                     ]
@@ -194,14 +178,14 @@ const Palette = /* @__PURE__ */ __name((props) => {
                   true,
                   {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-                    lineNumber: 205,
+                    lineNumber: 189,
                     columnNumber: 33
                   }
                 );
               })
             ] }, group.key, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-              lineNumber: 194,
+              lineNumber: 178,
               columnNumber: 21
             }))
           },
@@ -209,60 +193,76 @@ const Palette = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-            lineNumber: 186,
+            lineNumber: 170,
             columnNumber: 13
           }
         ),
-        entries.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-palette-none", children: labels.hubv2_palette_none }, void 0, false, {
+        status === "failed" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-palette-none", children: [
+          labels.hubv2_search_failed,
+          " ",
+          /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0 align-baseline", onClick: () => {
+            field.current?.focus();
+            again();
+          }, children: labels.hubv2_insights_retry }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
+            lineNumber: 211,
+            columnNumber: 21
+          })
+        ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-          lineNumber: 224,
-          columnNumber: 37
+          lineNumber: 209,
+          columnNumber: 17
         }) : null,
-        /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: hits !== null ? fillCount(labels, "hubv2_searchresults", hits.total) : "" }, void 0, false, {
+        entries.length === 0 && status !== "failed" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-palette-none", children: status === "waiting" ? labels.hubv2_search_waiting : labels.hubv2_palette_none }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-          lineNumber: 225,
+          lineNumber: 218,
+          columnNumber: 17
+        }) : null,
+        /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: said() }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
+          lineNumber: 222,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-palette-foot", "aria-hidden": "true", children: [
           /* @__PURE__ */ jsxDEV("span", { children: [
             /* @__PURE__ */ jsxDEV(Keys, { caps: ["\u2191", "\u2193"] }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-              lineNumber: 229,
+              lineNumber: 224,
               columnNumber: 23
             }),
             labels.hubv2_palette_keys_move
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-            lineNumber: 229,
+            lineNumber: 224,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: [
             /* @__PURE__ */ jsxDEV(Keys, { caps: ["Enter"] }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-              lineNumber: 230,
+              lineNumber: 225,
               columnNumber: 23
             }),
             labels.hubv2_palette_keys_run
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-            lineNumber: 230,
+            lineNumber: 225,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: [
             /* @__PURE__ */ jsxDEV(Keys, { caps: ["Esc"] }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-              lineNumber: 231,
+              lineNumber: 226,
               columnNumber: 23
             }),
             labels.hubv2_palette_keys_close
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-            lineNumber: 231,
+            lineNumber: 226,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-          lineNumber: 228,
+          lineNumber: 223,
           columnNumber: 13
         })
       ]
@@ -271,7 +271,7 @@ const Palette = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Palette.tsx",
-      lineNumber: 158,
+      lineNumber: 142,
       columnNumber: 9
     }
   );

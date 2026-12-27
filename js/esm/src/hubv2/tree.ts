@@ -20,7 +20,8 @@
  * Pure and immutable: every function returns a new tree and leaves its argument alone, so React
  * state holds it as it is and Jest reads it without a DOM. A branch is the loaded part of a
  * parent's direct children, in the server's sort order, with the parent's total beside it: fewer
- * ids than the total means more pages to load.
+ * ids than the total means more pages to load. A page that was asked for and never came is noted beside the branches and
+ * makes none: a branch says what is known of a parent's children, and whoever finds one asks nothing more.
  *
  * @module     local_dimensions/hubv2/tree
  * @copyright  2026 Anderson Blaine
@@ -40,15 +41,18 @@ export type Tree = {
     nodes: Record<number, StructureNode>,
     branches: Record<number, Branch>,
     expanded: number[],
+    // The parents a page of whose children was lost, the last to fail last. One that nothing was read of has no branch.
+    failed: number[],
 };
 
 /** One entry of what the canvas draws, in depth-first order. */
 export type VisibleItem =
     {kind: 'competency', id: number, parent: number, depth: number}
-    | {kind: 'more', parent: number, depth: number, remaining: number};
+    // What is not read of a branch: its next page, or all of it where nothing remains to be counted. `failed` where it was lost.
+    | {kind: 'more', parent: number, depth: number, remaining: number, failed: boolean};
 
 /**
- * A copy of the tree whose three members can be changed without touching the original.
+ * A copy of the tree whose members can be changed without touching the original.
  *
  * @param {object} tree The tree.
  * @returns {object} The copy.
@@ -57,7 +61,19 @@ const copy = (tree: Tree): Tree => ({
     nodes: {...tree.nodes},
     branches: {...tree.branches},
     expanded: [...tree.expanded],
+    failed: tree.failed,
 });
+
+/**
+ * Forget that a page of a parent's children was lost, in place on a copy.
+ *
+ * @param {object} tree A copy made by copy().
+ * @param {number} id The parent.
+ * @returns {void}
+ */
+const forgive = (tree: Tree, id: number): void => {
+    tree.failed = tree.failed.filter((parent) => parent !== id);
+};
 
 /**
  * Forget everything below a competency, in place on a copy: its loaded children, theirs, and
@@ -68,6 +84,7 @@ const copy = (tree: Tree): Tree => ({
  * @returns {void}
  */
 const pruneBelow = (tree: Tree, id: number): void => {
+    forgive(tree, id);
     const branch = tree.branches[id];
     if (!branch) {
         return;
@@ -87,7 +104,7 @@ const pruneBelow = (tree: Tree, id: number): void => {
  * @returns {object} The tree.
  */
 export const createTree = (roots: NodePage): Tree =>
-    insertChildren({nodes: {}, branches: {}, expanded: []}, ROOT, roots);
+    insertChildren({nodes: {}, branches: {}, expanded: [], failed: []}, ROOT, roots);
 
 /**
  * Put a page of a parent's children into the tree.
@@ -103,6 +120,7 @@ export const createTree = (roots: NodePage): Tree =>
  */
 export const insertChildren = (tree: Tree, parentid: number, page: NodePage, append: boolean = false): Tree => {
     const next = copy(tree);
+    forgive(next, parentid);
     const incoming = page.items.map((item) => item.id);
     const previous = next.branches[parentid]?.ids ?? [];
     if (!append) {
@@ -139,6 +157,23 @@ export const isExpanded = (tree: Tree, id: number): boolean => id === ROOT || tr
 export const hasBranch = (tree: Tree, id: number): boolean => tree.branches[id] !== undefined;
 
 /**
+ * Note that a page of a parent's children was lost. The parent is opened: what was lost has its row there, which asks again.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id The parent, or ROOT.
+ * @returns {object} The new tree; the same one for a competency that is gone meanwhile.
+ */
+export const failBranch = (tree: Tree, id: number): Tree => {
+    if (id !== ROOT && !tree.nodes[id]?.haschildren) {
+        return tree;
+    }
+    const next = copy(setExpanded(tree, id, true));
+    forgive(next, id);
+    next.failed = [...next.failed, id];
+    return next;
+};
+
+/**
  * How many direct children a competency has: its branch's total once that is loaded, which counts what was added or taken away
  * since, and before that what the competency came with.
  *
@@ -150,7 +185,8 @@ export const childrenOf = (tree: Tree, id: number): number | null =>
     tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null;
 
 /**
- * Open or close a competency. Closing keeps its loaded children, so opening again asks nothing.
+ * Open or close a competency. Closing keeps its loaded children, so opening again asks nothing, and forgets a page that was lost,
+ * so opening again asks for that.
  *
  * @param {object} tree The tree.
  * @param {number} id The competency.
@@ -163,6 +199,9 @@ export const setExpanded = (tree: Tree, id: number, open: boolean): Tree => {
     }
     const next = copy(tree);
     next.expanded = open ? [...next.expanded, id] : next.expanded.filter((other) => other !== id);
+    if (!open) {
+        forgive(next, id);
+    }
     return next;
 };
 
@@ -360,7 +399,7 @@ export const branchHas = (tree: Tree, parentid: number, id: number): boolean =>
 
 /**
  * What the canvas draws: every competency under an open parent, depth first in the server's order,
- * and a "load more" entry after a branch that has more children than are loaded.
+ * and a "load more" entry after a branch that has more children than are loaded, or in the place of one that was lost.
  *
  * @param {object} tree The tree.
  * @returns {Array} The visible items.
@@ -376,7 +415,14 @@ export const visibleItems = (tree: Tree): VisibleItem[] => {
      */
     const walk = (parent: number, depth: number): void => {
         const branch = tree.branches[parent];
-        if (!branch || !isExpanded(tree, parent)) {
+        const failed = tree.failed.includes(parent);
+        if (!isExpanded(tree, parent)) {
+            return;
+        }
+        if (!branch) {
+            if (failed) {
+                items.push({kind: 'more', parent, depth, remaining: 0, failed});
+            }
             return;
         }
         branch.ids.forEach((id) => {
@@ -387,7 +433,7 @@ export const visibleItems = (tree: Tree): VisibleItem[] => {
             walk(id, depth + 1);
         });
         if (branch.ids.length < branch.total) {
-            items.push({kind: 'more', parent, depth, remaining: branch.total - branch.ids.length});
+            items.push({kind: 'more', parent, depth, remaining: branch.total - branch.ids.length, failed});
         }
     };
     walk(ROOT, 1);

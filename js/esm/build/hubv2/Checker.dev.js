@@ -51,11 +51,11 @@ const Row = /* @__PURE__ */ __name(({ labels, check, at, chosen, name, onFinding
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-listname-body", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-listname-text", children: [
           /* @__PURE__ */ jsxDEV("bdi", { children: /* @__PURE__ */ jsxDEV(Name, { name }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 92,
+            lineNumber: 94,
             columnNumber: 30
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 92,
+            lineNumber: 94,
             columnNumber: 25
           }),
           facts.length > 0 ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -64,35 +64,35 @@ const Row = /* @__PURE__ */ __name(({ labels, check, at, chosen, name, onFinding
               index > 0 ? " \xB7 " : "",
               /* @__PURE__ */ jsxDEV("bdi", { dir: number ? "ltr" : void 0, children: words }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-                lineNumber: 97,
+                lineNumber: 99,
                 columnNumber: 65
               })
             ] }, index, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 96,
+              lineNumber: 98,
               columnNumber: 37
             })) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 94,
+              lineNumber: 96,
               columnNumber: 36
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 94,
+            lineNumber: 96,
             columnNumber: 29
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 91,
+          lineNumber: 93,
           columnNumber: 21
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 90,
+          lineNumber: 92,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 104,
+          lineNumber: 106,
           columnNumber: 17
         })
       ]
@@ -101,12 +101,12 @@ const Row = /* @__PURE__ */ __name(({ labels, check, at, chosen, name, onFinding
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 87,
+      lineNumber: 89,
       columnNumber: 13
     }
   ) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-    lineNumber: 86,
+    lineNumber: 88,
     columnNumber: 9
   });
 }, "Row");
@@ -137,24 +137,24 @@ const Part = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 138,
+              lineNumber: 140,
               columnNumber: 21
             }
           ),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation local-dimensions-hubv2-checksign", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 140,
+            lineNumber: 142,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-checktitle", children: codeTitle(labels, part.code) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 141,
+            lineNumber: 143,
             columnNumber: 21
           }),
           " ",
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-count", children: part.count }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 142,
+            lineNumber: 144,
             columnNumber: 21
           })
         ]
@@ -163,23 +163,23 @@ const Part = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 135,
+        lineNumber: 137,
         columnNumber: 17
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 134,
+      lineNumber: 136,
       columnNumber: 13
     }),
     open ? /* @__PURE__ */ jsxDEV("div", { id: `${id}-body`, className: "local-dimensions-hubv2-checkbody", children: [
       meaning ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-subfact", children: meaning }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 147,
+        lineNumber: 149,
         columnNumber: 32
       }) : null,
       fix ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-subfact", children: fill(touch ? labels.hubv2_check_fix_touch : labels.hubv2_check_fix, labels[specOf(fix).label]) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 149,
+        lineNumber: 151,
         columnNumber: 25
       }) : null,
       span.from > 0 ? /* @__PURE__ */ jsxDEV(
@@ -195,7 +195,7 @@ const Part = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 154,
+          lineNumber: 156,
           columnNumber: 25
         }
       ) : null,
@@ -205,11 +205,11 @@ const Part = /* @__PURE__ */ __name((props) => {
           count: String(group.total)
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 162,
+          lineNumber: 164,
           columnNumber: 33
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 161,
+          lineNumber: 163,
           columnNumber: 29
         }),
         /* @__PURE__ */ jsxDEV("ul", { className: "local-dimensions-hubv2-lenslist list-unstyled mb-0", children: group.rows.map(({ check, at }) => /* @__PURE__ */ jsxDEV(
@@ -226,17 +226,17 @@ const Part = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 168,
+            lineNumber: 170,
             columnNumber: 37
           }
         )) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 166,
+          lineNumber: 168,
           columnNumber: 29
         })
       ] }, group.branchid, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 160,
+        lineNumber: 162,
         columnNumber: 25
       })),
       span.to < part.count ? /* @__PURE__ */ jsxDEV(
@@ -252,18 +252,18 @@ const Part = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 175,
+          lineNumber: 177,
           columnNumber: 25
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 146,
+      lineNumber: 148,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-    lineNumber: 133,
+    lineNumber: 135,
     columnNumber: 9
   });
 }, "Part");
@@ -272,7 +272,7 @@ const cleanWords = /* @__PURE__ */ __name((labels, { answer }) => {
   return absent.length === 0 ? "" : fill(labels.hubv2_checker_clean, absent.map((code) => codeTitle(labels, code)).join(", "));
 }, "cleanWords");
 const Checker = /* @__PURE__ */ __name((props) => {
-  const { labels, state, view, onTurn, need, onAgain, onClose, headingRef } = props;
+  const { labels, state, told, view, onTurn, need, onAgain, onClose, headingRef } = props;
   const { index } = state;
   const root = useRef(null);
   const next = useRef(-1);
@@ -298,7 +298,7 @@ const Checker = /* @__PURE__ */ __name((props) => {
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-head-top", children: [
         /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-kicker", children: labels.hubv2_checker_title }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-          lineNumber: 234,
+          lineNumber: 236,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -312,11 +312,11 @@ const Checker = /* @__PURE__ */ __name((props) => {
             onClick: () => reading ? void 0 : onAgain(),
             children: reading ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 238,
+              lineNumber: 240,
               columnNumber: 36
             }) : /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 239,
+              lineNumber: 241,
               columnNumber: 31
             })
           },
@@ -324,7 +324,7 @@ const Checker = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 235,
+            lineNumber: 237,
             columnNumber: 21
           }
         ),
@@ -338,7 +338,7 @@ const Checker = /* @__PURE__ */ __name((props) => {
             onClick: onClose,
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-              lineNumber: 243,
+              lineNumber: 245,
               columnNumber: 25
             })
           },
@@ -346,53 +346,53 @@ const Checker = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-            lineNumber: 241,
+            lineNumber: 243,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 233,
+        lineNumber: 235,
         columnNumber: 17
       }),
       nothing ? null : /* @__PURE__ */ jsxDEV("h4", { ref: headingRef, tabIndex: -1, className: "local-dimensions-hubv2-mainfact", children: index ? fillCount(labels, "hubv2_findings", index.findings.length) : labels.hubv2_checker_title }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 247,
+        lineNumber: 249,
         columnNumber: 21
       }),
-      /* @__PURE__ */ jsxDEV(InsightsStatus, { labels, state, onRetry: onAgain, headingRef }, void 0, false, {
+      /* @__PURE__ */ jsxDEV(InsightsStatus, { labels, state, onRetry: onAgain, headingRef, told }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 251,
+        lineNumber: 253,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 231,
+      lineNumber: 233,
       columnNumber: 13
     }),
     nothing ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-check" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 256,
+        lineNumber: 258,
         columnNumber: 25
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 255,
+        lineNumber: 257,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("h4", { ref: headingRef, tabIndex: -1, className: "local-dimensions-hubv2-oempty-title", children: labels.hubv2_checker_none }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 258,
+        lineNumber: 260,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-text", children: clean }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 261,
+        lineNumber: 263,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 254,
+      lineNumber: 256,
       columnNumber: 17
     }) : null,
     index ? parts.map((part) => /* @__PURE__ */ jsxDEV(
@@ -411,18 +411,18 @@ const Checker = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-        lineNumber: 265,
+        lineNumber: 267,
         columnNumber: 17
       }
     )) : null,
     clean && !nothing ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-subfact local-dimensions-hubv2-checkclean", children: clean }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-      lineNumber: 271,
+      lineNumber: 273,
       columnNumber: 34
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Checker.tsx",
-    lineNumber: 230,
+    lineNumber: 232,
     columnNumber: 9
   });
 }, "Checker");

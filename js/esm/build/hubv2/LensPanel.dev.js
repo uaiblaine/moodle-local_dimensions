@@ -75,19 +75,21 @@ const CheckButton = /* @__PURE__ */ __name(({ labels, findings, open, buttonRef,
     columnNumber: 5
   }
 ), "CheckButton");
-const InsightsStatus = /* @__PURE__ */ __name(({ labels, state, onRetry, headingRef, quiet = false }) => {
+const InsightsStatus = /* @__PURE__ */ __name((props) => {
+  const { labels, state, onRetry, headingRef, quiet = false, told = false } = props;
   const held = useHeldFocus(() => headingRef?.current);
+  const role = quiet ? "status" : "alert";
   if (state.status === "failed") {
     return /* @__PURE__ */ jsxDEV(
       "div",
       {
         className: quiet ? "local-dimensions-hubv2-failed" : "local-dimensions-hubv2-insights-failed",
-        role: quiet ? "status" : "alert",
+        role: told ? void 0 : role,
         ...held,
         children: [
           /* @__PURE__ */ jsxDEV("p", { className: quiet ? "mb-0" : "mb-2", children: labels.hubv2_insights_failed }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-            lineNumber: 137,
+            lineNumber: 141,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -102,7 +104,7 @@ const InsightsStatus = /* @__PURE__ */ __name(({ labels, state, onRetry, heading
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-              lineNumber: 138,
+              lineNumber: 142,
               columnNumber: 17
             }
           )
@@ -112,7 +114,7 @@ const InsightsStatus = /* @__PURE__ */ __name(({ labels, state, onRetry, heading
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-        lineNumber: 135,
+        lineNumber: 139,
         columnNumber: 13
       }
     );
@@ -122,32 +124,32 @@ const InsightsStatus = /* @__PURE__ */ __name(({ labels, state, onRetry, heading
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk", "aria-hidden": "true", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-          lineNumber: 149,
+          lineNumber: 153,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-          lineNumber: 150,
+          lineNumber: 154,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-          lineNumber: 151,
+          lineNumber: 155,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-        lineNumber: 148,
+        lineNumber: 152,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.hubv2_insights_loading }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-        lineNumber: 153,
+        lineNumber: 157,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LensPanel.tsx",
-      lineNumber: 147,
+      lineNumber: 151,
       columnNumber: 13
     });
   }
