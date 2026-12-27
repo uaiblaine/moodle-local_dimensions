@@ -16,15 +16,14 @@
 
 /**
  * What scrolls in a window that holds a list: the list, and in a window as low as a page at 200 per cent the whole window, whose
- * title, tabs, search and foot would leave the list no line. The stylesheet has the same rule, at the same height.
+ * title, tabs, search and foot would leave the list no line. The stylesheet goes by the same class (visibleheight.ts).
  *
  * @module     local_dimensions/hubv2/listscroll
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/** The media query of a low window. */
-export const LOW_WINDOW = '(max-height: 30rem)';
+import {LOW} from './visibleheight';
 
 /**
  * What scrolls, asked when it is needed: the browser's window may have another height by then.
@@ -33,5 +32,4 @@ export const LOW_WINDOW = '(max-height: 30rem)';
  * @returns {HTMLElement|null} It.
  */
 export const scrollerOf = (list: HTMLElement | null): HTMLElement | null =>
-    (typeof window.matchMedia === 'function' && window.matchMedia(LOW_WINDOW).matches
-        ? list?.closest<HTMLElement>('[role="dialog"]') : null) ?? list;
+    list?.closest<HTMLElement>(`.${LOW} > [role="dialog"]`) ?? list;

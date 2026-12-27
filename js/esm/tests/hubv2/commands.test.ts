@@ -25,8 +25,8 @@
  */
 
 import {
-    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, lensAction, menuActionsFor, opensSomething,
-    shortcutAction, shortcutCaps, waitsForMoves,
+    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, iconClass, lensAction, menuActionsFor, opensSomething,
+    shortcutAction, shortcutCaps, spokenShortcut, waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
 import {ROOT} from '../../src/hubv2/tree';
@@ -85,7 +85,7 @@ describe('a reader', () => {
         expect(offered(['workspace'], reader)).toEqual([
             'viewoutline', 'viewmap', 'expandview', 'expandall', 'collapseall', 'summary', 'refresh',
             // Usage waits for what the answer tells a reader.
-            'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding',
+            'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding', 'shortcuts',
         ]);
     });
 
@@ -353,11 +353,54 @@ describe('shortcutAction', () => {
 describe('the shortcuts\' caps', () => {
     it('follow the platform', () => {
         expect(shortcutCaps({key: 'Enter', mod: true, shift: true}, false)).toEqual(['Ctrl', 'Shift', 'Enter']);
-        expect(shortcutCaps({key: 'Enter', mod: true, shift: true}, true)).toEqual(['⌘', '⇧', 'Enter']);
+        // In the order of a Mac's own menus.
+        expect(shortcutCaps({key: 'Enter', mod: true, shift: true, alt: true}, true)).toEqual(['⌥', '⇧', '⌘', 'Enter']);
+        expect(shortcutCaps({key: 'Enter', mod: true, shift: true, alt: true}, false)).toEqual(['Ctrl', 'Alt', 'Shift', 'Enter']);
         expect(shortcutCaps({key: 'ArrowUp', alt: true}, false)).toEqual(['Alt', '↑']);
+        // Not the key a Mac calls Delete, which is another one here.
         expect(shortcutCaps({key: 'Delete'}, false)).toEqual(['Del']);
+        expect(shortcutCaps({key: 'Delete'}, true)).toEqual(['⌦']);
         expect(ariaShortcut({key: 'K', mod: true}, true)).toBe('Meta+K');
         expect(ariaShortcut({key: 'ArrowDown', alt: true}, false)).toBe('Alt+ArrowDown');
+    });
+
+    it('are said by the names of what they show', () => {
+        expect(spokenShortcut({key: 'K', mod: true}, true)).toBe('Command+K');
+        expect(spokenShortcut({key: 'Enter', alt: true, shift: true}, true)).toBe('Option+Shift+Enter');
+        expect(spokenShortcut({key: 'ContextMenu'}, false)).toBe('Menu');
+        // What a Mac calls Delete goes back, and deletes nothing here.
+        expect(spokenShortcut({key: 'Delete'}, true)).toBe('Forward Delete');
+        expect(spokenShortcut({key: 'K', mod: true}, false)).toBe('Ctrl+K');
+    });
+});
+
+describe('the key of the list of the keys', () => {
+    it('is "?" on both panes, however the keyboard has it, and not with a key that makes it the browser\'s', () => {
+        (['outline', 'map'] as const).forEach((pane) => {
+            expect(shortcutAction({key: '?'}, pane)).toBe('shortcuts');
+            expect(shortcutAction({key: '?', shiftKey: true}, pane)).toBe('shortcuts');
+        });
+        [{ctrlKey: true}, {metaKey: true}, {altKey: true}].forEach((held) =>
+            expect(shortcutAction({key: '?', ...held}, 'outline')).toBeNull());
+        expect(shortcutAction({key: '/', shiftKey: true}, 'outline')).toBeNull();
+    });
+
+    it('waits for no move, and is there for whoever only reads, moving or not', () => {
+        expect(waitsForMoves('shortcuts')).toBe(false);
+        expect(actionState('shortcuts', context({node: node({canmanage: false}), frameworkcanmanage: false}))).toBe('enabled');
+        expect(actionState('shortcuts', context({moving: node()}))).toBe('enabled');
+    });
+});
+
+describe('an action\'s icon', () => {
+    it('turns with the page when it points to a side, and only then', () => {
+        // Undoing is a clock turned back, which has no side.
+        const sided = (/^fa-(arrow-(left|right)|indent|outdent|turn-(up|down)|(angles?|chevron|caret)-(left|right)|reply|share)$/);
+        const turning = ACTIONS.filter((spec) => sided.test(spec.icon)).map((spec) => spec.id);
+        expect(turning).toEqual(['quicksibling', 'quickchild', 'moveroot', 'backfindings']);
+        expect(ACTIONS.filter((spec) => spec.turns).map((spec) => spec.id)).toEqual(turning);
+        expect(iconClass({icon: 'fa-indent', turns: true})).toBe('fa fa-indent local-dimensions-hubv2-chevron');
+        expect(iconClass({icon: 'fa-pen'})).toBe('fa fa-pen');
     });
 });
 

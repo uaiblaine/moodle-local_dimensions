@@ -143,8 +143,8 @@ body {
 
     /* Tier 2 - the four core cannot supply. Only shadow and scrim get a dark value. */
     --local-dimensions-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, var(--gray-dark, #343a40)));
-    --local-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 10%));
-    --local-dimensions-scrim: var(--dimensions-scrim, rgb(255 255 255 / 72%));
+    --local-dimensions-shadow: var(--dimensions-shadow, rgba(0, 0, 0, 0.1));
+    --local-dimensions-scrim: var(--dimensions-scrim, rgba(255, 255, 255, 0.72));
     --local-dimensions-favourite: var(--dimensions-favourite, #e8590c);
 }
 
@@ -174,8 +174,8 @@ body {
    ============================================ */
 body[data-bs-theme="dark"],
 [data-bs-theme="dark"] body {
-    --local-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
-    --local-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
+    --local-dimensions-shadow: var(--dimensions-shadow, rgba(0, 0, 0, 0.55));
+    --local-dimensions-scrim: var(--dimensions-scrim, rgba(29, 33, 37, 0.72));
 }
 
 /* ============================================
@@ -752,7 +752,7 @@ body {
 
 /* Title - uses custom text color from template/competency custom field */
 .local-dimensions-hero-title {
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
     font-size: 2rem;
     font-weight: 700;
     margin: 0 0 0.75rem;
@@ -761,7 +761,7 @@ body {
 
 /* Description - uses custom text color with slight opacity fallback */
 .local-dimensions-hero-description {
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 85%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 0.85));
     font-size: 1rem;
     line-height: 1.6;
     max-width: 800px;
@@ -780,11 +780,11 @@ body {
     gap: 0.75rem;
     margin-top: 1.25rem;
     padding: 0.75rem 1.25rem;
-    background: rgb(255 255 255 / 15%);
+    background: rgba(255, 255, 255, 0.15);
     backdrop-filter: blur(10px);
-    border: 1px solid rgb(255 255 255 / 25%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 0.5rem;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
 }
 
 .local-dimensions-duedate-content {
@@ -797,13 +797,13 @@ body {
     font-size: 0.75rem;
     font-weight: 500;
     letter-spacing: 0.05em;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 70%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 0.7));
 }
 
 .local-dimensions-duedate-value {
     font-size: 1rem;
     font-weight: 600;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
 }
 
 /* ============================================
@@ -822,11 +822,11 @@ body {
     align-items: center;
     gap: 0.4rem;
     padding: 0.35rem 0.95rem;
-    background: rgb(255 255 255 / 14%);
+    background: rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(6px);
-    border: 1px solid rgb(255 255 255 / 40%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 999px;
-    color: var(--dimension-customtextcolor, rgb(255 255 255 / 100%));
+    color: var(--dimension-customtextcolor, rgba(255, 255, 255, 1));
     font-size: 0.76rem;
     font-weight: 600;
     white-space: nowrap;
@@ -837,7 +837,7 @@ body {
 
 .local-dimensions-hero-collapse:hover,
 .local-dimensions-hero-collapse:focus {
-    background: rgb(255 255 255 / 26%);
+    background: rgba(255, 255, 255, 0.26);
     text-decoration: none;
 }
 
@@ -1006,8 +1006,8 @@ body {
     background:
         radial-gradient(
             circle at 0% 0%,
-            var(--hero-overlay-color, rgb(0 0 0 / 80%)) 0%,
-            var(--hero-overlay-color, rgb(0 0 0 / 80%)) 40%,
+            var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 0%,
+            var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 40%,
             transparent 100%
         );
 }
@@ -1031,8 +1031,8 @@ body {
         background:
             linear-gradient(
                 to bottom,
-                var(--hero-overlay-color, rgb(0 0 0 / 90%)) 0%,
-                var(--hero-overlay-color, rgb(0 0 0 / 80%)) 60%,
+                var(--hero-overlay-color, rgba(0, 0, 0, 0.9)) 0%,
+                var(--hero-overlay-color, rgba(0, 0, 0, 0.8)) 60%,
                 transparent 100%
             );
     }
@@ -3718,7 +3718,7 @@ body {
     --local-dimensions-card-cover-height: var(--dimensions-card-cover-height, 150px);
     --local-dimensions-card-cover-fallback: var(--dimensions-card-cover-fallback, var(--local-dimensions-brand-fill));
     --local-dimensions-card-cover-overlay: var(--dimensions-card-cover-overlay, linear-gradient(135deg, #ffffff29, #00000057));
-    --local-dimensions-card-chip-bg: var(--dimensions-card-chip-bg, rgb(255 255 255 / 92%));
+    --local-dimensions-card-chip-bg: var(--dimensions-card-chip-bg, rgba(255, 255, 255, 0.92));
     --local-dimensions-card-chip-ink: var(--dimensions-card-chip-ink, #1f1f1f);
     --local-dimensions-card-extra-bg: var(--dimensions-card-extra-bg, var(--local-dimensions-surface-alt));
     --local-dimensions-card-extra-icon: var(--dimensions-card-extra-icon, var(--local-dimensions-brand-ink));
@@ -3734,9 +3734,9 @@ body {
     --local-dimensions-card-focus-ring: var(--dimensions-card-focus-ring, var(--local-dimensions-focus-ring));
     --local-dimensions-card-focus-width: var(--dimensions-card-focus-width, 2px);
     --local-dimensions-card-locked-opacity: var(--dimensions-card-locked-opacity, 0.62);
-    --local-dimensions-card-close-bg: var(--dimensions-card-close-bg, rgb(0 0 0 / 50%));
-    --local-dimensions-card-close-bg-hover: var(--dimensions-card-close-bg-hover, rgb(0 0 0 / 70%));
-    --local-dimensions-card-close-edge: var(--dimensions-card-close-edge, rgb(255 255 255 / 40%));
+    --local-dimensions-card-close-bg: var(--dimensions-card-close-bg, rgba(0, 0, 0, 0.5));
+    --local-dimensions-card-close-bg-hover: var(--dimensions-card-close-bg-hover, rgba(0, 0, 0, 0.7));
+    --local-dimensions-card-close-edge: var(--dimensions-card-close-edge, rgba(255, 255, 255, 0.4));
     --local-dimensions-card-transition: var(--dimensions-card-transition, 150ms);
 }
 
@@ -5897,8 +5897,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 .local-dimensions-hero .local-dimensions-collapsible-toggle {
     margin-top: 0.6rem;
     padding: 0.32rem 0.75rem;
-    background: rgb(255 255 255 / 16%);
-    border: 1px solid rgb(255 255 255 / 30%);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 0.45rem;
     font-weight: 600;
     opacity: 1;
@@ -5907,7 +5907,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 
 .local-dimensions-hero .local-dimensions-collapsible-toggle:hover,
 .local-dimensions-hero .local-dimensions-collapsible-toggle:focus {
-    background: rgb(255 255 255 / 26%);
+    background: rgba(255, 255, 255, 0.26);
     text-decoration: none;
 }
 
@@ -8156,6 +8156,13 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     z-index: 21;
 }
 
+/* Core turns their left into a right for a page written right to left, and never the move back by half of them. Those that begin or
+   end with their control come later at this weight, and move by nothing. */
+.dir-rtl .local-dimensions-tip::after,
+.dir-rtl .local-dimensions-tip::before {
+    transform: translateX(50%);
+}
+
 /* Position is load-bearing: this variant must stay after the base .local-dimensions-tip
    ::after/::before rules above, or the equal-specificity base rules win the cascade and
    re-apply bottom/border-top-color, over-constraining the box. Downward, because the
@@ -8579,6 +8586,9 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* What hiding it does stands on a line of its own in the name's tooltip. */
@@ -8845,6 +8855,8 @@ body.local-dimensions-hubv2-covered .local-dimensions-central-tab-loading::after
 .local-dimensions-hubv2-search-field::placeholder {
     color: var(--local-dimensions-ink-muted);
     opacity: 1;
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-poprow {
@@ -9461,6 +9473,9 @@ p.local-dimensions-hubv2-popline {
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-dragcopy-with {
@@ -9604,9 +9619,11 @@ p.local-dimensions-hubv2-popline {
     background-color: transparent;
     color: var(--local-dimensions-accent);
     font-size: 0.875rem;
-    text-align: start;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-sk-mark {
@@ -10216,6 +10233,9 @@ button.local-dimensions-hubv2-fold-row:hover {
     color: var(--local-dimensions-ink);
     font-size: 0.875rem;
     text-overflow: ellipsis;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 :root .local-dimensions-hubv2-search-field:focus-visible {
@@ -10413,6 +10433,9 @@ button.local-dimensions-hubv2-fold-row:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* As tall as the line it stands in, its border counted. */
@@ -10660,18 +10683,49 @@ button.local-dimensions-hubv2-fold-row:hover {
  * sheet rung (1050) with a veil of the page's own surface behind them.
  * ------------------------------------------------------------------------------------------- */
 
-/* The Design System's menu (menu.md): radius md, padding 4 px, 32 px items at radius xs. */
+/* The Design System's menu (menu.md): radius md, padding 4 px, 32 px items at radius xs. It is no taller than the window it is
+   placed in, by the number that places it (Menu.tsx), and scrolls in a lower one. */
 .local-dimensions-hubv2-menu {
     position: fixed;
     z-index: 1040;
     min-width: 13.75rem;
     max-width: 22rem;
+    max-height: calc(var(--local-dimensions-hubv2-window, 100dvh) - 1rem);
     padding: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-md);
     background-color: var(--local-dimensions-surface);
     box-shadow: var(--local-dimensions-elevation-md);
     color: var(--local-dimensions-ink);
+}
+
+/* What scrolls and may end right after a row has its foot shaded while more is below, since a touch screen and a Mac draw no scroll
+   bar at rest: a menu, every list of a layer, and a dialogue that scrolls as a whole, whose buttons are what is below. The first
+   of the two grounds goes with what it holds, and covers the shade at its end. */
+.local-dimensions-hubv2-menu,
+.local-dimensions-hubv2-popover-list,
+.local-dimensions-hubv2-search-results,
+.local-dimensions-hubv2-palette-list,
+.local-dimensions-hubv2-picklist,
+.local-dimensions-hubv2-uselist,
+.local-dimensions-hubv2-keysbody,
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-dialog {
+    background-image:
+        linear-gradient(to top, var(--local-dimensions-surface) 50%, transparent),
+        linear-gradient(to top, var(--local-dimensions-control-line), transparent);
+    background-attachment: local, scroll;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 1rem, 100% 0.5rem;
+}
+
+/* Nor wider: at 400 per cent the longest item would take it past the window's end. */
+@media (max-width: 22.98rem) {
+    .local-dimensions-hubv2-menu {
+        max-width: calc(100vw - 1rem);
+    }
 }
 
 .local-dimensions-hubv2-menu-sep {
@@ -10787,8 +10841,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin-inline-start: auto;
 }
 
-.local-dimensions-hubv2-keys kbd,
-.local-dimensions-hubv2-palette-foot kbd {
+.local-dimensions-hubv2-keys kbd {
     padding: 0 0.25rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-xs);
@@ -11142,6 +11195,9 @@ button.local-dimensions-hubv2-fold-row:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-movetoast-tail {
@@ -11207,27 +11263,6 @@ button.local-dimensions-hubv2-fold-row:hover {
     }
 }
 
-.local-dimensions-hubv2-ohints {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--local-dimensions-line);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 0.75rem;
-}
-
-.local-dimensions-hubv2-ohint {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-}
-
-.local-dimensions-hubv2-ohint .local-dimensions-hubv2-keys {
-    margin-inline-start: 0;
-}
-
 /* The inline editor: a row of the tree holding two fields and two buttons. */
 .local-dimensions-hubv2-oeditor {
     padding-block: 0.25rem;
@@ -11264,7 +11299,8 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: none;
 }
 
-/* The dialogues: a veil of the page's surface, a box at radius lg on the sheet rung. */
+/* The dialogues: a veil of the page's surface, a box at radius lg on the sheet rung. The veil is as tall as what is in sight of the
+   window (visibleheight.ts), which a phone's keyboard leaves less of than 100vh says. */
 .local-dimensions-hubv2-scrim {
     position: fixed;
     inset: 0;
@@ -11272,6 +11308,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: flex;
     align-items: flex-start;
     justify-content: center;
+    height: var(--local-dimensions-hubv2-window, 100%);
     padding: 4rem 1rem 1rem;
     background-color: var(--local-dimensions-scrim);
 }
@@ -11280,12 +11317,17 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-height: calc(100vh - 6rem);
+    max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 6rem);
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
     box-shadow: var(--local-dimensions-elevation-lg);
     color: var(--local-dimensions-ink);
+}
+
+/* A field brought into sight has its ring in sight too (Dialog.tsx). */
+.local-dimensions-hubv2-dialog :is(input, select, textarea) {
+    scroll-margin-block: 0.5rem;
 }
 
 /* A window with a form of core's (Window.tsx): as wide as core's large dialogue and as tall as the page lets it, whatever
@@ -11661,7 +11703,7 @@ body.local-dimensions-hubv2-held {
 /* On a phone the window is the page, and a row is its name with the rest under it. The heading keeps its one button. */
 @media (max-width: 575.98px) {
     .local-dimensions-hubv2-usagewin {
-        position: fixed;
+        position: absolute;
         inset: 0.5rem;
         width: auto;
         height: auto;
@@ -12120,19 +12162,21 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 
     .local-dimensions-hubv2-movedialog {
-        max-height: calc(100vh - 1.5rem);
+        max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 1.5rem);
     }
 }
 
-/* In a window as low as a page at 200 per cent the veil gives its room to the dialogue, which has the height of the window. */
-@media (max-height: 30rem) {
-    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) {
-        padding-block: 0.5rem;
-    }
+/* In a window as low as a page at 200 per cent the veil gives its room to the dialogue, which has the height of the window. Low,
+   and least, are what is in sight of it (visibleheight.ts): under a phone's keyboard the browser's own window is as tall as
+   before. */
+.local-dimensions-hubv2-scrim.local-dimensions-hubv2-scrim--low:not(.moodle-has-zindex),
+.local-dimensions-hubv2-scrim.local-dimensions-hubv2-scrim--least {
+    padding-block: 0.5rem;
+}
 
-    .local-dimensions-hubv2-scrim:not(.moodle-has-zindex) > .local-dimensions-hubv2-dialog {
-        max-height: calc(100vh - 1rem);
-    }
+.local-dimensions-hubv2-scrim--low:not(.moodle-has-zindex) > .local-dimensions-hubv2-dialog,
+.local-dimensions-hubv2-scrim--least > .local-dimensions-hubv2-dialog {
+    max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 1rem);
 }
 
 /* A question (Question.tsx): as tall as its words, a name in them wrapped wherever it has to. */
@@ -12144,7 +12188,7 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
     position: relative;
     top: 3.5rem;
-    max-height: calc(100vh - 9.5rem);
+    max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 9.5rem);
 }
 
 .local-dimensions-hubv2-question .local-dimensions-hubv2-dialog-title,
@@ -12174,43 +12218,49 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink-muted);
 }
 
-/* There a question, and the deletion of several, scroll as a whole when they do not fit: what is over the buttons would leave
-   their words no line, and at 400 per cent the buttons would be under the window's end. Over a window they begin at its top. */
-@media (max-height: 30rem) {
-    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question,
-    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog {
-        overflow-y: auto;
-    }
+/* There a question, the deletion of several and a window as tall as its fields scroll as a whole when they do not fit: what is
+   over the buttons would leave their words no line, and at 400 per cent the buttons would be under the window's end. Over a
+   window they begin at its top. With the least in sight so do a window with a form, and the one of a move with its list in it:
+   their title and their buttons, which stay in sight in a taller one, would leave no field whole. */
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-question,
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-window--fits,
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-bulkdialog,
+.local-dimensions-hubv2-scrim--least > .local-dimensions-hubv2-window,
+.local-dimensions-hubv2-scrim--least > .local-dimensions-hubv2-movedialog {
+    overflow-y: auto;
+}
 
-    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question > .local-dimensions-hubv2-dialog-body,
-    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-bulkdialog > .local-dimensions-hubv2-dialog-body {
-        flex: none;
-        overflow-y: visible;
-    }
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-question > .local-dimensions-hubv2-dialog-body,
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-window--fits > .local-dimensions-hubv2-window-body,
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-bulkdialog > .local-dimensions-hubv2-dialog-body,
+.local-dimensions-hubv2-scrim--least > .local-dimensions-hubv2-window > .local-dimensions-hubv2-window-body,
+.local-dimensions-hubv2-scrim--least > .local-dimensions-hubv2-movedialog > .local-dimensions-hubv2-dialog-body {
+    flex: none;
+    overflow-y: visible;
+}
 
-    .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
-        top: 0;
-        max-height: calc(100vh - 1rem);
-    }
+.local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-question {
+    top: 0;
+    max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 1rem);
+}
 
-    /* So do the two windows with a list, which their title, tabs, search and foot would leave half a row. Nothing of them stays
-       as it scrolls, and what scrolls is told by listscroll.ts too. */
-    .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-usagewin {
-        overflow-y: auto;
-    }
+/* So do the two windows with a list, which their title, tabs, search and foot would leave half a row. Nothing of them stays
+   as it scrolls, and what scrolls is told by listscroll.ts too. */
+.local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-usagewin {
+    overflow-y: auto;
+}
 
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkpanel,
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-uselist {
-        flex: 1 0 auto;
-        overflow-y: visible;
-    }
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkpanel,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-uselist {
+    flex: 1 0 auto;
+    overflow-y: visible;
+}
 
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkheads--stays,
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkmade,
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable thead,
-    .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable th {
-        position: static;
-    }
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkheads--stays,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-linkmade,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable thead,
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-usagewin .local-dimensions-hubv2-usetable th {
+    position: static;
 }
 
 /* What it says of several may be more than a low window has room for beside the least of its list. */
@@ -12294,6 +12344,105 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 }
 
+/* The list of the keys (ShortcutsWindow.tsx): its groups in two columns where there is room for them, each whole in one, and each
+   row its words with the caps at its end. */
+.local-dimensions-hubv2-keyswin {
+    max-width: 45rem;
+}
+
+.local-dimensions-hubv2-keysbody {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 1rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0 0 var(--local-dimensions-radius-lg) var(--local-dimensions-radius-lg);
+}
+
+.local-dimensions-hubv2-dialog .local-dimensions-hubv2-keysbody:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-hubv2-keysgroup {
+    break-inside: avoid;
+    padding-top: 0.75rem;
+}
+
+.local-dimensions-hubv2-keysgroup table,
+.local-dimensions-hubv2-keysgroup tbody {
+    display: block;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-hubv2-keysgroup tr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.25rem;
+    padding: 0.25rem 0;
+}
+
+.local-dimensions-hubv2-keysgroup tr + tr {
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-keysgroup th {
+    min-width: 0;
+    font-weight: 400;
+}
+
+.local-dimensions-hubv2-keysgroup td {
+    flex: none;
+    max-width: 65%;
+}
+
+.local-dimensions-hubv2-keysgroup .local-dimensions-hubv2-keyshead {
+    margin: 0 0 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* The ways to do one thing, each whole on its line. */
+.local-dimensions-hubv2-keyways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-keyway {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.local-dimensions-hubv2-keyway .local-dimensions-hubv2-keys {
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-keysnote {
+    margin: 0.75rem 0 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-keysnote + .local-dimensions-hubv2-keysnote {
+    margin-top: 0.25rem;
+}
+
+@media (min-width: 768px) {
+    .local-dimensions-hubv2-keyscolumns {
+        columns: 2;
+        column-gap: 2rem;
+    }
+}
+
 /* The palette: its field, its list of labelled groups, its foot naming the keys. */
 .local-dimensions-hubv2-palette-field {
     display: flex;
@@ -12363,6 +12512,9 @@ button.local-dimensions-hubv2-linkname:hover {
     font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-palette-none {
@@ -12382,7 +12534,7 @@ button.local-dimensions-hubv2-linkname:hover {
     font-size: 0.75rem;
 }
 
-.local-dimensions-hubv2-palette-foot span {
+.local-dimensions-hubv2-palette-foot > span {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -12444,6 +12596,9 @@ button.local-dimensions-hubv2-linkname:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end and at the row's start, as in the tree: core turns this side with the page. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /* The position under the chosen parent: a list of places, or a number with how many there are and what it follows. */
@@ -12481,6 +12636,9 @@ button.local-dimensions-hubv2-linkname:hover {
     font-weight: 400;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -12569,6 +12727,9 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-colheads .local-dimensions-hubv2-colhead-edit {
@@ -12586,6 +12747,9 @@ button.local-dimensions-hubv2-linkname:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Cut at its own end, as in the tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 /*
@@ -13266,7 +13430,7 @@ button.local-dimensions-hubv2-linkname:hover {
    the focus takes the place of, and its name underlined under either; the current card's edge is told from a picked one's. A
    picked one has its box, which the browser draws. */
 @media (forced-colors: active) {
-    .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected {
+    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected {
         outline: 2px solid highlight;
         outline-offset: -2px;
     }
@@ -13871,7 +14035,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-scrim[inert] ~ [inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
     top: 7rem;
-    max-height: calc(100vh - 13rem);
+    max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 13rem);
 }
 
 /* A scale's values, each with its two marks: as wide as the window, the names taking what the two columns leave. */
@@ -13941,26 +14105,16 @@ button.local-dimensions-hubv2-linkname:hover {
     padding: 0.5rem 1rem 0.75rem;
 }
 
-@media (max-height: 30rem) {
-    .local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-window--small,
-    .local-dimensions-hubv2-scrim[inert] ~ [inert] ~ .local-dimensions-hubv2-scrim > .local-dimensions-hubv2-question {
-        top: 0;
-        max-height: 100%;
-    }
+/* In a low window the marks begin at the top and scroll as a whole, as every window as tall as its fields does: between the title
+   and what it warns of there would be room for one value. */
+.local-dimensions-hubv2-scrim[inert] ~ .local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-window--small,
+.local-dimensions-hubv2-scrim[inert] ~ [inert] ~ .local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-question {
+    top: 0;
+    max-height: 100%;
+}
 
-    /* The marks scroll as a whole there: between the title and what it warns of there would be room for one value. */
-    .local-dimensions-hubv2-window.local-dimensions-hubv2-window--small {
-        overflow-y: auto;
-    }
-
-    .local-dimensions-hubv2-window--small > .local-dimensions-hubv2-window-body {
-        flex: none;
-        overflow-y: visible;
-    }
-
-    .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scaletable thead th {
-        position: static;
-    }
+.local-dimensions-hubv2-scrim--low .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scaletable thead th {
+    position: static;
 }
 
 @media (pointer: coarse) {
@@ -13992,6 +14146,63 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink-muted);
 }
 
+/* Forced colours paint no ground and no shadow, and one colour for every edge. What a ground alone says in the workspace and its
+   layers has an edge there: what is drawn while it is read, the message, the lines between groups, the dividers' grips, the row
+   that would receive the one dragged, the parent chosen for a move, the row being moved, the button whose menu is open, a
+   tooltip. The ring of the focus takes the place of an outline: it weighs more, and core's rules, which take the outline off an
+   open item of a tree and off one pressed, weigh less. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-layout .local-dimensions-sk-block,
+    .local-dimensions-hubv2-dialog .local-dimensions-sk-block,
+    .local-dimensions-hubv2-popover .local-dimensions-sk-block,
+    .local-dimensions-hubv2-movetoast,
+    .local-dimensions-hubv2-splitter-grip {
+        border: 1px solid;
+    }
+
+    .local-dimensions-hubv2-menu,
+    .local-dimensions-hubv2-popover-list,
+    .local-dimensions-hubv2-search-results,
+    .local-dimensions-hubv2-palette-list,
+    .local-dimensions-hubv2-picklist,
+    .local-dimensions-hubv2-uselist,
+    .local-dimensions-hubv2-keysbody,
+    .local-dimensions-hubv2-scrim--low > .local-dimensions-hubv2-dialog {
+        background-image: none;
+    }
+
+    .local-dimensions-hubv2-menu-sep {
+        border-top: 1px solid;
+    }
+
+    .local-dimensions-hubv2-tool-sep {
+        border-inline-start: 1px solid;
+    }
+
+    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
+    .local-dimensions-hubv2-picklist li.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+
+    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
+        outline: 2px dashed highlight;
+        outline-offset: -2px;
+    }
+
+    .local-dimensions-hubv2-iconbtn[aria-expanded="true"] {
+        border: 1px solid highlight;
+    }
+
+    /* A tooltip's words would mix with those behind it, and its arrow, which is a border, be a square. */
+    .local-dimensions-tip::after {
+        border: 1px solid;
+    }
+
+    .local-dimensions-tip::before {
+        display: none;
+    }
+}
 /* ============================================
    PLAN OVERVIEW: JOURNEY
    The third view of the overview (local_dimensions/plan_journey): the plan's evidence by month, newest

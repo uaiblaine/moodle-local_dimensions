@@ -1139,9 +1139,10 @@ describe('what the window shows in place of rows', () => {
     });
 
     it('scrolls as a whole in a low window: each list has its place all the same, and its end is the page\'s to see', async() => {
-        const {matchMedia, IntersectionObserver: observer} = window;
+        const {IntersectionObserver: observer} = window;
         const roots: unknown[] = [];
-        window.matchMedia = ((query: string) => ({matches: query === '(max-height: 30rem)'})) as typeof window.matchMedia;
+        Object.defineProperty(window, 'visualViewport', {configurable: true,
+            value: Object.assign(new EventTarget(), {height: 400, scale: 1, offsetTop: 0})});
         window.IntersectionObserver = class {
             observe = jest.fn();
             disconnect = jest.fn();
@@ -1161,7 +1162,8 @@ describe('what the window shows in place of rows', () => {
         expect(box.scrollTop).toBe(0);
         expect(roots.length).toBeGreaterThan(0);
         expect(roots.every((root) => root === null)).toBe(true);
-        Object.assign(window, {matchMedia, IntersectionObserver: observer});
+        window.IntersectionObserver = observer;
+        Reflect.deleteProperty(window, 'visualViewport');
     });
 
     it('says nothing of activities it cannot see', async() => {

@@ -107,8 +107,8 @@ final class colour_tokens_test extends \basic_testcase {
         'brand-fill' => 'var(--bs-primary, var(--primary, #0f6cbf))',
         'on-brand-fill' => '#fff',
         'focus-ring' => 'var(--bs-emphasis-color, var(--gray-dark, #343a40))',
-        'shadow' => 'rgb(0 0 0 / 10%)',
-        'scrim' => 'rgb(255 255 255 / 72%)',
+        'shadow' => 'rgba(0, 0, 0, 0.1)',
+        'scrim' => 'rgba(255, 255, 255, 0.72)',
         'favourite' => '#e8590c',
     ];
 
@@ -470,14 +470,16 @@ final class colour_tokens_test extends \basic_testcase {
     /**
      * @var array Custom properties the stylesheet reads but deliberately never declares.
      *
-     * Both kinds are set on the element rather than in the sheet: admin instance data emitted
-     * inline by a template (return_button.mustache), and a width written by an AMD module at
-     * runtime. Neither is a design token, but each has to be named here or
-     * test_every_token_read_is_declared would report it as a typo.
+     * Each is set on the element rather than in the sheet: admin instance data emitted
+     * inline by a template (return_button.mustache), a width written by an AMD module at
+     * runtime, and the height of the window, which the workspace writes on each layer over the
+     * page (visibleheight.ts, Menu.tsx) and the sheet reads with a fallback. None is a design token,
+     * but each has to be named here or test_every_token_read_is_declared would report it as a typo.
      */
     private const INLINE_DECLARED = [
         '--local-dimensions-fab-color',
         '--local-dimensions-plans-master-width',
+        '--local-dimensions-hubv2-window',
     ];
 
     /**
@@ -492,97 +494,97 @@ final class colour_tokens_test extends \basic_testcase {
         [
             'selector' => '.local-dimensions-hero-title',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 100%)',
+            'value' => 'rgba(255, 255, 255, 1)',
             'why' => 'Island ink: the fallback when the admin set no text colour, over the admin\'s own fill.',
         ],
         [
             'selector' => '.local-dimensions-hero-description',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 85%)',
+            'value' => 'rgba(255, 255, 255, 0.85)',
             'why' => 'Island ink: the fallback when the admin set no text colour, over the admin\'s own fill.',
         ],
         [
             'selector' => '.local-dimensions-duedate-card',
             'property' => 'background',
-            'value' => 'rgb(255 255 255 / 15%)',
+            'value' => 'rgba(255, 255, 255, 0.15)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-duedate-card',
             'property' => 'border',
-            'value' => 'rgb(255 255 255 / 25%)',
+            'value' => 'rgba(255, 255, 255, 0.25)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-duedate-card',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 100%)',
+            'value' => 'rgba(255, 255, 255, 1)',
             'why' => 'Island ink for the calendar mask: the fallback when the admin set no text colour.',
         ],
         [
             'selector' => '.local-dimensions-duedate-label',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 70%)',
+            'value' => 'rgba(255, 255, 255, 0.7)',
             'why' => 'Island ink: the fallback when the admin set no text colour, over the admin\'s own fill.',
         ],
         [
             'selector' => '.local-dimensions-duedate-value',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 100%)',
+            'value' => 'rgba(255, 255, 255, 1)',
             'why' => 'Island ink: the fallback when the admin set no text colour, over the admin\'s own fill.',
         ],
         [
             'selector' => '.local-dimensions-hero-collapse',
             'property' => 'background',
-            'value' => 'rgb(255 255 255 / 14%)',
+            'value' => 'rgba(255, 255, 255, 0.14)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-hero-collapse',
             'property' => 'border',
-            'value' => 'rgb(255 255 255 / 40%)',
+            'value' => 'rgba(255, 255, 255, 0.4)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-hero-collapse',
             'property' => 'color',
-            'value' => 'rgb(255 255 255 / 100%)',
+            'value' => 'rgba(255, 255, 255, 1)',
             'why' => 'Island ink: the fallback when the admin set no text colour, over the admin\'s own fill.',
         ],
         [
             'selector' => '.local-dimensions-hero-collapse:hover',
             'property' => 'background',
-            'value' => 'rgb(255 255 255 / 26%)',
+            'value' => 'rgba(255, 255, 255, 0.26)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-collapsible-toggle',
             'property' => 'background',
-            'value' => 'rgb(255 255 255 / 16%)',
+            'value' => 'rgba(255, 255, 255, 0.16)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-collapsible-toggle',
             'property' => 'border',
-            'value' => 'rgb(255 255 255 / 30%)',
+            'value' => 'rgba(255, 255, 255, 0.3)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-collapsible-toggle:hover',
             'property' => 'background',
-            'value' => 'rgb(255 255 255 / 26%)',
+            'value' => 'rgba(255, 255, 255, 0.26)',
             'why' => 'Glass over the admin\'s own fill or photograph; relative to the island, not to the page.',
         ],
         [
             'selector' => '.local-dimensions-hero-has-image::before',
             'property' => 'background',
-            'value' => 'rgb(0 0 0 / 80%)',
+            'value' => 'rgba(0, 0, 0, 0.8)',
             'why' => 'Overlay black over an arbitrary photograph: legibility is relative to the image.',
         ],
         [
             'selector' => '.local-dimensions-hero-has-image::before',
             'property' => 'background',
-            'value' => 'rgb(0 0 0 / 90%)',
+            'value' => 'rgba(0, 0, 0, 0.9)',
             'why' => 'Overlay black over an arbitrary photograph: legibility is relative to the image.',
         ],
         [
@@ -1540,6 +1542,21 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
+     * A declaration with its translucent colours in one notation: the sheet of one plugin may be written with spaces while the
+     * other's is written with commas, and both are the same token.
+     *
+     * @param string $text The declaration.
+     * @return string It, with rgb(r g b / n%) written rgba(r, g, b, 0.nn).
+     */
+    private function in_commas(string $text): string {
+        return preg_replace_callback(
+            '~\brgb\((\d+) (\d+) (\d+) / (\d+)%\)~',
+            static fn(array $m): string => "rgba($m[1], $m[2], $m[3], " . (float) ($m[4] / 100) . ')',
+            $text
+        );
+    }
+
+    /**
      * The two plugins' token blocks must be the same block under two prefixes.
      *
      * Compared declaration by declaration - every name and its exact value - not as raw block
@@ -1563,10 +1580,10 @@ final class colour_tokens_test extends \basic_testcase {
         }
         $mine = $this->token_block();
         $theirs = $this->token_block($siblingroot, self::SIBLING_PREFIX);
-        $normalise = static function (array $block, string $prefix): string {
+        $normalise = function (array $block, string $prefix): string {
             $lines = [];
             foreach ($block as $name => $value) {
-                $lines[] = str_replace($prefix, self::SENTINEL, $name) . ': ' . $value;
+                $lines[] = str_replace($prefix, self::SENTINEL, $name) . ': ' . $this->in_commas($value);
             }
             sort($lines);
 
@@ -1772,6 +1789,71 @@ final class colour_tokens_test extends \basic_testcase {
             'The OS preference is an input to the host\'s own colour mode, never an independent trigger. '
                 . 'Found a prefers-color-scheme block in: ' . implode(', ', $found)
         );
+    }
+
+    /**
+     * The colour functions core loses as it turns a stylesheet round for a page written right to left.
+     *
+     * Core parses the whole sheet for such a page (core_cssparser), and reads in a colour one value for each letter of the
+     * function's name, a comma after each but the last ({@see \Sabberworm\CSS\Value\Color::parse()}). It drops the declaration
+     * that holds any other form, without a word, and a custom property with it. After a var() the values may be fewer.
+     *
+     * @param string $css A stylesheet, without its comments.
+     * @return array The functions as written, each after its 1-based line.
+     */
+    private function lost_right_to_left(string $css): array {
+        $lost = [];
+        preg_match_all('/(?<![\w-])(rgba?|hsla?)(\(((?:[^()]++|(?2))*)\))/i', $css, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($found as $match) {
+            // What a function inside holds is that function's own.
+            $values = array_map('trim', explode(',', preg_replace('/(\((?:[^()]++|(?1))*\))/', '()', $match[3][0])));
+            $wanted = strlen($match[1][0]);
+            $enough = count($values) === $wanted || (str_contains($values[0], 'var()') && count($values) < $wanted);
+            if (!$enough || preg_grep('~[\s/]~', $values)) {
+                $lost[] = substr_count($css, "\n", 0, $match[0][1]) + 1 . ': ' . $match[0][0];
+            }
+        }
+        preg_match_all('/@(?:container|layer)\b/i', $css, $rules, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($rules as $rule) {
+            $lost[] = substr_count($css, "\n", 0, $rule[0][1]) + 1 . ': ' . $rule[0][0];
+        }
+
+        return $lost;
+    }
+
+    /**
+     * No colour of the plugin is lost on a page written right to left.
+     *
+     * The control asks core's own parser about each form, so the reading above and core's stay one.
+     *
+     * Changes that must make it fail: write the scrim as rgb(255 255 255 / 72%) again.
+     *
+     * @return void
+     */
+    public function test_every_colour_survives_cores_right_to_left_pass(): void {
+        $forms = [
+            'rgb(255 255 255 / 72%)' => false,
+            'rgb(255 255 255)' => false,
+            'rgb(255, 255, 255, 0.72)' => false,
+            'rgba(255, 255, 255)' => false,
+            'hsl(210 50% 40%)' => false,
+            'rgba(255, 255, 255, 0.72)' => true,
+            'rgb(255, 255, 255)' => true,
+            'hsla(210, 50%, 40%, 0.72)' => true,
+            'rgba(var(--ink), 0.72)' => true,
+        ];
+        foreach ($forms as $form => $survives) {
+            $this->assertSame($survives, $this->lost_right_to_left("a {\n    color: $form;\n}") === [], $form);
+            $core = (new \core_cssparser("a { --token: var(--family, $form); }"))->parse()->render();
+            $this->assertSame($survives, str_contains($core, '--token'), "Core's own parser over $form");
+        }
+        $lost = [];
+        foreach ($this->stylesheets() as $path) {
+            foreach ($this->lost_right_to_left($this->uncommented($path)) as $what) {
+                $lost[] = basename($path) . ':' . $what;
+            }
+        }
+        $this->assertSame([], $lost, 'Core drops these from a page written right to left: ' . implode('; ', $lost));
     }
 
     /**

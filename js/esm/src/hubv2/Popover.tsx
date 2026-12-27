@@ -40,6 +40,7 @@ import {createPortal} from 'react-dom';
 import {stands} from './layerfocus';
 import {placePopover} from './menukeys';
 import type {PopoverPlace} from './menukeys';
+import {inSight, useInSight} from './visibleheight';
 
 /** What can take the focus by Tab inside it, in its order. */
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), '
@@ -111,7 +112,7 @@ const Popover = (props: PopoverProps): ReactNode => {
         const least = Math.max(needed.current,
             frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0));
         needed.current = least;
-        const view = {width: window.innerWidth, height: window.innerHeight};
+        const view = {width: window.innerWidth, height: inSight().height};
         const next = placePopover(from.getBoundingClientRect(), {width: wide, least}, view, backwards);
         setPlace(next);
         setShort(next.maxheight < least);
@@ -139,6 +140,9 @@ const Popover = (props: PopoverProps): ReactNode => {
             window.removeEventListener('scroll', position, true);
         };
     }, [position, anchor]);
+
+    // A phone's keyboard comes over the list as the search takes the focus.
+    useInSight(position);
 
     useEffect(() => {
         const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
