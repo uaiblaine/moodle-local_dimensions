@@ -19,7 +19,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
 | **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
 | **S7** Other widths and states, its part 1, keys, colours and low windows, done in `2026100577` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
-| **S8** Relate | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
+| **S8** Relate, its part 1, the lines, done in `2026100579` | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat, and tier 3 for part 1, whose lines to closed branches need one more field of the insights. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
@@ -283,6 +283,28 @@ The design of the three and the decisions on the objections to it are told in th
   the bar has no button in them, and the first shows the strip of keys. `hub-keys` is in `shots.json`, to be taken on the demo site.
 - Not looked at: a phone with its real keyboard and bars, VoiceOver, NVDA, forced colours by the system, Safari.
 - The fleet's Design System (`moodle-dev`) has to follow in `menu.md` (it scrolls) and with a file for the list of the keys.
+
+**What S8's part 1 left.** The lines, their toolbar and undoing are done; the mode *Relate* is part 2, *Change parent* part 3. The design of the
+three and the decisions on the objections to it are told in the pull request.
+
+- Measured first, on 2,001 competencies with 5,000 relations: the service answers in 36 ms on PostgreSQL and 35 on MariaDB, 369 KB with the new
+  field, in the same eight reads. The map pans at 17 ms a frame with "Expand all" (404 cards, 3,596 lines) and at 33 with everything open; with
+  everything open, opening or closing a branch takes one frame of about 570 ms, 267 of them without a line. S9 draws the visible cards only.
+- The keyboard's way in this part is an action of its own, *Relations on the map*, in the menu and the commands, which the design left to the
+  dialogue. The owner has not seen its words or its icon. It opens the first line of the item, and "1 of 3" goes on to the others.
+- From the tree it gives the focus back to the tree, and where the panes are stacked the page scrolls to the map for it and back.
+- For part 2: `related_competencies.js`, its action and the listener of core's `modal:hidden` go; `test_a_relation_is_written_in_one_place` then
+  has one file less. A second limit on what the mode draws (Y17) comes from the numbers above.
+- For S7's part 2, which is merged first: `lineform.atFoot()` is the rule of its `toolsAway()`, and the toolbar stands in the map's foot
+  through `over` of `MapFoot`, where its `FarTools` go. The two have to be joined.
+- For S7's part 2 or part 2 here: the list of the keys does not tell that a line can be pressed, as it does not tell that the ground can be
+  dragged. The keyboard's way is in the menu and has no key.
+- *Fit everything* counts the cards alone: at 390 px a wide arc runs past the map's edge. Its toolbar still names the two.
+- In a message written in English on a page right to left the quotes and the full stop stand at the wrong end, as in the moves' messages.
+- `hub-relations` is in `shots.json`, to be taken on the demo site once two competencies near the one it opens on are related; the shots with a
+  map in `docs/screenshots` show the old dotted lines.
+- Not looked at: a finger, a pen, Safari, a screen reader, forced colours by the system; two people who relate the same two at once.
+- The fleet's Design System (`moodle-dev`) has to follow in `canvas-links.md` (dashes, dots, the arc's numbers, the toolbar and its list).
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
