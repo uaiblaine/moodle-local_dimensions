@@ -45,6 +45,7 @@
 import {Fragment, useId, useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {appearanceOf} from './appearance';
+import {iconClass} from './commands';
 import type {ActionId, ActionView} from './commands';
 import {completionOf} from './completion';
 import {useHeldFocus} from './heldfocus';
@@ -362,7 +363,7 @@ const MoveSection = ({labels, moving, views, run}: {
             {views.map((view, index) => (
                 <button key={view.spec.id} type="button" onClick={() => run(view.spec.id)}
                     className={index === 0 ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'}>
-                    <i className={`fa ${view.spec.icon} me-1`} aria-hidden="true" />{labels[view.spec.label]}
+                    <i className={`${iconClass(view.spec)} me-1`} aria-hidden="true" />{labels[view.spec.label]}
                 </button>
             ))}
         </div>

@@ -25,11 +25,11 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
-import {LOW_WINDOW} from '../../src/hubv2/listscroll';
 import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
 import type {StructureNode} from '../../src/hubv2/types';
+import {LEAST, LOW} from '../../src/hubv2/visibleheight';
 
 const css = readFileSync(join(__dirname, '../../../../styles.css'), 'utf8');
 const outline = readFileSync(join(__dirname, '../../src/hubv2/Outline.tsx'), 'utf8');
@@ -47,6 +47,18 @@ const rule = (selector: string): Record<string, string> => {
     return start < 0 ? {} : Object.fromEntries(body.split(';').filter((line) => line.includes(':'))
         .map((line) => line.split(/:(.*)/s).slice(0, 2).map((part) => part.trim())));
 };
+
+/** Every rule of the stylesheet, those under a condition too: its selectors, and what it declares. */
+const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, names, body]) => ({names: names.split(',').map((name) => name.trim()), body}));
+
+/**
+ * What the stylesheet declares for a selector, alone or in a list.
+ *
+ * @param {string} selector The selector.
+ * @returns {string} The declarations.
+ */
+const says = (selector: string): string => rules.filter(({names}) => names.includes(selector)).map(({body}) => body).join('\n');
 
 const SPLITTER = '.local-dimensions-hubv2-splitter';
 
@@ -341,53 +353,77 @@ describe('the window of a move in a low window of the browser', () => {
         const foot = parseFloat(rule(`${P}scrim`).padding.split(' ')[2]);
         const low = css.split('@media (max-height: 43.75rem) {')[1]?.split('\n}\n')[0] ?? '';
         const head = parseFloat((/scrim--rises \{\s+padding-top: ([\d.]+)rem/).exec(low)?.[1] ?? '');
-        const less = parseFloat((/movedialog \{\s+max-height: calc\(100vh - ([\d.]+)rem\)/).exec(low)?.[1] ?? '');
+        const least = /movedialog \{\s+max-height: calc\(var\(--local-dimensions-hubv2-window, 100vh\) - ([\d.]+)rem\)/;
+        const less = parseFloat(least.exec(low)?.[1] ?? '');
         expect([head, less]).toEqual([0.5, 0.5 + foot]);
     });
 });
 
 describe('a dialogue in a window as low as a page at 200 per cent', () => {
     const P = '.local-dimensions-hubv2-';
-    const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
-    /**
-     * What the sheet sets there for a selector.
-     *
-     * @param {string} selector The end of the selector, or of a list of them.
-     * @returns {string} The declarations.
-     */
-    const there = (selector: string): string => low.split(`${selector} {`)[1]?.split('}')[0] ?? '';
+    const [low, least] = [LOW, LEAST].map((name) => `.${name}`);
+    const whole = 'max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 1rem);';
 
     it('has the whole height but half a rem of the veil at each end', () => {
-        expect(there(`${P}scrim:not(.moodle-has-zindex)`)).toContain('padding-block: 0.5rem;');
-        expect(there(`${P}scrim:not(.moodle-has-zindex) > ${P}dialog`)).toContain('max-height: calc(100vh - 1rem);');
+        expect(says(`${P}scrim${low}:not(.moodle-has-zindex)`)).toContain('padding-block: 0.5rem;');
+        expect(says(`${low}:not(.moodle-has-zindex) > ${P}dialog`)).toContain(whole);
+        // One with a form keeps the room over it until there is the least in sight.
+        expect(says(`${P}scrim${least}`)).toContain('padding-block: 0.5rem;');
+        expect(says(`${least} > ${P}dialog`)).toContain(whole);
         // Over a window too, where it stands lower otherwise.
-        const over = there(`${P}scrim[inert] ~ ${P}scrim > ${P}question`);
-        expect([over.includes('top: 0;'), over.includes('max-height: calc(100vh - 1rem);')]).toEqual([true, true]);
+        const over = says(`${P}scrim[inert] ~ ${low} > ${P}question`);
+        expect([over.includes('top: 0;'), over.includes(whole)]).toEqual([true, true]);
+        // What is in sight says how low it is, and a media query never does: a keyboard leaves the browser's window as it was.
+        expect(css).not.toContain('@media (max-height: 30rem)');
     });
 
     it('scrolls as a whole when it warns of something, so that no word of it is cut nor its buttons out of reach', () => {
-        for (const box of ['question', 'bulkdialog']) {
-            expect(low).toContain(`${P}scrim > ${P}${box}${box === 'question' ? ',' : ' {'}`);
-            expect(low).toContain(`${P}scrim > ${P}${box} > ${P}dialog-body${box === 'question' ? ',' : ' {'}`);
-        }
-        expect(there(`${P}scrim > ${P}bulkdialog`)).toContain('overflow-y: auto;');
-        const body = there(`${P}scrim > ${P}bulkdialog > ${P}dialog-body`);
-        expect([body.includes('flex: none;'), body.includes('overflow-y: visible;')]).toEqual([true, true]);
+        const boxes = ['question', 'window--fits', 'bulkdialog'].map((box) => `${low} > ${P}${box}`);
+        const bodies = ['dialog-body', 'window-body', 'dialog-body'].map((body, index) => `${boxes[index]} > ${P}${body}`);
+        boxes.forEach((box) => expect(says(box)).toContain('overflow-y: auto;'));
+        bodies.forEach((body) => expect(says(body)).toMatch(/flex: none;\s+overflow-y: visible;/));
     });
 
     it('scrolls as a whole when it holds a list, at the height the script takes for low, with nothing that stays', () => {
-        expect(css).toContain(`@media ${LOW_WINDOW} {`);
-        expect(there(`${P}scrim > ${P}usagewin`)).toContain('overflow-y: auto;');
-        const list = there(`${P}usagewin ${P}uselist`);
-        expect([list.includes('flex: 1 0 auto;'), list.includes('overflow-y: visible;')]).toEqual([true, true]);
-        expect(there(`${P}usagewin ${P}usetable th`)).toContain('position: static;');
+        expect(says(`${low} > ${P}usagewin`)).toContain('overflow-y: auto;');
+        ['uselist', 'linkpanel'].forEach((list) =>
+            expect(says(`${low} ${P}usagewin ${P}${list}`)).toMatch(/flex: 1 0 auto;\s+overflow-y: visible;/));
+        expect(says(`${low} ${P}usagewin ${P}usetable th`)).toContain('position: static;');
         // Everything of the two windows that stays as their list scrolls is let go of there.
-        const flat = css.replace(/\/\*[^]*?\*\//g, '');
-        const stays = [...flat.matchAll(/([^{}]+)\{([^{}]*position: sticky[^{}]*)\}/g)].flatMap(([, names]) => names.split(','))
-            .map((name) => name.trim().split(' ').slice(-2).join(' ').replace(`${P}uselist `, ''))
+        const stays = rules.filter(({body}) => body.includes('position: sticky')).flatMap(({names}) => names)
+            .map((name) => name.split(' ').slice(-2).join(' ').replace(`${P}uselist `, ''))
             .filter((name) => (/-(link|use)/).test(name));
         expect(stays.length).toBeGreaterThan(2);
-        stays.forEach((name) => expect(low).toContain(`${P}usagewin ${name}`));
+        stays.forEach((name) => expect(says(`${low} ${P}usagewin ${name}`)).toContain('position: static;'));
+    });
+
+    // What scrolls with the least in sight, a phone lying down with its keyboard: the whole of it, or a list that has the room.
+    const LEAST_SCROLLS: Record<string, {whole: string[]} | {list: string}> = {
+        window: {whole: [`${least} > ${P}window > ${P}window-body`]},
+        movedialog: {whole: [`${least} > ${P}movedialog > ${P}dialog-body`]},
+        question: {whole: [`${low} > ${P}question > ${P}dialog-body`]},
+        bulkdialog: {whole: [`${low} > ${P}bulkdialog > ${P}dialog-body`]},
+        usagewin: {whole: [`${low} ${P}usagewin ${P}uselist`, `${low} ${P}usagewin ${P}linkpanel`]},
+        // Over it there is one field, and one title.
+        palette: {list: `${P}palette-list`},
+        keyswin: {list: `${P}keysbody`},
+    };
+
+    it('leaves no field between a title and buttons that take all of the least there is in sight, whichever window it is', () => {
+        const source = join(__dirname, '../../src/hubv2');
+        const boxes = readdirSync(source).filter((name) => name.endsWith('.tsx')).flatMap((name) =>
+            [...readFileSync(join(source, name), 'utf8').matchAll(/hubv2-dialog local-dimensions-hubv2-([\w-]+)/g)])
+            .map(([, box]) => box);
+        expect([...new Set(boxes)].sort()).toEqual(Object.keys(LEAST_SCROLLS).sort());
+        Object.entries(LEAST_SCROLLS).forEach(([box, scrolls]) => {
+            if ('list' in scrolls) {
+                expect(says(scrolls.list)).toMatch(/min-height: 0;[^]*overflow-y: auto;/);
+                return;
+            }
+            // The least is low as well (visibleheight.ts).
+            expect(says(`${least} > ${P}${box}`) + says(`${low} > ${P}${box}`)).toContain('overflow-y: auto;');
+            scrolls.whole.forEach((body) => expect(says(body)).toMatch(/flex: (none|1 0 auto);\s+overflow-y: visible;/));
+        });
     });
 });
 
@@ -452,5 +488,111 @@ describe('what the theme\'s sheet, which comes after this one, sets with a class
             .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
             .filter((selector) => [...beside].some((name) => selector.endsWith(`.${name}`)) && weight(selector) < 2);
         expect(weak).toEqual([]);
+    });
+});
+
+describe('the height of the window', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('is what is in sight for everything that lies over the page, and the layout\'s for the panes alone', () => {
+        // The workspace's own height and the place it leaves are the page's, which a keyboard does not move.
+        const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
+            .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
+            .map((part) => part.split('{').slice(-2)[0].trim());
+        expect(bare).toEqual([`${P}layout`, `${P}gap`]);
+        expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
+        // Nor does a dialogue leave its veil for the layout's window: on a phone the lists of the uses are placed in it.
+        const placed = rules.filter(({names}) => names.includes(`${P}usagewin`)).map(({body}) => body)
+            .filter((body) => body.includes('inset:'));
+        expect(placed.map((body) => (/position: (\w+);/).exec(body)?.[1])).toEqual(['absolute']);
+    });
+
+    it('bounds a menu, which scrolls and lets no page scroll at its end', () => {
+        expect(rule(`${P}menu`)).toMatchObject({'max-height': 'calc(var(--local-dimensions-hubv2-window, 100dvh) - 1rem)',
+            'overflow-y': 'auto', 'overscroll-behavior': 'contain'});
+    });
+
+    it.each([['a menu', `${P}menu`], ['the list of the keys', `${P}keysbody`],
+        ['a list of the bar', `${P}popover-list`], ['the search', `${P}search-results`], ['the commands', `${P}palette-list`],
+        ['the parents a move offers', `${P}picklist`], ['the list of the uses', `${P}uselist`],
+        ['a dialogue that scrolls as a whole', `.${LOW} > ${P}dialog`],
+    ])('has %s shade its foot while more is below, and no more at its end or where the system paints the grounds', (_, name) => {
+        const body = says(name);
+        // The first layer goes with what it holds and hides the second one, which stays, as the end of it comes.
+        const [, layers] = (/background-image:([^;]*linear[^;]*);/).exec(body) ?? [];
+        expect(layers?.split(/,\s+(?=linear)/).map((layer) => (/var\(--local-dimensions-([\w-]+)\)/).exec(layer)?.[1]))
+            .toEqual(['surface', 'control-line']);
+        expect(body).toContain('background-attachment: local, scroll;');
+        expect(css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').some((block) => {
+            const [, names] = (/([^{}]+)\{\s+background-image: none;/).exec(block.split('\n}\n')[0]) ?? [];
+            return names?.split(',').some((one) => one.trim() === name);
+        })).toBe(true);
+    });
+});
+
+describe('a tooltip on a page written right to left', () => {
+    it('is moved back by half of itself the other way, in the balloon and in its arrow', () => {
+        // Core turns the left into a right and leaves the move alone.
+        const base = css.indexOf('\n.local-dimensions-tip::before {\n    content');
+        const turned = css.indexOf('.dir-rtl .local-dimensions-tip::after,\n.dir-rtl .local-dimensions-tip::before {\n'
+            + '    transform: translateX(50%);\n}');
+        expect(rule('.local-dimensions-tip::after')).toMatchObject({left: '50%', transform: 'translateX(-50%)'});
+        expect(turned).toBeGreaterThan(base);
+        // What begins or ends with its control is moved by nothing, and comes later at the same weight.
+        const none = [...css.matchAll(/([^{}]*\.local-dimensions-tip::after[^{}]*)\{[^{}]*transform: none;/g)];
+        expect(none.length).toBeGreaterThan(2);
+        none.forEach((match) => expect(match.index).toBeGreaterThan(turned));
+    });
+});
+
+describe('a name that is cut', () => {
+    it('is cut at its own end and begins at the row\'s, whatever language the page is in', () => {
+        // The words of a page written right to left may be English, and what the plugin has no words for in its language is.
+        const cut = rules.filter(({names, body}) => body.includes('text-overflow: ellipsis') && names[0].includes('-hubv2-'));
+        expect(cut.length).toBeGreaterThan(10);
+        const turned = cut.filter(({body}) => !body.includes('text-align: left;') || !body.includes('unicode-bidi: plaintext;'));
+        expect(turned.flatMap(({names}) => names)).toEqual([]);
+        // What a field says before anybody types in it has a box of its own.
+        const field = says('.local-dimensions-hubv2-search-field::placeholder');
+        expect([field.includes('text-align: left;'), field.includes('unicode-bidi: plaintext;')]).toEqual([true, true]);
+    });
+});
+
+describe('forced colours', () => {
+    const P = '.local-dimensions-hubv2-';
+    const forced = css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').slice(1)
+        .map((block) => block.split('\n}\n')[0]).join('\n');
+    const there = [...forced.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, names, body]) =>
+        names.split(',').map((name): [string, string] => [name.trim(), body]));
+
+    it.each([
+        ['what is drawn while it is read', '.local-dimensions-sk-block', /border: 1px/],
+        ['the message about a move', `${P}movetoast`, /border: 1px/],
+        ['the line between a menu\'s groups', `${P}menu-sep`, /border-top: 1px solid;/],
+        ['the line between a toolbar\'s', `${P}tool-sep`, /border-inline-start: 1px solid;/],
+        ['a divider\'s grip', `${P}splitter-grip`, /border: 1px solid;/],
+        ['the row that would receive the one dragged', `${P}orow-into`, /outline: 2px solid highlight/],
+        ['the parent chosen for a move', `${P}pick--chosen`, /outline: 2px solid highlight/],
+        ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
+        ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
+        ['a tooltip', '.local-dimensions-tip::after', /border: 1px solid;/],
+    ])('show %s, which a ground alone says otherwise', (_, selector, edge) => {
+        expect(there.some(([name, body]) => name.endsWith(selector) && edge.test(body))).toBe(true);
+    });
+
+    it('draw no arrow of a tooltip, which is made of an edge and would be a square', () => {
+        const arrow = there.filter(([name]) => name === '.local-dimensions-tip::before').map(([, body]) => body.trim());
+        expect(arrow).toEqual(['display: none;']);
+    });
+
+    it('outweigh what core takes off an item of a tree, and leave the focus its own ring', () => {
+        // Core's are [role="treeitem"][aria-expanded="true"] and [role="treeitem"]:not([aria-expanded="true"]):focus, in a sheet
+        // that comes later.
+        expect(css).toContain(`:root ${P}tree ${P}orow:focus-visible {`);
+        expect(css).toContain(`:root ${P}picklist ${P}pick:focus-visible {`);
+        const edges = there.filter(([name, body]) => /orow-|pick--/.test(name) && /outline: \d/.test(body)).map(([name]) => name);
+        expect(edges).toHaveLength(4);
+        // Three classes and an element: more than core's three, less than the ring's four.
+        edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });
 });
