@@ -50,7 +50,9 @@
  */
 
 import {useEffect, useRef, useState} from 'react';
-import type {CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject} from 'react';
+import type {
+    CSSProperties, FocusEvent, HTMLAttributes, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject,
+} from 'react';
 import {levelTerm} from './columns';
 import {DropLine} from './DragLayer';
 import type {Cue} from './droptarget';
@@ -58,6 +60,8 @@ import {isHexColour} from './html';
 import {marksRule, markWords, rowMark} from './lenses';
 import type {ItemMark} from './lenses';
 import Menu from './Menu';
+import {moreWords} from './morewords';
+import type {MoreWords} from './morewords';
 import type {Out} from './usemoves';
 import type {Dragged} from './usetreedrag';
 import {rowIndent, rowMeta} from './outlinerows';
@@ -101,7 +105,6 @@ export type OutlineActions = {
     loadMore: (parent: number) => void,
     expandAll: () => void,
     collapseAll: () => void,
-    add: () => void,
     onKeyDown: (event: KeyboardEvent<HTMLUListElement>) => void,
     onFocus: (event: FocusEvent<HTMLUListElement>) => void,
     onBlur: (event: FocusEvent<HTMLUListElement>) => void,
@@ -126,8 +129,9 @@ export type OutlineProps = {
     relatedcount: number | null,
     // The row that carries tabindex 0.
     active: string,
-    // The parents whose first page is loading.
+    // The parents whose first page is loading, and those a "load more" row asked more of.
     loading: number[],
+    paging: number[],
     expanding: boolean,
     notice: string,
     rtl: boolean,
@@ -169,6 +173,8 @@ export type OutlineProps = {
     dock: number,
     // The legend of the lens, while no map is drawn to have it.
     legend?: ReactNode,
+    // What stands under the rows of a structure with no competency (EmptyStructure.tsx).
+    empty?: ReactNode,
     // Whether a move asks its question, over everything: the display options' menu closes.
     asked: boolean,
     // The row a move ended at, to be brought into view; another serial is another move.
@@ -501,6 +507,52 @@ const PickBox = (props: {
 };
 
 /**
+ * The row in the place of children that are not read: it loads the next page, says that the page is on its way, or that it was
+ * lost, and asks for it again. It is named on the row itself: a name read from its content would run its parts together.
+ *
+ * The press gives the focus to the row and not to its button, which goes while the page is on its way.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The treeitem.
+ */
+const UnreadRow = ({common, box, words, goes, onAsk}: {
+    common: HTMLAttributes<HTMLLIElement>,
+    box: ReactNode,
+    words: MoreWords,
+    // Whether it goes with the row dragged.
+    goes: boolean,
+    onAsk: () => void,
+}): ReactNode => {
+    const {state, line, action, name} = words;
+    const classes = ['local-dimensions-hubv2-orow local-dimensions-hubv2-orow-more', `local-dimensions-hubv2-orow-more--${state}`,
+        ...(goes ? ['local-dimensions-hubv2-orow-dragged'] : [])];
+    return (
+        <li {...common} className={classes.join(' ')} aria-label={name} aria-busy={state === 'busy' ? true : undefined}
+            onClick={(event) => {
+                event.currentTarget.focus({preventScroll: true});
+                onAsk();
+            }}>
+            {box}
+            <span className="local-dimensions-hubv2-otoggle" aria-hidden="true">
+                {state === 'failed' ? <i className="fa fa-triangle-exclamation" /> : null}
+            </span>
+            {state === 'more' ? null : (
+                <span className="local-dimensions-hubv2-oline" aria-hidden="true" title={line}>{line}</span>
+            )}
+            {action ? (
+                <button type="button" className="local-dimensions-hubv2-omore" tabIndex={-1} aria-hidden="true">{action}</button>
+            ) : null}
+            {state === 'more' ? (
+                <span className="local-dimensions-hubv2-oend" aria-hidden="true">
+                    <span className="local-dimensions-hubv2-ometa"><bdi>{line}</bdi></span>
+                </span>
+            ) : null}
+            {state === 'busy' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : null}
+        </li>
+    );
+};
+
+/**
  * One row.
  *
  * @param {object} props The props.
@@ -516,6 +568,8 @@ const Row = (props: {
     active: boolean,
     rtl: boolean,
     pagesize: number,
+    // Whether what a "load more" row stands for is on its way.
+    busy: boolean,
     actions: OutlineActions,
     display: OutlineDisplay,
     narrow: boolean,
@@ -539,8 +593,8 @@ const Row = (props: {
     dragging: boolean,
     drag: {goes: boolean, receives: boolean},
 }): ReactNode => {
-    const {row, labels, count, selected, moving, related, active, rtl, pagesize, actions, display, narrow, toolsFor, menuopen, term,
-        mark, findings, findingwords, impact, multiselect, picked, inside, placing, out, dragging, drag} = props;
+    const {row, labels, count, selected, moving, related, active, rtl, pagesize, busy, actions, display, narrow, toolsFor,
+        menuopen, term, mark, findings, findingwords, impact, multiselect, picked, inside, placing, out, dragging, drag} = props;
     const [hovered, setHovered] = useState(false);
     // The list holds the pointer during a drag, and the row it began on may not hear that it left.
     useEffect(() => {
@@ -563,27 +617,8 @@ const Row = (props: {
     };
 
     if (row.kind === 'more') {
-        const label = fill(labels.hubv2_loadmore, String(Math.min(row.remaining, pagesize)));
-        const remaining = fillCount(labels, 'hubv2_outline_remaining', row.remaining);
-        // Named on the row itself: a name read from its content would run the button's words into the count's.
-        return (
-            <li {...common} className={['local-dimensions-hubv2-orow local-dimensions-hubv2-orow-more',
-                ...(drag.goes ? ['local-dimensions-hubv2-orow-dragged'] : [])].join(' ')}
-                aria-label={`${label}, ${remaining}`} onClick={() => actions.loadMore(row.id)}>
-                {box}
-                <span className="local-dimensions-hubv2-otoggle" aria-hidden="true" />
-                <button type="button" className="local-dimensions-hubv2-omore" tabIndex={-1} aria-hidden="true"
-                    onClick={(event: MouseEvent) => {
-                        event.stopPropagation();
-                        actions.loadMore(row.id);
-                    }}>
-                    {label}
-                </button>
-                <span className="local-dimensions-hubv2-oend" aria-hidden="true">
-                    <span className="local-dimensions-hubv2-ometa"><bdi>{remaining}</bdi></span>
-                </span>
-            </li>
-        );
+        return <UnreadRow common={common} box={box} words={moreWords(labels, row, busy, pagesize)} goes={drag.goes}
+            onAsk={() => actions.loadMore(row.id)} />;
     }
 
     const {shown, said: metasaid} = meta(labels, row, count, related, display.rule, marksRule(mark));
@@ -723,10 +758,10 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
  * @returns {ReactNode} The section.
  */
 const Outline = (props: OutlineProps): ReactNode => {
-    const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
-        listRef, actions, display, bare = false, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords, impact,
-        multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, asked,
-        landed} = props;
+    const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, paging, expanding, notice, rtl,
+        pagesize, listRef, actions, display, bare = false, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords,
+        impact, multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, empty,
+        asked, landed} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
     const [options, setOptions] = useState(false);
@@ -786,7 +821,6 @@ const Outline = (props: OutlineProps): ReactNode => {
         }
     }, [asked, bare]);
 
-    const empty = count === 0;
     const selectedkey = selected === null ? 'f' : `c${selected}`;
     const movingkey = moving === null ? null : `c${moving}`;
     const outkey = out === null ? null : `c${out.id}`;
@@ -809,6 +843,13 @@ const Outline = (props: OutlineProps): ReactNode => {
      */
     const lineUnder = (index: number): ReactNode[] => (cue?.line?.row === index
         ? [<DropLine key="dropline" indent={rowIndent(cue.line.level, narrow)} boxed={multiselect} />] : []);
+    /**
+     * Whether what a row stands for is on its way.
+     *
+     * @param {object} row The row.
+     * @returns {boolean} Whether it is.
+     */
+    const asks = (row: OutlineRow): boolean => row.kind === 'more' && paging.includes(row.id);
     /**
      * How many picks a row's closed branch holds.
      *
@@ -834,6 +875,7 @@ const Outline = (props: OutlineProps): ReactNode => {
                 active={row.key === active}
                 rtl={rtl}
                 pagesize={pagesize}
+                busy={asks(row)}
                 actions={actions}
                 display={display}
                 narrow={narrow}
@@ -889,7 +931,7 @@ const Outline = (props: OutlineProps): ReactNode => {
                         className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
                         aria-label={labels.managecompetencies_expandall}
                         data-dim-tip={labels.managecompetencies_expandall}
-                        disabled={expanding || empty}
+                        disabled={expanding || count === 0}
                         onClick={actions.expandAll}
                     >
                         <i className="fa fa-angles-down" aria-hidden="true" />
@@ -899,7 +941,7 @@ const Outline = (props: OutlineProps): ReactNode => {
                         className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
                         aria-label={labels.managecompetencies_collapseall}
                         data-dim-tip={labels.managecompetencies_collapseall}
-                        disabled={empty}
+                        disabled={count === 0}
                         onClick={actions.collapseAll}
                     >
                         <i className="fa fa-angles-up" aria-hidden="true" />
@@ -949,22 +991,11 @@ const Outline = (props: OutlineProps): ReactNode => {
             >
                 {items}
             </ul>
+            {empty ? <div className="local-dimensions-hubv2-treeempty">{empty}</div> : null}
             <div ref={stand} className="local-dimensions-hubv2-treestand">
                 <div className="local-dimensions-hubv2-messageslot">{message}</div>
                 {legend}
             </div>
-            {loading.length > 0 ? <span className="visually-hidden" role="status">{labels.hubv2_loading}</span> : null}
-            {empty ? (
-                <div className="local-dimensions-hubv2-oempty">
-                    <span className="local-dimensions-hubv2-oempty-icon" aria-hidden="true"><i className="fa fa-sitemap" /></span>
-                    <p className="local-dimensions-hubv2-oempty-title">{labels.nocompetencies}</p>
-                    {framework.canmanage && moving === null ? (
-                        <button type="button" className="btn btn-primary btn-sm" onClick={actions.add}>
-                            <i className="fa fa-plus me-1" aria-hidden="true" />{labels.managecompetencies_addcompetency}
-                        </button>
-                    ) : null}
-                </div>
-            ) : null}
         </section>
     );
 };

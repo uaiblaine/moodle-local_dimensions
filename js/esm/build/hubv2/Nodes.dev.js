@@ -60,22 +60,22 @@ const IMPACT = "local-dimensions-hubv2-impact";
 const FindingMark = /* @__PURE__ */ __name(({ count }) => count > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-findmark", "aria-hidden": "true", children: [
   /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-    lineNumber: 128,
+    lineNumber: 131,
     columnNumber: 9
   }),
   count
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-  lineNumber: 127,
+  lineNumber: 130,
   columnNumber: 5
 }) : null, "FindingMark");
 const ImpactMark = /* @__PURE__ */ __name(({ on }) => on ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-impactmark", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-bolt" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-  lineNumber: 139,
+  lineNumber: 142,
   columnNumber: 76
 }) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-  lineNumber: 139,
+  lineNumber: 142,
   columnNumber: 5
 }) : null, "ImpactMark");
 const Handles = /* @__PURE__ */ __name(({ source = true, target = true }) => {
@@ -83,22 +83,23 @@ const Handles = /* @__PURE__ */ __name(({ source = true, target = true }) => {
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     target ? /* @__PURE__ */ jsxDEV(Handle, { type: "target", position: rtl ? Position.Right : Position.Left, isConnectable: false, className: HANDLE }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 154,
+      lineNumber: 157,
       columnNumber: 17
     }) : null,
     source ? /* @__PURE__ */ jsxDEV(Handle, { type: "source", position: rtl ? Position.Left : Position.Right, isConnectable: false, className: HANDLE }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 157,
+      lineNumber: 160,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-    lineNumber: 152,
+    lineNumber: 155,
     columnNumber: 9
   });
 }, "Handles");
 const chevron = /* @__PURE__ */ __name((expanded, rtl) => expanded !== rtl ? "fa-chevron-left" : "fa-chevron-right", "chevron");
 const TOOLBAR_OVERLAP = 4;
+const EMPTY_STANDS = 8;
 const TOOLBAR_LAYER = { zIndex: 5 };
 const useHover = /* @__PURE__ */ __name((id) => {
   const { hover } = useCanvas();
@@ -136,7 +137,7 @@ const CardTools = /* @__PURE__ */ __name(({ id, name, hovered }) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 217,
+          lineNumber: 223,
           columnNumber: 13
         }
       )
@@ -145,13 +146,13 @@ const CardTools = /* @__PURE__ */ __name(({ id, name, hovered }) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 214,
+      lineNumber: 220,
       columnNumber: 9
     }
   ) : null;
 }, "CardTools");
 const FrameworkNode = /* @__PURE__ */ __name(({ data, selected }) => {
-  const { labels, rtl } = useCanvas();
+  const { labels, rtl, empty } = useCanvas();
   const { hovered, turn } = useHover(ROOT);
   const { framework, count, findings, impact } = data;
   const classes = ["local-dimensions-hubv2-card", "local-dimensions-hubv2-card-framework"];
@@ -171,58 +172,80 @@ const FrameworkNode = /* @__PURE__ */ __name(({ data, selected }) => {
       children: [
         /* @__PURE__ */ jsxDEV(CardTools, { id: ROOT, name: framework.shortname, hovered }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 243,
+          lineNumber: 249,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(ImpactMark, { on: impact }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 244,
+          lineNumber: 250,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-cardband local-dimensions-hubv2-cardband-framework", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 245,
+          lineNumber: 251,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-text", children: [
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-title", title: framework.shortname, children: framework.shortname }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-            lineNumber: 247,
+            lineNumber: 253,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-sub", children: [
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-card-words", children: fillCount(labels, "hubv2_competencies", count) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-              lineNumber: 249,
+              lineNumber: 255,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(FindingMark, { count: findings }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-              lineNumber: 250,
+              lineNumber: 256,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-            lineNumber: 248,
+            lineNumber: 254,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 246,
+          lineNumber: 252,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(Handles, {}, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 254,
+          lineNumber: 260,
           columnNumber: 13
-        })
+        }),
+        empty ? /* @__PURE__ */ jsxDEV(
+          NodeToolbar,
+          {
+            isVisible: true,
+            position: Position.Bottom,
+            offset: EMPTY_STANDS,
+            style: TOOLBAR_LAYER,
+            className: "local-dimensions-hubv2-mapempty nodrag nopan",
+            children: /* @__PURE__ */ jsxDEV("div", { dir: rtl ? "rtl" : void 0, onClick: (event) => event.stopPropagation(), children: empty }, void 0, false, {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+              lineNumber: 265,
+              columnNumber: 21
+            })
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+            lineNumber: 262,
+            columnNumber: 17
+          }
+        ) : null
       ]
     },
     void 0,
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 241,
+      lineNumber: 247,
       columnNumber: 9
     }
   );
@@ -251,33 +274,33 @@ const CardSub = /* @__PURE__ */ __name(({ data }) => {
   return line ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-sub", children: [
     line.icon ? /* @__PURE__ */ jsxDEV("i", { className: `fa ${line.icon}`, "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 299,
+      lineNumber: 312,
       columnNumber: 26
     }) : null,
     line.words ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-card-words", title: line.title, children: line.words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 300,
+      lineNumber: 313,
       columnNumber: 27
     }) : null,
     line.marks.map((mark) => /* @__PURE__ */ jsxDEV("i", { className: `fa ${MARK_ICONS[mark]}`, "aria-hidden": "true" }, mark, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 301,
+      lineNumber: 314,
       columnNumber: 39
     })),
     /* @__PURE__ */ jsxDEV(FindingMark, { count: line.findings }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 302,
+      lineNumber: 315,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-    lineNumber: 298,
+    lineNumber: 311,
     columnNumber: 9
   }) : null;
 }, "CardSub");
 const OpenButton = /* @__PURE__ */ __name(({ data }) => {
   const { labels, rtl, toggle } = useCanvas();
-  const { node, expanded, childcount } = data;
+  const { node, expanded, opening, childcount } = data;
   if (!node.haschildren) {
     return null;
   }
@@ -293,6 +316,7 @@ const OpenButton = /* @__PURE__ */ __name(({ data }) => {
       type: "button",
       className: "local-dimensions-hubv2-open nodrag nopan",
       "aria-expanded": expanded,
+      "aria-busy": opening ? true : void 0,
       "aria-label": count === null ? name : `${name}, ${fillCount(labels, "hubv2_children", count)}`,
       tabIndex: -1,
       onClick: onToggle,
@@ -300,13 +324,17 @@ const OpenButton = /* @__PURE__ */ __name(({ data }) => {
       children: [
         count === null ? null : /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: count }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 341,
+          lineNumber: 355,
           columnNumber: 38
         }),
-        /* @__PURE__ */ jsxDEV("i", { className: `fa ${chevron(expanded, rtl)}`, "aria-hidden": "true" }, void 0, false, {
+        opening ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 342,
-          columnNumber: 13
+          lineNumber: 356,
+          columnNumber: 24
+        }) : /* @__PURE__ */ jsxDEV("i", { className: `fa ${chevron(expanded, rtl)}`, "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+          lineNumber: 357,
+          columnNumber: 19
         })
       ]
     },
@@ -314,7 +342,7 @@ const OpenButton = /* @__PURE__ */ __name(({ data }) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 332,
+      lineNumber: 345,
       columnNumber: 9
     }
   );
@@ -334,12 +362,12 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
       children: [
         /* @__PURE__ */ jsxDEV(Handles, {}, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 361,
+          lineNumber: 376,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(CardTools, { id: node.id, name: node.shortname, hovered }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 362,
+          lineNumber: 377,
           columnNumber: 13
         }),
         multiselect ? (
@@ -365,13 +393,13 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
                   false,
                   {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-                    lineNumber: 367,
+                    lineNumber: 382,
                     columnNumber: 21
                   }
                 ),
                 /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: fill(labels.hubv2_bulk_select, node.shortname) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-                  lineNumber: 369,
+                  lineNumber: 384,
                   columnNumber: 21
                 })
               ]
@@ -380,14 +408,14 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-              lineNumber: 365,
+              lineNumber: 380,
               columnNumber: 17
             }
           )
         ) : null,
         /* @__PURE__ */ jsxDEV(ImpactMark, { on: impact }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 372,
+          lineNumber: 387,
           columnNumber: 13
         }),
         isHexColour(node.bgcolor) ? (
@@ -403,7 +431,7 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-              lineNumber: 375,
+              lineNumber: 390,
               columnNumber: 17
             }
           )
@@ -411,22 +439,22 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-text", children: [
           /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-title", title: node.shortname, children: node.shortname }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-            lineNumber: 379,
+            lineNumber: 394,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(CardSub, { data }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-            lineNumber: 380,
+            lineNumber: 395,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 378,
+          lineNumber: 393,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(OpenButton, { data }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-          lineNumber: 382,
+          lineNumber: 397,
           columnNumber: 13
         })
       ]
@@ -435,42 +463,72 @@ const CompetencyNode = /* @__PURE__ */ __name(({ data, selected }) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 359,
+      lineNumber: 374,
       columnNumber: 9
     }
   );
 }, "CompetencyNode");
+const MORE_CLASSES = {
+  more: "local-dimensions-hubv2-card local-dimensions-hubv2-card-more",
+  busy: "local-dimensions-hubv2-card local-dimensions-hubv2-card-more local-dimensions-hubv2-card-more--busy",
+  failed: "local-dimensions-hubv2-card local-dimensions-hubv2-card-more local-dimensions-hubv2-card-more--failed"
+};
 const MoreNode = /* @__PURE__ */ __name(({ data }) => {
-  const { labels, loadMore, pagesize, rtl } = useCanvas();
-  const { parent, remaining } = data;
-  return /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card local-dimensions-hubv2-card-more", dir: rtl ? "rtl" : void 0, children: [
-    /* @__PURE__ */ jsxDEV(Handles, { source: false }, void 0, false, {
+  const { loadMore, rtl } = useCanvas();
+  const { parent, words } = data;
+  const onAsk = /* @__PURE__ */ __name((event) => {
+    event.currentTarget.closest(".react-flow__node")?.focus({ preventScroll: true });
+    loadMore(parent);
+  }, "onAsk");
+  return /* @__PURE__ */ jsxDEV(
+    "div",
+    {
+      dir: rtl ? "rtl" : void 0,
+      "aria-busy": words.state === "busy" ? true : void 0,
+      className: MORE_CLASSES[words.state],
+      onClick: words.action ? onAsk : void 0,
+      children: [
+        /* @__PURE__ */ jsxDEV(Handles, { source: false }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+          lineNumber: 435,
+          columnNumber: 13
+        }),
+        words.state === "busy" ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+          lineNumber: 436,
+          columnNumber: 39
+        }) : null,
+        words.state === "failed" ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+          lineNumber: 437,
+          columnNumber: 41
+        }) : null,
+        /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-card-ask", children: [
+          words.state === "more" ? null : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-card-lines", children: words.line }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+            lineNumber: 439,
+            columnNumber: 50
+          }),
+          words.action ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: words.state === "failed" ? "btn btn-link btn-sm p-0 nodrag nopan" : "btn btn-sm btn-outline-secondary nodrag nopan", tabIndex: -1, children: words.action }, void 0, false, {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+            lineNumber: 441,
+            columnNumber: 21
+          }) : null
+        ] }, void 0, true, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
+          lineNumber: 438,
+          columnNumber: 13
+        })
+      ]
+    },
+    void 0,
+    true,
+    {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-      lineNumber: 398,
-      columnNumber: 13
-    }),
-    /* @__PURE__ */ jsxDEV(
-      "button",
-      {
-        type: "button",
-        className: "btn btn-sm btn-outline-secondary nodrag nopan",
-        tabIndex: -1,
-        onClick: () => loadMore(parent),
-        children: fill(labels.hubv2_loadmore, String(Math.min(remaining, pagesize)))
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-        lineNumber: 399,
-        columnNumber: 13
-      }
-    )
-  ] }, void 0, true, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/Nodes.tsx",
-    lineNumber: 397,
-    columnNumber: 9
-  });
+      lineNumber: 433,
+      columnNumber: 9
+    }
+  );
 }, "MoreNode");
 export {
   CanvasContext,

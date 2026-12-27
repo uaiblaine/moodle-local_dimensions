@@ -1,0 +1,1 @@
+s/            retired = true;\n//;

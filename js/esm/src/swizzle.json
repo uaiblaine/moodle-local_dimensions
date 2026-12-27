@@ -71,6 +71,14 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/EmptyStructure": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Fallen": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/FormWindow": {
     "eject": "risky",
     "wrap": "risky"
@@ -208,6 +216,10 @@
     "wrap": "risky"
   },
   "hubv2/ShortcutsWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Skeleton": {
     "eject": "risky",
     "wrap": "risky"
   },

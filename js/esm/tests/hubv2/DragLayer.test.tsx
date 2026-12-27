@@ -30,6 +30,7 @@ import {ROOT} from '../../src/hubv2/tree';
 
 const labels = {
     'hubv2_drag_in': 'In {$a->parent}, position {$a->position} of {$a->total}', 'hubv2_drag_into': 'Child of {$a}, last',
+    'hubv2_drag_first': 'Child of {$a}, first',
     'hubv2_drag_intop': 'At the top level, position {$a->position} of {$a->total}', 'hubv2_drag_intotop': 'At the top level, last',
     'hubv2_drag_self': 'It cannot go inside itself', 'hubv2_drag_with': '+ {$a} children', 'hubv2_drag_with_one': '+ 1 child',
     'hubv2_drag_withsome': '+ its children',
@@ -70,6 +71,7 @@ describe('the words of a target', () => {
         ['In C3, position 2 of 5', place(3, 1, 5)],
         ['At the top level, position 1 of 4', place(ROOT, 0, 4)],
         ['Child of C3, last', place(3, 'last', null)],
+        ['Child of C3, first', place(3, 0, null)],
         ['At the top level, last', place(ROOT, 'last', 4)],
         ['It cannot go inside itself', {kind: 'refused'}],
         ['', {kind: 'same'}],

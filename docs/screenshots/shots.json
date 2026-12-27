@@ -282,6 +282,28 @@
     "viewport": "390x844"
   },
   {
+    "name": "hub-search-none",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "A search that found no competency says for which words, and what to do about it",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "type": ".local-dimensions-hubv2-search-field",
+        "text": "zzz"
+      },
+      {
+        "wait-for": "[data-region=\"search-empty\"]"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
     "name": "tracker",
     "user": "demo.student",
     "theme": "boost",

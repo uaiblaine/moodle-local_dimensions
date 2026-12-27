@@ -23,8 +23,8 @@
     without a reload, telling the mount by an event. Core mounts it wherever the markup lands, a pane re-rendered over AJAX
     included.
 
-    The mount's inner content, the workspace's empty frame with a plain link to core's own page of the structures, shows
-    until React commits, and stays when the client cannot load or runs no script.
+    The mount's inner content, the workspace's frame (local_dimensions/central/workspace_skeleton), shows until React
+    commits, and stays when the client cannot load or runs no script.
 
     The context line of the page (local_dimensions/central/contextbar) is covered while the workspace is shown.
 
@@ -32,7 +32,7 @@
     * contexttype (string) · selectedcategoryid (int) · selectedframeworkid (int)
     * view (string: outline, map or both)
     * mapprops (string json) · the workspace's props
-    * wayout (object) {url, label, waiting} · core's own page of the context's structures, and what is said meanwhile
+    * wayout, frame (objects) · what the frame draws, as local_dimensions/central/workspace_skeleton has them
 
     Example context (json):
     {
@@ -44,7 +44,24 @@
         "wayout": {
             "url": "https://example.com/admin/tool/lp/competencyframeworks.php?pagecontextid=1",
             "label": "Competency frameworks",
-            "waiting": "Loading the competency tree…"
+            "waiting": "Loading the competency structure…",
+            "slow": "This is taking longer than usual.",
+            "lost": "The workspace could not be opened."
+        },
+        "frame": {
+            "context": "System",
+            "contexticon": "fa-globe",
+            "structure": "Digital competences for teachers",
+            "view": "Both",
+            "narrowview": "Outline",
+            "layout": "both",
+            "outline": true,
+            "map": true,
+            "panel": true,
+            "rail": false,
+            "none": false,
+            "outlinewidth": 0,
+            "panelwidth": 420
         }
     }
 }}
@@ -57,12 +74,7 @@
             "component": "@moodle/lms/local_dimensions/bundle",
             "props": {{{mapprops}}}
         }
-        <div class="local-dimensions-hubv2-layout local-dimensions-hubv2-frame">
-            <div class="local-dimensions-hubv2-framebar">
-                <a class="local-dimensions-hubv2-frameway" href="{{wayout.url}}">{{wayout.label}}</a>
-            </div>
-            <p class="local-dimensions-hubv2-frameline">{{wayout.waiting}}</p>
-        </div>
+        {{> local_dimensions/central/workspace_skeleton}}
         {{/react}}
     </div>
 </div>

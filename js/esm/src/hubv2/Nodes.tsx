@@ -55,6 +55,7 @@ import {cardCount} from './graph';
 import type {CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
 import {isHexColour} from './html';
 import type {ItemMark} from './lenses';
+import type {MoreWords} from './morewords';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
@@ -80,6 +81,8 @@ export type CanvasActions = {
     // Whether the viewer may pick competencies for the bulk dock (a manager), and picking or releasing one.
     multiselect: boolean,
     pick: (id: number) => void,
+    // What stands under the structure's card while it has no competency and no tree says so (EmptyStructure.tsx).
+    empty: ReactNode,
 };
 
 /** The canvas's actions, provided by Hub. */
@@ -176,6 +179,9 @@ export const chevron = (expanded: boolean, rtl: boolean): string =>
  */
 const TOOLBAR_OVERLAP = 4;
 
+/** How far what says that the structure is empty stands under its card, in pixels. */
+const EMPTY_STANDS = 8;
+
 /** The toolbar's layer: above the zoomed one, under what stands at the map's foot. */
 const TOOLBAR_LAYER = {zIndex: 5};
 
@@ -227,7 +233,7 @@ const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: bool
  * @returns {ReactNode} The card.
  */
 export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, rtl} = useCanvas();
+    const {labels, rtl, empty} = useCanvas();
     const {hovered, turn} = useHover(ROOT);
     const {framework, count, findings, impact} = data as FrameworkData;
     const classes = ['local-dimensions-hubv2-card', 'local-dimensions-hubv2-card-framework'];
@@ -252,6 +258,13 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
             </div>
             {/* A relation whose end is under none of the cards drawn leads here. */}
             <Handles />
+            {empty ? (
+                <NodeToolbar isVisible position={Position.Bottom} offset={EMPTY_STANDS} style={TOOLBAR_LAYER}
+                    className="local-dimensions-hubv2-mapempty nodrag nopan">
+                    {/* React hands what is pressed in it to the card it is written in, which would be selected. */}
+                    <div dir={rtl ? 'rtl' : undefined} onClick={(event) => event.stopPropagation()}>{empty}</div>
+                </NodeToolbar>
+            ) : null}
         </div>
     );
 };
@@ -312,7 +325,7 @@ const CardSub = ({data}: {data: CompetencyData}): ReactNode => {
  */
 const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
     const {labels, rtl, toggle} = useCanvas();
-    const {node, expanded, childcount} = data;
+    const {node, expanded, opening, childcount} = data;
     if (!node.haschildren) {
         return null;
     }
@@ -333,13 +346,15 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
             type="button"
             className="local-dimensions-hubv2-open nodrag nopan"
             aria-expanded={expanded}
+            aria-busy={opening ? true : undefined}
             aria-label={count === null ? name : `${name}, ${fillCount(labels, 'hubv2_children', count)}`}
             tabIndex={-1}
             onClick={onToggle}
             onKeyDown={keepKeys}
         >
             {count === null ? null : <span aria-hidden="true">{count}</span>}
-            <i className={`fa ${chevron(expanded, rtl)}`} aria-hidden="true" />
+            {opening ? <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                : <i className={`fa ${chevron(expanded, rtl)}`} aria-hidden="true" />}
         </button>
     );
 };
@@ -384,22 +399,51 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
     );
 };
 
+/** Its classes by what it says, written whole for the stylesheet's test. */
+const MORE_CLASSES: Record<MoreWords['state'], string> = {
+    more: 'local-dimensions-hubv2-card local-dimensions-hubv2-card-more',
+    busy: 'local-dimensions-hubv2-card local-dimensions-hubv2-card-more local-dimensions-hubv2-card-more--busy',
+    failed: 'local-dimensions-hubv2-card local-dimensions-hubv2-card-more local-dimensions-hubv2-card-more--failed',
+};
+
 /**
- * The pseudo-node after a partly loaded branch: loads the parent's next page.
+ * The pseudo-node in the place of children that are not read: loads the parent's next page, says that it is on its way, or that it
+ * was lost, and asks for it again.
+ *
+ * All of the card is pressed for it, as the tree's row is: a finger misses the button, which is a line of small text. The press
+ * gives the focus to the item and not to its button, which goes while the page is on its way.
  *
  * @param {object} props The node's props.
  * @returns {ReactNode} The card.
  */
 export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, loadMore, pagesize, rtl} = useCanvas();
-    const {parent, remaining} = data as MoreData;
+    const {loadMore, rtl} = useCanvas();
+    const {parent, words} = data as MoreData;
+    /**
+     * Ask for the page.
+     *
+     * @param {object} event The click.
+     * @returns {void}
+     */
+    const onAsk = (event: MouseEvent<HTMLElement>): void => {
+        event.currentTarget.closest<HTMLElement>('.react-flow__node')?.focus({preventScroll: true});
+        loadMore(parent);
+    };
     return (
-        <div className="local-dimensions-hubv2-card local-dimensions-hubv2-card-more" dir={rtl ? 'rtl' : undefined}>
+        <div dir={rtl ? 'rtl' : undefined} aria-busy={words.state === 'busy' ? true : undefined}
+            className={MORE_CLASSES[words.state]} onClick={words.action ? onAsk : undefined}>
             <Handles source={false} />
-            <button type="button" className="btn btn-sm btn-outline-secondary nodrag nopan" tabIndex={-1}
-                onClick={() => loadMore(parent)}>
-                {fill(labels.hubv2_loadmore, String(Math.min(remaining, pagesize)))}
-            </button>
+            {words.state === 'busy' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : null}
+            {words.state === 'failed' ? <i className="fa fa-triangle-exclamation" aria-hidden="true" /> : null}
+            <div className="local-dimensions-hubv2-card-ask">
+                {words.state === 'more' ? null : <span className="local-dimensions-hubv2-card-lines">{words.line}</span>}
+                {words.action ? (
+                    <button type="button" className={words.state === 'failed' ? 'btn btn-link btn-sm p-0 nodrag nopan'
+                        : 'btn btn-sm btn-outline-secondary nodrag nopan'} tabIndex={-1}>
+                        {words.action}
+                    </button>
+                ) : null}
+            </div>
         </div>
     );
 };

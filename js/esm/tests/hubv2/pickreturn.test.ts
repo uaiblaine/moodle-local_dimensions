@@ -111,6 +111,16 @@ describe('a set brought back', () => {
         const lost = {...host, read: () => Promise.reject(new Error('lost'))};
         await expect(bring(kept([[14, [1]]]), lost)).rejects.toThrow('lost');
     });
+
+    it('brings back those of the other branches when one cannot be read, and fails all the same', async() => {
+        server[3] = [31];
+        const lost = {...host, read: (parent: number, atleast: number) =>
+            (parent === 1 ? Promise.reject(new Error('lost')) : host.read(parent, atleast))};
+        await expect(bring(kept([[14, [1]], [111, [1, 11]], [31, [3]]]), lost)).rejects.toThrow('lost');
+        expect([host.has(31), host.has(14)]).toEqual([true, false]);
+        // Those of the lost branch are not looked for elsewhere, as if somebody had moved them.
+        expect(asked).toEqual(['3:1']);
+    });
 });
 
 describe('a set kept', () => {

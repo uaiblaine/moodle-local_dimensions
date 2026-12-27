@@ -29,7 +29,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {isExpanded, setExpanded, visibleItems} from './tree';
+import {ROOT, hasBranch, isExpanded, setExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 
 /**
@@ -44,7 +44,7 @@ export const EXPAND_ALL_BOUND = 500;
 export type ExpandStep = {
     // Closed parents whose children are loaded: open them.
     open: number[],
-    // Closed parents never opened: load their first page, then open them.
+    // Parents nothing was read of, closed or lost: load their first page, then open them.
     load: number[],
     // Whether the walk stops at the bound with closed parents left.
     capped: boolean,
@@ -64,17 +64,19 @@ export const visibleCount = (tree: Tree): number => visibleItems(tree).filter((i
  * Every closed parent at the shallowest depth that has one is taken in the order the panes draw
  * them, as long as the competencies it would add fit under the bound: a loaded branch adds what
  * opening it shows (its children and any open branches below them), an unloaded one is counted as a
- * full first page. The first parent that does not fit ends the walk.
+ * full first page. The first parent that does not fit ends the walk. A branch that was lost is asked for again, once: the walk
+ * says which it has lost itself.
  *
  * @param {object} tree The tree.
  * @param {number} bound The most competencies to show.
  * @param {number} pagesize The size of a first page.
+ * @param {Set} lost The parents whose page this walk asked for in vain.
  * @returns {object} The step: nothing to open and not capped when every visible branch is open.
  */
-export const expandStep = (tree: Tree, bound: number, pagesize: number): ExpandStep => {
+export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: ReadonlySet<number> = new Set()): ExpandStep => {
     const closed = visibleItems(tree).flatMap((item) => (
-        item.kind === 'competency' && tree.nodes[item.id]?.haschildren && !isExpanded(tree, item.id)
-            ? [{id: item.id, depth: item.depth}] : []
+        item.kind === 'competency' && tree.nodes[item.id]?.haschildren && !lost.has(item.id)
+            && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{id: item.id, depth: item.depth}] : []
     ));
     if (closed.length === 0) {
         return {open: [], load: [], capped: false};
@@ -107,4 +109,5 @@ export const expandStep = (tree: Tree, bound: number, pagesize: number): ExpandS
  * @param {object} tree The tree.
  * @returns {object} The new tree.
  */
-export const collapseAll = (tree: Tree): Tree => (tree.expanded.length === 0 ? tree : {...tree, expanded: []});
+export const collapseAll = (tree: Tree): Tree => (tree.expanded.length === 0 ? tree
+    : {...tree, expanded: [], failed: tree.failed.filter((id) => id === ROOT)});

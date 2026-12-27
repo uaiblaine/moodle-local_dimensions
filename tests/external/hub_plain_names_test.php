@@ -282,8 +282,11 @@ final class hub_plain_names_test extends \advanced_testcase {
         $workspace = (new structure(['contexttype' => 'system', 'frameworkid' => $f['frameworkid']]))
             ->export_for_template($PAGE->get_renderer('core'));
         $html = $OUTPUT->render_from_template('local_dimensions/central/structure', $workspace);
-        $this->assertStringNotContainsString(self::NAME_HTML, $html);
-        $this->assertStringNotContainsString('"shortname":"' . self::NAME . '"', $html);
+        // Outside of it the name is written once, escaped, in the frame that stands there until the canvas comes.
+        $this->assert_escaped_once($html);
+        $this->assertSame(1, substr_count($html, self::NAME_HTML));
+        $this->assertStringContainsString('<span class="local-dimensions-hubv2-frameword">' . self::NAME_HTML . '</span>', $html);
+        $this->assertStringNotContainsString(self::NAME, $html);
         $props = json_decode($workspace['mapprops'], true);
         $this->assertSame(self::NAME, $props['framework']['shortname']);
         // The picker's row of the same structure is plain too.
