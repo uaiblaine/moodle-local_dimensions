@@ -21,8 +21,8 @@
  * (usedeletion.ts). Every write asks for the right again, in the context the structure lives in.
  *
  * An import may take minutes, and its window can be left. One that ends while it is open leads to the structure; one that ends
- * after leads nowhere, and is told: in the page, and of the structure shown in the workspace's message, with the way to see it as
- * it is now.
+ * after leads nowhere, and is told by the workspace on the page by then, which need not be the one it was asked in: of the
+ * structure shown in the workspace's message, with the way to see it as it is now; of any other in the page, with where it is.
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
@@ -47,7 +47,8 @@ import type {ActionId} from './commands';
 import {helpsToHide, involvedOfStructure} from './deletion';
 import type {FormWindowProps} from './FormWindow';
 import {escapeHtml} from './html';
-import {leaveImport} from './importing';
+import {leaveImport, tellImported, useImported} from './importing';
+import type {Imported} from './importing';
 import type {MoveWords} from './move';
 import {isGone, isRefusal} from './moves';
 import {track} from './pending';
@@ -57,6 +58,7 @@ import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
 import type {StructureItem, Structures} from './types';
 import type {DeletionSubject} from './usedeletion';
+import {tellOnceFree} from './untold';
 import type {Places} from './useplace';
 
 /** The framework's form. */
@@ -122,11 +124,15 @@ export type StructuresOver = {
 export type StructuresHost = {
     labels: Labels,
     structures: Structures,
+    // The name of the context they are in, the plain spelling.
+    place: string,
     places: Places,
     // Open the form's window, and whether one is open as of this moment.
     openForm: (form: StructureForm) => void,
     formOpen: () => boolean,
     over?: StructuresOver,
+    // Where no structure is shown: one is there now, with what is to be said of it.
+    came?: (frameworkid: number, words: string) => void,
 };
 
 /** Run an action; `target` is null for those about no one structure, `from` the button of the bar that asked. */
@@ -181,7 +187,7 @@ export const useStructures = (host: StructuresHost): RunStructure => {
     const latest = useRef(host);
     latest.current = host;
     // An initialiser, which runs at the mount alone.
-    const [run] = useState((): RunStructure => {
+    const [{run, tellMade}] = useState((): {run: RunStructure, tellMade: (made: Imported) => void} => {
         /**
          * Say something in the page.
          *
@@ -318,9 +324,10 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                  * What the form's "Configure scale" opens.
                  *
                  * @param {HTMLElement} host The element core draws the form in.
+                 * @param {boolean} ready Whether the form takes changes.
                  * @returns {object} It.
                  */
-                beside: (host) => <ScaleOfForm labels={labels} host={host} />,
+                beside: (host, ready) => <ScaleOfForm labels={labels} host={host} ready={ready} />,
                 links: canscalespage ? (
                     <a className="btn btn-link p-0 local-dimensions-hubv2-window-link" href={scalesurl} target="_blank"
                         rel="noopener noreferrer">
@@ -364,31 +371,45 @@ export const useStructures = (host: StructuresHost): RunStructure => {
         };
 
         /**
-         * Tell that an import ended, and show its structure to somebody who waited for it. Whoever closed the window is on
-         * something else: the structure they look at may be the one that was updated, and is not drawn again under them.
+         * What is said of every import that went through.
          *
-         * @param {*} answer The server's answer.
-         * @param {boolean} late Whether the window was closed meanwhile.
+         * @param {object} made What it made.
+         * @returns {string} The words.
+         */
+        const doneWords = ({count}: Imported): string =>
+            fillObject(latest.current.labels.central_frameworks_import_done, {count: String(count)});
+
+        /**
+         * Say in the page what an import made, and in which list it is: the page may be on another context by now, or on no list.
+         *
+         * @param {object} made What it made.
          * @returns {void}
          */
-        const imported = (answer: unknown, late: boolean): void => {
-            const {labels, places, over} = latest.current;
-            const {frameworkid, competencycount} = (answer ?? {}) as {frameworkid?: number, competencycount?: number};
-            const made = Number(frameworkid ?? 0);
-            const done = fillObject(labels.central_frameworks_import_done, {count: String(Number(competencycount ?? 0))});
-            if (!late) {
-                say(done);
-                if (!places.leaving()) {
-                    places.show(made, {from: 'structure', led: true});
-                }
-                return;
-            }
-            if (over && over.shownid === made && !places.leaving()) {
-                const words = `${done} ${labels.hubv2_import_updated}`;
-                over.notify(made, {text: words, said: words, failed: false}, () => over.again(null), labels.hubv2_import_show);
+        const sayWhere = (made: Imported): void => {
+            const where = fill(latest.current.labels.hubv2_import_inlistof, made.place);
+            say(`${doneWords(made)} ${escapeHtml(where)}`, {type: 'success', autohide: false});
+        };
+
+        /**
+         * Tell what an import made while this is on the page, whichever workspace asked for it. The structure shown may be the one
+         * it updated, and is not drawn again under the person.
+         *
+         * @param {object} made What it made.
+         * @returns {void}
+         */
+        const told = (made: Imported): void => {
+            const {labels, structures, over, came} = latest.current;
+            const here = made.contextid === structures.contextid;
+            if (over?.shownid === made.frameworkid) {
+                const words = `${doneWords(made)} ${labels.hubv2_import_updated}`;
+                over.notify(made.frameworkid, {text: words, said: words, failed: false}, () => over.again(null),
+                    labels.hubv2_import_show);
+            } else if (here && over) {
+                say(`${doneWords(made)} ${labels.hubv2_import_inlist}`, {type: 'success', autohide: false});
+            } else if (here && came) {
+                came(made.frameworkid, doneWords(made));
             } else {
-                // The hub with no structure has no list to look in.
-                say(over ? `${done} ${labels.hubv2_import_inlist}` : done, {type: 'success', autohide: false});
+                sayWhere(made);
             }
         };
 
@@ -404,11 +425,33 @@ export const useStructures = (host: StructuresHost): RunStructure => {
              *
              * @returns {void}
              */
-            const tellLost = (): void => say(latest.current.labels.hubv2_import_lost, {type: 'danger', autohide: false});
-            const {labels, structures: {contextid}} = latest.current;
+            const tellLost = (): void => tellOnceFree(() => say(lost, {type: 'danger', autohide: false}));
+            const {labels, structures: {contextid}, place, over} = latest.current;
             if (latest.current.formOpen()) {
                 return;
             }
+            // Where there is no structure there is no list to look in.
+            const lost = over ? labels.hubv2_import_lost : labels.hubv2_import_lost_first;
+            /**
+             * Tell that it ended, and show its structure to somebody who waited for it. Whoever closed the window is on something
+             * else, and is taken nowhere.
+             *
+             * @param {*} answer The server's answer.
+             * @param {boolean} late Whether the window was closed meanwhile.
+             * @returns {void}
+             */
+            const imported = (answer: unknown, late: boolean): void => {
+                const {frameworkid, competencycount} = (answer ?? {}) as {frameworkid?: number, competencycount?: number};
+                const made = {frameworkid: Number(frameworkid ?? 0), count: Number(competencycount ?? 0), contextid, place};
+                if (late) {
+                    tellImported(made, () => sayWhere(made));
+                    return;
+                }
+                say(doneWords(made));
+                if (!latest.current.places.leaving()) {
+                    latest.current.places.show(made.frameworkid, {from: 'structure', led: true});
+                }
+            };
             latest.current.openForm({
                 formclass: IMPORT_FORM_CLASS,
                 title: labels.central_frameworks_import_title,
@@ -420,9 +463,13 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                     sending: labels.central_frameworks_importing,
                     waiting: labels.hubv2_import_waiting,
                     leavetitle: labels.hubv2_import_leave_title,
-                    leave: labels.hubv2_import_leave,
-                    lost: labels.hubv2_import_lost,
+                    leave: over ? labels.hubv2_import_leave : labels.hubv2_import_leave_first,
+                    lost,
                     refusedlate: labels.hubv2_import_refusedlate,
+                    // The server keeps the person's session then, so that nothing they do meets the structure half written.
+                    ticked: {
+                        box: 'updateexisting', waiting: labels.hubv2_import_waiting_update, leave: labels.hubv2_import_leave_update,
+                    },
                 },
                 /**
                  * Keep the list saying that it goes on.
@@ -539,7 +586,15 @@ export const useStructures = (host: StructuresHost): RunStructure => {
             }
         };
 
-        return (id, target, from) => {
+        /**
+         * Run an action.
+         *
+         * @param {string} id The action.
+         * @param {object|null} target The structure.
+         * @param {string|null} from The button of the bar that asked.
+         * @returns {void}
+         */
+        const act: RunStructure = (id, target, from) => {
             if ((id === 'fwhide' || id === 'fwshow') && target) {
                 setVisibility(target, id === 'fwshow');
                 return;
@@ -561,6 +616,16 @@ export const useStructures = (host: StructuresHost): RunStructure => {
                 .catch((error: unknown) => (target && isGone(error) ? tellGone(target) : notifyError(error)))
                 .catch(notifyError);
         };
+        return {run: act, tellMade: told};
+    });
+    useImported({
+        /**
+         * Whether the workspace is on the page.
+         *
+         * @returns {boolean} Whether it is.
+         */
+        here: () => !latest.current.places.leaving(),
+        tell: tellMade,
     });
     return run;
 };

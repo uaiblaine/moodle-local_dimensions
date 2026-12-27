@@ -5,8 +5,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * "Configure scale": which value a competency gets when it is completed, the default, and which values count as proficient.
  *
  * It saves nothing: "Apply" hands the marks to the form that asked, which saves them. Core stores no scale without both, so a
- * column without a mark is told under the table, and its first control has the focus. A default that is not proficient, and marks
- * changed on a scale that ratings were given on, are told and left to the person: core allows both.
+ * column without a mark is told under the values, in sight however many they are, and its first control has the focus. A default
+ * that is not proficient, and marks changed on a scale that ratings were given on, are told and left to the person: core allows
+ * both.
  *
  * The values are core's, read as the window opens; the marks are those the form holds, and none for another scale.
  *
@@ -36,122 +37,107 @@ const Table = /* @__PURE__ */ __name(({ labels, id, values, marks, told, onChang
     "aria-invalid": told.includes(column) ? true : void 0,
     "aria-describedby": told.includes(column) ? `${id}-wrong-${column}` : void 0
   }), "wrong");
-  return /* @__PURE__ */ jsxDEV(Fragment, { children: [
-    /* @__PURE__ */ jsxDEV("table", { className: "table-reboot local-dimensions-hubv2-scaletable", children: [
-      /* @__PURE__ */ jsxDEV("thead", { children: /* @__PURE__ */ jsxDEV("tr", { children: [
-        /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scalevalue }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 116,
-          columnNumber: 25
-        }),
-        /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scaledefault }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 117,
-          columnNumber: 25
-        }),
-        /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scaleproficient }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 118,
-          columnNumber: 25
-        })
-      ] }, void 0, true, {
+  return /* @__PURE__ */ jsxDEV("table", { className: "table-reboot local-dimensions-hubv2-scaletable", children: [
+    /* @__PURE__ */ jsxDEV("thead", { children: /* @__PURE__ */ jsxDEV("tr", { children: [
+      /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scalevalue }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 115,
+        lineNumber: 116,
         columnNumber: 21
-      }) }, void 0, false, {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 114,
-        columnNumber: 17
       }),
-      /* @__PURE__ */ jsxDEV("tbody", { children: values.map((value, index) => /* @__PURE__ */ jsxDEV("tr", { children: [
-        /* @__PURE__ */ jsxDEV("th", { scope: "row", children: /* @__PURE__ */ jsxDEV("bdi", { children: value.name }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 124,
-          columnNumber: 45
-        }) }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 124,
-          columnNumber: 29
-        }),
-        /* @__PURE__ */ jsxDEV("td", { children: /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-rulecheck", children: /* @__PURE__ */ jsxDEV(
-          "input",
-          {
-            type: "radio",
-            name: GROUP,
-            id: index === 0 ? `${id}-default` : void 0,
-            checked: marks.chosen === value.id,
-            "aria-label": fill(labels.hubv2_scale_default_of, value.name),
-            ...wrong("default"),
-            onChange: () => onChange({ ...marks, chosen: value.id })
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-            lineNumber: 127,
-            columnNumber: 37
-          }
-        ) }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 126,
-          columnNumber: 33
-        }) }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 125,
-          columnNumber: 29
-        }),
-        /* @__PURE__ */ jsxDEV("td", { children: /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-rulecheck", children: /* @__PURE__ */ jsxDEV(
-          "input",
-          {
-            type: "checkbox",
-            id: index === 0 ? `${id}-proficient` : void 0,
-            checked: marks.proficient.includes(value.id),
-            "aria-label": fill(labels.hubv2_scale_proficient_of, value.name),
-            ...wrong("proficient"),
-            onChange: ({ target: { checked } }) => onChange({ ...marks, proficient: checked ? [...marks.proficient, value.id] : marks.proficient.filter((one) => one !== value.id) })
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-            lineNumber: 135,
-            columnNumber: 37
-          }
-        ) }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 134,
-          columnNumber: 33
-        }) }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 133,
-          columnNumber: 29
-        })
-      ] }, value.id, true, {
+      /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scaledefault }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 123,
-        columnNumber: 25
-      })) }, void 0, false, {
+        lineNumber: 117,
+        columnNumber: 21
+      }),
+      /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.central_frameworks_scaleproficient }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 121,
-        columnNumber: 17
+        lineNumber: 118,
+        columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-      lineNumber: 113,
+      lineNumber: 115,
+      columnNumber: 17
+    }) }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+      lineNumber: 114,
       columnNumber: 13
     }),
-    told.length > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-scalewrong", children: told.map((column) => /* @__PURE__ */ jsxDEV("p", { id: `${id}-wrong-${column}`, className: "local-dimensions-hubv2-rulewrong mb-0", children: labels[FAULTS[column]] }, column, false, {
+    /* @__PURE__ */ jsxDEV("tbody", { children: values.map((value, index) => /* @__PURE__ */ jsxDEV("tr", { children: [
+      /* @__PURE__ */ jsxDEV("th", { scope: "row", children: /* @__PURE__ */ jsxDEV("bdi", { children: value.name }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 124,
+        columnNumber: 41
+      }) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 124,
+        columnNumber: 25
+      }),
+      /* @__PURE__ */ jsxDEV("td", { children: /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-rulecheck", children: /* @__PURE__ */ jsxDEV(
+        "input",
+        {
+          type: "radio",
+          name: GROUP,
+          id: index === 0 ? `${id}-default` : void 0,
+          checked: marks.chosen === value.id,
+          "aria-label": fill(labels.hubv2_scale_default_of, value.name),
+          ...wrong("default"),
+          onChange: () => onChange({ ...marks, chosen: value.id })
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+          lineNumber: 127,
+          columnNumber: 33
+        }
+      ) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 126,
+        columnNumber: 29
+      }) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 125,
+        columnNumber: 25
+      }),
+      /* @__PURE__ */ jsxDEV("td", { children: /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-rulecheck", children: /* @__PURE__ */ jsxDEV(
+        "input",
+        {
+          type: "checkbox",
+          id: index === 0 ? `${id}-proficient` : void 0,
+          checked: marks.proficient.includes(value.id),
+          "aria-label": fill(labels.hubv2_scale_proficient_of, value.name),
+          ...wrong("proficient"),
+          onChange: ({ target: { checked } }) => onChange({ ...marks, proficient: checked ? [...marks.proficient, value.id] : marks.proficient.filter((one) => one !== value.id) })
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+          lineNumber: 135,
+          columnNumber: 33
+        }
+      ) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 134,
+        columnNumber: 29
+      }) }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 133,
+        columnNumber: 25
+      })
+    ] }, value.id, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-      lineNumber: 150,
-      columnNumber: 25
+      lineNumber: 123,
+      columnNumber: 21
     })) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-      lineNumber: 148,
-      columnNumber: 17
-    }) : null
+      lineNumber: 121,
+      columnNumber: 13
+    })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-    lineNumber: 111,
+    lineNumber: 113,
     columnNumber: 9
   });
 }, "Table");
@@ -238,21 +224,26 @@ const ScaleWindow = /* @__PURE__ */ __name((props) => {
       width: "small",
       onDismiss: dismiss,
       onLostFocus,
+      fault: told.length > 0 ? told.map((column) => /* @__PURE__ */ jsxDEV("p", { id: `${id}-wrong-${column}`, className: "local-dimensions-hubv2-rulewrong mb-0", children: labels[FAULTS[column]] }, column, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
+        lineNumber: 271,
+        columnNumber: 17
+      })) : null,
       warningid: `${id}-loss`,
       warning: lines.length > 0 ? lines.map((line) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-noteline", children: line }, line, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 281,
+        lineNumber: 277,
         columnNumber: 17
       })) : null,
       foot: /* @__PURE__ */ jsxDEV(Fragment, { children: [
         /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: status }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 285,
+          lineNumber: 281,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: dismiss, children: labels["core:cancel"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 286,
+          lineNumber: 282,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -269,45 +260,45 @@ const ScaleWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-            lineNumber: 287,
+            lineNumber: 283,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 284,
+        lineNumber: 280,
         columnNumber: 17
       }),
       children: /* @__PURE__ */ jsxDEV("div", { ref: body, tabIndex: -1, children: [
         failed ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-rulefailed", children: [
           /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubv2_scale_unread }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-            lineNumber: 296,
+            lineNumber: 292,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary btn-sm", onClick: retry, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-            lineNumber: 297,
+            lineNumber: 293,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 295,
+          lineNumber: 291,
           columnNumber: 21
         }) : null,
         !failed && !values ? /* @__PURE__ */ jsxDEV(Skeleton, {}, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 302,
+          lineNumber: 298,
           columnNumber: 39
         }) : null,
         values ? /* @__PURE__ */ jsxDEV(Table, { labels, id, values, marks, told, onChange: change }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-          lineNumber: 303,
+          lineNumber: 299,
           columnNumber: 27
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-        lineNumber: 293,
+        lineNumber: 289,
         columnNumber: 13
       })
     },
@@ -315,7 +306,7 @@ const ScaleWindow = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-      lineNumber: 278,
+      lineNumber: 268,
       columnNumber: 9
     }
   );
@@ -324,21 +315,21 @@ const ScaleWindow = /* @__PURE__ */ __name((props) => {
     question.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-    lineNumber: 307,
+    lineNumber: 303,
     columnNumber: 12
   });
 }, "ScaleWindow");
 const Skeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: SKELETON.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-window-skfield" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-  lineNumber: 319,
+  lineNumber: 315,
   columnNumber: 17
 }) }, row, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-  lineNumber: 318,
+  lineNumber: 314,
   columnNumber: 13
 })) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleWindow.tsx",
-  lineNumber: 316,
+  lineNumber: 312,
   columnNumber: 5
 }), "Skeleton");
 var ScaleWindow_default = ScaleWindow;

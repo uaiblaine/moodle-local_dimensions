@@ -496,13 +496,18 @@ class competency_dynamic_form extends \core_form\dynamic_form {
      * What is wrong with a scale of the competency's own, which core's save would refuse with an exception and no field.
      *
      * The rules are competency::validate_scaleid()'s and validate_scaleconfiguration()'s. The structure's scale is always let back
-     * in, as there.
+     * in, as there. A scale the select no longer offers, as one deleted since it was drawn, is dropped from the values: that is no
+     * choice of the structure's.
      *
-     * @param int $scaleid The scale sent, 0 for the structure's.
-     * @param string $configuration The marks sent with it.
+     * @param array $data The submitted values.
      * @return string The refusal, '' for none.
      */
-    private function scale_error(int $scaleid, string $configuration): string {
+    private function scale_error(array $data): string {
+        if (!isset($data['scaleid']) && $this->optional_param('scaleid', 0, PARAM_INT) > 0) {
+            return get_string('competency_scale_gone', 'local_dimensions');
+        }
+        $scaleid = (int) ($data['scaleid'] ?? 0);
+        $configuration = (string) ($data['scaleconfiguration'] ?? '');
         if ($scaleid <= 0) {
             return '';
         }
@@ -539,7 +544,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
             $errors['parentid'] = $parenterror;
         }
 
-        $scaleerror = $this->scale_error((int) ($data['scaleid'] ?? 0), (string) ($data['scaleconfiguration'] ?? ''));
+        $scaleerror = $this->scale_error($data);
         if ($scaleerror !== '') {
             $errors['scaleid'] = $scaleerror;
         }

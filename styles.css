@@ -9681,6 +9681,13 @@ p.local-dimensions-hubv2-popline {
     gap: 0.5rem;
 }
 
+.local-dimensions-hubv2-emptysaid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .local-dimensions-hubv2-oempty-title {
     margin: 0;
     color: var(--local-dimensions-ink);
@@ -13927,12 +13934,11 @@ button.local-dimensions-hubv2-linkname:hover {
     height: 1.25rem;
 }
 
-/* What is missing stands under the values, and in sight however many they are. */
-.local-dimensions-hubv2-scalewrong {
-    position: sticky;
-    bottom: -1rem;
-    padding: 0.5rem 0;
-    background-color: var(--local-dimensions-surface);
+/* What is wrong with what a window holds stands under it, over the buttons: in what scrolls it would lie over the control that has
+   the focus. */
+.local-dimensions-hubv2-window-fault {
+    flex: none;
+    padding: 0.5rem 1rem 0.75rem;
 }
 
 @media (max-height: 30rem) {
@@ -13952,8 +13958,7 @@ button.local-dimensions-hubv2-linkname:hover {
         overflow-y: visible;
     }
 
-    .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scaletable thead th,
-    .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scalewrong {
+    .local-dimensions-hubv2-window--small .local-dimensions-hubv2-scaletable thead th {
         position: static;
     }
 }

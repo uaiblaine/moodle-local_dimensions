@@ -37,7 +37,7 @@
 
 import type {ChangeCheckerModule, DynamicFormModule} from './amd';
 import {
-    asModalform, editorsIn, firstRefused, isChanged, keepInView, placeNamed, quietValues, refusalIn,
+    asModalform, editorsIn, focusRefused, isChanged, keepInView, placeNamed, quietValues, refusalIn,
 } from './formdom';
 import {PATIENCE, nextPhase, takes} from './formphase';
 import type {Happening, Phase} from './formphase';
@@ -223,9 +223,8 @@ export const hostForm = (host: HTMLElement, modules: FormModules, request: {form
         // Dynamicform has drawn the new form by now, and the observer has not been told yet.
         onDrawn();
         happen('refused');
-        const field = form ? firstRefused(form) : null;
+        const field = form ? focusRefused(form) : null;
         if (form && field) {
-            field.focus();
             letgo = keepInView(form, field);
         }
     });

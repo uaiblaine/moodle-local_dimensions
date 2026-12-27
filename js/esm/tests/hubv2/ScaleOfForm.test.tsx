@@ -43,6 +43,8 @@ const labels = new Proxy({
     'hubv2_scale_choose': 'CHOOSE', 'central_frameworks_scaleconfigured': 'Configured',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 
+let drawn: ReturnType<typeof render>;
+
 // Two forms on a page have no id in common.
 let serial = 0;
 
@@ -69,7 +71,7 @@ const formOf = (attributes: string = '', summary: string | null = 'Configured'):
 const draw = (html: string): HTMLElement => {
     document.body.innerHTML = `<div id="other">${formOf()}</div><div id="host">${html}</div>`;
     const host = document.getElementById('host') as HTMLElement;
-    render(<ScaleOfForm labels={labels} host={host} />);
+    drawn = render(<ScaleOfForm labels={labels} host={host} ready={true} />);
     return host;
 };
 const scaleIn = (host: Element): HTMLSelectElement => host.querySelector('select') as HTMLSelectElement;
@@ -86,6 +88,16 @@ describe('the button of the form', () => {
     it('opens the window over what the form holds, and takes the press', () => {
         expect(press(draw(formOf()))).toBe(false);
         expect(shown).toMatchObject({scaleid: 5, name: 'Grades', config: 'STORED', inuse: false});
+    });
+
+    it('opens nothing while the form is being saved, whose window would take the marks with it', () => {
+        const host = draw(formOf());
+        drawn.rerender(<ScaleOfForm labels={labels} host={host} ready={false} />);
+        expect(press(host)).toBe(false);
+        expect(shown).toBeNull();
+        drawn.rerender(<ScaleOfForm labels={labels} host={host} ready={true} />);
+        press(host);
+        expect(shown).toMatchObject({scaleid: 5});
     });
 
     it('says that ratings were given on a scale the form froze', () => {

@@ -47,6 +47,8 @@ export type WindowProps = {
     onDismiss: () => void,
     // Where the focus goes on close when the element that had it is gone.
     onLostFocus: () => void,
+    // What is wrong with what it holds, over the footer too. In what scrolls it would lie over the control that has the focus.
+    fault?: ReactNode,
     // What it warns of, right over the footer: it stays in sight however far the body is scrolled.
     warning?: ReactNode,
     // The id of what it warns of, for the button it is about to be described by.
@@ -66,7 +68,8 @@ const WIDTHS = {small: 'local-dimensions-hubv2-window--small', medium: 'local-di
  * @returns {ReactNode} The window.
  */
 const Window = (props: WindowProps): ReactNode => {
-    const {labels, title, busy, fits = false, width, onDismiss, onLostFocus, warning, warningid, foot, children} = props;
+    const {labels, title, busy, fits = false, width, onDismiss, onLostFocus, fault, warning, warningid, foot,
+        children} = props;
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
     return (
@@ -83,6 +86,7 @@ const Window = (props: WindowProps): ReactNode => {
                 </button>
             </div>
             <div className="local-dimensions-hubv2-window-body">{children}</div>
+            {fault ? <div className="local-dimensions-hubv2-window-fault">{fault}</div> : null}
             {warning ? (
                 <div className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-dialog-loss">
                     <i className="fa fa-triangle-exclamation" aria-hidden="true" />

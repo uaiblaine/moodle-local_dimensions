@@ -140,6 +140,10 @@ describe('"Apply"', () => {
         expect([screen.getByText('NO DEFAULT'), screen.getByText('NONE PROFICIENT')]).toHaveLength(2);
         expect(radio('Not yet')).toHaveFocus();
         expect(radio('Not yet')).toHaveAccessibleDescription('NO DEFAULT');
+        // In what scrolls it would lie over the control the keys are on.
+        const scroller = radio('Not yet').closest('.local-dimensions-hubv2-window-body');
+        expect(scroller).not.toBeNull();
+        expect(scroller).not.toContainElement(screen.getByText('NO DEFAULT'));
         fireEvent.click(radio('Done'));
         expect(screen.queryByText('NO DEFAULT')).toBeNull();
         expect(screen.getByText('NONE PROFICIENT')).toBeInTheDocument();

@@ -24,6 +24,7 @@ import { escapeHtml } from "./html";
 import { isRefusal } from "./moves";
 import { track } from "./pending";
 import { fill } from "./strings";
+import { announceDrawing } from "./untold";
 const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
   const pane = useRef(null);
   useEffect(() => {
@@ -47,11 +48,14 @@ const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
     }
   }, "stay");
   const redraw = /* @__PURE__ */ __name(async (prepare, draw, refused, over) => {
+    const drawing = announceDrawing(() => root.current?.isConnected === true);
     const page = await load("local_dimensions/central/structure").catch((error) => {
       over?.();
+      drawing.end();
       throw error;
     });
     page.whenNothingIsOpen(() => {
+      drawing.begin();
       const from = prepare();
       if (from !== null) {
         noteFocus(from);
@@ -60,7 +64,7 @@ const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
         over?.();
         stay(from);
         return refused(error);
-      }).catch(notifyError);
+      }).catch(notifyError).then(drawing.end, drawing.end);
     });
   }, "redraw");
   const show = /* @__PURE__ */ __name((frameworkid, options = {}) => {

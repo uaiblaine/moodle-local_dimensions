@@ -849,6 +849,113 @@ final class framework_csv_importer_test extends \advanced_testcase {
     }
 
     /**
+     * Take a category's context away, as the end of its deletion by somebody else does. The structure that is being imported is
+     * in a transaction still open, so the deletion finds none to take with it.
+     *
+     * @param \context $context The category's context.
+     * @return void
+     */
+    private function lose_context(\context $context): void {
+        global $DB;
+        $this->assertSame(CONTEXT_COURSECAT, (int) $context->contextlevel);
+        $DB->delete_records('context', ['id' => $context->id]);
+    }
+
+    /**
+     * A category deleted while its import waits for another, or while it writes, refuses the import whole: its structure would be
+     * where nobody can open or delete it.
+     *
+     * Change that must make it fail: trust the context the request has read, before the first write or after the last.
+     *
+     * @return void
+     */
+    public function test_a_category_deleted_meanwhile_refuses_the_import(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        // The importer's transaction must be the outermost one, as it is in a request.
+        $this->preventResetByRollback();
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
+        $dg = $this->getDataGenerator();
+        $CFG->lock_factory = \local_dimensions\held_lock_factory::class;
+        \local_dimensions\held_lock_factory::$held = [];
+        $refused = function (\context $context): void {
+            $before = $this->write_counts();
+            try {
+                (new framework_csv_importer($this->parsed_with_scales('Brand,New', ''), $context, false))->import();
+                $this->fail('Imported into a category that is gone');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('category_gone', $e->errorcode);
+            }
+            $this->assertSame($before, $this->write_counts());
+        };
+
+        $waited = \context_coursecat::instance((int) $dg->create_category()->id);
+        $created = 0;
+        $observe = static function (?\Closure $then) use (&$created): void {
+            \core\event\manager::phpunit_replace_observers([[
+                'eventname' => '\core\event\competency_framework_created',
+                'callback' => static function () use (&$created, $then): void {
+                    $created++;
+                    $then && $then();
+                },
+            ]]);
+        };
+        $observe(null);
+        \local_dimensions\held_lock_factory::$meanwhile = fn() => $this->lose_context($waited);
+        try {
+            $refused($waited);
+        } finally {
+            \local_dimensions\held_lock_factory::$meanwhile = null;
+        }
+        $this->assertSame(0, $created, 'Refused before the first write');
+
+        $written = \context_coursecat::instance((int) $dg->create_category()->id);
+        $observe(fn() => $this->lose_context($written));
+        $refused($written);
+        $this->assertSame(1, $created, 'Premise: it was deleted once the structure was written');
+
+        $observe(null);
+        $context = \context_coursecat::instance((int) $dg->create_category()->id);
+        $result = (new framework_csv_importer($this->parsed_with_scales('Brand,New', ''), $context, false))->import();
+        $made = new competency_framework($result['frameworkid']);
+        $this->assertSame((int) $context->id, (int) $made->get('contextid'), 'Control');
+    }
+
+    /**
+     * The ID number of a structure whose category was deleted under it is taken, and no more is said of it: core's
+     * get_context() throws for it, which the form would show in place of the field's error.
+     *
+     * Change that must make it fail: ask the structure for its context.
+     *
+     * @return void
+     */
+    public function test_the_id_number_of_a_structure_without_its_category_is_taken(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dg = $this->getDataGenerator();
+        $context = \context_coursecat::instance((int) $dg->create_category(['name' => 'Old school'])->id);
+        $dg->get_plugin_generator('core_competency')->create_framework(['idnumber' => 'LEFT', 'contextid' => $context->id]);
+        $site = \context_system::instance();
+        $this->assertSame(
+            'central_frameworks_import_idnumbertakenin',
+            framework_csv_importer::idnumber_problem('LEFT', $site, false)['key'],
+            'Control: the category is there'
+        );
+
+        $this->lose_context($context);
+        \context_helper::reset_caches();
+        foreach ([false, true] as $updateexisting) {
+            $this->assertSame(
+                ['key' => 'central_frameworks_import_idnumbertaken', 'a' => 'LEFT'],
+                framework_csv_importer::idnumber_problem('LEFT', $site, $updateexisting)
+            );
+        }
+        $this->assertNull(framework_csv_importer::idnumber_problem('FREE', $site, false), 'Control: a free one');
+    }
+
+    /**
      * Of many rows with the same mistake the first twenty are named, and the rest counted.
      *
      * Change that must make it fail: name them all.

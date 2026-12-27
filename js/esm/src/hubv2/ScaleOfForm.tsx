@@ -20,6 +20,9 @@
  * alone says beside the button whether the scale is configured: the competency's has fields of the same names, which core keeps in
  * step itself.
  *
+ * While the form is being saved the button does nothing: the marks would go with the form's window, under words that say that it
+ * was saved.
+ *
  * Another scale clears the marks, which mean nothing on it. A select that ratings freeze changes nothing: the server pins its
  * scale.
  *
@@ -82,13 +85,13 @@ const sayOfScale = (scale: HTMLElement, words: string): void => {
 /**
  * What stands beside the form's window.
  *
- * @param {object} props The labels, and the element core draws the form in.
+ * @param {object} props The labels, the element core draws the form in, and whether the form takes changes.
  * @returns {ReactNode} The scale's window while it is open.
  */
-const ScaleOfForm = ({labels, host}: {labels: Labels, host: HTMLElement}): ReactNode => {
+const ScaleOfForm = ({labels, host, ready}: {labels: Labels, host: HTMLElement, ready: boolean}): ReactNode => {
     const [open, setOpen] = useState<Configured | null>(null);
-    const words = useRef(labels);
-    words.current = labels;
+    const latest = useRef({labels, ready});
+    latest.current = {labels, ready};
 
     useEffect(() => {
         /**
@@ -103,10 +106,13 @@ const ScaleOfForm = ({labels, host}: {labels: Labels, host: HTMLElement}): React
                 return;
             }
             event.preventDefault();
+            if (!latest.current.ready) {
+                return;
+            }
             const {scale, config} = fields;
             const scaleid = Number(scale.value);
             if (!scaleid) {
-                sayOfScale(scale, words.current.hubv2_scale_choose);
+                sayOfScale(scale, latest.current.labels.hubv2_scale_choose);
                 scale.focus();
                 return;
             }

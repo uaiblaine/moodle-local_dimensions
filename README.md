@@ -443,9 +443,15 @@ number the site already uses, and a scale the site does not have and you may not
 said on the file. A long list of rows is cut at twenty, with how many more there are.
 
 A large file takes a while: 3,000 competencies took between 24 and 51 seconds on a developer's machine. The window says so after eight
-seconds and can be closed, after a question, and the rest of the hub used meanwhile. "Importing…" stands at the foot of the structures'
-list until it ends, and how it ended is told in the page; it takes nobody to the structure then. One import runs at a time in the
-whole site; another one waits ten seconds and is refused.
+seconds and can be closed, after a question, and the rest of the hub used meanwhile. While an existing structure is updated, what you
+open or change on the site waits for the import instead: a change made to the structure halfway would put old values back. A change made
+by somebody else is not held, so agree on the moment with whoever manages the same structure.
+
+"Importing…" stands at the foot of the structures' list until it ends, and how it ended is told in the page, once no window is open; it
+takes nobody to the structure then. The message has **Show it** when the structure on the screen was updated, and names the context when
+the page is on another one. Where there was no structure, the page says that it ended, with **Show it**. One import runs at a time in the
+whole site; another one waits ten seconds and is refused. When the course category is deleted while the import runs, nothing is
+imported.
 
 ### Competencies and their rules
 

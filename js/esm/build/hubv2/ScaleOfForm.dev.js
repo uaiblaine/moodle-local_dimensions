@@ -9,6 +9,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * alone says beside the button whether the scale is configured: the competency's has fields of the same names, which core keeps in
  * step itself.
  *
+ * While the form is being saved the button does nothing: the marks would go with the form's window, under words that say that it
+ * was saved.
+ *
  * Another scale clears the marks, which mean nothing on it. A select that ratings freeze changes nothing: the server pins its
  * scale.
  *
@@ -40,10 +43,10 @@ const sayOfScale = /* @__PURE__ */ __name((scale, words) => {
   }
   scale.classList.toggle("is-invalid", words !== "");
 }, "sayOfScale");
-const ScaleOfForm = /* @__PURE__ */ __name(({ labels, host }) => {
+const ScaleOfForm = /* @__PURE__ */ __name(({ labels, host, ready }) => {
   const [open, setOpen] = useState(null);
-  const words = useRef(labels);
-  words.current = labels;
+  const latest = useRef({ labels, ready });
+  latest.current = { labels, ready };
   useEffect(() => {
     const onClick = /* @__PURE__ */ __name((event) => {
       const fields = fieldsIn(host);
@@ -51,10 +54,13 @@ const ScaleOfForm = /* @__PURE__ */ __name(({ labels, host }) => {
         return;
       }
       event.preventDefault();
+      if (!latest.current.ready) {
+        return;
+      }
       const { scale, config } = fields;
       const scaleid = Number(scale.value);
       if (!scaleid) {
-        sayOfScale(scale, words.current.hubv2_scale_choose);
+        sayOfScale(scale, latest.current.labels.hubv2_scale_choose);
         scale.focus();
         return;
       }
@@ -101,7 +107,7 @@ const ScaleOfForm = /* @__PURE__ */ __name(({ labels, host }) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ScaleOfForm.tsx",
-      lineNumber: 142,
+      lineNumber: 148,
       columnNumber: 9
     }
   ) : null;

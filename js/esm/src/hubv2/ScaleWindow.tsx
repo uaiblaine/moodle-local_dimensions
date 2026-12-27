@@ -16,8 +16,9 @@
  * "Configure scale": which value a competency gets when it is completed, the default, and which values count as proficient.
  *
  * It saves nothing: "Apply" hands the marks to the form that asked, which saves them. Core stores no scale without both, so a
- * column without a mark is told under the table, and its first control has the focus. A default that is not proficient, and marks
- * changed on a scale that ratings were given on, are told and left to the person: core allows both.
+ * column without a mark is told under the values, in sight however many they are, and its first control has the focus. A default
+ * that is not proficient, and marks changed on a scale that ratings were given on, are told and left to the person: core allows
+ * both.
  *
  * The values are core's, read as the window opens; the marks are those the form holds, and none for another scale.
  *
@@ -93,7 +94,7 @@ type TableProps = {
  * The values, each with its two marks. The whole cell takes the press.
  *
  * @param {object} props The props.
- * @returns {ReactNode} The table, and what is wrong with it.
+ * @returns {ReactNode} The table.
  */
 const Table = ({labels, id, values, marks, told, onChange}: TableProps): ReactNode => {
     /**
@@ -107,53 +108,42 @@ const Table = ({labels, id, values, marks, told, onChange}: TableProps): ReactNo
         'aria-invalid': told.includes(column) ? true : undefined,
         'aria-describedby': told.includes(column) ? `${id}-wrong-${column}` : undefined,
     });
+    // Boost gives a table of its own a grid, but one of this class.
     return (
-        <>
-            {/* Boost gives a table of its own a grid, but one of this class. */}
-            <table className="table-reboot local-dimensions-hubv2-scaletable">
-                <thead>
-                    <tr>
-                        <th scope="col">{labels.central_frameworks_scalevalue}</th>
-                        <th scope="col">{labels.central_frameworks_scaledefault}</th>
-                        <th scope="col">{labels.central_frameworks_scaleproficient}</th>
+        <table className="table-reboot local-dimensions-hubv2-scaletable">
+            <thead>
+                <tr>
+                    <th scope="col">{labels.central_frameworks_scalevalue}</th>
+                    <th scope="col">{labels.central_frameworks_scaledefault}</th>
+                    <th scope="col">{labels.central_frameworks_scaleproficient}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {values.map((value, index) => (
+                    <tr key={value.id}>
+                        <th scope="row"><bdi>{value.name}</bdi></th>
+                        <td>
+                            <label className="local-dimensions-hubv2-rulecheck">
+                                <input type="radio" name={GROUP} id={index === 0 ? `${id}-default` : undefined}
+                                    checked={marks.chosen === value.id}
+                                    aria-label={fill(labels.hubv2_scale_default_of, value.name)}
+                                    {...wrong('default')} onChange={() => onChange({...marks, chosen: value.id})} />
+                            </label>
+                        </td>
+                        <td>
+                            <label className="local-dimensions-hubv2-rulecheck">
+                                <input type="checkbox" id={index === 0 ? `${id}-proficient` : undefined}
+                                    checked={marks.proficient.includes(value.id)}
+                                    aria-label={fill(labels.hubv2_scale_proficient_of, value.name)} {...wrong('proficient')}
+                                    onChange={({target: {checked}}) => onChange({...marks, proficient: checked
+                                        ? [...marks.proficient, value.id]
+                                        : marks.proficient.filter((one) => one !== value.id)})} />
+                            </label>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {values.map((value, index) => (
-                        <tr key={value.id}>
-                            <th scope="row"><bdi>{value.name}</bdi></th>
-                            <td>
-                                <label className="local-dimensions-hubv2-rulecheck">
-                                    <input type="radio" name={GROUP} id={index === 0 ? `${id}-default` : undefined}
-                                        checked={marks.chosen === value.id}
-                                        aria-label={fill(labels.hubv2_scale_default_of, value.name)}
-                                        {...wrong('default')} onChange={() => onChange({...marks, chosen: value.id})} />
-                                </label>
-                            </td>
-                            <td>
-                                <label className="local-dimensions-hubv2-rulecheck">
-                                    <input type="checkbox" id={index === 0 ? `${id}-proficient` : undefined}
-                                        checked={marks.proficient.includes(value.id)}
-                                        aria-label={fill(labels.hubv2_scale_proficient_of, value.name)} {...wrong('proficient')}
-                                        onChange={({target: {checked}}) => onChange({...marks, proficient: checked
-                                            ? [...marks.proficient, value.id]
-                                            : marks.proficient.filter((one) => one !== value.id)})} />
-                                </label>
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-            {told.length > 0 ? (
-                <div className="local-dimensions-hubv2-scalewrong">
-                    {told.map((column) => (
-                        <p key={column} id={`${id}-wrong-${column}`} className="local-dimensions-hubv2-rulewrong mb-0">
-                            {labels[FAULTS[column]]}
-                        </p>
-                    ))}
-                </div>
-            ) : null}
-        </>
+                ))}
+            </tbody>
+        </table>
     );
 };
 
@@ -276,7 +266,13 @@ const ScaleWindow = (props: ScaleWindowProps): ReactNode => {
 
     const frame = (
         <Window labels={labels} title={fill(labels.hubv2_scale_title, name)} busy={false} fits width="small" onDismiss={dismiss}
-            onLostFocus={onLostFocus} warningid={`${id}-loss`}
+            onLostFocus={onLostFocus}
+            fault={told.length > 0 ? told.map((column) => (
+                <p key={column} id={`${id}-wrong-${column}`} className="local-dimensions-hubv2-rulewrong mb-0">
+                    {labels[FAULTS[column]]}
+                </p>
+            )) : null}
+            warningid={`${id}-loss`}
             warning={lines.length > 0 ? lines.map((line) => (
                 <span key={line} className="local-dimensions-hubv2-noteline">{line}</span>
             )) : null}

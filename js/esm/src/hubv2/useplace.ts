@@ -43,6 +43,7 @@ import {isRefusal} from './moves';
 import {track} from './pending';
 import {fill} from './strings';
 import type {Labels} from './strings';
+import {announceDrawing} from './untold';
 
 /** What a structure is shown with. */
 export type ShowOptions = {
@@ -124,11 +125,14 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
         refused: (error: unknown) => Promise<void>,
         over: (() => void) | null,
     ): Promise<void> => {
+        const drawing = announceDrawing(() => root.current?.isConnected === true);
         const page = await load('local_dimensions/central/structure').catch((error: unknown) => {
             over?.();
+            drawing.end();
             throw error;
         });
         page.whenNothingIsOpen(() => {
+            drawing.begin();
             const from = prepare();
             if (from !== null) {
                 noteFocus(from);
@@ -137,7 +141,7 @@ export const usePlaces = (root: RefObject<HTMLElement | null>, buttons: BarButto
                 over?.();
                 stay(from);
                 return refused(error);
-            }).catch(notifyError);
+            }).catch(notifyError).then(drawing.end, drawing.end);
         });
     };
 

@@ -131,15 +131,34 @@ describe('the hub with no structure', () => {
         fireEvent.click(named('hubv2_structures_import') as HTMLElement);
         await settle();
         expect([shownform?.args, shownform?.submit]).toEqual([{contextid: 12}, 'core:import']);
-        expect(screen.queryByRole('status')).toBeNull();
+        const line = screen.getByRole('status');
+        expect(line).toHaveTextContent(/^noframeworks$/);
         let ended: (() => void) | undefined;
         act(() => {
             ended = shownform?.onLeft?.();
             shownform?.onClose();
         });
-        expect(screen.getByRole('status')).toHaveTextContent('central_frameworks_importing');
+        expect(line).toHaveTextContent('central_frameworks_importing');
         act(() => ended?.());
-        expect(screen.queryByRole('status')).toBeNull();
+        expect(line).toHaveTextContent(/^noframeworks$/);
+    });
+
+    it('says that the import it was left with is over, in the line that said it went on, with the way to see it', async() => {
+        render(hub());
+        fireEvent.click(named('hubv2_structures_import') as HTMLElement);
+        await settle();
+        const imported = shownform as unknown as FormWindowProps;
+        expect(named('hubv2_import_show')).toBeNull();
+        act(() => imported.onClose());
+        act(() => imported.onSaved({frameworkid: 31, competencycount: 3}, true));
+        await settle();
+        const line = screen.getByRole('status');
+        expect(line).toHaveTextContent(/^central_frameworks_import_done$/);
+        // Nobody is taken anywhere until they press it.
+        expect(showFramework).not.toHaveBeenCalled();
+        fireEvent.click(named('hubv2_import_show') as HTMLElement);
+        await settle();
+        expect(showFramework).toHaveBeenCalledWith(expect.anything(), 31);
     });
 
     it('holds a drawing of the tab back while its form is open', async() => {

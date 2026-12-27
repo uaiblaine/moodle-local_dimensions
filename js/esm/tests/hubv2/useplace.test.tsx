@@ -29,6 +29,7 @@ import type {Carry} from '../../src/hubv2/carry';
 import type {Labels} from '../../src/hubv2/strings';
 import {usePlaces} from '../../src/hubv2/useplace';
 import type {Places} from '../../src/hubv2/useplace';
+import {tellOnceFree} from '../../src/hubv2/untold';
 
 const showFramework = jest.fn();
 const showContext = jest.fn();
@@ -117,6 +118,35 @@ describe('another structure', () => {
         places.show(7, {from: 'structure'});
         await settle();
         expect(document.getElementById('field')).toHaveFocus();
+    });
+});
+
+describe('what came late', () => {
+    it('is told once the tab was drawn again or could not be, not over what goes with it', async() => {
+        const told = jest.fn();
+        waiting = [];
+        places.show(7, {led: true});
+        tellOnceFree(() => told('drawn'));
+        await settle();
+        expect(told).not.toHaveBeenCalled();
+        let drawn: () => void = () => undefined;
+        showFramework.mockReturnValueOnce(new Promise<void>((resolve) => {
+            drawn = resolve;
+        }));
+        waiting.forEach((task) => task());
+        await settle();
+        expect(told).not.toHaveBeenCalled();
+        drawn();
+        await settle();
+        expect(told.mock.calls).toEqual([['drawn']]);
+
+        waiting = null;
+        showFramework.mockRejectedValueOnce(new Error('Failed to fetch'));
+        places.show(7, {led: true});
+        tellOnceFree(() => told('not drawn'));
+        expect(told).toHaveBeenCalledTimes(1);
+        await settle();
+        expect(told.mock.calls[1]).toEqual(['not drawn']);
     });
 });
 

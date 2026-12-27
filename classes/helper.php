@@ -2604,6 +2604,23 @@ class helper {
     }
 
     /**
+     * Refuse to write in a context that was deleted since the request began.
+     *
+     * Asked of the database: context::instance_by_id() answers from what the request has read before. What is written in a context
+     * that is gone is shown nowhere and cannot be deleted, and keeps its ID number.
+     *
+     * @param \context $context The context that is written in.
+     * @return void
+     * @throws \moodle_exception category_gone when it is not there any more.
+     */
+    public static function require_stored_context(\context $context): void {
+        global $DB;
+        if (!$DB->record_exists('context', ['id' => $context->id])) {
+            throw new \moodle_exception('category_gone', 'local_dimensions');
+        }
+    }
+
+    /**
      * Count the competencies of each framework, in one batch.
      *
      * @param int[] $frameworkids Framework IDs, of frameworks the caller has already found readable.

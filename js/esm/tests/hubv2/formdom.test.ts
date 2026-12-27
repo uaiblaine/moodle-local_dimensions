@@ -22,7 +22,7 @@
  */
 
 import {
-    asModalform, clearRefusals, editorsIn, firstRefused, isChanged, placeNamed, quietValues, refusalIn,
+    asModalform, clearRefusals, editorsIn, firstRefused, focusRefused, isChanged, placeNamed, quietValues, refusalIn,
 } from '../../src/hubv2/formdom';
 import type {TinyEditor} from '../../src/hubv2/formdom';
 
@@ -207,6 +207,43 @@ describe('firstRefused', () => {
 
     it('is nothing when no field has an error', () => {
         expect(firstRefused(formOf('<div class="fitem"><input></div>'), all)).toBeNull();
+    });
+});
+
+describe('focusRefused', () => {
+    const all = (): boolean => true;
+    // Core's file picker, as its template and core_renderer::render_file_picker() draw it once refused, and a text field.
+    const PICKER = '<div class="fitem has-danger"><fieldset><legend>CSV file</legend>'
+        + '<input type="button" class="fp-btn-choose" value="Choose a file..."></fieldset>'
+        + '<div class="form-control-feedback invalid-feedback" id="id_error_importfile">Already here.</div></div>';
+    const NAME = '<div class="fitem has-danger"><input id="name" aria-label="Name" aria-describedby="id_error_name">'
+        + '<div class="form-control-feedback invalid-feedback" id="id_error_name">Taken.</div></div>';
+
+    it('has the reason read after a button that says nothing of it, and takes it back as the form is sent again', () => {
+        const form = formOf(PICKER);
+        const button = form.querySelector('.fp-btn-choose') as HTMLElement;
+        expect(focusRefused(form, all)).toBe(button);
+        expect(button).toHaveFocus();
+        expect(button).toHaveAccessibleDescription('Already here.');
+        // By this attribute core would refuse to send the form.
+        expect(button).not.toHaveAttribute('aria-invalid');
+        clearRefusals(form);
+        expect(button).not.toHaveAttribute('aria-describedby');
+        const described = formOf(PICKER.replace('class="fp-', 'aria-describedby="outside" class="fp-'));
+        const other = focusRefused(described, all);
+        expect(other).toHaveAttribute('aria-describedby', 'outside id_error_importfile');
+        clearRefusals(described);
+        expect(other).toHaveAttribute('aria-describedby', 'outside');
+    });
+
+    it('leaves a control that core has described as it is, and a field with none its words', () => {
+        const form = formOf(NAME);
+        expect(focusRefused(form, all)).toHaveAttribute('aria-describedby', 'id_error_name');
+        clearRefusals(form);
+        expect(form.querySelector('#name')).toHaveAttribute('aria-describedby', 'id_error_name');
+        const words = focusRefused(formOf(PICKER), () => false);
+        expect([words?.id, words?.hasAttribute('aria-describedby')]).toEqual(['id_error_importfile', false]);
+        expect(focusRefused(formOf('<div class="fitem"><input></div>'), all)).toBeNull();
     });
 });
 

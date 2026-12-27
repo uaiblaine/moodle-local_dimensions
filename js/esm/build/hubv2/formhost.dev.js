@@ -23,7 +23,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import {
   asModalform,
   editorsIn,
-  firstRefused,
+  focusRefused,
   isChanged,
   keepInView,
   placeNamed,
@@ -123,9 +123,8 @@ const hostForm = /* @__PURE__ */ __name((host, modules, request, tell) => {
     }
     onDrawn();
     happen("refused");
-    const field = form ? firstRefused(form) : null;
+    const field = form ? focusRefused(form) : null;
     if (form && field) {
-      field.focus();
       letgo = keepInView(form, field);
     }
   });

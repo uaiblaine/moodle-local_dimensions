@@ -1,1 +1,1 @@
-s/say\(over \? `/say(true ? `/;
+s/\} else if \(here && came\) \{/} else if (false) {/;

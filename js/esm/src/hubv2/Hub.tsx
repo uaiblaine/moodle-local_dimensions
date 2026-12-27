@@ -2759,6 +2759,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     const runStructure = useStructures({
         labels,
         structures: props.structures,
+        place: contextName(labels, props.context),
         places,
         /**
          * Open the form's window.

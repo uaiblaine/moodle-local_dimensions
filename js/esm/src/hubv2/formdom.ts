@@ -127,6 +127,33 @@ export const firstRefused = (form: HTMLElement, drawn: (element: HTMLElement) =>
     return words;
 };
 
+/** The attribute that keeps what a control was described by before a refusal was added to it. */
+const DESCRIBED = 'data-described';
+
+/**
+ * Send the focus to what the server refused, with the reason read after its name. Core's file picker is a button with no word of
+ * it: whoever hears the button alone does not know that anything was refused.
+ *
+ * Never by aria-invalid, which would keep core from sending the form.
+ *
+ * @param {HTMLElement} form The form as the server drew it again.
+ * @param {Function} drawn Whether an element is drawn.
+ * @returns {HTMLElement|null} What has the focus, null when no field has an error.
+ */
+export const focusRefused = (form: HTMLElement, drawn?: (element: HTMLElement) => boolean): HTMLElement | null => {
+    const control = firstRefused(form, drawn);
+    const words = control?.closest('.fitem')?.querySelector('.form-control-feedback');
+    if (control && words && words !== control && words.id !== '') {
+        const before = control.getAttribute('aria-describedby') ?? '';
+        if (!before.split(' ').includes(words.id)) {
+            control.setAttribute(DESCRIBED, before);
+            control.setAttribute('aria-describedby', `${before} ${words.id}`.trim());
+        }
+    }
+    control?.focus();
+    return control;
+};
+
 /**
  * The first thing a refused form says, for whoever has no form to read it in any more.
  *
@@ -151,6 +178,15 @@ export const clearRefusals = (form: HTMLElement): void => {
         field.querySelectorAll<HTMLElement>('.form-control-feedback').forEach((words) => {
             words.textContent = '';
             words.style.display = '';
+        });
+        field.querySelectorAll(`[${DESCRIBED}]`).forEach((control) => {
+            const before = control.getAttribute(DESCRIBED) ?? '';
+            control.removeAttribute(DESCRIBED);
+            if (before === '') {
+                control.removeAttribute('aria-describedby');
+            } else {
+                control.setAttribute('aria-describedby', before);
+            }
         });
     });
 };

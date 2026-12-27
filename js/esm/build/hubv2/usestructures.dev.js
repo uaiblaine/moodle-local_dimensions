@@ -9,8 +9,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * (usedeletion.ts). Every write asks for the right again, in the context the structure lives in.
  *
  * An import may take minutes, and its window can be left. One that ends while it is open leads to the structure; one that ends
- * after leads nowhere, and is told: in the page, and of the structure shown in the workspace's message, with the way to see it as
- * it is now.
+ * after leads nowhere, and is told by the workspace on the page by then, which need not be the one it was asked in: of the
+ * structure shown in the workspace's message, with the way to see it as it is now; of any other in the page, with where it is.
  *
  * Only what the tab must be drawn again for draws it: an edit of the structure shown, and another one to show. Hiding one
  * changes it where it stands, and the message about it undoes it. The writes of that go one after another, each to the state
@@ -31,12 +31,13 @@ import { useRef, useState } from "react";
 import { load, notifyError } from "./amd";
 import { helpsToHide, involvedOfStructure } from "./deletion";
 import { escapeHtml } from "./html";
-import { leaveImport } from "./importing";
+import { leaveImport, tellImported, useImported } from "./importing";
 import { isGone, isRefusal } from "./moves";
 import { track } from "./pending";
 import { deleteStructure, setFrameworkVisibility, structureDeleteCheck } from "./repository";
 import ScaleOfForm from "./ScaleOfForm";
 import { fill, fillObject } from "./strings";
+import { tellOnceFree } from "./untold";
 const FRAMEWORK_FORM_CLASS = "local_dimensions\\form\\framework_dynamic_form";
 const IMPORT_FORM_CLASS = "local_dimensions\\form\\import_framework_dynamic_form";
 const IMPORT_ROWS = ["editor", "separator", "encoding", "update"];
@@ -74,7 +75,7 @@ const useWrites = /* @__PURE__ */ __name(() => {
 const useStructures = /* @__PURE__ */ __name((host) => {
   const latest = useRef(host);
   latest.current = host;
-  const [run] = useState(() => {
+  const [{ run, tellMade }] = useState(() => {
     const say = /* @__PURE__ */ __name((words, how = { type: "success" }) => {
       load("local_dimensions/central/toast").then((toast) => toast.add(words, how)).catch(notifyError);
     }, "say");
@@ -147,12 +148,13 @@ const useStructures = /* @__PURE__ */ __name((host) => {
          * What the form's "Configure scale" opens.
          *
          * @param {HTMLElement} host The element core draws the form in.
+         * @param {boolean} ready Whether the form takes changes.
          * @returns {object} It.
          */
-        beside: /* @__PURE__ */ __name((host2) => /* @__PURE__ */ jsxDEV(ScaleOfForm, { labels, host: host2 }, void 0, false, {
+        beside: /* @__PURE__ */ __name((host2, ready) => /* @__PURE__ */ jsxDEV(ScaleOfForm, { labels, host: host2, ready }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-          lineNumber: 323,
-          columnNumber: 35
+          lineNumber: 330,
+          columnNumber: 42
         }), "beside"),
         links: canscalespage ? /* @__PURE__ */ jsxDEV(
           "a",
@@ -164,7 +166,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-external-link me-1", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-                lineNumber: 327,
+                lineNumber: 334,
                 columnNumber: 25
               }),
               labels.central_frameworks_openscales
@@ -174,7 +176,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/usestructures.tsx",
-            lineNumber: 325,
+            lineNumber: 332,
             columnNumber: 21
           }
         ) : void 0,
@@ -215,31 +217,49 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         }, "saved")
       });
     }, "openForm");
-    const imported = /* @__PURE__ */ __name((answer, late) => {
-      const { labels, places, over } = latest.current;
-      const { frameworkid, competencycount } = answer ?? {};
-      const made = Number(frameworkid ?? 0);
-      const done = fillObject(labels.central_frameworks_import_done, { count: String(Number(competencycount ?? 0)) });
-      if (!late) {
-        say(done);
-        if (!places.leaving()) {
-          places.show(made, { from: "structure", led: true });
-        }
-        return;
-      }
-      if (over && over.shownid === made && !places.leaving()) {
-        const words = `${done} ${labels.hubv2_import_updated}`;
-        over.notify(made, { text: words, said: words, failed: false }, () => over.again(null), labels.hubv2_import_show);
+    const doneWords = /* @__PURE__ */ __name(({ count }) => fillObject(latest.current.labels.central_frameworks_import_done, { count: String(count) }), "doneWords");
+    const sayWhere = /* @__PURE__ */ __name((made) => {
+      const where = fill(latest.current.labels.hubv2_import_inlistof, made.place);
+      say(`${doneWords(made)} ${escapeHtml(where)}`, { type: "success", autohide: false });
+    }, "sayWhere");
+    const told = /* @__PURE__ */ __name((made) => {
+      const { labels, structures, over, came } = latest.current;
+      const here = made.contextid === structures.contextid;
+      if (over?.shownid === made.frameworkid) {
+        const words = `${doneWords(made)} ${labels.hubv2_import_updated}`;
+        over.notify(
+          made.frameworkid,
+          { text: words, said: words, failed: false },
+          () => over.again(null),
+          labels.hubv2_import_show
+        );
+      } else if (here && over) {
+        say(`${doneWords(made)} ${labels.hubv2_import_inlist}`, { type: "success", autohide: false });
+      } else if (here && came) {
+        came(made.frameworkid, doneWords(made));
       } else {
-        say(over ? `${done} ${labels.hubv2_import_inlist}` : done, { type: "success", autohide: false });
+        sayWhere(made);
       }
-    }, "imported");
+    }, "told");
     const openImport = /* @__PURE__ */ __name(() => {
-      const tellLost = /* @__PURE__ */ __name(() => say(latest.current.labels.hubv2_import_lost, { type: "danger", autohide: false }), "tellLost");
-      const { labels, structures: { contextid } } = latest.current;
+      const tellLost = /* @__PURE__ */ __name(() => tellOnceFree(() => say(lost, { type: "danger", autohide: false })), "tellLost");
+      const { labels, structures: { contextid }, place, over } = latest.current;
       if (latest.current.formOpen()) {
         return;
       }
+      const lost = over ? labels.hubv2_import_lost : labels.hubv2_import_lost_first;
+      const imported = /* @__PURE__ */ __name((answer, late) => {
+        const { frameworkid, competencycount } = answer ?? {};
+        const made = { frameworkid: Number(frameworkid ?? 0), count: Number(competencycount ?? 0), contextid, place };
+        if (late) {
+          tellImported(made, () => sayWhere(made));
+          return;
+        }
+        say(doneWords(made));
+        if (!latest.current.places.leaving()) {
+          latest.current.places.show(made.frameworkid, { from: "structure", led: true });
+        }
+      }, "imported");
       latest.current.openForm({
         formclass: IMPORT_FORM_CLASS,
         title: labels.central_frameworks_import_title,
@@ -251,9 +271,15 @@ const useStructures = /* @__PURE__ */ __name((host) => {
           sending: labels.central_frameworks_importing,
           waiting: labels.hubv2_import_waiting,
           leavetitle: labels.hubv2_import_leave_title,
-          leave: labels.hubv2_import_leave,
-          lost: labels.hubv2_import_lost,
-          refusedlate: labels.hubv2_import_refusedlate
+          leave: over ? labels.hubv2_import_leave : labels.hubv2_import_leave_first,
+          lost,
+          refusedlate: labels.hubv2_import_refusedlate,
+          // The server keeps the person's session then, so that nothing they do meets the structure half written.
+          ticked: {
+            box: "updateexisting",
+            waiting: labels.hubv2_import_waiting_update,
+            leave: labels.hubv2_import_leave_update
+          }
         },
         /**
          * Keep the list saying that it goes on.
@@ -353,7 +379,7 @@ const useStructures = /* @__PURE__ */ __name((host) => {
         over?.relist();
       }
     }, "others");
-    return (id, target, from) => {
+    const act = /* @__PURE__ */ __name((id, target, from) => {
       if ((id === "fwhide" || id === "fwshow") && target) {
         setVisibility(target, id === "fwshow");
         return;
@@ -371,7 +397,17 @@ const useStructures = /* @__PURE__ */ __name((host) => {
       const forms = id === "fwnew" || (id === "fwedit" || id in SECTIONS) && target !== null;
       const work = forms ? openForm(id === "fwnew" ? null : target, SECTIONS[id], from) : others(id, target);
       track("framework", work).catch((error) => target && isGone(error) ? tellGone(target) : notifyError(error)).catch(notifyError);
-    };
+    }, "act");
+    return { run: act, tellMade: told };
+  });
+  useImported({
+    /**
+     * Whether the workspace is on the page.
+     *
+     * @returns {boolean} Whether it is.
+     */
+    here: /* @__PURE__ */ __name(() => !latest.current.places.leaving(), "here"),
+    tell: tellMade
   });
   return run;
 }, "useStructures");

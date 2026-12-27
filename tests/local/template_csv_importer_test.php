@@ -678,6 +678,56 @@ final class template_csv_importer_test extends \advanced_testcase {
     }
 
     /**
+     * A category deleted while its import waits for another refuses it, and one deleted while a template is written fails that
+     * template: it would be where nobody can open or delete it.
+     *
+     * Change that must make it fail: trust the context the request has read, before the first write or after the last.
+     *
+     * @return void
+     */
+    public function test_a_category_deleted_meanwhile_takes_no_template(): void {
+        global $CFG, $DB;
+        // The importer's transaction must be the outermost one, as it is in a web service request.
+        $this->preventResetByRollback();
+        $this->prepare_site();
+        $csv = $this->csv([['rowtype' => 'template', 'template_idnumber' => 'TPL-A', 'shortname' => 'Once']]);
+        $selections = $this->tick($csv, false, ['t0']);
+        $context = \context_coursecat::instance((int) $this->getDataGenerator()->create_category()->id);
+        $importer = fn(): template_csv_importer => new template_csv_importer(template_csv_serializer::parse($csv), $context, false);
+        $lose = static fn() => $DB->delete_records('context', ['id' => $context->id]);
+        $row = $DB->get_record('context', ['id' => $context->id]);
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        $CFG->lock_factory = '\\local_dimensions\\held_lock_factory';
+        held_lock_factory::$meanwhile = $lose;
+        try {
+            $importer()->apply($selections);
+            $this->fail('Imported into a category that is gone');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('category_gone', $e->errorcode);
+        } finally {
+            held_lock_factory::$meanwhile = null;
+        }
+
+        $DB->import_record('context', $row);
+        $written = 0;
+        \core\event\manager::phpunit_replace_observers([[
+            'eventname' => '\core\event\competency_template_created',
+            'callback' => static function () use ($lose, &$written): void {
+                $written++;
+                $lose();
+            },
+        ]]);
+        $result = $importer()->apply($selections)[0];
+        $this->assertSame(1, $written, 'Premise: it was deleted once the template was written');
+        $this->assertSame(template_import_verdict::OUTCOME_FAILED, $result['outcome']);
+        $this->assertSame(get_string('category_gone', 'local_dimensions'), $result['message']);
+        $this->assertSame(0, $DB->count_records('competency_template', ['shortname' => 'Once']));
+
+        \core\event\manager::phpunit_replace_observers([]);
+        $this->assertSame(template_import_verdict::OUTCOME_CREATED, $importer()->apply($selections)[0]['outcome'], 'Control');
+    }
+
+    /**
      * A row asked for twice in one request is written once.
      *
      * @return void

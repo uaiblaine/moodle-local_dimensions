@@ -490,10 +490,22 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   transaction nobody could read, and may have made the same structure or the same scale. What can be known before a write is one function
   (`idnumber_problem()`, `scale_problem()`) that says it as plain text, and the form alone escapes.
 - **A long request lets the session go first** (`write_close()` right before `import()`), or every other request of the person would
-  wait for it. Nothing after it may write `$SESSION`.
+  wait for it. Nothing after it may write `$SESSION`. An import that updates a structure keeps it: core's writes put a whole record
+  back (`persistent::update()`), so a competency the person moves meanwhile would get its old values again.
+- **What is written in a context for long asks the database for it again** (`helper::require_stored_context()`), under the lock and right
+  before the commit: whoever deletes the category meanwhile finds nothing in it to delete or to refuse. A structure or a template may have
+  no context for that reason, and its `get_context()` throws: a list or an ID number's check reads it with `IGNORE_MISSING`.
+- **A select drops a value it no longer offers**: a form tells one that did not arrive from an empty one (`parent_change()`,
+  `scale_error()`), and refuses it on the field.
 - **An import outlives its window and its workspace** (`importing.ts`, the page's and not a workspace's): `onLeft` counts it out and what
-  it returns counts it in, once. A late end leads nowhere (`late` in `onSaved()`), and an open list reads itself again. One that never
-  answers is given up after ten minutes, or "Importing…" would stand for good. Gates of these six: `mutations/hub_scale_and_import.conf`.
+  it returns counts it in, once. A late end leads nowhere (`late` in `onSaved()`), and an open list reads itself again. What it made is
+  told by the workspace on the page by then (`tellImported()`, `useImported()`), never by the one that asked: that one may be gone, and
+  only the other knows what it shows and in which context. One that never answers is given up after ten minutes, or "Importing…" would
+  stand for good.
+- **What is told to somebody who stopped waiting goes through `tellOnceFree()`** (`untold.ts`): it waits until no window is open and the
+  tab is not being drawn again, since core puts a message in the last region of the page, which is the window's and goes with it.
+- **The focus on a refused field goes through `focusRefused()`** (`formdom.ts`), which has the reason read with it: core ties it to a text
+  field and not to its file picker. Gates of these ten: `mutations/hub_scale_and_import.conf`.
 - **What reloads the tab with a late answer goes through `whenNothingIsOpen()`** (`structure.js`), over a structure
   and over an empty context alike: a reload would take the form, the name or the dialogue opened since. It asks by an
   event the workspace on the page takes (`useredraw.ts`), as the one that asked may be gone. A new layer that holds input, or a

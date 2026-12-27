@@ -35,7 +35,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
 import {useAskToLeave} from './askleave';
-import {clearRefusals, firstRefused} from './formdom';
+import {clearRefusals, focusRefused} from './formdom';
 import {hostForm} from './formhost';
 import type {FormHost} from './formhost';
 import {closing} from './formphase';
@@ -44,6 +44,7 @@ import {escapeHtml} from './html';
 import {isRefusal, reasonOf} from './moves';
 import {track} from './pending';
 import type {Labels} from './strings';
+import {tellOnceFree} from './untold';
 import Window from './Window';
 
 /**
@@ -62,6 +63,8 @@ export type FormWords = {
     lost: string,
     // It was refused after the window was left; the reason follows.
     refusedlate: string,
+    // What takes the place of two of them when a check box of the form was ticked as it was sent: the box's name, and the words.
+    ticked?: {box: string, waiting: string, leave: string},
 };
 
 /** The window's props. */
@@ -82,7 +85,8 @@ export type FormWindowProps = {
     fits?: boolean,
     rows?: readonly string[],
     // What is drawn beside the window, over it, once the form's element is there: core draws the form in it anew after a refusal.
-    beside?: (host: HTMLElement) => ReactNode,
+    // `ready` says that the form takes changes: one made while it is being saved would go with the window, unsaved.
+    beside?: (host: HTMLElement, ready: boolean) => ReactNode,
     // The window is closed while nobody has answered a save; what it hands back is run once that save has ended, whichever way.
     onLeft?: () => () => void,
     // The form was saved, with what the server answered; the caller closes the window. It may come after onClose(), when
@@ -135,16 +139,29 @@ const report = (reason: unknown): void => {
 };
 
 /**
- * Say, in the page, that a save the person stopped waiting for was refused, or lost: its window is gone.
+ * Say, in the page, that a save the person stopped waiting for was refused, or lost: its window is gone, and another one that is
+ * open by then would take the message with it.
  *
  * @param {string} words What to say, as plain text.
  * @param {object} how More of the message's settings.
  * @returns {void}
  */
 const sayLate = (words: string, how: {autohide?: boolean} = {}): void => {
-    load('local_dimensions/central/toast').then((toast) => toast.add(escapeHtml(words), {type: 'danger', ...how}))
-        .catch(notifyError);
+    tellOnceFree(() => {
+        load('local_dimensions/central/toast').then((toast) => toast.add(escapeHtml(words), {type: 'danger', ...how}))
+            .catch(notifyError);
+    });
 };
+
+/**
+ * The words of a form that has its own, as they are once it was sent.
+ *
+ * @param {object|undefined} words The words, for a form that has any.
+ * @param {boolean} ticked Whether the box they depend on was ticked.
+ * @returns {object|undefined} The words to say.
+ */
+const wordsOf = (words: FormWords | undefined, ticked: boolean): FormWords | undefined =>
+    (words?.ticked && ticked ? {...words, waiting: words.ticked.waiting, leave: words.ticked.leave} : words);
 
 /**
  * The window.
@@ -153,12 +170,15 @@ const sayLate = (words: string, how: {autohide?: boolean} = {}): void => {
  * @returns {ReactNode} The window.
  */
 const FormWindow = (props: FormWindowProps): ReactNode => {
-    const {labels, title, links, submit, words, fits, rows = SKELETON, beside, onLostFocus} = props;
+    const {labels, title, links, submit, fits, rows = SKELETON, beside, onLostFocus} = props;
     const latest = useRef(props);
     latest.current = props;
     const place = useRef<HTMLDivElement>(null);
     const hosted = useRef<FormHost | null>(null);
     const asking = useRef(false);
+    // Whether the box its words depend on was ticked as it was sent.
+    const [ticked, setTicked] = useState(false);
+    const words = wordsOf(props.words, ticked);
     const question = useAskToLeave(labels, words && {title: words.leavetitle, body: words.leave});
     // Run once a save that was left without an answer has ended.
     const ended = useRef<(() => void) | null>(null);
@@ -172,7 +192,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
 
     // After the element is in the page, and after each change of phase: a change is what is read.
     useEffect(() => {
-        setStatus(statusOf(labels, phase, before.current, latest.current.words));
+        setStatus(statusOf(labels, phase, before.current, wordsOf(latest.current.words, ticked)));
         before.current = phase;
     }, [labels, phase]);
 
@@ -231,14 +251,17 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
                     setPhase(next);
                     // As it is sent, once: the form that comes back refused is drawn while it is still being saved.
                     if (next === 'saving' && at !== 'saving' && latest.current.words && place.current) {
+                        const {box} = latest.current.words.ticked ?? {};
                         setFailure('');
+                        setTicked(box !== undefined
+                            && place.current.querySelector(`input[type="checkbox"][name="${box}"]:checked`) !== null);
                         clearRefusals(place.current);
                     }
                     at = next;
                     if (next === 'ready') {
                         question.answered().then((wasopen) => {
                             const form = wasopen ? place.current?.querySelector('form') : null;
-                            return form && firstRefused(form)?.focus();
+                            return form && focusRefused(form);
                         }).catch(notifyError);
                     }
                 },
@@ -396,7 +419,7 @@ const FormWindow = (props: FormWindowProps): ReactNode => {
             <div ref={place} className="modal-form-dialogue" />
         </Window>
     );
-    return <>{frame}{host && beside ? beside(host) : null}{question.layer}</>;
+    return <>{frame}{host && beside ? beside(host, phase === 'ready') : null}{question.layer}</>;
 };
 
 export default FormWindow;

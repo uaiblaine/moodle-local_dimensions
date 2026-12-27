@@ -56,6 +56,9 @@ const SCALED = '<div class="fitem"><input name="shortname" id="shortname" value=
 /** The same, refused. */
 const REFUSED = '<div class="fitem has-danger"><input name="shortname" id="shortname" value="New"></div>';
 
+/** The same with its reason, which core does not tie to every control. */
+const SAID = REFUSED.replace('></div>', '><div class="form-control-feedback" id="error_shortname">Taken.</div></div>');
+
 /** Core_form/dynamicform, as far as the window sees it: the order of its events and of its drawing is core's. */
 class FakeForm {
     static last: FakeForm;
@@ -463,9 +466,10 @@ describe('a save nobody answers', () => {
         const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
         fireEvent.keyDown(box(), {key: 'Escape'});
         expect(question()).toHaveAccessibleDescription('hubv2_form_leave');
-        await act(async() => FakeForm.last.refuse());
+        await act(async() => FakeForm.last.refuse(SAID));
         expect([question(), onClose.mock.calls.length]).toEqual([null, 0]);
         expect(document.activeElement).toBe(document.getElementById('shortname'));
+        expect(document.activeElement).toHaveAccessibleDescription('Taken.');
         rects.mockRestore();
     });
 
@@ -531,9 +535,10 @@ describe('saving', () => {
         // Jsdom lays nothing out: every element is drawn.
         const rects = jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
         fireEvent.click(save());
-        act(() => FakeForm.last.refuse());
+        act(() => FakeForm.last.refuse(SAID));
         rects.mockRestore();
         expect(document.activeElement).toBe(document.getElementById('shortname'));
+        expect(document.activeElement).toHaveAccessibleDescription('Taken.');
         expect(save()).not.toHaveAttribute('aria-disabled');
         // Leaving the page asks too: core reads it on the form.
         expect(FakeForm.last.container.querySelector('form')?.dataset.formDirty).toBe('true');
@@ -706,6 +711,36 @@ describe('a form that takes long', () => {
         expect([ended.mock.calls.length, (notifyError as jest.Mock).mock.calls.length]).toEqual([1, 0]);
     });
 
+    it('is told of in the page once the window that is open by then has closed, and not in it', async() => {
+        const {form} = await leave();
+        document.getElementById('page-wrapper')?.remove();
+        const {close} = await open();
+        expect(FakeForm.last).not.toBe(form);
+        form.trigger(EVENTS.ERROR, BUSY);
+        await act(async() => undefined);
+        expect(addToast).not.toHaveBeenCalled();
+        close();
+        await waitFor(() => expect(addToast.mock.calls)
+            .toEqual([['REFUSED. Another &lt;one&gt; is running.', {type: 'danger', autohide: false}]]));
+    });
+
+    it.each([[false, 'STILL', 'GOES ON'], [true, 'WAITS', 'ALL WAITS']])('has other words when its box is ticked: %s',
+        async(ticked, waiting, leaving) => {
+            FakeForm.html = `${FORM}<input type="hidden" name="update" value="0"><input type="checkbox" name="update" value="1">`;
+            await open({submit: 'Import', words: {...WORDS, ticked: {box: 'update', waiting: 'WAITS', leave: 'ALL WAITS'}}});
+            (FakeForm.last.container.querySelector('[type="checkbox"]') as HTMLInputElement).checked = ticked;
+            jest.useFakeTimers();
+            fireEvent.click(send());
+            expect(line()).toHaveTextContent('SENDING');
+            act(() => {
+                jest.advanceTimersByTime(PATIENCE);
+            });
+            jest.useRealTimers();
+            expect(line()).toHaveTextContent(new RegExp(`^${waiting}$`));
+            fireEvent.keyDown(box(), {key: 'Escape'});
+            expect(question()).toHaveAccessibleDescription(leaving);
+        });
+
     it('is no import that goes on when it is closed before it is sent', async() => {
         const onLeft = jest.fn();
         await open({submit: 'Import', words: WORDS, onLeft});
@@ -715,6 +750,16 @@ describe('a form that takes long', () => {
 });
 
 describe('what stands beside the window', () => {
+    it('is told whether the form takes changes: not while it is being saved, and again once it was refused', async() => {
+        await open({beside: (host, ready) => <output>{ready ? 'READY' : 'BUSY'}</output>});
+        expect(await screen.findByText('READY')).toBeInTheDocument();
+        fireEvent.click(save());
+        expect(screen.getByText('BUSY')).toBeInTheDocument();
+        act(() => FakeForm.last.refuse());
+        await act(async() => undefined);
+        expect(screen.getByText('READY')).toBeInTheDocument();
+    });
+
     it('comes once the form is there, is given its element, and has its own keys', async() => {
         const hosts: HTMLElement[] = [];
         await open({beside: (host) => {

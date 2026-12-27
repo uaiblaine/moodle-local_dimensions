@@ -154,8 +154,12 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
     /**
      * Import the uploaded CSV into the target context.
      *
-     * The session is let go first: a large file takes minutes, and every other request of the person would wait for it. Whatever
-     * reads or writes the session comes before.
+     * For a new structure the session is let go first: a large file takes minutes, and every other request of the person would wait
+     * for it. Whatever reads or writes the session comes before.
+     *
+     * An update keeps it, and their requests wait. Core's writes read a whole record and put every column back
+     * (persistent::update()): a competency moved while its update is not committed yet waits for the row, and then gives it back
+     * the values it had. What another person does meanwhile is core's own limit, as between any two people.
      *
      * @return array{frameworkid: int, competencycount: int}
      */
@@ -167,7 +171,9 @@ class import_framework_dynamic_form extends \core_form\dynamic_form {
             $this->get_context_for_dynamic_submission(),
             !empty($data->updateexisting)
         );
-        \core\session\manager::write_close();
+        if (empty($data->updateexisting)) {
+            \core\session\manager::write_close();
+        }
         return $importer->import();
     }
 

@@ -1,1 +1,1 @@
-s/            if \(latest\.current\.formOpen\(\)\) \{\n                return;\n            \}\n            latest\.current\.openForm\(\{\n                formclass: IMPORT/            latest.current.openForm({\n                formclass: IMPORT/;
+s/place, over\} = latest\.current;\n            if \(latest\.current\.formOpen\(\)\) \{/place, over} = latest.current;\n            if (false) {/;

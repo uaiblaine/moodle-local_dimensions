@@ -218,18 +218,15 @@ final class import_framework_dynamic_form_test extends \advanced_testcase {
     }
 
     /**
-     * The person's session is let go before the import begins, so that the rest of their work does not wait for it.
+     * Post the import's form as the browser does, in a request that holds the person's session.
      *
-     * Core's own write_close() marks the session closed here too; nothing is stored under PHPUnit.
-     *
-     * Change that must make it fail: let it go after the import, or not at all.
-     *
-     * @return void
+     * @param string $csv The file.
+     * @param bool $updateexisting The form's checkbox.
+     * @param string $event The event of the import's first write.
+     * @return array{answer: array, active: bool[]} What the form answers, and whether the session was held as the import wrote.
      */
-    public function test_the_session_is_let_go_before_the_import(): void {
+    private function post_holding_the_session(string $csv, bool $updateexisting, string $event): array {
         global $USER;
-        $this->resetAfterTest();
-        $this->setAdminUser();
         $draftid = file_get_unused_draft_itemid();
         get_file_storage()->create_file_from_string([
             'contextid' => \context_user::instance($USER->id)->id,
@@ -238,12 +235,12 @@ final class import_framework_dynamic_form_test extends \advanced_testcase {
             'itemid' => $draftid,
             'filepath' => '/',
             'filename' => 'structure.csv',
-        ], $this->file_with_scale('Brand,New'));
+        ], $csv);
         $active = new \ReflectionProperty(\core\session\manager::class, 'sessionactive');
         $before = $active->getValue();
         $seen = [];
         \core\event\manager::phpunit_replace_observers([[
-            'eventname' => '\core\event\competency_framework_created',
+            'eventname' => $event,
             'callback' => static function () use (&$seen): void {
                 $seen[] = \core\session\manager::is_session_active();
             },
@@ -261,13 +258,55 @@ final class import_framework_dynamic_form_test extends \advanced_testcase {
                     'importfile' => $draftid,
                     'delimiter' => 'comma',
                     'encoding' => 'UTF-8',
-                    'updateexisting' => 0,
+                    'updateexisting' => (int) $updateexisting,
                 ]), '', '&')
             );
         } finally {
             $active->setValue(null, $before);
         }
+        return ['answer' => $answer, 'active' => $seen];
+    }
+
+    /**
+     * The person's session is let go before a new structure is imported, so that the rest of their work does not wait for it.
+     *
+     * Core's own write_close() marks the session closed here too; nothing is stored under PHPUnit.
+     *
+     * Change that must make it fail: let it go after the import, or not at all.
+     *
+     * @return void
+     */
+    public function test_the_session_is_let_go_before_the_import(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        ['answer' => $answer, 'active' => $active] = $this->post_holding_the_session(
+            $this->file_with_scale('Brand,New'),
+            false,
+            '\core\event\competency_framework_created'
+        );
         $this->assertTrue($answer['submitted']);
-        $this->assertSame([false], $seen);
+        $this->assertSame([false], $active);
+    }
+
+    /**
+     * It is kept while a structure is updated, so that the person's own changes to it wait: core's save of a competency that was
+     * read before the update was committed would put the old values back. The new structure's test is the control.
+     *
+     * Change that must make it fail: let the session go for every import.
+     *
+     * @return void
+     */
+    public function test_the_session_is_kept_while_a_structure_is_updated(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $csv = $this->file_with_scale('Brand,New');
+        $this->post_holding_the_session($csv, false, '\core\event\competency_framework_created');
+        ['answer' => $answer, 'active' => $active] = $this->post_holding_the_session(
+            $csv,
+            true,
+            '\core\event\competency_framework_updated'
+        );
+        $this->assertTrue($answer['submitted']);
+        $this->assertSame([true], $active);
     }
 }

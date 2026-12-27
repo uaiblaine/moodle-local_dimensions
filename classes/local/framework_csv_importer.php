@@ -96,7 +96,8 @@ class framework_csv_importer {
      *
      * @return array{frameworkid: int, competencycount: int}
      * @throws \moodle_exception When the CSV carries no framework row or a row the import would drop, when its ID number is
-     *     another structure's, when it needs a site scale the user may not create, or when another import is still running.
+     *     another structure's, when it needs a site scale the user may not create, when another import is still running, or when
+     *     the category it is imported into was deleted meanwhile.
      */
     public function import(): array {
         // The importer checks what it can check itself instead of trusting its one caller, and before it provisions anything.
@@ -139,6 +140,7 @@ class framework_csv_importer {
 
         /* Refuse before the import's first write: inside a caller's own transaction a rollback here
            would not undo these rows alone, it would force the caller's whole transaction to roll back. */
+        helper::require_stored_context($this->context);
         $problem = self::idnumber_problem((string) $fw->idnumber, $this->context, $this->updateexisting) ?? $this->scale_problem();
         if ($problem) {
             throw new \moodle_exception($problem['key'], 'local_dimensions', '', $problem['a']);
@@ -150,6 +152,8 @@ class framework_csv_importer {
         $transaction = $DB->start_delegated_transaction();
         try {
             $framework = $this->import_tree($fw);
+            // Whoever deleted the category meanwhile saw no structure in it: category_lifecycle had nothing to delete or refuse.
+            helper::require_stored_context($this->context);
         } catch (\Throwable $e) {
             // Any failure, a scale refused by get_scale_id() included, leaves nothing behind.
             $transaction->rollback($e);
@@ -222,11 +226,12 @@ class framework_csv_importer {
         if (!$taken) {
             return null;
         }
-        $context = $taken->get_context();
-        if ((int) $context->id === (int) $target->id) {
+        // A structure whose category was deleted under it has no context, and competency_framework::get_context() would throw.
+        $context = \context::instance_by_id((int) $taken->get('contextid'), IGNORE_MISSING);
+        if ($context && (int) $context->id === (int) $target->id) {
             return $updateexisting ? null : ['key' => 'central_frameworks_import_takenhere', 'a' => null];
         }
-        if (competency_framework::can_read_context($context) && unlisted_categories::filter_by_context([$taken])) {
+        if ($context && competency_framework::can_read_context($context) && unlisted_categories::filter_by_context([$taken])) {
             return ['key' => 'central_frameworks_import_idnumbertakenin', 'a' => [
                 'idnumber' => $idnumber,
                 'place' => $context->get_context_name(false, false, false),
