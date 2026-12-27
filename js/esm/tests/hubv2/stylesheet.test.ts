@@ -30,6 +30,7 @@ import {BAND_FRAME, BOX_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../..
 import {DIVIDER} from '../../src/hubv2/panelwidth';
 import {TOOLS_ZOOM} from '../../src/hubv2/toolgroups';
 import type {StructureNode} from '../../src/hubv2/types';
+import {FLOATS_PROPERTY} from '../../src/hubv2/usefloats';
 import {LEAST, LOW} from '../../src/hubv2/visibleheight';
 
 const css = readFileSync(join(__dirname, '../../../../styles.css'), 'utf8');
@@ -357,13 +358,43 @@ describe('a narrow workspace', () => {
         });
     });
 
-    it('keeps everything at its foot clear of the button Moodle floats there, by one number', () => {
+    it('keeps everything at its foot clear of what the page floats there, by one number', () => {
         const end = 'var(--local-dimensions-hubv2-footend)';
         expect(rule(`${P}main ${P}peek`)['padding-inline']).toContain(end);
         expect(rule(`${P}main ${P}dock${P}dock--line`)['padding-inline']).toContain(end);
         expect(rule(`${P}stacked ${P}legend${P}legend-tree`)['padding-inline-end']).toBe(end);
         expect(rule(`${P}stacked ${P}mapfoot`)['inset-inline']).toContain(end);
-        expect(under('min-width: 576px').filter(([name]) => name === `${P}stacked`)[0][1]).toContain('footend: 5rem');
+        expect(rule(`${P}stacked ${P}messageslot > ${P}movetoast`)['inset-inline-end']).toBe(end);
+        expect(rule(`${P}stacked ${P}mapslot > ${P}movetoast`)['inset-inline']).toContain(end);
+        // What usefloats.ts measured, and Moodle's own button from the width it is there on, measured or not.
+        const measured = `var(${FLOATS_PROPERTY})`;
+        expect(rule(`${P}stacked`)['--local-dimensions-hubv2-footend']).toBe(`max(0.5rem, ${measured})`);
+        expect(under('min-width: 576px').filter(([name]) => name === `${P}stacked`)[0][1])
+            .toContain(`footend: max(5rem, ${measured})`);
+        expect(hub).toContain('[FLOATS_PROPERTY]: `${floats}px`');
+    });
+
+    it('keeps the buttons of the inline editor clear of it too, which a keyboard brings down there', () => {
+        expect(rule(`${P}stacked ${P}oeditor-ways`)['padding-inline-end'])
+            .toBe('calc(var(--local-dimensions-hubv2-footend) - 1rem)');
+        // The row and its editor end about 1rem inside the workspace, which is what is taken off.
+        expect(rule(`${P}oeditor`)['padding-inline-end']).toBe('0.375rem');
+    });
+
+    it('lies whole under what the page floats over it: nothing in it is ranked against the page', () => {
+        // Core gives the button that opens the blocks a z-index of 2, and the peek and the dock have more here.
+        expect(rule(`${P}stacked`).isolation).toBe('isolate');
+        expect(rule(`${P}stacked`)['z-index']).toBeUndefined();
+    });
+
+    it('sticks nothing over a row whose name is typed by touch: Safari brings its foot along over a keyboard', () => {
+        const editing = under('pointer: coarse').filter(([name]) => name.startsWith(`${P}stacked${P}editing `));
+        expect(editing.map(([name]) => name.split(' ')[1])).toEqual([`${P}peek`, `${P}dock--line`, `${P}treestand`]);
+        // Each of what sticks there, and with nothing that would shift it.
+        [`${P}main ${P}peek`, `${P}main ${P}dock`, `${P}treestand`].forEach((name) =>
+            expect(rule(name).position).toBe('sticky'));
+        editing.forEach(([, body]) => expect(body).toMatch(/position: relative;\s+bottom: auto;/));
+        expect(hub).toContain("[editor !== null, 'local-dimensions-hubv2-editing'],");
     });
 
     it('has no box where nothing hovers, until several are picked, and all of them then', () => {
@@ -530,6 +561,13 @@ describe('the message about a move', () => {
         expect(rule(`${P}movetoast-where`)).toMatchObject(
             {'max-width': '100%', 'text-overflow': 'ellipsis', 'white-space': 'nowrap'});
         expect(rule(`${P}movetoast-tail`)).toMatchObject({flex: 'none'});
+    });
+
+    it('has its words and its buttons on one line where that is all it tells and it fits, and never two things on one', () => {
+        expect(rule(`${P}movetoast`)['flex-wrap']).toBe('wrap');
+        expect(rule(`${P}movetoast--whole ${P}movetoast-text`)['flex-basis']).toBe('100%');
+        // As wide as the words are, so that the buttons go under them as soon as they do not fit.
+        expect(rule(`${P}movetoast--whole ${P}movetoast-text:only-of-type`)['flex-basis']).toBe('auto');
     });
 
     it('stands no further off the foot of the tree than the room it is given counts', () => {
