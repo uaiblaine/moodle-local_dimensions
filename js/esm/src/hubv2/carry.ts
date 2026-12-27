@@ -54,6 +54,8 @@ export type Carry = {
     pane: Pane | null,
     // The competencies picked for the dock.
     picked: Kept,
+    // Whether a press picks.
+    several: boolean,
 };
 
 /** The one held, until the next mount takes it. */
@@ -67,10 +69,12 @@ let held: Carry | null = null;
  * @param {number|null} selected The selected competency, or null for the framework.
  * @param {string|null} pane The pane last acted in, or null.
  * @param {Array} picked The picked competencies.
+ * @param {boolean} several Whether a press picks.
  * @returns {object} The carry.
  */
 export const carryOf = (
     frameworkid: number, tree: Tree, selected: number | null, pane: Pane | null = null, picked: number[] = [],
+    several: boolean = false,
 ): Carry => {
     const expanded = tree.expanded
         .filter((id) => tree.nodes[id] !== undefined)
@@ -89,6 +93,7 @@ export const carryOf = (
             : null,
         pane,
         picked: keptOf(tree, picked),
+        several,
     };
 };
 

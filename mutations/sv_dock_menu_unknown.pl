@@ -1,1 +1,1 @@
-s/lensButton\.current, dockmore\.current\]/lensButton.current]/;
+s/, dock: dockmore\}/}/;

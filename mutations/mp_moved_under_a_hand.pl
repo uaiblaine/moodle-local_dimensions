@@ -1,1 +1,1 @@
-s/ && before !== null && held\.current\(\);/ \&\& before !== null \&\& false;/;
+s/\(placing\.current !== 0 \|\| held\.current\(\)\)/(placing.current !== 0)/;

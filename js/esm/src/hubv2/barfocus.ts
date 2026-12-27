@@ -31,8 +31,8 @@ import {useEffect, useState} from 'react';
 import type {RefObject} from 'react';
 import {focusIsFree} from './carry';
 
-/** The buttons of the bar that may ask: the structure's name and its menu, the context's, and the commands'. */
-export type BarPlace = 'structure' | 'menu' | 'context' | 'commands';
+/** The buttons of the bar that may ask: the structure's name and its menu, the context's, the commands', and the view options'. */
+export type BarPlace = 'structure' | 'menu' | 'context' | 'commands' | 'view';
 
 /** The buttons, those that are drawn. */
 export type BarButtons = Record<BarPlace, RefObject<HTMLButtonElement | null>>;

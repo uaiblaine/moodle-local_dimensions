@@ -99,12 +99,31 @@ describe('a competency\'s toolbar', () => {
         expect(views.map((view) => [view.spec.id, view.state])).toContainEqual(['rule', 'disabled']);
     });
 
+    it('is two buttons on a card of a narrow workspace, the first with its word, and one on a row', () => {
+        const narrow = {stacked: true, layout: 'map'} as const;
+        expect(held(context(narrow), selected)).toEqual(['edit', 'addchild']);
+        expect(itemTools(context(narrow), selected)?.primary).toBe('edit');
+        const row: ToolbarAsk = {...selected, pane: 'outline', home: 'outline', room: 'two'};
+        expect(held(context({stacked: true, layout: 'outline'}), row)).toEqual(['edit']);
+        expect(itemTools(context({stacked: true, layout: 'outline'}), row)?.primary).toBeNull();
+    });
+
+    it('is not shown on what a finger pressed last and did not select, but for its open menu', () => {
+        expect(held(context(), {...hovered, touch: true})).toBeNull();
+        expect(held(context(), {...hovered, touch: true, open: true})).toEqual(['edit', 'addchild']);
+        expect(held(context(), {...selected, touch: true})).not.toBeNull();
+        // Control: a pointer that hovers.
+        expect(held(context(), {...hovered, touch: false})).toEqual(['edit', 'addchild']);
+    });
+
     it('is absent for a reader, during a move and while something is picked', () => {
         [hovered, selected].forEach((ask) => {
             expect(held(context({node: node({canmanage: false})}), ask)).toBeNull();
             expect(held(context({moving: node({id: 9})}), ask)).toBeNull();
             expect(held(context({picked: 1}), ask)).toBeNull();
-            // Control: none of the three.
+            // The bulk dock is there with nothing picked too, while a press picks.
+            expect(held(context({picked: 0, several: true}), ask)).toBeNull();
+            // Control: none of the four.
             expect(held(context({picked: 0}), ask)).not.toBeNull();
         });
     });
@@ -117,6 +136,11 @@ describe('the framework\'s toolbar', () => {
         expect(held(root(), row)).toEqual(['addtop']);
         expect(itemTools(root(), row)?.replaces).toBe(false);
         expect(held(root(), rest)).toBeNull();
+    });
+
+    it('is "+" and "More" on the row of a narrow workspace, selected or not', () => {
+        [{...row, room: 'two' as const}, {...row, room: 'two' as const, selected: true}].forEach((ask) =>
+            expect(held(root({stacked: true, layout: 'outline'}), ask)).toEqual(['addtop']));
     });
 
     it('edits and adds, hovered or selected', () => {

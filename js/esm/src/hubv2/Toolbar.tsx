@@ -82,21 +82,6 @@ const keepKeys = (event: KeyboardEvent): void => {
 };
 
 /**
- * The class that lets a phone leave a button out: the menu still holds its action. The first action and the root's
- * "+" always stay.
- *
- * @param {string} id The action.
- * @param {number} index Its place.
- * @returns {string} The class, with a leading space, or nothing.
- */
-const narrowClass = (id: ActionId, index: number): string => {
-    if (id === 'addchild') {
-        return ' local-dimensions-hubv2-tool-second';
-    }
-    return index > 1 ? ' local-dimensions-hubv2-tool-extra' : '';
-};
-
-/**
  * The toolbar.
  *
  * @param {object} props The props.
@@ -108,10 +93,9 @@ export const Toolbar = ({labels, name, tools, row, tipbelow, menuopen, rtl, onPr
      * One action's button: the primary one with its word, any other its icon and a tooltip.
      *
      * @param {object} view The action and its state.
-     * @param {number} index Its place.
      * @returns {ReactNode} The button.
      */
-    const button = (view: ActionView, index: number): ReactNode => {
+    const button = (view: ActionView): ReactNode => {
         const {id, icon, label} = view.spec;
         const disabled = view.state === 'disabled';
         const glyph = <i className={`fa ${icon}`} aria-hidden="true" />;
@@ -125,7 +109,7 @@ export const Toolbar = ({labels, name, tools, row, tipbelow, menuopen, rtl, onPr
             );
         }
         return (
-            <button key={id} type="button" className={`${tip}${narrowClass(id, index)}`} tabIndex={-1}
+            <button key={id} type="button" className={tip} tabIndex={-1}
                 aria-label={labels[label]} aria-disabled={disabled ? true : undefined}
                 data-dim-tip={disabled && id === 'rule' ? labels.central_rule_nochildren : labels[label]}
                 onClick={(event) => onPress(id, event)}>

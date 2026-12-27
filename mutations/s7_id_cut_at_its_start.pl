@@ -1,0 +1,1 @@
+s/\.local-dimensions-hubv2-peek-kind > bdi \{\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    \/\* Cut at its own end, as in the tree\. \*\/\n    text-align: left;\n    unicode-bidi: plaintext;/.local-dimensions-hubv2-peek-kind > bdi {\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    text-align: left;/;

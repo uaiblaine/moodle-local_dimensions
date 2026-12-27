@@ -1,8 +1,8 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The panel's width beside the panes, and when there is no room beside them: the panes then stand one under the other, and
- * the panel under them.
+ * The panel's width beside the panes, and when there is no room beside them: the workspace then shows one pane at a time, and the
+ * panel is a sheet.
  *
  * What decides is the workspace's own width and never the window's, since the theme's drawers take their part of it. In the
  * Both layout the panel has a softer bound (panewidth.ts): the width at which the outline would be drawn too narrow for its

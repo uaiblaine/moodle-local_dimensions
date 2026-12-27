@@ -21,6 +21,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * One that is a sheet (PanelSheet.tsx) stands at the window's foot, and keeps the page behind it from scrolling, though not from
+ * the focus: nothing takes it there.
+ *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
  *
  * @module     local_dimensions/hubv2/Dialog
@@ -49,6 +52,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     returnTo,
     holds = "controls",
     rises = false,
+    sheet = false,
     onClose,
     onEscape,
     onLostFocus,
@@ -68,7 +72,8 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialFocus.current?.focus();
     const inform = holds === "form";
-    const leave = enter(veil.current, inform ? pageOf(place.current) : void 0);
+    const page = sheet ? null : void 0;
+    const leave = enter(veil.current, inform ? pageOf(place.current) : page);
     const unwatch = inform ? watchFocus(() => initialFocus.current) : void 0;
     return () => {
       leave();
@@ -79,7 +84,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
         latest.current.onLostFocus();
       }
     };
-  }, [initialFocus, holds]);
+  }, [initialFocus, holds, sheet]);
   const onKeyDown = /* @__PURE__ */ __name((event) => {
     if (event.key === "Escape") {
       if (event.defaultPrevented) {
@@ -125,7 +130,8 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     /* @__PURE__ */ jsxDEV("div", { ref: veil, className: [
       "local-dimensions-hubv2-scrim",
       ...holds === "form" ? ["moodle-has-zindex"] : [],
-      ...rises ? ["local-dimensions-hubv2-scrim--rises"] : []
+      ...rises ? ["local-dimensions-hubv2-scrim--rises"] : [],
+      ...sheet ? ["local-dimensions-hubv2-scrim--sheet"] : []
     ].join(" "), onMouseDown: onVeil, children: /* @__PURE__ */ jsxDEV(
       "div",
       {
@@ -145,12 +151,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 193,
+        lineNumber: 200,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 191,
+      lineNumber: 197,
       columnNumber: 9
     }),
     document.body
@@ -158,13 +164,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 205,
+      lineNumber: 212,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 205,
+    lineNumber: 212,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

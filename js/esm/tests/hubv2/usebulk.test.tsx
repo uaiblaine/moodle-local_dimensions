@@ -30,7 +30,7 @@ import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 import type {FocusPlace} from '../../src/hubv2/undo';
 import {useBulk} from '../../src/hubv2/usebulk';
-import type {Bulk, BulkHost} from '../../src/hubv2/usebulk';
+import type {Bulk, BulkHost, BulkPage} from '../../src/hubv2/usebulk';
 
 jest.mock('../../src/hubv2/amd', () => ({notifyError: jest.fn()}));
 
@@ -237,6 +237,95 @@ describe('a clearing', () => {
         const before = undo;
         act(() => result.current.clear());
         expect([undo === before, result.current.last()]).toEqual([true, 0]);
+    });
+});
+
+describe('picking by pressing', () => {
+    /**
+     * Mount the picks of a workspace whose width and move can change, the mode asked for.
+     *
+     * @returns {object} The hook's result, and what draws it again on another page.
+     */
+    const narrow = () => {
+        const hook = renderHook((page: BulkPage) => useBulk(FRAMEWORK, tree, ref, page),
+            {initialProps: {stacked: true, moving: false}});
+        act(() => hook.result.current.turnOn());
+        return hook;
+    };
+
+    it('is for a manager on a narrow workspace, outside a move', () => {
+        expect(narrow().result.current.mode).toBe(true);
+        canmanage = false;
+        expect(narrow().result.current.mode).toBe(false);
+        [canmanage, moving] = [true, 3];
+        expect(narrow().result.current.mode).toBe(false);
+        // It is off until it is asked for, whatever is picked.
+        moving = null;
+        const {result} = renderHook(() => useBulk(FRAMEWORK, tree, ref, {stacked: true, moving: false}));
+        act(() => result.current.pick(2));
+        expect(result.current.mode).toBe(false);
+    });
+
+    it('stays while picks are let go of one by one, and by what a run ends, and there is something for an Escape to end', () => {
+        const {result} = narrow();
+        act(() => result.current.area([2, 3]));
+        act(() => result.current.pick(2));
+        act(() => result.current.release([3]));
+        expect([result.current.mode, result.current.picked.ids, result.current.some]).toEqual([true, [], true]);
+        act(() => result.current.clear());
+        expect(result.current.some).toBe(false);
+        act(() => result.current.pick(2));
+        expect([result.current.mode, result.current.some]).toEqual([false, true]);
+    });
+
+    it('ends with everything picked, and the undo gives back both', () => {
+        const {result} = narrow();
+        act(() => result.current.area([2, 3]));
+        act(() => result.current.clear());
+        expect([result.current.mode, result.current.picked.ids]).toEqual([false, []]);
+        act(() => undo());
+        expect([result.current.mode, result.current.picked.ids]).toEqual([true, [2, 3]]);
+        // A set picked box by box comes back without it.
+        act(() => result.current.clear());
+        act(() => result.current.pick(2));
+        act(() => result.current.clear());
+        act(() => undo());
+        expect([result.current.mode, result.current.picked.ids]).toEqual([false, [2]]);
+    });
+
+    it('ends with nothing picked, the focus of the button that ended it given on, and there is nothing to undo', () => {
+        const {result} = narrow();
+        undo = () => {
+            throw new Error('nothing was cleared');
+        };
+        const told = undo;
+        place = 'nothing';
+        act(() => result.current.clear());
+        expect([result.current.mode, undo === told]).toEqual([false, true]);
+        expect(calls.focusStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends as the workspace turns wide, which keeps the picks, and is on again as it turns narrow with some held', () => {
+        const {result, rerender} = narrow();
+        act(() => result.current.area([2, 3]));
+        rerender({stacked: false, moving: false});
+        expect([result.current.mode, result.current.picked.ids]).toEqual([false, [2, 3]]);
+        rerender({stacked: true, moving: false});
+        expect([result.current.mode, result.current.picked.ids]).toEqual([true, [2, 3]]);
+        // With none held as it turns, or let go of while it was wide, it is over.
+        rerender({stacked: false, moving: false});
+        act(() => result.current.release([2, 3]));
+        rerender({stacked: true, moving: false});
+        expect(result.current.mode).toBe(false);
+    });
+
+    it('ends as a new parent is asked for, and is not on again after it', () => {
+        const {result, rerender} = narrow();
+        act(() => result.current.pick(2));
+        rerender({stacked: true, moving: true});
+        expect(result.current.mode).toBe(false);
+        rerender({stacked: true, moving: false});
+        expect([result.current.mode, result.current.picked.ids]).toEqual([false, [2]]);
     });
 });
 

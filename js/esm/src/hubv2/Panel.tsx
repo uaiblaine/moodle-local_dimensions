@@ -107,8 +107,10 @@ export type PanelProps = {
     // The registry's actions on the move in progress.
     moveactions: ActionView[],
     actions: PanelActions,
-    // Whether the panel can be hidden now: not while the panes stack, nor during a move, whose buttons live here.
+    // Whether the panel can be hidden now: not as a sheet, nor during a move, whose buttons live here.
     canhide: boolean,
+    // Puts down the sheet it is drawn in; left out at the workspace's side.
+    onClose?: () => void,
     // How its width draws the numbers and the list under them (panelwidth.ts).
     asrows: boolean,
     astable: boolean,
@@ -199,12 +201,28 @@ const Fold = ({title, value, open, onToggle, headingid, region, regionkey, child
 };
 
 /**
+ * The cross of the panel's sheet.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The button.
+ */
+export const SheetCross = ({labels, onClose}: {labels: Labels, onClose: () => void}): ReactNode => (
+    <button type="button" data-action="close-sheet"
+        className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+        aria-label={labels['core:closebuttontitle']} data-dim-tip={labels['core:closebuttontitle']} onClick={onClose}>
+        <i className="fa fa-xmark" aria-hidden="true" />
+    </button>
+);
+
+/**
  * The panel's head: the kind and the ID number, the name, where it belongs, and the panel's own two buttons.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The head.
  */
-const Head = ({labels, joined = false, eyebrow, idnumber, name, nameRef, hideRef, canhide, onHide, onLocate, children}: {
+const Head = ({
+    labels, joined = false, eyebrow, idnumber, name, nameRef, hideRef, canhide, onHide, onClose, onLocate, children,
+}: {
     labels: Labels,
     // The numbers stand right under it, with no line between.
     joined?: boolean,
@@ -215,6 +233,7 @@ const Head = ({labels, joined = false, eyebrow, idnumber, name, nameRef, hideRef
     hideRef: RefObject<HTMLButtonElement | null>,
     canhide: boolean,
     onHide: () => void,
+    onClose?: () => void,
     onLocate?: () => void,
     children: ReactNode,
 }): ReactNode => (
@@ -241,6 +260,7 @@ const Head = ({labels, joined = false, eyebrow, idnumber, name, nameRef, hideRef
                     <i className="fa fa-angles-right local-dimensions-hubv2-chevron" aria-hidden="true" />
                 </button>
             ) : null}
+            {onClose ? <SheetCross labels={labels} onClose={onClose} /> : null}
         </div>
         <h3 ref={nameRef} tabIndex={-1} className="local-dimensions-hubv2-name">{name}</h3>
         <p className="local-dimensions-hubv2-place">{children}</p>
@@ -546,12 +566,13 @@ const AppearanceFold = ({labels, node, open, onToggle}: {
  * @returns {ReactNode} The sections.
  */
 const FrameworkBody = (props: PanelProps): ReactNode => {
-    const {labels, framework, folds, insights, actions, canhide, nameRef, hideRef, summaryRef} = props;
+    const {labels, framework, folds, insights, actions, canhide, onClose, nameRef, hideRef, summaryRef} = props;
     const terms = framework.taxonomies;
     return (
         <>
             <Head labels={labels} eyebrow={labels.central_browseframeworks_framework} idnumber={framework.idnumber}
-                name={framework.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide} onHide={actions.hide}>
+                name={framework.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide} onHide={actions.hide}
+                onClose={onClose}>
                 <i className={`fa ${framework.visible ? 'fa-eye' : 'fa-eye-slash'} me-1`} aria-hidden="true" />
                 <span className="visually-hidden">{labels.hubv2_fw_visibility}: </span>
                 <span data-region="framework-visibility" title={framework.visible ? undefined : labels.hubv2_fw_hiddentip}>
@@ -586,8 +607,8 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
  * @returns {ReactNode} The sections.
  */
 const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
-    const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, asrows, astable, nameRef,
-        hideRef, sections} = props;
+    const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, onClose, asrows, astable,
+        nameRef, hideRef, sections} = props;
     // While the insights are read again they are of before the change, and the competency's own configuration is not.
     const known = insights.status === 'ready' ? insights.index?.rules.get(node.id) ?? null : null;
     const values = valuesOf(node, framework.scale.values);
@@ -595,7 +616,7 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
         <>
             <Head labels={labels} joined={offeredKinds(usage.access).length > 0} eyebrow={node.taxonomy}
                 idnumber={node.idnumber} name={node.shortname} nameRef={nameRef} hideRef={hideRef} canhide={canhide}
-                onHide={actions.hide} onLocate={actions.locate}>
+                onHide={actions.hide} onClose={onClose} onLocate={actions.locate}>
                 <span className="visually-hidden">{labels.hubv2_path}: </span>
                 {path.length === 0 ? labels.hubv2_rootlevel : path.map((name, index) => (
                     <Fragment key={index}>

@@ -19,6 +19,10 @@
  * It measures itself and lets its words give way until it fits (usebarfit.ts). The last to go is the search's field, for which
  * a button stands that opens the same search in a popover. With no structure to show it has the context alone (EmptyHub.tsx).
  *
+ * On a narrow workspace it is two lines, the structure on the first and the views, the search and the view options on the second
+ * (BarMenu.tsx), which have the context and the tools. The parts keep their keys as the bar changes, so that what is typed in the
+ * search is still there on a page made wide again.
+ *
  * One of its layers is open at a time, told by whoever draws the bar: the tab is not drawn again over an open one.
  *
  * The page's own context line is covered while the bar is there. A bar that comes late, after that line was brought back for
@@ -29,7 +33,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useId, useRef, useState} from 'react';
+import {Fragment, useEffect, useId, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {load, notifyError} from './amd';
 import {BAR_TIP, SEARCH_STEP} from './barfit';
@@ -43,10 +47,11 @@ import type {HubContext, PathItem} from './types';
 import {useBarFit} from './usebarfit';
 
 /**
- * What of the bar is open over the page: the context's list, the structures', the structure's menu, or the search. The menu of the
- * bulk dock is no part of the bar, and takes its turn with these: one of them is open at a time.
+ * What of the bar is open over the page: the context's list, the structures', the structure's menu, the search, or the view
+ * options of a narrow workspace. The menu of the bulk dock is no part of the bar, and takes its turn with these: one of them is
+ * open at a time.
  */
-export type BarLayer = 'context' | 'structure' | 'menu' | 'search' | 'dock';
+export type BarLayer = 'context' | 'structure' | 'menu' | 'search' | 'view' | 'dock';
 
 /** The bar's props. */
 export type BarProps = {
@@ -64,7 +69,11 @@ export type BarProps = {
     search?: {frameworkid: number, onChoose: (item: PathItem) => void},
     // The structure's buttons.
     structure?: ReactNode,
-    // The views and the tools.
+    // The switch between the views.
+    views?: ReactNode,
+    // The view options, which a narrow workspace has in place of the context and the tools.
+    options?: ReactNode,
+    // The tools.
     children?: ReactNode,
 };
 
@@ -92,7 +101,8 @@ const handOver = (from: HTMLElement | null, to: HTMLElement | null): void => {
  * @returns {ReactNode} The bar.
  */
 const Bar = (props: BarProps): ReactNode => {
-    const {labels, context, rtl, stacked, weight = '', buttons, layer, onLayer, onContext, search, structure, children} = props;
+    const {labels, context, rtl, stacked, weight = '', buttons, layer, onLayer, onContext, search, structure, views,
+        options, children} = props;
     const bar = useRef<HTMLDivElement>(null);
     const inline = useRef<HTMLDivElement>(null);
     const searchbutton = useRef<HTMLButtonElement>(null);
@@ -139,33 +149,45 @@ const Bar = (props: BarProps): ReactNode => {
         }
     }, []);
 
+    // In the order of the lines they stand on: the search is at the side of the views on a narrow workspace.
+    const parts: Record<string, ReactNode> = {
+        views,
+        field: search ? (
+            <div ref={inline} className="local-dimensions-hubv2-bar-search">
+                <Search labels={labels} frameworkid={search.frameworkid} onChoose={search.onChoose} fieldRef={field} />
+            </div>
+        ) : null,
+        find: search ? (
+            <button
+                ref={searchbutton}
+                type="button"
+                className={`${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`}
+                data-dim-tip={labels.hubv2_search}
+                aria-label={labels.hubv2_search}
+                aria-haspopup="dialog"
+                aria-expanded={searching}
+                aria-controls={searching ? searchid : undefined}
+                onClick={() => onLayer(layer === 'search' ? null : 'search')}
+            >
+                <i className="fa fa-magnifying-glass" aria-hidden="true" />
+            </button>
+        ) : null,
+    };
+    // The context's list hangs from what stands for its button.
+    const contextfrom = buttons.context.current ?? buttons.view.current;
+
     return (
         <div ref={bar} data-region="hub-bar"
             className={stacked ? 'local-dimensions-hubv2-bar local-dimensions-hubv2-bar-stacked' : 'local-dimensions-hubv2-bar'}>
-            <ContextButton labels={labels} context={context} open={layer === 'context'} listid={`${id}-context`}
-                buttonRef={buttons.context} onPress={() => onLayer(layer === 'context' ? null : 'context')} />
+            {options ? null : (
+                <ContextButton labels={labels} context={context} open={layer === 'context'} listid={`${id}-context`}
+                    buttonRef={buttons.context} onPress={() => onLayer(layer === 'context' ? null : 'context')} />
+            )}
             {structure}
-            {search ? (
-                <>
-                    <div ref={inline} className="local-dimensions-hubv2-bar-search">
-                        <Search labels={labels} frameworkid={search.frameworkid} onChoose={search.onChoose} fieldRef={field} />
-                    </div>
-                    <button
-                        ref={searchbutton}
-                        type="button"
-                        className={`${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`}
-                        data-dim-tip={labels.hubv2_search}
-                        aria-label={labels.hubv2_search}
-                        aria-haspopup="dialog"
-                        aria-expanded={searching}
-                        aria-controls={searching ? searchid : undefined}
-                        onClick={() => onLayer(layer === 'search' ? null : 'search')}
-                    >
-                        <i className="fa fa-magnifying-glass" aria-hidden="true" />
-                    </button>
-                </>
-            ) : null}
-            {children}
+            {(options ? ['field', 'views', 'find'] : ['field', 'find', 'views']).map((part) => (
+                <Fragment key={part}>{parts[part]}</Fragment>
+            ))}
+            {options ?? children}
             {searching && searchbutton.current ? (
                 <Popover label={labels.hubv2_search} region="bar-search" id={searchid} anchor={searchbutton.current}
                     width={SEARCH_WIDTH} listroom={SEARCH_ROOM} initialFocus={popfield} rtl={rtl} onClose={() => onLayer(null)}
@@ -176,10 +198,10 @@ const Bar = (props: BarProps): ReactNode => {
                     }} />
                 </Popover>
             ) : null}
-            {layer === 'context' && buttons.context.current ? (
-                <ContextList labels={labels} context={context} id={`${id}-context`} anchor={buttons.context.current} rtl={rtl}
+            {layer === 'context' && contextfrom ? (
+                <ContextList labels={labels} context={context} id={`${id}-context`} anchor={contextfrom} rtl={rtl}
                     onClose={() => onLayer(null)} onChoose={(choice) => {
-                        buttons.context.current?.focus();
+                        contextfrom.focus();
                         onLayer(null);
                         onContext(choice);
                     }} />

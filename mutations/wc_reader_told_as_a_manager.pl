@@ -1,1 +1,1 @@
-s/canmanage=\{framework\.canmanage\}(\s+onClosed)/canmanage={true}$1/;
+s/canmanage=\{framework\.canmanage\}( touch=\S+\s+onClosed)/canmanage={true}$1/;

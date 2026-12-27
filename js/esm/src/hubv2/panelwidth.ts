@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The panel's width beside the panes, and when there is no room beside them: the panes then stand one under the other, and
- * the panel under them.
+ * The panel's width beside the panes, and when there is no room beside them: the workspace then shows one pane at a time, and the
+ * panel is a sheet.
  *
  * What decides is the workspace's own width and never the window's, since the theme's drawers take their part of it. In the
  * Both layout the panel has a softer bound (panewidth.ts): the width at which the outline would be drawn too narrow for its
@@ -50,10 +50,10 @@ const TABLE_FITS = 480;
 export const STACK_BELOW = PANEL_WIDTH.minimum + DIVIDER + OUTLINE_WIDTH.minimum + DIVIDER + MAP_RESERVE;
 
 /**
- * Whether the panes stand one under the other.
+ * Whether the workspace is too narrow for its panes side by side.
  *
  * @param {number} workspace The workspace's width, 0 while it is not known.
- * @returns {boolean} Whether they do.
+ * @returns {boolean} Whether it is.
  */
 export const isStacked = (workspace: number): boolean => workspace > 0 && workspace < STACK_BELOW;
 

@@ -1,0 +1,55 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+/**
+ * What becomes of the focus, and of what is open, as the workspace turns narrow or wide: the one table.
+ *
+ * A width that changes takes away panes, buttons and lists, with the focus that was in them, and the browser gives it to the
+ * page's body, where no key of the workspace is heard. So each place has the one that stands for it on the other side. What is
+ * still drawn keeps the focus, and is not asked about.
+ *
+ * A list of the bar that lost its button is closed: nothing would hold it, and the workspace would believe that something is open.
+ *
+ * Pure: Jest pins it without a page.
+ *
+ * @module     local_dimensions/hubv2/turn
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+const SPOTS = [
+  ["sheet", '[data-region="panel-sheet"]'],
+  ["peek", '[data-region="peek"]'],
+  ["panel", '#local-dimensions-hubv2-panel, [data-region="panel-divider"], [data-action="show-panel"]'],
+  ["viewmenu", '[data-action="view-options"], [data-menu="view"]'],
+  ["views", ".local-dimensions-central-viewswitch-cell"],
+  ["tools", '.local-dimensions-hubv2-ohead, [data-menu="display"], [data-menu="lens"], .local-dimensions-hubv2-bartools, .local-dimensions-hubv2-bar-context, [data-region="context-picker"]'],
+  ["pane", ".local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter"]
+];
+const spotOf = /* @__PURE__ */ __name((element) => SPOTS.find(([, selector]) => element?.closest(selector))?.[0] ?? "other", "spotOf");
+const FOCUS = {
+  pane: { narrow: "item", wide: "item" },
+  panel: { narrow: "foot", wide: null },
+  sheet: { narrow: null, wide: "panel" },
+  peek: { narrow: null, wide: "panel" },
+  // The tree's three and the bar's are in the view options there.
+  tools: { narrow: "view", wide: "tools" },
+  viewmenu: { narrow: null, wide: "tools" },
+  views: { narrow: "cell", wide: "cell" },
+  other: { narrow: null, wide: null }
+};
+const afterTurn = /* @__PURE__ */ __name((spot, stacked) => FOCUS[spot][stacked ? "narrow" : "wide"], "afterTurn");
+const LAYERS = {
+  structure: { narrow: "stays", wide: "stays" },
+  menu: { narrow: "stays", wide: "stays" },
+  // The bar closes it itself once the field is there (Bar.tsx), and the dock its own menu (Dock.tsx).
+  search: { narrow: "stays", wide: "stays" },
+  dock: { narrow: "stays", wide: "stays" },
+  context: { narrow: "view", wide: "context" },
+  view: { narrow: "stays", wide: "tools" }
+};
+const layerAfterTurn = /* @__PURE__ */ __name((layer, stacked) => layer === null ? "stays" : LAYERS[layer][stacked ? "narrow" : "wide"], "layerAfterTurn");
+export {
+  afterTurn,
+  layerAfterTurn,
+  spotOf
+};
+//# sourceMappingURL=turn.dev.js.map

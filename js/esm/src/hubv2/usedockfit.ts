@@ -30,16 +30,17 @@ import type {RefObject} from 'react';
  * Whether the actions are to be folded.
  *
  * @param {object} row The ref of what holds the buttons, which has no more room than the dock itself.
+ * @param {boolean} asked Whether it is asked: a dock that is one line whatever its room has nothing to measure.
  * @returns {boolean} Whether they have no room on one line.
  */
-export const useDockFit = (row: RefObject<HTMLElement | null>): boolean => {
+export const useDockFit = (row: RefObject<HTMLElement | null>, asked: boolean = true): boolean => {
     const [narrow, setNarrow] = useState(false);
     // What the whole row takes; measured anew each time it is drawn whole.
     const whole = useRef(0);
     useLayoutEffect(() => {
         const element = row.current;
         const box = element?.parentElement;
-        if (!element || !box) {
+        if (!asked || !element || !box) {
             return undefined;
         }
         /**
@@ -61,6 +62,6 @@ export const useDockFit = (row: RefObject<HTMLElement | null>): boolean => {
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
         observer?.observe(box);
         return () => observer?.disconnect();
-    }, [row, narrow]);
+    }, [row, narrow, asked]);
     return narrow;
 };

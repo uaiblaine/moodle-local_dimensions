@@ -65,6 +65,10 @@ export type MenuItem = {
     checked?: boolean,
     // One choice of a few: the key of its group, whose items follow each other. The one in force has its tick at the end.
     radio?: string,
+    // A short word at the line's end: what is in force, or how many.
+    hint?: string,
+    // What it opens, a page of this menu or a list: it has a chevron at its end, and the arrow towards that end opens it too.
+    opens?: 'menu' | 'dialog',
 };
 
 /** The menu's props. */
@@ -82,7 +86,13 @@ export type MenuProps = {
     pane: HTMLElement | null,
     rtl: boolean,
     mac: boolean,
+    // The item it opens on, by its id; the choice in force or the first that can run when left out.
+    first?: string,
+    // What it is known by in the page (turn.ts).
+    name?: string,
     onRun: (id: string) => void,
+    // Go back to the page of the menu this one was opened from; left out where there is none.
+    onOut?: () => void,
     // The menu is closing, by a key or by a press outside it (true); the caller gives the focus back.
     onClose: (outside: boolean) => void,
 };
@@ -157,9 +167,13 @@ const Glyph = ({item}: {item: MenuItem}): ReactNode => {
  * @param {object} props The props.
  * @returns {ReactNode} The menu, in a portal.
  */
-const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onClose}: MenuProps): ReactNode => {
-    const [active, setActive] = useState(() => firstActive(items.map((item) =>
-        ({label: item.label, disabled: !!item.disabled, checked: !!item.radio && !!item.checked}))));
+const Menu = (props: MenuProps): ReactNode => {
+    const {label, items, groups = {}, anchor, at, pane, rtl, mac, first, name, onRun, onOut, onClose} = props;
+    const [active, setActive] = useState(() => {
+        const asked = items.findIndex((item) => item.id === first);
+        return asked >= 0 ? asked : firstActive(items.map((item) =>
+            ({label: item.label, disabled: !!item.disabled, checked: !!item.radio && !!item.checked})));
+    });
     // Placed before the first paint (the layout effect below); never hidden meanwhile, since a hidden item
     // cannot take the focus the menu gives its first item on opening.
     const [place, setPlace] = useState<CSSProperties>({left: 0, top: 0});
@@ -231,7 +245,8 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
     }, []);
 
     // The active item holds the focus, and is in sight: the menu alone scrolls for it, never the page. The first one brings what is
-    // written over it.
+    // written over it. One that is taken out of the menu while it is open leaves the focus to what has its place.
+    const holder = items[active]?.id;
     useEffect(() => {
         const menu = box.current;
         const item = buttons.current[active];
@@ -242,7 +257,7 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
         const top = active === 0 ? 0 : item.offsetTop;
         menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight)
             ?? menu.scrollTop;
-    }, [active]);
+    }, [active, holder]);
 
     /**
      * The menu's keys (menukeys.menuKey).
@@ -257,7 +272,8 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
             query = event.timeStamp - previous.at > TYPE_AHEAD_PAUSE ? event.key : previous.text + event.key;
             typed.current = {text: query, at: event.timeStamp};
         }
-        const step = menuKey(items.map((item) => ({label: item.label, disabled: !!item.disabled})), active, event, query);
+        const step = menuKey(items.map((item) => ({label: item.label, disabled: !!item.disabled, opens: !!item.opens})), active,
+            event, query, {rtl, inner: onOut !== undefined});
         if (!step.handled) {
             return;
         }
@@ -265,6 +281,10 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
         event.stopPropagation();
         if (step.close) {
             onClose(false);
+            return;
+        }
+        if (step.out) {
+            onOut?.();
             return;
         }
         if (step.run !== null) {
@@ -293,6 +313,7 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
             tabIndex={index === active ? 0 : -1}
             aria-checked={item.checkbox || item.radio ? !!item.checked : undefined}
             aria-disabled={item.disabled ? true : undefined}
+            aria-haspopup={item.opens}
             aria-keyshortcuts={item.shortcut ? ariaShortcut(item.shortcut, mac) : undefined}
             onClick={() => {
                 setActive(index);
@@ -303,10 +324,15 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
         >
             <Glyph item={item} />
             <span className="local-dimensions-hubv2-menu-label">{item.label}</span>
+            {item.hint ? <>{' '}<span className="local-dimensions-hubv2-menu-hint">{item.hint}</span></> : null}
             {item.radio && item.checked ? (
                 <i className="fa fa-check local-dimensions-hubv2-menu-tick" aria-hidden="true" />
             ) : null}
             {item.shortcut ? <Keys caps={shortcutCaps(item.shortcut, mac)} /> : null}
+            {item.opens ? (
+                <i className="fa fa-chevron-right local-dimensions-hubv2-chevron local-dimensions-hubv2-menu-opens"
+                    aria-hidden="true" />
+            ) : null}
         </button>
     );
 
@@ -315,6 +341,7 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
             ref={box}
             className="local-dimensions-hubv2-menu"
             role="menu"
+            data-menu={name}
             aria-label={label}
             style={place}
             onKeyDown={onKeyDown}

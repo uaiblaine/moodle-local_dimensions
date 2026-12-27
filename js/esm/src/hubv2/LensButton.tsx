@@ -32,10 +32,9 @@ import {BAR_TIP} from './barfit';
 import {lensAction, specOf} from './commands';
 import {LENSES, MEASURES} from './insights';
 import type {Lens, Measure} from './insights';
-import {LENS_LABELS, MEASURE_LABELS} from './lenses';
 import Menu from './Menu';
-import type {MenuItem} from './Menu';
 import type {Labels} from './strings';
+import {lensGroups, lensItems} from './viewmenu';
 
 /** The button's props. */
 export type LensButtonProps = {
@@ -126,19 +125,6 @@ const LensButton = (props: LensButtonProps): ReactNode => {
         }
     };
 
-    /**
-     * The menu's items: the lenses and, with usage among them, what it counts.
-     *
-     * @param {Array} lenses The lenses offered as it opened.
-     * @returns {Array} The items.
-     */
-    const items = (lenses: Lens[]): MenuItem[] => [
-        ...lenses.map((value) => ({id: value, label: labels[LENS_LABELS[value]], icon: specOf(lensAction(value)).icon,
-            radio: 'lens', checked: value === lens})),
-        ...(lenses.includes('usage') ? MEASURES : []).map((value, index) => ({id: value, label: labels[MEASURE_LABELS[value]],
-            radio: 'measure', checked: lens === 'usage' && value === measure, separator: index === 0})),
-    ];
-
     return (
         <>
             <button
@@ -159,10 +145,10 @@ const LensButton = (props: LensButtonProps): ReactNode => {
             </button>
             {menu && buttonRef.current ? (
                 <Menu
+                    name="lens"
                     label={labels.hubv2_lens}
-                    items={items(menu)}
-                    groups={{lens: {label: labels.hubv2_lens, heading: false},
-                        measure: {label: labels.hubv2_lens_measure, heading: true}}}
+                    items={lensItems({labels, lens, measure}, menu)}
+                    groups={lensGroups(labels)}
                     anchor={buttonRef.current}
                     pane={null}
                     rtl={rtl}

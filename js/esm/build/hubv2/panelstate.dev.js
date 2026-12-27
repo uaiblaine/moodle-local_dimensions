@@ -14,8 +14,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A hidden panel shows itself for as long as something lives only there: what fills it, a way back, a move in progress; the picks
  * only once they were asked for. It is hidden again after, and nothing of it is saved.
  *
+ * Where the panes do not fit side by side the panel is a sheet (PanelSheet.tsx), drawn while it is up and at no other time: the
+ * person's own choice to hide it says nothing there. What filled it as it went down waits to be gone back to (lowered()), or
+ * "See the details" would open a list.
+ *
  * Node-local by nature: the kept view lives in this page's module, so that a tab drawn again, which mounts the workspace
- * afresh, does not lose it.
+ * afresh, does not lose it. Where the map was left is kept beside it and never in React's state: it changes at every frame of a
+ * pan, and the workspace would be drawn at each.
  *
  * @module     local_dimensions/hubv2/panelstate
  * @copyright  2026 Anderson Blaine
@@ -48,6 +53,10 @@ const afterSelection = /* @__PURE__ */ __name((content, cause, some = false) => 
 }, "afterSelection");
 const afterPick = /* @__PURE__ */ __name((content) => ({ ...content, ways: content.ways.filter((way) => way !== "picks") }), "afterPick");
 const putAside = /* @__PURE__ */ __name((content) => ({ ...content, filling: null, ways: [...content.ways.filter((way) => way !== "picks"), "picks"], asked: void 0 }), "putAside");
+const lowered = /* @__PURE__ */ __name((content) => {
+  const { filling, ways } = content;
+  return filling === null ? content : { ...content, filling: null, ways: [...ways.filter((way) => way !== filling), filling], asked: void 0 };
+}, "lowered");
 const opened = /* @__PURE__ */ __name((content, filling) => {
   const ways = content.filling === filling ? content.ways : waysAfter(content, "displaced");
   return { ...content, filling, ways: ways.filter((way) => way !== filling), trail: null };
@@ -65,23 +74,38 @@ const without = /* @__PURE__ */ __name((content, over) => {
   };
 }, "without");
 const leftLast = /* @__PURE__ */ __name(({ filling, ways }) => filling === null ? ways.at(-1) ?? null : null, "leftLast");
-const panelDrawn = /* @__PURE__ */ __name(({ stacked, hidden, moving, filling, ways, asked }) => stacked || !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== "picks" || asked === true)), "panelDrawn");
+const panelDrawn = /* @__PURE__ */ __name(({ stacked, sheet, hidden, moving, filling, ways, asked }) => {
+  if (stacked) {
+    return sheet;
+  }
+  return !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== "picks" || asked === true));
+}, "panelDrawn");
 const showsSelection = /* @__PURE__ */ __name((facts) => panelDrawn(facts) && facts.filling === null, "showsSelection");
+const peekDrawn = /* @__PURE__ */ __name((stacked, moving, picks, several = false) => stacked && (moving || picks === 0) && !several, "peekDrawn");
 let kept = null;
-const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses", expanded: false }, "keptView");
+const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses", expanded: false, narrow: null }, "keptView");
 const keepView = /* @__PURE__ */ __name((view) => {
   kept = view;
 }, "keepView");
+let left = null;
+const mapLeft = /* @__PURE__ */ __name((frameworkid) => left?.frameworkid === frameworkid ? left : null, "mapLeft");
+const keepMapLeft = /* @__PURE__ */ __name((now) => {
+  left = now;
+}, "keepMapLeft");
 const toggleFold = /* @__PURE__ */ __name((folds, key) => folds.includes(key) ? folds.filter((other) => other !== key) : [...folds, key], "toggleFold");
 export {
   PLAIN,
   afterPick,
   afterSelection,
+  keepMapLeft,
   keepView,
   keptView,
   leftLast,
+  lowered,
+  mapLeft,
   opened,
   panelDrawn,
+  peekDrawn,
   putAside,
   showsSelection,
   toggleFold,

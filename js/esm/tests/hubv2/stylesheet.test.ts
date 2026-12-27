@@ -27,8 +27,9 @@ import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
 import {LOW_WINDOW} from '../../src/hubv2/listscroll';
 import {bandOf} from '../../src/hubv2/Outline';
-import {BAND_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
+import {BAND_FRAME, BOX_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
+import {TOOLS_ZOOM} from '../../src/hubv2/toolgroups';
 import type {StructureNode} from '../../src/hubv2/types';
 
 const css = readFileSync(join(__dirname, '../../../../styles.css'), 'utf8');
@@ -110,13 +111,13 @@ describe('the map\'s foot', () => {
         expect(css).toContain(`\n${P}swatchbox${P}lens-unused,\n${P}swatchbox${P}lens-cannotfire {\n    border-width: 1px;\n}`);
     });
 
-    it('has a toolbar whose buttons give way before it leaves the narrowest map, the coarse pointer\'s too', () => {
+    it('has a toolbar whose buttons give way before it leaves the narrowest map beside the tree, a finger\'s too', () => {
         const button = `${P}maptools ${P}iconbtn`;
         const px = (value: string): number => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
         expect(rule(`${P}maptools`)).toMatchObject({'flex': '0 1 auto', 'max-width': '100%'});
         expect(rule(button)).toEqual({'flex': '0 1 auto', 'width': '2rem', 'min-width': '1.75rem'});
-        expect(css).toContain(`@media (pointer: coarse) {\n    ${button} {\n        width: 2.25rem;\n    }\n}`);
-        // The map alone: six icons and the per cent, two separators, eight gaps, on the 292 pixels of a 320 px phone.
+        expect(css).toContain(`@media (pointer: coarse) {\n    ${button} {\n        width: 2.75rem;\n        height: 2.75rem;`);
+        // The map alone: six icons and the per cent, two separators, eight gaps, on a map of 292 pixels. A phone\'s has three.
         const separator = px(rule(`${P}tool-sep`).width) + 2 * 2;
         const least = 6 * px(rule(button)['min-width']) + px(rule(`${P}maptools ${P}percent`)['min-width']) + 2 * separator
             + 8 * px(rule(`${P}maptools`).gap) + 2 * px(rule(`${P}maptools`).padding) + 2;
@@ -189,6 +190,11 @@ describe('an outline\'s row', () => {
         const margin = px(`${P}orow > ${P}findmark`, 'margin-inline-start');
         expect(3 * button + 2 * px(`${P}tools`, 'gap') + margin).toBe(toolsWidth('three', false));
         expect(WHOLE_TOOLBAR - ROW_FRAME - toolsWidth('three', false)).toBe(64);
+        // A finger's, two of them on a narrow workspace.
+        expect(css).toContain(`    ${P}tools ${P}tool-primary {\n        min-width: 2.75rem;\n        height: 2.75rem;`);
+        expect(2 * 44 + px(`${P}tools`, 'gap') + margin).toBe(toolsWidth('two', true));
+        // The box's part, which goes where nothing hovers.
+        expect(px(`${P}pickwrap`, 'width') + 2).toBe(BOX_FRAME);
     });
 
     it('draws each part of its end whole or not at all, the first to go being the last one written', () => {
@@ -293,6 +299,127 @@ describe('a competency\'s band in the tree', () => {
     });
 });
 
+describe('a narrow workspace', () => {
+    const P = '.local-dimensions-hubv2-';
+    const flat = css.replace(/\/\*[^]*?\*\//g, '');
+    /**
+     * The rules of the sheet for a condition, in all its blocks.
+     *
+     * @param {string} condition The condition.
+     * @returns {Array} Each selector with its declarations.
+     */
+    const under = (condition: string): [string, string][] => flat.split(`@media (${condition}) {`).slice(1)
+        .map((block) => block.split('\n}\n')[0]).flatMap((block) => [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)])
+        .flatMap(([, names, body]) => names.split(/,(?![^(]*\))/).map((name): [string, string] => [name.trim(), body]));
+    const finger = under('pointer: coarse');
+    /**
+     * What a finger gets of a selector.
+     *
+     * @param {string} selector The selector.
+     * @returns {string} The declarations.
+     */
+    const pressed = (selector: string): string => finger.filter(([name]) => name === selector).map(([, body]) => body).join('');
+
+    it('has its map as tall as what stands round it leaves, and never under a card and its tools', () => {
+        expect(rule(`${P}stacked ${P}canvas`)).toEqual(
+            {'flex': 'none', 'height': 'var(--local-dimensions-hubv2-mapheight)', 'min-height': '0'});
+        // Nor does the workspace stretch it.
+        expect(rule(`${P}layout${P}stacked`)).toEqual({'min-height': '0'});
+        expect(rule(`${P}stacked`)).toMatchObject({
+            '--local-dimensions-hubv2-mapheight': 'max(16rem, calc(100svh - var(--local-dimensions-hubv2-stands)))',
+            '--local-dimensions-hubv2-stands':
+                'calc(var(--local-dimensions-hubv2-heads) + var(--local-dimensions-hubv2-coverroom))',
+        });
+    });
+
+    it('keeps everything at its foot clear of the button Moodle floats there, by one number', () => {
+        const end = 'var(--local-dimensions-hubv2-footend)';
+        expect(rule(`${P}main ${P}peek`)['padding-inline']).toContain(end);
+        expect(rule(`${P}main ${P}dock${P}dock--line`)['padding-inline']).toContain(end);
+        expect(rule(`${P}stacked ${P}legend${P}legend-tree`)['padding-inline-end']).toBe(end);
+        expect(rule(`${P}stacked ${P}mapfoot`)['inset-inline']).toContain(end);
+        expect(under('min-width: 576px').filter(([name]) => name === `${P}stacked`)[0][1]).toContain('footend: 5rem');
+    });
+
+    it('has no box where nothing hovers, until several are picked, and all of them then', () => {
+        const boxes = under('hover: none').filter(([name]) => (/-(pickwrap|cardpick)$/).test(name))
+            .map(([name, body]) => [name.split(' ')[0], (/display: ([\w-]+)/).exec(body)?.[1]]);
+        // What shows them comes after what hides them, and weighs the same.
+        expect(boxes).toEqual([...['stacked', 'stacked'].map((state) => [P + state, 'none']),
+            ...['severalon', 'severalon', 'haspicks', 'haspicks'].map((state) => [P + state, 'inline-flex'])]);
+        ['pickwrap', 'cardpick'].forEach((box) => expect(flat).toMatch(
+            new RegExp(`\\${P}severalon \\${P}${box},\\s+\\${P}haspicks \\${P}${box} \\{\\s+opacity: 1;`)));
+    });
+
+    it('has a card\'s toolbar over the words of the headings, which have no button there, and under them nowhere else', () => {
+        expect([rule(`${P}stacked ${P}colheads`)['z-index'], rule(`${P}colheads`)['z-index']]).toEqual(['0', '5']);
+    });
+
+    it('leaves a map most of itself under a legend that is open', () => {
+        expect(rule(`${P}stacked ${P}legend-folds ${P}legend-body`)).toMatchObject({'overflow-y': 'auto',
+            'max-height': 'calc(var(--local-dimensions-hubv2-mapheight) * 0.4 - 3.25rem)'});
+    });
+
+    it('takes a toolbar off the cards at the zoom under which it would cover the middle of the one above', () => {
+        const px = (value: string): number => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
+        const button = px((/height: ([\d.]+rem)/).exec(pressed(`${P}tools ${P}iconbtn`))?.[1] ?? '');
+        const box = button + 2 * px(rule(`${P}tools`).padding) + 2;
+        const overlap = Number((/const TOOLBAR_OVERLAP = (\d+);/)
+            .exec(readFileSync(join(__dirname, '../../src/hubv2/Nodes.tsx'), 'utf8'))?.[1]);
+        expect([box, overlap]).toEqual([52, 4]);
+        /**
+         * How much of the card above is left under its middle, in pixels; less than nothing when that is covered.
+         *
+         * @param {number} zoom The zoom.
+         * @returns {number} It.
+         */
+        const left = (zoom: number): number => (GRID.rowHeight - CARD.height + CARD.height / 2) * zoom - (box - overlap);
+        expect(left(TOOLS_ZOOM)).toBeGreaterThanOrEqual(0);
+        expect(left(TOOLS_ZOOM - 0.01)).toBeLessThan(0);
+    });
+
+    it('decides nothing of an item\'s toolbar by the window\'s width', () => {
+        const byWidth = [...flat.matchAll(/@media [^{]*max-width[^{]*\{([^]*?)\n\}/g)].map(([, body]) => body).join('\n');
+        expect(byWidth.length).toBeGreaterThan(0);
+        expect(byWidth).not.toMatch(/hubv2-(tools|tool-)/);
+    });
+
+    it.each([
+        ['a button that stands alone', `${P}iconbtn`], ['an item\'s', `${P}tools ${P}iconbtn`],
+        ['the map\'s', `${P}maptools ${P}iconbtn`], ['the message\'s', `${P}movetoast-button`],
+        ['a menu\'s item', `${P}menu-item`], ['the legend\'s', `${P}legend-fold`], ['the dock\'s', `${P}dockactions .btn`],
+        ['a field of "Move to…"', `${P}movedialog .form-select`], ['a field of the appearance', `${P}lookfield .form-select`],
+        ['what clears one', `${P}lookcolour .local-dimensions-colour-clear`], ['the inline editor\'s', `${P}oeditor .btn`],
+    ])('gives a finger 44 pixels: %s', (_, selector) => {
+        expect(pressed(selector)).toMatch(/(^|\s)(min-)?height: 2\.75rem;/);
+    });
+
+    it('is not moved into a field by a phone\'s browser, which does it under 16 pixels of text', () => {
+        [`${P}search-field`, `${P}palette-input`, `:root ${P}popsearch input`, `${P}oeditor .form-control`,
+            `${P}movedialog .form-control`, `${P}usagewin .form-control`]
+            .forEach((field) => expect([field, pressed(field).includes('font-size: 1rem;')]).toEqual([field, true]));
+    });
+
+    it('has the chevron and the box of a row pressed over the row\'s height, each on its own side', () => {
+        const chevron = pressed(`${P}otoggle-on::after`);
+        const [up, side] = ['inset-block', 'inset-inline'].map((name) => parseFloat(new RegExp(`${name}: ([-\\d.]+)rem`)
+            .exec(chevron)?.[1] ?? '') * 16);
+        expect([24 - 2 * up, 24 - 2 * side]).toEqual([44, 28]);
+        expect(pressed(`${P}orow > ${P}pickwrap::after`)).toContain('inset-inline: -0.25rem -0.125rem;');
+        expect(pressed(`${P}pickwrap`)).toContain('min-height: 2.75rem;');
+    });
+
+    it('leaves no tooltip after a tap, and the keyboard its own, nor a ground on the row that was pressed', () => {
+        expect(under('hover: none')).toContainEqual([`${P}orow:hover`, expect.stringContaining('background-color: transparent;')]);
+        // As heavy as what it takes away and after it; what is current or picked weighs more.
+        expect(css.lastIndexOf(`${P}orow:hover {`)).toBeGreaterThan(css.indexOf(`\n${P}orow:hover {`));
+        const tips = under('hover: none').filter(([name]) => name.includes('-tip'));
+        expect(tips.length).toBeGreaterThan(0);
+        tips.forEach(([name, body]) =>
+            expect([name.includes(':not(:focus-visible)'), body.trim()]).toEqual([true, 'display: none;']));
+    });
+});
+
 describe('the message about a move', () => {
     const P = '.local-dimensions-hubv2-';
 
@@ -311,7 +438,9 @@ describe('the message about a move', () => {
             'scroll-padding-block-end': 'var(--local-dimensions-hubv2-treecover)'});
         // Where the page scrolls for a row, it is told the same.
         expect(rule(`${P}stacked ${P}orow`)['scroll-margin-block'])
-            .toBe('4.5rem calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot))');
+            .toMatch(/^var\(\S+-head\)\s+calc\(var\(\S+-foot\) \+ var\(--local-dimensions-hubv2-standroom\)\)$/);
+        expect(rule(`${P}stacked ${P}orow`)['--local-dimensions-hubv2-foot'])
+            .toBe('calc(var(--local-dimensions-hubv2-treecover) + var(--local-dimensions-hubv2-messagefoot))');
         // The dock is over everything at the window's foot, and the message above it.
         expect(rule(`${P}treestand`)).toMatchObject({position: 'sticky', bottom: 'var(--local-dimensions-hubv2-messagefoot)'});
         expect(parseFloat(rule(`${P}main ${P}dock`).bottom) * 16).toBe(Number((/const DOCK_STANDS = (\d+);/).exec(hub)?.[1]));
@@ -465,7 +594,7 @@ describe('the height of the window', () => {
         const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
             .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
             .map((part) => part.split('{').slice(-2)[0].trim());
-        expect(bare).toEqual([`${P}layout`, `${P}gap`]);
+        expect(bare).toEqual([`${P}layout`, `${P}gap`, `${P}layout`, `${P}stacked ${P}outline`, `${P}stacked`]);
         expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
     });
 
@@ -503,7 +632,7 @@ describe('a tooltip on a page written right to left', () => {
 describe('a name that is cut', () => {
     it('is cut at its own end and begins at the row\'s, whatever language the page is in', () => {
         const P = '.local-dimensions-hubv2-';
-        const names = ['oname', 'pick-name', 'dragcopy-name'].map((name) => P + name);
+        const names = ['oname', 'pick-name', 'dragcopy-name', 'peek-kind > bdi'].map((name) => P + name);
         // The bar's two: the context, and the structure.
         [...names, `${P}bar-contextname,\n${P}bar-title`].forEach((name) => expect(rule(name)).toMatchObject(
             {'text-overflow': 'ellipsis', 'text-align': 'left', 'unicode-bidi': 'plaintext'}));

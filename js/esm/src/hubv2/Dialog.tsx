@@ -33,6 +33,9 @@
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * One that is a sheet (PanelSheet.tsx) stands at the window's foot, and keeps the page behind it from scrolling, though not from
+ * the focus: nothing takes it there.
+ *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
  *
  * @module     local_dimensions/hubv2/Dialog
@@ -68,6 +71,8 @@ export type DialogProps = {
     holds?: 'controls' | 'form',
     // Whether it begins near the top of a low window, for what it needs the room of.
     rises?: boolean,
+    // Whether it stands at the window's foot.
+    sheet?: boolean,
     onClose: () => void,
     // What an Escape ends before the dialogue, wherever in it the focus is; answers whether there was anything.
     onEscape?: () => boolean,
@@ -99,8 +104,8 @@ const pageOf = (element: HTMLElement | null): HTMLElement | null => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, onClose, onEscape,
-        onLostFocus, held, children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, sheet = false,
+        onClose, onEscape, onLostFocus, held, children} = props;
     const veil = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
@@ -117,7 +122,8 @@ const Dialog = (props: DialogProps): ReactNode => {
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         initialFocus.current?.focus();
         const inform = holds === 'form';
-        const leave = enter(veil.current as HTMLElement, inform ? pageOf(place.current) : undefined);
+        const page = sheet ? null : undefined;
+        const leave = enter(veil.current as HTMLElement, inform ? pageOf(place.current) : page);
         const unwatch = inform ? watchFocus(() => initialFocus.current) : undefined;
         return () => {
             leave();
@@ -128,7 +134,7 @@ const Dialog = (props: DialogProps): ReactNode => {
                 latest.current.onLostFocus();
             }
         };
-    }, [initialFocus, holds]);
+    }, [initialFocus, holds, sheet]);
 
     /**
      * Escape closes, unless a control inside has used it or something is to end first; Tab and Shift+Tab wrap inside the dialogue.
@@ -189,7 +195,8 @@ const Dialog = (props: DialogProps): ReactNode => {
 
     const layer = createPortal(
         <div ref={veil} className={['local-dimensions-hubv2-scrim', ...(holds === 'form' ? ['moodle-has-zindex'] : []),
-            ...(rises ? ['local-dimensions-hubv2-scrim--rises'] : [])].join(' ')} onMouseDown={onVeil}>
+            ...(rises ? ['local-dimensions-hubv2-scrim--rises'] : []),
+            ...(sheet ? ['local-dimensions-hubv2-scrim--sheet'] : [])].join(' ')} onMouseDown={onVeil}>
             <div ref={box} className={className} role="dialog" aria-modal="true" aria-labelledby={labelledby}
                 aria-describedby={describedby}
                 // The name core's own dialogues go by, for what looks for one by its title (data-region="title").

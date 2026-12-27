@@ -124,6 +124,27 @@ const said = (key: string): string => document.getElementById(row(key).getAttrib
 const lensmark = (className: string): ItemMark => ({className, line: '', full: '', said: 'lens words', icon: '',
     meta: {text: '7', icon: '', dashed: false}});
 
+describe('the head of the outline', () => {
+    it('is left out where the view options have its tools, and still names the region', () => {
+        const {again} = draw();
+        expect(screen.getByRole('button', {name: 'managecompetencies_displayoptions'})).toBeInTheDocument();
+        again({bare: true});
+        expect(screen.queryByRole('button', {name: 'managecompetencies_expandall'})).toBeNull();
+        expect(screen.getByRole('region', {name: 'hubv2_outline'})).toBeInTheDocument();
+    });
+
+    it('closes the menu of the display options as it goes', () => {
+        const {again} = draw();
+        fireEvent.click(screen.getByRole('button', {name: 'managecompetencies_displayoptions'}));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        again({bare: true});
+        // At once, or the focus would leave the page with it after it was given on (turn.ts).
+        expect(screen.queryByRole('menu')).toBeNull();
+        again({});
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+});
+
 describe('a row', () => {
     it('is its box, chevron, band and name, then its end, whose first part is the last to go', () => {
         draw();

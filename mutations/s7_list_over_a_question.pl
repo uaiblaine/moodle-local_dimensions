@@ -1,1 +1,1 @@
-s/            setKeylist\(null\);\n        \},/        },/;
+s/            setKeylist\(null\);\n(            sheet\.lower)/$1/;

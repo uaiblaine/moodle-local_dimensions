@@ -408,6 +408,17 @@ describe('when the view pans to a focused node', () => {
         expect(branchTarget({...card, y: 240}, [], {x: 0, y: 0, zoom: 1}, seen, [])).toEqual({x: 400, y: 300 + 240 + 76 - 284});
     });
 
+    it('brings the card alone into a map with no room for its toolbar as well, and both where there is', () => {
+        const [bare, both] = [{x: 0, y: 0, width: 200, height: 60}, {x: 0, y: -40, width: 200, height: 100}];
+        const tools = {x: 0, y: 90, width: 400, height: 40};
+        const [low, tall] = [{width: 400, height: 130}, {width: 400, height: 330}];
+        // The card stands from 16 to 76, over the tools at 90; with its toolbar it would be from 56 to 116.
+        expect(middleTarget(both, 1, low, [tools], 16, bare)).toEqual({x: 100, y: 65 - 16});
+        expect(middleTarget(both, 1, low, [tools])).toEqual({x: 184, y: 65 - 16 - 40});
+        expect(middleTarget(both, 1, tall, [{...tools, y: 290}], 16, bare)).toEqual({x: 100, y: 10});
+        expect(panTarget(both, {x: 0, y: 0, zoom: 1}, low, [tools], 16, bare)).toEqual({x: 100, y: 65 - 16});
+    });
+
     it('reads the node through the zoom and the pan', () => {
         // At zoom 2 the card is 480 pixels wide: from x 200 it ends at 680, inside 800 less the margin.
         expect(panTarget(card, {x: 0, y: 0, zoom: 2}, view, [])).toBeNull();

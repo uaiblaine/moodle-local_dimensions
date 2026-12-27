@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the hub's workspace on a narrow page
+
+Version `2026100578`.
+
+- **A page too narrow for the panes side by side shows one at a time**, the outline first, where it had the three one under the other. What
+  is pressed there lasts for the visit and changes neither the address nor the view chosen on a wide page. A page that is turned while
+  a name is being typed keeps the words.
+- **The panel is a sheet** that rises when it is asked for. The peek at the foot says what is selected, with its courses, activities and
+  plan templates, and a press on it, or a drag upwards, opens the details. An item's menu begins with *See the details*. What the sheet
+  led to can be gone back to from the peek. Selecting never opens it.
+- **The bar is two lines**, the structure with its menu, and the views, the search and *View options*, which has the lens, the check, the
+  display options, the context, the commands and the keys. The second line stays at the head as the page scrolls.
+- **Several competencies are picked by pressing them**, with *Pick several* in *View options*: a finger has no boxes on a narrow page until
+  then. The dock is one line, with *Actions* for what may be done to the picks. *Done*, *Clear selection*, Escape or the same item ends it,
+  and *Undo* gives back both the picks and the picking. A page made wide keeps the picks.
+- **The map opens on one column that can be read**, where the whole tree was a third of its size. *Fit everything* leads to the whole tree
+  and back. Under 75 % the selected card's toolbar stands at the map's foot, where it covers no other card, and the overview map is left out.
+- **A finger has 44 px for every button**, at any width, but for the switch and the wide bar's tools (36 in a strip of 44), and a field's text
+  is large enough for a phone not to zoom into it. A tooltip no longer stays after a tap.
+- A phone lying down, and a page at 200 or 400 %, see a whole pane: the panes were at least 512 px tall in any window.
+- The focus goes on to what takes the place of what a change of width takes away, and a list that lost its button closes.
+- While a new parent is picked, the peek has *Cancel* and *Top-level*.
+
+### Fixed: the chosen card goes out of sight as the map gets smaller
+
+Version `2026100578`.
+
+- The check, a drawer or the panel opened beside the map could leave the chosen card under them. The map moves by the least that brings it
+  back, once its size rests. A card somebody had moved or scrolled out of sight stays there.
+- In a low window the map is placed by what is seen of it wherever a card fits in that.
+
 ### Added: the list of the keys in the hub's workspace
 
 Version `2026100577`.

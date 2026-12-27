@@ -19,9 +19,10 @@
  * Hovering a card or a row offers its first two actions and "More", the item's menu; on the selected item they
  * stay, and where there is width (a card, or a row when the tree has the whole workspace) two more join them and
  * the first takes its word. How much of that a row has room for beside its name is decided for each row
- * (outlinewidth.rowTools). Every action passes through the registry's decision (commands.actionState), so the
- * toolbar offers nothing the menu refuses, a reader none of it, and none is drawn during a move or while the bulk
- * dock acts.
+ * (outlinewidth.rowTools). On a narrow workspace a row has its first action and "More", the framework's the "+" it always has and
+ * "More", and a card its first two, the first with its word. Every action passes through the registry's decision
+ * (commands.actionState), so the toolbar offers nothing the menu refuses, a reader none of it, and none is drawn during a move,
+ * while the bulk dock acts or while a press picks.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -47,8 +48,11 @@ const ROOT_TOOLS: ActionId[] = ['fwedit', 'addtop'];
 export type ToolbarAsk = {
     pane: Pane,
     selected: boolean,
-    // Whether the pointer is on the item, or its menu is open in this pane.
+    // Whether the pointer is on the item, and whether nothing hovers: a browser says so of what a finger pressed last all the same.
     hovered: boolean,
+    touch?: boolean,
+    // Whether its menu is open in this pane.
+    open?: boolean,
     // The pane the selected item's toolbar is pinned in (toolbarHome).
     home: Pane | null,
     // How much of the toolbar the row has room for beside its name (outlinewidth.rowTools); a card has room for all.
@@ -119,6 +123,14 @@ const primaryOf = (actions: ActionView[], context: ActionContext, pane: Pane): A
 };
 
 /**
+ * Whether an item that is not selected has its toolbar for now: the pointer is on it, or its menu is open.
+ *
+ * @param {object} ask Where and how the item is drawn.
+ * @returns {boolean} Whether it has.
+ */
+const isPointed = ({hovered, touch, open, selected}: ToolbarAsk): boolean => !selected && ((hovered && !touch) || open === true);
+
+/**
  * An item's toolbar, or null when it has none now.
  *
  * The selected item is drawn in two panes and its toolbar in one: hovered in the other one, it moves there
@@ -129,20 +141,22 @@ const primaryOf = (actions: ActionView[], context: ActionContext, pane: Pane): A
  * @returns {object|null} The toolbar.
  */
 export const itemTools = (context: ActionContext, ask: ToolbarAsk): ItemTools | null => {
-    if ((context.picked ?? 0) > 0) {
+    if ((context.picked ?? 0) > 0 || context.several) {
         return null;
     }
     const pinned = ask.selected && ask.home === ask.pane;
-    const shown = pinned || (ask.hovered && !ask.selected);
+    const shown = pinned || isPointed(ask);
     const room = ask.room ?? 'all';
     const wide = pinned && room === 'all' && (ask.pane === 'map' || context.layout === 'outline');
-    const actions = wanted(context.node === null, shown, wide, ask.pane)
+    const root = context.node === null;
+    const held = wanted(root, shown, wide && !context.stacked, ask.pane);
+    const actions = (room === 'two' && !root ? held.slice(0, 1) : held)
         .map((id) => ({spec: specOf(id), state: actionState(id, context)}))
         .filter((view) => view.state !== 'hidden');
     if (actions.length === 0) {
         return null;
     }
-    if (room === 'more') {
+    if (room === 'more' || (room === 'two' && root)) {
         // "More" alone, whose menu holds them all; the root's row keeps the "+" it always offers.
         return {actions: actions.filter((view) => view.spec.id === 'addtop'), primary: null, replaces: shown};
     }

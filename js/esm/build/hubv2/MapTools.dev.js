@@ -3,32 +3,27 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
  * The map's own toolbar: zoom, fit, the overview map, and with the map alone "Expand all" and "Collapse all" (toolgroups.ts says
- * what it holds).
+ * what it holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
  *
  * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts). It hears the map's view and keeps
- * the whole per cent alone, so a pan draws nothing here again.
+ * the whole per cent alone, and whether that is the view of the whole tree, so a pan draws nothing here again.
  *
  * @module     local_dimensions/hubv2/MapTools
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { mapTools } from "./toolgroups";
 import { toolbarKey } from "./toolbarkeys";
-const usePercent = /* @__PURE__ */ __name((read, subscribe) => {
-  const [percent, setPercent] = useState(() => Math.round(read().zoom * 100));
-  useEffect(() => {
-    const take = /* @__PURE__ */ __name((viewport) => setPercent(Math.round(viewport.zoom * 100)), "take");
-    take(read());
-    return subscribe(take);
-  }, [read, subscribe]);
-  return percent;
-}, "usePercent");
-const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, onRun }) => {
-  const percent = usePercent(read, subscribe);
+import { useViewValue } from "./useviewvalue";
+const percentOf = /* @__PURE__ */ __name((viewport) => Math.round(viewport.zoom * 100), "percentOf");
+const never = /* @__PURE__ */ __name(() => false, "never");
+const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, isWhole = never, onRun }) => {
+  const percent = useViewValue(read, subscribe, percentOf);
+  const whole = useViewValue(read, subscribe, isWhole);
   const [stop, setStop] = useState("zoomout");
   const buttons = useRef({});
-  const groups = mapTools(labels, { ...facts, percent });
+  const groups = mapTools(labels, { ...facts, percent, whole });
   const tools = groups.flat();
   const active = Math.max(0, tools.findIndex((tool) => tool.id === stop));
   const onKeyDown = /* @__PURE__ */ __name((event) => {
@@ -61,7 +56,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
       },
       children: tool.text ?? /* @__PURE__ */ jsxDEV("i", { className: `fa ${tool.icon}`, "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-        lineNumber: 128,
+        lineNumber: 124,
         columnNumber: 27
       })
     },
@@ -69,7 +64,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 107,
+      lineNumber: 103,
       columnNumber: 9
     }
   ), "button");
@@ -83,13 +78,13 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
       children: groups.map((group, index) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
         index > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-tool-sep", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-          lineNumber: 137,
+          lineNumber: 133,
           columnNumber: 34
         }) : null,
         group.map(button)
       ] }, group[0].id, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-        lineNumber: 136,
+        lineNumber: 132,
         columnNumber: 17
       }))
     },
@@ -97,7 +92,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 133,
+      lineNumber: 129,
       columnNumber: 9
     }
   );

@@ -91,14 +91,11 @@ const pickGesture = /* @__PURE__ */ __name((key) => {
   }
   return command && !key.shiftKey && key.key.toLowerCase() === "a" ? "level" : null;
 }, "pickGesture");
-const clickGesture = /* @__PURE__ */ __name((keys) => {
-  if (keys.altKey) {
-    return null;
-  }
-  if (keys.shiftKey) {
+const clickGesture = /* @__PURE__ */ __name((keys, mode = false) => {
+  if (keys.shiftKey && !keys.altKey) {
     return "extend";
   }
-  return keys.ctrlKey || keys.metaKey ? "toggle" : null;
+  return mode || !keys.altKey && (keys.ctrlKey || keys.metaKey) ? "toggle" : null;
 }, "clickGesture");
 export {
   NONE,

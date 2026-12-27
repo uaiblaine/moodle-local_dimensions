@@ -16,7 +16,8 @@
 /**
  * The switch between the workspace's views, in its bar: the tree, the map or both.
  *
- * The Design System's segmented control as a view switch: one pressed cell of a few.
+ * The Design System's segmented control as a view switch: one pressed cell of a few. A narrow workspace shows one pane at a time,
+ * so it has the two cells alone, with their words and no icon.
  *
  * @module     local_dimensions/hubv2/ViewSwitch
  * @copyright  2026 Anderson Blaine
@@ -39,6 +40,8 @@ const CELLS: {view: Layout, label: string, icon: string}[] = [
 export type ViewSwitchProps = {
     labels: Labels,
     layout: Layout,
+    // Whether the workspace is narrow.
+    stacked?: boolean,
     onView: (view: Layout) => void,
 };
 
@@ -48,22 +51,26 @@ export type ViewSwitchProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The switch.
  */
-const ViewSwitch = ({labels, layout, onView}: ViewSwitchProps): ReactNode => (
+const ViewSwitch = ({labels, layout, stacked = false, onView}: ViewSwitchProps): ReactNode => (
     <div className="local-dimensions-central-viewswitch local-dimensions-hubv2-bar-views" role="group"
         aria-label={labels.managecompetencies_view}>
-        {CELLS.map(({view, label, icon}) => (
+        {CELLS.filter(({view}) => !stacked || view !== 'both').map(({view, label, icon}) => (
             <button
                 key={view}
                 type="button"
-                className={`${BAR_TIP} local-dimensions-central-viewswitch-cell`}
+                className={`${stacked ? '' : `${BAR_TIP} `}local-dimensions-central-viewswitch-cell`}
                 data-view={view}
-                data-dim-tip={labels[label]}
+                data-dim-tip={stacked ? undefined : labels[label]}
                 aria-label={labels[label]}
                 aria-pressed={view === layout}
                 onClick={() => (view === layout ? undefined : onView(view))}
             >
-                <i className={`fa ${icon}`} aria-hidden="true" />
-                <span className="local-dimensions-hubv2-bar-viewword">{labels[label]}</span>
+                {stacked ? labels[label] : (
+                    <>
+                        <i className={`fa ${icon}`} aria-hidden="true" />
+                        <span className="local-dimensions-hubv2-bar-viewword">{labels[label]}</span>
+                    </>
+                )}
             </button>
         ))}
     </div>

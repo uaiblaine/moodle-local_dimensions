@@ -60,7 +60,7 @@ import type {ItemMark} from './lenses';
 import Menu from './Menu';
 import type {Out} from './usemoves';
 import type {Dragged} from './usetreedrag';
-import {DISPLAY_MEMBERS, rowIndent, rowMeta} from './outlinerows';
+import {rowIndent, rowMeta} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight} from './scroller';
 import {fill, fillCount} from './strings';
@@ -70,6 +70,8 @@ import type {ToolPress} from './Toolbar';
 import type {ItemTools} from './itemtools';
 import type {Framework, StructureNode} from './types';
 import {useFoot} from './usefoot';
+import {useRoom} from './useroom';
+import {displayItems} from './viewmenu';
 
 /** The outline's id, which the splitter controls, and the prefix of its rows' ids; one workspace per page. */
 const ID = 'local-dimensions-hubv2-outline';
@@ -109,13 +111,6 @@ export type OutlineActions = {
     pick: (id: number) => void,
 };
 
-/** The display options' words. */
-const DISPLAY_LABELS: Record<DisplayOption, keyof Labels> = {
-    idnumber: 'managecompetencies_showids',
-    taxonomy: 'managecompetencies_showtaxonomy',
-    rule: 'managecompetencies_showrule',
-};
-
 /** The inline editor and where it stands: after a row, or in place of one (a rename). */
 export type OutlineEditor = {key: string, replace: boolean, node: ReactNode};
 
@@ -141,6 +136,8 @@ export type OutlineProps = {
     listRef: RefObject<HTMLUListElement | null>,
     actions: OutlineActions,
     display: OutlineDisplay,
+    // Whether its head is left out: what it holds is in the view options of a narrow workspace (viewmenu.ts).
+    bare?: boolean,
     // Whether the outline is a narrow one, whose levels are indented less (outlinewidth.WHOLE_TOOLBAR).
     narrow: boolean,
     // A row's toolbar, given whether the pointer is on it, and the row whose menu is open here.
@@ -181,6 +178,9 @@ export type OutlineProps = {
 /** The properties with the room under the tree's last row, and with how near the tree's foot a row is brought (styles.css). */
 const FOOT_PROPERTY = '--local-dimensions-hubv2-treefoot';
 const COVER_PROPERTY = '--local-dimensions-hubv2-treecover';
+
+/** The one with how tall the legend at the tree's foot is, over which a row is brought where the page scrolls. */
+const STAND_PROPERTY = '--local-dimensions-hubv2-standroom';
 
 /** The inline editor among the rows (Editor.tsx). */
 const EDITOR_SELECTOR = '.local-dimensions-hubv2-oeditor';
@@ -712,12 +712,15 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
  */
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, expanding, notice, rtl, pagesize,
-        listRef, actions, display, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords, impact,
+        listRef, actions, display, bare = false, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords, impact,
         multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, asked,
         landed} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
     const [options, setOptions] = useState(false);
+    const stand = useRef<HTMLDivElement>(null);
+    const [standroom, setStandroom] = useState(0);
+    useRoom(stand, setStandroom);
 
     const covered = room === 0 ? 0 : room + MESSAGE_STANDS;
     // The dock lies over the list's end while the page goes on under it. The room is always there, for whoever scrolls to the end:
@@ -766,10 +769,10 @@ const Outline = (props: OutlineProps): ReactNode => {
     useEditorInSight(listRef, editor, covered);
 
     useEffect(() => {
-        if (asked) {
+        if (asked || bare) {
             setOptions(false);
         }
-    }, [asked]);
+    }, [asked, bare]);
 
     const empty = count === 0;
     const selectedkey = selected === null ? 'f' : `c${selected}`;
@@ -864,49 +867,51 @@ const Outline = (props: OutlineProps): ReactNode => {
 
     return (
         <section id={ID} className="local-dimensions-hubv2-outline" aria-labelledby={`${ID}-title`}
-            style={{[FOOT_PROPERTY]: `calc(0.5rem + ${foot}px)`, [COVER_PROPERTY]: `calc(0.5rem + ${covered}px)`} as CSSProperties}>
-            <div className="local-dimensions-hubv2-ohead">
-                <h3 id={`${ID}-title`} className="local-dimensions-hubv2-otitle">{labels.hubv2_outline}</h3>
-                <button
-                    type="button"
-                    className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
-                    aria-label={labels.managecompetencies_expandall}
-                    data-dim-tip={labels.managecompetencies_expandall}
-                    disabled={expanding || empty}
-                    onClick={actions.expandAll}
-                >
-                    <i className="fa fa-angles-down" aria-hidden="true" />
-                </button>
-                <button
-                    type="button"
-                    className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
-                    aria-label={labels.managecompetencies_collapseall}
-                    data-dim-tip={labels.managecompetencies_collapseall}
-                    disabled={empty}
-                    onClick={actions.collapseAll}
-                >
-                    <i className="fa fa-angles-up" aria-hidden="true" />
-                </button>
-                <button
-                    ref={optionsButton}
-                    type="button"
-                    className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
-                    aria-label={labels.managecompetencies_displayoptions}
-                    data-dim-tip={labels.managecompetencies_displayoptions}
-                    aria-haspopup="menu"
-                    aria-expanded={options}
-                    onClick={() => setOptions((open) => !open)}
-                >
-                    <i className="fa fa-sliders" aria-hidden="true" />
-                    <i className="fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron" aria-hidden="true" />
-                </button>
-            </div>
-            {options && optionsButton.current ? (
+            style={{[FOOT_PROPERTY]: `calc(0.5rem + ${foot}px)`, [COVER_PROPERTY]: `calc(0.5rem + ${covered}px)`,
+                [STAND_PROPERTY]: `${standroom}px`} as CSSProperties}>
+            {bare ? <h3 id={`${ID}-title`} className="visually-hidden">{labels.hubv2_outline}</h3> : (
+                <div className="local-dimensions-hubv2-ohead">
+                    <h3 id={`${ID}-title`} className="local-dimensions-hubv2-otitle">{labels.hubv2_outline}</h3>
+                    <button
+                        type="button"
+                        className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                        aria-label={labels.managecompetencies_expandall}
+                        data-dim-tip={labels.managecompetencies_expandall}
+                        disabled={expanding || empty}
+                        onClick={actions.expandAll}
+                    >
+                        <i className="fa fa-angles-down" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                        aria-label={labels.managecompetencies_collapseall}
+                        data-dim-tip={labels.managecompetencies_collapseall}
+                        disabled={empty}
+                        onClick={actions.collapseAll}
+                    >
+                        <i className="fa fa-angles-up" aria-hidden="true" />
+                    </button>
+                    <button
+                        ref={optionsButton}
+                        type="button"
+                        className="local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom"
+                        aria-label={labels.managecompetencies_displayoptions}
+                        data-dim-tip={labels.managecompetencies_displayoptions}
+                        aria-haspopup="menu"
+                        aria-expanded={options}
+                        onClick={() => setOptions((open) => !open)}
+                    >
+                        <i className="fa fa-sliders" aria-hidden="true" />
+                        <i className="fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron" aria-hidden="true" />
+                    </button>
+                </div>
+            )}
+            {options && !bare && optionsButton.current ? (
                 <Menu
+                    name="display"
                     label={labels.managecompetencies_displayoptions}
-                    items={(Object.keys(DISPLAY_MEMBERS) as DisplayOption[]).map((option) => (
-                        {id: option, label: labels[DISPLAY_LABELS[option]], checkbox: true, checked: display[option]}
-                    ))}
+                    items={displayItems(labels, display)}
                     anchor={optionsButton.current}
                     pane={null}
                     rtl={rtl}
@@ -932,7 +937,7 @@ const Outline = (props: OutlineProps): ReactNode => {
             >
                 {items}
             </ul>
-            <div className="local-dimensions-hubv2-treestand">
+            <div ref={stand} className="local-dimensions-hubv2-treestand">
                 <div className="local-dimensions-hubv2-messageslot">{message}</div>
                 {legend}
             </div>
