@@ -1,1 +1,1 @@
-s/next\.maxheight\}, fresh\.current\)/next.maxheight}, false)/;
+s/(maxHeight: next\.maxheight,\n        \}, )fresh\.current\)/${1}false)/;
