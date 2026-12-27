@@ -59,6 +59,7 @@ import type {Cue} from './droptarget';
 import {isHexColour} from './html';
 import {marksRule, markWords, rowMark} from './lenses';
 import type {ItemMark} from './lenses';
+import type {LinkLook} from './linkmode';
 import Menu from './Menu';
 import {moreWords} from './morewords';
 import type {MoreWords} from './morewords';
@@ -162,6 +163,9 @@ export type OutlineProps = {
     picked: Set<number>,
     // How many picks each closed branch holds, by the competency (multiselect.heldInside()).
     inside: Map<number, number>,
+    // While a press links two: what each item is to that, ROOT for the framework, null for one that is as ever; null while none
+    // does.
+    link?: ((id: number) => LinkLook | null) | null,
     // The competency whose move is being written, whose row waits.
     out: Out | null,
     // The competency being dragged, whose rows are dimmed, and what a drag or a move that is out shows of its place.
@@ -172,7 +176,8 @@ export type OutlineProps = {
     room: number,
     // How much of the tree's foot the bulk dock may lie over, in pixels, 0 while nothing is picked.
     dock: number,
-    // The legend of the lens, while no map is drawn to have it.
+    // The toolbar of the relation that is open, and the legend of the lens, while no map is drawn to have them.
+    line?: ReactNode,
     legend?: ReactNode,
     // What stands under the rows of a structure with no competency (EmptyStructure.tsx).
     empty?: ReactNode,
@@ -312,7 +317,7 @@ const displayed = (
 
 /**
  * A row's classes: selected, being moved, touched by a change being confirmed, picked, showing its toolbar, waiting for its
- * move, going with a drag, receiving one.
+ * move, going with a drag, receiving one, chosen to be linked or refused for it.
  *
  * @param {boolean} selected Whether it is selected.
  * @param {boolean} moving Whether it is being moved.
@@ -321,6 +326,7 @@ const displayed = (
  * @param {boolean} tooled Whether it shows its toolbar.
  * @param {boolean} out Whether its move is being written.
  * @param {object} drag Whether it goes with the row dragged, and whether it would receive it.
+ * @param {string|null} link What it is to the press that links two.
  * @returns {Array} The classes.
  */
 const rowClasses = (
@@ -331,6 +337,7 @@ const rowClasses = (
     tooled: boolean,
     out: boolean,
     drag: {goes: boolean, receives: boolean},
+    link: LinkLook['look'] | null,
 ): string[] => {
     const classes = ['local-dimensions-hubv2-orow'];
     if (picked) {
@@ -356,6 +363,12 @@ const rowClasses = (
     }
     if (drag.receives) {
         classes.push('local-dimensions-hubv2-orow-into');
+    }
+    if (link === 'first') {
+        classes.push('local-dimensions-hubv2-orow-link-first');
+    }
+    if (link === 'refused') {
+        classes.push('local-dimensions-hubv2-orow-link-refused');
     }
     return classes;
 };
@@ -508,6 +521,24 @@ const PickBox = (props: {
 };
 
 /**
+ * What a row is to the press that links two: how it looks, what its description says of it, and whether a press on it is refused.
+ *
+ * @param {object|null} link The look, null for one that is as ever.
+ * @returns {object} The three.
+ */
+const linkedAs = (link: LinkLook | null): {look: LinkLook['look'] | null, said: string, refused: true | undefined} =>
+    ({look: link?.look ?? null, said: link?.said ?? '', refused: link?.look === 'refused' ? true : undefined});
+
+/**
+ * What tells it of each row, while a press links two.
+ *
+ * @param {Function|null} link What tells it of an item, null while no press does.
+ * @returns {Function} The same for a row; null for "load more", and for every one while no press does.
+ */
+const lookIn = (link: OutlineProps['link']) => (row: OutlineRow): LinkLook | null =>
+    (link && row.kind !== 'more' ? link(row.id) : null);
+
+/**
  * The row in the place of children that are not read: it loads the next page, says that the page is on its way, or that it was
  * lost, and asks for it again. It is named on the row itself: a name read from its content would run its parts together.
  *
@@ -586,8 +617,10 @@ const Row = (props: {
     picked: boolean,
     // How many picks its closed branch holds.
     inside: number,
-    // Whether a new parent is being picked, and nothing else.
+    // Whether a press means something else than selecting: a new parent, or one of two to link. Nothing is picked meanwhile.
     placing: boolean,
+    // What it is to the press that links two, null for one that is as ever.
+    link: LinkLook | null,
     // What to say of the row's move while it is being written, empty at first; null when none is.
     out: string | null,
     // Whether any row is being dragged, and what this one is to it.
@@ -595,7 +628,8 @@ const Row = (props: {
     drag: {goes: boolean, receives: boolean},
 }): ReactNode => {
     const {row, labels, count, selected, moving, related, active, rtl, pagesize, busy, actions, display, narrow, toolsFor,
-        menuopen, term, mark, findings, findingwords, impact, multiselect, picked, inside, placing, out, dragging, drag} = props;
+        menuopen, term, mark, findings, findingwords, impact, multiselect, picked, inside, placing, link, out, dragging,
+        drag} = props;
     const [hovered, setHovered] = useState(false);
     // The list holds the pointer during a drag, and the row it began on may not hear that it left.
     useEffect(() => {
@@ -622,15 +656,16 @@ const Row = (props: {
             onAsk={() => actions.loadMore(row.id)} />;
     }
 
+    const linked = linkedAs(link);
     const {shown, said: metasaid} = meta(labels, row, count, related, display.rule, marksRule(mark));
     const node = row.node;
     const extras = displayed(labels, node, display, term);
     const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords),
-        insideWords(labels, inside)]
+        insideWords(labels, inside), linked.said]
         .filter((part) => part !== '').join(', ');
     const band = bandOf(node);
     const tools = toolsFor(row, hovered);
-    const classes = rowClasses(selected, moving, impact, picked, tools !== null, out !== null, drag);
+    const classes = rowClasses(selected, moving, impact, picked, tools !== null, out !== null, drag, linked.look);
     /**
      * Take the pointer's coming or going.
      *
@@ -657,6 +692,7 @@ const Row = (props: {
             className={classes.join(' ')}
             aria-expanded={row.expandable ? row.expanded : undefined}
             aria-busy={out !== null ? true : undefined}
+            aria-disabled={linked.refused}
             {...selectionStates(multiselect, row, picked, selected)}
             aria-labelledby={`${ID}-${row.key}-name`}
             aria-describedby={said ? `${ID}-${row.key}-desc` : undefined}
@@ -771,7 +807,7 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
 const Outline = (props: OutlineProps): ReactNode => {
     const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, paging, expanding, notice, rtl,
         pagesize, listRef, actions, display, bare = false, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords,
-        impact, multiselect, picked, inside, out, dragged, cue, message, room, dock, legend, empty,
+        impact, multiselect, picked, inside, link, out, dragged, cue, message, room, dock, line, legend, empty,
         asked, landed} = props;
     const scrolled = useRef<string | null>(null);
     const optionsButton = useRef<HTMLButtonElement>(null);
@@ -832,6 +868,9 @@ const Outline = (props: OutlineProps): ReactNode => {
         }
     }, [asked, bare]);
 
+    // A press means something else than selecting.
+    const placing = [moving, link].some((other) => other !== null && other !== undefined);
+    const lookOf = lookIn(link);
     const selectedkey = selected === null ? 'f' : `c${selected}`;
     const movingkey = moving === null ? null : `c${moving}`;
     const outkey = out === null ? null : `c${out.id}`;
@@ -900,7 +939,8 @@ const Outline = (props: OutlineProps): ReactNode => {
                 multiselect={multiselect}
                 picked={row.kind === 'competency' && picked.has(row.id)}
                 inside={insideOf(row)}
-                placing={moving !== null}
+                placing={placing}
+                link={lookOf(row)}
                 out={row.key === outkey ? waiting : null}
                 dragging={dragging}
                 drag={dragOf(index)}
@@ -1005,6 +1045,7 @@ const Outline = (props: OutlineProps): ReactNode => {
             {empty ? <div className="local-dimensions-hubv2-treeempty">{empty}</div> : null}
             <div ref={stand} className="local-dimensions-hubv2-treestand">
                 <div className="local-dimensions-hubv2-messageslot">{message}</div>
+                {line}
                 {legend}
             </div>
         </section>

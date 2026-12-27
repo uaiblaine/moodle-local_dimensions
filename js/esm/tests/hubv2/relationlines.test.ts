@@ -24,7 +24,8 @@
 import {FRAMEWORK_ID, buildGraph, competencyKey} from '../../src/hubv2/graph';
 import {drawnSet} from '../../src/hubv2/lenses';
 import {
-    LINES_MAX, REACH, besideCards, endOf, lineEdges, linesAt, linesOf, pairName, pairsShown, placeLines, relationLines,
+    LINES_MAX, LINKS_MAX, REACH, besideCards, drawsAll, endOf, lineEdges, linesAt, linesOf, pairName, pairsShown, placeLines,
+    relatedOf, relationLines,
 } from '../../src/hubv2/relationlines';
 import type {EndFacts, Pair} from '../../src/hubv2/relationlines';
 import {ancestors, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
@@ -79,9 +80,29 @@ describe('which relations are drawn', () => {
         ['under the lens, the current card\'s from its own list, which is newer', {all, lens: true, current: 1, related: [4]},
             ['2-3', '1-4']],
         ['under the lens, a current card that was left with none', {all, lens: true, current: 1, related: []}, ['2-3']],
+        ['with too many for the map, those of the current card and of the one chosen',
+            {all: [...all, [3, 4], [4, 5]], lens: false, first: 3, current: 1, related: [2]}, ['2-3', '3-4', '1-2']],
+        ['with the one chosen current and its list not read, its own all the same',
+            {all, lens: false, first: 1, current: 1, related: null}, ['1-2', '1-3']],
+        ['with the one chosen current, by its list, which is newer', {all, lens: false, first: 1, current: 1, related: [4]},
+            ['1-4']],
     ] as const)('%s', (name, facts, expected) => {
         const shown = pairsShown({...facts, all: facts.all as Pair[] | null, related: facts.related as number[] | null});
         expect(shown.map(([a, b]) => `${a}-${b}`)).toEqual(expected);
+    });
+
+    it('while a press relates two are all, up to as many as the map is quick with; under the lens they always are', () => {
+        const many = (length: number): Pair[] => Array.from({length}, (nothing, index) => [index, index + 1]);
+        expect([many(LINKS_MAX), many(LINKS_MAX + 1), null].map((pairs) => drawsAll(pairs, false, true)))
+            .toEqual([true, false, true]);
+        expect([drawsAll(many(LINKS_MAX + 1), true, true), drawsAll(all, false, false)]).toEqual([true, false]);
+    });
+
+    it('say whom one is related to, by the list of the current one where there is one', () => {
+        const facts = {all, current: 2, related: [4]};
+        expect([1, 2, 3, null].map((id) => [...relatedOf(id, facts)])).toEqual([[3], [4], [1], []]);
+        expect([...relatedOf(1, {all, current: null, related: null})]).toEqual([2, 3]);
+        expect([...relatedOf(1, {all: null, current: null, related: null})]).toEqual([]);
     });
 });
 
@@ -231,5 +252,10 @@ describe('the lines as edges', () => {
         expect(looks(null, [])).toEqual(['', '', 'away']);
         expect(looks(2, [pairName(3, 2)])).toEqual(['own', 'own,out', 'away']);
         expect(looks(211, [pairName(3, 211)])).toEqual(['', '', 'away,own,out']);
+        // The one chosen while a press relates two keeps its own in a crowd as well.
+        expect(lineEdges(lines, {current: 1, first: 3, out: new Set()}).map(({className}) => className?.includes('--own')))
+            .toEqual([true, true, true]);
+        expect(lineEdges(lines, {current: null, first: null, out: new Set()}).some(({className}) => className?.includes('--own')))
+            .toBe(false);
     });
 });

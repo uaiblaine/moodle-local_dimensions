@@ -72,7 +72,7 @@ let stage: ReturnType<typeof render>;
 // What every competency is called, '' for a name of its own.
 let shortname = '';
 const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [number, number[] | null][], reread: 0,
-    items: [] as LineOrigin[], drawn: [] as Pane[]};
+    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, undone: [] as number[][]};
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
@@ -142,7 +142,8 @@ const Stage = (start: Start): ReactNode => {
         labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
         drawn, index: start.noindex ? null : index, lens, current: selected, related,
         positions, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
-        uses: () => ({layer: false, field: false, line: lines.active(), move: false, area: false, picks: false}),
+        uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, move: false, area: false,
+            picks: false}),
     }, host);
     host.current = {
         tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking,
@@ -167,6 +168,10 @@ const Stage = (start: Start): ReactNode => {
         gone: () => {
             seen.reread++;
         },
+        left: () => {
+            seen.left++;
+        },
+        undone: (pair) => seen.undone.push(pair),
     };
     moveshost.current = {
         nameOf, say: (words: string) => seen.said.push(words), taken: () => false, layerOpen: () => false,
@@ -202,6 +207,7 @@ const Stage = (start: Start): ReactNode => {
             ))}
             {view === 'outline' ? <div className="local-dimensions-hubv2-tree">
                 {[...drawn].map((id) => <div key={id} data-key={`c${id}`} tabIndex={-1}>{`row ${id}`}</div>)}
+                {lines.atfoot}
             </div> : (
             <div ref={canvas} className="local-dimensions-hubv2-canvas" data-testid="canvas"
                 onPointerDownCapture={(event) => {
@@ -283,7 +289,7 @@ beforeAll(() => {
     window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent;
 });
 beforeEach(() => {
-    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: []});
+    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, undone: []});
     ground.mockClear();
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
@@ -862,5 +868,51 @@ describe('without a map', () => {
     it('there is no line', async() => {
         await draw({pairs: [[1, 2]], selected: 1, lens: true, view: 'outline'});
         expect(lines.lines).toEqual([]);
+    });
+});
+
+describe('the line of two that are asked for by who they are', () => {
+    const ask = async(pair: [number, number], pane: Pane = 'map'): Promise<boolean> => {
+        let some = false;
+        act(() => {
+            some = lines.openPair(pair, {pane, key: `c${pair[1]}`});
+        });
+        await settle();
+        return some;
+    };
+    const escape = async(): Promise<void> => {
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        await settle();
+    };
+
+    it('opens whichever way round, with the focus on what undoes it, and gives that back to the second', async() => {
+        await draw({pairs: [[1, 2]], lens: true});
+        expect(await ask([2, 1])).toBe(true);
+        expect([bar()?.getAttribute('aria-label'), focused()]).toEqual(['C1 and C2', 'Undo relation']);
+        await escape();
+        expect([bar(), focused(), seen.left]).toEqual([null, 'c1', 1]);
+    });
+
+    it('is there with no map drawn, at the foot, and undoes the relation there', async() => {
+        await draw({pairs: [[1, 2]], view: 'outline', lens: true});
+        expect(await ask([1, 2], 'outline')).toBe(true);
+        expect(document.querySelector('.local-dimensions-hubv2-tree')?.contains(bar())).toBe(true);
+        expect([bar()?.className.includes('--foot'), focused()]).toEqual([true, 'Undo relation']);
+        fireEvent.click(screen.getByText('Undo relation'));
+        await settle();
+        expect([core.related(), bar(), seen.undone, focused(), seen.drawn]).toEqual([[], null, [[1, 2]], 'row 2', []]);
+        // Undone is not left: nobody is told again whom they had chosen.
+        expect(seen.left).toBe(0);
+    });
+
+    it('is not, on a map that draws none', async() => {
+        await draw({pairs: [[1, 2]], selected: 3});
+        expect([await ask([1, 2]), bar()]).toEqual([false, null]);
+    });
+
+    it('is the one that stands for several, where one of the two is in a closed branch', async() => {
+        await draw({pairs: [[2, 11], [2, 12]], lens: true});
+        expect(await ask([11, 2])).toBe(true);
+        expect(bar()).toHaveAccessibleName('2 relations');
     });
 });

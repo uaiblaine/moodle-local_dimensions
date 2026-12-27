@@ -619,6 +619,29 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * A card of the workspace's map, for the mouse.
+     *
+     * @param string $name The name on the card.
+     * @return \Facebook\WebDriver\WebDriverElement The card.
+     */
+    protected function get_map_card(string $name): \Facebook\WebDriver\WebDriverElement {
+        return $this->get_webdriver_element_from_node_element($this->find('xpath', "//div[contains(concat(' ', "
+            . "normalize-space(@class), ' '), ' react-flow__node ')][starts-with(@aria-label, "
+            . behat_context_helper::escape("{$name},") . ')]'));
+    }
+
+    /**
+     * The ground of the workspace's map, for the mouse.
+     *
+     * @return \Facebook\WebDriver\WebDriverElement The ground.
+     */
+    protected function get_map_ground(): \Facebook\WebDriver\WebDriverElement {
+        return $this->get_webdriver_element_from_node_element(
+            $this->find('css', '.local-dimensions-hubv2-canvas .react-flow__pane')
+        );
+    }
+
+    /**
      * Draws a rectangle on the workspace's map with the mouse, from the middle of a card to the middle of another.
      *
      * With picking by area on, a press on a card draws as one on the empty map does.
@@ -629,14 +652,75 @@ class behat_local_dimensions extends behat_base {
      * @return void
      */
     public function i_draw_a_rectangle_on_the_map(string $first, string $second): void {
-        $cards = array_map(function (string $name) {
-            return $this->get_webdriver_element_from_node_element($this->find('xpath', "//div[contains(concat(' ', "
-                . "normalize-space(@class), ' '), ' react-flow__node ')][starts-with(@aria-label, "
-                . behat_context_helper::escape("{$name},") . ')]'));
-        }, [$first, $second]);
         $driver = $this->getSession()->getDriver()->getWebDriver();
         // In two moves: the first shows that it is no click.
-        $driver->action()->clickAndHold($cards[0])->moveByOffset(12, 12)->moveToElement($cards[1])->release()->perform();
+        $driver->action()->clickAndHold($this->get_map_card($first))->moveByOffset(12, 12)
+            ->moveToElement($this->get_map_card($second))->release()->perform();
+    }
+
+    /**
+     * Drags a line with the mouse from a card of the workspace's map to another, and keeps the button down.
+     *
+     * While a press relates two, a drag from a card draws a line and moves nothing. As with a row, it takes longer than a
+     * hurried press does (QUICK in usetreedrag.ts), which would be one on the card where it began. The button is let go by the
+     * step after it.
+     *
+     * @When I drag a line from the card :first to the card :second
+     * @param string $first The name on the card it begins at.
+     * @param string $second The name on the card it ends at.
+     * @return void
+     */
+    public function i_drag_a_line_to_the_card(string $first, string $second): void {
+        $driver = $this->getSession()->getDriver()->getWebDriver();
+        // The first move is still on the card, where a hand that trembles draws nothing.
+        $driver->action()->clickAndHold($this->get_map_card($first))->moveByOffset(12, 12)
+            ->moveToElement($this->get_map_card($second))->perform();
+        usleep(400000);
+    }
+
+    /**
+     * Drags a line with the mouse from a card of the workspace's map to a place where no card is, and keeps the button down.
+     *
+     * @When I drag a line from the card :name to the empty map
+     * @param string $name The name on the card it begins at.
+     * @return void
+     */
+    public function i_drag_a_line_to_the_empty_map(string $name): void {
+        // The first place, from the middle outwards, with nothing within 40 px of it: beside a card is on the card still. Counted
+        // from the middle of what the window shows of the ground, as WebDriver does.
+        $place = $this->evaluate_script('return (function() {
+            const pane = document.querySelector(".local-dimensions-hubv2-canvas .react-flow__pane");
+            const box = pane.getBoundingClientRect();
+            const [left, right] = [Math.max(0, box.left), Math.min(window.innerWidth, box.right)];
+            const [top, bottom] = [Math.max(0, box.top), Math.min(window.innerHeight, box.bottom)];
+            const [x, y] = [Math.floor((left + right) / 2), Math.floor((top + bottom) / 2)];
+            const free = (dx, dy) => [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40], [40, 40], [-40, -40], [40, -40], [-40, 40]]
+                .every(([across, down]) => document.elementFromPoint(x + dx + across, y + dy + down) === pane);
+            const places = [];
+            for (let dx = left - x + 60; dx < right - x - 60; dx += 20) {
+                for (let dy = top - y + 60; dy < bottom - y - 60; dy += 20) {
+                    places.push([Math.round(dx), Math.round(dy)]);
+                }
+            }
+            places.sort((one, other) => Math.hypot(...one) - Math.hypot(...other));
+            return places.find(([dx, dy]) => free(dx, dy)) || null;
+        })();');
+        if ($place === null) {
+            throw new ExpectationException('The map has no empty place to drag to.', $this->getSession());
+        }
+        $this->getSession()->getDriver()->getWebDriver()->action()->clickAndHold($this->get_map_card($name))->moveByOffset(12, 12)
+            ->moveToElement($this->get_map_ground(), (int) $place[0], (int) $place[1])->perform();
+        usleep(400000);
+    }
+
+    /**
+     * Lets go of the line the mouse draws, where it is.
+     *
+     * @When I let go of the line
+     * @return void
+     */
+    public function i_let_go_of_the_line(): void {
+        $this->getSession()->getDriver()->getWebDriver()->action()->release()->perform();
     }
 
     /**
@@ -695,11 +779,8 @@ class behat_local_dimensions extends behat_base {
                 $this->getSession()
             )
         );
-        $ground = $this->get_webdriver_element_from_node_element(
-            $this->find('css', '.local-dimensions-hubv2-canvas .react-flow__pane')
-        );
         $this->getSession()->getDriver()->getWebDriver()->action()
-            ->moveToElement($ground, (int) $place[0], (int) $place[1])->click()->perform();
+            ->moveToElement($this->get_map_ground(), (int) $place[0], (int) $place[1])->click()->perform();
     }
 
     /**

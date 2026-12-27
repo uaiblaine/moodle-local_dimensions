@@ -104,12 +104,13 @@ export type ToolsRoom = {width: number, from: number, to: number, head: number, 
 export const roomOf = ({view, obstacles}: MapMeasure): ToolsRoom => {
     const [from, to] = [view.from ?? 0, view.to ?? view.height];
     /**
-     * Whether it is the headings, which reach across the map along its top edge; the rest stands at its foot.
+     * Whether it stands at the map's head, as the headings do, and under them what says that a press links two; the rest stands at
+     * its foot. It is the one it is nearer to: an open legend may reach far up.
      *
      * @param {object} box Its box.
-     * @returns {boolean} Whether it is.
+     * @returns {boolean} Whether it does.
      */
-    const isHead = ({x, y, width, height}: Rect): boolean => x <= 0 && y <= 0 && width >= view.width && height < view.height / 2;
+    const isHead = ({y, height}: Rect): boolean => y < view.height - y - height;
     return {
         width: view.width, from, to,
         head: Math.max(from, ...obstacles.filter(isHead).map(({y, height}) => y + height)),

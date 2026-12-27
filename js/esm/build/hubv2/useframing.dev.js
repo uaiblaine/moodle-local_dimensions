@@ -15,7 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARD } from "./graph";
 import { branchTarget } from "./keynav";
 import { openingView } from "./openingview";
@@ -24,7 +24,7 @@ import { motionDuration } from "./motion";
 import { pageShift } from "./outlinerows";
 import { pageSight } from "./scroller";
 import { useHand } from "./usehand";
-const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
+const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
 const LEAST_SIGHT = CARD.height + 32;
@@ -65,6 +65,29 @@ const coveredFoot = /* @__PURE__ */ __name((canvas) => {
   const box = canvas.getBoundingClientRect();
   return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS, box.height / 2));
 }, "coveredFoot");
+const LOW_SIGHT = 480;
+const useLowMap = /* @__PURE__ */ __name((canvas, on) => {
+  const [low, setLow] = useState(false);
+  useLayoutEffect(() => {
+    const box = canvas.current;
+    if (!on || !box) {
+      return void 0;
+    }
+    const measure = /* @__PURE__ */ __name(() => {
+      const view = measureMap(box)?.view;
+      setLow(view !== void 0 && (view.to ?? view.height) - (view.from ?? 0) < LOW_SIGHT);
+    }, "measure");
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(box);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [canvas, on]);
+  return on && low;
+}, "useLowMap");
 const NARROW_MARGIN = 16;
 const sameView = /* @__PURE__ */ __name((left, now) => left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom, "sameView");
 const isResized = /* @__PURE__ */ __name((before, now) => before !== null && now !== null && (before.view.width !== now.view.width || before.view.height !== now.view.height), "isResized");
@@ -84,11 +107,11 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   const whole = useRef(null);
   const over = useRef(0);
   const fit = useCallback((duration) => {
-    const { flow, canvas, opening, reserve = 0, beside, onView } = latest.current;
+    const { flow, canvas, opening, reserve = 0, head = 0, beside, onView } = latest.current;
     over.current = coveredFoot(canvas.current) + reserve;
     const width = canvas.current?.clientWidth ?? 0;
     const margin = opening?.() ? NARROW_MARGIN : void 0;
-    return flow.fitView({ ...fitOptions(over.current, { width, ...beside() }, margin), duration }).then(() => {
+    return flow.fitView({ ...fitOptions(over.current, { width, ...beside() }, margin, head), duration }).then(() => {
       whole.current = flow.getViewport();
       return onView(flow.getViewport());
     });
@@ -262,6 +285,7 @@ export {
   measureMap,
   sameView,
   showMap,
-  useFraming
+  useFraming,
+  useLowMap
 };
 //# sourceMappingURL=useframing.dev.js.map

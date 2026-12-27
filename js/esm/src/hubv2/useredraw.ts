@@ -25,7 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useMemo, useRef} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {REDRAW_EVENT} from './selection';
 import {whenFree} from './whenfree';
 
@@ -42,11 +42,12 @@ export type RedrawHost = {
  *
  * @param {object} host What holds a drawing back.
  * @param {Array} open Everything that may be open, as it is now: a change of any of them is when to look again.
- * @returns {void}
+ * @returns {boolean} Whether a drawing waits.
  */
-export const useRedraw = (host: RedrawHost, open: unknown[]): void => {
+export const useRedraw = (host: RedrawHost, open: unknown[]): boolean => {
     const latest = useRef(host);
     latest.current = host;
+    const [waits, setWaits] = useState(false);
     const redraw = useMemo(() => whenFree(() => latest.current.busy()), []);
     useEffect(() => redraw.settle(), [redraw, ...open]);
     useEffect(() => {
@@ -59,12 +60,22 @@ export const useRedraw = (host: RedrawHost, open: unknown[]): void => {
         const onRedraw = (event: Event): void => {
             event.preventDefault();
             const {task} = (event as CustomEvent<{task: () => void}>).detail;
+            let [done, waited] = [false, false];
             redraw.run(() => {
+                done = true;
+                if (waited) {
+                    setWaits(false);
+                }
                 latest.current.before?.();
                 task();
             });
+            if (!done) {
+                waited = true;
+                setWaits(true);
+            }
         };
         document.addEventListener(REDRAW_EVENT, onRedraw);
         return () => document.removeEventListener(REDRAW_EVENT, onRedraw);
     }, [redraw]);
+    return waits;
 };

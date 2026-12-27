@@ -25,7 +25,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {createRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {LegendView} from '../../src/hubv2/legendview';
-import MapFoot, {NARROW} from '../../src/hubv2/MapFoot';
+import MapFoot, {NARROW, WORDED} from '../../src/hubv2/MapFoot';
 import {specOf} from '../../src/hubv2/commands';
 import type {Labels} from '../../src/hubv2/strings';
 
@@ -53,7 +53,8 @@ const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line =
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
         <div>
-            <MapFoot labels={labels} rtl={false} facts={{alone: false, stacked, expand: 'enabled', collapse: 'enabled'}}
+            <MapFoot labels={labels} rtl={false}
+                facts={{alone: false, stacked, expand: 'enabled', collapse: 'enabled', relate: {on: false, usable: true}}}
                 read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
                 onMinimap={setMinimap} onRoom={onRoom}
                 far={far ? {name: 'Resources', menuopen: false, onPress,
@@ -155,6 +156,17 @@ describe('the toolbar of a relation\'s line at the foot', () => {
         rerender(<Canvas stacked={true} far={true} />);
         expect(order()).toEqual(both);
     });
+});
+
+it('has the word of a tool while the map is as wide as it takes, and its icon alone under that', () => {
+    width = WORDED;
+    render(<Canvas />);
+    const relate = screen.getByRole('button', {name: 'hubv2_relate'});
+    expect(relate).toHaveTextContent('hubv2_relate_short');
+    width = WORDED - 1;
+    act(() => resized.forEach((tell) => tell()));
+    expect(relate).toHaveTextContent('');
+    expect(relate.querySelector('.fa-share-nodes')).not.toBeNull();
 });
 
 describe('the legend of a narrow map', () => {

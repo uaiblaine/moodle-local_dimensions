@@ -27,8 +27,15 @@
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 
-/** Where a layer goes and how large it may be, in pixels. */
-export type LayerPlace = {left: number, top: number, width?: number, maxHeight?: number};
+/** Where a layer goes and how large it may be, in pixels. A null takes what was said before away. */
+export type LayerPlace = {
+    left: number,
+    top: number | null,
+    bottom?: number | null,
+    width?: number,
+    minHeight?: number | null,
+    maxHeight?: number,
+};
 
 /**
  * Put a layer in its place.
@@ -47,7 +54,7 @@ export const putLayer = (layer: HTMLElement, place: LayerPlace, fresh: boolean):
         layer.getBoundingClientRect();
     }
     Object.entries(place).forEach(([name, value]) => {
-        layer.style[name as keyof LayerPlace] = `${value}px`;
+        layer.style[name as keyof LayerPlace] = value === null ? '' : `${value}px`;
     });
     if (anew) {
         layer.style.display = '';

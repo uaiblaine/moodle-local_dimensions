@@ -16,9 +16,10 @@
 /**
  * Which relations the map draws, between which cards, and the one a press is on.
  *
- * At rest they are the current card's; under the lens all of the structure's. A relation whose end is not drawn leads to the
- * nearest card above it that is, so a closed branch hides none: those that then join the same two cards are one line, which knows
- * how many it stands for. A pair with both ends drawn is always a line of its own.
+ * At rest they are the current card's; under the lens, and while a press relates two, all of the structure's, but for a structure
+ * with so many that the map would be slow (drawsAll()): then those of the current card and of the one chosen. A relation whose end
+ * is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join the same two cards
+ * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
  * without dashes, which is what a browser takes long for.
@@ -43,6 +44,12 @@ export type Pair = [number, number];
 /** With more lines than this drawn they are a crowd. */
 export const LINES_MAX = 400;
 
+/**
+ * With more relations than this in the structure, not all are drawn while a press relates two. Drawing the map anew, as a branch
+ * opens, takes 0.06 ms more a line: a tenth of a second for these, 300 ms for the 5,000 it was measured with.
+ */
+export const LINKS_MAX = 1500;
+
 /** How near a line a press has to be, in pixels of the screen. */
 export const REACH = 12;
 
@@ -66,14 +73,25 @@ export type PlacedLine = RelationLine & {curve: Curve};
  * @param {number} other The other.
  * @returns {Array} The pair.
  */
-const pairOf = (one: number, other: number): Pair => (one < other ? [one, other] : [other, one]);
+export const pairOf = (one: number, other: number): Pair => (one < other ? [one, other] : [other, one]);
+
+/**
+ * The two of a pair as a write asks for them: the first one's list is read with it, so that is the current competency where it is
+ * one of the two.
+ *
+ * @param {Array} pair The pair.
+ * @param {number|null} current The current competency, null for none.
+ * @returns {Array} The two.
+ */
+export const currentFirst = (pair: Pair, current: number | null): Pair => (pair[1] === current ? [pair[1], pair[0]] : pair);
 
 /** What decides which relations are drawn. */
 export type ShownFacts = {
     // Every pair of the structure's, null while nobody read them.
     all: Pair[] | null,
-    // Whether the lens of the relations is on.
+    // Whether all of them are drawn (drawsAll()), and the one chosen while a press relates two, whose own are; none when not said.
     lens: boolean,
+    first?: number | null,
     // The current competency and what it is related to, null while that is not read.
     current: number | null,
     related: number[] | null,
@@ -86,14 +104,35 @@ export type ShownFacts = {
  * @param {object} facts What decides.
  * @returns {Array} The pairs, each once.
  */
-export const pairsShown = ({all, lens, current, related}: ShownFacts): Pair[] => {
+export const pairsShown = ({all, lens, first = null, current, related}: ShownFacts): Pair[] => {
     const own = current === null || related === null ? [] : related.filter((id) => id !== current).map((id) => pairOf(current, id));
-    if (!lens || all === null) {
+    if (all === null || (!lens && first === null)) {
         return own;
     }
-    return own.length > 0 || (current !== null && related !== null)
-        ? [...all.filter(([a, b]) => a !== current && b !== current), ...own] : all;
+    const others = current !== null && related !== null ? all.filter(([a, b]) => a !== current && b !== current) : all;
+    return [...(lens ? others : others.filter((pair) => pair.includes(first as number))), ...own];
 };
+
+/**
+ * Whether all of the structure's relations are drawn.
+ *
+ * @param {Array|null} all Every pair, null while nobody read them.
+ * @param {boolean} lens Whether the lens of the relations is on, which is asked for by its name.
+ * @param {boolean} linking Whether a press relates two.
+ * @returns {boolean} Whether they are.
+ */
+export const drawsAll = (all: Pair[] | null, lens: boolean, linking: boolean): boolean =>
+    lens || (linking && (all?.length ?? 0) <= LINKS_MAX);
+
+/**
+ * Whom a competency is related to, as far as the page knows: what its lines are drawn from.
+ *
+ * @param {number|null} id The competency, null for none.
+ * @param {object} facts What decides which relations are drawn.
+ * @returns {Set} The others.
+ */
+export const relatedOf = (id: number | null, facts: Omit<ShownFacts, 'lens' | 'first'>): Set<number> => (id === null ? new Set()
+    : new Set(pairsShown({...facts, lens: true}).filter((pair) => pair.includes(id)).map(([a, b]) => (a === id ? b : a))));
 
 /** What says which card stands for a competency. */
 export type EndFacts = {
@@ -238,6 +277,18 @@ export const linesAt = (point: Point, lines: PlacedLine[], reach: number): strin
     .map(({key}) => key);
 
 /**
+ * The line of a pair that no map draws, for the toolbar that undoes it: where it stands, it has no place of its own.
+ *
+ * @param {Array} pair The pair.
+ * @returns {object} The line.
+ */
+export const loneLine = (pair: Pair): PlacedLine => ({
+    key: pairName(...pair), from: competencyKey(pair[0]), to: competencyKey(pair[1]), pairs: [pair], away: false,
+    curve: {path: '', middle: {x: 0, y: 0}, bends: [{x: 0, y: 0}, {x: 0, y: 0}, {x: 0, y: 0}, {x: 0, y: 0}],
+        box: {x: 0, y: 0, width: 0, height: 0}},
+});
+
+/**
  * The lines of one competency's relations, from the top of the map down.
  *
  * @param {number} id The competency.
@@ -249,8 +300,11 @@ export const linesOf = (id: number, lines: PlacedLine[]): string[] => lines
     .sort((one, other) => one.curve.middle.y - other.curve.middle.y)
     .map(({key}) => key);
 
-/** What makes a line look other than the rest: the current competency, and the pairs whose write is out. */
-export type EdgeFacts = {current: number | null, out: ReadonlySet<string>};
+/**
+ * What makes a line look other than the rest: the current competency, the one chosen while a press relates two, and the pairs whose
+ * write is out.
+ */
+export type EdgeFacts = {current: number | null, first?: number | null, out: ReadonlySet<string>};
 
 /**
  * What names a pair whichever way round it is asked for.
@@ -268,14 +322,15 @@ export const pairName = (one: number, other: number): string => pairOf(one, othe
  * @param {object} facts What makes one look other than the rest.
  * @returns {Array} The edges.
  */
-export const lineEdges = (lines: PlacedLine[], {current, out}: EdgeFacts): CanvasEdge[] => lines.map((line) => {
+export const lineEdges = (lines: PlacedLine[], {current, first = null, out}: EdgeFacts): CanvasEdge[] => lines.map((line) => {
     const {key, from, to, pairs, away, curve} = line;
     // Each written whole, as the stylesheet has it.
     const looks: [boolean, string][] = [
         [true, 'local-dimensions-hubv2-edge-relation'],
         [away, 'local-dimensions-hubv2-edge-relation--away'],
-        // In a crowd the current card's lines keep their look.
-        [current !== null && pairs.some((pair) => pair.includes(current)), 'local-dimensions-hubv2-edge-relation--own'],
+        // In a crowd the lines of the current card, and of the one chosen, keep their look.
+        [[current, first].some((id) => id !== null && pairs.some((pair) => pair.includes(id))),
+            'local-dimensions-hubv2-edge-relation--own'],
         [pairs.length === 1 && out.has(pairName(...pairs[0])), 'local-dimensions-hubv2-edge-relation--out'],
     ];
     return {

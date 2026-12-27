@@ -19,7 +19,7 @@ const putLayer = /* @__PURE__ */ __name((layer, place, fresh) => {
     layer.getBoundingClientRect();
   }
   Object.entries(place).forEach(([name, value]) => {
-    layer.style[name] = `${value}px`;
+    layer.style[name] = value === null ? "" : `${value}px`;
   });
   if (anew) {
     layer.style.display = "";

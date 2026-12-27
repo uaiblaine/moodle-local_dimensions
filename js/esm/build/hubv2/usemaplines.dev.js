@@ -21,6 +21,7 @@ import { escapeHtml } from "./html";
 import { isFull, openEnds } from "./linebranches";
 import LineTools, { lineName } from "./LineTools";
 import { track } from "./pending";
+import { currentFirst, pairName, pairOf } from "./relationlines";
 import { getNodes } from "./repository";
 import { fill, fillCount } from "./strings";
 import { ROOT } from "./tree";
@@ -112,6 +113,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     drawn,
     index,
     lens,
+    first,
     current,
     related,
     positions,
@@ -129,6 +131,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     drawn,
     index,
     current,
+    first,
     positions,
     rtl,
     lens,
@@ -158,7 +161,20 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     close();
     giveBack(open?.from ?? null, stays);
   }, "leave");
-  useEscape(open !== null, { uses, ends: { line: leave.bind(null, false) } });
+  useEscape(open !== null, {
+    uses,
+    ends: {
+      /**
+       * Close it, with nothing done.
+       *
+       * @returns {void}
+       */
+      line: /* @__PURE__ */ __name(() => {
+        leave();
+        at().left?.();
+      }, "line")
+    }
+  });
   const were = useRef(others);
   const latestClose = useRef(close);
   latestClose.current = close;
@@ -198,9 +214,9 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
   });
   const claimed = useRef(0);
   const claims = /* @__PURE__ */ __name((serial) => {
-    const first = serial !== claimed.current;
+    const first2 = serial !== claimed.current;
     claimed.current = serial;
-    return first;
+    return first2;
   }, "claims");
   const [untold, setUntold] = useState(false);
   const words = open && lineName(labels, open.line, names);
@@ -246,10 +262,11 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     track("reveal", (path === null ? getNodes([id]).then(([answer]) => answer.found ? answer.pathids ?? [] : null) : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
   }, "goTo");
   const undo = /* @__PURE__ */ __name((pair) => {
-    const [a, b] = pair[1] === at().selected() ? [pair[1], pair[0]] : pair;
+    const [a, b] = currentFirst(pair, at().selected());
     if (open?.line.pairs.length === 1) {
       leave();
     }
+    at().undone?.(pair);
     relations.write({ a, b, on: false }).catch(notifyError);
   }, "undo");
   const openBranches = /* @__PURE__ */ __name((line) => {
@@ -272,6 +289,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     }).catch(notifyError);
   }, "openBranches");
   const pressed = useSecondClick();
+  const atfoot = away || !drawnmap;
   const toolbar = open ? /* @__PURE__ */ jsxDEV(
     LineTools,
     {
@@ -281,7 +299,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       names,
       canmanage,
       out: relations.out,
-      foot: away,
+      foot: atfoot,
       stands,
       low,
       positions,
@@ -304,7 +322,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 514,
+      lineNumber: 539,
       columnNumber: 9
     }
   ) : null;
@@ -318,6 +336,27 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     close,
     press,
     walkTo,
+    goTo,
+    /**
+     * Open the line of two.
+     *
+     * @param {Array} pair The two.
+     * @param {object} from The item it is opened from.
+     * @returns {boolean} Whether there is one.
+     */
+    openPair: /* @__PURE__ */ __name((pair, from) => {
+      const two = pairOf(...pair);
+      const name = pairName(...two);
+      const line = lines.lines.find(({ pairs }) => pairs.some((other) => pairName(...other) === name));
+      if (drawnmap && !line) {
+        return false;
+      }
+      if (drawnmap) {
+        showMap(canvas.current, narrow);
+      }
+      lines.show([line?.key ?? name], from, two);
+      return true;
+    }, "openPair"),
     /**
      * A name read for a line.
      *
@@ -331,8 +370,8 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
      * @returns {boolean} Whether it does.
      */
     hears: /* @__PURE__ */ __name(() => !at().picking(), "hears"),
-    onmap: away ? null : toolbar,
-    atfoot: away ? toolbar : null
+    onmap: atfoot ? null : toolbar,
+    atfoot: atfoot ? toolbar : null
   };
 }, "useMapLines");
 export {

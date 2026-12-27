@@ -70,16 +70,21 @@ final class hub_terms_test extends \basic_testcase {
     /**
      * A relation is "related" in both languages, never also "referenced".
      *
-     * Change that must make it fail: call central_related_title 'Competências referenciadas' in lang/pt_br.
+     * Changes that must make it fail: say 'não foi referenciada a "{$a->b}"' or 'Desfazer a referência' in lang/pt_br.
      *
      * @return void
      */
     public function test_a_relation_has_one_name(): void {
-        foreach (['en' => ['related', 'referenced'], 'pt_br' => ['relacionada', 'referenciada']] as $lang => [$name, $other]) {
+        $words = [
+            'en' => ['related', ['referenced', 'reference to']],
+            'pt_br' => ['relacionada', ['referenciada', 'referência']],
+        ];
+        foreach ($words as $lang => [$name, $others]) {
             $strings = $this->strings($lang);
-            $this->assertContains('central_related_title', $this->holding($strings, 'central_related_', $name));
-            $this->assertSame([], $this->holding($strings, 'central_related_', $other), $lang);
-            $this->assertSame([], $this->holding($strings, 'hubv2_', $other), $lang);
+            $this->assertContains('hubv2_rel_made', $this->holding($strings, 'hubv2_rel_', $name));
+            foreach ($others as $other) {
+                $this->assertSame([], $this->holding($strings, 'hubv2_', $other), $lang);
+            }
         }
     }
 

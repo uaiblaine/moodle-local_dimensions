@@ -164,6 +164,10 @@ describe('the place', () => {
         const measure = {view: {width: 900, height: 600, from: 10, to: 560}, obstacles: [strip,
             {x: 16, y: 500, width: 300, height: 40}, {x: 500, y: 440, width: 380, height: 100}, {x: 0, y: 0, width: 0, height: 0}]};
         expect(roomOf(measure)).toEqual({width: 900, from: 10, to: 560, head: 32, foot: 440});
+        // What stands under the headings is at the head too; an open legend that reaches far up is not.
+        const capsule = {x: 200, y: 40, width: 500, height: 50};
+        const legend = {x: 0, y: 150, width: 400, height: 430};
+        expect(roomOf({view: {width: 900, height: 600}, obstacles: [strip, capsule, legend]})).toMatchObject({head: 90, foot: 150});
         expect(roomOf({view: {width: 900, height: 600}, obstacles: []}))
             .toEqual({width: 900, from: 0, to: 600, head: 0, foot: 600});
     });

@@ -37,6 +37,11 @@
  * hover, on focus and while anything is picked. A picked card says so in its name (graph.ts), and has an edge of its own and no
  * ground: that is a lens's. One whose closed branch holds picks has its box half filled.
  *
+ * While a press links two (linkmode.ts) the one chosen has an edge and a halo, one that cannot be is quiet, and what a press on a
+ * card would do is told by it, to the pointer that is on it and to the keyboard. It is no colour's alone to say. A dot on each
+ * side of a competency's card says that a line can be drawn from it, where there is a mouse; the line begins anywhere on the card,
+ * on a dot or right beside it.
+ *
  * In a language written right to left the tree grows leftwards: a card's parent edge arrives on its
  * right and its children's leave from its left, and the chevrons point the other way. React Flow's
  * own layer stays left to right (its coordinates need it); each card takes the page's direction back.
@@ -46,7 +51,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {createContext, useContext, useState} from 'react';
+import {createContext, useCallback, useContext, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
 import {Handle, NodeToolbar, Position} from '../../vendor/xyflow/xyflow.js';
 import type {NodeProps} from '../../vendor/xyflow/xyflow.js';
@@ -55,6 +60,8 @@ import {cardCount} from './graph';
 import type {CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
 import {isHexColour} from './html';
 import type {ItemMark} from './lenses';
+import type {Viewport} from './keynav';
+import type {LinkLook} from './linkmode';
 import type {MoreWords} from './morewords';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
@@ -63,6 +70,8 @@ import type {ToolPress} from './Toolbar';
 import type {ItemTools} from './itemtools';
 import {halfFilled} from './Outline';
 import {ROOT} from './tree';
+import {useViewValue} from './useviewvalue';
+import type {ViewportFeed} from './viewportfeed';
 
 /** What the cards need from the canvas. */
 export type CanvasActions = {
@@ -81,6 +90,10 @@ export type CanvasActions = {
     // Whether the viewer may pick competencies for the bulk dock (a manager), and picking or releasing one.
     multiselect: boolean,
     pick: (id: number) => void,
+    // Whether a press links two; it does not when not said. And on which side of a card what a press on it does is told, asked
+    // again as the map moves: under it when not said.
+    linking?: boolean,
+    side?: {over: (id: number) => boolean, read: () => Viewport, subscribe: ViewportFeed['subscribe']},
     // What stands under the structure's card while it has no competency and no tree says so (EmptyStructure.tsx).
     empty: ReactNode,
 };
@@ -226,6 +239,100 @@ const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: bool
     ) : null;
 };
 
+/** What follows the pointer of a drag has the same (DragLayer.tsx). */
+const WORDS = 'local-dimensions-hubv2-dragwords';
+const WORDS_REFUSED = 'local-dimensions-hubv2-dragwords local-dimensions-hubv2-dragwords--refused';
+
+/** How far off its card what a press would do is told, in pixels. */
+const WORDS_OFFSET = 8;
+
+/** Where nothing says on which side of a card there is room, and no view is heard of. */
+const UNDER: NonNullable<CanvasActions['side']> = {
+    /**
+     * Whether it is told over the card.
+     *
+     * @returns {boolean} It is not.
+     */
+    over: () => false,
+    /**
+     * A view that never changes.
+     *
+     * @returns {object} The view.
+     */
+    read: () => ({x: 0, y: 0, zoom: 1}),
+    /**
+     * Tell of no other.
+     *
+     * @returns {Function} Nothing to stop.
+     */
+    subscribe: () => () => undefined,
+};
+
+/** The class of a card for each thing it can be to the press that links two, written whole for the stylesheet's test. */
+const LINK_LOOKS: Record<LinkLook['look'], string> = {
+    first: 'local-dimensions-hubv2-card-link-first',
+    open: 'local-dimensions-hubv2-card-link-open',
+    related: 'local-dimensions-hubv2-card-link-related',
+    refused: 'local-dimensions-hubv2-card-link-refused',
+};
+
+/**
+ * What a card has round it while a press links two: the ground beside it that counts as the card, and the dots a line is drawn
+ * from, which are one place to press with it.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The place and the dots, or nothing.
+ */
+const LinkEnds = ({dots}: {dots: boolean}): ReactNode => {
+    const {linking} = useCanvas();
+    return linking ? (
+        <>
+            <span className="local-dimensions-hubv2-card-round" aria-hidden="true" />
+            {dots ? (
+                <>
+                    <span className="local-dimensions-hubv2-card-dot local-dimensions-hubv2-card-dot--start" aria-hidden="true" />
+                    <span className="local-dimensions-hubv2-card-dot local-dimensions-hubv2-card-dot--end" aria-hidden="true" />
+                </>
+            ) : null}
+        </>
+    ) : null;
+};
+
+/** What the words by a card are drawn from. */
+type LinkWordsProps = {id: number, link: LinkLook | null, hovered: boolean, standing: boolean};
+
+/**
+ * The words by a card, under it, or over it where the map's foot or what stands there would hide them.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The words.
+ */
+const CardWords = ({id, link, standing}: Omit<LinkWordsProps, 'link'> & {link: LinkLook}): ReactNode => {
+    const {rtl, side = UNDER} = useCanvas();
+    const {over, read, subscribe} = side;
+    const above = useViewValue(read, subscribe, useCallback(() => over(id), [over, id]));
+    return (
+        <NodeToolbar isVisible position={above ? Position.Top : Position.Bottom} align={rtl ? 'end' : 'start'} offset={WORDS_OFFSET}
+            className={standing ? 'local-dimensions-hubv2-linkwords'
+                : 'local-dimensions-hubv2-linkwords local-dimensions-hubv2-linkwords--pointer'}
+            style={TOOLBAR_LAYER}>
+            <div aria-hidden="true" dir={rtl ? 'rtl' : undefined} className={link.look === 'refused' ? WORDS_REFUSED : WORDS}>
+                {link.words}
+            </div>
+        </NodeToolbar>
+    );
+};
+
+/**
+ * What a press on a card would do while one links two, by the card and as large at any zoom. The keyboard is told only what is not
+ * so of every card, as the capsule says what Enter does. It is drawing: the card's name says why it is refused.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The words, or nothing.
+ */
+const LinkWords = ({link, ...props}: LinkWordsProps): ReactNode =>
+    (link?.words && (props.hovered || (props.standing && link.look !== 'open')) ? <CardWords {...props} link={link} /> : null);
+
 /**
  * The framework's card, at the left of the tree.
  *
@@ -235,7 +342,7 @@ const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: bool
 export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
     const {labels, rtl, empty} = useCanvas();
     const {hovered, turn} = useHover(ROOT);
-    const {framework, count, findings, impact} = data as FrameworkData;
+    const {framework, count, findings, impact, link, standing = false} = data as FrameworkData;
     const classes = ['local-dimensions-hubv2-card', 'local-dimensions-hubv2-card-framework'];
     if (selected) {
         classes.push('local-dimensions-hubv2-selected');
@@ -243,10 +350,15 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
     if (impact) {
         classes.push(IMPACT);
     }
+    if (link) {
+        classes.push(LINK_LOOKS[link.look]);
+    }
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
             <CardTools id={ROOT} name={framework.shortname} hovered={hovered} />
+            <LinkWords id={ROOT} link={link} hovered={hovered} standing={standing} />
+            <LinkEnds dots={false} />
             <ImpactMark on={impact} />
             <span className="local-dimensions-hubv2-cardband local-dimensions-hubv2-cardband-framework" aria-hidden="true" />
             <div className="local-dimensions-hubv2-card-text">
@@ -270,16 +382,19 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
 };
 
 /**
- * A competency card's classes: selected, being moved, the lens's mark, touched by a change being confirmed, picked.
+ * A competency card's classes: selected, being moved, the lens's mark, touched by a change being confirmed, picked, and what it is
+ * to the press that links two.
  *
  * @param {boolean} selected Whether it is selected.
  * @param {boolean} moving Whether it is being moved.
  * @param {object|null} mark The lens's mark.
  * @param {boolean} impact Whether a change being confirmed touches it.
  * @param {boolean} picked Whether it is picked for the bulk dock.
+ * @param {object|null} link What it is to the press that links two.
  * @returns {Array} The classes.
  */
-const cardClasses = (selected: boolean, moving: boolean, mark: ItemMark | null, impact: boolean, picked: boolean): string[] => {
+const cardClasses = (selected: boolean, moving: boolean, mark: ItemMark | null, impact: boolean, picked: boolean,
+    link: LinkLook | null): string[] => {
     const classes = ['local-dimensions-hubv2-card'];
     if (picked) {
         classes.push('local-dimensions-hubv2-card-picked');
@@ -295,6 +410,9 @@ const cardClasses = (selected: boolean, moving: boolean, mark: ItemMark | null, 
     }
     if (impact) {
         classes.push(IMPACT);
+    }
+    if (link) {
+        classes.push(LINK_LOOKS[link.look]);
     }
     return classes;
 };
@@ -367,14 +485,16 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
  */
 export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
     const {labels, rtl, multiselect, pick} = useCanvas();
-    const {node, moving, mark, impact, picked, inside} = data as CompetencyData;
+    const {node, moving, mark, impact, picked, inside, link, standing = false} = data as CompetencyData;
     const {hovered, turn} = useHover(node.id);
-    const classes = cardClasses(!!selected, moving, mark, impact, picked);
+    const classes = cardClasses(!!selected, moving, mark, impact, picked, link);
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
             <Handles />
             <CardTools id={node.id} name={node.shortname} hovered={hovered} />
+            <LinkWords id={node.id} link={link} hovered={hovered} standing={standing} />
+            <LinkEnds dots={link?.look !== 'refused'} />
             {multiselect ? (
                 // The label stops its click from also selecting the node; the box's change picks it.
                 <label className="local-dimensions-hubv2-cardpick nodrag nopan"

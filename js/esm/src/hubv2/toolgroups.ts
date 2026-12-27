@@ -83,7 +83,7 @@ export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean): nu
     (toolsAway(zoom, stacked) ? 0 : (coarse ? 48 : 32) / zoom);
 
 /** A tool of the toolbar. */
-export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall';
+export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall' | 'relate';
 
 /** One button. */
 export type Tool = {
@@ -91,6 +91,8 @@ export type Tool = {
     // A Font Awesome class, or the words drawn in its place.
     icon?: string,
     text?: string,
+    // The word beside the icon, part of the name, where there is room for it.
+    word?: string,
     name: string,
     tip: string,
     // It stays in the walk and does nothing: a button that went would drop the focus.
@@ -107,6 +109,9 @@ export type ToolFacts = {
     minimap: boolean,
     // Picking by area: whether it is on, and whether it can be used now; absent for a reader, and where only a finger points.
     area?: {on: boolean, usable: boolean} | null,
+    // Relating by pressing two: whether it is on, whether there is anything to relate, and whether its word has room; absent for a
+    // reader.
+    relate?: {on: boolean, usable: boolean, worded: boolean} | null,
     // Whether the tree is not drawn beside the map.
     alone: boolean,
     // Whether the workspace is narrow, and whether the map stands over the whole tree there; neither when not said.
@@ -125,7 +130,7 @@ export type ToolFacts = {
  * @returns {Array} The groups.
  */
 export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
-    const {percent, minimap, area, alone, stacked, whole: framed, expand, collapse} = facts;
+    const {percent, minimap, area, relate, alone, stacked, whole: framed, expand, collapse} = facts;
     const whole: Tool[] = ([
         {id: 'expandall', icon: 'fa-angles-down', name: labels.managecompetencies_expandall, state: expand},
         {id: 'collapseall', icon: 'fa-angles-up', name: labels.managecompetencies_collapseall, state: collapse},
@@ -141,11 +146,14 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
     ];
     const picks: Tool[] = area ? [{id: 'pickarea', icon: 'fa-object-group', name: labels.hubv2_area, tip: labels.hubv2_area,
         disabled: !area.usable, pressed: area.on}] : [];
+    const links: Tool[] = relate ? [{id: 'relate', icon: 'fa-share-nodes', name: labels.hubv2_relate, tip: labels.hubv2_relate,
+        word: relate.worded && !stacked ? labels.hubv2_relate_short : undefined, disabled: !relate.usable,
+        pressed: relate.on}] : [];
     if (stacked) {
         // The same button there and back: from the whole tree a name is seven presses of "+" away.
         const name = framed ? labels.hubv2_fitback : labels.hubv2_fitview;
         return [[...zoom.filter(({id}) => id !== 'percent'),
-            {id: 'fit', icon: framed ? 'fa-crosshairs' : 'fa-maximize', name, tip: name, disabled: false}, ...picks]];
+            {id: 'fit', icon: framed ? 'fa-crosshairs' : 'fa-maximize', name, tip: name, disabled: false}, ...picks, ...links]];
     }
     const view: Tool[] = [
         {id: 'fit', icon: 'fa-maximize', name: labels.hubv2_fitview, tip: labels.hubv2_fitview, disabled: false},
@@ -153,7 +161,7 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
             pressed: minimap},
         ...picks,
     ];
-    return [zoom, view, whole].filter((group) => group.length > 0);
+    return [zoom, view, whole, links].filter((group) => group.length > 0);
 };
 
 /** How far the cards stand from the map's sides as the whole tree is framed, and at least a relation's line, in pixels. */
@@ -176,16 +184,19 @@ export type Beside = {width: number, cards: number, over: number, rtl: boolean};
  * @param {number} foot How much of the map's foot is covered, in pixels.
  * @param {object|null} beside What the lines take beside the cards, null for none.
  * @param {number} margin The margin, in pixels: a narrow workspace has less to give.
+ * @param {number} head How much stands on the map under its headings, in pixels.
  * @returns {object} The options.
  */
-export const fitOptions = (foot: number, beside: Beside | null = null, margin: number = SIDE): FitViewOptions => {
+export const fitOptions = (foot: number, beside: Beside | null = null, margin: number = SIDE, head: number = 0): FitViewOptions => {
     const {width, cards, over, rtl} = beside ?? {width: 0, cards: 0, over: 0, rtl: false};
     // The zoom at which the cards and the line past them fill the width; a map framed by its height stands further out.
     const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
     const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px` as const;
     const start = `${margin}px` as const;
     return {
-        padding: {top: `${margin + HEADS}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start},
+        padding: {
+            top: `${margin + HEADS + head}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start,
+        },
         maxZoom: 1,
     };
 };

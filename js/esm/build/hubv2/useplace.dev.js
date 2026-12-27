@@ -25,7 +25,7 @@ import { isRefusal } from "./moves";
 import { track } from "./pending";
 import { fill } from "./strings";
 import { announceDrawing } from "./untold";
-const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
+const usePlaces = /* @__PURE__ */ __name((root, buttons, labels, onAsked) => {
   const pane = useRef(null);
   useEffect(() => {
     pane.current = root.current?.closest("[data-tab-content]") ?? null;
@@ -34,6 +34,7 @@ const usePlaces = /* @__PURE__ */ __name((root, buttons, labels) => {
   const ask = /* @__PURE__ */ __name(() => {
     const asked = Symbol("place");
     wish.current = asked;
+    onAsked?.();
     return () => {
       if (wish.current === asked) {
         wish.current = null;
