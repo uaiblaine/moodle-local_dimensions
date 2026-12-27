@@ -12,7 +12,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *
  * It is drawn in a layer of its own on the page's body, fixed to the viewport under its anchor's real
  * bottom (menukeys.placeMenu), so neither the map nor the outline, both of which clip what overflows them,
- * can cut it. In a window too low for it, it scrolls, and what the arrows reach is brought into sight. One opened by a right
+ * can cut it. In a window too low for it, it scrolls, and what the arrows reach is brought into sight, as is the active item when
+ * the window gets another height. One opened by a right
  * click hangs from the pointer's place on its anchor instead, and follows it as the page scrolls. React still delivers its events
  * through the workspace.
  *
@@ -47,17 +48,17 @@ const Glyph = /* @__PURE__ */ __name(({ item }) => {
   if (item.checkbox) {
     return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-      lineNumber: 148,
+      lineNumber: 149,
       columnNumber: 85
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-      lineNumber: 148,
+      lineNumber: 149,
       columnNumber: 16
     });
   }
   return item.radio && !item.icon ? null : /* @__PURE__ */ jsxDEV("i", { className: `${iconClass(item)} local-dimensions-hubv2-menu-icon`, "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-    lineNumber: 151,
+    lineNumber: 152,
     columnNumber: 11
   });
 }, "Glyph");
@@ -67,8 +68,18 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
   const box = useRef(null);
   const buttons = useRef([]);
   const typed = useRef({ text: "", at: 0 });
-  const latest = useRef({ onClose, anchor, at, pane, rtl });
-  latest.current = { onClose, anchor, at, pane, rtl };
+  const latest = useRef({ onClose, anchor, at, pane, rtl, active });
+  latest.current = { onClose, anchor, at, pane, rtl, active };
+  const showActive = useCallback(() => {
+    const { active: index } = latest.current;
+    const menu = box.current;
+    const item = buttons.current[index];
+    if (!menu || !item) {
+      return;
+    }
+    const top = index === 0 ? 0 : item.offsetTop;
+    menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight) ?? menu.scrollTop;
+  }, []);
   const position = useCallback((event) => {
     const { anchor: from, at: point, pane: around, rtl: backwards } = latest.current;
     const element = box.current;
@@ -85,7 +96,10 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
     const frombox = boxOf(from);
     const placement = point ? placeAtPoint({ x: frombox.left + point.x, y: frombox.top + point.y }, size, view, backwards) : placeMenu(frombox, size, view, around ? boxOf(around) : null, backwards);
     setPlace({ left: placement.left, top: placement.top });
-  }, []);
+    if (event?.type === "resize") {
+      showActive();
+    }
+  }, [showActive]);
   useLayoutEffect(() => {
     position();
   }, [position, items.length, anchor, at]);
@@ -110,15 +124,9 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
     return () => document.removeEventListener("pointerdown", onPointer, true);
   }, []);
   useEffect(() => {
-    const menu = box.current;
-    const item = buttons.current[active];
-    if (!menu || !item) {
-      return;
-    }
-    item.focus({ preventScroll: true });
-    const top = active === 0 ? 0 : item.offsetTop;
-    menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight) ?? menu.scrollTop;
-  }, [active]);
+    buttons.current[active]?.focus({ preventScroll: true });
+    showActive();
+  }, [active, showActive]);
   const onKeyDown = /* @__PURE__ */ __name((event) => {
     let query = "";
     if (event.key.length === 1 && event.key !== " ") {
@@ -164,22 +172,22 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
       children: [
         /* @__PURE__ */ jsxDEV(Glyph, { item }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 304,
+          lineNumber: 318,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-menu-label", children: item.label }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 305,
+          lineNumber: 319,
           columnNumber: 13
         }),
         item.radio && item.checked ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check local-dimensions-hubv2-menu-tick", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 307,
+          lineNumber: 321,
           columnNumber: 17
         }) : null,
         item.shortcut ? /* @__PURE__ */ jsxDEV(Keys, { caps: shortcutCaps(item.shortcut, mac) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-          lineNumber: 309,
+          lineNumber: 323,
           columnNumber: 30
         }) : null
       ]
@@ -188,7 +196,7 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-      lineNumber: 285,
+      lineNumber: 299,
       columnNumber: 9
     }
   ), "button");
@@ -208,27 +216,27 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
           return /* @__PURE__ */ jsxDEV(Fragment, { children: [
             block[0].separator ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-sep", role: "separator" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 327,
+              lineNumber: 341,
               columnNumber: 47
             }) : null,
             block[0].heading ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-head", "aria-hidden": "true", children: block[0].heading }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 329,
+              lineNumber: 343,
               columnNumber: 29
             }) : null,
             group?.heading ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-menu-head", "aria-hidden": "true", children: group.label }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 332,
+              lineNumber: 346,
               columnNumber: 29
             }) : null,
             group ? /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-label": group.label, children: drawn }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-              lineNumber: 334,
+              lineNumber: 348,
               columnNumber: 34
             }) : drawn
           ] }, block[0].id, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-            lineNumber: 326,
+            lineNumber: 340,
             columnNumber: 21
           });
         })
@@ -237,7 +245,7 @@ const Menu = /* @__PURE__ */ __name(({ label, items, groups = {}, anchor, at, pa
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Menu.tsx",
-        lineNumber: 314,
+        lineNumber: 328,
         columnNumber: 9
       }
     ),

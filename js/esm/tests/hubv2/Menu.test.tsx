@@ -137,6 +137,22 @@ describe('a menu taller than the window', () => {
         expect(parseFloat(menu.style.top) + drawn(menu)).toBeLessThanOrEqual(320 - 8);
     });
 
+    it('keeps the item in focus in sight as the window gets lower, and leaves it be as the page scrolls', () => {
+        const menu = open(700);
+        fireEvent.keyDown(document.activeElement as Element, {key: 'End'});
+        expect(sight(menu)).toEqual([0, CONTENT]);
+        window.innerHeight = 320;
+        act(() => {
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(document.activeElement).toHaveTextContent('Item 13');
+        expect(sight(menu)).toEqual([CONTENT - 304, CONTENT]);
+        // Somebody looks at the first ones with the wheel: the page behind it moving is no reason to take them back.
+        menu.scrollTop = 0;
+        fireEvent.scroll(document);
+        expect(menu.scrollTop).toBe(0);
+    });
+
     it('scrolls to the item the arrows reach, and to what is written over the first', () => {
         const menu = open(320);
         expect(sight(menu)).toEqual([0, 304]);

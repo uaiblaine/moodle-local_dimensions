@@ -1037,6 +1037,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     }, [nextPage]);
 
     /**
+     * Close what may be opened while a move is written or a branch is read, before something else takes the person's attention: the
+     * palette, a menu, the usage window, the list of the keys.
+     *
+     * @returns {void}
+     */
+    const closeLayers = (): void => {
+        setPalette(false);
+        setMenu(null);
+        setUsageWindow(null);
+        setBarlayer(null);
+        setKeylist(null);
+    };
+
+    /**
      * Leave the move mode.
      *
      * @param {boolean} cancelled Whether to say it was cancelled.
@@ -1733,6 +1747,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const startMove = (node: StructureNode): void => {
+        closeLayers();
         movingRef.current = node.id;
         setMoving(node.id);
         announce(fill(labels.hubv2_movepick, node.shortname));
@@ -2474,6 +2489,18 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
+     * Put the inline editor in the outline. It takes the focus and is no dialogue: under one that was opened while a move was
+     * written or a branch was read, nobody would see what they type, nor would an Escape reach what lies over it.
+     *
+     * @param {object} next What it is for.
+     * @returns {void}
+     */
+    const openEditor = (next: EditorState): void => {
+        closeLayers();
+        setEditor(next);
+    };
+
+    /**
      * Draw the inline editor for a new competency, its row's branch loaded and opened.
      *
      * @param {number} parent The new competency's parent, ROOT for the top level.
@@ -2491,7 +2518,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             commit((current) => setExpanded(current, parent, true));
         }
         editorSerial.current++;
-        setEditor({mode: 'create', parent, after, serial: editorSerial.current});
+        openEditor({mode: 'create', parent, after, serial: editorSerial.current});
     };
 
     /**
@@ -2501,7 +2528,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * @returns {void}
      */
     const startRename = (id: number): void => {
-        track('editor', reach(id).then(() => setEditor({mode: 'rename', id}))).catch(notifyError);
+        track('editor', reach(id).then(() => openEditor({mode: 'rename', id}))).catch(notifyError);
     };
 
     /**
@@ -2617,7 +2644,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             editorSerial.current++;
             // The next one follows it, or the same sibling when it is not in the tree.
             const next = treeRef.current.nodes[made.id]?.parentid === parent ? made.id : after;
-            setEditor({mode: 'create', parent, after: next, serial: editorSerial.current});
+            openEditor({mode: 'create', parent, after: next, serial: editorSerial.current});
             return null;
         } catch (error) {
             const words = made.id === null && !isRefusal(error) ? await createdOrNot(parent, name) : messageOf(error);
@@ -3780,18 +3807,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
          */
         layerOpen: () => layered() || menu !== null || drag.active(),
         taken,
-        /**
-         * Close what may be opened while a move is read: the palette, a menu, the usage window, the list of the keys.
-         *
-         * @returns {void}
-         */
-        clear: () => {
-            setPalette(false);
-            setMenu(null);
-            setUsageWindow(null);
-            setBarlayer(null);
-            setKeylist(null);
-        },
+        clear: closeLayers,
         /**
          * Read again what a new parent changes: the rules, and what the panel says beside them.
          *

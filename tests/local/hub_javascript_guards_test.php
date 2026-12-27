@@ -979,11 +979,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $hub = $this->workspace_source('Hub.tsx');
         $host = $this->between($hub, 'movesHost.current = {', "\n    };");
         $this->assertMatchesRegularExpression('/^\s*taken,\s*$/m', $host);
-        $this->assertMatchesRegularExpression(
-            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*setBarlayer\(null\);\s*'
-                . 'setKeylist\(null\);\s*\},/',
-            $host
-        );
+        $this->assertStringContainsString('clear: closeLayers,', $host);
+        $layers = $this->between($hub, 'const closeLayers = (', "\n    };");
+        foreach (['Palette(false)', 'Menu(null)', 'UsageWindow(null)', 'Barlayer(null)', 'Keylist(null)'] as $layer) {
+            $this->assertStringContainsString("set{$layer};", $layers);
+        }
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
         // The window of a deletion opens over no question on its way.
         $this->assertMatchesRegularExpression(
@@ -1042,6 +1042,26 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/^\s*if \(!at\(\)\.taken\(\)\) \{\s*return false;\s*\}.*at\(\)\.say\(words\);\s*return true;$/s',
             $this->between($moves, 'const held = (): boolean => {', "\n        };")
         );
+    }
+
+    /**
+     * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the row whose new
+     * parent is picked. Either can come long after it was asked for, once a move was written or a branch was read, and the person
+     * may have opened the commands or the list of the keys meanwhile.
+     *
+     * Changes that must make it fail: open the editor without closing what lies over the page, from any of the places that open
+     * it; begin a move under the list of the keys.
+     *
+     * @return void
+     */
+    public function test_nothing_stays_open_over_the_inline_editor(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assert_in_order($this->between($hub, 'const openEditor = (', "\n    };"), ['closeLayers();', 'setEditor(next);']);
+        // Every other place gives it up, or asks for it there.
+        preg_match_all('/setEditor\((\w*)/', $hub, $found);
+        $this->assertSame(['next', 'null', 'null'], $found[1]);
+        $this->assertGreaterThanOrEqual(3, substr_count($hub, 'openEditor({'));
+        $this->assert_in_order($this->between($hub, 'const startMove = (', "\n    };"), ['closeLayers();', 'focusItem(']);
     }
 
     /**

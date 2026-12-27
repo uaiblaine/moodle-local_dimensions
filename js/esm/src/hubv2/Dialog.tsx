@@ -34,6 +34,7 @@
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
+ * As that gets less, what has the focus in it is brought back into sight.
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -46,7 +47,7 @@ import {createPortal} from 'react-dom';
 import {enter} from './dialogstack';
 import type {HeldDialogue} from './heldfocus';
 import {watchFocus} from './layerfocus';
-import {WINDOW, useInSight} from './visibleheight';
+import {WINDOW, markLow, useInSight} from './visibleheight';
 
 /** What can take the focus inside the dialogue, in the page's order. */
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), '
@@ -107,9 +108,22 @@ const Dialog = (props: DialogProps): ReactNode => {
     const latest = useRef({onLostFocus, returnTo});
     latest.current = {onLostFocus, returnTo};
 
+    const tall = useRef(Infinity);
     useInSight(({height, top}) => {
-        veil.current?.style.setProperty(WINDOW, `${height}px`);
-        veil.current?.style.setProperty('top', `${top}px`);
+        const layer = veil.current;
+        if (!layer) {
+            return;
+        }
+        layer.style.setProperty(WINDOW, `${height}px`);
+        layer.style.setProperty('top', `${top}px`);
+        const another = markLow(layer, height);
+        const active = document.activeElement;
+        // The keyboard comes for the field just pressed. In more room what the person scrolled to stands, unless something else
+        // scrolls now.
+        if ((another || height < tall.current) && box.current?.contains(active)) {
+            active?.scrollIntoView?.({block: 'nearest'});
+        }
+        tall.current = height;
     });
 
     // The focus enters at the caller's element and returns, on close, to where it was.

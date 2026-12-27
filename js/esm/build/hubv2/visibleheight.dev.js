@@ -7,7 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * shorter: what is fixed to that window's foot is then under them. What is in sight is the visual viewport, which a pinch makes
  * small as well, with nothing covered. Its height times its scale is the same for a pinch and less for a keyboard.
  *
- * Dialog.tsx and Popover.tsx call it, which hold fields. A menu has none, and keeps the layout's window.
+ * Dialog.tsx and Popover.tsx call it, which hold fields. A menu has none, and keeps the layout's window. How low the window is for
+ * a dialogue is measured here too, and not by a media query: that one reads the layout's window, which a keyboard leaves as tall.
  *
  * @module     local_dimensions/hubv2/visibleheight
  * @copyright  2026 Anderson Blaine
@@ -15,6 +16,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useLayoutEffect, useRef } from "react";
 const WINDOW = "--local-dimensions-hubv2-window";
+const LOW = "local-dimensions-hubv2-scrim--low";
+const LEAST = "local-dimensions-hubv2-scrim--least";
+const UP_TO = [[LOW, 30], [LEAST, 15]];
+const markLow = /* @__PURE__ */ __name((veil, height) => {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return UP_TO.filter(([name, most]) => {
+    const before = veil.classList.contains(name);
+    return veil.classList.toggle(name, height <= most * rem) !== before;
+  }).length > 0;
+}, "markLow");
 const inSight = /* @__PURE__ */ __name(() => {
   const view = window.visualViewport;
   if (!view) {
@@ -54,8 +65,11 @@ const useInSight = /* @__PURE__ */ __name((told) => {
   }, []);
 }, "useInSight");
 export {
+  LEAST,
+  LOW,
   WINDOW,
   inSight,
+  markLow,
   useInSight
 };
 //# sourceMappingURL=visibleheight.dev.js.map

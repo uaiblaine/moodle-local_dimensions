@@ -1,1 +1,1 @@
-s/        veil\.current\?\.style\.setProperty\(WINDOW, `\$\{height\}px`\);\n//;
+s/        layer\.style\.setProperty\(WINDOW, `\$\{height\}px`\);\n//;

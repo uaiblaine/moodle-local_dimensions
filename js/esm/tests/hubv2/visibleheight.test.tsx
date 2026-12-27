@@ -15,7 +15,7 @@
 /**
 /**
  * Tests for how tall the window really is: a keyboard makes it shorter and a pinch does not, a dialogue and a popover follow it,
- * and once they are closed nothing does.
+ * what has the focus in a dialogue stays in sight, and once they are closed nothing does.
  *
  * jsdom has no visual viewport, so one is lent to the window here.
  *
@@ -28,7 +28,7 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import Dialog from '../../src/hubv2/Dialog';
 import Popover from '../../src/hubv2/Popover';
-import {inSight} from '../../src/hubv2/visibleheight';
+import {LEAST, LOW, inSight} from '../../src/hubv2/visibleheight';
 
 type View = EventTarget & {height: number, scale: number, offsetTop: number};
 
@@ -72,6 +72,7 @@ const Box = (): ReactNode => {
     return (
         <Dialog labelledby="t" className="box" initialFocus={title} returnTo="opener" onClose={jest.fn()} onLostFocus={jest.fn()}>
             <h2 id="t" ref={title} tabIndex={-1}>Keys</h2>
+            <input aria-label="Name" />
         </Dialog>
     );
 };
@@ -158,6 +159,94 @@ describe('a dialogue over a phone\'s keyboard', () => {
         Reflect.deleteProperty(window, 'visualViewport');
         render(<Box />);
         expect(veil()).toEqual(['', '']);
+    });
+});
+
+describe('how low the window is for a dialogue', () => {
+    /**
+     * What its veil says of it, with so much in sight.
+     *
+     * @param {object} shape What of the visual viewport changes.
+     * @returns {Array} The classes.
+     */
+    const said = (shape: Parameters<typeof becomes>[0]): string[] => {
+        becomes(shape);
+        frame();
+        const {classList} = screen.getByRole('dialog').parentElement as HTMLElement;
+        return [LOW, LEAST].filter((name) => classList.contains(name));
+    };
+
+    it('is what is in sight of it, which a keyboard makes less in a window as tall as before', () => {
+        render(<Box />);
+        expect(said({height: 481})).toEqual([]);
+        expect(said({height: 480})).toEqual([LOW]);
+        expect(said({height: 241})).toEqual([LOW]);
+        expect(said({height: 240})).toEqual([LOW, LEAST]);
+        // A pinch covers nothing.
+        expect(said({height: 200, scale: 4})).toEqual([]);
+        // Whoever has larger letters has less room for the same: rem, as in the stylesheet.
+        document.documentElement.style.fontSize = '20px';
+        expect(said({height: 600, scale: 1})).toEqual([LOW]);
+        document.documentElement.style.fontSize = '';
+    });
+
+    it('is known before the first paint', () => {
+        Object.assign(view, {height: 200});
+        render(<Box />);
+        expect(frames).toEqual([]);
+        expect(screen.getByRole('dialog').parentElement).toHaveClass(LOW, LEAST);
+    });
+});
+
+describe('what has the focus in a dialogue', () => {
+    const shown = jest.fn();
+    beforeEach(() => {
+        shown.mockClear();
+        Element.prototype.scrollIntoView = function(this: Element, how) {
+            shown(this, how);
+        };
+    });
+    afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    /**
+     * How often it was brought into sight for a change of what is in sight.
+     *
+     * @param {object} shape What of the visual viewport changes.
+     * @returns {number} How often.
+     */
+    const brought = (shape: Parameters<typeof becomes>[0]): number => {
+        shown.mockClear();
+        becomes(shape);
+        frame();
+        return shown.mock.calls.length;
+    };
+
+    it('is brought back into sight as a keyboard takes the room it was in, and as something else scrolls', () => {
+        render(<Box />);
+        const field = screen.getByRole('textbox', {name: 'Name'});
+        field.focus();
+        expect(brought({height: 600})).toBe(1);
+        expect(shown).toHaveBeenCalledWith(field, {block: 'nearest'});
+        expect(brought({height: 240})).toBe(1);
+        // The whole of it scrolled, and now its body does, from the top.
+        expect(brought({height: 400})).toBe(1);
+    });
+
+    it('is left where the person scrolled it while there is as much room or more', () => {
+        render(<Box />);
+        screen.getByRole('textbox', {name: 'Name'}).focus();
+        expect(brought({height: 600})).toBe(1);
+        expect(brought({offsetTop: 90})).toBe(0);
+        expect(brought({height: 700})).toBe(0);
+    });
+
+    it('is not looked for in what lies over it', () => {
+        document.body.innerHTML = '<input id="over">';
+        render(<Box />);
+        document.getElementById('over')?.focus();
+        expect(brought({height: 240})).toBe(0);
     });
 });
 

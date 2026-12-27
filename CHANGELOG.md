@@ -22,17 +22,23 @@ Version `2026100577`.
 Version `2026100577`.
 
 - **The last items of a menu could not be reached in a low window**, as on a phone lying down or a page at 200 %. A menu is no taller than
-  the window, scrolls by itself, has its foot shaded while more is below, and brings what the arrows reach into sight. Nor is it wider than
-  the window at 400 %.
-- **A dialogue's buttons were under the keyboard of a phone.** Dialogues and the lists of the bar are as tall as what is in sight.
-- *Set appearance* and *Set the rule…* scroll as a whole in a window under 480 px high, where their buttons ran out of it.
+  the window, scrolls by itself and brings what the arrows reach into sight, also as the window turns. Nor is it wider than the window at
+  400 %.
+- **A list could end right after a row with half of it below.** Its foot is shaded while more is below: the menus, the lists of the bar, the
+  search, the commands, the list of the keys, *Move to…*, the lists of the uses, and a dialogue that scrolls as a whole.
+- **A dialogue's buttons were under the keyboard of a phone.** Dialogues and the lists of the bar are as tall as what is in sight, and the
+  field that has the focus is brought back into it as the keyboard comes. With less than 240 px in sight, as on a phone lying down, a form's
+  window and *Move to…* scroll as a whole: between their title and their buttons no field was whole.
+- *Set appearance* and *Set the rule…* scroll as a whole where under 480 px of the window are in sight, where their buttons ran out of it.
+- **The name's field of a new competency opened behind the commands or the list of the keys** when one of them was opened while a move was
+  written or a branch was read, and Escape then left the list open. What is open over the page is closed first.
 - **On a page written right to left** the windows had no veil and nothing had a shadow: core dropped the 26 colours of the stylesheet that
   were written `rgb(255 255 255 / 72%)`. They are written `rgba(255, 255, 255, 0.72)`, the same colour. Tooltips stand over the middle of
-  their button again, the arrows of four actions point the right way, and *Move to…*, the bar and the copy that is dragged cut a name at its
-  end.
+  their button again, the arrows of four actions point the right way, and every name and note that is cut, a field's first words among them,
+  is cut at its end.
 - **With the system's forced colours** what only a ground said has an edge: the row a dragged one would go into, the parent chosen for a
-  move, the row being moved, the button whose menu is open, the lines between groups, the message about a move, what is being read. The
-  current row keeps its edge while it is open.
+  move, the row being moved, the button whose menu is open, the lines between groups, the message about a move, a tooltip, what is being
+  read. The current row keeps its edge while it is open.
 
 ### Changed: a structure's scale and the import of a structure in the hub's workspace
 
