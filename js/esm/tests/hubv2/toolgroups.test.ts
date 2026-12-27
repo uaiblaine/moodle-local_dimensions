@@ -21,7 +21,7 @@
  */
 
 import type {Labels} from '../../src/hubv2/strings';
-import {ZOOM, fitOptions, mapTools} from '../../src/hubv2/toolgroups';
+import {TOOLS_ZOOM, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway} from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
 const labels = new Proxy({'hubv2_zoomnow': '{$a}%. Back to 100%', 'hubv2_zoomtip': '{$a} (wheel)'} as Labels,
@@ -84,9 +84,43 @@ describe('the map\'s tools', () => {
     });
 });
 
+describe('the map\'s tools on a narrow workspace', () => {
+    const narrow: Partial<ToolFacts> = {stacked: true, minimap: true};
+
+    it('are three buttons, one of which zooms in without a second finger, and the area\'s where there is a mouse', () => {
+        expect(groups(narrow)).toEqual([['zoomout', 'zoomin', 'fit']]);
+        expect(groups({...narrow, area: {on: false, usable: true}})).toEqual([['zoomout', 'zoomin', 'fit', 'pickarea']]);
+        expect(tool('zoomin', {...narrow, percent: ZOOM.max * 100})?.disabled).toBe(true);
+    });
+
+    it('lead back from the whole tree by the button that led to it', () => {
+        expect(tool('fit', narrow)).toMatchObject({name: 'hubv2_fitview', icon: 'fa-maximize'});
+        expect(tool('fit', {...narrow, whole: true})).toMatchObject({name: 'hubv2_fitback', icon: 'fa-crosshairs'});
+        // On a wide one the per cent and the overview map lead there.
+        expect(tool('fit', {whole: true})?.name).toBe('hubv2_fitview');
+    });
+});
+
+describe('an item\'s toolbar on a narrow workspace', () => {
+    it('leaves its card where the cards are too small to carry it, and never on a wide one', () => {
+        expect([TOOLS_ZOOM - 0.01, TOOLS_ZOOM, 1].map((zoom) => toolsAway(zoom, true))).toEqual([true, false, false]);
+        expect(toolsAway(ZOOM.min, false)).toBe(false);
+    });
+
+    it('has its room over the card, at the size it keeps, and none once it has left it', () => {
+        expect([toolbarRoom(1, true, true), toolbarRoom(1, false, false), toolbarRoom(0.5, false, false)]).toEqual([48, 32, 64]);
+        expect(toolbarRoom(TOOLS_ZOOM - 0.01, true, true)).toBe(0);
+    });
+
+    it('is given its room before it comes, but for a low window, where it stands beside the map\'s own', () => {
+        expect([farRoom(true, false), farRoom(true, true), farRoom(false, false)]).toEqual([60, 0, 0]);
+    });
+});
+
 describe('the map\'s framing', () => {
     it('leaves the room of what stands at its foot, and never enlarges', () => {
         expect(fitOptions(40)).toEqual({padding: {top: '56px', right: '32px', bottom: '72px', left: '32px'}, maxZoom: 1});
         expect(fitOptions(192).padding).toMatchObject({bottom: '224px'});
+        expect(fitOptions(40, 16).padding).toEqual({top: '40px', right: '16px', bottom: '56px', left: '16px'});
     });
 });

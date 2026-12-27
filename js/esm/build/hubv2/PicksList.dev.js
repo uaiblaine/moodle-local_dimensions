@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { useHeldFocus } from "./heldfocus";
 import { LIST_PAGE, ShowMore } from "./LensPanel";
 import { bandOf } from "./Outline";
+import { SheetCross } from "./Panel";
 import { fill, fillCount } from "./strings";
 const BUTTON = "local-dimensions-hubv2-iconbtn local-dimensions-tip local-dimensions-tip-bottom";
 const Facts = /* @__PURE__ */ __name(({ labels, row }) => {
@@ -31,18 +32,18 @@ const Facts = /* @__PURE__ */ __name(({ labels, row }) => {
   return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-listname-sub", children: [
     node.idnumber ? /* @__PURE__ */ jsxDEV("bdi", { children: node.idnumber }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-      lineNumber: 81,
+      lineNumber: 84,
       columnNumber: 30
     }) : null,
     words.map((said, index) => index > 0 || node.idnumber ? ` \xB7 ${said}` : said)
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-    lineNumber: 80,
+    lineNumber: 83,
     columnNumber: 9
   });
 }, "Facts");
 const PicksList = /* @__PURE__ */ __name((props) => {
-  const { labels, rows, current, trail, usable, onName, onLetGo, onCurrent, onHide, headingRef, hideRef } = props;
+  const { labels, rows, current, trail, usable, onName, onLetGo, onCurrent, onHide, onClose, headingRef, hideRef } = props;
   const [shown, setShown] = useState(trail?.shown ?? LIST_PAGE);
   const list = useRef(null);
   const next = useRef(0);
@@ -59,7 +60,7 @@ const PicksList = /* @__PURE__ */ __name((props) => {
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-head-top", children: [
       /* @__PURE__ */ jsxDEV("h4", { ref: headingRef, tabIndex: -1, className: "local-dimensions-hubv2-mainfact local-dimensions-hubv2-pickstitle", children: fillCount(labels, "hubv2_bulk_selected", rows.length) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-        lineNumber: 112,
+        lineNumber: 115,
         columnNumber: 17
       }),
       onHide ? /* @__PURE__ */ jsxDEV(
@@ -74,7 +75,7 @@ const PicksList = /* @__PURE__ */ __name((props) => {
           onClick: onHide,
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-angles-right local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-            lineNumber: 118,
+            lineNumber: 121,
             columnNumber: 25
           })
         },
@@ -82,18 +83,23 @@ const PicksList = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-          lineNumber: 116,
+          lineNumber: 119,
           columnNumber: 21
         }
-      ) : null
+      ) : null,
+      onClose ? /* @__PURE__ */ jsxDEV(SheetCross, { labels, onClose }, void 0, false, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
+        lineNumber: 124,
+        columnNumber: 28
+      }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-      lineNumber: 111,
+      lineNumber: 114,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm local-dimensions-hubv2-pickscurrent", onClick: onCurrent, children: fill(labels.hubv2_bulk_current, current) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-      lineNumber: 122,
+      lineNumber: 126,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("ul", { ref: list, className: "local-dimensions-hubv2-lenslist list-unstyled mb-0", children: visible.map((row, index) => {
@@ -112,32 +118,32 @@ const PicksList = /* @__PURE__ */ __name((props) => {
             children: [
               /* @__PURE__ */ jsxDEV("span", { className: band.className, style: band.style, "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                lineNumber: 135,
+                lineNumber: 139,
                 columnNumber: 33
               }),
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-listname-body", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-listname-text", children: [
                 /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-pickname", children: /* @__PURE__ */ jsxDEV("bdi", { children: shortname }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                  lineNumber: 138,
+                  lineNumber: 142,
                   columnNumber: 91
                 }) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                  lineNumber: 138,
+                  lineNumber: 142,
                   columnNumber: 41
                 }),
                 " ",
                 /* @__PURE__ */ jsxDEV(Facts, { labels, row }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                  lineNumber: 139,
+                  lineNumber: 143,
                   columnNumber: 41
                 })
               ] }, void 0, true, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                lineNumber: 137,
+                lineNumber: 141,
                 columnNumber: 37
               }) }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-                lineNumber: 136,
+                lineNumber: 140,
                 columnNumber: 33
               })
             ]
@@ -146,7 +152,7 @@ const PicksList = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-            lineNumber: 132,
+            lineNumber: 136,
             columnNumber: 29
           }
         ),
@@ -168,7 +174,7 @@ const PicksList = /* @__PURE__ */ __name((props) => {
             },
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-              lineNumber: 153,
+              lineNumber: 157,
               columnNumber: 33
             })
           },
@@ -176,18 +182,18 @@ const PicksList = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-            lineNumber: 143,
+            lineNumber: 147,
             columnNumber: 29
           }
         )
       ] }, id, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-        lineNumber: 131,
+        lineNumber: 135,
         columnNumber: 25
       });
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-      lineNumber: 125,
+      lineNumber: 129,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(ShowMore, { labels, left: rows.length - visible.length, onMore: () => {
@@ -195,12 +201,12 @@ const PicksList = /* @__PURE__ */ __name((props) => {
       setShown(shown + LIST_PAGE);
     } }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-      lineNumber: 159,
+      lineNumber: 163,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/PicksList.tsx",
-    lineNumber: 110,
+    lineNumber: 113,
     columnNumber: 9
   });
 }, "PicksList");

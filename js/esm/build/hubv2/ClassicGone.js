@@ -1,4 +1,4 @@
-import{useState as d}from"react";import{load as f,notifyError as p}from"./amd";import{jsx as o,jsxs as m}from"react/jsx-runtime";/**
+import{useState as f}from"react";import{load as m,notifyError as p}from"./amd";import{jsx as e,jsxs as h}from"react/jsx-runtime";/**
  * One line for whoever had the classic view on when it went: that it is gone, and where its things are. The actions of a
  * competency are named only to whoever manages the structure shown: for a reader the menu it speaks of does not open.
  *
@@ -9,4 +9,4 @@ import{useState as d}from"react";import{load as f,notifyError as p}from"./amd";i
  * @module     local_dimensions/hubv2/ClassicGone
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */let s=!1;const v=()=>{s=!1},u=({labels:e,told:t,canmanage:a,onClosed:n})=>{const[l,i]=d(()=>t&&!s);if(!l)return null;const c=()=>{s=!0,i(!1),n(),f("local_dimensions/central/preferences").then(r=>r.saveDisplay({classicgone:!1})).catch(p)};return m("div",{className:"local-dimensions-hubv2-gone","data-region":"classic-gone",children:[o("i",{className:"fa fa-circle-info","aria-hidden":"true"}),o("p",{role:"status",children:a?e.hubv2_classicgone:e.hubv2_classicgone_reader}),o("button",{type:"button",className:"local-dimensions-hubv2-iconbtn","aria-label":e["core:closebuttontitle"],title:e["core:closebuttontitle"],onClick:c,children:o("i",{className:"fa fa-xmark","aria-hidden":"true"})})]})};var g=u;export{g as default,v as forgetClosed};
+ */let t=!1;const y=()=>{t=!1},b=({labels:o,told:a,canmanage:s,touch:n,onClosed:c})=>{const[l,i]=f(()=>a&&!t);if(!l)return null;const r=()=>{t=!0,i(!1),c(),m("local_dimensions/central/preferences").then(u=>u.saveDisplay({classicgone:!1})).catch(p)},d=n?o.hubv2_classicgone_touch:o.hubv2_classicgone;return h("div",{className:"local-dimensions-hubv2-gone","data-region":"classic-gone",children:[e("i",{className:"fa fa-circle-info","aria-hidden":"true"}),e("p",{role:"status",children:s?d:o.hubv2_classicgone_reader}),e("button",{type:"button",className:"local-dimensions-hubv2-iconbtn","aria-label":o["core:closebuttontitle"],title:o["core:closebuttontitle"],onClick:r,children:e("i",{className:"fa fa-xmark","aria-hidden":"true"})})]})};var C=b;export{C as default,y as forgetClosed};

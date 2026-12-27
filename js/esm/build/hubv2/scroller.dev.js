@@ -1,9 +1,9 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * What scrolls the outline's list, and bringing one of its rows into sight: the list itself, or the page where the panes stand
- * one under the other and the list is as tall as its rows. And what of the page is in sight: under the site's own bar and over
- * the window's end, or the bulk dock that stands over it. The panes are taller than that while the page's header is over them.
+ * What scrolls the outline's list, and bringing one of its rows into sight: the list itself, or the page where one pane is shown
+ * at a time and the list is as tall as its rows. And what of the page is in sight: under the site's own bar and over the window's
+ * end, or the bulk dock or the peek that stands there. The panes are taller than that while the page's header is over them.
  *
  * @module     local_dimensions/hubv2/scroller
  * @copyright  2026 Anderson Blaine
@@ -22,17 +22,33 @@ const scrollerOf = /* @__PURE__ */ __name((list) => {
   return pageScroller();
 }, "scrollerOf");
 const SITE_BAR = ".navbar.fixed-top";
-const DOCK = ".local-dimensions-hubv2-dock";
+const COVERS = ".local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek";
+const BAR = ".local-dimensions-hubv2-bar-stacked";
 const STAND = ".local-dimensions-hubv2-treestand";
 const pageSight = /* @__PURE__ */ __name((inside) => {
   const workspace = inside.closest(".local-dimensions-hubv2-layout");
   const bar = workspace?.classList.contains("local-dimensions-hubv2-expanded") ? null : document.querySelector(SITE_BAR);
-  const dock = workspace?.querySelector(DOCK);
+  const cover = workspace?.querySelector(COVERS);
+  const own = workspace?.querySelector(BAR);
   return {
-    top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0),
-    bottom: Math.min(window.innerHeight, dock?.getBoundingClientRect().top ?? window.innerHeight)
+    top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0, own?.getBoundingClientRect().bottom ?? 0),
+    bottom: Math.min(window.innerHeight, cover?.getBoundingClientRect().top ?? window.innerHeight)
   };
 }, "pageSight");
+const siteBarHeight = /* @__PURE__ */ __name(() => document.querySelector(SITE_BAR)?.offsetHeight ?? 0, "siteBarHeight");
+const ENOUGH = 240;
+const showPane = /* @__PURE__ */ __name((pane) => {
+  const [sight, box] = [pageSight(pane), pane.getBoundingClientRect()];
+  if (Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) >= Math.min(ENOUGH, box.height)) {
+    return;
+  }
+  const workspace = pane.closest(".local-dimensions-hubv2-layout");
+  const bar = workspace?.querySelector(BAR);
+  const over = workspace?.classList.contains("local-dimensions-hubv2-expanded") ? 0 : siteBarHeight();
+  const { position, top } = bar ? window.getComputedStyle(bar) : { position: "static", top: "" };
+  const stuck = bar && position === "sticky" ? bar.offsetHeight + (parseFloat(top) || 0) : over;
+  scrollerOf(pane).scrollBy({ top: box.top - stuck, behavior: "instant" });
+}, "showPane");
 const SIGHT_MARGIN = 4;
 const intoWindow = /* @__PURE__ */ __name((list, row, covered, page) => {
   const sight = pageSight(list);
@@ -87,6 +103,8 @@ export {
   pageScroller,
   pageSight,
   scrollerOf,
-  showInPart
+  showInPart,
+  showPane,
+  siteBarHeight
 };
 //# sourceMappingURL=scroller.dev.js.map

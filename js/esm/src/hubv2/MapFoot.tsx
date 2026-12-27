@@ -18,7 +18,9 @@
  *
  * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit
  * one line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the
- * legend is folded, and it and the overview map are not both open: opening one closes the other.
+ * legend is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
+ * overview map, the legend is folded whatever the map's width, and over the map's toolbar stands the current card's while the cards
+ * are too small to carry it (toolgroups.toolsAway()).
  *
  * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
  *
@@ -34,6 +36,9 @@ import Legend from './Legend';
 import type {LegendProps} from './Legend';
 import MapTools from './MapTools';
 import type {MapToolsProps} from './MapTools';
+import type {ItemTools} from './itemtools';
+import {Toolbar} from './Toolbar';
+import type {ToolPress} from './Toolbar';
 import type {ToolId} from './toolgroups';
 import {useRoom} from './useroom';
 
@@ -48,6 +53,8 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     facts: Omit<MapToolsProps['facts'], 'minimap'>,
     minimap: boolean,
     onMinimap: (shown: boolean) => void,
+    // The current card's toolbar while it stands here, with the card's name, null while it does not.
+    far?: {name: string, tools: ItemTools, menuopen: boolean, onPress: ToolPress} | null,
     // The legend, null without a lens.
     legend: LegendProps | null,
     // Told how tall it is, in pixels, and 0 once it is gone.
@@ -88,9 +95,11 @@ const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
  * @returns {ReactNode} The foot.
  */
 const MapFoot = (props: MapFootProps): ReactNode => {
-    const {labels, rtl, facts, read, subscribe, onRun, minimap, onMinimap, legend, onRoom} = props;
+    const {labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, legend, onRoom} = props;
+    const {stacked = false} = facts;
+    const minimap = props.minimap && !stacked;
     const box = useRef<HTMLDivElement>(null);
-    const narrow = useNarrow(box);
+    const narrow = useNarrow(box) || stacked;
     const [opened, setOpened] = useState(false);
     useRoom(box, onRoom);
     const folded = !opened;
@@ -102,7 +111,7 @@ const MapFoot = (props: MapFootProps): ReactNode => {
      */
     const toggle = (): void => {
         setOpened(folded);
-        if (folded) {
+        if (folded && minimap) {
             onMinimap(false);
         }
     };
@@ -124,7 +133,14 @@ const MapFoot = (props: MapFootProps): ReactNode => {
 
     return (
         <div ref={box} className="local-dimensions-hubv2-mapfoot">
-            <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap}} read={read} subscribe={subscribe} onRun={run} />
+            <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap}} read={read} subscribe={subscribe}
+                isWhole={isWhole} onRun={run} />
+            {far ? (
+                <div className="local-dimensions-hubv2-fartools">
+                    <Toolbar labels={labels} name={far.name} tools={far.tools} row={false} menuopen={far.menuopen} rtl={rtl}
+                        onPress={far.onPress} />
+                </div>
+            ) : null}
             {minimap || legend ? (
                 <div className="local-dimensions-hubv2-mapend">
                     {minimap ? <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} /> : null}

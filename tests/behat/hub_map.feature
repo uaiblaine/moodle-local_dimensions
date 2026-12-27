@@ -64,3 +64,18 @@ Feature: Read the cards of the Competency hub's map and use the tools at its foo
     When I press the escape key
     Then "[data-region='bulk-dock']" "css_element" should not exist
     And I should see "Domain A" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+
+  Scenario: The card stays in sight as the check opens
+    # The panel is hidden first, so that it takes its width from the map as the check opens; and the whole tree is framed, so that the
+    # card is in the last column, where the panel comes.
+    Given I change window size to "1366x768"
+    And I click on "Both" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I click on "Expand all" "button"
+    And I click on "Hide the panel" "button"
+    And I click on "Fit everything" "button"
+    And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf A2']" "xpath_element"
+    And the card "Leaf A2" should be whole in the map
+    When I click on ".local-dimensions-hubv2-checkbtn" "css_element"
+    Then I should see "findings" in the "[data-region='checker']" "css_element"
+    And the card "Leaf A2" should be whole in the map

@@ -36,6 +36,7 @@ import type {InsightCheck} from '../../src/hubv2/types';
 /** The labels: a key is its own words, but for those with something put in them. */
 const WORDS: Labels = {
     'hubv2_findings': '{$a} findings', 'hubv2_check_branch': '{$a->name} · {$a->count}', 'hubv2_check_fix': 'Use {$a} in its menu',
+    'hubv2_check_fix_touch': 'Press ⋮, then {$a}',
     'hubv2_showmore': 'Show {$a} more', 'hubv2_showbefore': 'Show {$a} before', 'hubv2_checker_clean': 'Nothing found for: {$a}.',
     'core_langconfig:decsep': '.',
 };
@@ -80,9 +81,9 @@ const Holder = (props: Partial<CheckerProps>): ReactNode => {
     view = kept;
     turn = setKept;
     return (
-        <Checker labels={labels} state={read([])} frameworkname="Teaching" canmanage nameOf={(id) => `C${id}`} need={jest.fn()}
-            onFinding={jest.fn()} onAgain={jest.fn()} onClose={jest.fn()} headingRef={headingRef} {...props} view={kept}
-            onTurn={setKept} />
+        <Checker labels={labels} state={read([])} frameworkname="Teaching" canmanage touch={false}
+            nameOf={(id) => `C${id}`} need={jest.fn()} onFinding={jest.fn()} onAgain={jest.fn()}
+            onClose={jest.fn()} headingRef={headingRef} {...props} view={kept} onTurn={setKept} />
     );
 };
 
@@ -104,6 +105,15 @@ describe('the list', () => {
         expect(screen.getAllByRole('heading', {level: 6}).map((item) => item.textContent))
             .toEqual(['Domain A · 2', 'Domain B · 1', 'Teaching · 1']);
         expect(names('unused')).toEqual(['C1', 'C11', 'C2', 'C90']);
+    });
+
+    it('names the way to what mends a kind that the person has: a finger has no right button', () => {
+        const {rerender} = render(<Holder state={read(FOUND)} />);
+        act(() => turn((current) => ({...current, open: ['colour_contrast']})));
+        rerender(<Holder state={read([check('colour_contrast', 11)])} />);
+        expect(part('colour_contrast').textContent).toContain('in its menu');
+        rerender(<Holder state={read([check('colour_contrast', 11)])} touch />);
+        expect(part('colour_contrast').textContent).toContain('Press ⋮, then ');
     });
 
     it('unfolds a part beside the others, with what a finding says of its own', () => {

@@ -1,11 +1,15 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
+import { jsxDEV } from "react/jsx-dev-runtime";
 /**
  * The workspace's bar: where the hub is, which structure is shown, the search, the views and the tools, on one line.
  *
  * It measures itself and lets its words give way until it fits (usebarfit.ts). The last to go is the search's field, for which
  * a button stands that opens the same search in a popover. With no structure to show it has the context alone (EmptyHub.tsx).
+ *
+ * On a narrow workspace it is two lines, the structure on the first and the views, the search and the view options on the second
+ * (BarMenu.tsx), which have the context and the tools. The parts keep their keys as the bar changes, so that what is typed in the
+ * search is still there on a page made wide again.
  *
  * One of its layers is open at a time, told by whoever draws the bar: the tab is not drawn again over an open one.
  *
@@ -16,7 +20,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { load, notifyError } from "./amd";
 import { BAR_TIP, SEARCH_STEP } from "./barfit";
 import { ContextButton, ContextList } from "./ContextPicker";
@@ -31,7 +35,22 @@ const handOver = /* @__PURE__ */ __name((from, to) => {
   }
 }, "handOver");
 const Bar = /* @__PURE__ */ __name((props) => {
-  const { labels, context, rtl, stacked, weight = "", buttons, layer, onLayer, onContext, search, structure, children } = props;
+  const {
+    labels,
+    context,
+    rtl,
+    stacked,
+    weight = "",
+    buttons,
+    layer,
+    onLayer,
+    onContext,
+    search,
+    structure,
+    views,
+    options,
+    children
+  } = props;
   const bar = useRef(null);
   const inline = useRef(null);
   const searchbutton = useRef(null);
@@ -73,6 +92,45 @@ const Bar = /* @__PURE__ */ __name((props) => {
       load("local_dimensions/central/context").then((page) => page.follow()).catch(notifyError);
     }
   }, []);
+  const parts = {
+    views,
+    field: search ? /* @__PURE__ */ jsxDEV("div", { ref: inline, className: "local-dimensions-hubv2-bar-search", children: /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, onChoose: search.onChoose, fieldRef: field }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
+      lineNumber: 157,
+      columnNumber: 17
+    }) }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
+      lineNumber: 156,
+      columnNumber: 13
+    }) : null,
+    find: search ? /* @__PURE__ */ jsxDEV(
+      "button",
+      {
+        ref: searchbutton,
+        type: "button",
+        className: `${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`,
+        "data-dim-tip": labels.hubv2_search,
+        "aria-label": labels.hubv2_search,
+        "aria-haspopup": "dialog",
+        "aria-expanded": searching,
+        "aria-controls": searching ? searchid : void 0,
+        onClick: () => onLayer(layer === "search" ? null : "search"),
+        children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
+          lineNumber: 172,
+          columnNumber: 17
+        })
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
+        lineNumber: 161,
+        columnNumber: 13
+      }
+    ) : null
+  };
+  const contextfrom = buttons.context.current ?? buttons.view.current;
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -80,7 +138,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
       "data-region": "hub-bar",
       className: stacked ? "local-dimensions-hubv2-bar local-dimensions-hubv2-bar-stacked" : "local-dimensions-hubv2-bar",
       children: [
-        /* @__PURE__ */ jsxDEV(
+        options ? null : /* @__PURE__ */ jsxDEV(
           ContextButton,
           {
             labels,
@@ -94,53 +152,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 145,
-            columnNumber: 13
+            lineNumber: 183,
+            columnNumber: 17
           }
         ),
         structure,
-        search ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
-          /* @__PURE__ */ jsxDEV("div", { ref: inline, className: "local-dimensions-hubv2-bar-search", children: /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, onChoose: search.onChoose, fieldRef: field }, void 0, false, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 151,
-            columnNumber: 25
-          }) }, void 0, false, {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 150,
-            columnNumber: 21
-          }),
-          /* @__PURE__ */ jsxDEV(
-            "button",
-            {
-              ref: searchbutton,
-              type: "button",
-              className: `${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`,
-              "data-dim-tip": labels.hubv2_search,
-              "aria-label": labels.hubv2_search,
-              "aria-haspopup": "dialog",
-              "aria-expanded": searching,
-              "aria-controls": searching ? searchid : void 0,
-              onClick: () => onLayer(layer === "search" ? null : "search"),
-              children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
-                fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-                lineNumber: 164,
-                columnNumber: 25
-              })
-            },
-            void 0,
-            false,
-            {
-              fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-              lineNumber: 153,
-              columnNumber: 21
-            }
-          )
-        ] }, void 0, true, {
+        (options ? ["field", "views", "find"] : ["field", "find", "views"]).map((part) => /* @__PURE__ */ jsxDEV(Fragment, { children: parts[part] }, part, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-          lineNumber: 149,
+          lineNumber: 188,
           columnNumber: 17
-        }) : null,
-        children,
+        })),
+        options ?? children,
         searching && searchbutton.current ? /* @__PURE__ */ jsxDEV(
           Popover,
           {
@@ -159,7 +181,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               search.onChoose(item);
             } }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-              lineNumber: 173,
+              lineNumber: 195,
               columnNumber: 21
             })
           },
@@ -167,21 +189,21 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 170,
+            lineNumber: 192,
             columnNumber: 17
           }
         ) : null,
-        layer === "context" && buttons.context.current ? /* @__PURE__ */ jsxDEV(
+        layer === "context" && contextfrom ? /* @__PURE__ */ jsxDEV(
           ContextList,
           {
             labels,
             context,
             id: `${id}-context`,
-            anchor: buttons.context.current,
+            anchor: contextfrom,
             rtl,
             onClose: () => onLayer(null),
             onChoose: (choice) => {
-              buttons.context.current?.focus();
+              contextfrom.focus();
               onLayer(null);
               onContext(choice);
             }
@@ -190,7 +212,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 180,
+            lineNumber: 202,
             columnNumber: 17
           }
         ) : null
@@ -200,7 +222,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-      lineNumber: 143,
+      lineNumber: 180,
       columnNumber: 9
     }
   );

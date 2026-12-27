@@ -50,6 +50,8 @@ export type ClassicGoneProps = {
     told: boolean,
     // Whether they manage the structure shown.
     canmanage: boolean,
+    // Whether a finger points: it has no right button, and no Shift+F10.
+    touch: boolean,
     // It was closed, with the button that had the focus.
     onClosed: () => void,
 };
@@ -60,7 +62,7 @@ export type ClassicGoneProps = {
  * @param {object} props The props.
  * @returns {ReactNode} It, or nothing.
  */
-const ClassicGone = ({labels, told, canmanage, onClosed}: ClassicGoneProps): ReactNode => {
+const ClassicGone = ({labels, told, canmanage, touch, onClosed}: ClassicGoneProps): ReactNode => {
     const [shown, setShown] = useState(() => told && !closed);
     if (!shown) {
         return null;
@@ -78,10 +80,11 @@ const ClassicGone = ({labels, told, canmanage, onClosed}: ClassicGoneProps): Rea
         load('local_dimensions/central/preferences')
             .then((preferences) => preferences.saveDisplay({classicgone: false})).catch(notifyError);
     };
+    const managed = touch ? labels.hubv2_classicgone_touch : labels.hubv2_classicgone;
     return (
         <div className="local-dimensions-hubv2-gone" data-region="classic-gone">
             <i className="fa fa-circle-info" aria-hidden="true" />
-            <p role="status">{canmanage ? labels.hubv2_classicgone : labels.hubv2_classicgone_reader}</p>
+            <p role="status">{canmanage ? managed : labels.hubv2_classicgone_reader}</p>
             <button type="button" className="local-dimensions-hubv2-iconbtn" aria-label={labels['core:closebuttontitle']}
                 title={labels['core:closebuttontitle']} onClick={close}>
                 <i className="fa fa-xmark" aria-hidden="true" />

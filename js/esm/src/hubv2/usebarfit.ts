@@ -30,7 +30,7 @@ import {STEPS, firstFit} from './barfit';
 
 /** What the bar tells of itself. */
 export type BarFitOptions = {
-    // Whether the panes stand one under the other. The bar then wraps, all its words given way.
+    // Whether the workspace is too narrow for its panes side by side. The bar is two lines then, all its words given way.
     stacked: boolean,
     // What changes the width of its words besides the words: the view pressed, which is drawn in a heavier weight.
     weight: string,

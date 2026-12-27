@@ -95,6 +95,19 @@ describe('a row\'s toolbar', () => {
         expect(rowTools(room(OUTLINE_WIDTH.initial, true), 2)).toBe('three');
     });
 
+    it('has two buttons at most on a narrow workspace, measured as they are drawn: a phone\'s rows keep the pencil', () => {
+        const phone = (width: number, extra: Partial<RowRoom> = {}): RowRoom =>
+            ({...room(width, true), stacked: true, boxless: true, ...extra});
+        [280, 318, 350].forEach((width) => expect([1, 2, 3, 4, 5].map((level) => rowTools(phone(width), level)))
+            .toEqual(['two', 'two', 'two', 'two', 'two']));
+        expect(rowTools(phone(700, {coarse: false, boxless: false}), 2)).toBe('two');
+        // The boxes that nothing hovers for take no room, and those of a mouse do.
+        expect(rowTools(phone(280, {boxless: false}), 5)).toBe('more');
+        expect(nameRoom(phone(280), 5, 'two')).toBe(280 - ROW_FRAME + 18 - 48 - 96);
+        // Control: three would leave the first level no middle to press.
+        expect(rowTools(room(280, true), 2)).toBe('more');
+    });
+
     it('is whole where the outline has the workspace, and before it is measured', () => {
         expect([rowTools(room(440), 2), rowTools(room(600), 7)]).toEqual(['three', 'all']);
         expect(rowTools(UNMEASURED, 7)).toBe('all');

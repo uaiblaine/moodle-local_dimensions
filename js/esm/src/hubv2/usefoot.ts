@@ -52,8 +52,11 @@ const belowSight = (list: HTMLElement): number => {
  */
 export const useFoot = (list: RefObject<HTMLElement | null>, covered: number): number => {
     const [left, setLeft] = useState(covered);
+    // Once for what is covered now, and then as something scrolls: a list whose height is not its rows' has as much below what is
+    // in sight after every step, and would be asked for ever.
+    const over = left > covered;
     useLayoutEffect(() => {
-        if (left <= covered) {
+        if (!over) {
             // Before it is painted.
             setLeft(covered);
             return undefined;
@@ -73,6 +76,6 @@ export const useFoot = (list: RefObject<HTMLElement | null>, covered: number): n
         // Whatever scrolls the list, itself or the page: a scroll does not bubble.
         document.addEventListener('scroll', takeBack, true);
         return () => document.removeEventListener('scroll', takeBack, true);
-    }, [list, covered, left]);
+    }, [list, covered, over]);
     return left;
 };

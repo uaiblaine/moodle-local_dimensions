@@ -210,17 +210,18 @@ export type ClickGesture = 'toggle' | 'extend' | null;
 
 /**
  * What a click on an item asks of the picks: with Ctrl or Cmd it picks or releases the item, with Shift it extends from the anchor
- * to it, as a list does everywhere.
+ * to it, as a list does everywhere. While a press picks (usebulk.ts) one without a key does what Ctrl does; what is picked already
+ * changes nothing of it.
  *
  * @param {object} keys The keys held.
+ * @param {boolean} mode Whether a press picks.
  * @returns {string|null} The gesture.
  */
-export const clickGesture = (keys: {ctrlKey: boolean, metaKey: boolean, shiftKey: boolean, altKey: boolean}): ClickGesture => {
-    if (keys.altKey) {
-        return null;
-    }
-    if (keys.shiftKey) {
+export const clickGesture = (
+    keys: {ctrlKey: boolean, metaKey: boolean, shiftKey: boolean, altKey: boolean}, mode: boolean = false,
+): ClickGesture => {
+    if (keys.shiftKey && !keys.altKey) {
         return 'extend';
     }
-    return keys.ctrlKey || keys.metaKey ? 'toggle' : null;
+    return mode || (!keys.altKey && (keys.ctrlKey || keys.metaKey)) ? 'toggle' : null;
 };
