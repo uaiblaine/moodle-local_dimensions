@@ -373,6 +373,7 @@ describe('a narrow workspace', () => {
         const end = 'var(--local-dimensions-hubv2-footend)';
         expect(rule(`${P}main ${P}peek`)['padding-inline']).toContain(end);
         expect(rule(`${P}main ${P}dock${P}dock--line`)['padding-inline']).toContain(end);
+        expect(rule(`${P}stacked ${P}main ${P}capsule--foot`)['padding-inline']).toContain(end);
         expect(rule(`${P}stacked ${P}legend${P}legend-tree`)['padding-inline-end']).toBe(end);
         expect(rule(`${P}stacked ${P}mapfoot`)['inset-inline']).toContain(end);
         expect(rule(`${P}stacked ${P}messageslot > ${P}movetoast`)['inset-inline-end']).toBe(end);
