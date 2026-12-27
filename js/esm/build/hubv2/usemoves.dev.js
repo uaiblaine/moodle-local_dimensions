@@ -21,6 +21,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * What went wrong is told until the person closes it. The tab drawn again takes the message with it, so whoever draws it asks
  * for the words (failure()) and hands them on.
  *
+ * A relation made or undone (userelations.ts) goes through run() too, shares the message and the one offer to undo.
+ *
  * What changes an order or a parent and is not a single move (a step, a new competency, the dock's run) goes through run(),
  * in the same lane. The state of a move lives in this page alone; nothing of it is stored.
  *
@@ -35,9 +37,10 @@ import { createLane } from "./lane";
 import { outcomeWords } from "./move";
 import { isRefusal, offerEvent, readAgain, runMove, undoAsk } from "./moves";
 import { track } from "./pending";
+import { pairName } from "./relationlines";
 import { readForMove, sendMoves } from "./repository";
 import { fill, fillObject } from "./strings";
-import { offerAfter, takesUndoKey } from "./undo";
+import { isRelation, offerAfter, takesUndoKey } from "./undo";
 const SILENCE = 1e3;
 const unsent = /* @__PURE__ */ __name((ask) => ({
   ask,
@@ -57,6 +60,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
   const [moves] = useState(() => {
     const lane = createLane(() => setWorking(false));
     let offer = null;
+    let written = 0;
     let asked = null;
     let flight = null;
     let waiting = [];
@@ -271,19 +275,28 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       flight = lost;
       return readAgain(lost, deps);
     }, standing().filter((item) => item.flight !== lost)), "again");
-    const wrote = /* @__PURE__ */ __name((placed = []) => {
+    const wrote = /* @__PURE__ */ __name((placed = [], pair) => {
+      written++;
       offer = offerAfter(offer, { kind: "wrote" });
       if (shown?.undo && !shown.notice) {
         leave(standing());
       }
-      const unread = /* @__PURE__ */ __name((item) => item.flight && placed.includes(item.flight.ask.id) ? { ...item, flight: null } : item, "unread");
-      if (shown && placed.length > 0) {
+      const over = /* @__PURE__ */ __name((lost) => "ask" in lost ? placed.includes(lost.ask.id) : pair !== void 0 && pairName(lost.a, lost.b) === pairName(pair.a, pair.b), "over");
+      const unread = /* @__PURE__ */ __name((item) => item.flight && over(item.flight) ? { ...item, flight: null } : item, "unread");
+      if (shown && (placed.length > 0 || pair)) {
         post({ ...unread(shown), standing: shown.standing.map(unread) });
       }
     }, "wrote");
     const undoable = /* @__PURE__ */ __name(() => offer !== null && !lane.busy(), "undoable");
+    const giveFocus = /* @__PURE__ */ __name((id) => {
+      if (at().focusPlace() !== "list") {
+        at().focus(id);
+      }
+    }, "giveFocus");
+    const forget2 = /* @__PURE__ */ __name((lost) => leave(standing().filter((item) => item.flight !== lost)), "forget");
     return {
       again: again2,
+      forget: forget2,
       inLane: inLane2,
       undoable,
       wrote,
@@ -298,7 +311,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        */
       move: /* @__PURE__ */ __name((next) => carry(next, ({ fly }) => fly(next)), "move"),
       /**
-       * Undo the last move, where it still can be, and not while a dialogue asked for is on its way: what it asks about
+       * Undo the last thing done, where it still can be, and not while a dialogue asked for is on its way: what it asks about
        * was counted without the move.
        *
        * @returns {void}
@@ -307,8 +320,14 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         if (offer === null || lane.busy() || held()) {
           return;
         }
+        if (isRelation(offer)) {
+          const { a, b, made, names } = offer;
+          giveFocus(a);
+          at().relate({ a, b, on: !made, undoing: true, names });
+          return;
+        }
         const next = undoAsk(at().tree(), offer);
-        at().focus(next.id);
+        giveFocus(next.id);
         carry(next, ({ fly }) => fly(next));
       }, "undo"),
       /**
@@ -343,6 +362,31 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        * @returns {void}
        */
       tell: /* @__PURE__ */ __name((words, lost = null) => say(words, false, lost), "tell"),
+      /**
+       * Which write was the last to begin.
+       *
+       * @returns {number} Its number.
+       */
+      stamp: /* @__PURE__ */ __name(() => written, "stamp"),
+      /**
+       * Say what became of a relation, and offer it back. Of what was written since, it takes neither the offer nor the
+       * button: it is only told to who listens then.
+       *
+       * @param {object} words The words.
+       * @param {number|null} since The stamp of its own write, null for none.
+       * @param {object} facts What gives it back, and what reads it again.
+       * @returns {void}
+       */
+      related: /* @__PURE__ */ __name((words, since, { undo, lost }) => {
+        if (since === written) {
+          offer = offerAfter(offer, { kind: "moved", undo });
+          say(words, undo !== null, lost);
+        } else if (shown?.undo && !words.failed) {
+          at().say(words.said);
+        } else {
+          say(words, false, lost);
+        }
+      }, "related"),
       /**
        * Say what became of something else than a move. What it undoes is its own, so the move's offer ends with it.
        *
@@ -454,7 +498,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       window.removeEventListener("pageshow", onShow);
     };
   }, [moves]);
-  const { inLane, again, ...rest } = moves;
+  const { inLane, again, forget, ...rest } = moves;
   return {
     ...rest,
     out,
@@ -462,13 +506,18 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     question,
     working,
     /**
-     * Read a move again whose end is not known.
+     * Read a move, or a relation, again whose end is not known.
      *
-     * @param {object} flight The move.
+     * @param {object} lost Which.
      * @returns {void}
      */
-    again: /* @__PURE__ */ __name((flight) => {
-      again(flight).catch(notifyError);
+    again: /* @__PURE__ */ __name((lost) => {
+      if ("ask" in lost) {
+        again(lost).catch(notifyError);
+      } else {
+        forget(lost);
+        host.current?.readRelation(lost);
+      }
     }, "again"),
     run: inLane
   };

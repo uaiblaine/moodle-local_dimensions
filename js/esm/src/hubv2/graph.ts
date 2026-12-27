@@ -15,8 +15,8 @@
 
 /**
  * From the tree to what React Flow draws: one node per visible competency, the framework at the
- * left, a "load more" node after a partly loaded branch, the parent-child edges and, for the
- * selected competency, a dotted edge to each related competency on the canvas.
+ * left, a "load more" node after a partly loaded branch, and the parent-child edges. The lines of the relations are
+ * relationlines.ts's.
  *
  * Every edge is drawing only: what an edge says (a parent, a rule, a relation) the nodes and the panel
  * say in words, so each edge is left out of the accessibility tree ({@see EDGE_A11Y}). Every node is a
@@ -53,6 +53,12 @@ export const FRAMEWORK_ID = 'f';
  * an edge is not read out between the cards.
  */
 export const EDGE_A11Y = {ariaRole: 'presentation', ariaLabel: null, domAttributes: {'aria-hidden': true}} as const;
+
+/**
+ * What every edge is besides: no edge hears the pointer, so the map pans from everywhere, and none has the library's band for it,
+ * a second path as heavy as the line. A press on a relation is found by its place (relationlines.linesAt()).
+ */
+export const EDGE = {...EDGE_A11Y, interactionWidth: 0} as const;
 
 /** Data of the framework node: with its findings while the checker is open, and whether a change touches it. */
 export type FrameworkData = {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean};
@@ -176,7 +182,7 @@ export type GraphInput = {
 
 /**
  * What the map shows on top of the tree: the lens's marks, the findings, the competencies a change touches,
- * the edges the rules lens draws in the rule's style, and the related pairs the relations lens draws.
+ * and the edges the rules lens draws in the rule's style.
  */
 export type Decor = {
     marks?: Map<number, ItemMark>,
@@ -190,8 +196,6 @@ export type Decor = {
     relations?: (id: number) => number,
     // Under the rules lens: whether a parent's rule counts a child (lenses.countsChild).
     counts?: (parent: number, child: number) => boolean,
-    // Under the relations lens: the related pairs with both ends drawn.
-    pairs?: [number, number][],
 };
 
 /**
@@ -292,7 +296,7 @@ export const buildGraph = (input: GraphInput): Graph => {
     const placed = layoutTree(layoutinput);
     const positions = input.rtl ? mirrorLayout(placed) : placed;
     const drawn = new Set(items.flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
-    // The relations the dotted edges draw are said in the related nodes' names instead.
+    // The relations the map's lines draw are said in the related nodes' names instead.
     const relatedto = selected !== null && drawn.has(selected) ? tree.nodes[selected].shortname : null;
     const relatedset = new Set(relatedto !== null ? related.filter((id) => id !== selected) : []);
 
@@ -328,7 +332,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 domAttributes: NODE_ATTRIBUTES,
             });
             edges.push({id: `e-${key}`, source: parentKey(item.parent), target: key, type: 'smoothstep',
-                className: 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more', ...EDGE_A11Y});
+                className: 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more', ...EDGE});
             return;
         }
         const node = tree.nodes[item.id];
@@ -393,45 +397,10 @@ export const buildGraph = (input: GraphInput): Graph => {
             target: key,
             type: 'smoothstep',
             className: hasrule ? 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule' : 'local-dimensions-hubv2-edge',
-            ...EDGE_A11Y,
+            ...EDGE,
         });
     });
     edges.push(...counted);
-
-    // The relations lens draws every pair whose two ends are drawn, as the selection's own relations are drawn.
-    // They come after the tree's lines and pass under the cards, as those do: at a layer of its own a line crossed out the names.
-    const paired = new Set<string>();
-    (decor.pairs ?? []).forEach(([a, b]) => {
-        paired.add(`${a}-${b}`);
-        edges.push({
-            id: `p-${a}-${b}`,
-            source: competencyKey(a),
-            target: competencyKey(b),
-            type: 'default',
-            className: 'local-dimensions-hubv2-edge-related',
-            ...EDGE_A11Y,
-        });
-    });
-
-    if (selected !== null && drawn.has(selected)) {
-        /**
-         * The key of the pair a relation of the selection makes, lower id first, as the lens's pairs are keyed.
-         *
-         * @param {number} id The related competency.
-         * @returns {string} The key.
-         */
-        const pairKey = (id: number): string => `${Math.min(id, selected)}-${Math.max(id, selected)}`;
-        related.filter((id) => id !== selected && drawn.has(id) && !paired.has(pairKey(id))).forEach((id) => {
-            edges.push({
-                id: `r-${selected}-${id}`,
-                source: competencyKey(selected),
-                target: competencyKey(id),
-                type: 'default',
-                className: 'local-dimensions-hubv2-edge-related',
-                ...EDGE_A11Y,
-            });
-        });
-    }
 
     return {nodes, edges, positions};
 };

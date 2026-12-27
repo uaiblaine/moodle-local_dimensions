@@ -1278,6 +1278,38 @@ final class get_framework_insights_test extends \advanced_testcase {
     }
 
     /**
+     * Each competency with a relation comes with those above it, the first level first, by which the map leads a line to the
+     * nearest card it draws; after a move, with those above it now.
+     *
+     * @return void
+     */
+    public function test_a_relation_tells_where_its_ends_are(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'core_competency');
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $fwid = (int) $ccg->create_framework()->get('id');
+        $make = static fn(int $parentid): int =>
+            (int) $ccg->create_competency(['competencyframeworkid' => $fwid, 'parentid' => $parentid])->get('id');
+        [$first, $second] = [$make(0), $make(0)];
+        $child = $make($first);
+        $grandchild = $make($child);
+        $ccg->create_related_competency(['competencyid' => $second, 'relatedcompetencyid' => $grandchild]);
+
+        $relations = self::by_competency($this->data($fwid)['relations']);
+        $this->assertSame([], $relations[$second]['pathids'], 'at the first level');
+        $this->assertSame([$first, $child], $relations[$grandchild]['pathids'], 'at the third');
+        $this->assertCount(2, $relations, 'none but the two ends is told');
+
+        api::set_parent_competency($child, $second);
+        $relations = self::by_competency($this->data($fwid)['relations']);
+        $this->assertSame([$second, $child], $relations[$grandchild]['pathids'], 'after a move above it');
+        // The other two readings spell it the same way.
+        $this->assertSame([$second, $child], get_structure_node::execute($grandchild)['pathids']);
+        $this->assertSame([$second, $child], list_related_competencies::execute($second)['items'][0]['pathids']);
+    }
+
+    /**
      * A description empty once its tags, entities and white space (zero-width included) go is flagged; text and an image
      * alone are the controls.
      *
@@ -1596,13 +1628,14 @@ final class get_framework_insights_test extends \advanced_testcase {
 
     /**
      * A framework of a given size with every kind of data the service reads: a points rule over all
-     * the children, a relation, a course, an activity, a template, a plan and custom colours.
+     * the children, relations, a course, an activity, a template, a plan and custom colours.
      *
      * @param int $size Number of competencies.
      * @param int $branches How many of them stand at the first level beside the parent, each with findings of its own.
+     * @param int $relations How many related pairs it has, each child with the next.
      * @return int The framework id.
      */
-    private function sized_framework(int $size, int $branches): int {
+    private function sized_framework(int $size, int $branches, int $relations): int {
         $dg = $this->getDataGenerator();
         $ccg = $dg->get_plugin_generator('core_competency');
         $fwid = (int) $ccg->create_framework()->get('id');
@@ -1618,7 +1651,9 @@ final class get_framework_insights_test extends \advanced_testcase {
             1,
             array_map(static fn(int $id): array => [$id, 1, false], array_slice($children, 0, $size - $branches - 1))
         ));
-        $ccg->create_related_competency(['competencyid' => $children[0], 'relatedcompetencyid' => $children[1]]);
+        for ($i = 0; $i < $relations; $i++) {
+            $ccg->create_related_competency(['competencyid' => $children[$i], 'relatedcompetencyid' => $children[$i + 1]]);
+        }
         $course = $dg->create_course();
         $ccg->create_course_competency(['courseid' => $course->id, 'competencyid' => $children[0]]);
         $page = $dg->create_module('page', ['course' => $course->id]);
@@ -1637,8 +1672,8 @@ final class get_framework_insights_test extends \advanced_testcase {
     }
 
     /**
-     * The number of reads does not grow with the framework, nor with the branches named: 5 competencies in two branches and 100
-     * in 41 cost the same, each measured after a first call has warmed the capability and string caches.
+     * The number of reads does not grow with the framework, nor with the branches named: 5 competencies in two branches with a
+     * relation and 100 in 41 with 40 cost the same, each measured after a first call has warmed the capability and string caches.
      *
      * @return void
      */
@@ -1648,8 +1683,8 @@ final class get_framework_insights_test extends \advanced_testcase {
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
         helper::ensure_custom_fields_exist(helper::AREA_COMPETENCY);
-        $small = $this->sized_framework(5, 1);
-        $large = $this->sized_framework(100, 40);
+        $small = $this->sized_framework(5, 1, 1);
+        $large = $this->sized_framework(100, 40, 40);
 
         $reads = [];
         foreach (['small' => $small, 'large' => $large] as $label => $fwid) {
@@ -1661,6 +1696,7 @@ final class get_framework_insights_test extends \advanced_testcase {
             $this->assertCount($label === 'small' ? 4 : 99, self::flagged($result, 'colour_contrast'), $label);
             $this->assertCount($label === 'small' ? 2 : 41, $result['branches'], $label);
             $this->assertNotEmpty($result['usage'], $label);
+            $this->assertCount($label === 'small' ? 1 : 40, $result['pairs'], $label);
         }
         $this->assertSame($reads['small'], $reads['large']);
     }

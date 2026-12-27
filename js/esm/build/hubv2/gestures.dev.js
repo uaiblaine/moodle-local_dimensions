@@ -23,6 +23,8 @@ const pressAfter = /* @__PURE__ */ __name((first, next) => first && first.moving
 const ownsPress = /* @__PURE__ */ __name((target) => target.closest(OWN_PRESS) !== null, "ownsPress");
 const isTextField = /* @__PURE__ */ __name((target) => target.closest(TEXT) !== null, "isTextField");
 export {
+  DOUBLE_TIME,
+  REACH,
   isSecondPress,
   isTextField,
   ownsPress,

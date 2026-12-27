@@ -986,6 +986,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         foreach (['Palette(false)', 'Menu(null)', 'UsageWindow(null)', 'Barlayer(null)', 'Keylist(null)'] as $layer) {
             $this->assertStringContainsString("set{$layer};", $layers);
         }
+        $this->assertStringContainsString('linesRef.current?.close();', $layers);
         $this->assertStringContainsString("sheet.lower('asked');", $layers);
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
         // The window of a deletion opens over no question on its way.
@@ -1181,7 +1182,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString('inTime(', $line);
             }
         }
-        $this->assertSame(['repository.ts', 'repository.ts'], $calls);
+        $this->assertSame(array_fill(0, 3, 'repository.ts'), $calls);
 
         $question = $this->source('question');
         $this->assertMatchesRegularExpression(
@@ -1266,11 +1267,75 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $rule = $this->workspace_source('userule.ts');
         $this->assert_in_order($this->between($rule, 'const write = async(', "\n    };"), ['moves.wrote(', 'updateRule(']);
         $this->assertSame([0, 1], [substr_count($hub, 'updateRule('), substr_count($rule, 'updateRule(')]);
+        // The one place a relation is made or undone, in the lane, whose offer ends before the write (userelations.test.tsx).
+        $this->assert_in_order(
+            $this->between($this->workspace_source('userelations.ts'), 'const carry = async(', "\n    };"),
+            ['moves.run(', 'moves.wrote(', 'await work()', 'moves.related(']
+        );
         // The control: nothing the workspace writes with is missing above.
         foreach (['deleteCompetency', 'setAppearance', 'createCompetency', 'renameCompetency'] as $write) {
             $this->assertSame(count(array_keys($writes, "{$write}(")), substr_count($hub, "{$write}("), $write);
             $this->assertSame(count(array_keys($dock, "{$write}(")), substr_count($runs, "{$write}("), $write);
         }
+    }
+
+    /**
+     * Core draws the text of a message of the page as markup, and a name reaches the workspace as plain text: whatever is not one
+     * of the plugin's own strings is escaped where it is handed over.
+     *
+     * The two files listed hand over what was built before, each name in it escaped.
+     *
+     * Changes that must make it fail: hand a sentence that holds a name to toast.add() without escapeHtml().
+     *
+     * @return void
+     */
+    public function test_a_message_of_the_page_is_given_no_name_as_markup(): void {
+        $bare = [];
+        $all = 0;
+        foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
+            preg_match_all(
+                '/(?:\btoast|central\/toast\'\)\))\.add\(\s*([\w.]+)/',
+                $this->workspace_source(basename($file)),
+                $calls
+            );
+            foreach ($calls[1] as $first) {
+                $all++;
+                if ($first !== 'escapeHtml' && !str_starts_with($first, 'labels.')) {
+                    $bare[] = basename($file) . ' ' . $first;
+                }
+            }
+        }
+        $this->assertGreaterThan(8, $all);
+        $this->assertSame(['Hub.tsx words', 'usestructures.tsx words'], $bare);
+    }
+
+    /**
+     * Core's two services that write a relation are named by the workspace's repository and by the related competencies' dialogue,
+     * and by no other script: whoever relates two competencies another way would say nothing of what became of it.
+     *
+     * Changes that must make it fail: call either from another module; import writeRelation() anywhere but in userelations.ts.
+     *
+     * @return void
+     */
+    public function test_a_relation_is_written_in_one_place(): void {
+        $root = dirname(__DIR__, 2);
+        $callers = ['core' => [], 'repository' => []];
+        foreach (["{$root}/amd/src", "{$root}/js/esm/src"] as $directory) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory)) as $file) {
+                if (!in_array($file->getExtension(), ['js', 'ts', 'tsx'], true)) {
+                    continue;
+                }
+                $source = (string) file_get_contents($file->getPathname());
+                if (preg_match('/core_competency_(add|remove)_related_competency/', $source)) {
+                    $callers['core'][] = $file->getFilename();
+                }
+                if (preg_match('/\bwriteRelation\b/', $source) && $file->getFilename() !== 'repository.ts') {
+                    $callers['repository'][] = $file->getFilename();
+                }
+            }
+        }
+        sort($callers['core']);
+        $this->assertSame(['core' => ['related_competencies.js', 'repository.ts'], 'repository' => ['userelations.ts']], $callers);
     }
 
     /**

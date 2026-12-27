@@ -1,1 +1,1 @@
-s/(const onKeyDown = \(event: KeyboardEvent<HTMLDivElement>\): void => \{\s*)event\.stopPropagation\(\);/$1/;
+s/        event\.stopPropagation\(\);\n(        if \(event\.defaultPrevented)/$1/;

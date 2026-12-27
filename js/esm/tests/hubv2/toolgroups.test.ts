@@ -121,6 +121,34 @@ describe('the map\'s framing', () => {
     it('leaves the room of what stands at its foot, and never enlarges', () => {
         expect(fitOptions(40)).toEqual({padding: {top: '56px', right: '32px', bottom: '72px', left: '32px'}, maxZoom: 1});
         expect(fitOptions(192).padding).toMatchObject({bottom: '224px'});
-        expect(fitOptions(40, 16).padding).toEqual({top: '40px', right: '16px', bottom: '56px', left: '16px'});
+        expect(fitOptions(40, null, 16).padding).toEqual({top: '40px', right: '16px', bottom: '56px', left: '16px'});
+    });
+
+    it('leaves past the last column what the widest line takes there at the zoom it comes to, on the tree\'s growing side', () => {
+        // Two columns of 532 and an arc 83 past them, in a map 312 wide: at 44 % the arc takes 37 of its pixels, and 8 are left.
+        const beside = {width: 312, cards: 532, over: 83, rtl: false};
+        const right = parseInt(String((fitOptions(40, beside).padding as {right: string}).right), 10);
+        expect(fitOptions(40, beside).padding).toEqual({top: '56px', right: '45px', bottom: '72px', left: '32px'});
+        const zoom = (312 - 32 - right) / 532;
+        expect(right).toBeGreaterThanOrEqual(83 * zoom + 8);
+        expect(fitOptions(40, {...beside, rtl: true}).padding).toEqual({top: '56px', right: '32px', bottom: '72px', left: '45px'});
+        // Never enlarged, so no more than the arc itself; and nothing where the margin holds it, or before the map is measured.
+        expect(fitOptions(40, {...beside, width: 4000}).padding).toMatchObject({right: '91px'});
+        [{over: 0}, {over: 20}, {width: 0, cards: 0, over: 0}].forEach((less) =>
+            expect(fitOptions(40, {...beside, ...less}).padding).toMatchObject({right: '32px', left: '32px'}));
+    });
+
+    it('has both on a narrow map: its own margin, and past the last column the widest line with no pixel of it over', () => {
+        const beside = {width: 374, cards: 532, over: 100, rtl: false};
+        const side = (options: ReturnType<typeof fitOptions>, name: string): number =>
+            parseInt((options.padding as Record<string, string>)[name], 10);
+        [false, true].forEach((rtl) => {
+            const options = fitOptions(40, {...beside, rtl}, 16);
+            const [start, end] = [side(options, rtl ? 'right' : 'left'), side(options, rtl ? 'left' : 'right')];
+            const zoom = (374 - start - end) / 532;
+            expect([start, side(options, 'top'), side(options, 'bottom')]).toEqual([16, 40, 56]);
+            expect(end).toBeGreaterThanOrEqual(100 * zoom + 8);
+            expect(end - 100 * zoom).toBeLessThan(16);
+        });
     });
 });

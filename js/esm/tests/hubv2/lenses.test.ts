@@ -21,13 +21,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {buildGraph} from '../../src/hubv2/graph';
 import {indexInsights, MEASURES} from '../../src/hubv2/insights';
 import type {Measure} from '../../src/hubv2/insights';
+import {buildGraph} from '../../src/hubv2/graph';
 import {nodeName} from '../../src/hubv2/keynav';
 import {
-    childLine, countsChild, drawnSet, itemMark, lensMarks, marksRule, markWords, pairsOnMap, relationsLegend, rowMark,
-    ruleLine, rulesInOrder, rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
+    childLine, countsChild, drawnSet, itemMark, leadsAway, lensMarks, marksRule, markWords, relatedElsewhere, relationsLegend,
+    rowMark, ruleLine, rulesInOrder, rulesLegend, unusedIds, usageBucket, usageLegend, usageNotice,
 } from '../../src/hubv2/lenses';
 import type {MarkContext} from '../../src/hubv2/lenses';
 import type {Labels} from '../../src/hubv2/strings';
@@ -152,7 +152,7 @@ const context = (given: Insights = answer(), measure: Measure = 'courses'): Mark
     const index = indexInsights(given);
     return {
         labels: LABELS, index, measure,
-        elsewhere: pairsOnMap(given.pairs, drawnSet(tree())).elsewhere,
+        elsewhere: relatedElsewhere(given.pairs, drawnSet(tree())),
         nameOf: (id) => `C${id}`,
         // Two digits: the first is the parent.
         parentOf: (id) => (id > 9 ? Math.floor(id / 10) : null),
@@ -247,25 +247,22 @@ describe('the rules model', () => {
 });
 
 describe('the relations on the map', () => {
-    it('draws a pair with both ends drawn, counts one end drawn, and leaves out a pair with none', () => {
+    it('counts those with one end drawn, by that end, and none with both or neither', () => {
         const drawn = new Set([11, 12, 21]);
-        const result = pairsOnMap([{a: 11, b: 21}, {a: 11, b: 23}, {a: 12, b: 99}, {a: 30, b: 31}], drawn);
-        expect(result.edges).toEqual([[11, 21]]);
-        expect([...result.elsewhere.entries()]).toEqual([[11, 1], [12, 1]]);
+        const result = relatedElsewhere([{a: 11, b: 21}, {a: 11, b: 23}, {a: 12, b: 99}, {a: 30, b: 31}], drawn);
+        expect([...result.entries()]).toEqual([[11, 1], [12, 1]]);
+    });
+
+    it('lead elsewhere when an end of any is not drawn, both ends of it included', () => {
+        const index = indexInsights(answer({pairs: [{a: 11, b: 12}, {a: 30, b: 31}]}));
+        expect(leadsAway(index, new Set([11, 12, 30, 31]))).toBe(false);
+        expect(leadsAway(index, new Set([11, 12, 30]))).toBe(true);
+        expect(leadsAway(index, new Set([11, 12]))).toBe(true);
+        expect(leadsAway(null, new Set())).toBe(false);
     });
 
     it('counts the legend from the relation counts', () => {
         expect(relationsLegend(indexInsights(answer()))).toEqual({related: 3, unrelated: 5});
-    });
-
-    it('draws the lens\'s pairs as the selection\'s dotted edges, once per pair, out of the accessibility tree', () => {
-        const built = tree();
-        const graph = buildGraph({tree: built, framework: {id: 9, shortname: 'F', competencycount: 8} as never,
-            selected: 11, related: [12], moving: null, labels: {roledescription: 'competency', more: () => ''},
-            decor: {pairs: [[11, 12]]}});
-        const related = graph.edges.filter((edge) => edge.className === 'local-dimensions-hubv2-edge-related');
-        expect(related.map((edge) => edge.id)).toEqual(['p-11-12']);
-        expect(related[0].domAttributes).toEqual({'aria-hidden': true});
     });
 });
 

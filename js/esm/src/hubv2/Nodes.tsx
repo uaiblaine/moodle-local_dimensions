@@ -256,7 +256,8 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
                     <FindingMark count={findings} />
                 </div>
             </div>
-            <Handles target={false} />
+            {/* A relation whose end is under none of the cards drawn leads here. */}
+            <Handles />
             {empty ? (
                 <NodeToolbar isVisible position={Position.Bottom} offset={EMPTY_STANDS} style={TOOLBAR_LAYER}
                     className="local-dimensions-hubv2-mapempty nodrag nopan">

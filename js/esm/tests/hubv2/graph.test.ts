@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for what the canvas hands React Flow: nodes, the lines a rule counts, the related edges.
+ * Tests for what the canvas hands React Flow: nodes, and the lines from each parent, those a rule counts among them.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -90,17 +90,6 @@ describe('the graph', () => {
             expect(edge.data).toBeUndefined();
             expect(edge.label).toBeUndefined();
         });
-    });
-
-    it('adds a dotted edge to each related competency on the canvas, for the selected one only', () => {
-        const input = {tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13, 2, 99], moving: null, labels: LABELS};
-        const related = buildGraph(input).edges.filter((e) => e.className === 'local-dimensions-hubv2-edge-related');
-        expect(related.map((e) => `${e.source}>${e.target}`)).toEqual(['c11>c13', 'c11>c2']);
-        // On the tree's own layer, which is under the cards: over them a line crosses out the names it passes. The lens's too.
-        const lens = buildGraph({...input, selected: null, related: [], decor: {pairs: [[11, 13]]}}).edges;
-        expect(lens.map((e) => e.id)).toContain('p-11-13');
-        [...related, ...lens].forEach((e) => expect(e.zIndex).toBeUndefined());
-        expect(buildGraph({...input, selected: null}).edges.some((e) => e.id.startsWith('r-'))).toBe(false);
     });
 
     it('adds a load-more node after a partly loaded branch', () => {
@@ -250,29 +239,20 @@ describe('the graph for assistive technology and right to left', () => {
         expect(graph.nodes.filter((n) => (n.data as {opening?: boolean}).opening).map((n) => n.id)).toEqual(['c2']);
     });
 
-    it('leaves every edge, parent, related and "load more" alike, out of the accessibility tree', () => {
+    it('leaves every edge, to a child and to "load more" alike, out of the accessibility tree and of the pointer\'s way', () => {
         let tree = ruled();
         tree = insertChildren(tree, 2, {items: [node(21, 2)], total: 30});
         tree = setExpanded(tree, 2, true);
-        const graph = buildGraph({tree, framework: FRAMEWORK, selected: 11, related: [13], moving: null, labels: LABELS});
-        /**
-         * The kind of an edge, by its id.
-         *
-         * @param {string} id The edge's id.
-         * @returns {string} related, more or parent.
-         */
-        const kind = (id: string): string => {
-            if (id.startsWith('r-')) {
-                return 'related';
-            }
-            return id.startsWith('e-m') ? 'more' : 'parent';
-        };
-        const kinds = new Set(graph.edges.map((e) => kind(e.id)));
-        expect([...kinds].sort()).toEqual(['more', 'parent', 'related']);
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: 11, related: [13], moving: null, labels: LABELS,
+            decor: {counts: (parent, child) => child === 12}});
+        expect(graph.edges.filter((e) => e.id.startsWith('e-m'))).toHaveLength(1);
+        expect(graph.edges.filter((e) => e.className?.includes('edge-rule'))).toHaveLength(1);
         graph.edges.forEach((edge) => {
             expect(edge.ariaRole).toBe('presentation');
             expect(edge.ariaLabel).toBeNull();
             expect(edge.domAttributes).toEqual({'aria-hidden': true});
+            // The library's band round a line is a second path, and would take the press that pans the map.
+            expect(edge.interactionWidth).toBe(0);
         });
         expect(EDGE_A11Y.ariaLabel).toBeNull();
     });

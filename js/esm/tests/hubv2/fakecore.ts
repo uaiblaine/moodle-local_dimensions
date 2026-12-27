@@ -21,6 +21,10 @@
  * competency is accepted. fakecore.test.ts runs tests/fixtures/core_move_cases.json against it, the table
  * tests/local/core_move_facts_test.php runs against core itself, so the copy cannot drift.
  *
+ * Its relations follow api::add_related_competency(), api::remove_related_competency() and the hub's own list the same way, over
+ * tests/fixtures/core_relation_cases.json and tests/local/core_relation_facts_test.php. relate() answers a request as core/ajax
+ * does: the calls run in order, and from the first refusal on each is rejected with it.
+ *
  * Siblings with one number come in no order core promises; here they come by id, or the other way round with `ties`.
  *
  * @copyright  2026 Anderson Blaine
@@ -29,10 +33,10 @@
 
 import type {MoveCall} from '../../src/hubv2/movesteps';
 import type {MoveDeps} from '../../src/hubv2/moves';
-import type {NodePage, StructureNode} from '../../src/hubv2/types';
+import type {NodePage, PathItem, StructureNode} from '../../src/hubv2/types';
 
-/** One competency to start with; one without a number goes after its siblings so far. */
-export type Seed = {id: number, parent?: number, number?: number, rule?: boolean, name?: string};
+/** One competency to start with; one without a number goes after its siblings so far. One elsewhere is of another structure. */
+export type Seed = {id: number, parent?: number, number?: number, rule?: boolean, name?: string, elsewhere?: boolean};
 
 /** What core stores of a competency, as far as a move touches it. */
 export type Row = {id: number, parent: number, number: number, rule: boolean, name: string};
@@ -40,6 +44,12 @@ export type Row = {id: number, parent: number, number: number, rule: boolean, na
 /** Core's refusal, as core/ajax rejects with it: a plain object, not an Error. */
 export const refusal = (errorcode: string, message: string = `core says ${errorcode}`): {errorcode: string, message: string} =>
     ({errorcode, message});
+
+/** What core rejects with on a site with no debugging for a record that is not there, whatever the record. */
+export const GONE = refusal('invalidrecordunknown', 'Can not find data record in database.');
+
+/** One call of a request about relations. */
+export type RelationCall = {methodname: string, args: Record<string, unknown>};
 
 /** What can go wrong with one call of a request: core refuses it, or the request is lost before, or after, it runs. */
 export type Fault = 'refuse' | 'lose' | 'lose after';
@@ -82,6 +92,22 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
         pace: null as number | null,
         // Whether the framework can be read at all.
         readable: true,
+    };
+    const elsewhere = new Set(seeds.filter((seed) => seed.elsewhere).map(({id}) => id));
+    /** The rows of the relations, the lower id first. Two people who press at once leave two of a pair. */
+    let related: [number, number][] = [];
+    let relates = 0;
+    const relations = {
+        // Every call that ran or was refused, as `add 1 2`, `remove 1 2` or `list 1`; and how many calls each request had.
+        calls: [] as string[],
+        requests: [] as number[],
+        // What somebody else does right before the call of that number, counted from 1; what core refuses it with.
+        before: {} as Record<number, () => void>,
+        refuses: {} as Record<number, {errorcode: string, message: string}>,
+        // The requests that are lost, before anything ran or after all did.
+        lost: {} as Record<number, 'before' | 'after'>,
+        // What the requests wait for.
+        gate: null as Promise<unknown> | null,
     };
 
     /**
@@ -256,6 +282,92 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
         return {items: all.slice(from, from + Math.min(count, 100)).map(nodeOf), total: all.length};
     };
 
+    /**
+     * What a competency is related to, as the hub's list has it: one of a pair stored twice once, by the path.
+     *
+     * @param {number} id The competency.
+     * @returns {Array} The items.
+     */
+    const listOf = (id: number): PathItem[] => {
+        const ids = new Set(related.filter((pair) => pair.includes(id)).map(([a, b]) => (a === id ? b : a)));
+        return [...ids].map((other) => rows.get(other) as Row).map((row) => ({
+            id: row.id, shortname: row.name, idnumber: `ID${row.id}`, pathids: pathOf(row.id),
+            path: pathOf(row.id).map((above) => rows.get(above)?.name).join(' / '),
+        }));
+    };
+
+    /**
+     * Run one call about relations as the web service does.
+     *
+     * @param {object} request The call.
+     * @returns {*} The answer.
+     */
+    const runRelation = ({methodname, args}: RelationCall): unknown => {
+        const [a, b] = [Number(args.competencyid), Number(args.relatedcompetencyid ?? 0)];
+        const what = methodname === 'local_dimensions_list_related_competencies' ? 'list' : methodname.split('_')[2];
+        relations.calls.push(what === 'list' ? `list ${a}` : `${what} ${a} ${b}`);
+        relations.before[++relates]?.();
+        if (relations.refuses[relates]) {
+            throw relations.refuses[relates];
+        }
+        if (!rows.has(a) || (what === 'add' && !rows.has(b))) {
+            throw GONE;
+        }
+        if (what === 'list') {
+            return {items: listOf(a)};
+        }
+        if (!canmanage) {
+            throw refusal('nopermissions');
+        }
+        const at = related.findIndex((pair) => pair[0] === Math.min(a, b) && pair[1] === Math.max(a, b));
+        if (what === 'remove') {
+            related = related.filter((pair, index) => index !== at);
+            return at >= 0;
+        }
+        if (a === b || elsewhere.has(a) !== elsewhere.has(b)) {
+            throw refusal('invalidpersistenterror', 'Invalid data');
+        }
+        if (at < 0) {
+            related.push([Math.min(a, b), Math.max(a, b)]);
+        }
+        return true;
+    };
+
+    /**
+     * Send one request about relations as core/ajax does.
+     *
+     * @param {Array} requests The calls.
+     * @returns {Array} A promise for each.
+     */
+    const relate = (requests: RelationCall[]): Promise<unknown>[] => {
+        relations.requests.push(requests.length);
+        const lost = relations.lost[relations.requests.length];
+        const answers = (async() => {
+            await relations.gate;
+            const done: (() => unknown)[] = [];
+            for (const request of lost === 'before' ? [] : requests) {
+                try {
+                    const answer = runRelation(request);
+                    done.push(() => answer);
+                } catch (error) {
+                    while (done.length < requests.length) {
+                        done.push(() => {
+                            throw error;
+                        });
+                    }
+                    break;
+                }
+            }
+            return done;
+        })();
+        return requests.map((request, index) => answers.then((done) => {
+            if (lost) {
+                throw new Error('HTTP 504: Gateway Timeout');
+            }
+            return done[index]();
+        }));
+    };
+
     const deps: MoveDeps = {
         read: async({nodes, pages}) => {
             reads++;
@@ -283,7 +395,9 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
         rows.set(id, {id, parent, number: number ?? children(parent).length, rule, name}));
 
     return {
-        deps, log, plan, browse,
+        deps, log, plan, browse, relate, relations,
+        /** The relations stored, sorted, a copy. */
+        related: (): [number, number][] => [...related].sort((one, other) => one[0] - other[0] || one[1] - other[1]),
         /** What is stored, a copy. */
         stored: (): Row[] => [...rows.values()].map((row) => ({...row})),
         order: (parent: number): number[] => children(parent).map((row) => row.id),
@@ -293,6 +407,12 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
         /** What somebody else does, past the capability and the log. */
         others: {
             setParent, step,
+            relate: (...pairs: [number, number][]): void => {
+                related.push(...pairs);
+            },
+            part: (a: number, b: number): void => {
+                related = related.filter((pair) => !(pair.includes(a) && pair.includes(b)));
+            },
             setRule: (id: number, rule: boolean): void => {
                 (rows.get(id) as Row).rule = rule;
             },
@@ -300,6 +420,7 @@ export const fakeCore = (seeds: Seed[], options: {canmanage?: boolean, ties?: 'r
                 const {parent, number} = rows.get(id) as Row;
                 [...rows.keys()].filter((other) => pathOf(other).includes(id)).forEach((other) => rows.delete(other));
                 rows.delete(id);
+                related = related.filter((pair) => pair.every((end) => rows.has(end)));
                 children(parent).filter((other) => other.number > number).forEach((other) => other.number--);
             },
             add: (id: number, parent: number): void => {

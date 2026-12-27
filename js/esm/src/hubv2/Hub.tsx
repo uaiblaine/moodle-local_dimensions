@@ -109,15 +109,16 @@ import {useEmptiness} from './EmptyStructure';
 import FormWindow from './FormWindow';
 import {codeTitle, findingCounts, resume, standOn, stepFinding} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
-import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses} from './insights';
+import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses, relatedCount, withRelations} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {lensLegend, listsNothing} from './legendview';
 import Legend from './Legend';
 import type {LegendProps} from './Legend';
 import LinksWindow from './LinksWindow';
 import LensButton from './LensButton';
-import {countsChild, drawnSet, lensMarks, pairsOnMap} from './lenses';
+import {countsChild, drawnSet, leadsAway, lensMarks, relatedElsewhere} from './lenses';
 import type {ItemMark} from './lenses';
+import LineMarks from './LineMarks';
 import LensList from './LensList';
 import Checker from './Checker';
 import ClassicGone from './ClassicGone';
@@ -133,7 +134,7 @@ import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
 import {cueOf} from './droptarget';
 import type {Cue} from './droptarget';
-import {isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
+import {REACH, isSecondPress, isTextField, ownsPress, pressAfter} from './gestures';
 import type {Press} from './gestures';
 import {goTo} from './goto';
 import {itemTools, toolbarHome} from './itemtools';
@@ -163,6 +164,7 @@ import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight, showPane} from './scroller';
 import {useRoving} from './roving';
 import type {Roving} from './roving';
+import RelationEdge from './RelationEdge';
 import RuleWindow from './RuleWindow';
 import {clickGesture, heldInside, mayPick, pickGesture} from './multiselect';
 import {activation, panesOf} from './selection';
@@ -189,7 +191,7 @@ import MoveToast from './MoveToast';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from './Nodes';
 import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
-import type {BackProps, PanelActions, RelatedState} from './Panel';
+import type {BackProps, PanelActions} from './Panel';
 import PanelSheet from './PanelSheet';
 import {keepMapStood, leftLast, peekDrawn, toggleFold} from './panelstate';
 import type {Cause} from './panelstate';
@@ -201,8 +203,9 @@ import {boxesAsRows, isStacked, listAsTable} from './panelwidth';
 import {track} from './pending';
 import {
     browse, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
-    insights as readInsights, listStructures, readForMove, relatedTo, renameCompetency, sendMoves,
+    insights as readInsights, listStructures, readForMove, renameCompetency, sendMoves,
 } from './repository';
+import {besideCards} from './relationlines';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
 import {ZOOM_KEYS, asksForKeys} from './shortcuts';
@@ -241,6 +244,8 @@ import {stageOf, useFrameFocus} from './useframefocus';
 import {measureMap, useFraming} from './useframing';
 import {useLastPane} from './uselastpane';
 import {useLensSaid} from './uselenssaid';
+import {useMapLines} from './usemaplines';
+import type {MapLines, MapLinesHost} from './usemaplines';
 import {useMoves} from './usemoves';
 import type {MovesHost, Out, Question} from './usemoves';
 import {usePanes} from './usepanes';
@@ -249,6 +254,10 @@ import {useDeletion} from './usedeletion';
 import type {DeletionSubject} from './usedeletion';
 import {useQuestion} from './usequestion';
 import {useRedraw} from './useredraw';
+import {useRelated} from './userelated';
+import {useRelations} from './userelations';
+import {useSecondClick} from './usesecondclick';
+import type {RelationsHost} from './userelations';
 import {tellGone, useLinkGone} from './uselinkgone';
 import {useLinks} from './uselinks';
 import type {LinksHost} from './uselinks';
@@ -260,7 +269,7 @@ import type {SheetHost} from './usesheet';
 import {useStructures, useWrites} from './usestructures';
 import type {StructureForm} from './usestructures';
 import {useTurn} from './useturn';
-import {FOOT_BUTTON, focusFirst} from './turn';
+import {FOOT_BUTTON, LINE_TOOL, MAP_TOOL, focusFirst} from './turn';
 import type {Target} from './turn';
 import {useTreeDrag} from './usetreedrag';
 import type {DragHost, Dragged} from './usetreedrag';
@@ -297,6 +306,9 @@ const MODAL_HIDDEN = 'modal:hidden.localdimensionshubv2';
 
 /** Card components by node type; module-level so React Flow sees the same object on every render. */
 const NODE_TYPES = {framework: FrameworkNode, competency: CompetencyNode, more: MoreNode};
+
+/** The line of a relation, the same way; the tree's lines are the library's own. */
+const EDGE_TYPES = {relation: RelationEdge};
 
 /** The id of the canvas's description: the levels its columns are, in words. */
 const COLUMNS_ID = 'local-dimensions-hubv2-columns';
@@ -387,6 +399,15 @@ const cardAt = (event: ReactMouseEvent): {id: number, element: HTMLElement} | nu
     return element && id !== null ? {id, element} : null;
 };
 
+/**
+ * The map's classes.
+ *
+ * @param {boolean} crowded Whether so many relations are drawn that their lines are thin.
+ * @returns {string} The classes.
+ */
+const canvasClass = (crowded: boolean): string => (crowded
+    ? 'local-dimensions-hubv2-canvas local-dimensions-hubv2-canvas--crowded' : 'local-dimensions-hubv2-canvas');
+
 /** The class of each layout's root, written whole so the stylesheet test finds it. */
 const LAYOUT_CLASSES: Record<Layout, string> = {
     outline: 'local-dimensions-hubv2-layout-outline',
@@ -434,9 +455,6 @@ const PICKS_REGION = '[data-region="picks"]';
 
 /** The first field of the inline editor. */
 const EDITOR_FIELD = '.local-dimensions-hubv2-oeditor input';
-
-/** The Tab stop of the map's toolbar. */
-const MAP_TOOL = '[data-tool][tabindex="0"]';
 
 /** The view that is shown, in the bar's switch. */
 const VIEW_PRESSED = '.local-dimensions-hubv2-bar-views [aria-pressed="true"]';
@@ -489,8 +507,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const treeRef = useRef<Tree>(tree);
     const [selected, setSelected] = useState<number | null>(null);
     const selectedRef = useRef<number | null>(null);
-    const [related, setRelated] = useState<RelatedState>({status: 'loading', items: []});
-    const relatedAsk = useRef(0);
+    const {state: related, read: loadRelated, put: putRelated, clear: clearRelated} = useRelated();
     const [moving, setMoving] = useState<number | null>(null);
     const movingRef = useRef<number | null>(null);
     const [count, setCount] = useState(framework.competencycount);
@@ -693,6 +710,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // What one competency is linked to (uselinks.ts), the same way.
     const linksHost = useRef<LinksHost | null>(null);
     const links = useLinks(labels, moves, linksHost);
+    // What relates two competencies and undoes it (userelations.ts), and the lines that show it (usemaplines.tsx), each lent what
+    // it needs further down.
+    const relationsHost = useRef<RelationsHost | null>(null);
+    const relations = useRelations(labels, moves, relationsHost);
+    const messagePressed = useSecondClick();
+    const linesRef = useRef<MapLines | null>(null);
+    const maplinesHost = useRef<MapLinesHost | null>(null);
+    // Where the last press on the panes began.
+    const pressedAt = useRef({x: 0, y: 0});
     const movedid = movedIdOf(question, moveDialog);
     const movedRef = useRef<number | null>(null);
     movedRef.current = movedid;
@@ -863,23 +889,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [commit, loadPath]);
 
     /**
-     * Read the competencies related to one; a later selection discards an earlier answer. A failure is said in the panel.
-     *
-     * @param {number} id The competency.
-     * @returns {void}
-     */
-    const loadRelated = useCallback((id: number): void => {
-        const ask = ++relatedAsk.current;
-        track('related', relatedTo(id)).then((items): RelatedState => ({status: 'ready', items}), (): RelatedState =>
-            ({status: 'failed', items: []})).then((answer) => {
-            if (ask === relatedAsk.current) {
-                setRelated(answer);
-            }
-            return null;
-        }).catch(notifyError);
-    }, []);
-
-    /**
      * Load what the panel shows beyond the node: where it is used, which waits until it is shown, and what it is related
      * to, which the map draws too; each by itself.
      *
@@ -910,16 +919,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         setSelected(id);
         endFilling(cause);
         rememberSelection(id);
-        setRelated({status: 'loading', items: []});
+        clearRelated();
         if (id === null) {
-            relatedAsk.current++;
             clearUses();
             clearSections();
             return;
         }
         loadSelection(id);
         loadSections(id, false);
-    }, [clearUses, clearSections, endFilling, loadSelection, loadSections]);
+    }, [clearRelated, clearUses, clearSections, endFilling, loadSelection, loadSections]);
 
     /**
      * Reveal a competency, select it and centre the canvas on it. One that is gone is said to be, the panel left as it is, and
@@ -935,6 +943,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         walk: Walk | null = null): Promise<boolean> =>
         goTo(id, pathids, {
             open: ensureVisible,
+            /**
+             * Where it is now.
+             *
+             * @param {number} asked The competency.
+             * @returns {Promise} Resolves with those above it, null for one that is gone.
+             */
+            find: (asked) => getNode(asked).then((answer) => (answer.found ? answer.pathids ?? [] : null)),
             /**
              * Whether the tree has it now.
              *
@@ -1109,7 +1124,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
 
     /**
      * Close what may be opened while a move is written or a branch is read, before something else takes the person's attention: the
-     * palette, a menu, the usage window, the list of the keys, the sheet.
+     * palette, a menu, the usage window, the list of the keys, the toolbar of a relation's line, the sheet.
      *
      * @returns {void}
      */
@@ -1119,6 +1134,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         setUsageWindow(null);
         setBarlayer(null);
         setKeylist(null);
+        linesRef.current?.close();
         sheet.lower('asked');
     };
 
@@ -1538,12 +1554,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     /**
-     * A competency's name as the tree has it, or as it was read for the panel's lists.
+     * A competency's name as the tree has it, or as it was read for the panel's lists or for a relation's line.
      *
      * @param {number} id The competency.
      * @returns {string} The name, empty when it is not known.
      */
-    const nameNow = (id: number): string => treeRef.current.nodes[id]?.shortname ?? names[id] ?? '';
+    const nameNow = (id: number): string => treeRef.current.nodes[id]?.shortname ?? names[id]
+        ?? linesRef.current?.nameOf(id) ?? '';
 
     /**
      * Show a competency where a move left it: the tree changed once, its branch opened, the competency current and in view.
@@ -2527,6 +2544,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             lastpicked: several.last(),
             several: several.mode,
             running: runs.busy(),
+            relations: relatedCount(target?.id ?? null, related.status === 'ready' ? selectedRef.current : null, related.items,
+                indexRef.current),
             undoable: moves.undoable(),
         };
     };
@@ -2868,6 +2887,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 break;
             case 'relate':
                 openRelated(target);
+                break;
+            case 'lines':
+                if (selectedRef.current !== target.id) {
+                    choose(target.id);
+                }
+                linesRef.current?.walkTo(target.id);
                 break;
             case 'delete':
                 remove(target);
@@ -3586,8 +3611,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         rootRef.current?.querySelector<HTMLElement>(FOOT_BUTTON) ?? null;
 
     /**
+     * Bring the outline's row that has the focus into sight under the keyboard: when it is the Tab stop already nothing else does,
+     * and it may have been scrolled away. Under a mouse all stays.
+     *
+     * @returns {void}
+     */
+    const rowInSight = (): void => {
+        const row = document.activeElement as HTMLElement;
+        if (listRef.current?.contains(row) && row.matches(`${ROW_SELECTOR}:focus-visible`)) {
+            bringIntoSight(listRef.current, row, 0, 'keys');
+        }
+    };
+
+    /**
      * Give the focus to the Tab stop of the pane last acted in, or of the one that is drawn, and bring it into sight under the
-     * keyboard: the stop did not move, so nothing else does, and it may have been scrolled away. Under a mouse all stays.
+     * keyboard.
      *
      * @returns {void}
      */
@@ -3599,13 +3637,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const stop = pane === 'outline' ? outlineStop : mapStop;
         const key = stop.activeRef.current;
         stop.focusKey(key, false);
-        const item = document.activeElement as HTMLElement;
-        if (!item.matches(`${ROW_SELECTOR}:focus-visible, ${NODE_SELECTOR}:focus-visible`)) {
-            return;
-        }
-        if (pane === 'outline' && listRef.current) {
-            bringIntoSight(listRef.current, item, 0, 'keys');
-        } else if (pane === 'map') {
+        rowInSight();
+        if (pane === 'map' && (document.activeElement as HTMLElement).matches(`${NODE_SELECTOR}:focus-visible`)) {
             if (stacked) {
                 canvasRef.current?.scrollIntoView({block: 'nearest'});
             }
@@ -3654,6 +3687,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             layer: overlaid() || menu !== null || drag.active() || oldDialogueOpen()
                 || (active !== null && active !== document.body && rootRef.current?.contains(active) !== true),
             field: active !== null && isTextField(active),
+            line: linesRef.current?.active() ?? false,
             move: movingRef.current !== null,
             area: area.active(),
             picks: pickedRef.current.ids.length > 0 || several.mode,
@@ -3735,6 +3769,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 return;
             }
             const places: Record<Exclude<Target, 'item' | null>, HTMLElement | null | undefined> = {
+                line: rootRef.current?.querySelector<HTMLElement>(LINE_TOOL),
                 maptools: rootRef.current?.querySelector<HTMLElement>(MAP_TOOL),
                 legend: listButton.current,
                 foot: footButton(),
@@ -4071,6 +4106,24 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {void}
          */
         changed: () => rereadAfter('moveto'),
+        /**
+         * Relate two, or undo it.
+         *
+         * @param {object} ask What is asked.
+         * @returns {void}
+         */
+        relate: (ask) => {
+            relations.write(ask).catch(notifyError);
+        },
+        /**
+         * Read again what nobody answered of two.
+         *
+         * @param {object} ask What was asked.
+         * @returns {void}
+         */
+        readRelation: (ask) => {
+            relations.again(ask).catch(notifyError);
+        },
     };
 
     /**
@@ -4489,8 +4542,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
 
     const index = insightsState.index;
     const drawn = useMemo(() => drawnSet(tree), [tree]);
-    const mappairs = useMemo(
-        () => (index && lens === 'relations' ? pairsOnMap(index.answer.pairs, drawn) : null),
+    const elsewhere = useMemo(
+        () => (index && lens === 'relations' ? relatedElsewhere(index.answer.pairs, drawn) : new Map<number, number>()),
         [index, lens, drawn]
     );
     /**
@@ -4509,7 +4562,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         labels,
         index,
         measure,
-        elsewhere: mappairs ? mappairs.elsewhere : new Map(),
+        elsewhere,
         /**
          * The name of the parent a child's points belong to.
          *
@@ -4524,8 +4577,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {number|null} The parent, null for a top-level one.
          */
         parentOf: (id) => tree.nodes[id]?.parentid || null,
-    }) : NO_MARKS), [index, lens, drawn, labels, measure, mappairs, tree, names]);
-    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure), [labels, lens, insightsState, measure]);
+    }) : NO_MARKS), [index, lens, drawn, labels, measure, elsewhere, tree, names]);
+    // Whether the lens's lines lead to what is not drawn, which the legend then has a sign for.
+    const leads = useMemo(() => leadsAway(panes.map && lens === 'relations' ? index : null, drawn),
+        [panes.map, lens, index, drawn]);
+    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure, leads),
+        [labels, lens, insightsState, measure, leads]);
     useLensSaid(labels, lens, measure, legend, announce);
     useEmptied(filling, listsNothing(index, legend));
     const findingsmarked = useMemo(
@@ -4557,8 +4614,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              */
             ? (parent: number, child: number): boolean => countsChild(index, parent, child)
             : undefined,
-        pairs: mappairs ? mappairs.edges : undefined,
-    }), [marks, findingsmarked, findingwords, impact, lens, index, mappairs]);
+    }), [marks, findingsmarked, findingwords, impact, lens, index]);
 
     const relatedwords = useCallback((total: number): string => fillCount(labels, 'hubv2_outline_related', total), [labels]);
     const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
@@ -4621,6 +4677,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         insidewords, rtl, decor, cardspicked, inside]);
 
     graphRef.current = graph;
+    // The map's view: React Flow reports every move, the column headings and the canvas's own zoom listen.
+    const [viewfeed] = useState(viewportFeed);
+    const readViewport = useCallback((): Viewport => flow.getViewport(), [flow]);
+    // Whether the cards are too small for their toolbars; the current one's stands at the map's foot then, or that of a line.
+    const away = useViewValue(readViewport, viewfeed.subscribe,
+        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked), [stacked]));
+    const lines = useMapLines({
+        labels, rtl, tree, drawn, index, related, positions: graph.positions, relations, current: selected,
+        drawnmap: panes.map, narrow: stacked, away, stands: `${coverroom} ${footroom} ${messageroom}`,
+        low: window.matchMedia(LOW_PAGE).matches, others: [sheet.open, barlayer !== null, several.mode],
+        lens: lens === 'relations', canmanage: framework.canmanage,
+        canvas: canvasRef, pressedat: pressedAt, read: readViewport, subscribe: viewfeed.subscribe, uses: escapes,
+    }, maplinesHost);
+    linesRef.current = lines;
+    const edges = useMemo(() => [...graph.edges, ...lines.edges], [graph, lines.edges]);
 
     // Only the Tab stop's node object changes when the stop moves: React Flow redraws that wrapper alone.
     const nodes = useMemo((): CanvasNode[] => graph.nodes.map((node) => {
@@ -4814,12 +4885,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         return itemTools(context, {pane, selected: id === (selected ?? ROOT), hovered, touch, open: menuIn(menu, pane) === id,
             home, room});
     };
-    // The map's view: React Flow reports every move, the column headings and the canvas's own zoom listen.
-    const [viewfeed] = useState(viewportFeed);
-    const readViewport = useCallback((): Viewport => flow.getViewport(), [flow]);
-    // Whether the cards are too small for their toolbars; the current one's stands at the map's foot then.
-    const away = useViewValue(readViewport, viewfeed.subscribe,
-        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked), [stacked]));
     const latestTools = useRef({toolsFor, onTool, hoverItem});
     latestTools.current = {toolsFor, onTool, hoverItem};
     // A new function whenever an answer can change, which is what draws the cards again; the others stay the same.
@@ -4864,7 +4929,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const comingTools = (): number => farRoom(stacked && !away && toolsFor(selected ?? ROOT, 'map', false) !== null,
         window.matchMedia(LOW_PAGE).matches);
     useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);
-    const stands = useMemo(() => ({legend, minimap}), [legend, minimap]);
+    const stands = useMemo(() => ({legend, minimap, messageroom}), [legend, minimap, messageroom]);
     const comesBack = useMapLeft(framework.id, viewfeed.subscribe, () => mapStop.activeRef.current, views.returns);
     const framing = useFraming({
         flow, canvas: canvasRef, foot: footroom, dock: coverroom, shows: stands, settled: legend?.status !== 'reading',
@@ -4889,8 +4954,132 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {object|null} The box.
          */
         bare: () => (stacked ? bareBox(mapStop.activeRef.current) : null),
+        /**
+         * What the relations' lines take beside the cards.
+         *
+         * @returns {object} It.
+         */
+        beside: () => ({...besideCards(lines.lines, graph.positions, rtl), rtl}),
         onView: viewfeed.publish, onStands: keepMapStood,
     });
+    maplinesHost.current = {
+        /**
+         * The tree as it is now.
+         *
+         * @returns {object} The tree.
+         */
+        tree: () => treeRef.current,
+        /**
+         * The competency selected now.
+         *
+         * @returns {number|null} It, null for the framework.
+         */
+        selected: () => selectedRef.current,
+        nameOf: nameNow,
+        /**
+         * Whether a press on the map picks: a new parent, or one of several.
+         *
+         * @returns {boolean} Whether it does.
+         */
+        picking: () => movingRef.current !== null || several.mode,
+        draw: views.switchTo,
+        /**
+         * Note the map as the pane acted in.
+         *
+         * @returns {void}
+         */
+        act: () => actIn('map'),
+        /**
+         * The pane last acted in.
+         *
+         * @returns {string|null} It, null for none yet.
+         */
+        pane: () => lastPane.current,
+        reveal,
+        open: ensureVisible,
+        /**
+         * Give the item a line was opened from the focus, in the pane it was opened in. The page may have scrolled from its row to
+         * the map; its card is where it was.
+         *
+         * @param {object} from The item and its pane.
+         * @returns {void}
+         */
+        focusItem: ({pane, key}) => {
+            giveFocusBack(pane ? {kind: 'item', pane} : {kind: 'layer'}, key);
+            rowInSight();
+        },
+        /**
+         * Give a card the focus and bring it into sight.
+         *
+         * @param {string} key The card's key.
+         * @returns {void}
+         */
+        focusCard: (key) => mapStop.focusKey(key, true),
+        /**
+         * Give the map's Tab stop the focus.
+         *
+         * @returns {void}
+         */
+        focusMap: () => mapStop.focusKey(mapStop.activeRef.current, false),
+        say: announce,
+        /**
+         * Whether an answer may take the focus.
+         *
+         * @returns {boolean} Whether it may.
+         */
+        mayFocus: () => mayTakeFocus(document.activeElement, rootRef.current),
+        /**
+         * Read again what draws a competency that is gone.
+         *
+         * @returns {void}
+         */
+        gone: () => {
+            loadInsights().catch(notifyError);
+            if (selectedRef.current !== null) {
+                loadRelated(selectedRef.current);
+            }
+        },
+    };
+    relationsHost.current = {
+        nameOf: nameNow,
+        /**
+         * Put what a competency is related to now where it is shown: the panel, the map's lines, the lens and the numbers. Only
+         * the other one's own list is read, when that is the current one.
+         *
+         * @param {number} id The competency.
+         * @param {Array} items What it is related to.
+         * @param {number} other The other of the two.
+         * @returns {void}
+         */
+        put: (id, items, other) => {
+            const known = indexRef.current;
+            if (known) {
+                const next = withRelations(known, id, lines.above(id) ?? [], items);
+                indexRef.current = next;
+                setInsights((current) => ({...current, index: next}));
+            }
+            if (insightsStatus.current === 'loading') {
+                // One on its way may have been read before the write.
+                loadInsights().catch(notifyError);
+            }
+            const chosen = selectedRef.current;
+            if (chosen === id) {
+                putRelated(items);
+            } else if (chosen === other) {
+                loadRelated(other);
+            }
+            if (chosen === id || chosen === other) {
+                loadSections(chosen, true);
+            }
+        },
+        /**
+         * Take out what the server no longer has.
+         *
+         * @param {Array} ids The competencies.
+         * @returns {void}
+         */
+        drop: (ids) => ids.forEach(dropGone),
+    };
     /**
      * Turn picking by area on or off, and say so, with the ways of the keyboard, for which it does nothing.
      *
@@ -5923,9 +6112,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                     toast.notice.back();
                     toast.notice.undo?.();
                 }}
-                onAgain={(flight) => {
-                    moves.again(flight);
-                    giveFocusBack({kind: 'layer'}, itemKey(flight.ask.id));
+                onAgain={(lost) => {
+                    moves.again(lost);
+                    giveFocusBack({kind: 'layer'}, itemKey('ask' in lost ? lost.ask.id : lost.a));
                 }}
                 onClose={() => {
                     const place = focusPlace(document.activeElement, rootRef.current);
@@ -5938,6 +6127,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 }}
                 onTold={() => moves.closeToast(false)}
                 onRoom={onRoom}
+                onPressed={messagePressed}
             />
         ) : null;
     };
@@ -6084,7 +6274,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                     <div
                         className="local-dimensions-hubv2-panes"
                         ref={panesBox}
-                        onPointerDownCapture={() => {
+                        onPointerDownCapture={(event) => {
+                            pressedAt.current = {x: event.clientX, y: event.clientY};
                             // Before the press gives the focus, and the Tab stop, to what it is on.
                             stops.current = {outline: outlineStop.activeRef.current, map: mapStop.activeRef.current};
                         }}
@@ -6155,7 +6346,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                         ) : null}
                         {panes.map ? (
                             <div
-                                className="local-dimensions-hubv2-canvas"
+                                className={canvasClass(lines.crowded)}
                                 role="region"
                                 aria-label={labels.hubv2_canvas}
                                 aria-describedby={heads.length > 0 ? COLUMNS_ID : undefined}
@@ -6169,8 +6360,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 onClickCapture={(event) => {
                                     const card = cardAt(event);
                                     if (!card) {
+                                        // Before React Flow, which lets go of the current card for a press on its ground.
+                                        if (lines.press(event)) {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                        }
                                         return;
                                     }
+                                    lines.close();
                                     // A click with a key held picks the card, before React Flow selects the node.
                                     if (pickClick(card.id, 'map', event)) {
                                         event.preventDefault();
@@ -6210,8 +6407,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 <CanvasContext.Provider value={canvasActions}>
                                     <ReactFlow<CanvasNode, CanvasEdge>
                                         nodes={nodes}
-                                        edges={graph.edges}
+                                        edges={edges}
                                         nodeTypes={NODE_TYPES}
+                                        edgeTypes={EDGE_TYPES}
                                         onNodesChange={onNodesChange}
                                         onMove={(event, viewport) => viewfeed.publish(viewport)}
                                         // The workspace's own keyboard (walk) replaces the library's: no tabindex 0 on
@@ -6220,9 +6418,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                         nodesDraggable={false}
                                         nodesConnectable={false}
                                         edgesFocusable={false}
-                                        // The selected card's edges, its related ones too, stay under the other cards.
+                                        // The selected card's edges stay under the other cards.
                                         elevateEdgesOnSelect={false}
                                         selectNodesOnDrag={false}
+                                        // A hand that means to stay still goes a little way: that is a press on a card or on a
+                                        // line, and no pan.
+                                        paneDragThreshold={REACH}
                                         deleteKeyCode={null}
                                         selectionKeyCode={null}
                                         multiSelectionKeyCode={null}
@@ -6240,9 +6441,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                     >
                                         <Background variant={BackgroundVariant.Dots} gap={18} size={1}
                                             className="local-dimensions-hubv2-dots" />
+                                        <LineMarks
+                                            canvas={canvasRef}
+                                            lines={lines.lines}
+                                            positions={graph.positions}
+                                            open={lines.open}
+                                            read={readViewport}
+                                            may={lines.hears}
+                                        />
                                     </ReactFlow>
                                 </CanvasContext.Provider>
                                 {areaLayer()}
+                                {lines.onmap}
                                 <div className="local-dimensions-hubv2-mapslot">
                                     <MapFoot
                                         labels={labels}
@@ -6259,6 +6469,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                         onMinimap={(shown) => keep({minimap: shown})}
                                         legend={legendprops}
                                         onRoom={setFootroom}
+                                        line={lines.atfoot}
                                     />
                                     {message('map')}
                                 </div>

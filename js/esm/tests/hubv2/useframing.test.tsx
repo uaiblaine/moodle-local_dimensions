@@ -26,7 +26,7 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
-import {OVERLAYS, coveredFoot, measureMap, useFraming} from '../../src/hubv2/useframing';
+import {OVERLAYS, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 import type {MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import type {MapBack} from '../../src/hubv2/useview';
@@ -36,6 +36,7 @@ const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
 let foot = 40;
 let view: Viewport;
 let card: Rect | null;
+let beside: {cards: number, over: number, rtl: boolean};
 let bare: Rect | null;
 let frames: (() => void)[];
 let refit: () => void;
@@ -87,7 +88,8 @@ const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, d
     const canvas = useRef<HTMLDivElement>(null);
     ({fit: refit, zoom: zoomed, place, isWhole} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
-        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, onView, onStands,
+        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, beside: () => beside,
+        onView, onStands,
     }));
     return room === 0 ? null : (
         <div ref={canvas} data-testid="canvas">
@@ -110,6 +112,7 @@ beforeEach(() => {
     foot = 40;
     view = {x: 0, y: 0, zoom: 1};
     card = {x: 340, y: 340, width: 200, height: 72};
+    beside = {cards: 532, over: 0, rtl: false};
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare] = [null, null, 0, null];
@@ -362,6 +365,21 @@ describe('a map that gets smaller or larger', () => {
         });
     };
 
+    it('waits for the size though something comes to its foot with it, as the peek does on a page made narrow', async() => {
+        card = {x: 340, y: 100, width: 200, height: 72};
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        map = {...map, width: 420};
+        // React Flow has not heard of the size yet, and would centre by the old one.
+        rerender(<Canvas room={40} dock={116} />);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        resized();
+        act(() => {
+            jest.advanceTimersByTime(120);
+        });
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
     it('brings back a card that was in sight, by the least and at the same zoom, once the size rests', async() => {
         card = {x: 340, y: 100, width: 200, height: 72};
         await become({width: 420});
@@ -478,6 +496,37 @@ describe('the way back to the whole tree', () => {
         refit();
         expect(bottoms()).toEqual(['176px']);
     });
+
+    it('counts the relations\' lines as they are drawn now, in the width the map has', async() => {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => 600});
+        render(<Canvas room={40} />);
+        await settle();
+        flow.fitView.mockClear();
+        refit();
+        beside = {cards: 532, over: 100, rtl: false};
+        refit();
+        delete (HTMLElement.prototype as {clientWidth?: number}).clientWidth;
+        expect(flow.fitView.mock.calls.map((call) => (call as unknown as [{padding: {right: string}}])[0].padding.right))
+            .toEqual(['32px', '97px']);
+    });
+
+    it.each([[false, {right: '64px', left: '16px'}], [true, {right: '16px', left: '64px'}]])(
+        'keeps a narrow map\'s margin and gives the lines their side of it (right to left: %s)', async(rtl, sides) => {
+            Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => 374});
+            jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']});
+            opening = {top: {x: 300, y: 100}, current: null};
+            beside = {cards: 532, over: 100, rtl};
+            render(<Canvas room={40} />);
+            await settle();
+            await act(async() => {
+                refit();
+                jest.advanceTimersByTime(350);
+            });
+            jest.useRealTimers();
+            delete (HTMLElement.prototype as {clientWidth?: number}).clientWidth;
+            expect((flow.fitView.mock.lastCall as unknown as [{padding: object}])[0].padding)
+                .toEqual({...sides, top: '40px', bottom: '56px'});
+        });
 });
 
 describe('the map of a narrow workspace', () => {
@@ -587,7 +636,8 @@ describe('what covers the map\'s foot', () => {
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
             ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-fartools', '.local-dimensions-hubv2-maptools',
-                '.local-dimensions-hubv2-legend', '.react-flow__minimap']);
+                '.local-dimensions-hubv2-legend', '.react-flow__minimap',
+                '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast', '.local-dimensions-hubv2-linetools']);
     });
 });
 
@@ -617,5 +667,31 @@ describe('what the page shows of the map', () => {
 
     it('is the whole map where the page hardly shows it: it will be scrolled to', () => {
         expect(viewTo(100)).toEqual({width: 600, height: 500, from: 0, to: 500});
+    });
+});
+
+describe('showing the map for what is asked by a key', () => {
+    /**
+     * How far the page scrolls for a map of 500 pixels in a window of 768.
+     *
+     * @param {number} top Where the map begins.
+     * @param {boolean} narrow Whether the panes stand one under the other.
+     * @returns {number} The distance.
+     */
+    const scrolled = (top: number, narrow: boolean): number => {
+        const scrollBy = jest.fn();
+        window.scrollBy = scrollBy;
+        const canvas = document.createElement('div');
+        canvas.getBoundingClientRect = () => at(0, top, 600, 500);
+        showMap(canvas, narrow);
+        return scrollBy.mock.calls.reduce((sum, [{top: by}]) => sum + by, 0);
+    };
+
+    it('scrolls to one under the window\'s end, and to a part of one where nothing stands beside it', () => {
+        expect([scrolled(800, true), scrolled(400, true), scrolled(200, true)]).toEqual([532, 132, 0]);
+    });
+
+    it('leaves one beside the tree alone, unless the page hardly shows it', () => {
+        expect([scrolled(400, false), scrolled(700, false)]).toEqual([0, 432]);
     });
 });

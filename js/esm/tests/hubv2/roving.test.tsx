@@ -21,7 +21,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {useRef} from 'react';
+import {useMemo, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {navOrder} from '../../src/hubv2/keynav';
 import {useRoving} from '../../src/hubv2/roving';
@@ -38,14 +38,15 @@ let stop: Roving;
 let chosen: number | null = null;
 
 /**
- * A pane of two items, and a button before it.
+ * A pane of two items with a toolbar beside them, and a button before it.
  *
  * @param {object} props The tree it is over.
  * @returns {ReactNode} The pane.
  */
 const Pane = ({over = tree}: {over?: Tree}): ReactNode => {
     const container = useRef<HTMLDivElement>(null);
-    stop = useRoving({order: over === tree ? order : navOrder(over), tree: over, selected: chosen, container, item: '[data-id]',
+    const walk = useMemo(() => (over === tree ? order : navOrder(over)), [over]);
+    stop = useRoving({order: walk, tree: over, selected: chosen, container, item: '[data-id]',
         keyOf: (element) => element.dataset.id,
         find: (key) => container.current?.querySelector<HTMLElement>(`[data-id="${key}"]`) ?? null, onEnter});
     return (
@@ -54,6 +55,7 @@ const Pane = ({over = tree}: {over?: Tree}): ReactNode => {
             <div ref={container} onFocus={stop.onFocus} onBlur={stop.onBlur}>
                 <div data-id="f" tabIndex={-1}><button type="button">Inside</button></div>
                 <div data-id="c1" tabIndex={-1} />
+                <button type="button" className="tool">Toolbar</button>
             </div>
         </>
     );
@@ -100,6 +102,44 @@ describe('the focus that comes to a pane', () => {
         act(() => stop.focusKey('c1'));
         expect(document.activeElement).toHaveAttribute('data-id', 'c1');
         expect(onEnter).not.toHaveBeenCalled();
+    });
+});
+
+describe('an item that is not drawn yet', () => {
+    const later = createTree({items: [{id: 1, parentid: 0} as StructureNode, {id: 3, parentid: 0} as StructureNode], total: 2});
+    let frames: FrameRequestCallback[] = [];
+    beforeEach(() => {
+        frames = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    });
+    afterEach(() => jest.restoreAllMocks());
+    /**
+     * Ask for the third, and draw it a frame later.
+     *
+     * @param {string|null} took The element that took the focus meanwhile.
+     * @returns {string|null} What has the focus once it is drawn.
+     */
+    const asked = (took: string | null): string | null => {
+        render(<Pane over={later} />);
+        // What had it went with the pane it was in: the focus is on nothing.
+        act(() => stop.focusKey('c3'));
+        if (took) {
+            focus(took, true);
+        }
+        const item = document.createElement('div');
+        item.dataset.id = 'c3';
+        item.tabIndex = -1;
+        document.querySelector('[data-id="c1"]')?.after(item);
+        act(() => frames.splice(0).forEach((frame) => frame(0)));
+        const now = document.activeElement as HTMLElement;
+        return now.dataset.id ?? now.textContent;
+    };
+
+    it('has the focus as it comes, and not from what took it meanwhile', () => {
+        expect(asked(null)).toBe('c3');
+        document.body.replaceChildren();
+        // A toolbar that opened in the pane, and is no item of it.
+        expect(asked('.tool')).toBe('Toolbar');
     });
 });
 

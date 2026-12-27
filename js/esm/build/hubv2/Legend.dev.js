@@ -17,35 +17,40 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useId } from "react";
 import { useHeldFocus } from "./heldfocus";
+const SIGNLINES = {
+  solid: "local-dimensions-hubv2-signline",
+  dashed: "local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dashed",
+  dotted: "local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dotted"
+};
 const Sign = /* @__PURE__ */ __name(({ entry, tree }) => {
   if (tree) {
     if (entry.row?.dashed) {
       return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ometa-unused", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-        lineNumber: 61,
+        lineNumber: 68,
         columnNumber: 20
       });
     }
     return entry.row?.icon ? /* @__PURE__ */ jsxDEV("i", { className: `fa ${entry.row.icon}`, "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 63,
+      lineNumber: 70,
       columnNumber: 34
     }) : null;
   }
   return /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-sign", "aria-hidden": "true", children: [
-    entry.line ? /* @__PURE__ */ jsxDEV("span", { className: entry.line === "dashed" ? "local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dashed" : "local-dimensions-hubv2-signline" }, void 0, false, {
+    entry.line ? /* @__PURE__ */ jsxDEV("span", { className: SIGNLINES[entry.line] }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 68,
+      lineNumber: 75,
       columnNumber: 17
     }) : null,
     entry.swatch ? /* @__PURE__ */ jsxDEV("span", { className: `local-dimensions-hubv2-swatchbox ${entry.swatch}` }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 72,
+      lineNumber: 77,
       columnNumber: 29
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-    lineNumber: 66,
+    lineNumber: 73,
     columnNumber: 9
   });
 }, "Sign");
@@ -54,26 +59,26 @@ const Entries = /* @__PURE__ */ __name(({ entries, tree }) => {
   return shown.length === 0 ? null : /* @__PURE__ */ jsxDEV("ul", { className: "local-dimensions-hubv2-legend-entries list-unstyled mb-0", children: shown.map((entry) => /* @__PURE__ */ jsxDEV("li", { "data-entry": entry.key, children: [
     /* @__PURE__ */ jsxDEV(Sign, { entry, tree }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 89,
+      lineNumber: 94,
       columnNumber: 21
     }),
     /* @__PURE__ */ jsxDEV("span", { children: entry.label }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 90,
+      lineNumber: 95,
       columnNumber: 21
     }),
     entry.count === null ? null : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-count", children: entry.count }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 91,
+      lineNumber: 96,
       columnNumber: 52
     })
   ] }, entry.key, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-    lineNumber: 88,
+    lineNumber: 93,
     columnNumber: 17
   })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-    lineNumber: 86,
+    lineNumber: 91,
     columnNumber: 9
   });
 }, "Entries");
@@ -104,69 +109,69 @@ const Legend = /* @__PURE__ */ __name((props) => {
           view.title,
           /* @__PURE__ */ jsxDEV("i", { className: `fa ${folded ? "fa-chevron-up" : "fa-chevron-down"}`, "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 138,
+            lineNumber: 143,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 136,
+          lineNumber: 141,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-title", children: view.title }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 140,
+          lineNumber: 145,
           columnNumber: 17
         }),
         view.about ? /* @__PURE__ */ jsxDEV("span", { id: about, className: "visually-hidden", children: view.about }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 141,
+          lineNumber: 146,
           columnNumber: 27
         }) : null,
         view.status === "reading" ? /* @__PURE__ */ jsxDEV("span", { role: "status", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 144,
+            lineNumber: 149,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: labels.hubv2_insights_loading }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 145,
+            lineNumber: 150,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 143,
+          lineNumber: 148,
           columnNumber: 17
         }) : null,
         open ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-legend-body", children: [
           view.status === "failed" ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-failed", role: "alert", children: [
             /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_insights_failed }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-              lineNumber: 152,
+              lineNumber: 157,
               columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-              lineNumber: 153,
+              lineNumber: 158,
               columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 151,
+            lineNumber: 156,
             columnNumber: 25
           }) : null,
           /* @__PURE__ */ jsxDEV(Entries, { entries: view.entries, tree }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 158,
+            lineNumber: 163,
             columnNumber: 21
           }),
           view.notice ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-legend-notice", children: view.notice }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 159,
+            lineNumber: 164,
             columnNumber: 36
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-          lineNumber: 149,
+          lineNumber: 154,
           columnNumber: 17
         }) : null,
         view.list ? /* @__PURE__ */ jsxDEV(
@@ -182,12 +187,12 @@ const Legend = /* @__PURE__ */ __name((props) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-list", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-                lineNumber: 173,
+                lineNumber: 178,
                 columnNumber: 21
               }),
               folded ? null : /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_lens_list }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-                lineNumber: 174,
+                lineNumber: 179,
                 columnNumber: 38
               })
             ]
@@ -196,7 +201,7 @@ const Legend = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-            lineNumber: 163,
+            lineNumber: 168,
             columnNumber: 17
           }
         ) : null
@@ -206,7 +211,7 @@ const Legend = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Legend.tsx",
-      lineNumber: 128,
+      lineNumber: 133,
       columnNumber: 9
     }
   );
