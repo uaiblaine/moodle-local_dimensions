@@ -287,10 +287,15 @@ buttons would leave no room for shows only the "more" button (and the root its "
 it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it,
 and its keys and gestures do nothing; core checks the right again on every change.
 
+**Keyboard shortcuts**, the question mark in the bar, opens the list of the keys, and of what the mouse does beside them, for who is
+looking: a reader's has none that changes anything, and a Mac's has its own caps. **?** opens it too, on an item of the outline or the
+map and on the bar's buttons, and so do the commands. In a bar as narrow as a phone's, where only a finger points, the button is left out.
+
 | Where | Key | What it does |
 |---|---|---|
 | Anywhere in the workspace | Ctrl+K (Cmd+K on a Mac), or **Commands** | The command palette: the actions on the selected competency, "Go to" a competency by name or ID number, and the views, the lenses, Check structure, Expand all, Collapse all, Add competency, the framework summary, **Refresh** and **Expand the workspace** |
 | | F8, Shift+F8 | The next or the previous finding of the structure check: its competency is selected and has the focus |
+| On an item of the outline or the map, or a button of the bar | ? | The list of the keys |
 | On an item of the outline or the map | Shift+F10 or the context-menu key, or a right click | The item's menu (also the toolbar's "more" button); on the root, the framework's |
 | | Alt+Enter, or a double click | The item's edit form, in a window; on the root, the framework's |
 | | Alt+Up, Alt+Down | Move the competency up or down among its siblings |

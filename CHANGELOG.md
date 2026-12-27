@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the list of the keys in the hub's workspace
+
+Version `2026100577`.
+
+- **Keyboard shortcuts**, a button of the bar, opens the list of the workspace's keys, and of what the mouse does beside them. *?* opens it
+  as well, on any item of the outline or the map and on the bar's buttons, never in a field; so do the commands. It holds what the person
+  can do: a reader is told of no key that changes anything, and where only a finger points nothing is said of the mouse.
+- It takes the place of the line of keys at the outline's foot, which gives the outline about 110 px more.
+- A Mac's caps stand in the order of its own menus, ⌥ ⇧ ⌘, and *Delete* is ⌦ there, since the key a Mac calls Delete is another one. They
+  read left to right in every language.
+
+### Fixed: low windows, pages written right to left and forced colours
+
+Version `2026100577`.
+
+- **The last items of a menu could not be reached in a low window**, as on a phone lying down or a page at 200 %. A menu is no taller than
+  the window, scrolls by itself, has its foot shaded while more is below, and brings what the arrows reach into sight. Nor is it wider than
+  the window at 400 %.
+- **A dialogue's buttons were under the keyboard of a phone.** Dialogues and the lists of the bar are as tall as what is in sight.
+- *Set appearance* and *Set the rule…* scroll as a whole in a window under 480 px high, where their buttons ran out of it.
+- **On a page written right to left** the windows had no veil and nothing had a shadow: core dropped the 26 colours of the stylesheet that
+  were written `rgb(255 255 255 / 72%)`. They are written `rgba(255, 255, 255, 0.72)`, the same colour. Tooltips stand over the middle of
+  their button again, the arrows of four actions point the right way, and *Move to…*, the bar and the copy that is dragged cut a name at its
+  end.
+- **With the system's forced colours** what only a ground said has an edge: the row a dragged one would go into, the parent chosen for a
+  move, the row being moved, the button whose menu is open, the lines between groups, the message about a move, what is being read. The
+  current row keeps its edge while it is open.
+
 ### Changed: linking courses and activities in the hub's workspace
 
 Version `2026100575`.

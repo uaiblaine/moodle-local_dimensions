@@ -21,6 +21,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
+ *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -29,6 +31,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { enter } from "./dialogstack";
 import { watchFocus } from "./layerfocus";
+import { WINDOW, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"], a[href]';
 const pageOf = /* @__PURE__ */ __name((element) => {
   let page = element;
@@ -57,6 +60,10 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   const place = useRef(null);
   const latest = useRef({ onLostFocus, returnTo });
   latest.current = { onLostFocus, returnTo };
+  useInSight(({ height, top }) => {
+    veil.current?.style.setProperty(WINDOW, `${height}px`);
+    veil.current?.style.setProperty("top", `${top}px`);
+  });
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialFocus.current?.focus();
@@ -138,12 +145,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 185,
+        lineNumber: 193,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 183,
+      lineNumber: 191,
       columnNumber: 9
     }),
     document.body
@@ -151,13 +158,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 197,
+      lineNumber: 205,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 197,
+    lineNumber: 205,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

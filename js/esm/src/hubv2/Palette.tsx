@@ -32,8 +32,9 @@
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 import {notifyError} from './amd';
-import {ariaShortcut, shortcutCaps} from './commands';
+import {ariaShortcut, iconClass, shortcutCaps} from './commands';
 import Dialog from './Dialog';
+import Keys from './Keys';
 import {flatEntries, paletteGroups, searchable, stepEntry} from './paletteitems';
 import type {PaletteEntry} from './paletteitems';
 import {track} from './pending';
@@ -210,14 +211,10 @@ const Palette = (props: PaletteProps): ReactNode => {
                                     aria-keyshortcuts={entry.shortcut ? ariaShortcut(entry.shortcut, mac) : undefined}
                                     onClick={() => run(entry)}
                                 >
-                                    <i className={`fa ${entry.icon} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />
+                                    <i className={`${iconClass(entry)} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />
                                     <span className="local-dimensions-hubv2-menu-label">{entry.label}</span>
                                     {entry.hint ? <span className="local-dimensions-hubv2-palette-hint">{entry.hint}</span> : null}
-                                    {entry.shortcut ? (
-                                        <span className="local-dimensions-hubv2-keys" aria-hidden="true">
-                                            {shortcutCaps(entry.shortcut, mac).map((cap) => <kbd key={cap}>{cap}</kbd>)}
-                                        </span>
-                                    ) : null}
+                                    {entry.shortcut ? <Keys caps={shortcutCaps(entry.shortcut, mac)} /> : null}
                                 </div>
                             );
                         })}
@@ -229,9 +226,9 @@ const Palette = (props: PaletteProps): ReactNode => {
                 {hits !== null ? fillCount(labels, 'hubv2_searchresults', hits.total) : ''}
             </div>
             <div className="local-dimensions-hubv2-palette-foot" aria-hidden="true">
-                <span><kbd>↑</kbd><kbd>↓</kbd>{labels.hubv2_palette_keys_move}</span>
-                <span><kbd>Enter</kbd>{labels.hubv2_palette_keys_run}</span>
-                <span><kbd>Esc</kbd>{labels.hubv2_palette_keys_close}</span>
+                <span><Keys caps={['↑', '↓']} />{labels.hubv2_palette_keys_move}</span>
+                <span><Keys caps={['Enter']} />{labels.hubv2_palette_keys_run}</span>
+                <span><Keys caps={['Esc']} />{labels.hubv2_palette_keys_close}</span>
             </div>
         </Dialog>
     );

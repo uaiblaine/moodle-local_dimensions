@@ -1,0 +1,1 @@
+s/bar-title \{\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    \/\* Cut at its own end, as in the tree\. \*\/\n    text-align: left;\n    unicode-bidi: plaintext;/bar-title {\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;/;

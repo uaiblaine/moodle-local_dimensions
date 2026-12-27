@@ -39,6 +39,8 @@ export type PaletteEntry = {
     id: string,
     label: string,
     icon: string,
+    // Whether its icon turns with the page.
+    turns?: boolean,
     // A quiet note at the end of the line: a competency's path and ID number.
     hint?: string,
     shortcut?: Shortcut,

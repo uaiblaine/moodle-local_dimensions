@@ -54,6 +54,7 @@ const ACTIONS = [
     group: 1,
     label: "hubv2_cmd_quicksibling",
     icon: "fa-turn-down",
+    turns: true,
     shortcut: { key: "Enter", mod: true },
     outlineonly: true,
     changes: true
@@ -64,6 +65,7 @@ const ACTIONS = [
     group: 1,
     label: "hubv2_cmd_quickchild",
     icon: "fa-indent",
+    turns: true,
     shortcut: { key: "Enter", mod: true, shift: true },
     outlineonly: true,
     offmenu: true,
@@ -111,7 +113,7 @@ const ACTIONS = [
   { id: "fwduplicate", scope: "framework", group: 2, label: "central_frameworks_duplicate", icon: "fa-copy" },
   { id: "fwexport", scope: "framework", group: 2, label: "hubv2_fw_export", icon: "fa-download" },
   { id: "fwdelete", scope: "framework", group: 3, label: "hubv2_fw_delete", icon: "fa-trash", danger: true },
-  { id: "moveroot", scope: "move", group: 1, label: "hubv2_moveroot", icon: "fa-turn-up", changes: true },
+  { id: "moveroot", scope: "move", group: 1, label: "hubv2_moveroot", icon: "fa-turn-up", turns: true, changes: true },
   { id: "movecancel", scope: "move", group: 1, label: "hubv2_movecancel", icon: "fa-xmark" },
   {
     id: "undomove",
@@ -153,13 +155,29 @@ const ACTIONS = [
     icon: "fa-arrow-up",
     shortcut: { key: "F8", shift: true }
   },
-  { id: "backfindings", scope: "workspace", group: 5, label: "hubv2_cmd_backfindings", icon: "fa-arrow-left" },
+  {
+    id: "backfindings",
+    scope: "workspace",
+    group: 5,
+    label: "hubv2_cmd_backfindings",
+    icon: "fa-arrow-left",
+    turns: true
+  },
+  {
+    id: "shortcuts",
+    scope: "workspace",
+    group: 6,
+    label: "hubv2_keys",
+    icon: "fa-regular fa-circle-question",
+    shortcut: { key: "?" }
+  },
   { id: "fwnew", scope: "structures", group: 1, label: "central_frameworks_new", icon: "fa-plus" },
   { id: "fwimport", scope: "structures", group: 1, label: "central_frameworks_import_title", icon: "fa-upload" },
   { id: "bulkappearance", scope: "bulk", group: 1, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
   { id: "bulkmove", scope: "bulk", group: 1, label: "hubv2_bulk_move", icon: "fa-folder-tree", changes: true },
   { id: "bulkdelete", scope: "bulk", group: 2, label: "hubv2_bulk_delete", icon: "fa-trash", danger: true, changes: true }
 ];
+const iconClass = /* @__PURE__ */ __name(({ icon, turns }) => `fa ${icon ?? "fa-circle"}${turns ? " local-dimensions-hubv2-chevron" : ""}`, "iconClass");
 const VIEW_ACTIONS = { viewoutline: "outline", viewmap: "map", viewboth: "both" };
 const LENS_ACTIONS = {
   lensnone: "none",
@@ -299,12 +317,15 @@ const menuActionsFor = /* @__PURE__ */ __name((context) => {
 }, "menuActionsFor");
 const withMod = /* @__PURE__ */ __name((key) => !!(key.ctrlKey || key.metaKey), "withMod");
 const bare = /* @__PURE__ */ __name((key) => !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey, "bare");
-const findingCommand = /* @__PURE__ */ __name((key) => {
-  if (key.key !== "F8" || key.altKey || withMod(key)) {
+const lookingCommand = /* @__PURE__ */ __name((key) => {
+  if (key.altKey || withMod(key)) {
     return null;
   }
-  return key.shiftKey ? "prevfinding" : "nextfinding";
-}, "findingCommand");
+  if (key.key === "F8") {
+    return key.shiftKey ? "prevfinding" : "nextfinding";
+  }
+  return key.key === "?" ? "shortcuts" : null;
+}, "lookingCommand");
 const sharedCommand = /* @__PURE__ */ __name((key) => {
   if (key.key === "F10" && key.shiftKey && !key.altKey && !withMod(key) || key.key === "ContextMenu" && bare(key)) {
     return "menu";
@@ -314,9 +335,9 @@ const sharedCommand = /* @__PURE__ */ __name((key) => {
   if (letter && withMod(key) && !key.altKey && !key.shiftKey) {
     return letter;
   }
-  const finding = findingCommand(key);
-  if (finding) {
-    return finding;
+  const looking = lookingCommand(key);
+  if (looking) {
+    return looking;
   }
   const alted = { ArrowUp: "moveup", ArrowDown: "movedown", Enter: "edit" };
   if (key.altKey && !withMod(key) && !key.shiftKey && alted[key.key]) {
@@ -335,21 +356,22 @@ const authoringCommand = /* @__PURE__ */ __name((key) => {
   return null;
 }, "authoringCommand");
 const shortcutAction = /* @__PURE__ */ __name((key, pane) => sharedCommand(key) ?? (pane === "outline" ? authoringCommand(key) : null), "shortcutAction");
-const KEY_CAPS = { ArrowUp: "\u2191", ArrowDown: "\u2193", ArrowLeft: "\u2190", ArrowRight: "\u2192", Delete: "Del" };
+const KEY_CAPS = {
+  ArrowUp: "\u2191",
+  ArrowDown: "\u2193",
+  ArrowLeft: "\u2190",
+  ArrowRight: "\u2192",
+  Delete: "Del",
+  Escape: "Esc",
+  ContextMenu: "\u2630"
+};
+const SPOKEN = { "\u2318": "Command", "\u2325": "Option", "\u21E7": "Shift", "\u2326": "Forward Delete", "\u2630": "Menu" };
 const shortcutCaps = /* @__PURE__ */ __name((shortcut, mac) => {
-  const caps = [];
-  if (shortcut.mod) {
-    caps.push(mac ? "\u2318" : "Ctrl");
-  }
-  if (shortcut.alt) {
-    caps.push(mac ? "\u2325" : "Alt");
-  }
-  if (shortcut.shift) {
-    caps.push(mac ? "\u21E7" : "Shift");
-  }
-  caps.push(KEY_CAPS[shortcut.key] ?? shortcut.key);
-  return caps;
+  const held = mac ? [[shortcut.alt, "\u2325"], [shortcut.shift, "\u21E7"], [shortcut.mod, "\u2318"]] : [[shortcut.mod, "Ctrl"], [shortcut.alt, "Alt"], [shortcut.shift, "Shift"]];
+  const cap = mac && shortcut.key === "Delete" ? "\u2326" : KEY_CAPS[shortcut.key] ?? shortcut.key;
+  return [...held.filter(([on]) => on).map(([, sign]) => sign), cap];
 }, "shortcutCaps");
+const spokenShortcut = /* @__PURE__ */ __name((shortcut, mac) => shortcutCaps(shortcut, mac).map((cap) => SPOKEN[cap] ?? cap).join("+"), "spokenShortcut");
 const ariaShortcut = /* @__PURE__ */ __name((shortcut, mac) => {
   const parts = [];
   if (shortcut.mod) {
@@ -375,6 +397,7 @@ export {
   actionsFor,
   ariaShortcut,
   contextOf,
+  iconClass,
   isMac,
   lensAction,
   menuActionsFor,
@@ -382,6 +405,7 @@ export {
   shortcutAction,
   shortcutCaps,
   specOf,
+  spokenShortcut,
   waitsForMoves
 };
 //# sourceMappingURL=commands.dev.js.map

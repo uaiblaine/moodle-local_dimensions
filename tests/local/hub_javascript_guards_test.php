@@ -980,7 +980,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $host = $this->between($hub, 'movesHost.current = {', "\n    };");
         $this->assertMatchesRegularExpression('/^\s*taken,\s*$/m', $host);
         $this->assertMatchesRegularExpression(
-            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*setBarlayer\(null\);\s*\},/',
+            '/clear: \(\) => \{\s*setPalette\(false\);\s*setMenu\(null\);\s*setUsageWindow\(null\);\s*setBarlayer\(null\);\s*'
+                . 'setKeylist\(null\);\s*\},/',
             $host
         );
         $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
@@ -1020,10 +1021,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
             $this->assertStringNotContainsString($takes, $linked);
         }
         $this->assert_in_order($linked, ['putRead(fresh);', "rereadAfter('links');"]);
-        // Under any window the commands and the walk of the findings are no keys of the workspace's.
+        // Under any window the commands, the list of the keys and the walk of the findings are no keys of the workspace's.
         $this->assert_in_order($this->between($hub, 'const onRootKeyDown = (', "\n    };"), [
             'windows.some((layer) => layer !== null)',
             'return;',
+            'asksForKeys(event, event.target as Element)',
             'stepToFinding(',
             'setPalette(true);',
         ]);
@@ -1285,7 +1287,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_an_answer_that_comes_late_waits_for_what_is_open(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression(
-            '/const windows = \[moveDialog, question, bulk, usageWindow, deletion\.layer, addquestion\.layer, '
+            '/const windows = \[moveDialog, question, bulk, keylist, usageWindow, deletion\.layer, addquestion\.layer, '
                 . 'rules\.layer, links\.layer\];\s*'
                 . 'const layers = \[editor, \.\.\.windows, barlayer\];\s*'
                 . 'layersRef\.current = \[\.\.\.layers, dragged\]\.some\(\(layer\) => layer !== null\);/',

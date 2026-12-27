@@ -87,7 +87,7 @@ const draw = (props: Partial<OutlineProps> = {}) => {
         labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, moving: null, relatedcount: 2,
         active: 'c1', loading: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
         display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
-        hints: [], mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
+        mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
         impact: new Set(), multiselect: true, picked: new Set(), inside: new Map(), out: null, dragged: null, cue: null,
         message: null, room: 0, dock: 0, asked: false, landed: null,
     };
@@ -278,19 +278,16 @@ describe('a drag', () => {
         expect(toolsFor).not.toHaveBeenCalledWith(expect.anything(), true);
     });
 
-    it('is named among the keys at the foot, in a word', () => {
-        draw({hints: [{gesture: 'Drag', label: 'Move'}, {shortcut: {key: 'F2'}, label: 'Rename'}]});
-        expect([...document.querySelectorAll('kbd')].map((cap) => cap.textContent)).toEqual(['Drag', 'F2']);
-    });
 });
 
 describe('the message about a move', () => {
     it('comes right after the tree, so it is the next Tab stop, and the tree is given its room', () => {
-        draw({message: <button type="button">Undo</button>, room: 44, hints: [{shortcut: {key: 'F2'}, label: 'Rename'}]});
+        draw({message: <button type="button">Undo</button>, room: 44});
         const tree = screen.getByRole('tree');
         const slot = tree.nextElementSibling as HTMLElement;
         expect(slot.contains(screen.getByRole('button', {name: 'Undo'}))).toBe(true);
-        expect(slot.nextElementSibling?.textContent).toContain('Rename');
+        // Nothing of the tree's stands under it: the keys have a list of their own.
+        expect(slot.nextElementSibling).toBeNull();
         const foot = (tree.parentElement as HTMLElement).style.getPropertyValue('--local-dimensions-hubv2-treefoot');
         // With what it stands off the foot.
         expect(foot).toBe('calc(0.5rem + 56px)');
@@ -303,12 +300,10 @@ describe('the message about a move', () => {
             .toEqual(['calc(0.5rem + 136px)', 'calc(0.5rem + 56px)']);
     });
 
-    it('stays between the tree and the legend of a lens, which the keys follow', () => {
-        draw({message: <button type="button">Undo</button>, legend: <div>Legend</div>, hints: [{shortcut: {key: 'F2'},
-            label: 'Rename'}]});
+    it('stays between the tree and the legend of a lens', () => {
+        draw({message: <button type="button">Undo</button>, legend: <div>Legend</div>});
         const stand = screen.getByRole('tree').nextElementSibling;
         expect([...stand?.children ?? []].map((part) => part.textContent)).toEqual(['Undo', 'Legend']);
-        expect(stand?.nextElementSibling?.textContent).toContain('Rename');
     });
 
     /**

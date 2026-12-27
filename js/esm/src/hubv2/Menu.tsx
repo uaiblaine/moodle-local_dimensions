@@ -24,8 +24,9 @@
  *
  * It is drawn in a layer of its own on the page's body, fixed to the viewport under its anchor's real
  * bottom (menukeys.placeMenu), so neither the map nor the outline, both of which clip what overflows them,
- * can cut it. One opened by a right click hangs from the pointer's place on its anchor instead, and follows it as
- * the page scrolls. React still delivers its events through the workspace.
+ * can cut it. In a window too low for it, it scrolls, and what the arrows reach is brought into sight. One opened by a right
+ * click hangs from the pointer's place on its anchor instead, and follows it as the page scrolls. React still delivers its events
+ * through the workspace.
  *
  * @module     local_dimensions/hubv2/Menu
  * @copyright  2026 Anderson Blaine
@@ -35,10 +36,13 @@
 import {Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent, ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {ariaShortcut, shortcutCaps} from './commands';
+import {ariaShortcut, iconClass, shortcutCaps} from './commands';
 import type {Shortcut} from './commands';
+import Keys from './Keys';
 import {firstActive, menuKey, placeAtPoint, placeMenu} from './menukeys';
 import type {Box} from './menukeys';
+import {scrollToShow} from './outlinerows';
+import {WINDOW} from './visibleheight';
 
 /** How long a pause ends a type-ahead query, in milliseconds (as the outline's). */
 const TYPE_AHEAD_PAUSE = 500;
@@ -47,8 +51,9 @@ const TYPE_AHEAD_PAUSE = 500;
 export type MenuItem = {
     id: string,
     label: string,
-    // A Font Awesome class; an on/off choice draws its check box instead.
+    // A Font Awesome class, and whether it turns with the page; an on/off choice draws its check box instead.
     icon?: string,
+    turns?: boolean,
     shortcut?: Shortcut,
     disabled?: boolean,
     danger?: boolean,
@@ -143,7 +148,7 @@ const Glyph = ({item}: {item: MenuItem}): ReactNode => {
         return <span className="local-dimensions-hubv2-menu-box" aria-hidden="true"><i className="fa fa-check" /></span>;
     }
     return item.radio && !item.icon ? null
-        : <i className={`fa ${item.icon ?? 'fa-circle'} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />;
+        : <i className={`${iconClass(item)} local-dimensions-hubv2-menu-icon`} aria-hidden="true" />;
 };
 
 /**
@@ -165,22 +170,25 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
     latest.current = {onClose, anchor, at, pane, rtl};
 
     /**
-     * Put the menu under its anchor, above it or at the pointer; it closes when its anchor has left the page.
+     * Put the menu under its anchor, above it or at the pointer; it closes when its anchor has left the page. It is no taller
+     * than the window it is placed in, which a phone's own measure of the window is, with its bars.
      *
+     * @param {object} event The scroll or the resize that moved it; none as it opens. Its own scroll moves nothing.
      * @returns {void}
      */
-    const position = useCallback((): void => {
+    const position = useCallback((event?: Event): void => {
         const {anchor: from, at: point, pane: around, rtl: backwards} = latest.current;
         const element = box.current;
-        if (!element) {
+        if (!element || event?.target === element) {
             return;
         }
         if (!from.isConnected) {
             latest.current.onClose(false);
             return;
         }
-        const size = {width: element.offsetWidth, height: element.offsetHeight};
         const view = {width: window.innerWidth, height: window.innerHeight};
+        element.style.setProperty(WINDOW, `${view.height}px`);
+        const size = {width: element.offsetWidth, height: element.offsetHeight};
         const frombox = boxOf(from);
         const placement = point
             ? placeAtPoint({x: frombox.left + point.x, y: frombox.top + point.y}, size, view, backwards)
@@ -222,11 +230,18 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
         return () => document.removeEventListener('pointerdown', onPointer, true);
     }, []);
 
-    // The active item holds the focus.
+    // The active item holds the focus, and is in sight: the menu alone scrolls for it, never the page. The first one brings what is
+    // written over it.
     useEffect(() => {
-        if (active >= 0) {
-            buttons.current[active]?.focus({preventScroll: true});
+        const menu = box.current;
+        const item = buttons.current[active];
+        if (!menu || !item) {
+            return;
         }
+        item.focus({preventScroll: true});
+        const top = active === 0 ? 0 : item.offsetTop;
+        menu.scrollTop = scrollToShow(top, item.offsetTop + item.offsetHeight - top, menu.scrollTop, menu.clientHeight)
+            ?? menu.scrollTop;
     }, [active]);
 
     /**
@@ -291,11 +306,7 @@ const Menu = ({label, items, groups = {}, anchor, at, pane, rtl, mac, onRun, onC
             {item.radio && item.checked ? (
                 <i className="fa fa-check local-dimensions-hubv2-menu-tick" aria-hidden="true" />
             ) : null}
-            {item.shortcut ? (
-                <span className="local-dimensions-hubv2-keys" aria-hidden="true">
-                    {shortcutCaps(item.shortcut, mac).map((cap) => <kbd key={cap}>{cap}</kbd>)}
-                </span>
-            ) : null}
+            {item.shortcut ? <Keys caps={shortcutCaps(item.shortcut, mac)} /> : null}
         </button>
     );
 

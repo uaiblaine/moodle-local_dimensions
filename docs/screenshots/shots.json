@@ -192,6 +192,27 @@
     ]
   },
   {
+    "name": "hub-keys",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "The list of the workspace's keys, and of what the mouse does beside them, for whoever manages the structure",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": "[data-region=\"hub-bar\"] button[aria-keyshortcuts=\"?\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-keyswin table"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
     "name": "tracker",
     "user": "demo.student",
     "theme": "boost",

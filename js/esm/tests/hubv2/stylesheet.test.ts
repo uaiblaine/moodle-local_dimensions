@@ -341,7 +341,8 @@ describe('the window of a move in a low window of the browser', () => {
         const foot = parseFloat(rule(`${P}scrim`).padding.split(' ')[2]);
         const low = css.split('@media (max-height: 43.75rem) {')[1]?.split('\n}\n')[0] ?? '';
         const head = parseFloat((/scrim--rises \{\s+padding-top: ([\d.]+)rem/).exec(low)?.[1] ?? '');
-        const less = parseFloat((/movedialog \{\s+max-height: calc\(100vh - ([\d.]+)rem\)/).exec(low)?.[1] ?? '');
+        const least = /movedialog \{\s+max-height: calc\(var\(--local-dimensions-hubv2-window, 100vh\) - ([\d.]+)rem\)/;
+        const less = parseFloat(least.exec(low)?.[1] ?? '');
         expect([head, less]).toEqual([0.5, 0.5 + foot]);
     });
 });
@@ -358,20 +359,21 @@ describe('a dialogue in a window as low as a page at 200 per cent', () => {
     const there = (selector: string): string => low.split(`${selector} {`)[1]?.split('}')[0] ?? '';
 
     it('has the whole height but half a rem of the veil at each end', () => {
+        const whole = 'max-height: calc(var(--local-dimensions-hubv2-window, 100vh) - 1rem);';
         expect(there(`${P}scrim:not(.moodle-has-zindex)`)).toContain('padding-block: 0.5rem;');
-        expect(there(`${P}scrim:not(.moodle-has-zindex) > ${P}dialog`)).toContain('max-height: calc(100vh - 1rem);');
+        expect(there(`${P}scrim:not(.moodle-has-zindex) > ${P}dialog`)).toContain(whole);
         // Over a window too, where it stands lower otherwise.
         const over = there(`${P}scrim[inert] ~ ${P}scrim > ${P}question`);
-        expect([over.includes('top: 0;'), over.includes('max-height: calc(100vh - 1rem);')]).toEqual([true, true]);
+        expect([over.includes('top: 0;'), over.includes(whole)]).toEqual([true, true]);
     });
 
     it('scrolls as a whole when it warns of something, so that no word of it is cut nor its buttons out of reach', () => {
-        for (const box of ['question', 'bulkdialog']) {
-            expect(low).toContain(`${P}scrim > ${P}${box}${box === 'question' ? ',' : ' {'}`);
-            expect(low).toContain(`${P}scrim > ${P}${box} > ${P}dialog-body${box === 'question' ? ',' : ' {'}`);
-        }
-        expect(there(`${P}scrim > ${P}bulkdialog`)).toContain('overflow-y: auto;');
-        const body = there(`${P}scrim > ${P}bulkdialog > ${P}dialog-body`);
+        const boxes = ['question', 'window--fits', 'bulkdialog'].map((box) => `${P}scrim > ${P}${box}`);
+        const bodies = ['dialog-body', 'window-body', 'dialog-body'].map((body, index) => `${boxes[index]} > ${P}${body}`);
+        [boxes, bodies].forEach((list) => list.forEach((selector, index) =>
+            expect(low).toContain(`${selector}${index < 2 ? ',' : ' {'}`)));
+        expect(there(boxes[2])).toContain('overflow-y: auto;');
+        const body = there(bodies[2]);
         expect([body.includes('flex: none;'), body.includes('overflow-y: visible;')]).toEqual([true, true]);
     });
 
@@ -452,5 +454,91 @@ describe('what the theme\'s sheet, which comes after this one, sets with a class
             .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
             .filter((selector) => [...beside].some((name) => selector.endsWith(`.${name}`)) && weight(selector) < 2);
         expect(weak).toEqual([]);
+    });
+});
+
+describe('the height of the window', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('is what is in sight for everything that lies over the page, and the layout\'s for the panes alone', () => {
+        // The workspace's own height and the place it leaves are the page's, which a keyboard does not move.
+        const bare = css.replace(/\/\*[^]*?\*\//g, '').slice(css.replace(/\/\*[^]*?\*\//g, '').indexOf(`${P}layout {`))
+            .split('}').filter((part) => (/(?<!--local-dimensions-hubv2-window, )\b100(vh|dvh|svh)\b/).test(part))
+            .map((part) => part.split('{').slice(-2)[0].trim());
+        expect(bare).toEqual([`${P}layout`, `${P}gap`]);
+        expect(rule(`${P}scrim`)).toMatchObject({position: 'fixed', height: 'var(--local-dimensions-hubv2-window, 100%)'});
+    });
+
+    it('bounds a menu, which scrolls and lets no page scroll at its end', () => {
+        expect(rule(`${P}menu`)).toMatchObject({'max-height': 'calc(var(--local-dimensions-hubv2-window, 100dvh) - 1rem)',
+            'overflow-y': 'auto', 'overscroll-behavior': 'contain'});
+    });
+
+    it('has a menu shade its foot while more is below, and no more at its end or where the system paints the grounds', () => {
+        const {'background-image': layers, 'background-attachment': held} = rule(`${P}menu`);
+        // The first layer goes with the items and hides the second one, which stays, as the last of them comes.
+        expect(layers.split(/,\s+(?=linear)/).map((layer) => (/var\(--local-dimensions-([\w-]+)\)/).exec(layer)?.[1]))
+            .toEqual(['surface', 'control-line']);
+        expect(held).toBe('local, scroll');
+        expect(css.split('@media (forced-colors: active) {').some((block) =>
+            block.split('\n}\n')[0].includes(`${P}menu {\n        background-image: none;`))).toBe(true);
+    });
+});
+
+describe('a tooltip on a page written right to left', () => {
+    it('is moved back by half of itself the other way, in the balloon and in its arrow', () => {
+        // Core turns the left into a right and leaves the move alone.
+        const base = css.indexOf('\n.local-dimensions-tip::before {\n    content');
+        const turned = css.indexOf('.dir-rtl .local-dimensions-tip::after,\n.dir-rtl .local-dimensions-tip::before {\n'
+            + '    transform: translateX(50%);\n}');
+        expect(rule('.local-dimensions-tip::after')).toMatchObject({left: '50%', transform: 'translateX(-50%)'});
+        expect(turned).toBeGreaterThan(base);
+        // What begins or ends with its control is moved by nothing, and comes later at the same weight.
+        const none = [...css.matchAll(/([^{}]*\.local-dimensions-tip::after[^{}]*)\{[^{}]*transform: none;/g)];
+        expect(none.length).toBeGreaterThan(2);
+        none.forEach((match) => expect(match.index).toBeGreaterThan(turned));
+    });
+});
+
+describe('a name that is cut', () => {
+    it('is cut at its own end and begins at the row\'s, whatever language the page is in', () => {
+        const P = '.local-dimensions-hubv2-';
+        const names = ['oname', 'pick-name', 'dragcopy-name'].map((name) => P + name);
+        // The bar's two: the context, and the structure.
+        [...names, `${P}bar-contextname,\n${P}bar-title`].forEach((name) => expect(rule(name)).toMatchObject(
+            {'text-overflow': 'ellipsis', 'text-align': 'left', 'unicode-bidi': 'plaintext'}));
+    });
+});
+
+describe('forced colours', () => {
+    const P = '.local-dimensions-hubv2-';
+    const forced = css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').slice(1)
+        .map((block) => block.split('\n}\n')[0]).join('\n');
+    const there = [...forced.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, names, body]) =>
+        names.split(',').map((name): [string, string] => [name.trim(), body]));
+
+    it.each([
+        ['what is drawn while it is read', '.local-dimensions-sk-block', /border: 1px/],
+        ['the message about a move', `${P}movetoast`, /border: 1px/],
+        ['the line between a menu\'s groups', `${P}menu-sep`, /border-top: 1px solid;/],
+        ['the line between a toolbar\'s', `${P}tool-sep`, /border-inline-start: 1px solid;/],
+        ['a divider\'s grip', `${P}splitter-grip`, /border: 1px solid;/],
+        ['the row that would receive the one dragged', `${P}orow-into`, /outline: 2px solid highlight/],
+        ['the parent chosen for a move', `${P}pick--chosen`, /outline: 2px solid highlight/],
+        ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
+        ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
+    ])('show %s, which a ground alone says otherwise', (_, selector, edge) => {
+        expect(there.some(([name, body]) => name.endsWith(selector) && edge.test(body))).toBe(true);
+    });
+
+    it('outweigh what core takes off an item of a tree, and leave the focus its own ring', () => {
+        // Core's are [role="treeitem"][aria-expanded="true"] and [role="treeitem"]:not([aria-expanded="true"]):focus, in a sheet
+        // that comes later.
+        expect(css).toContain(`:root ${P}tree ${P}orow:focus-visible {`);
+        expect(css).toContain(`:root ${P}picklist ${P}pick:focus-visible {`);
+        const edges = there.filter(([name, body]) => /orow-|pick--/.test(name) && /outline: \d/.test(body)).map(([name]) => name);
+        expect(edges).toHaveLength(4);
+        // Three classes and an element: more than core's three, less than the ring's four.
+        edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });
 });

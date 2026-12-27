@@ -83,10 +83,10 @@
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {
-    LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, isMac, menuActionsFor,
-    opensSomething, shortcutAction, shortcutCaps, specOf, waitsForMoves,
+    LENS_ACTIONS, PALETTE_SHORTCUT, VIEW_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, iconClass, isMac,
+    menuActionsFor, opensSomething, shortcutAction, shortcutCaps, specOf, waitsForMoves,
 } from './commands';
-import type {ActionContext, ActionId, ActionView, KeyCommand, Shortcut} from './commands';
+import type {ActionContext, ActionId, ActionView, KeyCommand} from './commands';
 import AreaLayer from './AreaLayer';
 import Bar from './Bar';
 import type {BarLayer} from './Bar';
@@ -152,7 +152,7 @@ import {
 } from './keynav';
 import type {NameInfo, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
-import type {OutlineActions, OutlineEditor, OutlineHint} from './Outline';
+import type {OutlineActions, OutlineEditor} from './Outline';
 import {DISPLAY_MEMBERS, displayFrom, editorSlot, outlineRows} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight} from './scroller';
@@ -194,6 +194,8 @@ import {
 } from './repository';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
+import {ZOOM_KEYS, asksForKeys} from './shortcuts';
+import ShortcutsWindow from './ShortcutsWindow';
 import StructureButton from './StructureButton';
 import {shownIn} from './structurelist';
 import StructurePicker from './StructurePicker';
@@ -270,9 +272,6 @@ const MODAL_HIDDEN = 'modal:hidden.localdimensionshubv2';
 /** Card components by node type; module-level so React Flow sees the same object on every render. */
 const NODE_TYPES = {framework: FrameworkNode, competency: CompetencyNode, more: MoreNode};
 
-/** The keys that turn the mouse wheel into zoom: the wheel alone scrolls the page. */
-const ZOOM_KEYS = ['Control', 'Meta'];
-
 /** The height a card's toolbar takes above the card, in pixels, which a card brought into view leaves free. */
 const TOOLBAR_ROOM = 32;
 
@@ -292,7 +291,7 @@ type Walk = {had: Element | null, still: () => boolean};
 const TYPE_AHEAD_PAUSE = 500;
 
 /** The keys that are the workspace root's or the page's, whatever item has the focus. */
-const PAGE_KEYS: KeyCommand[] = ['palette', 'nextfinding', 'prevfinding', 'undomove'];
+const PAGE_KEYS: KeyCommand[] = ['palette', 'shortcuts', 'nextfinding', 'prevfinding', 'undomove'];
 
 /** How many first pages "Expand all" asks for at once. */
 const EXPAND_ALL_PARALLEL = 4;
@@ -476,6 +475,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // The commands' layers: a node's menu, the palette, "Move to", and the outline's inline editor.
     const [menu, setMenu] = useState<MenuState | null>(null);
     const [palette, setPalette] = useState(false);
+    // The list of the keys; null while it is closed, as every window is.
+    const [keylist, setKeylist] = useState<true | null>(null);
     // What of the bar is open, and its buttons, which have the focus again after what they opened.
     const [barlayer, setBarlayer] = useState<BarLayer | null>(null);
     const namebutton = useRef<HTMLButtonElement>(null);
@@ -622,7 +623,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     // would be told.
     const writes = useWrites();
     const layersRef = useRef(false);
-    const windows = [moveDialog, question, bulk, usageWindow, deletion.layer, addquestion.layer, rules.layer, links.layer];
+    const windows = [moveDialog, question, bulk, keylist, usageWindow, deletion.layer, addquestion.layer, rules.layer, links.layer];
     const layers = [editor, ...windows, barlayer];
     layersRef.current = [...layers, dragged].some((layer) => layer !== null);
     const {failure} = moves;
@@ -2949,6 +2950,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             case 'undomove':
                 moves.undo();
                 break;
+            case 'shortcuts':
+                setKeylist(true);
+                break;
             default:
                 break;
         }
@@ -3339,6 +3343,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
      * A menu of the bar or of the dock hands these keys on, as an item's does. The palette closes it and gives the focus back to
      * its button.
      *
+     * "?" opens the list of the keys from any item of the panes and from the bar's buttons (shortcuts.asksForKeys).
+     *
      * @param {object} event The key event.
      * @returns {void}
      */
@@ -3349,6 +3355,11 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         }
         const command = shortcutAction(event, 'map');
         if (palette || windows.some((layer) => layer !== null)) {
+            return;
+        }
+        if (asksForKeys(event, event.target as Element)) {
+            event.preventDefault();
+            runAction('shortcuts', null);
             return;
         }
         const barmenu = barMenuButton();
@@ -3767,7 +3778,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         layerOpen: () => layered() || menu !== null || drag.active(),
         taken,
         /**
-         * Close what may be opened while a move is read: the palette, a menu, the usage window.
+         * Close what may be opened while a move is read: the palette, a menu, the usage window, the list of the keys.
          *
          * @returns {void}
          */
@@ -3776,6 +3787,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             setMenu(null);
             setUsageWindow(null);
             setBarlayer(null);
+            setKeylist(null);
         },
         /**
          * Read again what a new parent changes: the rules, and what the panel says beside them.
@@ -3926,7 +3938,8 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             return;
         }
         const command = shortcutAction(event, from);
-        // The palette's key and the checker's walk are the workspace root's (onRootKeyDown), and undoing is the page's.
+        // The palette's key, that of the list of the keys and the checker's walk are the workspace root's (onRootKeyDown), and
+        // undoing is the page's.
         if (command !== null && PAGE_KEYS.includes(command)) {
             return;
         }
@@ -4694,35 +4707,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     };
 
     /**
-     * What the outline's foot names: for a manager the drag, where the pointer is a mouse's, and the authoring keys; the
-     * palette for everyone; F8 once the checker has findings.
-     *
-     * @returns {Array} The hints.
-     */
-    const outlineHints = (): OutlineHint[] => {
-        const hints: OutlineHint[] = [];
-        if (multiselect && !rowroom.coarse) {
-            hints.push({gesture: labels.hubv2_hint_drag, label: labels.hubv2_move});
-        }
-        if (framework.canmanage) {
-            const keys: [Shortcut, string][] = [
-                [{key: 'F10', shift: true}, labels.hubv2_hint_actions],
-                [{key: 'F2'}, labels.hubv2_cmd_rename],
-                [{key: 'Enter', mod: true}, labels.hubv2_cmd_quicksibling],
-                [{key: 'Enter', mod: true, shift: true}, labels.hubv2_cmd_quickchild],
-                [{key: '↑↓', alt: true}, labels.hubv2_hint_reorder],
-            ];
-            keys.forEach(([shortcut, label]) => hints.push({shortcut, label}));
-        }
-        hints.push({shortcut: PALETTE_SHORTCUT, label: labels.hubv2_commands});
-        // The checker's walk, once there is something to walk.
-        if (insightsState.index && insightsState.index.findings.length > 0) {
-            hints.push({shortcut: {key: 'F8'}, label: labels.hubv2_cmd_nextfinding});
-        }
-        return hints;
-    };
-
-    /**
      * The inline editor, drawn by the outline after its anchor's row or in place of the renamed one.
      *
      * @returns {object|null} The editor and its place, or null when none is open or its row is not drawn.
@@ -4770,6 +4754,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         // The one action whose words hold a number.
         label: view.spec.id === 'pickagain' ? fillCount(labels, view.spec.label, several.last()) : labels[view.spec.label],
         icon: view.spec.icon,
+        turns: view.spec.turns,
         shortcut: view.spec.shortcut,
     });
 
@@ -4833,6 +4818,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
         id: view.spec.id,
         label: labels[view.spec.label],
         icon: view.spec.icon,
+        turns: view.spec.turns,
         shortcut: view.spec.shortcut,
         disabled: view.state === 'disabled',
         danger: view.spec.danger,
@@ -4932,8 +4918,9 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
     );
 
     /**
-     * The tools at the bar's end: the lens, the check, the commands and the whole page. The last one is drawn wherever the page is
-     * covered, so that a finger has a way back, and goes with the press where the panes stand one under the other.
+     * The tools at the bar's end: the lens, the check, the commands, the keys and the whole page. The last one is drawn wherever
+     * the page is covered, so that a finger has a way back, and goes with the press where the panes stand one under the other.
+     * That of the keys is left out of a phone's bar, which it would take a line more: a keyboard there has "?", and the commands.
      *
      * @returns {object} The tools.
      */
@@ -4959,6 +4946,22 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             >
                 <i className="fa fa-terminal" aria-hidden="true" />
             </button>
+            {area.offered || !side.stacked ? (
+                <button
+                    type="button"
+                    className={`${BAR_TIP} local-dimensions-hubv2-iconbtn local-dimensions-hubv2-bartool`}
+                    data-dim-tip={`${labels.hubv2_keys} (?)`}
+                    aria-label={labels.hubv2_keys}
+                    aria-haspopup="dialog"
+                    aria-keyshortcuts="?"
+                    onClick={() => {
+                        setMenu(null);
+                        runAction('shortcuts', null);
+                    }}
+                >
+                    <i className={iconClass(specOf('shortcuts'))} aria-hidden="true" />
+                </button>
+            ) : null}
             {expanded || !side.stacked ? (
                 <button
                     type="button"
@@ -4992,6 +4995,20 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
             moduleoutcomes={props.moduleoutcomes}
             onClose={links.close}
             onLostFocus={() => ruleHost.current?.back(links.layer?.id ?? ROOT)}
+        />
+    ) : null);
+
+    /**
+     * The list of the keys.
+     *
+     * @returns {ReactNode} It, nothing while it is closed.
+     */
+    const keysWindow = (): ReactNode => (keylist ? (
+        <ShortcutsWindow
+            labels={labels}
+            viewer={{canmanage: framework.canmanage, mac, rtl, pointer: area.offered}}
+            onClose={() => setKeylist(null)}
+            onLostFocus={restoreFocus}
         />
     ) : null);
 
@@ -5057,6 +5074,7 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                         onLostFocus={restoreFocus}
                     />
                 ) : null}
+                {keysWindow()}
                 {form ? (
                     <FormWindow
                         labels={labels}
@@ -5621,7 +5639,6 @@ const Workspace = (props: HubProps & {labels: Labels}): ReactNode => {
                                     : toolsFor(row.id, 'outline', hovered, rowTools(rowroom, row.level)))}
                                 menuOpen={menuIn(menu, 'outline')}
                                 editor={outlineEditor()}
-                                hints={outlineHints()}
                                 mac={mac}
                                 marks={marks}
                                 findings={findingsmarked}

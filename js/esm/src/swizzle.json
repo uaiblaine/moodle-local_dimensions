@@ -75,6 +75,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/Keys": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Legend": {
     "eject": "risky",
     "wrap": "risky"
@@ -168,6 +172,10 @@
     "wrap": "risky"
   },
   "hubv2/Search": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ShortcutsWindow": {
     "eject": "risky",
     "wrap": "risky"
   },
