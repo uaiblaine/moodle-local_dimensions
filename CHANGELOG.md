@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [v5.2.0.2] - 2026-12-24
+## [v5.2.0.2] - 2026-12-27
 
 The corrections and improvements the Moodle 5.3 line received since v5.2-r1, carried to this branch. The new features
 that need Moodle 5.3 (the hub's React workspace and its map) stay there.
@@ -64,6 +64,11 @@ No database changes.
 
 ### Fixed: data that misled or was lost
 
+- **Colours are no longer lost on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
+  declaration whose colour is written `rgb(255 255 255 / 72%)`: the shadows and the veils were gone, and so were
+  the light text and buttons of a page's heading and the dark layer over its image. They are written
+  `rgba(255, 255, 255, 0.72)`, the same colour, and a test holds the colour functions of the stylesheet to the forms
+  core's own parser reads.
 - **A completion rule is not reset without a word.** Moodle removes the rule of a competency when a child is added under
   it or moves in or out. Adding and dragging ask first when a parent has a rule at that moment, and the competency form
   says which rules the chosen parent resets.
