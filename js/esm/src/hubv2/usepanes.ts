@@ -23,25 +23,27 @@
  * The page's props give the first paint. After it the page's own store has the word (amd/src/central/preferences.js): the
  * tab may have been drawn again before the server heard of the last choice.
  *
+ * On a workspace too narrow for them side by side the panel is a sheet (usesheet.ts), which none of these choices says anything of.
+ *
  * @module     local_dimensions/hubv2/usepanes
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {load, notifyError} from './amd';
 import {OUTLINE_WIDTH, outlineBounds, takeStoredWidth} from './outlinewidth';
-import {keepView, keptView, panelDrawn, showsSelection} from './panelstate';
-import type {Content, KeptView} from './panelstate';
+import {panelDrawn, showsSelection} from './panelstate';
+import type {Content} from './panelstate';
 import {isStacked, openingWidth, panelBounds} from './panelwidth';
 import {clampWidth} from './panewidth';
 import type {PaneBounds} from './panewidth';
 import type {Layout} from './selection';
 import type {HubProps} from './types';
 
-/** The panel's divider and buttons, whichever of them has the focus when the panes stack. */
-const FRAME = '[data-region="panel-divider"], [data-action="hide-panel"], [data-action="show-panel"]';
+/** The most of the window that the panel's sheet is wide, in pixels (.local-dimensions-hubv2-sheet). */
+const SHEET_WIDTH = 640;
 
 /** Where the focus goes once the panel is drawn or gone: its rail, the control that hid it, or its name. */
 type Place = 'rail' | 'button' | 'divider' | 'name';
@@ -52,11 +54,14 @@ type Choice = {outlinewidth?: number, panelwidth?: number, panelhidden?: boolean
 /** What the hook needs of the workspace. */
 export type PanesOptions = {
     saved: HubProps['panes'],
+    // The view chosen on a page wide enough, which the bounds are of; and the workspace's own width.
     layout: Layout,
+    workspace: number,
+    // Whether the panel's sheet is up.
+    sheet: boolean,
     // What the panel holds besides what is selected.
     content: Content,
     moving: boolean,
-    root: RefObject<HTMLElement | null>,
     // The box of the outline, its divider and the map.
     panes: RefObject<HTMLElement | null>,
     // Takes the focus where the panel's name is not drawn: the heading of what fills it.
@@ -69,17 +74,15 @@ type Pane = {width: number, bounds: () => PaneBounds, resize: (width: number, fi
 
 /** The panes. */
 export type Panes = {
-    // They stand one under the other: there is neither divider nor rail.
+    // The workspace has no room for them side by side: one is drawn at a time, and there is neither divider nor rail.
     stacked: boolean,
     // Whether the panel is drawn; its rail is, otherwise.
     drawn: boolean,
     // Whether what is selected is shown in it: it is drawn, and nothing else fills it.
     describes: boolean,
     outline: Pane,
-    // `shown` is the width the panel has, stacked or not.
+    // `shown` is the width the panel has, at the side or as a sheet.
     panel: Pane & {shown: number},
-    view: KeptView,
-    keep: (change: Partial<KeptView>) => void,
     hide: (by: 'button' | 'divider') => void,
     // Show the panel, and say whether the focus goes to it.
     show: (focus: boolean) => void,
@@ -98,14 +101,13 @@ export type Panes = {
  * @returns {object} The panes.
  */
 export const usePanes = (options: PanesOptions): Panes => {
-    const {saved, layout, content, moving, root, panes, fallback, onHide} = options;
+    const {saved, layout, workspace, sheet, content, moving, panes, fallback, onHide} = options;
     // 0 for a width nobody chose.
     const [outlinechosen, setOutline] = useState(saved.outline);
     const [panelchosen, setPanel] = useState(saved.panel);
     const [hidden, setHidden] = useState(saved.panelhidden);
-    // The widths of the workspace and of the panes' box, 0 until they are measured.
-    const [room, setRoom] = useState({root: 0, panes: 0});
-    const [view, setView] = useState<KeptView>(keptView);
+    // The width of the panes' box, 0 until it is measured.
+    const [room, setRoom] = useState(0);
     // What was chosen since the workspace mounted: of that, the store read after it has nothing to say.
     const chosen = useRef<Choice>({});
     const focus = useRef<Place | null>(null);
@@ -115,8 +117,6 @@ export const usePanes = (options: PanesOptions): Panes => {
     const button = useRef<HTMLButtonElement>(null);
     const divider = useRef<HTMLDivElement>(null);
     const name = useRef<HTMLHeadingElement>(null);
-
-    useEffect(() => keepView(view), [view]);
 
     useEffect(() => {
         load('local_dimensions/central/preferences').then((preferences) => {
@@ -140,34 +140,27 @@ export const usePanes = (options: PanesOptions): Panes => {
         }).catch(notifyError);
     }, []);
 
-    // Measured before the first paint and whenever it changes. The workspace's width decides whether the panes stand side
-    // by side and how wide the panel may be; the box's, how wide the outline may.
+    // Measured before the first paint and whenever it changes: it decides how wide the outline may be. The workspace's own width
+    // (useview.ts) says whether they stand side by side, and how wide the panel may be.
     useLayoutEffect(() => {
-        const [whole, box] = [root.current, panes.current];
-        if (!whole || !box) {
+        const box = panes.current;
+        if (!box) {
             return undefined;
         }
         /**
-         * Take both widths. When the panes stack, the panel's divider and buttons go, and what had the focus among them
-         * hands it to the panel's name.
+         * Take the width.
          *
          * @returns {void}
          */
-        const measure = (): void => {
-            if (isStacked(whole.clientWidth) && document.activeElement?.closest(FRAME)) {
-                focus.current = 'name';
-            }
-            setRoom({root: whole.clientWidth, panes: box.clientWidth});
-        };
+        const measure = (): void => setRoom(box.clientWidth);
         measure();
         const observer = new ResizeObserver(measure);
-        observer.observe(whole);
         observer.observe(box);
         return () => observer.disconnect();
-    }, [root, panes]);
+    }, [panes]);
 
-    const stacked = isStacked(room.root);
-    const facts = {stacked, hidden, moving, ...content};
+    const stacked = isStacked(workspace);
+    const facts = {stacked, sheet, hidden, moving, ...content};
     const drawn = panelDrawn(facts);
 
     // The focus follows the panel as it goes and comes, once what takes it is drawn.
@@ -192,8 +185,6 @@ export const usePanes = (options: PanesOptions): Panes => {
             return null;
         }).catch(notifyError);
     };
-
-    const keep = useCallback((change: Partial<KeptView>): void => setView((current) => ({...current, ...change})), []);
 
     /**
      * Hide the panel behind its rail, whose button takes the focus. Not during a move, whose buttons are in the panel. One
@@ -229,10 +220,10 @@ export const usePanes = (options: PanesOptions): Panes => {
         }
     };
 
-    const outlinebounds = outlineBounds(room.panes);
+    const outlinebounds = outlineBounds(room);
     const outlineasked = outlinechosen || OUTLINE_WIDTH.initial;
-    const panelbounds = panelBounds(room.root, layout, outlineasked);
-    const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(room.root, layout, outlineasked);
+    const panelbounds = panelBounds(workspace, layout, outlineasked);
+    const panelwidth = panelchosen ? clampWidth(panelbounds, panelchosen) : openingWidth(workspace, layout, outlineasked);
     return {
         stacked,
         drawn,
@@ -261,7 +252,7 @@ export const usePanes = (options: PanesOptions): Panes => {
         },
         panel: {
             width: panelwidth,
-            shown: stacked ? room.root : panelwidth,
+            shown: stacked ? Math.min(SHEET_WIDTH, window.innerWidth) : panelwidth,
             /**
              * The widths the panel may take.
              *
@@ -282,8 +273,6 @@ export const usePanes = (options: PanesOptions): Panes => {
                 }
             },
         },
-        view,
-        keep,
         hide,
         show,
         refs: {rail, button, divider, name},

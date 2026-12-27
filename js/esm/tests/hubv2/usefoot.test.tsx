@@ -118,6 +118,15 @@ describe('the room under the tree', () => {
         Reflect.deleteProperty(document, 'scrollingElement');
     });
 
+    it('goes in one step where the list ends a little below the window whatever it is given, as beside the map', () => {
+        const again = draw(114);
+        list.style.overflowY = 'visible';
+        list.getBoundingClientRect = () => ({bottom: window.innerHeight + 1}) as DOMRect;
+        // The control is a list as tall as its rows, which the tests over this one have.
+        expect(() => again(0)).not.toThrow();
+        expect(foot.current).toBe(113);
+    });
+
     it('grows with a taller message, and shrinks no further than one that is shorter', () => {
         const again = draw(56);
         again(90);

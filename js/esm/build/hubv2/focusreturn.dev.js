@@ -47,10 +47,12 @@ const focusPlace = /* @__PURE__ */ __name((active, workspace) => {
 }, "focusPlace");
 const mayTakeFocus = /* @__PURE__ */ __name((active, workspace) => !["field", "elsewhere"].includes(focusPlace(active, workspace)), "mayTakeFocus");
 const stayedPut = /* @__PURE__ */ __name((had, active) => active === had || active === null || active === document.body || had?.isConnected === false, "stayedPut");
+const mayLand = /* @__PURE__ */ __name(({ had, sheet }, active) => sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active), "mayLand");
 export {
   drawnPane,
   focusPlace,
   focusReturn,
+  mayLand,
   mayTakeFocus,
   stayedPut
 };

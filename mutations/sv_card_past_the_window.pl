@@ -1,1 +1,1 @@
-s/const to = Math\.min\(box\.height, sight\.bottom - box\.top\);/const to = box.height;/;
+s/const to = Math\.min\(height, sight\.bottom - top\);/const to = height;/;

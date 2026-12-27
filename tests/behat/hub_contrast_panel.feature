@@ -108,7 +108,7 @@ Feature: Measure the colours of a competency and of a learning plan template
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Twin B" in the ".local-dimensions-hubv2-tree" "css_element"
     And I change window size to "375x700"
-    And I set the focus on the "Display options" "button"
+    And I set the focus on the "View options" "button"
     And I press the tab key
     And I press the right key
     And I press the alt enter key

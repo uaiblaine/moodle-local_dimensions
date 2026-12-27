@@ -33,7 +33,7 @@ const EmptyHub = /* @__PURE__ */ __name(({ labels, context, structures, rtl }) =
   const contextbutton = useRef(null);
   const none = useRef(null);
   const [layer, setLayer] = useState(null);
-  const buttons = { context: contextbutton, structure: none, menu: none, commands: none };
+  const buttons = { context: contextbutton, structure: none, menu: none, commands: none, view: none };
   const places = usePlaces(root, buttons, labels);
   const { show, goTo } = places;
   const [form, setForm] = useState(null);

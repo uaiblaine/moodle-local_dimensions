@@ -56,6 +56,8 @@ export type CheckerProps = {
     onTurn: (change: (view: CheckView) => CheckView) => void,
     frameworkname: string,
     canmanage: boolean,
+    // Whether a finger points, which reaches an item's menu by its button alone.
+    touch: boolean,
     nameOf: NameOf,
     need: (ids: number[]) => void,
     // Go to a finding's competency, by the finding's place in the list.
@@ -121,7 +123,7 @@ type PartProps = CheckerProps & {
  * @returns {ReactNode} The part.
  */
 const Part = (props: PartProps): ReactNode => {
-    const {labels, view, onTurn, frameworkname, canmanage, nameOf, onFinding, index, part, open, onWiden} = props;
+    const {labels, view, onTurn, frameworkname, canmanage, touch, nameOf, onFinding, index, part, open, onWiden} = props;
     const id = useId();
     const span = spanOf(view, part);
     const fix = fixFor(part.code, canmanage);
@@ -144,7 +146,9 @@ const Part = (props: PartProps): ReactNode => {
                 <div id={`${id}-body`} className="local-dimensions-hubv2-checkbody">
                     {meaning ? <p className="local-dimensions-hubv2-subfact">{meaning}</p> : null}
                     {fix ? (
-                        <p className="local-dimensions-hubv2-subfact">{fill(labels.hubv2_check_fix, labels[specOf(fix).label])}</p>
+                        <p className="local-dimensions-hubv2-subfact">
+                            {fill(touch ? labels.hubv2_check_fix_touch : labels.hubv2_check_fix, labels[specOf(fix).label])}
+                        </p>
                     ) : null}
                     {span.from > 0 ? (
                         <button type="button" className="btn btn-link btn-sm p-0 align-self-start" data-control="before"

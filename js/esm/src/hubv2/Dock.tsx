@@ -28,6 +28,10 @@
  * (usedockfit.ts): four buttons one under the other would cover a phone's page. The workspace knows of that menu, as of the bar's:
  * it is one of its layers. It goes with its button, and the focus stays in the dock when the two forms change places.
  *
+ * On a narrow workspace it is one line at the window's foot, in the peek's place: the count, the list's button, and one whose menu
+ * has every action. While competencies are picked by pressing them it is there with none picked too, and says how, with the
+ * button that ends that; the words change in the same live region.
+ *
  * While an action is being written the others say that they do nothing, and keep the focus.
  *
  * @module     local_dimensions/hubv2/Dock
@@ -66,6 +70,9 @@ export type DockProps = {
     more: RefObject<HTMLButtonElement | null>,
     rtl: boolean,
     mac: boolean,
+    // Whether the workspace is narrow, and whether a press picks there: the dock is there with nothing picked then.
+    stacked?: boolean,
+    mode?: boolean,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom?: (height: number) => void,
 };
@@ -95,22 +102,26 @@ const buttonClass = (view: ActionView, index: number): string => {
  * @returns {ReactNode} The dock.
  */
 const Bar = (props: DockProps): ReactNode => {
-    const {labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, open, onOpen, more, rtl, mac, onRoom} = props;
+    const {labels, count, hidden, actions, onRun, onClear, listed, panelid, onList, open, onOpen, more, rtl, mac, stacked = false,
+        onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const row = useRef<HTMLDivElement>(null);
     useRoom(box, onRoom);
-    const narrow = useDockFit(row);
+    const unfit = useDockFit(row, !stacked);
+    const none = count === 0;
+    // Whether actions are in the menu of a button that is drawn.
+    const folded = (stacked || unfit) && !none;
     // From an action that was folded to "More", and from that or its menu to the first action.
     const held = useHeldFocus(() => more.current ?? row.current?.querySelector('button'));
     const latest = useRef(onOpen);
     latest.current = onOpen;
     // The menu goes with its button, or it would be open when that comes back.
     useEffect(() => {
-        if (!narrow) {
+        if (!folded) {
             return undefined;
         }
         return () => latest.current(false);
-    }, [narrow]);
+    }, [folded]);
     const plain = actions.filter((view) => !view.spec.danger);
     const danger = actions.filter((view) => view.spec.danger);
     /**
@@ -148,43 +159,68 @@ const Bar = (props: DockProps): ReactNode => {
         id: view.spec.id, label: labels[view.spec.label], icon: view.spec.icon, disabled: view.state === 'disabled',
         danger: view.spec.danger, separator: view.spec.danger,
     });
+    const inmenu = stacked ? plain : plain.slice(1);
+    /**
+     * What stands at the dock's end: the actions, or the main one and a menu of the others, or the menu alone; and with nothing
+     * picked what ends the picking.
+     *
+     * @returns {ReactNode} The buttons.
+     */
+    const buttons = (): ReactNode => {
+        if (none) {
+            return (
+                <button key="done" type="button" data-action="end-picking" className="btn btn-outline-secondary" onClick={onClear}>
+                    {labels.hubv2_several_done}
+                </button>
+            );
+        }
+        if (folded) {
+            return (
+                <>
+                    {stacked ? null : plain.slice(0, 1).map(button)}
+                    {/* Its key, and the others': the same place in the forms, and not the same button. */}
+                    <button key="more" ref={more} type="button" aria-haspopup="menu" aria-expanded={open}
+                        className={stacked ? 'btn btn-primary' : 'btn btn-outline-secondary'} onClick={() => onOpen(!open)}>
+                        {stacked ? labels['core:actions'] : labels.hubv2_bulk_others}
+                        <i className={`fa ${stacked ? 'fa-chevron-up' : 'fa-chevron-down'} ms-1`} aria-hidden="true" />
+                    </button>
+                </>
+            );
+        }
+        return (
+            <>
+                {plain.map(button)}
+                <button key={CLEAR} type="button" className="btn btn-outline-secondary" onClick={onClear}>
+                    {labels.hubv2_bulk_clear}
+                </button>
+                {danger.map((view) => button(view, plain.length))}
+            </>
+        );
+    };
     return (
-        <div ref={box} className="local-dimensions-hubv2-dock" role="region" aria-label={labels.hubv2_bulk_dock}
+        <div ref={box} role="region" aria-label={labels.hubv2_bulk_dock}
+            className={stacked ? 'local-dimensions-hubv2-dock local-dimensions-hubv2-dock--line' : 'local-dimensions-hubv2-dock'}
             data-region="bulk-dock" {...held}>
             <div className="local-dimensions-hubv2-docksay">
-                <span className="local-dimensions-hubv2-dockcount" aria-live="polite">
-                    {dockCount(labels, count, hidden)}
+                <span className={none ? 'local-dimensions-hubv2-dockcount local-dimensions-hubv2-dockask'
+                    : 'local-dimensions-hubv2-dockcount'} aria-live="polite">
+                    {none ? labels.hubv2_several_none : dockCount(labels, count, hidden)}
                 </span>
-                <button type="button" className="local-dimensions-hubv2-iconbtn local-dimensions-tip" data-action="list-picks"
-                    aria-label={labels.hubv2_bulk_list} data-dim-tip={labels.hubv2_bulk_list} aria-expanded={listed}
-                    aria-controls={listed ? panelid : undefined} onClick={onList}>
-                    <i className="fa fa-list-ul" aria-hidden="true" />
-                </button>
-            </div>
-            <div ref={row} className="local-dimensions-hubv2-dockactions">
-                {narrow ? (
-                    <>
-                        {plain.slice(0, 1).map(button)}
-                        {/* Its key, and the other's: the same place in the two forms, and not the same button. */}
-                        <button key="more" ref={more} type="button" className="btn btn-outline-secondary" aria-haspopup="menu"
-                            aria-expanded={open} onClick={() => onOpen(!open)}>
-                            {labels.hubv2_bulk_others}<i className="fa fa-chevron-down ms-1" aria-hidden="true" />
-                        </button>
-                    </>
-                ) : (
-                    <>
-                        {plain.map(button)}
-                        <button key={CLEAR} type="button" className="btn btn-outline-secondary" onClick={onClear}>
-                            {labels.hubv2_bulk_clear}
-                        </button>
-                        {danger.map((view) => button(view, plain.length))}
-                    </>
+                {none ? null : (
+                    <button type="button" className="local-dimensions-hubv2-iconbtn local-dimensions-tip"
+                        data-action="list-picks" aria-label={labels.hubv2_bulk_list} data-dim-tip={labels.hubv2_bulk_list}
+                        aria-expanded={listed} aria-controls={listed ? panelid : undefined} onClick={onList}>
+                        <i className="fa fa-list-ul" aria-hidden="true" />
+                    </button>
                 )}
             </div>
-            {narrow && open && more.current ? (
+            <div ref={row} className="local-dimensions-hubv2-dockactions">
+                {buttons()}
+            </div>
+            {folded && open && more.current ? (
                 <Menu
                     label={labels.hubv2_bulk_dock}
-                    items={[...plain.slice(1).map(item), {id: CLEAR, label: labels.hubv2_bulk_clear, icon: 'fa-xmark'},
+                    items={[...inmenu.map(item), {id: CLEAR, label: labels.hubv2_bulk_clear, icon: 'fa-xmark'},
                         ...danger.map(item)]}
                     anchor={more.current}
                     pane={null}
@@ -215,8 +251,8 @@ const Bar = (props: DockProps): ReactNode => {
  * The dock.
  *
  * @param {object} props The props.
- * @returns {ReactNode} The dock, or nothing when no action is offered.
+ * @returns {ReactNode} The dock, or nothing when no action is offered and none is about to be.
  */
-const Dock = (props: DockProps): ReactNode => (props.actions.length === 0 ? null : <Bar {...props} />);
+const Dock = (props: DockProps): ReactNode => (props.actions.length === 0 && !props.mode ? null : <Bar {...props} />);
 
 export default Dock;

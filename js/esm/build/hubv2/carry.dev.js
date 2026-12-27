@@ -21,7 +21,7 @@ import { useState } from "react";
 import { keptOf } from "./pickreturn";
 import { ROOT, ancestors } from "./tree";
 let held = null;
-const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null, picked = []) => {
+const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null, picked = [], several = false) => {
   const expanded = tree.expanded.filter((id) => tree.nodes[id] !== void 0).map((id) => ({ id, pathids: ancestors(tree, id) })).sort((one, other) => one.pathids.length - other.pathids.length);
   const loaded = {};
   Object.entries(tree.branches).forEach(([parent, branch]) => {
@@ -33,7 +33,8 @@ const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null
     loaded,
     selected: selected !== null && selected !== ROOT && tree.nodes[selected] ? { id: selected, pathids: ancestors(tree, selected) } : null,
     pane,
-    picked: keptOf(tree, picked)
+    picked: keptOf(tree, picked),
+    several
   };
 }, "carryOf");
 const focusIsFree = /* @__PURE__ */ __name((active, workspace) => active === null || active === document.body || active !== workspace && workspace !== null && active.contains(workspace), "focusIsFree");

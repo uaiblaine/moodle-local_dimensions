@@ -21,13 +21,18 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
-import {createRef} from 'react';
+import {createRef, useState} from 'react';
 import type {ReactNode} from 'react';
+import Bar from '../../src/hubv2/Bar';
+import type {BarLayer} from '../../src/hubv2/Bar';
 import type {BarButtons} from '../../src/hubv2/barfocus';
 import StructureButton from '../../src/hubv2/StructureButton';
 import type {StructureButtonProps} from '../../src/hubv2/StructureButton';
 import type {Labels} from '../../src/hubv2/strings';
+import type {HubContext} from '../../src/hubv2/types';
 import ViewSwitch from '../../src/hubv2/ViewSwitch';
+
+jest.mock('../../src/hubv2/amd', () => ({load: () => new Promise(() => undefined), notifyError: jest.fn()}));
 
 const labels = new Proxy({
     'hubv2_fw_button': 'Structure: {$a}. Change', 'hubv2_fw_hidden': 'Hidden', 'hubv2_competencies': '{$a} competencies',
@@ -43,6 +48,65 @@ describe('the views', () => {
         expect(cells.map((cell) => cell.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
         cells.forEach((cell) => fireEvent.click(cell));
         expect(onView.mock.calls).toEqual([['outline'], ['both']]);
+    });
+
+    it('are two on a narrow workspace, which has room for one pane, in their words alone', () => {
+        const {container} = render(<ViewSwitch labels={labels} layout="outline" stacked onView={onView} />);
+        expect(screen.getAllByRole('button').map((cell) => cell.textContent))
+            .toEqual(['managecompetencies_view_outline', 'managecompetencies_view_map']);
+        expect(container.querySelector('i, [data-dim-tip]')).toBeNull();
+    });
+});
+
+describe('the bar', () => {
+    const context = {type: 'system', id: 0, name: '', path: '', hidden: false, locked: false, needscategory: false} as unknown as
+        HubContext;
+
+    /**
+     * The bar of a workspace, whose width a test changes.
+     *
+     * @param {object} props Whether it is narrow, and what of the bar is open.
+     * @returns {ReactNode} The bar.
+     */
+    const Holder = ({stacked, open = null}: {stacked: boolean, open?: BarLayer | null}): ReactNode => {
+        const [layer, setLayer] = useState<BarLayer | null>(open);
+        const [buttons] = useState((): BarButtons =>
+            ({structure: createRef(), menu: createRef(), context: createRef(), commands: createRef(), view: createRef()}));
+        return (
+            <Bar labels={labels} context={context} rtl={false} stacked={stacked} buttons={buttons} layer={layer} onLayer={setLayer}
+                onContext={jest.fn()} search={{frameworkid: 1, onChoose: jest.fn()}}
+                structure={<button type="button">Structure</button>}
+                views={<button type="button">Views</button>}
+                options={stacked ? <button ref={buttons.view} type="button">Options</button> : null}>
+                <button type="button">Tools</button>
+            </Bar>
+        );
+    };
+    const order = (): (string | null)[] => screen.getAllByRole('button').map((button) =>
+        button.getAttribute('aria-label') ?? button.textContent);
+
+    it('has the context and the tools of its own where there is room, and elsewhere the view options in their place', () => {
+        const {rerender} = render(<Holder stacked={false} />);
+        expect(order()).toEqual(['hubv2_context_button', 'Structure', 'hubv2_search', 'Views', 'Tools']);
+        rerender(<Holder stacked />);
+        expect(order()).toEqual(['Structure', 'Views', 'hubv2_search', 'Options']);
+    });
+
+    it('keeps what is typed in the search as it changes', () => {
+        const {rerender} = render(<Holder stacked={false} />);
+        fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'domain'}});
+        rerender(<Holder stacked />);
+        rerender(<Holder stacked={false} />);
+        expect(screen.getByRole('searchbox')).toHaveValue('domain');
+    });
+
+    it('hangs the context\'s list from the view options, which have the focus again after it', async() => {
+        const {rerender} = render(<Holder stacked />);
+        rerender(<Holder key="open" stacked open="context" />);
+        const list = await screen.findByRole('dialog');
+        fireEvent.keyDown(list, {key: 'Escape'});
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByRole('button', {name: 'Options'})).toHaveFocus();
     });
 });
 
@@ -63,7 +127,7 @@ describe('the structure in the bar', () => {
 
     beforeEach(() => {
         Object.values(calls).forEach((call) => call.mockClear());
-        buttons = {structure: createRef(), menu: createRef(), context: createRef(), commands: createRef()};
+        buttons = {structure: createRef(), menu: createRef(), context: createRef(), commands: createRef(), view: createRef()};
     });
 
     it('is named with its size, and that it is hidden when it is', () => {

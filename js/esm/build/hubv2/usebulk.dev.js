@@ -10,6 +10,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * What stands in the dock and in the panel's list goes with the last pick, by its own press, and the browser then gives the focus
  * to the page's body. One rule, here: it goes to the Tab stop of the pane last acted in, and from nobody who has it.
  *
+ * On a narrow workspace several can be picked by pressing them, where a finger has no box to press: a mode, turned on from the view
+ * options, in which a press picks or lets go, and the dock is there with nothing picked too. The mode alone changes what a press
+ * means, never the picks. Letting go of everything ends it, and a competency whose new parent is asked for; a workspace made wide
+ * has no use for it and keeps the picks, and has it again once it is narrow with some of them held.
+ *
  * A set that is cleared can be had back twice: at once, by the message's "Undo", and later by a command, as can the one that the
  * workspace leaves with (pickreturn.ts).
  *
@@ -21,12 +26,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notifyError } from "./amd";
 import { NONE, addTo, extend, pickLevel, prune, release, toggle } from "./multiselect";
 import { bring, forget, keptOf, lastSet, remember } from "./pickreturn";
-const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
+const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host, page = { stacked: false, moving: false }) => {
   const [picked, setPicked] = useState(NONE);
   const pickedRef = useRef(NONE);
   const returning = useRef(false);
   const alive = useRef(true);
   const drawn = useRef(0);
+  const [asked, setAsked] = useState(false);
+  const askedRef = useRef(asked);
+  askedRef.current = asked;
+  const mode = asked && page.stacked && !page.moving;
   const update = useCallback((change) => {
     pickedRef.current = change(pickedRef.current);
     setPicked(pickedRef.current);
@@ -44,6 +53,13 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
     return true;
   }, [host, update]);
   useEffect(() => update((current) => prune(current, tree)), [tree, update]);
+  const { stacked, moving } = page;
+  const none = picked.ids.length === 0;
+  useEffect(() => {
+    if (moving || !stacked && none) {
+      setAsked(false);
+    }
+  }, [stacked, moving, none]);
   useEffect(() => {
     const had = drawn.current;
     drawn.current = picked.ids.length;
@@ -51,6 +67,14 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
       host.current.focusStop();
     }
   }, [picked, host]);
+  const wason = useRef(false);
+  useEffect(() => {
+    const was = wason.current;
+    wason.current = mode;
+    if (was && !mode && host.current?.focusPlace() === "nothing") {
+      host.current.focusStop();
+    }
+  }, [mode, host]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -85,6 +109,18 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
   return useMemo(() => ({
     picked,
     pickedRef,
+    mode,
+    some: mode || picked.ids.length > 0,
+    /**
+     * Have a press pick.
+     *
+     * @returns {void}
+     */
+    turnOn: /* @__PURE__ */ __name(() => {
+      if (host.current?.may()) {
+        setAsked(true);
+      }
+    }, "turnOn"),
     /**
      * How many the last set let go of had.
      *
@@ -145,12 +181,13 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
      */
     release: /* @__PURE__ */ __name((ids) => update((current) => release(current, ids)), "release"),
     /**
-     * Let go of every pick, which can be undone.
+     * Let go of every pick, and of the mode, which can be undone. With nothing picked there is nothing to undo.
      *
      * @returns {void}
      */
     clear: /* @__PURE__ */ __name(() => {
-      const [at, had] = [host.current, pickedRef.current];
+      const [at, had, was] = [host.current, pickedRef.current, askedRef.current];
+      setAsked(false);
       if (!at || had.ids.length === 0) {
         return;
       }
@@ -158,7 +195,9 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
       update(() => NONE);
       at.cleared(() => {
         const back = prune(had, at.tree());
-        byHand((current) => current.ids.length === 0 ? back : addTo(current, back.ids));
+        if (byHand((current) => current.ids.length === 0 ? back : addTo(current, back.ids)) && was) {
+          setAsked(true);
+        }
       });
     }, "clear"),
     takeBack,
@@ -168,7 +207,7 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host) => {
      * @returns {Promise} Resolves once it is done.
      */
     again: /* @__PURE__ */ __name(() => takeBack(lastSet(frameworkid) ?? { placed: [], loaded: {} }), "again")
-  }), [picked, frameworkid, host, byHand, update, takeBack]);
+  }), [picked, mode, frameworkid, host, byHand, update, takeBack]);
 }, "useBulk");
 export {
   useBulk

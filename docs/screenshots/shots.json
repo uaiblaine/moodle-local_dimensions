@@ -213,6 +213,47 @@
     ]
   },
   {
+    "name": "hub-narrow-tree",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "The workspace on a page as narrow as a phone: the outline alone, the bar in two lines and what is selected at the foot",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-tree .local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "wait-for": "[data-region=\"peek\"] .local-dimensions-hubv2-peek-count"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "390x844"
+  },
+  {
+    "name": "hub-narrow-sheet",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "The details of a competency on a page as narrow as a phone, in a sheet that rises from the foot",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-tree .local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
+      },
+      {
+        "click": "[data-region=\"peek\"] [data-action=\"see-details\"]"
+      },
+      {
+        "wait-for": "[data-region=\"panel-sheet\"] .local-dimensions-hubv2-name"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "390x844"
+  },
+  {
     "name": "tracker",
     "user": "demo.student",
     "theme": "boost",

@@ -106,7 +106,7 @@ export type ActionContext = {
     first: boolean,
     last: boolean,
     layout: Layout,
-    // Whether the workspace covers the page, and whether its panes stand one under the other; neither when not said.
+    // Whether the workspace covers the page, and whether it is too narrow for its panes side by side; neither when not said.
     expanded?: boolean,
     stacked?: boolean,
     // Whether the framework holds no competency, and whether "Expand all" is running.
@@ -129,6 +129,8 @@ export type ActionContext = {
     // How many competencies are picked for the bulk dock, and how many the last set let go of had; none when not said.
     picked?: number,
     lastpicked?: number,
+    // Whether a press picks (usebulk.ts); it does not when not said.
+    several?: boolean,
     // Whether an appearance or a deletion of the dock's is being written; it is not when not said.
     running?: boolean,
     // Whether the last move can be undone now (undo.ts).
@@ -345,7 +347,8 @@ const managersState = (id: 'addtop' | 'pickagain', context: ActionContext): Acti
 const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const view = VIEW_ACTIONS[spec.id];
     if (view) {
-        return view === context.layout ? 'hidden' : 'enabled';
+        // A narrow workspace shows one pane at a time.
+        return view === context.layout || (view === 'both' && context.stacked) ? 'hidden' : 'enabled';
     }
     const lens = LENS_ACTIONS[spec.id];
     if (lens) {

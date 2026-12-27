@@ -212,7 +212,8 @@ const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: bool
     const tools = toolsFor(id, hovered);
     return tools ? (
         <NodeToolbar isVisible position={Position.Top} align={rtl ? 'end' : 'start'} offset={-TOOLBAR_OVERLAP}
-            className="local-dimensions-hubv2-cardtools nodrag nopan" style={TOOLBAR_LAYER}>
+            className={id === ROOT ? 'local-dimensions-hubv2-cardtools local-dimensions-hubv2-cardtools-root nodrag nopan'
+                : 'local-dimensions-hubv2-cardtools nodrag nopan'} style={TOOLBAR_LAYER}>
             <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={menuOpen === id} rtl={rtl}
                 onPress={(action, event) => press(id, action, event)} />
         </NodeToolbar>

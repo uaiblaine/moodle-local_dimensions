@@ -120,14 +120,20 @@ const Editor = /* @__PURE__ */ __name((props) => {
           columnNumber: 21
         }
       ) : null,
-      /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy, onClick: save, children: labels["core:save"] }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oeditor-ways", children: [
+        /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy, onClick: save, children: labels["core:save"] }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
+          lineNumber: 160,
+          columnNumber: 21
+        }),
+        /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onCancel, children: labels["core:cancel"] }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
+          lineNumber: 163,
+          columnNumber: 21
+        })
+      ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-        lineNumber: 158,
-        columnNumber: 17
-      }),
-      /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onCancel, children: labels["core:cancel"] }, void 0, false, {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-        lineNumber: 161,
+        lineNumber: 159,
         columnNumber: 17
       })
     ] }, void 0, true, {
@@ -137,7 +143,7 @@ const Editor = /* @__PURE__ */ __name((props) => {
     }),
     /* @__PURE__ */ jsxDEV("p", { id: errorid, className: "local-dimensions-hubv2-oeditor-error", role: "alert", children: error }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Editor.tsx",
-      lineNumber: 163,
+      lineNumber: 166,
       columnNumber: 13
     })
   ] }, void 0, true, {

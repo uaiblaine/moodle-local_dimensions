@@ -1,0 +1,1 @@
+s/\(hovered \&\& !touch\)/hovered/;

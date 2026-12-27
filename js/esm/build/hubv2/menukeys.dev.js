@@ -6,7 +6,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The keys are the APG Menu pattern's and the fleet Design System's (menu.md): Up and Down move through
  * every item and wrap, Home and End go to the ends, a printable character moves to the next label it
  * starts (keynav.typeAhead), Enter and Space run the item, Escape and Tab close the menu. A disabled
- * item is reached like the others and runs nothing.
+ * item is reached like the others and runs nothing. An item that opens a page of the menu does so with the arrow towards the
+ * line's end too, and on a page the one towards its start goes back.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -23,8 +24,15 @@ const firstActive = /* @__PURE__ */ __name((items) => {
   const index = chosen < 0 ? items.findIndex((item) => !item.disabled) : chosen;
   return index < 0 ? 0 : index;
 }, "firstActive");
-const menuKey = /* @__PURE__ */ __name((items, active, key, query = "") => {
-  const stay = { active, run: null, close: false, handled: true };
+const sideways = /* @__PURE__ */ __name((item, key, page) => {
+  const [into, out] = page.rtl ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+  if (key === into) {
+    return item?.opens && !item.disabled ? "into" : null;
+  }
+  return key === out && page.inner ? "out" : null;
+}, "sideways");
+const menuKey = /* @__PURE__ */ __name((items, active, key, query = "", page = { rtl: false, inner: false }) => {
+  const stay = { active, run: null, close: false, out: false, handled: true };
   const count = items.length;
   if (key.key === "Escape" || key.key === "Tab") {
     return { ...stay, close: true };
@@ -46,6 +54,10 @@ const menuKey = /* @__PURE__ */ __name((items, active, key, query = "") => {
       return items[active] && !items[active].disabled ? { ...stay, run: active } : stay;
     default:
       break;
+  }
+  const aside = sideways(items[active], key.key, page);
+  if (aside !== null) {
+    return aside === "into" ? { ...stay, run: active } : { ...stay, out: true };
   }
   if (key.key.length === 1 && query !== "") {
     const names = items.map((item, index) => ({ key: String(index), name: item.label }));
