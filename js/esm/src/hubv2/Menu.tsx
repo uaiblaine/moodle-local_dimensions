@@ -35,11 +35,12 @@
  */
 
 import {Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, ReactNode} from 'react';
+import type {KeyboardEvent, ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {ariaShortcut, iconClass, shortcutCaps} from './commands';
 import type {Shortcut} from './commands';
 import Keys from './Keys';
+import {putLayer} from './layerplace';
 import {firstActive, menuKey, placeAtPoint, placeMenu} from './menukeys';
 import type {Box} from './menukeys';
 import {scrollToShow} from './outlinerows';
@@ -175,9 +176,6 @@ const Menu = (props: MenuProps): ReactNode => {
         return asked >= 0 ? asked : firstActive(items.map((item) =>
             ({label: item.label, disabled: !!item.disabled, checked: !!item.radio && !!item.checked})));
     });
-    // Placed before the first paint (the layout effect below); never hidden meanwhile, since a hidden item
-    // cannot take the focus the menu gives its first item on opening.
-    const [place, setPlace] = useState<CSSProperties>({left: 0, top: 0});
     const box = useRef<HTMLDivElement>(null);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const typed = useRef({text: '', at: 0});
@@ -206,7 +204,8 @@ const Menu = (props: MenuProps): ReactNode => {
      * Put the menu under its anchor, above it or at the pointer; it closes when its anchor has left the page. It is no taller
      * than the window it is placed in, which a phone's own measure of the window is, with its bars.
      *
-     * @param {object} event The scroll or the resize that moved it; none as it opens. Its own scroll moves nothing.
+     * @param {object} event The scroll or the resize that moved it; none as it opens, or as its items or its anchor change. Its own
+     *     scroll moves nothing.
      * @returns {void}
      */
     const position = useCallback((event?: Event): void => {
@@ -226,12 +225,13 @@ const Menu = (props: MenuProps): ReactNode => {
         const placement = point
             ? placeAtPoint({x: frombox.left + point.x, y: frombox.top + point.y}, size, view, backwards)
             : placeMenu(frombox, size, view, around ? boxOf(around) : null, backwards);
-        setPlace({left: placement.left, top: placement.top});
+        putLayer(element, {left: placement.left, top: placement.top}, event === undefined);
         if (event?.type === 'resize') {
             showActive();
         }
     }, [showActive]);
 
+    // Before the first paint, and before its first item takes the focus.
     useLayoutEffect(() => {
         position();
     }, [position, items.length, anchor, at]);
@@ -358,7 +358,6 @@ const Menu = (props: MenuProps): ReactNode => {
             role="menu"
             data-menu={name}
             aria-label={label}
-            style={place}
             onKeyDown={onKeyDown}
         >
             {blocksOf(items).map(({radio, first, items: block}) => {

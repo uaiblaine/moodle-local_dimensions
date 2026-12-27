@@ -365,8 +365,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   card, the grid and the button, and a first view never goes under it (`openingview.ts`).
 - **What takes the map somewhere goes through `travel()`** (`useframing.ts`), or what changes at its foot on the way, as the peek of the one
   just selected, ends the way there. What is known of its view is asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
-- **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of the button
-  Moodle floats there. What depends on the finger asks `pointer: coarse` or `hover: none`, what depends on the room the class, what depends on
+- **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of what the
+  page floats there. `usefloats.ts` measures it, whoever drew it, and no theme's class is named: a new kind of it is a small fixed box with a
+  control in it, or is no such thing. The narrow workspace is `isolation: isolate`, so a z-index in it says nothing against the page. Such a
+  thing also joins the `-editing` rule, which unsticks it while a name is typed by touch. What depends on the finger asks `pointer: coarse` or `hover: none`, what depends on the room the class, what depends on
   the height `max-height: 30rem`; no rule asks for a phone, since a desktop page at 200 % is as narrow and has a mouse. What the browser
   takes to be in the window it does not uncover: what gets the focus under such a thing, or in one that is parked under the site's bar, has a
   scroll margin or is brought into sight by the script.
@@ -449,6 +451,14 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   of what is below: 20 at most, looked for among 500 the tree has not read. A structure has it only when a measure marks some.
 - **What goes takes the Tab stop with it unless told** (`roving.ts` `standAt()`): while the focus is outside a pane its stop is the
   selection. The dock's deletion has both panes entered beside the last that goes, before the first leaves the tree.
+- **Safari on a phone shows what one step did, not always what the next one in the same task did** (seen on iOS 27.2 on a site, each once, and
+  never again in a hundred tries, so the reason is a guess and the rule is a precaution): a menu measured at the corner and moved stayed there,
+  and a scroll made as its box got shorter was not seen. So a layer fixed to the window gets its place through `putLayer()` (`layerplace.ts`),
+  never through React's state; what scrolls for a keyboard goes through `useBroughtBack()` or `useBackOverKeyboard()` (`visibleheight.ts`),
+  never in the frame that changes a size. Two things of it are certain: Safari moves the page for a field that was pressed and not for one that a script
+  gives the focus, and with a keyboard up it moves what is in sight and all that is fixed or sticky with it, so no scroll parts a row
+  from what sticks over it. A box is compared with `visualViewport.pageTop - scrollY`, and not with `offsetTop`. Try it by touch in the simulator:
+  Chrome shows none of this.
 - **How low the window is for a dialogue is a class of its veil** (`markLow()` in `visibleheight.ts`), by what is in sight and never by a
   media query: a phone's keyboard leaves the browser's window as tall as before. Up to 30rem (a page at 200 %) a question, the dock's
   deletion, a window as tall as its fields and the two windows with a list scroll as a whole: head, warning and foot give no room back, so a

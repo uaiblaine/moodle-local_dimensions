@@ -31,6 +31,7 @@ import {pairName} from '../../src/hubv2/relationlines';
 import type {Pair} from '../../src/hubv2/relationlines';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
+import {watchLayers} from './layers';
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
@@ -135,6 +136,18 @@ describe('what it holds', () => {
         expect(toolbar()).toHaveAccessibleName('2 relations');
         rerender(tools({failed: true, unread: [1]}));
         expect(toolbar()).toHaveAccessibleName('UNREAD');
+    });
+
+    it('is laid out first where it goes on the map, and moved from there', () => {
+        // The map is there before its line is pressed.
+        const {rerender} = render(<div ref={canvas} className="local-dimensions-hubv2-canvas" />);
+        const anew = watchLayers();
+        rerender(tools());
+        expect(anew(toolbar())).toBe(true);
+        (document.activeElement as HTMLElement).blur();
+        const moved = watchLayers();
+        rerender(tools({stands: 'another'}));
+        expect(moved(toolbar())).toBe(false);
     });
 
     it('draws a name as text, whatever it is', () => {

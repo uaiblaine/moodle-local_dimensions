@@ -14,7 +14,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 const WINDOW = "--local-dimensions-hubv2-window";
 const LOW = "local-dimensions-hubv2-scrim--low";
 const LEAST = "local-dimensions-hubv2-scrim--least";
@@ -64,12 +64,69 @@ const useInSight = /* @__PURE__ */ __name((told) => {
     };
   }, []);
 }, "useInSight");
+const REST = 250;
+const useBroughtBack = /* @__PURE__ */ __name((bring, patient = false) => {
+  const latest = useRef(bring);
+  latest.current = bring;
+  const waits = useRef({ frame: 0, rest: 0 });
+  const leave = useCallback(() => {
+    window.cancelAnimationFrame(waits.current.frame);
+    window.clearTimeout(waits.current.rest);
+    waits.current = { frame: 0, rest: 0 };
+  }, []);
+  const wait = useCallback(() => {
+    window.clearTimeout(waits.current.rest);
+    waits.current.rest = window.setTimeout(() => {
+      waits.current.rest = 0;
+      latest.current();
+    }, REST);
+  }, []);
+  useEffect(() => {
+    document.addEventListener("pointerdown", leave, true);
+    return () => {
+      document.removeEventListener("pointerdown", leave, true);
+      leave();
+    };
+  }, [leave]);
+  return {
+    ask: useCallback(() => {
+      wait();
+      if (!patient) {
+        window.cancelAnimationFrame(waits.current.frame);
+        waits.current.frame = window.requestAnimationFrame(() => {
+          waits.current.frame = 0;
+          latest.current();
+        });
+      }
+    }, [wait, patient]),
+    moved: useCallback(() => {
+      if (waits.current.rest !== 0) {
+        wait();
+      }
+    }, [wait])
+  };
+}, "useBroughtBack");
+const useBackOverKeyboard = /* @__PURE__ */ __name((bring) => {
+  const { ask, moved } = useBroughtBack(bring, true);
+  const tall = useRef(0);
+  useInSight(({ height }) => {
+    if (height < tall.current) {
+      ask();
+    } else {
+      moved();
+    }
+    tall.current = height;
+  });
+}, "useBackOverKeyboard");
 export {
   LEAST,
   LOW,
+  REST,
   WINDOW,
   inSight,
   markLow,
+  useBackOverKeyboard,
+  useBroughtBack,
   useInSight
 };
 //# sourceMappingURL=visibleheight.dev.js.map

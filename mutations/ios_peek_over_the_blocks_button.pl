@@ -1,0 +1,1 @@
+s/\n    isolation: isolate;//;
