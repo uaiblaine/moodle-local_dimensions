@@ -59,7 +59,7 @@ describe('the map\'s tools', () => {
         expect(groups({area: {on: false, usable: true}})[1]).toEqual(['fit', 'minimap', 'pickarea']);
         expect(groups({area: null})[1]).toEqual(['fit', 'minimap']);
         expect(tool('pickarea', {area: {on: true, usable: true}})).toMatchObject({pressed: true, disabled: false});
-        // While a new parent is being picked it stays where it is, and does nothing.
+        // While a press links two it stays where it is, and does nothing.
         expect(tool('pickarea', {area: {on: false, usable: false}})).toMatchObject({pressed: false, disabled: true});
     });
 

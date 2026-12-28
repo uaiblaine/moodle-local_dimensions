@@ -28,7 +28,8 @@
  * them has a rule that core erases (move.ruleNotes). The commit button names the parent and hands over the place and
  * the rules that were named; the workspace's one move (usemoves.ts) reads them all again, and one that nobody was told of
  * brings the dialogue back. So it also opens by itself, as the question of a move asked for elsewhere: the parent and
- * the position chosen, the note in sight, the focus on its title. "Pick on the map" starts the pick-on-the-map flow instead.
+ * the position chosen, the note in sight, the focus on its title; a press beside it leaves it
+ * open, since it was meant for the item under it. "Pick on the map" starts the pick-on-the-map flow instead.
  * It is opened by another layer (a menu, the palette), already closed: on close the focus goes to
  * the competency (focusreturn.ts).
  *
@@ -284,14 +285,24 @@ const newParentOf = (target: Target | null, currentparent: number | null): numbe
     (target && target.id !== currentparent ? target.id : null);
 
 /**
- * How the dialogue opens: at its search field, or, as a question, at its title with the note read after it.
+ * Whether the person points with a finger: the keyboard that comes for a field would lie over the tree the dialogue is for, as over
+ * a list of the bar (Popover.tsx).
+ *
+ * @returns {boolean} Whether they do.
+ */
+const isTouch = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/**
+ * How the dialogue opens: at its search field, or at its title on a touch screen; as a question at its title too, with the note
+ * read after it.
  *
  * @param {boolean} isquestion Whether it is the question of a move asked for already.
  * @param {string} noteid The note's id.
  * @returns {object} What the dialogue and its title carry.
  */
-const openingOf = (isquestion: boolean, noteid: string): {describedby?: string, tabIndex?: number} =>
-    (isquestion ? {describedby: noteid, tabIndex: -1} : {});
+const openingOf = (isquestion: boolean, noteid: string): {describedby?: string, tabIndex?: number} => ({
+    ...(isquestion ? {describedby: noteid} : {}), ...(isquestion || isTouch() ? {tabIndex: -1} : {}),
+});
 
 /**
  * What moves and where the tree has it, as the dialogue opens.
@@ -350,7 +361,7 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     const asked = useRef(0);
     const id = useId();
     const titleid = `${id}-title`;
-    const opening = openingOf(asking.place !== null, `${id}-note`);
+    const [opening] = useState(() => openingOf(asking.place !== null, `${id}-note`));
 
     // The workspace marks the old and the new parent while a new one is chosen.
     const targetid = newParentOf(target, bulk ? null : currentparent);
@@ -549,8 +560,9 @@ const MoveDialog = (props: MoveDialogProps): ReactNode => {
     return (
         <Dialog labelledby={titleid} describedby={opening.describedby}
             className="local-dimensions-hubv2-dialog local-dimensions-hubv2-movedialog"
-            rises initialFocus={question ? title : field} returnTo={props.returnTo ?? 'item'} onClose={onClose}
-            onLostFocus={onLostFocus}>
+            sudden={asking.place !== null} rises
+            initialFocus={opening.tabIndex === undefined ? field : title} returnTo={props.returnTo ?? 'item'}
+            onClose={onClose} onLostFocus={onLostFocus}>
             <div className="local-dimensions-hubv2-dialog-head">
                 <h2 id={titleid} ref={title} tabIndex={opening.tabIndex} className="local-dimensions-hubv2-dialog-title"
                     data-region="title">

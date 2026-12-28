@@ -4,6 +4,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The line somebody draws from a card while a press links two: what follows the pointer, what it says of the card it is over, how
  * the map moves near an edge, and what its end does (uselinkmode.ts), by the same rule as a press.
  *
+ * Over a card that can be the parent of the one it began on it is drawn as the hierarchy is, with corners, from the child to the
+ * parent's own side, since that is what letting go makes of the two.
+ *
  * The press is uselinkpress.ts's, which begins a line once the pointer is off the card. Its end is kept in the map's own measure,
  * so it stays where it is as the map moves under it; and it stays drawn for as long as the search it opened is there.
  *
@@ -19,9 +22,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf } from "./connector";
+import { EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf } from "./connector";
 import { withinReach } from "./gestures";
-import { CARD, competencyKey } from "./graph";
+import { CARD, competencyKey, parentKey } from "./graph";
 import { pageSight } from "./scroller";
 import { QUICK } from "./usetreedrag";
 const PANE = ".react-flow__renderer";
@@ -61,13 +64,20 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
     const start = at ? edgePoint({ ...at, ...CARD }, end.current) : null;
     const seen = /* @__PURE__ */ __name((point) => ({ x: origin.x - box.left + x + point.x * zoom, y: origin.y - box.top + y + point.y * zoom }), "seen");
     const [one, other] = [seen(start ?? end.current), seen(end.current)];
-    element.querySelectorAll(":scope > :not(svg)").forEach(({ style }) => {
-      style.left = `${other.x}px`;
-      style.top = `${other.y}px`;
+    const aim = held.current?.aim;
+    const parent = latest.current.joins && aim?.kind === "card" && aim.verdict.kind === "ok" ? latest.current.positions()[parentKey(aim.id)] : void 0;
+    const boxOf = /* @__PURE__ */ __name((card) => ({ ...seen(card), width: CARD.width * zoom, height: CARD.height * zoom }), "boxOf");
+    const joint = at && parent ? jointOf(boxOf(at), boxOf(parent), latest.current.rtl, zoom) : null;
+    element.querySelectorAll(":scope > :not(svg)").forEach((part) => {
+      const stands = joint && part.tagName === "SPAN" ? joint.to : other;
+      part.style.left = `${stands.x}px`;
+      part.style.top = `${stands.y}px`;
     });
+    element.querySelector("path")?.setAttribute("d", joint?.path ?? "");
+    element.toggleAttribute("data-joined", joint !== null);
     const line = element.querySelector("line");
     Object.entries({ x1: one.x, y1: one.y, x2: other.x, y2: other.y }).forEach(([name, value]) => line?.setAttribute(name, String(value)));
-    element.toggleAttribute("data-inside", start === null);
+    element.toggleAttribute("data-inside", start === null && joint === null);
     element.toggleAttribute("data-before", latest.current.rtl ? other.x > WORDS.wide : other.x > box.width - WORDS.wide);
     element.toggleAttribute("data-over", box.top + other.y > seenOf(canvas.current).bottom - WORDS.high);
   }, [canvas, originOf]);

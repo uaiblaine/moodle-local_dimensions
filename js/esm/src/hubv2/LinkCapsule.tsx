@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * What says that a press links two (uselinkmode.ts), what to press now, and the way out of it.
+ * What says that a press links two (uselinkmode.ts) and for what, what to press now, and the way out of it.
  *
  * It stands where the panes that are drawn leave it a place (linkview.ts): over the map, under the column headings; in a strip over
  * the tree and the map, where both have ends of a link and neither has room to lose; and at the workspace's foot, over the tree
@@ -25,9 +25,11 @@
  * together as the button, stands what the person has to know of the lines meanwhile: that not every relation was read, that the
  * page has something new to show, that the map does not draw them all.
  *
- * Its buttons, each pressed once by a key that is held, in the order of the keys: what reads the relations again; another for the
- * one that was chosen last, by its name; the pairs made in this visit, each with what undoes it (madepairs.ts); the search, which
- * is there all through, for the first of a pair and for the second; and the way out, which is never cut.
+ * Its buttons, each pressed once by a key that is held, in the order of the keys. What linking two does (LinkKinds.tsx), which on a
+ * narrow page gives its place to what can be done with the one chosen. To relate: what reads the relations again; another for the
+ * one that was chosen last, by its name; the pairs made in this visit, each with what undoes it (madepairs.ts); and the search,
+ * which is there all through, for the first of a pair and for the second. To change the parent of the one chosen: the top level,
+ * and "Move to", which has the search and every place. And the way out, which is never cut.
  *
  * It says nothing to a screen reader by itself: the workspace's live region says each sentence, once.
  *
@@ -40,7 +42,9 @@ import {useEffect, useId, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
-import {linkSays} from './linkmode';
+import LinkKinds from './LinkKinds';
+import {KIND_WORDS, linkSays} from './linkmode';
+import type {LinkKind} from './linkmode';
 import type {CapsulePlace, LinkNote} from './linkview';
 import {PairList} from './LineTools';
 import type {PairListProps} from './LineTools';
@@ -54,7 +58,13 @@ import {useRoom} from './useroom';
 /** The capsule's props. */
 export type LinkCapsuleProps = {
     labels: Labels,
+    rtl: boolean,
     place: CapsulePlace,
+    // What a press links two for, and what goes over to another.
+    kind: LinkKind,
+    onKind: (kind: LinkKind) => void,
+    // Whether the workspace is narrow.
+    stacked: boolean,
     // What the first chosen is called, null for none; and why the last press was refused, null for one that was not.
     name: string | null,
     refused: string | null,
@@ -69,6 +79,8 @@ export type LinkCapsuleProps = {
     // The pairs made in this visit, the newest first, and what their list needs.
     made: MadePair[],
     list: Pick<PairListProps, 'rtl' | 'names' | 'canmanage' | 'out' | 'onGo' | 'onUndo' | 'onPressed'>,
+    // What gives the one chosen another place, null while there is none to give one; the top level is null for one that is there.
+    child: {onRoot: (() => void) | null, onPlaces: () => void} | null,
     // Whether the search is open, from its button or from the end of a line.
     searching: boolean,
     // The search, given its button; null while it is closed.
@@ -151,38 +163,94 @@ const Find = ({labels, search, onSearch}: Pick<LinkCapsuleProps, 'labels' | 'sea
 };
 
 /**
+ * What can be done with the one chosen besides pressing its parent: the top level, whose card may be far away, and "Move to",
+ * which on a narrow page is its icon.
+ *
+ * @param {object} props The capsule's props.
+ * @returns {ReactNode} The buttons.
+ */
+const Places = ({labels, child}: {labels: Labels, child: Exclude<LinkCapsuleProps['child'], null>}): ReactNode => (
+    <>
+        {child.onRoot ? (
+            <button type="button" className="btn btn-outline-secondary local-dimensions-hubv2-capsule-root" data-action="link-root"
+                title={labels.hubv2_moveroot} aria-label={labels.hubv2_moveroot} onClick={child.onRoot}>
+                {labels.hubv2_moveroot_short}
+            </button>
+        ) : null}
+        <button type="button" className="btn btn-outline-secondary local-dimensions-hubv2-capsule-find" data-action="link-places"
+            aria-haspopup="dialog" title={labels.hubv2_cmd_moveto} aria-label={labels.hubv2_cmd_moveto} onClick={child.onPlaces}>
+            <i className="fa fa-folder-tree" aria-hidden="true" />
+            <span>{labels.hubv2_cmd_moveto}</span>
+        </button>
+    </>
+);
+
+/**
+ * The room of those two while there is nobody to give a place, or no top level to give, where the bar takes its height from the
+ * panes: a line more would move the rows and the cards from under the pointer that chose one, and the next press would be of
+ * another.
+ *
+ * @param {object} props The capsule's props.
+ * @returns {ReactNode} The room.
+ */
+const PlacesRoom = ({labels, place, kind, child}: Pick<LinkCapsuleProps, 'labels' | 'place' | 'kind' | 'child'>
+): ReactNode => (place !== 'strip' || kind !== 'parent' ? null : (
+    <>
+        {child?.onRoot ? null : (
+            <span className="btn btn-outline-secondary local-dimensions-hubv2-capsule-room" aria-hidden="true">
+                {labels.hubv2_moveroot_short}
+            </span>
+        )}
+        {child ? null : (
+            <span className="btn btn-outline-secondary local-dimensions-hubv2-capsule-room local-dimensions-hubv2-capsule-find"
+                aria-hidden="true">
+                <i className="fa fa-folder-tree" />
+                <span>{labels.hubv2_cmd_moveto}</span>
+            </span>
+        )}
+    </>
+));
+
+/** What the focus goes to from a button that went: the search, else the choice of the kind, else the way out. */
+const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"]', '[data-action="link-done"]'];
+
+/**
  * The capsule.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The capsule.
  */
 const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
-    const {labels, place, name, refused, note, low, input, draws, again, made, list, searching, search, onSearch, onAgain, onRetry,
-        onDone, onRoom} = props;
+    const {labels, rtl, place, kind, onKind, stacked, name, refused, note, low, input, draws, again, made, list, child, searching,
+        search, onSearch, onAgain, onRetry, onDone, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const keys = useKeysLast(input);
     /**
-     * The search's button, which is always there.
+     * What is there to have the focus.
      *
      * @returns {HTMLElement|null} It.
      */
-    const find = (): HTMLElement | null => box.current?.querySelector<HTMLElement>('[data-action="link-search"]') ?? null;
-    // "Try again" goes once it is pressed, "Relate another" too, after which comes finding that other, and the pairs with the last
-    // of them.
-    const held = useHeldFocus(find);
+    const next = (): HTMLElement | null => NEXT.map((other) => box.current?.querySelector<HTMLElement>(other))
+        .find((other) => other) ?? null;
+    // "Try again" goes once it is pressed, "Relate another" too, after which comes finding that other, the pairs with the last of
+    // them, and what is done with the one chosen with that one.
+    const held = useHeldFocus(next);
     useRoom(box, onRoom);
     const pointed = draws ? 'draw' : 'press';
-    const says = refused ?? linkSays(labels, name, keys ? 'keys' : pointed, searching);
+    const says = refused ?? linkSays(labels, kind, name, keys ? 'keys' : pointed, searching);
     const notes: Record<Exclude<LinkNote, null>, string> = {
         unread: labels.hubv2_link_unread, waits: labels.hubv2_link_waits, reading: labels.hubv2_link_reading,
         many: labels.hubv2_link_many,
     };
+    const kinds = !stacked || name === null;
     const classes = [PLACES[place], ...(low ? ['local-dimensions-hubv2-capsule--low'] : []),
         // What can be done with the last one says enough: there is nothing else to know.
-        ...(again === null || refused !== null || note !== null ? [] : ['local-dimensions-hubv2-capsule--known'])];
+        ...(again === null || refused !== null || note !== null ? [] : ['local-dimensions-hubv2-capsule--known']),
+        ...(kinds ? ['local-dimensions-hubv2-capsule--kinds'] : [])];
     return (
-        <div ref={box} role="group" aria-label={labels.hubv2_relate} data-region="link-capsule" className={classes.join(' ')}
-            onKeyDown={heldKey} {...held}>
+        <div ref={box} role="group" aria-label={labels[KIND_WORDS[kind].name]} data-region="link-capsule"
+            className={classes.join(' ')} onKeyDown={heldKey} {...held}>
+            {kinds ? <LinkKinds labels={labels} rtl={rtl} kind={kind} onKind={onKind} /> : null}
             <div className="local-dimensions-hubv2-capsule-words">
                 <p data-region="link-says" title={says} className={refused === null ? 'local-dimensions-hubv2-capsule-says'
                     : 'local-dimensions-hubv2-capsule-says local-dimensions-hubv2-capsule-says--refused'}>
@@ -200,14 +268,16 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
                     <span>{fill(labels.hubv2_link_again, again)}</span>
                 </button>
             )}
+            {kind === 'relate' ? <Made labels={labels} made={made} list={list} /> : null}
             <div className="local-dimensions-hubv2-capsule-acts">
                 {note === 'unread' ? (
                     <button type="button" className="btn btn-outline-secondary" onClick={onRetry}>
                         {labels.hubv2_insights_retry}
                     </button>
                 ) : null}
-                <Made labels={labels} made={made} list={list} />
-                <Find labels={labels} search={search} onSearch={onSearch} />
+                {kind === 'relate' ? <Find labels={labels} search={search} onSearch={onSearch} /> : null}
+                <PlacesRoom labels={labels} place={place} kind={kind} child={child} />
+                {child ? <Places labels={labels} child={child} /> : null}
                 <button type="button" data-action="link-done" className="btn btn-outline-secondary" onClick={onDone}>
                     {labels.hubv2_several_done}
                 </button>

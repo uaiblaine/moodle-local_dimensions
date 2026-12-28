@@ -15,7 +15,8 @@
 
 /**
  * The line somebody draws from one card to another while a press links two, over the map: the line, what its end is on, and in
- * words what letting go does. Dash, end and words tell one from another beside the colour.
+ * words what letting go does. Dash, end and words tell one from another beside the colour. One that would give a card its parent
+ * is drawn with corners, as the hierarchy is.
  *
  * It says nothing to assistive technology: whoever draws it sees it, and the two presses and the search are the ways of who does
  * not. useconnector.ts places it.
@@ -28,7 +29,8 @@
 import {useLayoutEffect, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import type {Point} from './layout';
-import {refusalOf} from './linkmode';
+import {aimWords} from './linkmode';
+import type {LinkKind} from './linkmode';
 import type {Labels} from './strings';
 import type {Aim} from './useconnector';
 import type {ViewportFeed} from './viewportfeed';
@@ -36,7 +38,9 @@ import type {ViewportFeed} from './viewportfeed';
 /** The layer's props. */
 export type ConnectorLayerProps = {
     labels: Labels,
+    kind: LinkKind,
     aim: Aim,
+    nameOf: (id: number) => string,
     // Whether it is let go of already, and stays for the search it opened.
     rests: boolean,
     // Its element, which is placed past React, and what places it: as it appears, as the map moves and as the cards do.
@@ -44,7 +48,7 @@ export type ConnectorLayerProps = {
     place: () => void,
     subscribe: ViewportFeed['subscribe'],
     positions: Record<string, Point>,
-    // The search a line opened, hung from its end.
+    // The search a line opened, hung from its end; none where "Move to" has its place.
     children?: (end: HTMLElement) => ReactNode,
 };
 
@@ -60,25 +64,30 @@ const LOOKS: Record<Look, string> = {
 };
 
 /**
- * How the line looks and what is said by its end.
+ * How the line looks.
  *
- * @param {object} labels The labels.
  * @param {object} aim What its end is on.
- * @returns {object} The look, and the words, '' for none.
+ * @returns {string} The look.
  */
-const connectorLook = (labels: Labels, aim: Aim): {look: Look, words: string} => {
+const lookOf = (aim: Aim): Look => {
     if (aim.kind !== 'card') {
-        return {look: 'none', words: aim.kind === 'ground' ? labels.hubv2_aim_search : ''};
+        return 'none';
     }
-    const {verdict} = aim;
-    switch (verdict.kind) {
-        case 'refused':
-            return {look: 'refused', words: refusalOf(labels, verdict.why)};
-        case 'related':
-            return {look: 'related', words: labels.hubv2_relate_already};
-        default:
-            return {look: 'ok', words: labels.hubv2_aim_relate};
+    const {kind} = aim.verdict;
+    return kind === 'refused' || kind === 'related' ? kind : 'ok';
+};
+
+/**
+ * What is said by its end.
+ *
+ * @param {object} props The layer's props.
+ * @returns {string} The words, '' for none.
+ */
+const wordsOf = ({labels, kind, aim, nameOf}: Pick<ConnectorLayerProps, 'labels' | 'kind' | 'aim' | 'nameOf'>): string => {
+    if (aim.kind === 'card') {
+        return aimWords(labels, kind, aim.verdict, {id: aim.id, name: nameOf(aim.id)}, true);
     }
+    return aim.kind === 'ground' ? labels[kind === 'parent' ? 'hubv2_aim_places' : 'hubv2_aim_search'] : '';
 };
 
 /**
@@ -87,16 +96,17 @@ const connectorLook = (labels: Labels, aim: Aim): {look: Look, words: string} =>
  * @param {object} props The props.
  * @returns {ReactNode} The layer.
  */
-const ConnectorLayer = ({labels, aim, rests, layerRef, place, subscribe, positions, children}: ConnectorLayerProps): ReactNode => {
+const ConnectorLayer = (props: ConnectorLayerProps): ReactNode => {
+    const {aim, rests, layerRef, place, subscribe, positions, children} = props;
     const [end, setEnd] = useState<HTMLElement | null>(null);
-    const {look, words} = connectorLook(labels, aim);
+    const [look, words] = [lookOf(aim), wordsOf(props)];
     // Before it is painted, and as what it is drawn between moves.
     useLayoutEffect(place, [place, positions, words, rests]);
     useLayoutEffect(() => subscribe(place), [subscribe, place]);
     return (
         <>
             <div ref={layerRef} className={LOOKS[look]} data-region="link-line" aria-hidden="true">
-                <svg><line /></svg>
+                <svg><line /><path /></svg>
                 <span ref={setEnd} className="local-dimensions-hubv2-connector-end">
                     {look === 'refused' ? <i className="fa fa-xmark" /> : null}
                 </span>

@@ -1,1 +1,1 @@
-s/dots=\{link\?\.look !== 'refused'\}/dots/;
+s/\[link\?\.look !== 'refused', linking/[true, linking/;

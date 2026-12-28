@@ -78,18 +78,21 @@ const Stage = ({drawn = true, laid = 'wide'}: {drawn?: boolean, laid?: string}) 
     const host = useRef<LinkHost | null>(null);
     link = useLinkMode(labels, host);
     host.current = {
-        facts: () => ({may: at.may, moving: () => false, related: (a, b) => [a, b].sort().join('-') === at.known}),
+        facts: () => ({may: at.may, moving: () => false, related: (a, b) => [a, b].sort().join('-') === at.known,
+            parentOf: (id) => (id === 2 ? 1 : 0), inside: () => false}),
         nameOf: (id) => `C${id}`, way: () => 'draw', pane: () => 'map', say: said, afterwards: (task) => task(),
-        clear: () => '', start: () => undefined, select: (id) => selected(id), write: (a, b) => write(`${a}-${b}`),
+        clear: () => undefined, start: () => undefined, select: (id) => selected(id), write: (a, b) => write(`${a}-${b}`),
         open: (a, b) => {
             write(`line ${a}-${b}`);
             return true;
         },
-        release: () => undefined,
+        release: () => undefined, focused: () => null, move: (id, parent) => write(`${id} under ${parent}`),
+        places: (id) => write(`places ${id}`),
     };
     const connector = useConnector(canvas, link.searching === 'line', {
         positions: () => places, laid, itemOf, read: () => ({x: 300, y: 0, zoom: ZOOM}), move: moved, rtl: false,
         verdict: link.verdict, draw: link.draw, drop: link.drop, giveUp: link.giveUp, close: link.closed, drawn,
+        joins: link.kind === 'parent',
     });
     ({place} = connector);
     useLinkPress(canvas, drawn && link.mode !== null, {
@@ -103,8 +106,9 @@ const Stage = ({drawn = true, laid = 'wide'}: {drawn?: boolean, laid?: string}) 
             </div></div>
             <div data-testid="tool" />
             {connector.from === null ? null : (
-                <ConnectorLayer labels={labels} aim={connector.aim} rests={link.searching === 'line'} layerRef={connector.layer}
-                    place={connector.place} subscribe={() => () => undefined} positions={places}>
+                <ConnectorLayer labels={labels} kind={link.kind ?? 'relate'} nameOf={(id) => `C${id}`} aim={connector.aim}
+                    rests={link.searching === 'line'} layerRef={connector.layer} place={connector.place}
+                    subscribe={() => () => undefined} positions={places}>
                     {() => <i data-testid="search" />}
                 </ConnectorLayer>
             )}
@@ -192,6 +196,8 @@ describe('let go of', () => {
     ])('relates the two, %s, and selects the first', (name, from, to) => {
         drag(from, to);
         expect([line(), link.first(), write.mock.calls]).toEqual(['hubv2_aim_relate', 1, []]);
+        // Straight: only one that gives a parent is drawn as the hierarchy is.
+        expect(document.querySelector('[data-region="link-line"]')).not.toHaveAttribute('data-joined');
         send('up', to);
         expect([line(), link.first(), write.mock.calls, selected.mock.calls]).toEqual([null, null, [['1-2']], [[1]]]);
     });
@@ -506,4 +512,47 @@ it('moves the map once the pointer stays near an edge of it, and no more once it
     send('up', {x: 999, y: 300});
     frame(start + 2000);
     expect(moved).toHaveBeenCalledTimes(2);
+});
+
+describe('a line that gives a card another parent', () => {
+    const path = () => document.querySelector('[data-region="link-line"] path')?.getAttribute('d') ?? null;
+    const end = () => {
+        const {left, top} = (document.querySelector('[data-region="link-line"] span') as HTMLElement).style;
+        return [parseFloat(left), parseFloat(top)];
+    };
+    const joined = () => document.querySelector('[data-region="link-line"]')?.hasAttribute('data-joined');
+    beforeEach(() => act(() => link.begin(null, 'parent')));
+
+    it('is joined as the hierarchy is, at the side of the parent its children are on, and says what it comes to', () => {
+        drag(on('c1'), GROUND);
+        expect([joined(), path(), line()]).toEqual([false, '', 'hubv2_aim_places']);
+        send('move', on('c2'));
+        expect([joined(), line()]).toEqual([true, 'hubv2_drag_into']);
+        // The end is at the parent's side, and not by the pointer, in the map's own box.
+        expect(end()).toEqual([300 + CARD.width * ZOOM, (100 + CARD.height / 2) * ZOOM]);
+        expect(path()).toMatch(new RegExp(`^M300 ${CARD.height / 2 * ZOOM}L.*L${end().join(' ')}$`));
+        send('up', on('c2'));
+        expect([write.mock.calls, link.first(), line()]).toEqual([[['1 under 2']], null, null]);
+    });
+
+    it('is straight again over one that cannot be the parent, which gives back who was chosen', () => {
+        act(() => {
+            link.press(3, 'map');
+        });
+        drag(on('c2'), on('c1'));
+        expect([joined(), line()]).toEqual([false, 'hubv2_reparent_child']);
+        send('up', on('c1'));
+        expect([write.mock.calls, link.first()]).toEqual([[], 3]);
+    });
+
+    it('let go of on nothing asks for the places of the child, makes nothing, and gives back who was chosen as that closes', () => {
+        act(() => {
+            link.press(3, 'map');
+        });
+        drag(on('c1'), GROUND);
+        send('up', GROUND);
+        expect([write.mock.calls, link.first(), line()]).toEqual([[['places 1']], 1, '']);
+        act(() => link.closed());
+        expect([write.mock.calls.length, link.first(), line()]).toEqual([1, 3, null]);
+    });
 });

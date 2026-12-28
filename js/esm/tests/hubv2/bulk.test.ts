@@ -157,7 +157,7 @@ describe('the multi-selection', () => {
  * @returns {object} The context.
  */
 const context = (extra: Partial<ActionContext> = {}): ActionContext => ({
-    node: null, frameworkcanmanage: true, moving: null, first: false, last: false, layout: 'both', empty: false,
+    node: null, frameworkcanmanage: true, linking: null, first: false, last: false, layout: 'both', empty: false,
     expanding: false, picked: 2, ...extra,
 });
 
@@ -172,9 +172,9 @@ describe('the dock\'s availability', () => {
         expect(actionState('bulkdelete', context({frameworkcanmanage: false, picked: 5}))).toBe('hidden');
     });
 
-    it('offers nothing with no pick, or while a competency is being moved by picking', () => {
+    it('offers nothing with no pick, or while a press links two', () => {
         expect(actionsFor(['bulk'], context({picked: 0}))).toEqual([]);
-        expect(actionsFor(['bulk'], context({moving: node(11, 1)}))).toEqual([]);
+        expect(actionsFor(['bulk'], context({linking: {kind: 'parent', first: node(11, 1)}}))).toEqual([]);
     });
 });
 

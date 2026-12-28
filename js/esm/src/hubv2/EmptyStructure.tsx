@@ -72,7 +72,7 @@ export type EmptinessHost = {
     labels: Labels,
     framework: Framework,
     count: number,
-    // Whether a new parent is being picked, and nothing else.
+    // Whether a press links two, and nothing else.
     placing: boolean,
     // Whether the person may import where the structures are listed, and whether the tree is drawn.
     canimport: boolean,

@@ -54,8 +54,8 @@ export type LinkItems = {
     // The CSS selector of one, and the item it draws, null for one that is no item of the tree.
     item: string,
     idOf: (element: HTMLElement) => number | null,
-    // An item was pressed.
-    press: (id: number) => void,
+    // An item was pressed; with where and when it was let go of, by which the second press of a double click is known.
+    press: (id: number, up: Point & {at: number}) => void,
     // How far round an item counts as the item, in pixels of the screen, and what draws lines; neither in the outline.
     round?: () => number,
     line?: LinkLine,
@@ -171,7 +171,7 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
                     if (drawn) {
                         line?.drop();
                     }
-                    latest.current.press(id);
+                    latest.current.press(id, {...up.pointer, at: up.at});
                 } else if (drawn) {
                     line?.end(up.pointer);
                 }

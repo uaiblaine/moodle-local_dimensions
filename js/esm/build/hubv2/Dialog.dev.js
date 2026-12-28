@@ -21,6 +21,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * A press on the veil of a question that comes by itself (sudden) closes nothing either: it comes while the person presses one item
+ * after another, and the press was meant for the one under it.
+ *
  * One that is a sheet (PanelSheet.tsx) stands at the window's foot, and keeps the page behind it from scrolling, though not from
  * the focus: nothing takes it there.
  *
@@ -52,6 +55,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     initialFocus,
     returnTo,
     holds = "controls",
+    sudden = false,
     rises = false,
     sheet = false,
     onClose,
@@ -141,7 +145,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       return;
     }
     event.preventDefault();
-    if (holds !== "form") {
+    if (holds !== "form" && !sudden) {
       onClose();
     }
   }, "onVeil");
@@ -170,12 +174,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 221,
+        lineNumber: 226,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 218,
+      lineNumber: 223,
       columnNumber: 9
     }),
     document.body
@@ -183,13 +187,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 233,
+      lineNumber: 238,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 233,
+    lineNumber: 238,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

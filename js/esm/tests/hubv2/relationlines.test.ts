@@ -169,7 +169,7 @@ const FRAMEWORK = {id: 1, shortname: 'F', competencycount: 9} as Framework;
  * @returns {Array} The lines.
  */
 const placed = (pairs: Pair[], tree: Tree, rtl: boolean = false) => placeLines(relationLines(pairs, factsOf(tree)), buildGraph({
-    tree, framework: FRAMEWORK, selected: null, related: [], moving: null, rtl,
+    tree, framework: FRAMEWORK, selected: null, related: [], rtl,
     labels: {roledescription: '', more: () => ''},
 }).positions, rtl);
 
@@ -221,7 +221,7 @@ describe('the line a press is on', () => {
 
     it('is none on the tree\'s own lines', () => {
         const tree = treeWith([1]);
-        const {positions} = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null,
+        const {positions} = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [],
             labels: {roledescription: '', more: () => ''}});
         // Half way across the gap, where the tree's line runs down beside the arc from 11 to 12.
         const trunk = {x: positions.c1.x + 232 + 34, y: positions.c1.y + 36};

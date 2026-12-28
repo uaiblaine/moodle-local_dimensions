@@ -86,7 +86,7 @@ const draw = (props: Partial<OutlineProps> = {}) => {
         },
     }) as unknown as OutlineActions;
     const given: OutlineProps = {
-        labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, moving: null, relatedcount: 2,
+        labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, relatedcount: 2,
         active: 'c1', loading: [], paging: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
         display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
         mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
@@ -127,18 +127,27 @@ const lensmark = (className: string): ItemMark => ({className, line: '', full: '
     meta: {text: '7', icon: '', dashed: false}});
 
 describe('the rows while a press links two', () => {
-    const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen'}],
+    const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen', part: 'CHILD'}],
+        ...[11, 12].map((id): [number, LinkLook] => [id, {look: 'open', words: '', said: '', enter: 'ENTER MAKES'}]),
         [ROOT, {look: 'refused', words: 'NO', said: 'NO'}]]);
 
     it('show who is chosen and who cannot be, say it, and have no box', () => {
         const {again} = draw({link: (id) => looks.get(id) ?? null});
         expect(row('c1')).toHaveClass('local-dimensions-hubv2-orow-link-first');
         expect(said('c1')).toContain('chosen');
+        // What it is to the other stands on it, once: the name's own words are the description's.
+        expect(row('c1').querySelector('.local-dimensions-hubv2-opart')).toHaveTextContent('CHILD');
+        expect(row('c1').querySelector('.local-dimensions-hubv2-opart')).toHaveAttribute('aria-hidden', 'true');
+        expect(row('f').querySelector('.local-dimensions-hubv2-opart')).toBeNull();
         expect(row('f')).toHaveClass('local-dimensions-hubv2-orow-link-refused');
         expect(row('f')).toHaveAttribute('aria-disabled', 'true');
         expect(said('f')).toContain('NO');
         expect([row('c11').className.includes('-link-'), row('c11').hasAttribute('aria-disabled')]).toEqual([false, false]);
         expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(0);
+        // What Enter does is said of the one the keyboard is on alone.
+        expect([said('c11'), said('c12')].map((words) => words.includes('ENTER'))).toEqual([false, false]);
+        again({link: (id) => looks.get(id) ?? null, active: 'c11'});
+        expect([said('c11'), said('c12')].map((words) => words.includes('ENTER'))).toEqual([true, false]);
         again({});
         expect(row('f')).not.toHaveAttribute('aria-disabled');
         expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(3);
@@ -559,8 +568,8 @@ describe('a branch that holds picks', () => {
         expect(box('c1')?.indeterminate).toBe(true);
     });
 
-    it('has no box while a new parent is being picked, and keeps its room', () => {
-        draw({moving: 11, picked: new Set([12])});
+    it('has no box while a press links two, and keeps its room', () => {
+        draw({link: () => null, picked: new Set([12])});
         expect(document.querySelectorAll('.local-dimensions-hubv2-tree input')).toHaveLength(0);
         expect(parts(row('c12'))[0]).toBe('pickwrap');
     });

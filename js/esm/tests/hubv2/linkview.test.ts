@@ -20,7 +20,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {isPressTaken, linkNote, linkView} from '../../src/hubv2/linkview';
+import {linkNote, linkView, placesIn} from '../../src/hubv2/linkview';
+import {ROOT, createTree, insertChildren} from '../../src/hubv2/tree';
+import type {StructureNode} from '../../src/hubv2/types';
 
 const [TREE, MAP, BOTH] = [{outline: true, map: false}, {outline: false, map: true}, {outline: true, map: true}];
 
@@ -39,8 +41,12 @@ describe('its place', () => {
     });
 });
 
-it('a press means something else while a parent is picked or two are linked', () => {
-    expect([isPressTaken(null, false), isPressTaken(5, false), isPressTaken(null, true)]).toEqual([false, true, true]);
+it('tells whose child each is, null for one nobody read, and who is in whose branch, itself among them', () => {
+    const node = (id: number, parentid: number): StructureNode => ({id, parentid, haschildren: id === 1} as StructureNode);
+    const tree = insertChildren(createTree({items: [node(1, ROOT), node(2, ROOT)], total: 2}), 1, {items: [node(11, 1)], total: 1});
+    const {parentOf, inside} = placesIn(tree);
+    expect([11, 1, 99].map(parentOf)).toEqual([1, ROOT, null]);
+    expect([inside(11, 1), inside(1, 1), inside(1, 11), inside(2, 1)]).toEqual([true, true, false, false]);
 });
 
 describe('what there is to know', () => {
@@ -52,6 +58,8 @@ describe('what there is to know', () => {
         ['that the page waits', {status: 'ready', known: true, waits: true, many: true}, 'waits'],
         ['that not all are drawn', {status: 'ready', known: true, waits: false, many: true}, 'many'],
     ] as const)('is %s', (name, facts, note) => {
-        expect(linkNote(facts)).toBe(note);
+        expect(linkNote({relates: true, ...facts})).toBe(note);
+        // Of the relations there is nothing to know for who gives others their parent.
+        expect(linkNote({relates: false, ...facts})).toBe(facts.waits ? 'waits' : null);
     });
 });

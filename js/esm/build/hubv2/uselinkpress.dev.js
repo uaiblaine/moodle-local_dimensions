@@ -97,7 +97,7 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
           if (drawn) {
             line?.drop();
           }
-          latest.current.press(id);
+          latest.current.press(id, { ...up.pointer, at: up.at });
         } else if (drawn) {
           line?.end(up.pointer);
         }

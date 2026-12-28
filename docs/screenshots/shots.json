@@ -269,6 +269,37 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-change-parent",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "Change parent: one competency is chosen as the child, and the card under the pointer says where a press on it puts it",
+    "actions": [
+      {
+        "click": "[data-tool=\"relate\"]"
+      },
+      {
+        "wait-for": "[data-region=\"link-capsule\"]"
+      },
+      {
+        "click": "[data-region=\"link-kinds\"] [data-kind=\"parent\"]"
+      },
+      {
+        "click": ".react-flow__node[aria-current=\"true\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-link-first"
+      },
+      {
+        "hover": ".local-dimensions-hubv2-card-link-open"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-narrow-tree",
     "user": "admin",
     "theme": "boost",

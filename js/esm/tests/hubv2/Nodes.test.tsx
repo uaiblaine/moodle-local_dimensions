@@ -26,6 +26,7 @@ import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
 import type {Viewport} from '../../src/hubv2/keynav';
 import type {ItemMark} from '../../src/hubv2/lenses';
+import type {LinkLook} from '../../src/hubv2/linkmode';
 import type {MoreWords} from '../../src/hubv2/morewords';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from '../../src/hubv2/Nodes';
 import type {CanvasActions} from '../../src/hubv2/Nodes';
@@ -36,8 +37,9 @@ import type {StructureNode} from '../../src/hubv2/types';
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({
     Handle: () => null,
     // What stands by a card, and on which side.
-    NodeToolbar: ({position, className, children}: {position: string, className: string, children: ReactNode}) =>
-        <div className={className} data-position={position}>{children}</div>,
+    NodeToolbar: ({position, align, className, children}:
+        Record<'position' | 'align' | 'className', string> & {children: ReactNode}) =>
+        <div className={className} data-position={position} data-align={align}>{children}</div>,
     Position: {Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom'},
 }));
 
@@ -78,7 +80,7 @@ const draw = (Card: (props: never) => ReactNode, data: unknown, context: Partial
 const competency = (node: Partial<StructureNode> = {}, extra: Partial<CompetencyData> = {}): CompetencyData => ({
     kind: 'competency', node: {id: 7, shortname: 'Domain A', idnumber: 'DA', taxonomy: 'Competency', haschildren: false,
         ruletype: null, rulelabel: '', bgcolor: '', ...node} as StructureNode,
-    expanded: false, opening: false, childcount: null, depth: 1, moving: false, mark: null, relations: 0, findings: 0,
+    expanded: false, opening: false, childcount: null, depth: 1, mark: null, relations: 0, findings: 0,
     impact: false, picked: false, inside: 0, link: null,
     ...extra,
 });
@@ -185,10 +187,11 @@ describe('a card while a press links two', () => {
     });
 
     it('says it over the card where there is no room under it, and asks again as the map moves', () => {
-        let [room, moved] = [true, (): void => undefined];
-        const side = {over: (id: number) => id === 4 && !room, read: () => ({x: 0, y: 0, zoom: 1}),
+        let room = true;
+        const listeners: ((view: Viewport) => void)[] = [];
+        const side = {over: (id: number) => id === 4 && !room, back: () => false, read: () => ({x: 0, y: 0, zoom: 1}),
             subscribe: (listener: (view: Viewport) => void) => {
-                moved = () => listener({x: 0, y: 9, zoom: 1});
+                listeners.push(listener);
                 return () => undefined;
             }};
         const card = draw(CompetencyNode, competency({id: 4}, {link: looks.open}), {side});
@@ -196,14 +199,45 @@ describe('a card while a press links two', () => {
         const where = () => card.querySelector(`${P}linkwords`)?.getAttribute('data-position');
         expect(where()).toBe('bottom');
         room = false;
-        act(() => moved());
+        act(() => listeners.forEach((listener) => listener({x: 0, y: 9, zoom: 1})));
         expect(where()).toBe('top');
+    });
+
+    it.each([
+        ['begins at the card\'s near side', false, false, 'start'],
+        ['and at the right one on a page from right to left', true, false, 'end'],
+        ['ends at the far one where the map would cut it', false, true, 'end'],
+        ['and at the left one there', true, true, 'start'],
+    ])('%s', (name, rtl, ends, align) => {
+        const side = {over: () => false, back: (id: number) => id === 4 && ends, read: () => ({x: 0, y: 0, zoom: 1}),
+            subscribe: () => () => undefined};
+        const card = draw(CompetencyNode, competency({id: 4}, {link: looks.open}), {side, rtl});
+        fireEvent.mouseEnter(card);
+        expect(card.querySelector(`${P}linkwords`)).toHaveAttribute('data-align', align);
     });
 
     it('says it to the keyboard too, but for what Enter does on every card', () => {
         const at = (look: keyof typeof looks) => told(draw(CompetencyNode, competency({}, {link: looks[look], standing: true})));
         expect([at('open'), at('related'), at('refused'), at('first')]).toEqual([null, 'Its line', 'Never', null]);
         expect(told(draw(CompetencyNode, competency({}, {standing: true})))).toBeNull();
+    });
+
+    it('says to the keyboard what Enter makes of each, where that is another parent, and to the pointer where it goes', () => {
+        const link = {look: 'open', words: 'Child of it', said: '', enter: 'Enter makes it the parent'} as const;
+        const card = draw(CompetencyNode, competency({}, {link, standing: true}));
+        expect(told(card)).toBe('Enter makes it the parent');
+        const pointed = draw(CompetencyNode, competency({}, {link}));
+        expect(told(pointed)).toBeNull();
+        fireEvent.mouseEnter(pointed);
+        expect(told(pointed)).toBe('Child of it');
+    });
+
+    it('has the one chosen carry what it is to the other, as drawing', () => {
+        const part = (link: LinkLook | null): Element | null =>
+            draw(CompetencyNode, competency({}, {link}), {linking: 'parent'}).querySelector(`${P}card-part`);
+        expect(part({...looks.first, part: 'CHILD'})).toHaveTextContent('CHILD');
+        expect(part({...looks.first, part: 'CHILD'})).toHaveAttribute('aria-hidden', 'true');
+        expect([part(looks.open), part(null)]).toEqual([null, null]);
     });
 });
 
@@ -212,7 +246,7 @@ describe('the dots a line is drawn from', () => {
         [`${P}card-round`, `${P}card-dot`].map((part) => card.querySelectorAll(part).length);
 
     it('stand on both sides of a competency\'s card while a press links two, and say nothing', () => {
-        const card = draw(CompetencyNode, competency(), {linking: true});
+        const card = draw(CompetencyNode, competency(), {linking: 'relate'});
         expect(count(card)).toEqual([1, 2]);
         card.querySelectorAll(`${P}card-dot`).forEach((dot) => expect(dot).toHaveAttribute('aria-hidden', 'true'));
         expect(count(draw(CompetencyNode, competency()))).toEqual([0, 0]);
@@ -220,14 +254,27 @@ describe('the dots a line is drawn from', () => {
 
     it('are not there where no line begins: a card that is refused, and the structure\'s', () => {
         const link = {look: 'refused', words: 'NO', said: 'NO'} as const;
-        expect(count(draw(CompetencyNode, competency({}, {link}), {linking: true}))).toEqual([1, 0]);
+        expect(count(draw(CompetencyNode, competency({}, {link}), {linking: 'relate'}))).toEqual([1, 0]);
         const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, link};
-        expect(count(draw(FrameworkNode, framework, {linking: true}))).toEqual([1, 0]);
+        expect(count(draw(FrameworkNode, framework, {linking: 'relate'}))).toEqual([1, 0]);
+    });
+
+    it('are, for another parent, the one a card\'s parent joins and the one its children do, which the structure has too', () => {
+        const dots = (card: HTMLElement): string[] => [...card.querySelectorAll(`${P}card-dot`)].map((dot) =>
+            ['up', 'start', 'end'].filter((side) => dot.classList.contains(`local-dimensions-hubv2-card-dot--${side}`)).join());
+        const at = {linking: 'parent'} as const;
+        expect(dots(draw(CompetencyNode, competency(), at))).toEqual(['up,start', 'end']);
+        const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, link: null};
+        expect(dots(draw(FrameworkNode, framework, at))).toEqual(['end']);
+        // With nobody chosen it is refused, and with a child at the top level.
+        const refused = {look: 'refused', words: 'NO', said: 'NO'} as const;
+        expect(dots(draw(FrameworkNode, {...framework, link: refused}, at))).toEqual([]);
+        expect(dots(draw(CompetencyNode, competency(), {linking: 'relate'}))).toEqual(['start', 'end']);
     });
 
     it('are not on the card of children that were lost, which is pressed to try again', () => {
         const loadMore = jest.fn();
-        const card = draw(MoreNode, {kind: 'more', parent: 4, words: words('failed')}, {linking: true, loadMore});
+        const card = draw(MoreNode, {kind: 'more', parent: 4, words: words('failed')}, {linking: 'relate', loadMore});
         expect(count(card)).toEqual([0, 0]);
         fireEvent.click(card);
         expect(loadMore.mock.calls).toEqual([[4]]);

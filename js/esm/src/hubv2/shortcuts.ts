@@ -147,7 +147,7 @@ const turned = (chord: Chord): Chord => ('key' in chord ? {...chord, key: TURNED
  */
 const sample = (canmanage: boolean): ActionContext => ({
     node: {id: 2, parentid: 1, canmanage, haschildren: true} as StructureNode,
-    frameworkcanmanage: canmanage, moving: null, first: false, last: false, layout: 'both', empty: false, expanding: false,
+    frameworkcanmanage: canmanage, linking: null, first: false, last: false, layout: 'both', empty: false, expanding: false,
     undoable: canmanage, findings: null,
 });
 

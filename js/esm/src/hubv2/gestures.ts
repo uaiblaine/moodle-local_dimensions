@@ -28,7 +28,7 @@
  */
 
 /** A press on an item: where, when (an event's timeStamp), and whether a move was being picked. */
-export type Press = {id: number, x: number, y: number, at: number, moving: boolean};
+export type Press = {id: number, x: number, y: number, at: number, linking: boolean};
 
 /** How long two presses of one double click may be apart, in milliseconds. */
 export const DOUBLE_TIME = 500;
@@ -54,25 +54,62 @@ export const withinReach = (from: {x: number, y: number}, to: {x: number, y: num
     Math.abs(to.x - from.x) <= REACH && Math.abs(to.y - from.y) <= REACH;
 
 /**
- * Whether a press is the second of a double click on the same item.
+ * Whether a press is the second of a double click: on the same item, or, where the first linked two, on whatever lies there by now.
+ * What says what to do over both panes comes, grows and goes with a press of those, and moves the rows from under the pointer.
  *
  * @param {object|null} first The press before it.
  * @param {object} next The press.
  * @returns {boolean} Whether it is.
  */
-export const isSecondPress = (first: Press | null, next: Press): boolean => first !== null && first.id === next.id
-    && next.at - first.at <= DOUBLE_TIME && withinReach(first, next);
+export const isSecondPress = (first: Press | null, next: Press): boolean => first !== null
+    && (first.linking || first.id === next.id) && next.at - first.at <= DOUBLE_TIME && withinReach(first, next);
 
 /**
- * The press to remember: a double click whose first press picked the new parent of a move stays the move's, though
- * the move is over by its second.
+ * Whether an item came under a pointer that is where the press before left it: the person pressed the same place again, however
+ * later, and what they aimed at has gone from there. A press after that one, on the item that is there now, is meant for it.
+ *
+ * @param {object|null} first The press before it.
+ * @param {object} next The press.
+ * @param {boolean} still Whether the person did nothing between the two that brings another item there.
+ * @returns {boolean} Whether it did.
+ */
+export const cameUnder = (first: Press | null, next: Press, still: boolean): boolean => still && first !== null && first.linking
+    && first.id !== next.id && withinReach(first, next);
+
+/**
+ * The press to remember: a double click whose first press linked two stays the mode's, though the mode is over by its second,
+ * as is one that was begun for a single link, and though another item lies there by then.
  *
  * @param {object|null} first The press before it.
  * @param {object} next The press.
  * @returns {object} The press to keep.
  */
 export const pressAfter = (first: Press | null, next: Press): Press =>
-    (first && first.moving && isSecondPress(first, next) ? {...next, moving: true} : next);
+    (first && first.linking && isSecondPress(first, next) ? {...next, linking: true} : next);
+
+/** What decides what a press on an item is to the mode that links two: whether it is on, whether one is chosen, and the hand. */
+export type LinkHand = {on: boolean, chosen: boolean, still: boolean};
+
+/**
+ * What a press on an item is to the mode that links two. The second of a double click is not another, though the mode be over by
+ * then, as it is after the only link it was for; and what came under a pointer that is still is not joined to the one chosen.
+ *
+ * @param {object|null} first The press before it.
+ * @param {object} next The press.
+ * @param {object} hand What else decides.
+ * @returns {string|null} A press, the echo of the one before, one meant for what is not there any more, or null for none of its.
+ */
+export const readLinkPress = (first: Press | null, next: Press, {on, chosen, still}: LinkHand
+): 'press' | 'echo' | 'strayed' | null => {
+    const second = isSecondPress(first, next);
+    if (!on) {
+        return second && first?.linking ? 'echo' : null;
+    }
+    if (second) {
+        return 'echo';
+    }
+    return chosen && cameUnder(first, next, still) ? 'strayed' : 'press';
+};
 
 /**
  * Whether a press on an element belongs to a control inside the item, not to the item.

@@ -1,1 +1,1 @@
-s/if \(moving \|\| \(!stacked \&\& none\)\)/if (!stacked && none)/;
+s/if \(linking \|\| \(!stacked && none\)\)/if (!stacked && none)/;
