@@ -48,7 +48,7 @@ const node = (extra: Partial<StructureNode> = {}): StructureNode => ({
  * @returns {object} The context.
  */
 const context = (extra: Partial<ActionContext> = {}): ActionContext => ({
-    node: node(), frameworkcanmanage: true, moving: null, first: false, last: false, layout: 'both', empty: false,
+    node: node(), frameworkcanmanage: true, linking: null, first: false, last: false, layout: 'both', empty: false,
     expanding: false, ...extra,
 });
 
@@ -119,7 +119,7 @@ describe('a competency\'s toolbar', () => {
     it('is absent for a reader, during a move and while something is picked', () => {
         [hovered, selected].forEach((ask) => {
             expect(held(context({node: node({canmanage: false})}), ask)).toBeNull();
-            expect(held(context({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(context({linking: {kind: 'parent', first: node({id: 9})}}), ask)).toBeNull();
             expect(held(context({picked: 1}), ask)).toBeNull();
             // The bulk dock is there with nothing picked too, while a press picks.
             expect(held(context({picked: 0, several: true}), ask)).toBeNull();
@@ -159,7 +159,7 @@ describe('the framework\'s toolbar', () => {
     it('is absent for a reader, during a move and while something is picked, "+" included', () => {
         [row, {...row, hovered: true}, selected].forEach((ask) => {
             expect(held(root({frameworkcanmanage: false}), ask)).toBeNull();
-            expect(held(root({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(root({linking: {kind: 'parent', first: node({id: 9})}}), ask)).toBeNull();
             expect(held(root({picked: 2}), ask)).toBeNull();
             expect(held(root(), ask)).not.toBeNull();
         });

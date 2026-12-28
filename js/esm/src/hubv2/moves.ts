@@ -190,21 +190,35 @@ export const reasonOf = (error: unknown): string => {
 };
 
 /**
+ * A move of a competency from the parent it is known to have had, whether the tree holds it still or not, with what the tree knows
+ * of both parents.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id The competency.
+ * @param {number} from The parent it has.
+ * @param {object} place Where to.
+ * @param {Array} agreed The parents whose rule the person was told will be erased.
+ * @returns {object} The ask.
+ */
+export const askFrom = (tree: Tree, id: number, from: number, place: Place, agreed: number[]): MoveAsk => ({
+    id, from, place, agreed,
+    hint: tree.branches[from]?.ids.indexOf(id) ?? -1,
+    drawn: {from: tree.branches[from]?.ids.length ?? 0, to: tree.branches[place.parent]?.ids.length ?? 0},
+});
+
+/**
  * A move of a competency the tree shows, with what the tree knows of it.
  *
  * @param {object} tree The tree.
  * @param {number} id The competency.
  * @param {object} place Where to.
  * @param {Array} agreed The parents whose rule the person was told will be erased.
- * @returns {object} The ask.
+ * @returns {object|null} The ask; null for one the tree does not hold, whose parent nobody here knows. Taken for one at the top
+ *     level it would be told as moved by somebody else.
  */
-export const moveAsk = (tree: Tree, id: number, place: Place, agreed: number[] = []): MoveAsk => {
-    const from = tree.nodes[id]?.parentid ?? ROOT;
-    return {
-        id, from, place, agreed,
-        hint: tree.branches[from]?.ids.indexOf(id) ?? -1,
-        drawn: {from: tree.branches[from]?.ids.length ?? 0, to: tree.branches[place.parent]?.ids.length ?? 0},
-    };
+export const moveAsk = (tree: Tree, id: number, place: Place, agreed: number[] = []): MoveAsk | null => {
+    const node = tree.nodes[id];
+    return node ? askFrom(tree, id, node.parentid, place, agreed) : null;
 };
 
 /**
@@ -217,7 +231,7 @@ export const moveAsk = (tree: Tree, id: number, place: Place, agreed: number[] =
 export const undoAsk = (tree: Tree, record: UndoRecord): MoveAsk => {
     const {id, was, at} = record;
     const {parent, index: position, after, before} = was;
-    return {...moveAsk(tree, id, {parent, position, after, before}), from: at.parent, hint: at.index, back: record};
+    return {...askFrom(tree, id, at.parent, {parent, position, after, before}, []), hint: at.index, back: record};
 };
 
 /**

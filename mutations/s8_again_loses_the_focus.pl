@@ -1,1 +1,1 @@
-s/useHeldFocus\(find\)/useHeldFocus(() => null)/;
+s/useHeldFocus\(next\)/useHeldFocus(() => null)/;

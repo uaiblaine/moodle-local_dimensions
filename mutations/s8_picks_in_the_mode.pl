@@ -1,1 +1,1 @@
-s/(const picksNow = \(\): boolean => mayPick\(multiselect, movingRef\.current !== null) \|\| link\.on\(\)/$1/;
+s/mayPick\(multiselect, link\.on\(\)\)/mayPick(multiselect, false)/;

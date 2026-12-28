@@ -1,0 +1,1 @@
+s/await way\.move\(motionDuration\(time\)\)\.catch\(\(\) => null\);/way.move(motionDuration(time)).catch(() => null);\n                await new Promise((over) => window.setTimeout(over, time + 50));/;

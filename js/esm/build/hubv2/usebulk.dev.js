@@ -26,7 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notifyError } from "./amd";
 import { NONE, addTo, extend, pickLevel, prune, release, toggle } from "./multiselect";
 import { bring, forget, keptOf, lastSet, remember } from "./pickreturn";
-const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host, page = { stacked: false, moving: false }) => {
+const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host, page = { stacked: false, linking: false }) => {
   const [picked, setPicked] = useState(NONE);
   const pickedRef = useRef(NONE);
   const returning = useRef(false);
@@ -35,7 +35,7 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host, page = { stacke
   const [asked, setAsked] = useState(false);
   const askedRef = useRef(asked);
   askedRef.current = asked;
-  const mode = asked && page.stacked && !page.moving;
+  const mode = asked && page.stacked && !page.linking;
   const update = useCallback((change) => {
     pickedRef.current = change(pickedRef.current);
     setPicked(pickedRef.current);
@@ -53,13 +53,13 @@ const useBulk = /* @__PURE__ */ __name((frameworkid, tree, host, page = { stacke
     return true;
   }, [host, update]);
   useEffect(() => update((current) => prune(current, tree)), [tree, update]);
-  const { stacked, moving } = page;
+  const { stacked, linking } = page;
   const none = picked.ids.length === 0;
   useEffect(() => {
-    if (moving || !stacked && none) {
+    if (linking || !stacked && none) {
       setAsked(false);
     }
-  }, [stacked, moving, none]);
+  }, [stacked, linking, none]);
   useEffect(() => {
     const had = drawn.current;
     drawn.current = picked.ids.length;

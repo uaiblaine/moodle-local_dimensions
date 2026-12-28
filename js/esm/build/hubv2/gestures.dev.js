@@ -18,8 +18,19 @@ const REACH = 5;
 const OWN_PRESS = 'button, a, input, label, select, textarea, [role="toolbar"], .local-dimensions-hubv2-otoggle-on, .local-dimensions-hubv2-oeditor';
 const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"])';
 const withinReach = /* @__PURE__ */ __name((from, to) => Math.abs(to.x - from.x) <= REACH && Math.abs(to.y - from.y) <= REACH, "withinReach");
-const isSecondPress = /* @__PURE__ */ __name((first, next) => first !== null && first.id === next.id && next.at - first.at <= DOUBLE_TIME && withinReach(first, next), "isSecondPress");
-const pressAfter = /* @__PURE__ */ __name((first, next) => first && first.moving && isSecondPress(first, next) ? { ...next, moving: true } : next, "pressAfter");
+const isSecondPress = /* @__PURE__ */ __name((first, next) => first !== null && (first.linking || first.id === next.id) && next.at - first.at <= DOUBLE_TIME && withinReach(first, next), "isSecondPress");
+const cameUnder = /* @__PURE__ */ __name((first, next, still) => still && first !== null && first.linking && first.id !== next.id && withinReach(first, next), "cameUnder");
+const pressAfter = /* @__PURE__ */ __name((first, next) => first && first.linking && isSecondPress(first, next) ? { ...next, linking: true } : next, "pressAfter");
+const readLinkPress = /* @__PURE__ */ __name((first, next, { on, chosen, still }) => {
+  const second = isSecondPress(first, next);
+  if (!on) {
+    return second && first?.linking ? "echo" : null;
+  }
+  if (second) {
+    return "echo";
+  }
+  return chosen && cameUnder(first, next, still) ? "strayed" : "press";
+}, "readLinkPress");
 const ownsPress = /* @__PURE__ */ __name((target) => target.closest(OWN_PRESS) !== null, "ownsPress");
 const heldKey = /* @__PURE__ */ __name((event) => {
   const held = event.repeat && (event.key === "Enter" || event.key === " ");
@@ -32,11 +43,13 @@ const isTextField = /* @__PURE__ */ __name((target) => target.closest(TEXT) !== 
 export {
   DOUBLE_TIME,
   REACH,
+  cameUnder,
   heldKey,
   isSecondPress,
   isTextField,
   ownsPress,
   pressAfter,
+  readLinkPress,
   withinReach
 };
 //# sourceMappingURL=gestures.dev.js.map

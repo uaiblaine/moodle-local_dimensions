@@ -1,1 +1,1 @@
-s/\(moving \|\| picks === 0\) \&\& !several/(moving || picks === 0)/;
+s/picks === 0 && !several/picks === 0/;

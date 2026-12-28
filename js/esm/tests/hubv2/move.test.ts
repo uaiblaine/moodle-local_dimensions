@@ -114,6 +114,17 @@ describe('how a move is told', () => {
             .toEqual({text: 'NOW 1', said: 'C5 NOW 1/4', failed: false, tail: ''});
     });
 
+    it('names who moved too, in parts, for whoever is on another one by then', () => {
+        const told = (move: MoveAsk, stands: object) => outcomeWords(labels, move, {kind: 'moved', at: stands} as MoveOutcome, true,
+            (id) => `C${id}`, true);
+        expect(told(ask, at(2, 1, 5))).toEqual({text: 'C5 TO C2 2/5', said: 'C5 TO C2 2/5', failed: false, whole: true, parts: [
+            {text: 'C5', name: true}, {text: ' TO ', name: false}, {text: 'C2', name: true}, {text: ' 2/5', name: false}]});
+        expect(told(ask, at(0, 3, 4))?.parts).toEqual([{text: 'C5', name: true}, {text: ' TO TOP 4/4', name: false}]);
+        // The same of what an Undo gave back, and of one that was back already.
+        const back = {...ask, back: {id: 5, was: at(2, 0, 1), at: at(1, 0, 1)}};
+        expect(told(back, at(2, 0, 3))?.parts?.[0]).toEqual({text: 'C5', name: true});
+    });
+
     it('keeps the position apart from the name before it, and has none where the language puts it first', () => {
         const back = {...ask, back: {id: 5, was: at(2, 0, 1), at: at(1, 0, 1)}};
         expect(words({kind: 'moved', at: at(2, 0, 3)}, back)).toMatchObject({text: 'BACK C2 1', tail: '1'});

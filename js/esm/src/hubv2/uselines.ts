@@ -49,6 +49,8 @@ export type LinesFacts = {
     // Whether all of the structure's are drawn, and the one chosen while a press relates two, whose own are; none when not said.
     lens: boolean,
     first?: number | null,
+    // Whether none is: the lines of the hierarchy alone are what the person changes then.
+    hidden?: boolean,
     current: number | null,
     // What the current competency is related to, null while that is not read.
     related: PathItem[] | null,
@@ -98,15 +100,15 @@ export type Lines = {
  * @returns {object} The lines.
  */
 export const useLines = (facts: LinesFacts): Lines => {
-    const {drawnmap, tree, drawn, index, lens, first = null, current, related, positions, rtl, out} = facts;
+    const {drawnmap, tree, drawn, index, lens, first = null, hidden = false, current, related, positions, rtl, out} = facts;
     const [asked, setAsked] = useState<OpenLine | null>(null);
     const relatedpaths = useMemo(() => new Map((related ?? []).map((item) => [item.id, item.pathids])), [related]);
     // The tree is the freshest, for what it has read.
     const above = useCallback((id: number): number[] | null =>
         (tree.nodes[id] ? ancestors(tree, id) : relatedpaths.get(id) ?? index?.paths.get(id) ?? null), [tree, relatedpaths, index]);
-    const joined = useMemo(() => relationLines(!drawnmap ? [] : pairsShown({
+    const joined = useMemo(() => relationLines(!drawnmap || hidden ? [] : pairsShown({
         all: index?.pairs ?? null, lens, first, current, related: related?.map((item) => item.id) ?? null,
-    }), {drawn, above}), [drawnmap, drawn, index, lens, first, current, related, above]);
+    }), {drawn, above}), [drawnmap, hidden, drawn, index, lens, first, current, related, above]);
     const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
     const edges = useMemo(() => lineEdges(lines, {current, first, out}), [lines, current, first, out]);
 

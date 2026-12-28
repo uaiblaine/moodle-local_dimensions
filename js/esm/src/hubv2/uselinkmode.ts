@@ -18,11 +18,14 @@
  * is as it ends.
  *
  * It is held in a ref beside the state, since a key pressed twice before React draws has to find what the first one did. It is the
- * only one that has a relation written from a press, from a line drawn between two cards or from a hit of the search.
+ * only one that has a relation written, or a competency given another parent, from a press, from a line drawn between two cards
+ * or from a hit of the search.
  *
- * It begins once no move is out, as whatever opens something does, and lets go of what a press meant until then: the new parent
- * that was being picked, the picks, the rectangle. The first chosen is selected, so that the panel says whom it is related to; the
- * second is not. One a line is drawn from is selected once the line has come to something.
+ * It begins once no move is out, as whatever opens something does, and lets go of what a press meant until then: the picks, the
+ * rectangle. Another kind of it takes its place at once. The first chosen is selected, so that the panel says whom it is related
+ * to; the second is not. One a line is drawn from is selected once the line has come to something.
+ *
+ * A move takes its time, and the next one is asked for meanwhile: what lands of it takes nobody who went on back to it (wentOn()).
  *
  * It is over once the structure has no competency left, which others may take while it is on: nobody is left to press.
  *
@@ -37,10 +40,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {Pane} from './focusreturn';
-import {linkSays, refusalOf, step, verdictOf} from './linkmode';
-import type {Does, LinkAct, LinkFacts, LinkMode, LinkWay, Verdict} from './linkmode';
+import {competencyKey} from './graph';
+import {KIND_WORDS, linkSays, refusalOf, step, verdictOf} from './linkmode';
+import type {Does, LinkAct, LinkFacts, LinkKind, LinkMode, LinkWay, Verdict} from './linkmode';
 import {fill} from './strings';
 import type {Labels} from './strings';
+import {ROOT} from './tree';
 import type {PathItem} from './types';
 
 /** What it needs of the workspace, read when it is needed. */
@@ -54,13 +59,19 @@ export type LinkHost = {
     say: (words: string) => void,
     // Do something once no move is out.
     afterwards: (task: () => void) => void,
-    // Let go of whatever else a press meant, and close what lies over the panes; answers what is to be said of it, '' for nothing.
-    clear: () => string,
+    // Let go of whatever else a press meant, and close what lies over the panes.
+    clear: () => void,
     // Give the focus to where the mode begins: the item chosen, or the map's Tab stop.
     start: (first: number | null) => void,
     // Select the first chosen, which was pressed in a pane.
     select: (id: number, from: Pane) => void,
     write: (a: number, b: number) => void,
+    // Give a competency another parent, ROOT for the top level, as the last of its children.
+    move: (id: number, parent: number) => void,
+    // Open "Move to" for one.
+    places: (id: number) => void,
+    // The item of a pane that has the focus, null for none: what tells whether the person went on.
+    focused: () => string | null,
     // Open the line of two, from the second, which has the focus again after it. Answers whether there is one to open.
     open: (a: number, b: number, from: Pane) => boolean,
     // Give the focus to the pane last acted in, when what had it goes with the mode.
@@ -70,25 +81,31 @@ export type LinkHost = {
 /** The mode. */
 export type Link = {
     mode: LinkMode,
+    kind: LinkKind | null,
     // The first chosen and what it is called, null for none; and why the last press was refused, null once anything else was done.
     chosen: number | null,
     name: string | null,
     refused: string | null,
     // What the first of the last pair is called while it can be chosen again, null for none.
     again: string | null,
-    // What opened the search, null while it is closed: its button, or a line let go of on nothing.
+    // What opened the search, or "Move to" in its place, null while it is closed: its button, or a line let go of on nothing.
     searching: 'button' | 'line' | null,
-    // Whether it is on, and who is chosen, as of this moment.
+    // Whether it is on, of which kind, and who is chosen, as of this moment.
     on: () => boolean,
+    kindNow: () => LinkKind | null,
     first: () => number | null,
     // Everyone it holds: the first, that of the last pair, and who was chosen before a line.
     holds: () => number[],
-    begin: (first?: number | null) => void,
+    // Once: for one link alone, with whose making it ends.
+    begin: (first?: number | null, kind?: LinkKind, once?: boolean) => void,
+    // Go over to another kind while it is on.
+    turn: (kind: LinkKind) => void,
     // Take a press on an item of a pane. Answers whether it was the mode's. An echo is a key still held, or the second press of a
     // double click: it is the mode's, and does nothing, or it would let go of the one just chosen.
     press: (id: number, from: Pane, echo?: boolean) => boolean,
-    // Choose the first of the last pair again.
+    // Choose the first of the last pair again; and take a press on the structure, which its button stands for.
     another: () => void,
+    toRoot: () => void,
     // What an item is to the mode now, null while it is off.
     verdict: (id: number) => Verdict | null,
     // A line is begun from an item: answers whether one is drawn. It ends on another item, on nothing, which opens the search, or
@@ -103,12 +120,26 @@ export type Link = {
     typed: () => string,
     type: (text: string) => void,
     closed: () => void,
+    // A competency was given a place in "Move to"; and the person goes back from there to pick its parent in the panes, for which
+    // it begins when it is not on.
+    placed: (id: number) => void,
+    pick: (id: number) => void,
+    // Whether the person has gone on since they asked for a move that lands now: they chose somebody, drew a line or walked to
+    // another item. Of one the mode did not ask for, an Undo, whether another is chosen. Asked once of each move.
+    wentOn: (id: number) => boolean,
+    // Who has the focus once an Undo, or the question of an earlier move, is about a competency: the child, while one is chosen,
+    // since the next Enter on any other makes it a parent.
+    goesOnFrom: (id: number) => number,
     // What a hit said of a competency, null for one that was none.
     known: (id: number) => PathItem | null,
     // A relation was undone from its line; the line was closed with nothing done; these are not there any more.
     undone: (pair: number[]) => void,
     left: () => void,
     gone: (ids: number[]) => void,
+    // Some could not be found where one above them moved to: the one chosen is let go of aloud.
+    lost: (ids: number[]) => void,
+    // The press before was of another item, which went from under a pointer that did not move: say again what is to be done.
+    remind: () => void,
     // Take an Escape, and end it: quietly for who goes to another place, or does something else instead.
     back: () => void,
     end: (quiet?: boolean) => void,
@@ -146,6 +177,9 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
     const held = useRef<State>(OFF);
     const hits = useRef<ReadonlyMap<number, PathItem>>(new Map());
     const typed = useRef('');
+    // How many acts there were; and, of each move asked for, how many by then and which item had the focus.
+    const count = useRef(0);
+    const sent = useRef(new Map<number, {acts: number, focused: string | null}>());
     const acts = useMemo(() => {
         /**
          * What the workspace does.
@@ -163,6 +197,8 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         const take = (act: LinkAct): Does | null => {
             const {mode: before, name, last} = held.current;
             const {mode, does} = step(before, act, at().facts());
+            // What is gone went by itself, and what changes nothing was no act of the person's.
+            count.current += act.act !== 'gone' && (mode !== before || does !== null) ? 1 : 0;
             const first = mode?.first ?? null;
             // Its name is kept: a branch that is read again may leave it out.
             const called = first === null || first === before?.first ? name : at().nameOf(first);
@@ -176,7 +212,38 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
          *
          * @returns {string} The sentence.
          */
-        const says = (): string => linkSays(labels, held.current.name, at().way(), searchOf(held.current.mode) !== null);
+        const says = (): string => linkSays(labels, held.current.mode?.kind ?? 'relate', held.current.name, at().way(),
+            searchOf(held.current.mode) !== null);
+
+        /**
+         * Open "Move to" for the one chosen, once no move is out; unless they have let go of it by then. For one the tree does not
+         * have there is nothing to draw, and what is open and not drawn would keep every key from the page.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        const places = (id: number): void => at().afterwards(() => {
+            const {mode} = held.current;
+            if (!mode?.search || mode.first !== id) {
+                return;
+            }
+            if (at().facts().parentOf(id) === null) {
+                acts.closed();
+                return;
+            }
+            at().places(id);
+        });
+
+        /**
+         * Take note of where the person is as a move is asked for.
+         *
+         * @param {number} id The competency.
+         * @param {string|null} focused The item that has the focus.
+         * @returns {void}
+         */
+        const note = (id: number, focused: string | null): void => {
+            sent.current.set(id, {acts: count.current, focused});
+        };
 
         /**
          * Do what a press asks for.
@@ -203,8 +270,19 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                         carry(take({act: 'unlined', a: does.a, b: does.b}), from);
                     }
                     break;
+                case 'move':
+                    note(does.id, at().focused());
+                    at().move(does.id, does.parent);
+                    if (held.current.mode === null) {
+                        // It was for this one alone. What moved says how it ended.
+                        at().release();
+                    }
+                    break;
+                case 'places':
+                    places(does.id);
+                    break;
                 case 'refuse':
-                    held.current = {...held.current, refused: refusalOf(labels, does.why)};
+                    held.current = {...held.current, refused: refusalOf(labels, does.why, at().nameOf(does.id))};
                     at().say(held.current.refused as string);
                     break;
                 case 'say':
@@ -225,6 +303,8 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         const land = (does: Does | null, from: Pane): void => {
             if (does?.does === 'write' || does?.does === 'line') {
                 at().select(does.a, 'map');
+            } else if (does?.does === 'places') {
+                at().select(does.id, 'map');
             }
             carry(does, from);
         };
@@ -232,10 +312,11 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         /**
          * Tell that the mode is over.
          *
+         * @param {string} kind What it was.
          * @returns {void}
          */
-        const over = (): void => {
-            at().say(labels.hubv2_relate_off);
+        const over = (kind: LinkKind): void => {
+            at().say(labels[KIND_WORDS[kind].off]);
             at().release();
         };
 
@@ -246,13 +327,19 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
          */
         const draw = (): void => setState(held.current);
 
-        return {
+        const acts = {
             /**
              * Whether it is on.
              *
              * @returns {boolean} Whether it is.
              */
             on: () => held.current.mode !== null,
+            /**
+             * Its kind.
+             *
+             * @returns {string|null} The kind, null while it is off.
+             */
+            kindNow: () => held.current.mode?.kind ?? null,
             /**
              * Who is chosen.
              *
@@ -272,18 +359,33 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
              * Begin, with one chosen or nobody, once no move is out.
              *
              * @param {number|null} first The competency.
+             * @param {string} kind The kind.
+             * @param {boolean} once Whether it is for one link alone.
              * @returns {void}
              */
-            begin: (first: number | null = null) => at().afterwards(() => {
-                const does = take({act: 'begin', kind: 'relate', first});
+            begin: (first: number | null = null, kind: LinkKind = 'relate', once: boolean = false) => at().afterwards(() => {
+                const does = take({act: 'begin', kind, first, once});
                 if (does?.does !== 'begun') {
                     return;
                 }
-                const words = [at().clear(), labels.hubv2_relate_on, ...(does.first === null ? [] : [says()])];
+                at().clear();
                 draw();
                 at().start(does.first);
-                at().say(words.filter((part) => part !== '').join(' '));
+                at().say([labels[KIND_WORDS[kind].on], ...(does.first === null ? [] : [says()])].join(' '));
             }),
+            /**
+             * Go over to another kind, with nobody chosen. The focus stays on what was pressed for it.
+             *
+             * @param {string} kind The kind.
+             * @returns {void}
+             */
+            turn: (kind: LinkKind) => {
+                if (take({act: 'kind', kind})) {
+                    at().clear();
+                    at().say(labels[KIND_WORDS[kind].on]);
+                }
+                draw();
+            },
             /**
              * Take a press on an item.
              *
@@ -310,6 +412,22 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
             another: () => {
                 carry(take({act: 'another'}), at().pane());
                 draw();
+            },
+            /**
+             * Take a press on the structure: the top level is what the one chosen gets. The button that asked for it goes with the
+             * choice, so the competency has the focus, as after a place given in "Move to": from the choice of the kind, which is
+             * what is left there, the next arrow would go over to relating.
+             *
+             * @returns {void}
+             */
+            toRoot: () => {
+                const does = take({act: 'press', id: ROOT});
+                carry(does, at().pane());
+                draw();
+                if (does?.does === 'move') {
+                    at().start(does.id);
+                    note(does.id, competencyKey(does.id));
+                }
             },
             /**
              * What an item is to the mode now.
@@ -351,15 +469,65 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                 draw();
             },
             /**
-             * Open the search.
+             * Open the search, or "Move to" in its place.
              *
              * @returns {void}
              */
             search: () => {
                 typed.current = '';
-                take({act: 'search'});
+                carry(take({act: 'search'}), at().pane());
                 draw();
             },
+            /**
+             * A competency was given a place in "Move to", which the focus goes back from to the competency.
+             *
+             * @param {number} id The competency.
+             * @returns {void}
+             */
+            placed: (id: number) => {
+                take({act: 'placed', id});
+                note(id, competencyKey(id));
+                draw();
+            },
+            /**
+             * Go back from "Move to" to the panes, to pick the parent of the competency there.
+             *
+             * @param {number} id The competency.
+             * @returns {void}
+             */
+            pick: (id: number) => {
+                if (held.current.mode?.kind !== 'parent') {
+                    acts.begin(id, 'parent', true);
+                    return;
+                }
+                const does = take({act: 'pick', id});
+                draw();
+                at().start(id);
+                carry(does, at().pane());
+                draw();
+            },
+            /**
+             * Whether the person has gone on since they asked for a move. While the mode is off a move lands as any other does.
+             *
+             * @param {number} id The competency.
+             * @returns {boolean} Whether they have.
+             */
+            wentOn: (id: number) => {
+                const [was, focused, {mode}] = [sent.current.get(id), at().focused(), held.current];
+                sent.current.delete(id);
+                if (mode === null) {
+                    return false;
+                }
+                return was === undefined ? mode.first !== null && mode.first !== id
+                    : was.acts !== count.current || (focused !== null && focused !== was.focused);
+            },
+            /**
+             * Who has the focus once something is about a competency.
+             *
+             * @param {number} id The competency.
+             * @returns {number} It, or the child that is chosen.
+             */
+            goesOnFrom: (id: number) => (held.current.mode?.kind === 'parent' ? held.current.mode.first : null) ?? id,
             /**
              * What is typed in the search.
              *
@@ -433,6 +601,25 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                 draw();
             },
             /**
+             * Some could not be found where one above them moved to.
+             *
+             * @param {Array} ids The competencies.
+             * @returns {void}
+             */
+            lost: (ids: number[]) => {
+                const {mode, name} = held.current;
+                acts.gone(ids);
+                if (mode && mode.first !== null && ids.includes(mode.first)) {
+                    at().say(fill(labels.hubv2_link_letgo, name ?? ''));
+                }
+            },
+            /**
+             * Say again what is to be done now: what was pressed was meant for what had gone from there.
+             *
+             * @returns {void}
+             */
+            remind: () => at().say(says()),
+            /**
              * Take an Escape.
              *
              * @returns {void}
@@ -441,7 +628,7 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                 const does = take({act: 'back'});
                 draw();
                 if (does?.does === 'ended') {
-                    over();
+                    over(does.kind);
                 } else {
                     carry(does, 'map');
                 }
@@ -455,11 +642,12 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
             end: (quiet: boolean = false) => {
                 const does = take({act: 'end'});
                 draw();
-                if (does && !quiet) {
-                    over();
+                if (does?.does === 'ended' && !quiet) {
+                    over(does.kind);
                 }
             },
         };
+        return acts;
     }, [labels, host]);
     const {mode, name, last, refused} = state;
     const on = mode !== null;
@@ -469,7 +657,7 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         }
     }, [empty, on, acts]);
     return {
-        ...acts, mode, name, refused, chosen: mode?.first ?? null, searching: searchOf(mode),
+        ...acts, mode, kind: mode?.kind ?? null, name, refused, chosen: mode?.first ?? null, searching: searchOf(mode),
         again: mode?.last !== undefined && mode.first === null && !mode.search ? last : null,
     };
 };

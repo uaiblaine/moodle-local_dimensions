@@ -33,7 +33,7 @@ const SPOTS = [
   ["pane", ".local-dimensions-hubv2-outline, .local-dimensions-hubv2-canvas, .local-dimensions-hubv2-splitter"]
 ];
 const spotOf = /* @__PURE__ */ __name((element) => SPOTS.find(([, selector]) => element?.closest(selector))?.[0] ?? "other", "spotOf");
-const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], [data-region="peek"] [data-way="movecancel"], [data-action="link-done"]';
+const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], [data-action="link-done"]';
 const LINK_DONE = '[data-action="link-done"]';
 const LINK_SEARCH = '[data-region="link-search"]';
 const LINK_FIELD = `${LINK_SEARCH} input`;

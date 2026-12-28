@@ -70,7 +70,7 @@ const GESTURES: Record<Gesture, (held: {mod?: boolean, shift?: boolean}) => bool
     letters: () => ['a', 'É', '7'].every((key) => isTypeAheadKey({key})),
     click: ({mod = false, shift = false}) =>
         clickGesture({ctrlKey: mod, metaKey: false, shiftKey: shift, altKey: false}) === (shift ? 'extend' : 'toggle'),
-    doubleclick: () => isSecondPress({id: 1, x: 5, y: 5, at: 0, moving: false}, {id: 1, x: 6, y: 5, at: 200, moving: false}),
+    doubleclick: () => isSecondPress({id: 1, x: 5, y: 5, at: 0, linking: false}, {id: 1, x: 6, y: 5, at: 200, linking: false}),
     rightclick: () => !isTextField(document.createElement('li')),
     drag: ({shift = false}) => (shift
         ? startsArea({pointer: 'mouse', button: 0, shift, other: false, tool: false, may: true, onmap: true})
@@ -239,7 +239,7 @@ describe('who is told of what', () => {
             expect(row?.chords[0]).toEqual(spec.shortcut);
             expect([row?.words, row?.of]).toEqual(spec.outlineonly ? ['hubv2_keys_intree', spec.label] : [spec.label, undefined]);
         });
-        expect(actionState('delete' as ActionId, {node: null, frameworkcanmanage: true, moving: null, first: false, last: false,
+        expect(actionState('delete' as ActionId, {node: null, frameworkcanmanage: true, linking: null, first: false, last: false,
             layout: 'both', empty: false, expanding: false})).toBe('hidden');
     });
 

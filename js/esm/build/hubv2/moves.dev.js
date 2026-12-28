@@ -33,21 +33,22 @@ const reasonOf = /* @__PURE__ */ __name((error) => {
   const { message, error: whole, exception } = error ?? {};
   return [message, exception?.message, whole].find((words) => typeof words === "string") ?? "";
 }, "reasonOf");
+const askFrom = /* @__PURE__ */ __name((tree, id, from, place, agreed) => ({
+  id,
+  from,
+  place,
+  agreed,
+  hint: tree.branches[from]?.ids.indexOf(id) ?? -1,
+  drawn: { from: tree.branches[from]?.ids.length ?? 0, to: tree.branches[place.parent]?.ids.length ?? 0 }
+}), "askFrom");
 const moveAsk = /* @__PURE__ */ __name((tree, id, place, agreed = []) => {
-  const from = tree.nodes[id]?.parentid ?? ROOT;
-  return {
-    id,
-    from,
-    place,
-    agreed,
-    hint: tree.branches[from]?.ids.indexOf(id) ?? -1,
-    drawn: { from: tree.branches[from]?.ids.length ?? 0, to: tree.branches[place.parent]?.ids.length ?? 0 }
-  };
+  const node = tree.nodes[id];
+  return node ? askFrom(tree, id, node.parentid, place, agreed) : null;
 }, "moveAsk");
 const undoAsk = /* @__PURE__ */ __name((tree, record) => {
   const { id, was, at } = record;
   const { parent, index: position, after, before } = was;
-  return { ...moveAsk(tree, id, { parent, position, after, before }), from: at.parent, hint: at.index, back: record };
+  return { ...askFrom(tree, id, at.parent, { parent, position, after, before }, []), hint: at.index, back: record };
 }, "undoAsk");
 const resolvePlace = /* @__PURE__ */ __name((place, others) => {
   if (place.position === "last" || place.position === 0) {
@@ -356,6 +357,7 @@ const offerEvent = /* @__PURE__ */ __name((ask, outcome) => {
 export {
   SETTLE_READINGS,
   SETTLE_WAIT,
+  askFrom,
   decide,
   isGone,
   isRefusal,

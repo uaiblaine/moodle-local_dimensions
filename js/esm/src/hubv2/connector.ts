@@ -15,7 +15,8 @@
 
 /**
  * The line somebody draws from one card of the map to another while a press links two: which card it is over, where it leaves the
- * one it began on, and how the map moves under it near an edge; and on which side of a card what a press on it does is told.
+ * one it began on, and how the map moves under it near an edge; how a child is joined to the card that can be its parent; and on
+ * which sides of a card what a press on it does is told.
  *
  * A card, the dots on its sides and 8 px round it are one place to aim at, for the press and for the end alike: the dots stand half
  * outside the card, and a hand that means one lands beside it.
@@ -96,6 +97,64 @@ export const edgePoint = ({x, y, width, height}: Rect, to: Point): Point | null 
     return inside >= 1 ? null : {x: middle.x + dx * inside, y: middle.y + dy * inside};
 };
 
+/** How far a line of the hierarchy goes straight out of a card before it turns, and how round it turns, in the map's own pixels. */
+const OUT = 20;
+const TURN = 6;
+
+/** A way through some points, and its two ends. */
+export type Joint = {path: string, from: Point, to: Point};
+
+/**
+ * A way with round corners.
+ *
+ * @param {Array} points Its corners, the ends among them.
+ * @param {number} turn How round.
+ * @returns {string} The path of a drawing.
+ */
+const roundPath = (points: Point[], turn: number): string => points.map((at, index) => {
+    const [before, after] = [points[index - 1], points[index + 1]];
+    if (!before || !after) {
+        return `${before ? 'L' : 'M'}${at.x} ${at.y}`;
+    }
+    /**
+     * The place on the way from the corner to one of its neighbours where the turn begins.
+     *
+     * @param {object} other The neighbour.
+     * @returns {string} The place.
+     */
+    const towards = (other: Point): string => {
+        const far = Math.hypot(other.x - at.x, other.y - at.y);
+        const part = far === 0 ? 0 : Math.min(turn, far / 2) / far;
+        return `${at.x + (other.x - at.x) * part} ${at.y + (other.y - at.y) * part}`;
+    };
+    return `L${towards(before)}Q${at.x} ${at.y} ${towards(after)}`;
+}).join('');
+
+/**
+ * How a child is joined to the card that would be its parent, as the hierarchy draws it: from the side a card's parent is on to the
+ * side its children are on, with corners.
+ *
+ * @param {object} child The child's box.
+ * @param {object} parent The parent's.
+ * @param {boolean} rtl Whether the map grows to the left.
+ * @param {number} zoom How large the map is drawn.
+ * @returns {object} The way.
+ */
+export const jointOf = (child: Rect, parent: Rect, rtl: boolean, zoom: number): Joint => {
+    const way = rtl ? -1 : 1;
+    const from = {x: rtl ? child.x + child.width : child.x, y: child.y + child.height / 2};
+    const to = {x: rtl ? parent.x : parent.x + parent.width, y: parent.y + parent.height / 2};
+    const out = OUT * zoom;
+    const [leaves, comes] = [from.x - out * way, to.x + out * way];
+    const middle = (from.x + to.x) / 2;
+    // Where the parent is not on the child's near side the way goes round, between the two or, side by side, under both.
+    const between = Math.abs(from.y - to.y) > child.height ? (from.y + to.y) / 2
+        : Math.max(child.y + child.height, parent.y + parent.height) + out / 2;
+    const corners = (leaves - comes) * way >= 0 ? [{x: middle, y: from.y}, {x: middle, y: to.y}]
+        : [{x: leaves, y: from.y}, {x: leaves, y: between}, {x: comes, y: between}, {x: comes, y: to.y}];
+    return {path: roundPath([from, ...corners, to], TURN * zoom), from, to};
+};
+
 /**
  * How far the map moves along one direction.
  *
@@ -154,16 +213,31 @@ export const spreadOf = (positions: Record<string, Point>, {x, y, zoom}: Viewpor
 };
 
 /**
+ * Whether what a press on a card does ends at the card's far side, and does not begin at its near one: from there the map ends
+ * before the words may, and there is more room the other way.
+ *
+ * @param {object} card The card's box, in the map's own box.
+ * @param {number} width How wide the map is.
+ * @param {boolean} rtl Whether the page is written right to left: the near side is the right one.
+ * @returns {boolean} Whether it does.
+ */
+export const wordsBack = ({x, width: wide}: Rect, width: number, rtl: boolean): boolean => {
+    const [toright, toleft] = [width - x, x + wide];
+    const [on, back] = rtl ? [toleft, toright] : [toright, toleft];
+    return on < WORDS.wide && back > on;
+};
+
+/**
  * Whether what a press on a card does is told over the card, and not under it: under it there is no room before the end of what is
  * seen of the map, or before what stands on it there, and there is more over it.
  *
  * @param {object} card The card's box, in the map's own box.
  * @param {object} measure What is seen of the map and what stands on it (useframing.measureMap()).
- * @param {boolean} rtl Whether the page is written right to left: the words begin at that side of the card.
+ * @param {boolean} rtl Whether the page is written right to left: the words begin at that side of the card, or end there.
  * @returns {boolean} Whether it is.
  */
 export const wordsOver = (card: Rect, {view, obstacles}: Pick<MapMeasure, 'view' | 'obstacles'>, rtl: boolean): boolean => {
-    const left = rtl ? card.x + card.width - WORDS.wide : card.x;
+    const left = rtl === wordsBack(card, view.width, rtl) ? card.x : card.x + card.width - WORDS.wide;
     const near = obstacles.filter(({x, width, height}) => height > 0 && x < left + WORDS.wide && x + width > left);
     const [head, foot] = [card.y, card.y + card.height];
     const under = Math.min(view.to ?? view.height, ...near.filter(({y, height}) => y + height > foot).map(({y}) => y)) - foot;

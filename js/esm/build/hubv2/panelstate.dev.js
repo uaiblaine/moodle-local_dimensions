@@ -11,7 +11,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The picks fill the panel that would describe what is selected (withPicks()), and nobody asked for that: so they take the place
  * of nothing that a press opened, but wait behind it, and they open no panel that a person hid.
  *
- * A hidden panel shows itself for as long as something lives only there: what fills it, a way back, a move in progress; the picks
+ * A hidden panel shows itself for as long as something lives only there: what fills it, a way back; the picks
  * only once they were asked for. It is hidden again after, and nothing of it is saved.
  *
  * Where the panes do not fit side by side the panel is a sheet (PanelSheet.tsx), drawn while it is up and at no other time: the
@@ -74,14 +74,14 @@ const without = /* @__PURE__ */ __name((content, over) => {
   };
 }, "without");
 const leftLast = /* @__PURE__ */ __name(({ filling, ways }) => filling === null ? ways.at(-1) ?? null : null, "leftLast");
-const panelDrawn = /* @__PURE__ */ __name(({ stacked, sheet, hidden, moving, filling, ways, asked }) => {
+const panelDrawn = /* @__PURE__ */ __name(({ stacked, sheet, hidden, filling, ways, asked }) => {
   if (stacked) {
     return sheet;
   }
-  return !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== "picks" || asked === true));
+  return !hidden || [filling, ...ways].some((what) => what !== null && (what !== "picks" || asked === true));
 }, "panelDrawn");
 const showsSelection = /* @__PURE__ */ __name((facts) => panelDrawn(facts) && facts.filling === null, "showsSelection");
-const peekDrawn = /* @__PURE__ */ __name((stacked, moving, picks, several = false, linking = false) => stacked && (moving || picks === 0) && !several && !linking, "peekDrawn");
+const peekDrawn = /* @__PURE__ */ __name((stacked, picks, several = false, linking = false) => stacked && picks === 0 && !several && !linking, "peekDrawn");
 let kept = null;
 const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses", expanded: false, narrow: null }, "keptView");
 const keepView = /* @__PURE__ */ __name((view) => {

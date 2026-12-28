@@ -55,8 +55,12 @@ const cardDecor = /* @__PURE__ */ __name((decor, id) => ({
   impact: !!decor.impact?.has(id)
 }), "cardDecor");
 const ruleStyled = /* @__PURE__ */ __name((parent, decor, parentid, child) => !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child), "ruleStyled");
+const withEnter = /* @__PURE__ */ __name((node) => {
+  const enter = "link" in node.data ? node.data.link?.enter : void 0;
+  return enter ? { ...node, ariaLabel: `${node.ariaLabel}, ${enter}` } : node;
+}, "withEnter");
 const buildGraph = /* @__PURE__ */ __name((input) => {
-  const { tree, framework, selected, related, moving, labels } = input;
+  const { tree, framework, selected, related, labels } = input;
   const decor = input.decor ?? {};
   const findingsOf = /* @__PURE__ */ __name((id) => decor.findings?.get(id) ?? 0, "findingsOf");
   const said = /* @__PURE__ */ __name((count) => count > 0 && decor.findingwords ? decor.findingwords(count) : "", "said");
@@ -162,7 +166,6 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         opening: !!input.opening?.includes(item.id),
         childcount,
         depth: item.depth,
-        moving: moving === item.id,
         ...decorated,
         picked,
         inside,
@@ -203,6 +206,7 @@ export {
   competencyOf,
   itemOf,
   moreKey,
-  parentKey
+  parentKey,
+  withEnter
 };
 //# sourceMappingURL=graph.dev.js.map

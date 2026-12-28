@@ -47,7 +47,7 @@ export type PicksListProps = {
     current: string,
     // Where the list was left, when the person comes back to it.
     trail: Trail | null,
-    // Whether one can be let go of now: not while a new parent is being picked.
+    // Whether one can be let go of now: not while a press links two.
     usable: boolean,
     // Go to one, noting where the list stands; let one go; describe the current one.
     onName: (id: number, trail: Trail) => void,

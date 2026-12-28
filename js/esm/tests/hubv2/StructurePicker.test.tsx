@@ -110,7 +110,7 @@ const open = async(shown: StructureItem = server[0], rights: Partial<Structures>
         structures={{contextid: 1, children: false, cancreate: true, canscalespage: false, scalesurl: '', ...rights}} mac={false}
         anchor={document.getElementById('anchor') as HTMLElement} pickerRef={handle} {...calls}
         menuOf={(one) => menuActionsFor({
-            node: null, frameworkcanmanage: one.canmanage, moving: null, first: true, last: true, layout: 'both', empty: false,
+            node: null, frameworkcanmanage: one.canmanage, linking: null, first: true, last: true, layout: 'both', empty: false,
             expanding: false, frameworkvisible: one.visible, elsewhere: one.id !== shown.id,
         }).map(({spec}) => ({id: spec.id, label: spec.id}))} />);
     await settle();

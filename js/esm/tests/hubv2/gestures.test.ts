@@ -23,10 +23,12 @@
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {REACH, isSecondPress, isTextField, ownsPress, pressAfter, withinReach} from '../../src/hubv2/gestures';
+import {
+    REACH, cameUnder, isSecondPress, isTextField, ownsPress, pressAfter, readLinkPress, withinReach,
+} from '../../src/hubv2/gestures';
 import type {Press} from '../../src/hubv2/gestures';
 
-const first: Press = {id: 5, x: 100, y: 40, at: 1000, moving: false};
+const first: Press = {id: 5, x: 100, y: 40, at: 1000, linking: false};
 
 describe('isSecondPress', () => {
     it('is a press on the same item, at the same place, soon after', () => {
@@ -58,11 +60,58 @@ describe('the map\'s ground', () => {
     });
 });
 
+describe('a press that linked two', () => {
+    const linked = {...first, linking: true};
+
+    it('has the next one at the same point and at once for its second, whatever item lies there by then', () => {
+        expect(isSecondPress(linked, {...linked, id: 6, at: 1120})).toBe(true);
+        // Controls: later, or elsewhere, it is a press; and of a click that linked nobody only the same item is.
+        expect(isSecondPress(linked, {...linked, id: 6, at: 1600})).toBe(false);
+        expect(isSecondPress(linked, {...linked, id: 6, at: 1120, x: first.x + 40})).toBe(false);
+        expect(isSecondPress(first, {...first, id: 6, at: 1120})).toBe(false);
+        // The mode may be over by then, and the double click is no editor's.
+        expect(pressAfter(linked, {...first, id: 6, at: 1120}).linking).toBe(true);
+    });
+
+    it('has another item that came under a pointer that is still for nobody\'s, however late', () => {
+        const next = {...linked, id: 6, at: 9000};
+        expect(cameUnder(linked, next, true)).toBe(true);
+        // Controls: the person did something meanwhile, went elsewhere, or presses the same one again.
+        expect(cameUnder(linked, next, false)).toBe(false);
+        expect(cameUnder(linked, {...next, y: first.y + 40}, true)).toBe(false);
+        expect(cameUnder(linked, {...next, id: first.id}, true)).toBe(false);
+        expect(cameUnder(first, next, true)).toBe(false);
+        expect(cameUnder(null, next, true)).toBe(false);
+    });
+
+    // The next press at the same point: of which item and how long after; whether the mode is on, somebody is chosen and nothing
+    // was done meanwhile.
+    it.each<[string, number, number, [boolean, boolean, boolean], ReturnType<typeof readLinkPress>]>([
+        ['a double click whose first press moved the rows chooses and no more', 6, 120, [true, true, true], 'echo'],
+        ['and one that ended the mode presses nothing after it', 6, 120, [false, false, true], 'echo'],
+        ['nor does one on the same item', 5, 120, [false, false, true], 'echo'],
+        ['later, with the mode over, it is a press like any other', 5, 900, [false, false, true], null],
+        ['one on the same item lets go of it', 5, 900, [true, true, true], 'press'],
+        ['one on what came there is not joined to the one chosen', 6, 900, [true, true, true], 'strayed'],
+        ['unless the person brought it there', 6, 900, [true, true, false], 'press'],
+        ['or nobody is chosen: it is chosen itself', 6, 900, [true, false, true], 'press'],
+    ])('%s', (name, id, later, [on, chosen, still], read) => {
+        expect(readLinkPress(linked, {...linked, id, at: linked.at + later, linking: on}, {on, chosen, still})).toBe(read);
+    });
+
+    it('that came to nothing is followed by one on the item that is there now, which counts', () => {
+        const next = {...linked, id: 6, at: 2000};
+        const hand = {on: true, chosen: true, still: true};
+        expect(readLinkPress(linked, next, hand)).toBe('strayed');
+        expect(readLinkPress(pressAfter(linked, next), {...next, at: 3000}, hand)).toBe('press');
+    });
+});
+
 describe('pressAfter', () => {
-    it('keeps the double click whose first press ended a move as the move\'s', () => {
-        expect(pressAfter({...first, moving: true}, {...first, at: 1200}).moving).toBe(true);
+    it('keeps the double click whose first press linked two as the mode\'s', () => {
+        expect(pressAfter({...first, linking: true}, {...first, at: 1200}).linking).toBe(true);
         // Control: a later press is a new one.
-        expect(pressAfter({...first, moving: true}, {...first, at: 3000}).moving).toBe(false);
+        expect(pressAfter({...first, linking: true}, {...first, at: 3000}).linking).toBe(false);
         expect(pressAfter(null, first)).toEqual(first);
     });
 });

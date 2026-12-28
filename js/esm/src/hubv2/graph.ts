@@ -74,7 +74,6 @@ export type CompetencyData = {
     opening: boolean,
     childcount: number | null,
     depth: number,
-    moving: boolean,
     // What the lens shown puts on it, or null.
     mark: ItemMark | null,
     // How many competencies it is related to; 0 until that was read, and under the lens whose own words say it.
@@ -166,7 +165,6 @@ export type GraphInput = {
     framework: Framework,
     selected: number | null,
     related: number[],
-    moving: number | null,
     /** The competencies whose children are on their way; none when absent. */
     opening?: number[],
     labels: {
@@ -292,6 +290,18 @@ const cardDecor = (decor: Decor, id: number): Pick<CompetencyData, 'mark' | 'rel
 const ruleStyled = (parent: StructureNode | null, decor: Decor, parentid: number, child: number): boolean =>
     !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child);
 
+/**
+ * A node with what Enter does to it in its name, where that is another thing for each: for the map's Tab stop alone, which is the
+ * one the keyboard is on.
+ *
+ * @param {object} node The node.
+ * @returns {object} The node, the same one when there is nothing to say.
+ */
+export const withEnter = (node: CanvasNode): CanvasNode => {
+    const enter = 'link' in node.data ? node.data.link?.enter : undefined;
+    return enter ? {...node, ariaLabel: `${node.ariaLabel}, ${enter}`} : node;
+};
+
 /** The graph: nodes, edges, and every position by node id. */
 export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], positions: Record<string, Point>};
 
@@ -302,7 +312,7 @@ export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], positions: Record
  * @returns {object} The graph.
  */
 export const buildGraph = (input: GraphInput): Graph => {
-    const {tree, framework, selected, related, moving, labels} = input;
+    const {tree, framework, selected, related, labels} = input;
     const decor: Decor = input.decor ?? {};
     /**
      * How many findings an item carries while the checker is open.
@@ -409,7 +419,6 @@ export const buildGraph = (input: GraphInput): Graph => {
                 opening: !!input.opening?.includes(item.id),
                 childcount,
                 depth: item.depth,
-                moving: moving === item.id,
                 ...decorated,
                 picked,
                 inside,

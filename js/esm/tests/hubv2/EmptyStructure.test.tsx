@@ -56,7 +56,7 @@ describe('a structure with no competency', () => {
         expect(run.mock.calls).toEqual([['addtop'], ['fwimport']]);
     });
 
-    it('says only that it is empty to a reader, and while a new parent is picked', () => {
+    it('says only that it is empty to a reader, and while a press links two', () => {
         const {rerender} = render(<Panes framework={{...framework, canmanage: false}} />);
         expect([said()[0], buttons()]).toEqual(['hubv2_empty_title', []]);
         rerender(<Panes placing />);

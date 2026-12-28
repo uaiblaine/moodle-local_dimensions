@@ -49,7 +49,7 @@ import {APPEARANCE_FIELDS, appearanceOutcome, deleteEach, deleteOutcome, deletio
 import type {AppearanceName, DeletionSummary, FieldEntry, MoveResult} from './bulk';
 import type {ActionId} from './commands';
 import {ruleNotes} from './move';
-import {isRefusal, moveAsk, reasonOf} from './moves';
+import {askFrom, isRefusal, moveAsk, reasonOf} from './moves';
 import type {Flight, MoveOutcome} from './moves';
 import type {Place} from './movesteps';
 import {track} from './pending';
@@ -520,6 +520,7 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
             let stopped: number | null = null;
             let lost: Flight | null = null;
             let before: number | null = null;
+            const stood = new Map(plan.move.map((id) => [id, at().tree().nodes[id]?.parentid]));
             for (let index = 0; index < plan.move.length && stopped === null; index++) {
                 const id = plan.move[index];
                 moves.going(fillObject(labels.hubv2_bulk_move_progress, {
@@ -528,7 +529,9 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
                 }));
                 const spot = nextPlace(place, before, index);
                 mark(id, spot);
-                const outcome = await fly(moveAsk(at().tree(), id, spot, agreed));
+                // One that the reading before took out of the tree is asked about all the same: what became of it is told.
+                const outcome = await fly(moveAsk(at().tree(), id, spot, agreed)
+                    ?? askFrom(at().tree(), id, stood.get(id) ?? ROOT, spot, agreed));
                 if (!live()) {
                     return;
                 }

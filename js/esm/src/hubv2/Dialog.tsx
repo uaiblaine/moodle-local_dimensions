@@ -33,6 +33,9 @@
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * A press on the veil of a question that comes by itself (sudden) closes nothing either: it comes while the person presses one item
+ * after another, and the press was meant for the one under it.
+ *
  * One that is a sheet (PanelSheet.tsx) stands at the window's foot, and keeps the page behind it from scrolling, though not from
  * the focus: nothing takes it there.
  *
@@ -70,6 +73,8 @@ export type DialogProps = {
     returnTo: 'opener' | 'item',
     // A form of core's, or controls of the workspace's own when left out.
     holds?: 'controls' | 'form',
+    // Whether it comes by itself, over what the person is doing: a press beside it was not meant for it, and closes nothing.
+    sudden?: boolean,
     // Whether it begins near the top of a low window, for what it needs the room of.
     rises?: boolean,
     // Whether it stands at the window's foot.
@@ -105,8 +110,8 @@ const pageOf = (element: HTMLElement | null): HTMLElement | null => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, sheet = false,
-        onClose, onEscape, onLostFocus, held, children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', sudden = false, rises = false,
+        sheet = false, onClose, onEscape, onLostFocus, held, children} = props;
     const veil = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
@@ -198,8 +203,8 @@ const Dialog = (props: DialogProps): ReactNode => {
     };
 
     /**
-     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form. The browser would then take the focus to
-     * the page's body, from the dialogue that stays or from what has it back.
+     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form or came by itself. The browser would then
+     * take the focus to the page's body, from the dialogue that stays or from what has it back.
      *
      * @param {object} event The press.
      * @returns {void}
@@ -209,7 +214,7 @@ const Dialog = (props: DialogProps): ReactNode => {
             return;
         }
         event.preventDefault();
-        if (holds !== 'form') {
+        if (holds !== 'form' && !sudden) {
             onClose();
         }
     };

@@ -17,6 +17,9 @@
  * The line somebody draws from a card while a press links two: what follows the pointer, what it says of the card it is over, how
  * the map moves near an edge, and what its end does (uselinkmode.ts), by the same rule as a press.
  *
+ * Over a card that can be the parent of the one it began on it is drawn as the hierarchy is, with corners, from the child to the
+ * parent's own side, since that is what letting go makes of the two.
+ *
  * The press is uselinkpress.ts's, which begins a line once the pointer is off the card. Its end is kept in the map's own measure,
  * so it stays where it is as the map moves under it; and it stays drawn for as long as the search it opened is there.
  *
@@ -34,11 +37,11 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
-import {EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf} from './connector';
+import {EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf} from './connector';
 import type {Sides} from './connector';
 import {withinReach} from './gestures';
-import {CARD, competencyKey} from './graph';
-import type {Viewport} from './keynav';
+import {CARD, competencyKey, parentKey} from './graph';
+import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 import type {Verdict} from './linkmode';
 import {pageSight} from './scroller';
@@ -64,6 +67,8 @@ export type ConnectorHost = {
     move: (view: Viewport) => void,
     // Whether the page is written right to left: the words stand on that side of the pointer.
     rtl: boolean,
+    // Whether it gives the card it began on another parent.
+    joins: boolean,
     // What an item is to the mode, and what the line does there (uselinkmode.ts).
     verdict: (id: number) => Verdict | null,
     draw: (id: number) => boolean,
@@ -180,15 +185,29 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
         const seen = (point: Point): Point =>
             ({x: origin.x - box.left + x + point.x * zoom, y: origin.y - box.top + y + point.y * zoom});
         const [one, other] = [seen(start ?? end.current), seen(end.current)];
-        // The map is left to right in every language, and so is this.
-        element.querySelectorAll<HTMLElement>(':scope > :not(svg)').forEach(({style}) => {
-            style.left = `${other.x}px`;
-            style.top = `${other.y}px`;
+        const aim = held.current?.aim;
+        const parent = latest.current.joins && aim?.kind === 'card' && aim.verdict.kind === 'ok'
+            ? latest.current.positions()[parentKey(aim.id)] : undefined;
+        /**
+         * A card's box in the drawing's.
+         *
+         * @param {object} card Its place.
+         * @returns {object} The box.
+         */
+        const boxOf = (card: Point): Rect => ({...seen(card), width: CARD.width * zoom, height: CARD.height * zoom});
+        const joint = at && parent ? jointOf(boxOf(at), boxOf(parent), latest.current.rtl, zoom) : null;
+        // The map is left to right in every language, and so is this. The words stay by the pointer; the end goes with the line.
+        element.querySelectorAll<HTMLElement>(':scope > :not(svg)').forEach((part) => {
+            const stands = joint && part.tagName === 'SPAN' ? joint.to : other;
+            part.style.left = `${stands.x}px`;
+            part.style.top = `${stands.y}px`;
         });
+        element.querySelector('path')?.setAttribute('d', joint?.path ?? '');
+        element.toggleAttribute('data-joined', joint !== null);
         const line = element.querySelector('line');
         Object.entries({x1: one.x, y1: one.y, x2: other.x, y2: other.y})
             .forEach(([name, value]) => line?.setAttribute(name, String(value)));
-        element.toggleAttribute('data-inside', start === null);
+        element.toggleAttribute('data-inside', start === null && joint === null);
         element.toggleAttribute('data-before', latest.current.rtl ? other.x > WORDS.wide : other.x > box.width - WORDS.wide);
         element.toggleAttribute('data-over', box.top + other.y > seenOf(canvas.current as HTMLElement).bottom - WORDS.high);
     }, [canvas, originOf]);

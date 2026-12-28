@@ -97,7 +97,8 @@ describe('while a press links two', () => {
         ['off its item, after them', {far: 150, takes: 200, end: '[data-id="2"]'}, 0],
     ])('one that comes up %s is a press on it: %#', async(name, way, times) => {
         await go('[data-id="1"]', way);
-        expect(press.mock.calls).toEqual(Array.from({length: times}, () => [1]));
+        // With where and when it came up: the second press of a double click is known by it.
+        expect(press.mock.calls).toEqual(Array.from({length: times}, () => [1, {x: 10 + way.far, y: 10, at: 1000 + way.takes}]));
         // Nobody else hears of it, nor does the map go with it.
         expect([clicks.mock.calls.length, pans.mock.calls.length]).toEqual([0, 0]);
     });

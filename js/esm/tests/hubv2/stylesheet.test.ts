@@ -524,7 +524,7 @@ describe('a narrow workspace', () => {
     });
 
     it('leaves no tooltip after a tap, and the keyboard its own, nor a ground on the row that was pressed', () => {
-        // It has none to take away again, which would take the current row's too, and that of the one being moved.
+        // It has none to take away again, which would take the current row's too.
         expect(under('hover: hover')).toContainEqual([`${P}orow:hover`, expect.stringContaining('background-color: var(')]);
         expect(rule(`${P}orow:hover`)).toEqual({});
         expect(under('hover: none').filter(([name]) => name.endsWith(':hover'))).toEqual([]);
@@ -574,6 +574,13 @@ describe('the message about a move', () => {
         expect(rule(`${P}movetoast-where`)).toMatchObject(
             {'max-width': '100%', 'text-overflow': 'ellipsis', 'white-space': 'nowrap'});
         expect(rule(`${P}movetoast-tail`)).toMatchObject({flex: 'none'});
+    });
+
+    it('has its cross beside "Undo" on a page of 320 px too, where a finger has both larger', () => {
+        const [large = ''] = css.match(/@media \(pointer: coarse\) \{\n {4}\S+-movetoast-button,[^]*?\n\}\n/) ?? [];
+        const [, words] = (/movetoast-split \{\s+flex-basis: ([\d.]+)rem;/).exec(large) ?? [];
+        // The words, "Desfazer" as wide as it is drawn, the cross and two gaps, in what the page and the message's own edges leave.
+        expect(Number(words) * 16 + 74 + 44 + 2 * 8).toBeLessThanOrEqual(320 - 2 * 32 - 2 * 12);
     });
 
     it('has its words and its buttons on one line where that is all it tells and it fits, and never two things on one', () => {
@@ -901,11 +908,45 @@ describe('what says that a press links two', () => {
     const P = '.local-dimensions-hubv2-';
 
     it('gives up its sentence for the last one, over the map, over both panes and on a narrow page, and has one line then', () => {
-        ['stacked ', 'capsule--strip', 'capsule--map'].forEach((place) =>
+        ['stacked ', 'capsule--strip', 'capsule--foot', 'capsule--map'].forEach((place) =>
             expect(says(`${P}${place}${P}capsule--known > ${P}capsule-words`).trim()).toBe('display: none;'));
         expect(rule(`${P}capsule--map${P}capsule--known`)).toEqual({'flex-wrap': 'nowrap'});
         // What is cut for it is the last one's name.
         expect(rule(`${P}capsule ${P}capsule-again`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0'});
+    });
+
+    it('leaves the top level to the view options in a low window, where the way out and "Move to" stay', () => {
+        const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
+        expect(low).toMatch(/\.local-dimensions-hubv2-stacked \S+capsule \S+capsule-root \{\s*display: none;/);
+        expect(low).not.toMatch(/capsule-find[^{]*\{\s*display: none;/);
+    });
+
+    it('keeps the room of what is not there yet, which nobody sees nor hears of', () => {
+        expect(rule(`${P}capsule-room`)).toEqual({visibility: 'hidden'});
+        // The sentence has less of the line for it: alone it has two, which are no taller than the choice of the kind (2.5rem).
+        expect(rule(`${P}capsule--strip ${P}capsule-says:only-child`)).toEqual({'display': '-webkit-box', 'white-space': 'normal'});
+        const says = rule(`${P}capsule-says`);
+        expect(Number(says['-webkit-line-clamp']) * parseFloat(says['line-height'])).toBe(2.5);
+    });
+
+    it('has what linking does read whole in a low window, where the sentence gives way', () => {
+        const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
+        const cells = `${P}stacked ${P}linkkinds .local-dimensions-central-viewswitch-cell`;
+        expect(low).toMatch(new RegExp(`${cells.replace(/[.\\]/g, '\\$&')} \\{\\s*flex: none;\\s*white-space: nowrap;`));
+        expect(low).toMatch(/\.local-dimensions-hubv2-stacked \S+linkkinds,/);
+        // Where they may break they are as tall as the two lines.
+        const two = 2 * parseFloat(rule(cells)['line-height']);
+        expect(parseFloat(rule(cells)['min-height'])).toBeGreaterThanOrEqual(two);
+        // It follows what lets them break elsewhere, with the same weight.
+        expect(css.lastIndexOf(cells)).toBeGreaterThan(css.indexOf('white-space: normal;', css.indexOf(cells)));
+    });
+
+    it('leaves what is said of a move that is out as it is, on a row that is quiet for it', () => {
+        expect(says(`${P}orow-link-refused > :not(${P}oname):not(${P}owait)`).trim()).toBe('opacity: 0.45;');
+    });
+
+    it('has what the one chosen is to the other read at any zoom of the map', () => {
+        expect(rule(`${P}card-part`).transform).toBe('scale(calc(1 / var(--local-dimensions-hubv2-zoom)))');
     });
 
     it('leaves a low window one line of what became of the two, whose names are cut and the rest is not', () => {
@@ -930,12 +971,21 @@ describe('the line drawn from one card to another', () => {
     const P = '.local-dimensions-hubv2-';
 
     it('is told by its dash and its end beside its colour: whole and filled where letting go does something', () => {
-        expect(rule(`${P}connector line`)['stroke-dasharray']).toBe('7 5');
-        expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} line`).trim()))
-            .toEqual(['stroke-dasharray: none;', 'stroke-dasharray: none;', '']);
+        ['line', 'path'].forEach((way) => {
+            expect(says(`${P}connector ${way}`)).toContain('stroke-dasharray: 7 5;');
+            expect(says(`${P}connector--ok ${way}`).trim()).toBe('stroke-dasharray: none;');
+        });
+        expect(['related', 'refused'].map((look) => says(`${P}connector--${look} line`).trim()))
+            .toEqual(['stroke-dasharray: none;', '']);
         const ground = 'background-color: var(--local-dimensions-hubv2-aimcolour);';
         expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} > ${P}connector-end`).includes(ground)))
             .toEqual([true, true, false]);
+    });
+
+    it('is one of two, the one with corners where it joins a child to its parent and the straight one elsewhere', () => {
+        expect(says(`${P}connector path`)).toContain('display: none;');
+        expect([says(`${P}connector[data-joined] path`), says(`${P}connector[data-joined] line`)].map((body) => body.trim()))
+            .toEqual(['display: inline;', 'display: none;']);
     });
 
     it('has its dots where there is a mouse or a pen, since a finger moves the map', () => {
@@ -966,7 +1016,8 @@ describe('forced colours', () => {
         ['a divider\'s grip', `${P}splitter-grip`, /border: 1px solid;/],
         ['the row that would receive the one dragged', `${P}orow-into`, /outline: 2px solid highlight/],
         ['the parent chosen for a move', `${P}pick--chosen`, /outline: 2px solid highlight/],
-        ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
+        ['what a press links two for', `${P}linkkinds .local-dimensions-central-viewswitch-cell[aria-checked="true"]`,
+            /border: 1px solid highlight/],
         ['the row chosen to be linked', `${P}orow-link-first`, /outline: 2px solid highlight/],
         ['what a press on a card would do', `${P}dragwords`, /border: 1px solid;/],
         ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
@@ -987,7 +1038,7 @@ describe('forced colours', () => {
         expect(css).toContain(`:root ${P}tree ${P}orow:focus-visible {`);
         expect(css).toContain(`:root ${P}picklist ${P}pick:focus-visible {`);
         const edges = there.filter(([name, body]) => /orow-|pick--/.test(name) && /outline: \d/.test(body)).map(([name]) => name);
-        expect(edges).toHaveLength(5);
+        expect(edges).toHaveLength(4);
         // Three classes and an element: more than core's three, less than the ring's four.
         edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });

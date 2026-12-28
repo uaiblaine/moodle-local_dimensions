@@ -24,7 +24,7 @@ import { isStacked, openingWidth, panelBounds } from "./panelwidth";
 import { clampWidth } from "./panewidth";
 const SHEET_WIDTH = 640;
 const usePanes = /* @__PURE__ */ __name((options) => {
-  const { saved, layout, workspace, sheet, content, moving, panes, fallback, onHide } = options;
+  const { saved, layout, workspace, sheet, content, panes, fallback, onHide } = options;
   const [outlinechosen, setOutline] = useState(saved.outline);
   const [panelchosen, setPanel] = useState(saved.panel);
   const [hidden, setHidden] = useState(saved.panelhidden);
@@ -66,7 +66,7 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     return () => observer.disconnect();
   }, [panes]);
   const stacked = isStacked(workspace);
-  const facts = { stacked, sheet, hidden, moving, ...content };
+  const facts = { stacked, sheet, hidden, ...content };
   const drawn = panelDrawn(facts);
   useLayoutEffect(() => {
     const place = focus.current;
@@ -83,9 +83,6 @@ const usePanes = /* @__PURE__ */ __name((options) => {
     }).catch(notifyError);
   }, "save");
   const hide = /* @__PURE__ */ __name((by) => {
-    if (moving) {
-      return;
-    }
     hiddenby.current = by;
     focus.current = "rail";
     onHide();

@@ -297,8 +297,8 @@ Feature: See the relations between competencies on the Competency hub's map, and
     When I let go of the line
     Then "[data-region='link-line']" "css_element" should not exist
     And "[data-region='move-toast']" "css_element" should not exist
-    # The mouse was the last one used now, and the bar speaks to it.
-    And I should see "Drag from one card to another, or press the two" in the "[data-region='link-says']" "css_element"
+    # A press during which a key was pressed is the key's: the bar goes on speaking to it.
+    And I should see "The arrows and Enter choose the two." in the "[data-region='link-says']" "css_element"
     When I drag a line from the card "Bravo" to the card "Charlie"
     And I let go of the line
     Then I should see "\"Bravo\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
@@ -402,15 +402,16 @@ Feature: See the relations between competencies on the Competency hub's map, and
     When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
     Then "[data-region='peek']" "css_element" should not exist
     And I should see "Drag from one card to another, or press the two" in the "[data-region='link-says']" "css_element"
-    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Bravo,')]" "xpath_element"
+    # The current card, which is brought clear of what says so as that comes.
+    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Alpha,')]" "xpath_element"
     # Another view leaves it on, with the one chosen.
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
-    And I should see "Now press the one to relate to \"Bravo\"" in the "[data-region='link-says']" "css_element"
+    And I should see "Now press the one to relate to \"Alpha\"" in the "[data-region='link-says']" "css_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Charlie']" "xpath_element"
-    Then I should see "\"Bravo\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
+    Then I should see "\"Alpha\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
     When I click on "Done" "button" in the "[data-region='link-capsule']" "css_element"
     Then "[data-region='link-capsule']" "css_element" should not exist
-    And I should see "Bravo" in the "[data-region='peek']" "css_element"
+    And I should see "Alpha" in the "[data-region='peek']" "css_element"
 
   Scenario: A reader has nothing to relate with
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
