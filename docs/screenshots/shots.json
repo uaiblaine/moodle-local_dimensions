@@ -241,6 +241,34 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-relate",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Relate: one competency is chosen, the card under the pointer says what a press on it does, and every relation has its line",
+    "actions": [
+      {
+        "click": "[data-tool=\"relate\"]"
+      },
+      {
+        "wait-for": "[data-region=\"link-capsule\"]"
+      },
+      {
+        "click": ".react-flow__node[aria-current=\"true\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-link-first"
+      },
+      {
+        "hover": ".local-dimensions-hubv2-card-link-open"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-narrow-tree",
     "user": "admin",
     "theme": "boost",

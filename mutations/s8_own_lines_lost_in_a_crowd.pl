@@ -1,1 +1,1 @@
-s/\[current !== null && pairs\.some\(\(pair\) => pair\.includes\(current\)\),/[current === null,/;
+s/\[\[current, first\]\.some\(\(id\) => id !== null \&\& /[[current, first].some((id) => id === null \&\& /;

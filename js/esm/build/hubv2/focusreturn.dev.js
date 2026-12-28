@@ -22,7 +22,7 @@ const PLACES = [
   ["tree", ".local-dimensions-hubv2-tree"],
   ["map", ".local-dimensions-hubv2-canvas"]
 ];
-const LIST = '[data-region="line-list"]';
+const LIST = '[data-region="line-list"], [data-region="made-list"], [data-region="link-capsule"], [data-region="link-search"]';
 const drawnPane = /* @__PURE__ */ __name((wanted, panes) => {
   if (wanted && panes[wanted]) {
     return wanted;

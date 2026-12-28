@@ -3,9 +3,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * Which relations the map draws, between which cards, and the one a press is on.
  *
- * At rest they are the current card's; under the lens all of the structure's. A relation whose end is not drawn leads to the
- * nearest card above it that is, so a closed branch hides none: those that then join the same two cards are one line, which knows
- * how many it stands for. A pair with both ends drawn is always a line of its own.
+ * At rest they are the current card's; under the lens, and while a press relates two, all of the structure's, but for a structure
+ * with so many that the map would be slow (drawsAll()): then those of the current card and of the one chosen. A relation whose end
+ * is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join the same two cards
+ * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
  * without dashes, which is what a browser takes long for.
@@ -19,15 +20,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { CARD, EDGE, FRAMEWORK_ID, competencyKey } from "./graph";
 import { curveOf, distanceTo, lanesOf } from "./relationline";
 const LINES_MAX = 400;
+const LINKS_MAX = 1500;
 const REACH = 12;
 const pairOf = /* @__PURE__ */ __name((one, other) => one < other ? [one, other] : [other, one], "pairOf");
-const pairsShown = /* @__PURE__ */ __name(({ all, lens, current, related }) => {
+const currentFirst = /* @__PURE__ */ __name((pair, current) => pair[1] === current ? [pair[1], pair[0]] : pair, "currentFirst");
+const pairsShown = /* @__PURE__ */ __name(({ all, lens, first = null, current, related }) => {
   const own = current === null || related === null ? [] : related.filter((id) => id !== current).map((id) => pairOf(current, id));
-  if (!lens || all === null) {
+  if (all === null || !lens && first === null) {
     return own;
   }
-  return own.length > 0 || current !== null && related !== null ? [...all.filter(([a, b]) => a !== current && b !== current), ...own] : all;
+  const others = current !== null && related !== null ? all.filter(([a, b]) => a !== current && b !== current) : all;
+  return [...lens ? others : others.filter((pair) => pair.includes(first)), ...own];
 }, "pairsShown");
+const drawsAll = /* @__PURE__ */ __name((all, lens, linking) => lens || linking && (all?.length ?? 0) <= LINKS_MAX, "drawsAll");
+const relatedOf = /* @__PURE__ */ __name((id, facts) => id === null ? /* @__PURE__ */ new Set() : new Set(pairsShown({ ...facts, lens: true }).filter((pair) => pair.includes(id)).map(([a, b]) => a === id ? b : a)), "relatedOf");
 const endOf = /* @__PURE__ */ __name((id, { drawn, above }) => {
   if (drawn.has(id)) {
     return competencyKey(id);
@@ -92,15 +98,31 @@ const besideCards = /* @__PURE__ */ __name((lines, positions, rtl) => {
   return { cards: Math.max(0, to - from), over };
 }, "besideCards");
 const linesAt = /* @__PURE__ */ __name((point, lines, reach) => lines.filter(({ curve: { box } }) => point.x >= box.x - reach && point.x <= box.x + box.width + reach && point.y >= box.y - reach && point.y <= box.y + box.height + reach).map(({ key, curve }) => ({ key, far: distanceTo(point, curve) })).filter(({ far }) => far <= reach).sort((one, other) => one.far - other.far).map(({ key }) => key), "linesAt");
+const loneLine = /* @__PURE__ */ __name((pair) => ({
+  key: pairName(...pair),
+  from: competencyKey(pair[0]),
+  to: competencyKey(pair[1]),
+  pairs: [pair],
+  away: false,
+  curve: {
+    path: "",
+    middle: { x: 0, y: 0 },
+    bends: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+    box: { x: 0, y: 0, width: 0, height: 0 }
+  }
+}), "loneLine");
 const linesOf = /* @__PURE__ */ __name((id, lines) => lines.filter(({ pairs }) => pairs.some((pair) => pair.includes(id))).sort((one, other) => one.curve.middle.y - other.curve.middle.y).map(({ key }) => key), "linesOf");
 const pairName = /* @__PURE__ */ __name((one, other) => pairOf(one, other).join("-"), "pairName");
-const lineEdges = /* @__PURE__ */ __name((lines, { current, out }) => lines.map((line) => {
+const lineEdges = /* @__PURE__ */ __name((lines, { current, first = null, out }) => lines.map((line) => {
   const { key, from, to, pairs, away, curve } = line;
   const looks = [
     [true, "local-dimensions-hubv2-edge-relation"],
     [away, "local-dimensions-hubv2-edge-relation--away"],
-    // In a crowd the current card's lines keep their look.
-    [current !== null && pairs.some((pair) => pair.includes(current)), "local-dimensions-hubv2-edge-relation--own"],
+    // In a crowd the lines of the current card, and of the one chosen, keep their look.
+    [
+      [current, first].some((id) => id !== null && pairs.some((pair) => pair.includes(id))),
+      "local-dimensions-hubv2-edge-relation--own"
+    ],
     [pairs.length === 1 && out.has(pairName(...pairs[0])), "local-dimensions-hubv2-edge-relation--out"]
   ];
   return {
@@ -115,15 +137,21 @@ const lineEdges = /* @__PURE__ */ __name((lines, { current, out }) => lines.map(
 }), "lineEdges");
 export {
   LINES_MAX,
+  LINKS_MAX,
   REACH,
   besideCards,
+  currentFirst,
+  drawsAll,
   endOf,
   lineEdges,
   linesAt,
   linesOf,
+  loneLine,
   pairName,
+  pairOf,
   pairsShown,
   placeLines,
+  relatedOf,
   relationLines
 };
 //# sourceMappingURL=relationlines.dev.js.map

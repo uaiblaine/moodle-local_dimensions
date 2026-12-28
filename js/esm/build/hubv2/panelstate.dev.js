@@ -81,7 +81,7 @@ const panelDrawn = /* @__PURE__ */ __name(({ stacked, sheet, hidden, moving, fil
   return !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== "picks" || asked === true));
 }, "panelDrawn");
 const showsSelection = /* @__PURE__ */ __name((facts) => panelDrawn(facts) && facts.filling === null, "showsSelection");
-const peekDrawn = /* @__PURE__ */ __name((stacked, moving, picks, several = false) => stacked && (moving || picks === 0) && !several, "peekDrawn");
+const peekDrawn = /* @__PURE__ */ __name((stacked, moving, picks, several = false, linking = false) => stacked && (moving || picks === 0) && !several && !linking, "peekDrawn");
 let kept = null;
 const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, minimap: false, measure: "courses", expanded: false, narrow: null }, "keptView");
 const keepView = /* @__PURE__ */ __name((view) => {

@@ -20,9 +20,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf} from '../../src/hubv2/graph';
+import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf, itemOf} from '../../src/hubv2/graph';
 import type {Graph} from '../../src/hubv2/graph';
 import type {NameInfo} from '../../src/hubv2/keynav';
+import type {LinkLook} from '../../src/hubv2/linkmode';
 import type {MoreWords} from '../../src/hubv2/morewords';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -200,6 +201,17 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
         expect(before.nodes.map((n) => (n.data.kind === 'competency' ? n.data.relations : null))).toEqual([null, 0, 0]);
     });
 
+    it('says who is chosen while a press links two, and why another cannot be, the framework among them', () => {
+        const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen'}],
+            [2, {look: 'related', words: 'W', said: ''}], [ROOT, {look: 'refused', words: 'NO', said: 'NO'}]]);
+        const labels = {...LABELS, name: (info: NameInfo) => [info.name, info.picked ?? ''].join('/')};
+        const {nodes} = buildGraph({tree: createTree({items: [node(1), node(2), node(3)], total: 3}), framework: FRAMEWORK,
+            selected: null, related: [], moving: null, labels, link: (id) => looks.get(id) ?? null});
+        expect(nodes.map(({ariaLabel}) => ariaLabel)).toEqual(['DigCompEdu, NO', 'C1/chosen', 'C2/', 'C3/']);
+        expect(nodes.map(({data}) => (data as {link: LinkLook | null}).link?.look ?? null))
+            .toEqual(['refused', 'first', 'related', null]);
+    });
+
     it('says no relation when the selected competency is not on the map', () => {
         const names: Record<number, {relatedto: string | null}> = {};
         const labels = {...LABELS, name: (info: {name: string, relatedto: string | null}) => {
@@ -209,6 +221,10 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
         buildGraph({tree: setExpanded(ruled(), 1, false), framework: FRAMEWORK, selected: 11, related: [2], moving: null, labels});
         expect(names[2].relatedto).toBeNull();
     });
+});
+
+it('knows the item of a card, the framework\'s included, and none for "load more"', () => {
+    expect([FRAMEWORK_ID, 'c12', 'm12', ''].map(itemOf)).toEqual([ROOT, 12, null, null]);
 });
 
 describe('the number on a card', () => {

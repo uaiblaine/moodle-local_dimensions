@@ -35,6 +35,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/ConnectorLayer": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/ContrastPanel": {
     "eject": "risky",
     "wrap": "risky"
@@ -115,7 +119,15 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LinkCapsule": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LinkedCourses": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LinkSearch": {
     "eject": "risky",
     "wrap": "risky"
   },

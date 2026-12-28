@@ -17,6 +17,12 @@ import { mapTools } from "./toolgroups";
 import { toolbarKey } from "./toolbarkeys";
 import { useViewValue } from "./useviewvalue";
 const percentOf = /* @__PURE__ */ __name((viewport) => Math.round(viewport.zoom * 100), "percentOf");
+const looksOf = /* @__PURE__ */ __name(({ text, word }) => {
+  if (text !== void 0) {
+    return "local-dimensions-hubv2-iconbtn local-dimensions-hubv2-percent local-dimensions-tip";
+  }
+  return word === void 0 ? "local-dimensions-hubv2-iconbtn local-dimensions-tip" : "local-dimensions-hubv2-iconbtn local-dimensions-hubv2-worded local-dimensions-tip";
+}, "looksOf");
 const never = /* @__PURE__ */ __name(() => false, "never");
 const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, isWhole = never, onRun }) => {
   const percent = useViewValue(read, subscribe, percentOf);
@@ -41,7 +47,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
         buttons.current[tool.id] = element;
       },
       type: "button",
-      className: tool.text === void 0 ? "local-dimensions-hubv2-iconbtn local-dimensions-tip" : "local-dimensions-hubv2-iconbtn local-dimensions-hubv2-percent local-dimensions-tip",
+      className: looksOf(tool),
       "data-tool": tool.id,
       "data-dim-tip": tool.tip,
       "aria-label": tool.name,
@@ -54,17 +60,24 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
           onRun(tool.id);
         }
       },
-      children: tool.text ?? /* @__PURE__ */ jsxDEV("i", { className: `fa ${tool.icon}`, "aria-hidden": "true" }, void 0, false, {
-        fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-        lineNumber: 124,
-        columnNumber: 27
-      })
+      children: [
+        tool.text ?? /* @__PURE__ */ jsxDEV("i", { className: `fa ${tool.icon}`, "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
+          lineNumber: 137,
+          columnNumber: 27
+        }),
+        tool.word === void 0 ? null : /* @__PURE__ */ jsxDEV("span", { children: tool.word }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
+          lineNumber: 138,
+          columnNumber: 47
+        })
+      ]
     },
     tool.id,
-    false,
+    true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 103,
+      lineNumber: 117,
       columnNumber: 9
     }
   ), "button");
@@ -78,13 +91,13 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
       children: groups.map((group, index) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
         index > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-tool-sep", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-          lineNumber: 133,
+          lineNumber: 147,
           columnNumber: 34
         }) : null,
         group.map(button)
       ] }, group[0].id, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-        lineNumber: 132,
+        lineNumber: 146,
         columnNumber: 17
       }))
     },
@@ -92,7 +105,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 129,
+      lineNumber: 143,
       columnNumber: 9
     }
   );

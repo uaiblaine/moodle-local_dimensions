@@ -1,1 +1,1 @@
-s/(const startMove = [^\n]*\n)        closeLayers\(\);\n/$1/;
+s/(const startMove = (?:(?!closeLayers|\};)[\s\S])*?)        closeLayers\(\);\n/$1/;

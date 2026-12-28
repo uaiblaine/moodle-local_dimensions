@@ -132,7 +132,9 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), a narrow
                      page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), what
                      waits or fails (Skeleton.tsx, Boundary.tsx, usebranches.ts, usesearch.ts), the relations'
-                     lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts); bundled into
+                     lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts), relating two by two presses,
+                     by a line drawn from one card to another and by a search (linkmode.ts, uselinkmode.ts, useconnector.ts,
+                     LinkCapsule.tsx, LinkSearch.tsx); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -469,6 +471,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it may come long after it was asked for, and an Escape does not reach a list it left open.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
+- **A press on the map that is not React Flow's goes through `mappress.ts`**, whoever's it is: the rectangle's, or that of a hand that does
+  not stay still while a press links two (`uselinkpress.ts`, the tree's rows too).
 - **An Escape that ends something is one of `USES`** (`escape.ts`), in that order, and is ended by `useEscape()` or `useExpanded()`, both
   heard on the page: the focus may be on nothing.
 - **One thing fills the panel at a time** (`panelstate.ts`, `usefilling.ts`): the checker, a lens's list or the picks, one state and never
@@ -508,7 +512,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and
   what is told and offered back comes from the two lists, since core answers a new pair and one that was there with the same `true`. The three
   answers are looked at one by one, and a later reading offers no Undo. Core's facts: `tests/fixtures/core_relation_cases.json`, which core
-  and `fakecore.ts` both run. The related competencies' dialogue still writes by itself, until S8's part 2 takes it out.
+  and `fakecore.ts` both run (`test_a_relation_is_written_in_one_place`).
 - **There is one offer to undo, of the last thing done**, a move or a relation (`undo.ts`): what is written outside `moves.move()` tells its
   end with the `stamp()` it began at, or a late answer would take the offer from what was done after it.
 - **No edge of the map hears the pointer** (`EDGE` in `graph.ts`, `pointer-events: none`), and a new kind of edge spreads `EDGE`: a line is
@@ -541,8 +545,51 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   pointer goes from line to line by its button (`toolsStay()`); by a key it goes to each line.
 - **What reads the names or the places of a line's ends reads all of them, with one known to be there** (`lineends.ts`): only that one's coming
   back tells an end that is gone from a structure that may not be read. An end that is not where the page has it is opened where it is now.
-- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu. Gates of these fifteen:
-  `mutations/hub_relate.conf`.
+- **An action that only looks says `looks`** (`commands.ts`): a reader has it in the commands, and has no menu.
+- **While a press links two there is one table of what becomes of the first chosen** (`linkmode.step()`), and one rule of whom a link takes
+  (`verdictOf()`), for every way of linking and for how an item looks before it. `uselinkmode.ts` alone carries it out. The first is the
+  mode's, never read from the selection, and is let go of as its pair is asked for: by the answer the next press may be of another pair.
+- **In that mode the map's press is taken in the canvas's capture** (`takeLink()` in `Hub.tsx`): React Flow says nothing of a press on the
+  card that is current already, which is the first one chosen as a rule.
+- **A late answer opens no line and takes no focus**: only a press on a pair the page knows to be related at that moment does. Who relates
+  two that were related meanwhile is told so in the message.
+- **A mode holds back a drawing of the tab that nobody asked for, never a place the person asks for** (`onAsked` of `usePlaces()`), which
+  ends it. It is asked by whoever asks for `moving` (`isPressTaken()`, `linking` of the registry), but it is no layer: Ctrl+Z works in it.
+- **What is drawn by the last key or pointer (`uselastinput.ts`) does not change for a press on itself** before its click: its button went
+  from under the pointer before it was let go of, and *Done* did nothing. A letter typed in a field is no key of the workspace's: a phone,
+  which has neither Enter on a card nor Esc, was told of both.
+- **What stands at a workspace's foot or over its panes meanwhile is `LinkCapsule.tsx`'s, in the place `linkView()` gives it**: over both
+  panes it takes its height from them, so that the button that was pressed stays under the pointer.
+- **A line drawn from a card decides nothing** (`useconnector.ts`): it asks the mode what is under it and tells it where it ended, or a drag
+  and two presses would come to differ. It begins once the pointer has left the card and never before (`uselinkpress.ts`): a hand that
+  trembles would have it flicker, and let go of whoever was chosen.
+- **A card, its dots and 8 px round it are one target**, for the press and for the end of a line: `ROUND` in `connector.ts` and the `-8px` of
+  `-card-round` in the stylesheet are one number. A dot stands half outside its card, and a press that missed it panned the map.
+- **The map waits before it moves under a line near its edge** (`EDGE_WAIT` in `connector.ts`): it moved at once, and in a low window the card
+  somebody meant to let go on, 40 px from the edge, went from under the pointer; the search opened in its place.
+- **A line counts only where the pointer took it** (`woke` and `laid` in `useconnector.ts`): a branch that opened, or the map fitted anew, put
+  another card under a pointer that was still, and letting go related that one. It says nothing then, and is given up as it is let go of,
+  until the pointer has gone on, as a row's drag is; a workspace laid out in another way gives it up. Only the map it moves itself is no such
+  change.
+- **A finger draws no line**: it moves the map, so no dot is drawn where there is no mouse or pen. The two presses and the search are its ways.
+- **The pairs of this visit are those its own writes made** (`madepairs.ts`): of one that was there, or that nobody answered for, nothing says
+  whose it is, and undoing it from the list could take a colleague's. What is read later wins over them (`madeSince()`), from each place that
+  reads who is related: a pair a colleague had undone was still taken for one, and a press on it left the first chosen for the next.
+- **A layer whose button moves with what is done in it is `tied`** (`Popover.tsx`: the mode's search and its list of pairs): it keeps its place
+  until the window has another size. At the first scroll it went to where its button was by then, and the press landed on a card.
+- **A layer about relations joins `LIST` in `focusreturn.ts`** and lets Ctrl+Z through (`isUndoKey()`): the next pair is asked for there, and
+  an answer that took the focus to the map would end a series at its first.
+- **A search that stays keeps what it says too** (`stays` of `Search.tsx`): the answer opens the list wherever the focus is by then, since only
+  what is around it closes it. What it leaves out (`leaves`) is no hit, and no "none" either. Its hits are counted once, as the answer comes:
+  "0 results" was said right after a choice that worked. What is typed in it is the mode's (`typed()`), since a width that changes draws the
+  capsule, and the search in it, in another place.
+- **A key held down presses once** (`heldKey()` of `gestures.ts`) in whatever stays, or gives its focus on, as it is pressed: the repeats of the
+  Enter that related two opened their line, with *Undo relation* in focus.
+- **A branch that was lost is no end of a link**: its row and its card go on trying again at a press while one links two, since what is under
+  it is what the person wants to link. A line let go of on it opens the search, which finds what is in it.
+- **A mode ends with the last competency** (`empty` of `useLinkMode()`), which others may take meanwhile.
+- **A relation that is long on its way is said where its end will be**, by its two names (`slowly` of `userelations.ts`), and never in the
+  capsule, which would grow and shrink at each pair. Gates of these thirty-four: `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its

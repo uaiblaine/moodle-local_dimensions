@@ -93,9 +93,10 @@ export const useStackedRoom = (root: RefObject<HTMLElement | null>, room: number
 };
 
 /**
- * How tall the site's bar is, under which a narrow workspace's own stays as the page scrolls.
+ * How tall the site's bar is, under which a narrow workspace's own stays as the page scrolls, and on a wide one what says over both
+ * panes that a press links two.
  *
- * @param {boolean} stacked Whether the workspace is narrow: a wide one keeps nothing there.
+ * @param {boolean} stacked Whether anything of the workspace stays there.
  * @param {boolean} expanded Whether it covers the page, and the site's bar with it.
  * @param {number} width The workspace's width: the site's bar may have another height at another one.
  * @returns {number} The height, in pixels.

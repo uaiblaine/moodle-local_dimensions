@@ -29,7 +29,7 @@ const largestTools = /* @__PURE__ */ __name((room, all, low = false) => {
 }, "largestTools");
 const roomOf = /* @__PURE__ */ __name(({ view, obstacles }) => {
   const [from, to] = [view.from ?? 0, view.to ?? view.height];
-  const isHead = /* @__PURE__ */ __name(({ x, y, width, height }) => x <= 0 && y <= 0 && width >= view.width && height < view.height / 2, "isHead");
+  const isHead = /* @__PURE__ */ __name(({ y, height }) => y < view.height - y - height, "isHead");
   return {
     width: view.width,
     from,

@@ -23,7 +23,7 @@ const farRoom = /* @__PURE__ */ __name((comes, low) => comes && !low ? 60 : 0, "
 const toolsAway = /* @__PURE__ */ __name((zoom, stacked) => stacked && zoom < TOOLS_ZOOM, "toolsAway");
 const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse) => toolsAway(zoom, stacked) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
 const mapTools = /* @__PURE__ */ __name((labels, facts) => {
-  const { percent, minimap, area, alone, stacked, whole: framed, expand, collapse } = facts;
+  const { percent, minimap, area, relate, alone, stacked, whole: framed, expand, collapse } = facts;
   const whole = [
     { id: "expandall", icon: "fa-angles-down", name: labels.managecompetencies_expandall, state: expand },
     { id: "collapseall", icon: "fa-angles-up", name: labels.managecompetencies_collapseall, state: collapse }
@@ -59,12 +59,22 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
     disabled: !area.usable,
     pressed: area.on
   }] : [];
+  const links = relate ? [{
+    id: "relate",
+    icon: "fa-share-nodes",
+    name: labels.hubv2_relate,
+    tip: labels.hubv2_relate,
+    word: relate.worded && !stacked ? labels.hubv2_relate_short : void 0,
+    disabled: !relate.usable,
+    pressed: relate.on
+  }] : [];
   if (stacked) {
     const name = framed ? labels.hubv2_fitback : labels.hubv2_fitview;
     return [[
       ...zoom.filter(({ id }) => id !== "percent"),
       { id: "fit", icon: framed ? "fa-crosshairs" : "fa-maximize", name, tip: name, disabled: false },
-      ...picks
+      ...picks,
+      ...links
     ]];
   }
   const view = [
@@ -79,18 +89,23 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
     },
     ...picks
   ];
-  return [zoom, view, whole].filter((group) => group.length > 0);
+  return [zoom, view, whole, links].filter((group) => group.length > 0);
 }, "mapTools");
 const SIDE = 32;
 const LINE_SIDE = 8;
 const HEADS = 24;
-const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE) => {
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, head = 0) => {
   const { width, cards, over, rtl } = beside ?? { width: 0, cards: 0, over: 0, rtl: false };
   const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
   const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px`;
   const start = `${margin}px`;
   return {
-    padding: { top: `${margin + HEADS}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start },
+    padding: {
+      top: `${margin + HEADS + head}px`,
+      right: rtl ? start : end,
+      bottom: `${foot + margin}px`,
+      left: rtl ? end : start
+    },
     maxZoom: 1
   };
 }, "fitOptions");

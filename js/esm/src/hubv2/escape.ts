@@ -27,7 +27,7 @@
  */
 
 /** The uses of an Escape, the first one first. */
-const USES = ['layer', 'field', 'line', 'move', 'area', 'picks', 'expanded'] as const;
+const USES = ['layer', 'field', 'line', 'first', 'mode', 'move', 'area', 'picks', 'expanded'] as const;
 
 /** One of them. */
 export type EscapeUse = typeof USES[number];
@@ -40,6 +40,9 @@ export type EscapeFacts = {
     field: boolean,
     // The toolbar of a relation's line is open.
     line: boolean,
+    // While two are being linked, the first of them is chosen; and that mode itself is on.
+    first: boolean,
+    mode: boolean,
     // A new parent is being picked.
     move: boolean,
     // Picking by area is on.

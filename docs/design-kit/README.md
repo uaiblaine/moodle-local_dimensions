@@ -19,7 +19,8 @@ the dialogue of where a competency is used went, and the tab is the workspace (`
 map says so at its head. Of the cards and screens, `screens/est-competencies.html` and `screens/fwk-structures.html` are history whole,
 and these still draw or name a part that went: `sticky-footer.html` (two of its three bars), `master-detail.html` (the tree and its
 panel), `screens/mod-links.html`, `screens/mod-related.html`, `screens/mod-detail.html` and `screens/mod-structrelated.html` (what opens
-them), and `screens/pln-plans.html` (the tabs beside it).
+them), and `screens/pln-plans.html` (the tabs beside it). In `2026100582` the related competencies' window went too, for *Relate* in the
+workspace: `screens/mod-related.html` is history whole since then.
 
 ## Components (component level)
 | File | Group | What it is |

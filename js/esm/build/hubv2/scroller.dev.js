@@ -23,14 +23,15 @@ const scrollerOf = /* @__PURE__ */ __name((list) => {
   return pageScroller();
 }, "scrollerOf");
 const SITE_BAR = ".navbar.fixed-top";
-const COVERS = ".local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek";
+const COVERS = ".local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek, .local-dimensions-hubv2-capsule--foot";
 const BAR = ".local-dimensions-hubv2-bar-stacked";
+const STRIP = ".local-dimensions-hubv2-capsule--strip";
 const STAND = ".local-dimensions-hubv2-treestand";
 const pageSight = /* @__PURE__ */ __name((inside) => {
   const workspace = inside.closest(".local-dimensions-hubv2-layout");
   const bar = workspace?.classList.contains("local-dimensions-hubv2-expanded") ? null : document.querySelector(SITE_BAR);
   const cover = workspace?.querySelector(COVERS);
-  const own = workspace?.querySelector(BAR);
+  const own = workspace?.querySelector(`${BAR}, ${STRIP}`);
   return {
     top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0, own?.getBoundingClientRect().bottom ?? 0),
     bottom: Math.min(window.innerHeight, cover?.getBoundingClientRect().top ?? window.innerHeight)

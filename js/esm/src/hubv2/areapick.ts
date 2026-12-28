@@ -25,7 +25,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {withinReach} from './gestures';
 import {CARD, competencyOf} from './graph';
 import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
@@ -53,15 +52,6 @@ export type AreaPress = {
  */
 export const startsArea = ({pointer, button, shift, other, tool, may, onmap}: AreaPress): boolean =>
     may && onmap && pointer !== 'touch' && button === 0 && !other && (tool || shift);
-
-/**
- * Whether the pointer went further than a click does.
- *
- * @param {object} from Where it was pressed.
- * @param {object} to Where it is.
- * @returns {boolean} Whether it did.
- */
-export const travelled = (from: Point, to: Point): boolean => !withinReach(from, to);
 
 /**
  * The rectangle between two corners, whichever they are.

@@ -63,7 +63,7 @@ export type Heard = 'keyAction' | 'isTypeAheadKey' | 'pickGesture' | 'shortcutAc
     | 'pointer';
 
 /** The groups, in the order they are read. */
-export const GROUPS = ['walk', 'item', 'pick', 'find', 'panes'] as const;
+export const GROUPS = ['walk', 'item', 'pick', 'find', 'panes', 'link'] as const;
 
 /** One of them. */
 type KeyGroup = typeof GROUPS[number];
@@ -116,6 +116,9 @@ const OTHER_KEYS: OtherRow[] = [
     {id: 'firstwidth', group: 'panes', words: 'hubv2_keys_firstwidth', heard: 'Splitter', chords: [{gesture: 'doubleclick'}]},
     {id: 'hide', group: 'panes', words: 'hubv2_keys_hide', heard: 'Splitter', chords: [{key: 'Enter'}]},
     {id: 'escape', group: 'panes', words: 'hubv2_keys_escape', heard: 'escapeUse', chords: [{key: 'Escape'}]},
+    {id: 'choose', group: 'link', words: 'hubv2_keys_choose', heard: 'keyAction', who: 'manager',
+        chords: [{key: 'Enter'}, {key: ' '}]},
+    {id: 'connect', group: 'link', words: 'hubv2_keys_connect', heard: 'pointer', who: 'manager', chords: [{gesture: 'drag'}]},
 ];
 
 /** What else does what an action's key does. */

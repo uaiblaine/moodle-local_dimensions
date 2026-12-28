@@ -40,8 +40,11 @@ const PLACES: [FocusPlace, string][] = [
     ['map', '.local-dimensions-hubv2-canvas'],
 ];
 
-/** The list of a line's relations (LineTools.tsx): a layer over the workspace, whose Undo is told with the key that undoes it. */
-const LIST = '[data-region="line-list"]';
+/**
+ * A list of relations (LineTools.tsx), or what says that a press links two and the search it opens (LinkCapsule.tsx): what is done
+ * there is told with the key that undoes it, and an answer leaves the focus there, where the next one is asked for.
+ */
+const LIST = '[data-region="line-list"], [data-region="made-list"], [data-region="link-capsule"], [data-region="link-search"]';
 
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';
@@ -89,7 +92,7 @@ export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {
  *
  * @param {Element|null} active What has the focus.
  * @param {Element|null} workspace The workspace.
- * @returns {string} One of the panes, a line's list, the message, nothing, a text field, or elsewhere.
+ * @returns {string} One of the panes, a list of relations or what links two, the message, nothing, a text field, or elsewhere.
  */
 export const focusPlace = (active: Element | null, workspace: Element | null): FocusPlace => {
     if (active === null || active === document.body) {

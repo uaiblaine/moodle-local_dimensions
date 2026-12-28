@@ -1,1 +1,1 @@
-s/, \.local-dimensions-hubv2-peek'/'/;
+s/, \.local-dimensions-hubv2-peek, /, /;

@@ -172,7 +172,9 @@ describe('the hub with no structure', () => {
         fireEvent.click(named('central_frameworks_new') as HTMLElement);
         await settle();
         const task = jest.fn();
-        document.dispatchEvent(new CustomEvent(REDRAW_EVENT, {cancelable: true, detail: {task}}));
+        act(() => {
+            document.dispatchEvent(new CustomEvent(REDRAW_EVENT, {cancelable: true, detail: {task}}));
+        });
         expect(task).not.toHaveBeenCalled();
         act(() => shownform?.onClose());
         expect(task).toHaveBeenCalledTimes(1);
@@ -189,8 +191,13 @@ describe('the hub with no structure', () => {
     it('holds a drawing of the tab back while its list is open', async() => {
         render(hub());
         const task = jest.fn();
-        const ask = (): boolean =>
-            document.dispatchEvent(new CustomEvent(REDRAW_EVENT, {cancelable: true, detail: {task}}));
+        const ask = (): boolean => {
+            let free = true;
+            act(() => {
+                free = document.dispatchEvent(new CustomEvent(REDRAW_EVENT, {cancelable: true, detail: {task}}));
+            });
+            return free;
+        };
         expect(ask()).toBe(false);
         expect(task).toHaveBeenCalledTimes(1);
         fireEvent.click(document.querySelector('[data-region="bar-context"]') as HTMLElement);

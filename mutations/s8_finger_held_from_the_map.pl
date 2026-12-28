@@ -1,0 +1,1 @@
+s/pointerType !== 'touch' \&\& //;
