@@ -26,8 +26,8 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
-import {OVERLAYS, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
-import type {MapMeasure} from '../../src/hubv2/useframing';
+import {OVERLAYS, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import type {MapBack} from '../../src/hubv2/useview';
 
@@ -42,7 +42,7 @@ let frames: (() => void)[];
 let refit: () => void;
 let zoomed: (move: (duration: number) => Promise<unknown>) => void;
 let isWhole: (view: Viewport) => boolean;
-let place: (next: Viewport) => void;
+let go: Framing['go'];
 // The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
 let map = {width: 600, height: 500, top: 0};
 let back: MapBack | null;
@@ -81,24 +81,80 @@ const at = (left: number, top: number, width: number, height: number): DOMRect =
 /**
  * A map with its foot.
  *
- * @param {object} props How tall the foot is, what it shows and whether that is drawn as it will be.
+ * @param {object} props How tall the foot is, what it shows, whether that is drawn as it will be, and whether the map is there.
  * @returns {ReactNode} The map.
  */
-const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, dock?: number, shows?: unknown, settled?: boolean}):
-    ReactNode => {
+const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}:
+    {room: number, dock?: number, shows?: unknown, settled?: boolean, drawn?: boolean}): ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
-    ({fit: refit, zoom: zoomed, place, isWhole} = useFraming({
+    ({fit: refit, zoom: zoomed, go, isWhole} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
         onView, onStands, cards,
     }));
-    return room === 0 ? null : (
+    return !drawn ? null : (
         <div ref={canvas} data-testid="canvas">
             <div className="react-flow" />
             <div className="local-dimensions-hubv2-mapfoot"><div className="local-dimensions-hubv2-legend" /></div>
         </div>
     );
+};
+
+/**
+ * Have the map take its time to where it is sent, as React Flow does: it is there once the time is over, unless it is sent
+ * elsewhere or taken by a hand first, and says so when either happens.
+ *
+ * @returns {object} Where it has been, in order, and what a hand on it does.
+ */
+const glides = (): {been: Viewport[], stop: () => void} => {
+    const been: Viewport[] = [];
+    let end: ((there: boolean) => void) | null = null;
+    let timer = 0;
+    const stop = (): void => {
+        window.clearInterval(timer);
+        end?.(false);
+        end = null;
+    };
+    const send = (next: Viewport, duration: number = 0): Promise<boolean> => {
+        stop();
+        const [from, steps] = [view, Math.ceil(duration / 10)];
+        let step = 0;
+        const move = (): void => {
+            step++;
+            const part = steps === 0 ? 1 : Math.min(1, step / steps);
+            const [x, y] = [from.x + (next.x - from.x) * part, from.y + (next.y - from.y) * part];
+            view = part === 1 ? next : {x, y, zoom: next.zoom};
+            been.push(view);
+            if (part === 1) {
+                window.clearInterval(timer);
+                end?.(true);
+                end = null;
+            }
+        };
+        return new Promise((resolve) => {
+            end = resolve;
+            if (steps === 0) {
+                move();
+            } else {
+                timer = window.setInterval(move, 10);
+            }
+        });
+    };
+    flow.setViewport.mockImplementation(((next: Viewport, {duration = 0} = {}) => send(next, duration)) as never);
+    flow.setCenter.mockImplementation(((x: number, y: number, {zoom, duration = 0}: {zoom: number, duration?: number}) =>
+        send({x: map.width / 2 - x * zoom, y: map.height / 2 - y * zoom, zoom}, duration)) as never);
+    return {been, stop};
+};
+
+/**
+ * Lead somebody to a view.
+ *
+ * @param {object} next The view.
+ * @returns {void}
+ */
+const place = ({x, y, zoom}: Viewport): void => {
+    go(() => ({x: (map.width / 2 - x) / zoom, y: (map.height / 2 - y) / zoom, zoom}), 'way').catch(() => null);
 };
 
 /** Let the framing end: its promise, then its frame. */
@@ -241,6 +297,7 @@ describe('a foot that grows', () => {
         foot = 88;
         rerender(<Canvas room={40} dock={60} />);
         expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        await settle();
         foot = 180;
         view = {...FRAMED, y: -16};
         rerender(<Canvas room={40} dock={60} shows="lens" />);
@@ -318,23 +375,270 @@ describe('a foot that grows while somebody has the map in their hand', () => {
 
 describe('a map on its way to a view', () => {
     beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        [flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
+        flow.setCenter.mockImplementation(async() => true);
+        flow.setViewport.mockImplementation(async(next: Viewport) => {
+            view = next;
+            return true;
+        });
+    });
+    const pass = (ms: number): Promise<void> => act(async() => {
+        await jest.advanceTimersByTimeAsync(ms);
+    });
+    /**
+     * Send the map to the card.
+     *
+     * @param {string} by How far it goes.
+     * @returns {void}
+     */
+    const bring = (by: 'middle' | 'least' = 'least'): void => act(() => {
+        go(cardAim(() => card, null, by)).catch(() => null);
+    });
 
     it('gets there though the peek grows with what was selected, and what grew over the card is asked for then', async() => {
         const {rerender} = render(<Canvas room={40} />);
         await settle();
+        const {been} = glides();
         act(() => place({...FRAMED, x: 0}));
         foot = 88;
         rerender(<Canvas room={40} dock={48} />);
-        act(() => {
-            jest.advanceTimersByTime(349);
-        });
+        await pass(299);
         expect(flow.setCenter).not.toHaveBeenCalled();
-        act(() => {
-            jest.advanceTimersByTime(1);
-        });
+        await pass(1);
+        expect(been.at(-1)).toEqual({...FRAMED, x: 0});
         expect(flow.setCenter).toHaveBeenCalledTimes(1);
-        expect(flow.setViewport.mock.calls.map(([next]) => next.x)).toEqual([0]);
+    });
+
+    it('is there when React Flow says so, however long a slow page takes, and not when the time for it is over', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        let there: (is: boolean) => void = () => undefined;
+        flow.setViewport.mockImplementation(() => new Promise((resolve) => {
+            there = resolve;
+        }));
+        act(() => place({...FRAMED, x: 0}));
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        await pass(5000);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        await act(async() => there(true));
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    /** What the page does of a message about a move: it draws it over the map's foot, and hears how tall that is a moment later. */
+    type Page = {draws: () => void, hears: () => void};
+
+    it.each([
+        ['before the card is asked for', async({draws, hears}: Page) => {
+            draws();
+            hears();
+            bring();
+        }],
+        ['with the landing, and is heard of after it', async({draws, hears}: Page) => {
+            draws();
+            bring();
+            hears();
+        }],
+        ['with the landing, and is heard of half-way there', async({draws, hears}: Page) => {
+            draws();
+            bring();
+            await pass(100);
+            hears();
+        }],
+        ['half-way there', async({draws, hears}: Page) => {
+            bring();
+            await pass(100);
+            draws();
+            hears();
+        }],
+        ['once it is there', async({draws, hears}: Page) => {
+            bring();
+            await pass(400);
+            draws();
+            hears();
+        }],
+    ])('stands in one place after a landing, by the least and without turning back: the message comes %s', async(comes, land) => {
+        // Its lower side at 472 of 500, over a foot that begins at 444 and at 396 with the message.
+        card = {x: 340, y: 380, width: 200, height: 72};
+        const needed = {...FRAMED, y: FRAMED.y - 76};
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        await land({
+            draws: () => {
+                foot = 88;
+            },
+            hears: () => rerender(<Canvas room={88} />),
+        });
+        await pass(1000);
+        expect(view).toEqual(needed);
+        const heights = been.map(({y}) => y);
+        expect(heights).toEqual([...heights].sort((one, other) => other - one));
+        expect(new Set(been.map(({x}) => x))).toEqual(new Set([FRAMED.x]));
+        // The control: the middle, where a key brings a card that is hidden, is another place.
+        view = {...FRAMED};
+        bring('middle');
+        await pass(1000);
+        expect(view).toEqual({x: (600 - 200) / 2 - 340, y: (500 - 72) / 2 - 380, zoom: 1});
+    });
+
+    it('has its own way to a card ended by nothing that changes meanwhile either', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        glides();
+        foot = 88;
+        rerender(<Canvas room={88} />);
+        await pass(100);
+        foot = 120;
+        rerender(<Canvas room={120} />);
+        expect(flow.setCenter).toHaveBeenCalledTimes(1);
+        await pass(1000);
+        expect(flow.setCenter).toHaveBeenCalledTimes(2);
+        expect(view).toEqual({...FRAMED, y: FRAMED.y - 36 - 32});
+    });
+
+    it('is asked for a card as it will stand, and not as it passes by', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        // Half-way there the card is in sight still; at the end it is over the map's head.
+        act(() => place({...FRAMED, y: -500}));
+        await pass(50);
+        bring();
+        await pass(1000);
+        expect(view).toEqual({...FRAMED, y: 16 - 340});
+        expect(been.length).toBeGreaterThan(10);
+    });
+
+    it.each([
+        ['large', 2001, 'linear'],
+        ['small', 200, undefined],
+    ])('goes one way at a time on a %s map, each as such a map goes, and ends in one place', async(size, many, how) => {
+        cards = many;
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        const told = jest.fn();
+        const press = (at: number): Promise<void> => {
+            card = {x: 340, y: 340 + 100 * at, width: 200, height: 72};
+            act(() => {
+                go(cardAim(() => card, null, 'middle')).then(told).catch(() => null);
+            });
+            return pass(30);
+        };
+        // An arrow held down a column: every other card is out of sight where the map will stand by then, and ends the way before.
+        for (let at = 1; at <= 12; at++) {
+            await press(at);
+        }
+        // The peek of the last one, which it covers, comes while the map is on its way there.
+        foot = 150;
+        rerender(<Canvas room={150} />);
+        expect(flow.setCenter).not.toHaveBeenCalled();
+        await pass(1000);
+        const ways = [...flow.setViewport.mock.calls, ...flow.setCenter.mock.calls] as unknown[][];
+        expect([flow.setViewport.mock.calls.length, flow.setCenter.mock.calls.length]).toEqual([6, 1]);
+        expect(ways.map((way) => (way.at(-1) as {interpolate?: string}).interpolate)).toEqual(ways.map(() => how));
+        const heights = been.map(({y}) => y);
+        expect(heights).toEqual([...heights].sort((one, other) => other - one));
+        expect(view).toEqual({x: -140, y: -1278, zoom: 1});
+        expect(told).toHaveBeenCalledTimes(12);
+        await pass(5000);
+        expect([flow.setViewport.mock.calls.length, flow.setCenter.mock.calls.length]).toEqual([6, 1]);
+    });
+
+    it('is asked from where it stands once a hand has stopped it', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {stop} = glides();
+        act(() => place({...FRAMED, y: -500}));
+        await pass(50);
+        await act(async() => stop());
+        const stands = view;
+        bring();
+        await pass(1000);
+        expect(view).toEqual(stands);
+        expect(flow.setViewport).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['before its first view', 0, false],
+        ['as its first view is to be framed again', 40, true],
+        ['while the cards of its first view are measured', 40, false],
+    ])('is taken from there by no first view: it is sent to a card %s', async(when, room, isMeasured) => {
+        const {rerender} = render(<Canvas room={40} />);
+        rerender(<Canvas room={0} />);
+        await settle();
+        flow.fitView.mockClear();
+        const {been, stop} = glides();
+        let measured = (): void => undefined;
+        // React Flow frames once it has measured the cards, over whatever the map does then.
+        flow.fitView.mockImplementationOnce(() => new Promise((resolve) => {
+            measured = () => {
+                stop();
+                view = {...FRAMED};
+                resolve(true);
+            };
+        }));
+        rerender(<Canvas room={room} drawn />);
+        if (isMeasured) {
+            await act(async() => measured());
+        }
+        const framed = flow.fitView.mock.calls.length;
+        expect(framed).toBe(room === 0 ? 0 : 1);
+        act(() => place({...FRAMED, y: -500}));
+        rerender(<Canvas room={40} />);
+        // The frame of the second look comes before the map has moved.
+        await settle();
+        await pass(50);
+        if (!isMeasured) {
+            await act(async() => measured());
+        }
+        await settle();
+        await pass(1000);
+        expect(flow.fitView).toHaveBeenCalledTimes(framed);
+        expect(been.at(-1)).toEqual({...FRAMED, y: -500});
+        expect(view).toEqual({...FRAMED, y: -500});
+    });
+
+    it('goes with its map: the next one has its first view, and nobody waits for one that never came', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        flow.setViewport.mockImplementation(() => new Promise(() => undefined));
+        act(() => place({...FRAMED, x: 0}));
+        rerender(<Canvas room={0} />);
+        flow.fitView.mockClear();
+        flow.fitView.mockImplementationOnce(() => new Promise(() => undefined));
+        rerender(<Canvas room={40} />);
+        expect(flow.fitView).toHaveBeenCalledTimes(1);
+        const told = jest.fn();
+        act(() => {
+            go(() => ({x: 0, y: 0})).then(told).catch(() => null);
+        });
+        await pass(1000);
+        expect(told).not.toHaveBeenCalled();
+        rerender(<Canvas room={0} />);
+        await pass(0);
+        expect(told).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells when it is there, and at once where nothing has to move', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        glides();
+        const told = jest.fn();
+        await act(async() => {
+            go(() => null).then(() => told('stays')).catch(() => null);
+        });
+        expect(told.mock.calls).toEqual([['stays']]);
+        act(() => {
+            go(() => ({x: 0, y: 0})).then(() => told('there')).catch(() => null);
+        });
+        await pass(150);
+        expect(told).toHaveBeenCalledTimes(1);
+        await pass(100);
+        expect(told).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -611,11 +915,13 @@ describe('the map of a narrow workspace', () => {
         await settle();
         view = {...FRAMED};
         rerender(<Canvas room={40} shows="moved" />);
-        const step = jest.fn(async() => true);
+        const step = jest.fn((duration: number) => new Promise((resolve) => {
+            window.setTimeout(resolve, duration);
+        }));
         zoomed(step);
         foot = 88;
         rerender(<Canvas room={88} shows="moved" />);
-        await pass(199);
+        await pass(149);
         expect([step.mock.calls, flow.setCenter.mock.calls.length]).toEqual([[[150]], 0]);
         await pass(1);
         expect(flow.setCenter).toHaveBeenCalledTimes(1);

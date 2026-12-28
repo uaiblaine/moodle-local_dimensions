@@ -56,7 +56,8 @@ plans tab is not touched.
 - **What stays**, `keepDrawn()`: the Tab stop, the current one, the one whose menu is open, the first chosen of a mode, the one that had the focus last
   (a held key is still heard there, and a dialogue gives the focus back to it), and any under a finger. They are told so on a small map too: the
   drawing in which it grows past `MANY` lets go of the others.
-- **The view goes straight on a large map** (`motion.viewMotion()`): the library's own way to what is far draws back until both ends are seen.
+- **The view goes straight on a large map** (`motion.viewMotion()`): the library's own way to what is far draws back until both ends are seen. The
+  one door for every move of it, `travel()` of `useframing.ts`, asks for that, so whoever sends the map somewhere only says where.
 - **A crowd of lines is one path** (`crowdOf()`, `LineCrowd.tsx`): over 400 lines only those of the current one, of the first chosen and those being
   written are elements. Those that lead to a closed branch are a second path, fainter. A press goes on by place, so nothing is lost. In the mode every
   relation has its line up to 5,000 (`LINKS_MAX`).

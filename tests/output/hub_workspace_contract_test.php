@@ -408,8 +408,8 @@ final class hub_workspace_contract_test extends \basic_testcase {
      *
      * keepdrawn.test.ts and MapCanvas.test.tsx hold what comes of it; that the workspace says it is held here alone.
      *
-     * Changes that must make it fail: say null for one of them in Hub.tsx; take the map somewhere by a duration of its own,
-     * which on a map of thousands is a flight that has every card made halfway.
+     * Changes that must make it fail: say null for one of them in Hub.tsx; take the map somewhere by a duration of its own and not
+     * as the framing says, which on a map of thousands is a flight that has every card made halfway.
      *
      * @return void
      */
@@ -422,9 +422,13 @@ final class hub_workspace_contract_test extends \basic_testcase {
         }
         $this->assertStringContainsString('cards: graph.nodes.length', $hub);
         foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
-            preg_match_all('/\.(?:setCenter|fitView)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/', file_get_contents($file), $moves);
-            foreach ($moves[0] as $move) {
-                $this->assertMatchesRegularExpression('/\.\.\.(?:viewMotion\(|motion\b)/', $move, basename($file));
+            $calls = '/\.(setCenter|fitView|setViewport)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/';
+            preg_match_all($calls, file_get_contents($file), $moves, PREG_SET_ORDER);
+            foreach ($moves as [$move, $by]) {
+                $this->assertStringNotContainsString('duration', $move, basename($file));
+                if ($by !== 'setViewport') {
+                    $this->assertStringContainsString('...motion', $move, basename($file));
+                }
             }
         }
     }

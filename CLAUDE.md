@@ -371,8 +371,14 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   (`toolgroups.toolsAway()`): it keeps its size and would cover the middle of the card above, where a press opened "Edit" of another. It stands
   in the map's foot. `stylesheet.test.ts` works both numbers out from the card, the grid and the button, and a first view on a column
   (`openingview.ts`: a narrow workspace, a low window) never goes under the first.
-- **What takes the map somewhere goes through `travel()`** (`useframing.ts`), or what changes at its foot on the way, as the peek of the one
-  just selected, ends the way there. What is known of its view is asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
+- **What takes the map somewhere goes through `travel()`** (`framing.go()`, `fit()`, `zoom()` of `useframing.ts`; `hub_javascript_guards_test`
+  lists who does not), or what changes at its foot on the way, as the message about a move or the peek of the one just selected, ends the way
+  there: a landing in *Change parent* swung and stopped at thirty-four places in forty runs. A way is over when React Flow says so and never by a
+  clock, which a slow page outlasts; it leaves once the first view is there; and an aim is asked of where the map will stand, not of where it
+  passes. A landing while a press links two goes by the least, elsewhere to the middle (`cardAim()`, `centreAim()`). Whoever is centred on has the
+  map from a branch opened before (`settleReveal()`). How it goes is the door's to say (`viewMotion()`, straight on a large map): a `move` takes
+  what it is given and names no time of its own. Gates: the last section of `mutations/hub_relate.conf`. What is known of its view is
+  asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
 - **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of what the
   page floats there. `usefloats.ts` measures it, whoever drew it, and no theme's class is named: a new kind of it is a small fixed box with a
   control in it, or is no such thing. The narrow workspace is `isolation: isolate`, so a z-index in it says nothing against the page. Such a
@@ -528,8 +534,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A finger's moves go to the element it came down on** (`usefingers.ts`), and to nobody once that is gone: the map stopped under it. So its card
   stays, and shows what it did as the finger came down (`held` of its data) until it is lifted: what asks for the step in `Nodes.tsx` asks `useStep()`.
 - **A control of a card that a step takes off leaves its focus to the card** (`useOwnFocus()` in `Nodes.tsx`), or no key is heard any more.
-- **On a large map the view goes straight** (`motion.viewMotion()`): the library's own way to what is far is a flight that draws back until both ends
-  are seen, and every card was made halfway.
+- **On a large map the view goes straight** (`motion.viewMotion()`, asked by `travel()` alone): the library's own way to what is far is a flight that
+  draws back until both ends are seen, and every card was made halfway.
 - **What lies over what on the map is written once** (`maplayers.ts`), as numbers of one stacking context: nothing between the zoomed layer and
   a line, the crowd or a card makes one of its own (`stylesheet.test.ts`).
 - **Over `LINES_MAX` (400) lines only the current one's, the first chosen's and those being written are elements**; the rest are one path

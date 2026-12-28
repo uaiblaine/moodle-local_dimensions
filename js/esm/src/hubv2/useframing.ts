@@ -32,7 +32,7 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from
 import type {RefObject} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {CARD} from './graph';
-import {branchTarget} from './keynav';
+import {branchTarget, middleTarget, panTarget} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
 import type {Opening} from './openingview';
@@ -247,12 +247,53 @@ const asItWas = ({view, sight}: MapMeasure, canvas: HTMLElement | null): MapView
     return {width: view.width, height: view.height, ...mapSight(sight, top, view.height)};
 };
 
-/** The ways of taking the map somewhere at once, and what tells whether it still stands over the whole tree. */
+/**
+ * Where the map is to be taken, by where it stands or will stand and its measures: the point for its middle and, where that
+ * changes, the zoom; null to stay.
+ */
+export type Aim = (from: Viewport, measure: MapMeasure) => {x: number, y: number, zoom?: number} | null;
+
+/** A card's box at a zoom, in the map's coordinates, with the room of its toolbar; null while it is not placed. */
+type CardAt = (zoom: number) => Rect | null;
+
+/** Under this zoom a card somebody is led to is not read. */
+const READ_ZOOM = 0.8;
+
+/**
+ * What brings a card into sight, unless it is.
+ *
+ * @param {Function} card Its box at a zoom.
+ * @param {object|null} bare Its box alone, for a map too low for both.
+ * @param {string} by Where one goes that is hidden: to the middle, with what is round it, or no further than it takes to be seen.
+ * @returns {Function} The aim.
+ */
+export const cardAim = (card: CardAt, bare: Rect | null, by: 'middle' | 'least'): Aim => (from, {view, obstacles}) => {
+    const box = card(from.zoom);
+    if (!box) {
+        return null;
+    }
+    return by === 'least' ? branchTarget(box, [], from, view, obstacles) : panTarget(box, from, view, obstacles, undefined, bare);
+};
+
+/**
+ * What leads somebody to a card: it stands in the middle, where it was in sight already too, and is large enough to be read.
+ *
+ * @param {Function} card Its box at a zoom.
+ * @param {object|null} bare Its box alone, for a map too low for both.
+ * @returns {Function} The aim.
+ */
+export const centreAim = (card: CardAt, bare: Rect | null): Aim => (from, {view, obstacles}) => {
+    const zoom = Math.max(from.zoom, READ_ZOOM);
+    const box = card(zoom);
+    return box && {...middleTarget(box, zoom, view, obstacles, undefined, bare), zoom};
+};
+
+/** The ways of taking the map somewhere, and what tells whether it still stands over the whole tree. */
 export type Framing = {
-    // Over the whole tree, and from there on a narrow workspace to its first view; to a view; and by a step of the zoom, which
-    // `move` takes.
+    // Over the whole tree, and from there on a narrow workspace to its first view; to an aim, which resolves once it is there or
+    // stays; and by a step of the zoom, which `move` takes.
     fit: () => void,
-    place: (view: Viewport) => void,
+    go: (aim: Aim, way?: 'way' | 'card') => Promise<void>,
     zoom: (move: (duration: number) => Promise<unknown>) => void,
     isWhole: (view: Viewport) => boolean,
 };
@@ -260,8 +301,38 @@ export type Framing = {
 /** How it goes to a view it opens with. */
 const AT_ONCE: ViewMotion = {duration: 0};
 
-/** How long the map takes to a view it is taken to, and a little after that until it is there, in milliseconds. */
-const PLACING = {way: 300, step: 150, after: 50};
+/** A way the map goes: where that ends, null where only React Flow knows, and what takes it, given how it goes. */
+type Way = {to: Viewport | null, move: (motion: ViewMotion) => Promise<unknown>};
+
+/** A first view on its way: what resolves once it is there, or will never be, and what says so. */
+type FirstView = {over: Promise<void>, end: () => void};
+
+/**
+ * A first view that begins.
+ *
+ * @returns {object} It.
+ */
+const firstView = (): FirstView => {
+    let end!: () => void;
+    const over = new Promise<void>((resolve) => {
+        end = resolve;
+    });
+    return {over, end};
+};
+
+/** How long the map takes to where somebody is led, to bring a card into sight, and by a step of the zoom, in ms. */
+const PLACING = {way: 300, card: 200, step: 150};
+
+/**
+ * The view with a point in the map's middle, by the size the map has now: React Flow centres by the one it heard of last.
+ *
+ * @param {object} point The point, in the map's coordinates.
+ * @param {number} zoom The zoom.
+ * @param {object} view The map's size.
+ * @returns {object} The view.
+ */
+const viewOf = (point: {x: number, y: number}, zoom: number, view: MapView): Viewport =>
+    ({x: view.width / 2 - point.x * zoom, y: view.height / 2 - point.y * zoom, zoom});
 
 /**
  * Frame the map.
@@ -278,8 +349,11 @@ export const useFraming = (options: FramingOptions): Framing => {
     // The first view the map was framed in, and whether the legend was waiting for its answer then.
     const early = useRef<Viewport | null>(null);
     const waited = useRef(false);
-    // Whether a first view is on its way: React Flow frames only once it has measured the cards.
-    const framing = useRef(false);
+    // The first view that is on its way, null for none, and what lets go of who waits for it: React Flow frames only once it has
+    // measured the cards, and would then end any way begun before.
+    const framing = useRef<FirstView | null>(null);
+    // The way the map is on, null for none.
+    const placing = useRef<Pick<Way, 'to'> | null>(null);
 
     // The view of the whole tree as it was framed last, and how much of the foot it was framed over.
     const whole = useRef<Viewport | null>(null);
@@ -314,15 +388,16 @@ export const useFraming = (options: FramingOptions): Framing => {
 
     /**
      * Frame the first view once more, a frame later: the panes have their widths once they are measured, React Flow hears of
-     * the map's after its cards', and the legend may have had its answer. Not when somebody moved the map meanwhile.
+     * the map's after its cards', and the legend may have had its answer. Not when somebody moved the map meanwhile, or it is on
+     * its way to a card and has not begun to move.
      *
      * @returns {void}
      */
     const reframe = useCallback((): void => {
         const {flow, settled} = latest.current;
-        framing.current = false;
+        framing.current = null;
         waited.current = !settled;
-        if (stood.current !== null && sameView(early.current, flow.getViewport())) {
+        if (stood.current !== null && placing.current === null && sameView(early.current, flow.getViewport())) {
             show(AT_ONCE).then(() => {
                 early.current = flow.getViewport();
                 return null;
@@ -357,29 +432,68 @@ export const useFraming = (options: FramingOptions): Framing => {
             const measure = measureMap(canvas.current);
             const card = back.follow ? current() : back.stood && seenBefore(back.view, back.stood);
             const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
-            // The point at the middle of the map, as the corner the map is drawn from.
-            const view = target && measure ? {
-                x: measure.view.width / 2 - target.x * back.view.zoom, y: measure.view.height / 2 - target.y * back.view.zoom,
-                zoom: back.view.zoom,
-            } : back.view;
+            const view = target && measure ? viewOf(target, back.view.zoom, measure.view) : back.view;
             flow.setViewport(view).then(() => latest.current.onView(flow.getViewport())).catch(() => null);
             return;
         }
-        framing.current = true;
+        const begun = firstView();
+        framing.current = begun;
         show(AT_ONCE).then(() => {
             early.current = latest.current.flow.getViewport();
             window.requestAnimationFrame(reframe);
-            return null;
+            return begun.end();
         }).catch(() => {
-            framing.current = false;
+            framing.current = null;
+            begun.end();
         });
     }, [show, reframe, seenBefore]);
 
     // Whether what stands on the map changed while somebody had it in their hand, or while it was on its way to a view: the peek is
     // as tall as the name of what was just selected, and the least move from halfway there would end the way.
     const owed = useRef(false);
-    const placing = useRef(0);
+    const retake = useRef<() => void>(() => undefined);
     const held = useRef<() => boolean>(() => false);
+
+    /**
+     * Take the map somewhere, what changes at its foot meanwhile waiting until it is there. It is there when React Flow says so, or
+     * that somebody stopped it: a slow page is not there when the time for it is over. It leaves once a first view is there, and
+     * goes straight on a large map, whoever sends it.
+     *
+     * @param {number} time How long it takes, in milliseconds.
+     * @param {Function} plan What takes it, asked as it leaves; null to stay.
+     * @returns {Promise} Resolves once it is there, stays, or is on another way.
+     */
+    const travel = useCallback((time: number, plan: () => Way | null): Promise<void> => {
+        /**
+         * Leave, and arrive.
+         *
+         * @returns {Promise} Resolves then.
+         */
+        const leave = async(): Promise<void> => {
+            const way = plan();
+            if (way) {
+                placing.current = way;
+                await way.move(viewMotion(time, latest.current.cards ?? 0)).catch(() => null);
+                if (placing.current !== way) {
+                    return;
+                }
+                placing.current = null;
+            }
+            retake.current();
+        };
+        if (!framing.current) {
+            return leave();
+        }
+        const waits = {to: null};
+        placing.current = waits;
+        return framing.current.over.then(() => {
+            if (placing.current !== waits) {
+                return undefined;
+            }
+            placing.current = null;
+            return leave();
+        });
+    }, []);
 
     /**
      * Whether a narrow map stands over the whole tree, where it stays as its foot changes: moved for one card, others would leave
@@ -394,10 +508,36 @@ export const useFraming = (options: FramingOptions): Framing => {
             return false;
         }
         if (coveredFoot(canvas.current) > over.current) {
-            fit(viewMotion(200, latest.current.cards ?? 0)).catch(() => null);
+            travel(PLACING.card, () => ({to: null, move: fit})).catch(() => null);
         }
         return true;
-    }, [fit]);
+    }, [fit, travel]);
+
+    /**
+     * Bring the current card back into sight, by the least, where the change took it from there.
+     *
+     * @param {object} viewport Where the map stands.
+     * @param {object} before The map before.
+     * @param {object} measure The map now.
+     * @returns {void}
+     */
+    const bringBack = useCallback((viewport: Viewport, before: MapMeasure, measure: MapMeasure): void => {
+        const card = seenBefore(viewport, before);
+        const target = card ? branchTarget(card, [], viewport, measure.view, measure.obstacles) : null;
+        if (target) {
+            const {x, y} = target;
+            travel(PLACING.card, () => ({
+                to: viewOf(target, viewport.zoom, measure.view),
+                /**
+                 * Take it there.
+                 *
+                 * @param {object} motion How it goes.
+                 * @returns {Promise} Resolves then.
+                 */
+                move: (motion) => latest.current.flow.setCenter(x, y, {zoom: viewport.zoom, ...motion}),
+            })).catch(() => null);
+        }
+    }, [seenBefore, travel]);
 
     /**
      * Take what stands on the map now, and move the map for it when that is due. Not under a hand: a wheel or a drag in progress
@@ -411,7 +551,13 @@ export const useFraming = (options: FramingOptions): Framing => {
         const {flow, canvas, settled} = latest.current;
         const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
         const before = stood.current;
-        owed.current = measure !== null && before !== null && (placing.current !== 0 || held.current());
+        if (!measure) {
+            // The next map drawn is on no way of this one's.
+            placing.current = null;
+            framing.current?.end();
+            framing.current = null;
+        }
+        owed.current = measure !== null && before !== null && (placing.current !== null || held.current());
         if (owed.current) {
             return;
         }
@@ -419,7 +565,8 @@ export const useFraming = (options: FramingOptions): Framing => {
             return;
         }
         stood.current = measure;
-        if (!measure || (before !== null && framing.current)) {
+        // A map that is on its way to somebody before its first view goes there, and not over the whole tree.
+        if (!measure || placing.current !== null || (before !== null && framing.current)) {
             return;
         }
         const viewport = flow.getViewport();
@@ -431,18 +578,19 @@ export const useFraming = (options: FramingOptions): Framing => {
         if (staysWhole(viewport)) {
             return;
         }
-        const card = seenBefore(viewport, before);
-        const target = card ? branchTarget(card, [], viewport, measure.view, measure.obstacles) : null;
-        if (target) {
-            flow.setCenter(target.x, target.y, {zoom: viewport.zoom, ...viewMotion(200, latest.current.cards ?? 0)})
-                .catch(() => null);
-        }
-    }, [frame, staysWhole, seenBefore]);
-    held.current = useHand(options.canvas, foot > 0, () => {
+        bringBack(viewport, before, measure);
+    }, [frame, staysWhole, bringBack]);
+    /**
+     * Take what changed while nothing could be taken.
+     *
+     * @returns {void}
+     */
+    retake.current = (): void => {
         if (owed.current) {
             take(true);
         }
-    });
+    };
+    held.current = useHand(options.canvas, foot > 0, () => retake.current());
 
     useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, take]);
 
@@ -468,26 +616,6 @@ export const useFraming = (options: FramingOptions): Framing => {
         };
     }, [drawn, take]);
 
-    /**
-     * Take the map somewhere, what changes at its foot meanwhile waiting until it is there.
-     *
-     * @param {number} way How long it takes, in milliseconds.
-     * @param {Function} move What takes it, given how it goes.
-     * @returns {void}
-     */
-    const travel = useCallback((way: number, move: (motion: ViewMotion) => Promise<unknown>): void => {
-        const motion = viewMotion(way, latest.current.cards ?? 0);
-        window.clearTimeout(placing.current);
-        placing.current = window.setTimeout(() => {
-            placing.current = 0;
-            if (owed.current) {
-                take(true);
-            }
-        }, motion.duration + PLACING.after);
-        move(motion).catch(() => null);
-    }, [take]);
-    useEffect(() => () => window.clearTimeout(placing.current), []);
-
     return useMemo(() => ({
         /**
          * Over the whole tree, or back from there where the first view is another: on a narrow workspace, or in a low window.
@@ -496,22 +624,54 @@ export const useFraming = (options: FramingOptions): Framing => {
          */
         fit: () => {
             const {flow, opening} = latest.current;
-            travel(PLACING.way, opening?.() && sameView(whole.current, flow.getViewport()) ? show : fit);
+            const move = opening?.() && sameView(whole.current, flow.getViewport()) ? show : fit;
+            travel(PLACING.way, () => ({to: null, move})).catch(() => null);
         },
         /**
-         * To a view.
+         * To an aim, asked of where the map will stand: on its way it only passes by.
          *
-         * @param {object} view The view.
-         * @returns {void}
+         * @param {Function} aim The aim.
+         * @param {string} way Whether it leads somebody there, or brings a card into sight.
+         * @returns {Promise} Resolves once it is there; at once where it stays.
          */
-        place: (view) => travel(PLACING.way, (motion) => latest.current.flow.setViewport(view, motion)),
+        go: (aim, way = 'card') => travel(PLACING[way], () => {
+            const {flow, canvas} = latest.current;
+            const measure = measureMap(canvas.current);
+            const from = placing.current?.to ?? flow.getViewport();
+            const point = measure && aim(from, measure);
+            if (!measure || !point) {
+                return null;
+            }
+            const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
+            return {
+                to,
+                /**
+                 * Take it there.
+                 *
+                 * @param {object} motion How it goes.
+                 * @returns {Promise} Resolves then.
+                 */
+                move: (motion) => flow.setViewport(to, motion),
+            };
+        }),
         /**
-         * By a step of the zoom.
+         * By a step of the zoom, which stays over the map's middle and is no flight on a map of any size.
          *
-         * @param {Function} move What takes it.
+         * @param {Function} move What takes it, given the time or none.
          * @returns {void}
          */
-        zoom: (move) => travel(PLACING.step, ({duration}) => move(duration)),
+        zoom: (move) => {
+            travel(PLACING.step, () => ({
+                to: null,
+                /**
+                 * Take it there.
+                 *
+                 * @param {object} motion How it goes.
+                 * @returns {Promise} Resolves then.
+                 */
+                move: (motion) => move(motion.duration),
+            })).catch(() => null);
+        },
         /**
          * Whether a view is that of the whole tree.
          *

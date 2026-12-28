@@ -16,7 +16,7 @@ Version `2026100584`.
 - **Every card is reached as before**, in sight or not: by the arrows, End, F8, the search, a press in the outline, a rectangle or a line drawn
   past the map's edge. The view goes there first and the card is made for it. The card with the focus, or that had it last, the selected one, the one
   whose menu is open, the first of two that are linked and one under a finger stay in the page wherever the map stands.
-- On such a map the view goes straight to where it is led; it no longer draws back on the way to a card that is far off.
+- On such a map the view goes straight to where it is led, one way at a time; it no longer draws back on the way to a card that is far off.
 - **More than 400 lines of relations are drawn as one**, under the lines of the selected competency and over those of the hierarchy. A press on
   any of them opens it, as before.
 - While *Relate* is on every relation has its line up to 5,000 of them; it was 1,500.
@@ -82,6 +82,11 @@ Version `2026100583`.
 - The bar went on telling a mouse's words after an Escape had given up a line: the button going up counted as a press.
 - What says that a competency is being moved was as faint as the row it stands in, while parents are changed.
 - On a page of 320 px the message about a move had its cross alone on a second line.
+- **The map goes one way after a move, and always to the same place.** It set off for the middle, the message about the move turned it back
+  half-way, and where it stopped depended on how fast the page was. While parents are changed it now moves no further than it takes to see
+  who moved, so that the next one to press stays in sight.
+- The hub drawn again shows the competency that was selected, on the map too: the view of the whole tree came over it. A competency gone to
+  right after a branch was opened on the map keeps the map as the branch is read.
 
 ### Added: two competencies are related on the hub's map, in the outline or by their names
 

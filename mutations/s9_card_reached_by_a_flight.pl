@@ -1,1 +1,1 @@
-s/\.\.\.viewMotion\(200, graphRef\.current\.nodes\.length\)/duration: motionDuration(200)/;
+s/move: \(motion\) => flow\.setViewport\(to, motion\)/move: ({duration}) => flow.setViewport(to, {duration})/;

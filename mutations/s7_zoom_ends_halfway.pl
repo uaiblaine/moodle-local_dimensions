@@ -1,1 +1,1 @@
-s/travel\(PLACING\.step, \(\{duration\}\) => move\(duration\)\)/void move(PLACING.step)/;
+s/travel\(PLACING\.step, \(\) => \(\{.*?\}\)\)\.catch/move(PLACING.step).catch/s;

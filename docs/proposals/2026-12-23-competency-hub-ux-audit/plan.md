@@ -417,6 +417,8 @@ narrow page have no button that acts, and S8 is done.
 
 - For the owner to confirm, each a small change: "Concluir" (E-1) here too; "pai" everywhere in Portuguese (E-2); a drag begins anywhere on
   the card and the child is always the first (E-9), where the board has the drag begin at the grey dot, which is drawn and is no aim of its own.
+- Settled after its Behat: what lands while parents are changed is brought into sight by the least, where any other landing goes to the middle, since
+  the next one to press is beside it; and one thing at a time takes the map somewhere (`travel()` of `useframing.ts`).
 - Settled where neither the board nor the design says it: what lands of a move takes nobody back who chose the next one or walked on, and the
   message alone tells them, by the name of the one that moved; a mode begun for one move ends with one Escape; what Enter does is told in this kind alone, since in the other the bar says it;
   over both panes the bar is as wide as they are, so its buttons stay where they are whatever it says; on a phone the search, or *Move to…*,
@@ -437,8 +439,8 @@ narrow page have no button that acts, and S8 is done.
   taken on the demo site.
 
 **What S9's part 1 left** (`2026100584`). Its design, and that of the two parts to come, is `s9-arrangements.md`. Past 200 cards the map makes only
-those in sight, a crowd of relation lines is one path, and whatever leads to a card has the view go first. From far away a card is its name and then its
-colour, a lens is a strip, and a card's toolbar stands at the map's foot. Measured on S0LOAD's shape (2,001 cards, 5,000 relations, all open, 1440 by 900,
+those in sight, a crowd of relation lines is one path, and whatever leads to a card has the view go first, through the one door that S8 left
+(`travel()`), straight there. From far away a card is its name and then its colour, a lens is a strip, and a card's toolbar stands at the map's foot. Measured on S0LOAD's shape (2,001 cards, 5,000 relations, all open, 1440 by 900,
 one CPU, headless Chrome, production React, the family theme's sheet), the longest gap between two frames, the median of three runs on the
 finished tree beside the version before it:
 
@@ -449,7 +451,7 @@ finished tree beside the version before it:
 | A card is pressed | 233 | 17 | 50 |
 | Zoom, through every step | 183 | 17 | 50 |
 | The Relations lens comes on | 500 | 17 | 50 |
-| Everything opens: longest task | 325 | 52 | 80 |
+| Everything opens: longest task | 325 | 71 | 80 |
 | The same in "Both": longest gap | 750 | 117 | 120 |
 | "Both": a branch closes | 467 | 50 | |
 | 401 cards, 1,000 relations: a branch closes | 67 | 17 | 35 |
@@ -463,8 +465,9 @@ finished tree beside the version before it:
   keys take their walk from what is drawn. A branch closed on a tall map still takes its card out of sight, and "Collapse all" may leave the
   map empty.
 - For S10: at `names` and `blocks` its sign takes the strip's place.
-- Weak: a legend that just fits its line takes a second one as its swatches lengthen from far away, so that a second "Fit everything" draws the map
-  2 % smaller (the Rules lens in English at 1366); while a pinch goes on the cards under the fingers keep what they showed at its start;
+- Weak: a key pressed in the third of a second that "Fit everything" takes, or in a step of the zoom, ends it half-way, at a zoom that depends on how
+  fast the page is, since only React Flow knows where those two end (`to` of a way in `useframing.ts`); a legend that just fits its line takes a
+  second one as its swatches lengthen from far away, so that a second "Fit everything" draws the map 2 % smaller (the Rules lens in English at 1366); while a pinch goes on the cards under the fingers keep what they showed at its start;
   first-level cards with closed branches nearly touch under 34 %; at 21 % with a lens most first-level names are cut; right to left the dots of a cut
   Latin name are lost or fall under the band; on a phone lying down the whole tree has two toolbars over it, one on the other; the strip on
   the middle step of a lens has 3.09 to 1 in core's dark mode, just enough.

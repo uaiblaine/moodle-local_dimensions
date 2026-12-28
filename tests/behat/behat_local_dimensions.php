@@ -673,6 +673,30 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Waits until the workspace's map has stood still for a while. It glides to what was moved or found, a moment after the
+     * message says so, and a card that is taken hold of meanwhile is no longer under the mouse as the button goes down.
+     *
+     * @return void
+     */
+    protected function wait_for_map_to_rest(): void {
+        [$last, $since] = [null, 0];
+        $this->spin(
+            function () use (&$last, &$since): bool {
+                $place = $this->evaluate_script(
+                    'return document.querySelector(".local-dimensions-hubv2-canvas .react-flow__viewport").style.transform;'
+                );
+                if ($place !== $last) {
+                    [$last, $since] = [$place, microtime(true)];
+                }
+                return microtime(true) - $since > 0.5;
+            },
+            [],
+            behat_base::get_reduced_timeout(),
+            new ExpectationException('The map does not come to rest.', $this->getSession())
+        );
+    }
+
+    /**
      * Draws a rectangle on the workspace's map with the mouse, from the middle of a card to the middle of another.
      *
      * With picking by area on, a press on a card draws as one on the empty map does.
@@ -702,6 +726,7 @@ class behat_local_dimensions extends behat_base {
      * @return void
      */
     public function i_drag_a_line_to_the_card(string $first, string $second): void {
+        $this->wait_for_map_to_rest();
         $driver = $this->getSession()->getDriver()->getWebDriver();
         // The first move is still on the card, where a hand that trembles draws nothing.
         $driver->action()->clickAndHold($this->get_map_card($first))->moveByOffset(12, 12)
@@ -717,6 +742,7 @@ class behat_local_dimensions extends behat_base {
      * @return void
      */
     public function i_drag_a_line_to_the_empty_map(string $name): void {
+        $this->wait_for_map_to_rest();
         // The first place, from the middle outwards, with nothing within 40 px of it: beside a card is on the card still. Counted
         // from the middle of what the window shows of the ground, as WebDriver does.
         $place = $this->evaluate_script('return (function() {

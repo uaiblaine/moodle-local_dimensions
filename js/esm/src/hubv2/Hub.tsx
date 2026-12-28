@@ -165,7 +165,7 @@ import {load, notifyError} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, typeAhead,
+    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead,
 } from './keynav';
 import type {NameInfo, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
@@ -190,7 +190,6 @@ import {doneWords, helpsToHide, involvedOf, seeUseOf} from './deletion';
 import type {SeeUse} from './deletion';
 import DeletionQuestion from './DeletionQuestion';
 import {escapeHtml} from './html';
-import {motionDuration, viewMotion} from './motion';
 import {createdWords} from './move';
 import {landing} from './landing';
 import {meetLink} from './linkgone';
@@ -257,7 +256,7 @@ import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
-import {measureMap, useFraming, useLowMap} from './useframing';
+import {cardAim, centreAim, measureMap, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
 import {useLastInput} from './uselastinput';
 import {useLastPane} from './uselastpane';
@@ -545,6 +544,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // Whether the focus stays where it is, and the map too unless the card is out of its view.
     const centreQuietly = useRef(false);
     const centreStill = useRef(false);
+    // Whether a map that has to move for it goes no further than it takes: the next one to press is beside it.
+    const centreLeast = useRef(false);
     // The walk that led to it, which gives the focus its own way; null for none.
     const centreFor = useRef<Walk | null>(null);
     // The row a move ended at, and the room the message about it takes over the tree's foot.
@@ -1324,22 +1325,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const bareBox = (key: string): Rect | null => graphRef.current.boxes[key] ?? null;
 
     /**
-     * Pan the map, unless a node is already wholly visible and clear of what stands on the map
-     * (keynav.panTarget); without animation when the viewer asks for reduced motion.
+     * Pan the map, unless a node is already wholly visible and clear of what stands on the map (useframing.cardAim).
      *
      * @param {string} key The node's key.
+     * @param {string} by Where one goes that is hidden: to the middle, or no further than it takes.
      * @returns {boolean} Whether the node has a place to go to.
      */
-    const panTo = (key: string): boolean => {
-        const box = boxOf(key);
-        const canvas = measureMap(canvasRef.current);
-        const target = box && canvas ? panTarget(box, flow.getViewport(), canvas.view, canvas.obstacles, undefined, bareBox(key))
-            : null;
-        if (target) {
-            flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), ...viewMotion(200, graphRef.current.nodes.length)})
-                .catch(() => null);
+    const panTo = (key: string, by: 'middle' | 'least' = 'middle'): boolean => {
+        const bare = bareBox(key);
+        if (bare) {
+            framing.go(cardAim((zoom) => boxOf(key, zoom), bare, by)).catch(() => null);
         }
-        return box !== null;
+        return bare !== null;
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
@@ -1576,7 +1573,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
         centreOn.current = competencyKey(id);
         centreQuietly.current = !mayTakeFocus(document.activeElement, rootRef.current);
-        centreStill.current = !joined || link.on();
+        centreLeast.current = link.on();
+        centreStill.current = !joined || centreLeast.current;
         commit(() => next);
         if (missingBranches(treeRef.current, placed.pathids).length > 0 || !treeRef.current.nodes[id]
             || placed.pathids.some((above) => !treeRef.current.nodes[above])) {
@@ -4758,6 +4756,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const walk = centreFor.current;
         centreOn.current = null;
         centreFor.current = null;
+        // The later of the two has the map: a branch opened there before, read or not, no longer takes it from who is centred on.
+        settleReveal();
         // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
         if (walk && mayLand(walk, document.activeElement)) {
             giveFocusBack({kind: 'layer'}, key);
@@ -4774,20 +4774,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             if (stackedRef.current && canvasRef.current && !centreStill.current) {
                 showPane(canvasRef.current);
             }
-            const zoom = Math.max(flow.getZoom(), 0.8);
-            const [box, canvas] = [boxOf(key, zoom), measureMap(canvasRef.current)];
             if (centreStill.current) {
-                panTo(key);
-            } else if (box && canvas) {
-                const {x, y} = middleTarget(box, zoom, canvas.view, canvas.obstacles, undefined, bareBox(key));
-                // By the size the map has now: React Flow centres by the one it heard of last, which on opening is of before
-                // the panes had their widths.
-                framing.place({x: canvas.view.width / 2 - x * zoom, y: canvas.view.height / 2 - y * zoom, zoom});
+                panTo(key, centreLeast.current ? 'least' : 'middle');
+            } else {
+                framing.go(centreAim((zoom) => boxOf(key, zoom), bareBox(key)), 'way').catch(() => null);
             }
         }
-        centreQuietly.current = false;
-        centreStill.current = false;
-    }, [graph, flow, landed]);
+        [centreQuietly.current, centreStill.current, centreLeast.current] = [false, false, false];
+    }, [graph, landed]);
 
     // Measured, not read from the width chosen: on a narrow workspace the outline is as wide as the page.
     useEffect(() => {
@@ -4816,7 +4810,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             return;
         }
         const parent = graph.boxes[competencyKey(id)];
-        const canvas = measureMap(canvasRef.current);
         const done = revealed.current;
         revealing.current = null;
         revealed.current = null;
@@ -4824,17 +4817,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const children = keys.flatMap((key) => (graph.boxes[key] ? [graph.boxes[key]] : []));
         // One that was lost has its card alone there, and all that is said of it is in that.
         const aim = hasBranch(treeRef.current, id) ? branchTarget : lostTarget;
-        const target = parent && canvas
-            ? aim(parent, children, flow.getViewport(), canvas.view, canvas.obstacles, rtl)
-            : null;
-        if (!target) {
-            done?.();
-            return;
-        }
-        flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), ...viewMotion(200, graph.nodes.length)})
-            .catch(() => null)
-            .finally(() => done?.());
-    }, [graph, flow, rtl]);
+        framing.go((from, {view, obstacles}) => (parent ? aim(parent, children, from, view, obstacles, rtl) : null))
+            .finally(() => done?.()).catch(() => null);
+    }, [graph, rtl]);
 
     // The registry's decision for the selected competency, which the palette, the dock and the move's controls read.
     const selectedcontext = contextFor(selected);
@@ -5225,7 +5210,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 framing.zoom((duration) => flow.zoomOut({duration}));
                 break;
             case 'percent':
-                flow.zoomTo(1, {duration: motionDuration(200)}).catch(() => null);
+                framing.zoom((duration) => flow.zoomTo(1, {duration}));
                 break;
             case 'fit':
                 framing.fit();
