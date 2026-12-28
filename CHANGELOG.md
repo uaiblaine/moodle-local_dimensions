@@ -64,6 +64,8 @@ No database changes.
 
 ### Fixed: data that misled or was lost
 
+- **A new outcome for an activity no longer turns off *Override existing grade***, which is ticked in the activity's own
+  settings and is not shown in the hub.
 - **Colours are no longer lost on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
   declaration whose colour is written `rgb(255 255 255 / 72%)`: the shadows and the veils were gone, and so were
   the light text and buttons of a page's heading and the dark layer over its image. They are written
