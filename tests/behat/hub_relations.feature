@@ -293,10 +293,12 @@ Feature: See the relations between competencies on the Competency hub's map, and
     When I drag a line from the card "Bravo" to the card "Charlie"
     Then I should see "Release to relate" in the "[data-region='link-line']" "css_element"
     When I press the escape key
-    And I let go of the line
+    Then I should see "The arrows and Enter choose the two." in the "[data-region='link-says']" "css_element"
+    When I let go of the line
     Then "[data-region='link-line']" "css_element" should not exist
     And "[data-region='move-toast']" "css_element" should not exist
-    And I should see "The arrows and Enter choose the two." in the "[data-region='link-says']" "css_element"
+    # The mouse was the last one used now, and the bar speaks to it.
+    And I should see "Drag from one card to another, or press the two" in the "[data-region='link-says']" "css_element"
     When I drag a line from the card "Bravo" to the card "Charlie"
     And I let go of the line
     Then I should see "\"Bravo\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
@@ -368,9 +370,10 @@ Feature: See the relations between competencies on the Competency hub's map, and
     Then I should see "\"Bravo\" and \"Echo\" are now related." in the "[data-region='move-toast']" "css_element"
 
   Scenario: Another structure asked for ends the mode, and the tree alone relates too
+    # Its name comes after the other's, which is the one the hub opens on then.
     Given the following "local_dimensions > frameworks" exist:
-      | shortname     | idnumber | category |
-      | Another place | BF2      | ENG      |
+      | shortname    | idnumber | category |
+      | Second place | BF2      | ENG      |
     And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
@@ -387,9 +390,9 @@ Feature: See the relations between competencies on the Competency hub's map, and
     And ".local-dimensions-hubv2-canvas" "css_element" should not exist
     When I press the escape key
     And I click on "Structure: Behat framework" "button"
-    And I click on "Another place" "button" in the "[data-region='structure-picker']" "css_element"
+    And I click on "Second place" "button" in the "[data-region='structure-picker']" "css_element"
     Then "[data-region='link-capsule']" "css_element" should not exist
-    And I should see "Another place" in the "[data-region='hub-bar']" "css_element"
+    And I should see "Second place" in the "[data-region='hub-bar']" "css_element"
 
   Scenario: Two are related by two presses on a narrow page
     Given I change viewport size to "375x700"
