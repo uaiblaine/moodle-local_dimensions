@@ -20,11 +20,11 @@ const calledOf = /* @__PURE__ */ __name((labels, { shortname, visible, count }) 
   fillCount(labels, "hubv2_competencies", count)
 ].join(", ")), "calledOf");
 const StructureButton = /* @__PURE__ */ __name((props) => {
-  const { labels, structure, canmanage, moving, layer, pickerid, buttons, onPicker, onMenu, onEdit } = props;
+  const { labels, structure, canmanage, linking, layer, pickerid, buttons, onPicker, onMenu, onEdit } = props;
   const { shortname, idnumber, visible, count } = structure;
   const onKeyDown = /* @__PURE__ */ __name((event) => {
     const command = shortcutAction(event, "map");
-    if (!canmanage || moving || command !== "edit" && command !== "menu") {
+    if (!canmanage || linking || command !== "edit" && command !== "menu") {
       return;
     }
     event.preventDefault();
@@ -99,8 +99,8 @@ const StructureButton = /* @__PURE__ */ __name((props) => {
         "aria-label": fill(labels.hubv2_actionsof, shortname),
         "aria-haspopup": "menu",
         "aria-expanded": layer === "menu",
-        "aria-disabled": moving ? true : void 0,
-        onClick: () => moving ? void 0 : onMenu(),
+        "aria-disabled": linking ? true : void 0,
+        onClick: () => linking ? void 0 : onMenu(),
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-ellipsis-vertical", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/StructureButton.tsx",
           lineNumber: 131,

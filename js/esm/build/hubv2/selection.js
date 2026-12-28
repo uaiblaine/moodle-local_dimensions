@@ -1,4 +1,4 @@
-import{entryKey as a,survivorKey as s}from"./keynav";import{ROOT as l}from"./tree";/**
+import{entryKey as a,survivorKey as p}from"./keynav";/**
  * The workspace's one selection and its layouts: what picking an item does, where each pane's Tab
  * stop sits after a change, and which panes a layout draws.
  *
@@ -12,4 +12,4 @@ import{entryKey as a,survivorKey as s}from"./keynav";import{ROOT as l}from"./tre
  * @module     local_dimensions/hubv2/selection
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const i=["outline","map","both"],c="local_dimensions:hubv2-layout",f="local_dimensions:hubv2-redraw",b=e=>i.includes(e),x=e=>({outline:e!=="map",map:e!=="outline"}),k=(e,t)=>e!==null?{type:"pick",parent:t}:{type:"select",id:t===l?null:t},v=(e,t,n,r,o,p)=>p?t.some(u=>u.key===o)?{key:o,refocus:!1}:{key:s(e,t,o),refocus:!0}:{key:a(n,t,r),refocus:!1};export{i as LAYOUTS,c as LAYOUT_EVENT,f as REDRAW_EVENT,k as activation,b as isLayout,v as nextStop,x as panesOf};
+ */const l=["outline","map","both"],m="local_dimensions:hubv2-layout",i="local_dimensions:hubv2-redraw",f=e=>l.includes(e),c=e=>({outline:e!=="map",map:e!=="outline"}),b=(e,o,n,r,t,s)=>s?o.some(u=>u.key===t)?{key:t,refocus:!1}:{key:p(e,o,t),refocus:!0}:{key:a(n,o,r),refocus:!1};export{l as LAYOUTS,m as LAYOUT_EVENT,i as REDRAW_EVENT,f as isLayout,b as nextStop,c as panesOf};

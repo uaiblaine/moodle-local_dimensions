@@ -127,6 +127,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LinkKinds": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LinkSearch": {
     "eject": "risky",
     "wrap": "risky"

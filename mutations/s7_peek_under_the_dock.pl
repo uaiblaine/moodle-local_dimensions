@@ -1,1 +1,1 @@
-s/stacked && \(moving \|\| picks === 0\)/stacked/;
+s/stacked && picks === 0 && !several/stacked && !several/;

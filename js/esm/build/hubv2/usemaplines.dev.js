@@ -114,6 +114,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     index,
     lens,
     first,
+    hidden,
     current,
     related,
     positions,
@@ -132,6 +133,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     index,
     current,
     first,
+    hidden,
     positions,
     rtl,
     lens,
@@ -322,7 +324,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 539,
+      lineNumber: 541,
       columnNumber: 9
     }
   ) : null;

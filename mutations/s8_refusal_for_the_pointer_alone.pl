@@ -1,1 +1,1 @@
-s/\(props\.hovered \|\| \(props\.standing \&\& link\.look !== 'open'\)\)/props.hovered/;
+s/return standing && told \? told : /return /;

@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import MoveDialog from '../../src/hubv2/MoveDialog';
 import type {MoveDialogProps} from '../../src/hubv2/MoveDialog';
 import type {ReadAsk} from '../../src/hubv2/moves';
@@ -279,6 +279,21 @@ describe('the question of a move asked for elsewhere', () => {
         expect([screen.getByRole('treeitem', {selected: true}).dataset.key, list().value]).toEqual(['c2', '2']);
     });
 
+    it('stays open under a press beside it, which was meant for what lies there, and is closed by its own ways', async() => {
+        const veil = (): HTMLElement => screen.getByRole('dialog').parentElement as HTMLElement;
+        const asked = await draw({rules: [2]}, {question: {place, rules}});
+        fireEvent.mouseDown(veil());
+        expect(asked.onClose).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+        fireEvent.click(document.querySelector('.local-dimensions-hubv2-dialog-foot .btn:not(.me-auto, .btn-primary)') as Element);
+        expect(asked.onClose).toHaveBeenCalledTimes(2);
+        // Control: the same dialogue, opened by the person, is closed by such a press.
+        cleanup();
+        const opened = await draw();
+        fireEvent.mouseDown(veil());
+        expect(opened.onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('hands the very place back when nothing is changed, so an Undo stays one, and another when it is', async() => {
         const {onCommit} = await draw({rules: [2]}, {question: {place, rules}});
         fireEvent.click(button());
@@ -405,4 +420,12 @@ describe('several, from the dock', () => {
         expect(document.querySelector('.local-dimensions-hubv2-dialog-body')?.textContent).toContain('1 TO MOVE. ONE ALONG.');
         expect(screen.queryByText(/NO UNDO/)).toBeNull();
     });
+});
+
+it.each([true, false])('has the focus where no keyboard comes over the tree, on a touch screen: %s', async(touch) => {
+    const {matchMedia} = window;
+    window.matchMedia = ((query: string) => ({matches: touch && query === '(pointer: coarse)'})) as unknown as typeof matchMedia;
+    await draw();
+    expect(screen.getByRole(touch ? 'heading' : 'searchbox')).toHaveFocus();
+    window.matchMedia = matchMedia;
 });

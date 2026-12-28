@@ -55,13 +55,13 @@ const sample = (): Tree => setExpanded(insertChildren(createTree({items: [node(1
 
 let tree: Tree;
 let canmanage: boolean;
-let moving: number | null;
+let linking: number | null;
 let place: FocusPlace;
 let undo: () => void;
 const calls = {changed: jest.fn(), focusStop: jest.fn(), read: jest.fn(), find: jest.fn()};
 
 const host: BulkHost = {
-    may: () => mayPick(canmanage, moving !== null),
+    may: () => mayPick(canmanage, linking !== null),
     tree: () => tree,
     order: () => navOrder(tree),
     changed: calls.changed,
@@ -91,7 +91,7 @@ const mount = () => renderHook(() => useBulk(FRAMEWORK, tree, ref));
 
 beforeEach(() => {
     tree = sample();
-    [canmanage, moving, place] = [true, null, 'elsewhere'];
+    [canmanage, linking, place] = [true, null, 'elsewhere'];
     Object.values(calls).forEach((mock) => mock.mockReset());
     calls.read.mockResolvedValue(undefined);
     calls.find.mockImplementation((ids: number[]) => Promise.resolve(ids.map(() => null)));
@@ -120,12 +120,12 @@ describe('a way of picking', () => {
         expect(calls.changed).toHaveBeenCalledTimes(1);
     });
 
-    it.each(WAYS)('changes nothing for a reader, nor while a new parent is being picked: %s', async(_, way) => {
+    it.each(WAYS)('changes nothing for a reader, nor while a press links two: %s', async(_, way) => {
         const {result} = mount();
         act(() => result.current.pick(12));
         calls.changed.mockClear();
         for (const [manages, placing] of [[false, null], [true, 3]] as const) {
-            [canmanage, moving] = [manages, placing];
+            [canmanage, linking] = [manages, placing];
             await act(async() => {
                 await way(result.current);
             });
@@ -204,17 +204,17 @@ describe('a clearing', () => {
         expect(result.current.picked.ids).toEqual([12, 2, 11]);
     });
 
-    it('is not undone while a new parent is being picked, nor for a reader, and is after that', () => {
+    it('is not undone while a press links two, nor for a reader, and is after that', () => {
         const {result} = mount();
         act(() => result.current.area([2, 3]));
         act(() => result.current.clear());
         calls.changed.mockClear();
         canmanage = false;
         act(() => undo());
-        [canmanage, moving] = [true, 3];
+        [canmanage, linking] = [true, 3];
         act(() => undo());
         expect([result.current.picked.ids, calls.changed.mock.calls, result.current.last()]).toEqual([[], [], 2]);
-        moving = null;
+        linking = null;
         act(() => undo());
         expect(result.current.picked.ids).toEqual([2, 3]);
     });
@@ -248,7 +248,7 @@ describe('picking by pressing', () => {
      */
     const narrow = () => {
         const hook = renderHook((page: BulkPage) => useBulk(FRAMEWORK, tree, ref, page),
-            {initialProps: {stacked: true, moving: false}});
+            {initialProps: {stacked: true, linking: false}});
         act(() => hook.result.current.turnOn());
         return hook;
     };
@@ -257,11 +257,11 @@ describe('picking by pressing', () => {
         expect(narrow().result.current.mode).toBe(true);
         canmanage = false;
         expect(narrow().result.current.mode).toBe(false);
-        [canmanage, moving] = [true, 3];
+        [canmanage, linking] = [true, 3];
         expect(narrow().result.current.mode).toBe(false);
         // It is off until it is asked for, whatever is picked.
-        moving = null;
-        const {result} = renderHook(() => useBulk(FRAMEWORK, tree, ref, {stacked: true, moving: false}));
+        linking = null;
+        const {result} = renderHook(() => useBulk(FRAMEWORK, tree, ref, {stacked: true, linking: false}));
         act(() => result.current.pick(2));
         expect(result.current.mode).toBe(false);
     });
@@ -308,23 +308,23 @@ describe('picking by pressing', () => {
     it('ends as the workspace turns wide, which keeps the picks, and is on again as it turns narrow with some held', () => {
         const {result, rerender} = narrow();
         act(() => result.current.area([2, 3]));
-        rerender({stacked: false, moving: false});
+        rerender({stacked: false, linking: false});
         expect([result.current.mode, result.current.picked.ids]).toEqual([false, [2, 3]]);
-        rerender({stacked: true, moving: false});
+        rerender({stacked: true, linking: false});
         expect([result.current.mode, result.current.picked.ids]).toEqual([true, [2, 3]]);
         // With none held as it turns, or let go of while it was wide, it is over.
-        rerender({stacked: false, moving: false});
+        rerender({stacked: false, linking: false});
         act(() => result.current.release([2, 3]));
-        rerender({stacked: true, moving: false});
+        rerender({stacked: true, linking: false});
         expect(result.current.mode).toBe(false);
     });
 
-    it('ends as a new parent is asked for, and is not on again after it', () => {
+    it('ends as a press comes to link two, and is not on again after it', () => {
         const {result, rerender} = narrow();
         act(() => result.current.pick(2));
-        rerender({stacked: true, moving: true});
+        rerender({stacked: true, linking: true});
         expect(result.current.mode).toBe(false);
-        rerender({stacked: true, moving: false});
+        rerender({stacked: true, linking: false});
         expect([result.current.mode, result.current.picked.ids]).toEqual([false, [2]]);
     });
 });

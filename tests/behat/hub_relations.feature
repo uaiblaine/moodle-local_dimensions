@@ -368,9 +368,10 @@ Feature: See the relations between competencies on the Competency hub's map, and
     Then I should see "\"Bravo\" and \"Echo\" are now related." in the "[data-region='move-toast']" "css_element"
 
   Scenario: Another structure asked for ends the mode, and the tree alone relates too
+    # Its name comes after the other's, which is the one the hub opens on then.
     Given the following "local_dimensions > frameworks" exist:
-      | shortname     | idnumber | category |
-      | Another place | BF2      | ENG      |
+      | shortname    | idnumber | category |
+      | Second place | BF2      | ENG      |
     And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "admin"
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
@@ -387,9 +388,9 @@ Feature: See the relations between competencies on the Competency hub's map, and
     And ".local-dimensions-hubv2-canvas" "css_element" should not exist
     When I press the escape key
     And I click on "Structure: Behat framework" "button"
-    And I click on "Another place" "button" in the "[data-region='structure-picker']" "css_element"
+    And I click on "Second place" "button" in the "[data-region='structure-picker']" "css_element"
     Then "[data-region='link-capsule']" "css_element" should not exist
-    And I should see "Another place" in the "[data-region='hub-bar']" "css_element"
+    And I should see "Second place" in the "[data-region='hub-bar']" "css_element"
 
   Scenario: Two are related by two presses on a narrow page
     Given I change viewport size to "375x700"
@@ -399,15 +400,16 @@ Feature: See the relations between competencies on the Competency hub's map, and
     When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
     Then "[data-region='peek']" "css_element" should not exist
     And I should see "Drag from one card to another, or press the two" in the "[data-region='link-says']" "css_element"
-    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Bravo,')]" "xpath_element"
+    # The current card, which is brought clear of what says so as that comes.
+    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Alpha,')]" "xpath_element"
     # Another view leaves it on, with the one chosen.
     And I click on "Outline" "button" in the ".local-dimensions-central-viewswitch" "css_element"
-    And I should see "Now press the one to relate to \"Bravo\"" in the "[data-region='link-says']" "css_element"
+    And I should see "Now press the one to relate to \"Alpha\"" in the "[data-region='link-says']" "css_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Charlie']" "xpath_element"
-    Then I should see "\"Bravo\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
+    Then I should see "\"Alpha\" and \"Charlie\" are now related." in the "[data-region='move-toast']" "css_element"
     When I click on "Done" "button" in the "[data-region='link-capsule']" "css_element"
     Then "[data-region='link-capsule']" "css_element" should not exist
-    And I should see "Bravo" in the "[data-region='peek']" "css_element"
+    And I should see "Alpha" in the "[data-region='peek']" "css_element"
 
   Scenario: A reader has nothing to relate with
     Given I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"

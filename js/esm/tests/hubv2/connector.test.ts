@@ -21,7 +21,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EDGE_STEP, ROUND, WORDS, cardNear, edgePoint, edgeStep, spreadOf, wordsOver} from '../../src/hubv2/connector';
+import {
+    EDGE_STEP, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf, wordsBack, wordsOver,
+} from '../../src/hubv2/connector';
 import {CARD} from '../../src/hubv2/graph';
 
 // Two cards of a column, 28 px apart as the map has them, and one of the next.
@@ -61,6 +63,35 @@ describe('where the line leaves its card', () => {
     it('is nowhere for a point inside it', () => {
         expect(edgePoint(box, {x: 200, y: 150})).toBeNull();
         expect(edgePoint(box, {x: 299, y: 150})).toBeNull();
+    });
+});
+
+describe('how a child is joined to a parent', () => {
+    const box = (x: number, y: number) => ({x, y, ...CARD});
+    const corners = (path: string): number[][] =>
+        [...path.matchAll(/Q(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+    const [half, wide] = [CARD.height / 2, CARD.width];
+
+    it.each<[string, [number, number], [number, number], boolean, number[][]]>([
+        // From the child's near side to the parent's far one, half way between.
+        ['in the next column, as the hierarchy has it', [wide + 68, 200], [0, 0], false,
+            [[wide + 34, 200 + half], [wide + 34, half]]],
+        // Round the child: out of its side, between the two, and in at the parent's.
+        ['of the same column', [0, 200], [0, 0], false,
+            [[-20, 200 + half], [-20, 100 + half], [wide + 20, 100 + half], [wide + 20, half]]],
+        ['beside it on the wrong side, under both', [0, 0], [wide + 68, 0], false, [[-20, half], [-20, CARD.height + 10],
+            [2 * wide + 88, CARD.height + 10], [2 * wide + 88, half]]],
+        ['on a map that grows to the left', [-wide - 68, 200], [0, 0], true, [[-34, 200 + half], [-34, half]]],
+    ])('%s', (name, child, parent, rtl, turns) => {
+        const joint = jointOf(box(...child), box(...parent), rtl, 1);
+        expect(corners(joint.path)).toEqual(turns);
+        expect(joint.from).toEqual({x: child[0] + (rtl ? wide : 0), y: child[1] + half});
+        expect(joint.to).toEqual({x: parent[0] + (rtl ? 0 : wide), y: parent[1] + half});
+    });
+
+    it('goes out and turns as far as the map is drawn large', () => {
+        const small = jointOf({x: 0, y: 100, width: 116, height: 36}, {x: 0, y: 0, width: 116, height: 36}, false, 0.5);
+        expect(corners(small.path)[0]).toEqual([-10, 118]);
     });
 });
 
@@ -113,6 +144,17 @@ describe('what a press on a card does is told', () => {
         expect([over({x: 420, y: card.y + 1}), over({x: 419, y: card.y + 1})]).toEqual([false, true]);
         expect([over({x: 420, y: card.y + 1}, {}, [tools], true), over({x: 484, y: card.y + 1}, {}, [tools], true)])
             .toEqual([true, false]);
+    });
+
+    it('up to the card\'s far side where the map ends before the words may, and there is more room that way', () => {
+        const back = (x: number, rtl = false): boolean => wordsBack({...card, x}, view.width, rtl);
+        expect([back(1000 - WORDS.wide), back(1001 - WORDS.wide)]).toEqual([false, true]);
+        expect([back(WORDS.wide - card.width, true), back(WORDS.wide - card.width - 1, true)]).toEqual([false, true]);
+        // A map that has no room for them either way.
+        expect(wordsBack({x: 10, y: 0, width: 100, height: 40}, 290, false)).toBe(false);
+        // What stands in their way is asked of where they are then: a tool under the near side alone, or under the far one.
+        const [near, far] = [{x: 960, y: 540, width: 40, height: 40}, {x: 700, y: 540, width: 40, height: 40}];
+        expect([over({x: 720, y: card.y + 1}, {}, [near]), over({x: 720, y: card.y + 1}, {}, [far])]).toEqual([false, true]);
     });
 
     it('over it where what is seen of the map ends', () => {

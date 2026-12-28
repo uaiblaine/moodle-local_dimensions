@@ -19,7 +19,8 @@
  * One thing at a time. A move being written and an open layer never exist together: a move starts only while nothing is
  * open, and what opens something or writes waits here for the lane to be empty (afterwards()) and reads what it needs only
  * then. The question about a rule is no wait: the move ends, "Move to" opens filled in, and its answer is another move, read
- * again from the start.
+ * again from the start. The moves asked for after it stand aside until it is answered or let go of, and come after its answer: one
+ * of them could have a question of its own, and may have none left once that rule is gone.
  *
  * The tree is drawn once, when the server has answered, from what was read after the writes. Until then the row stays where
  * it was and says that it is moving, in words after a second.
@@ -99,8 +100,21 @@ export type Toast = MoveWords & {
     standing: Standing[],
 };
 
-/** A move that would erase rules nobody agreed to: "Move to" asks, filled in. */
-export type Question = {ask: MoveAsk, rules: ErasedRule[]};
+/** A move that would erase rules nobody agreed to: "Move to" asks, filled in; with what the competency was called by then. */
+export type Question = {ask: MoveAsk, rules: ErasedRule[], name: string};
+
+/** How a question ends: with its answer, by going on to pick another parent in the panes, or with nothing. */
+export type QuestionEnd = 'answered' | 'picked' | 'unanswered';
+
+/**
+ * What the dialogue of a move is drawn by: a question is another dialogue than "Move to" opened by the person, than one about
+ * another competency and than the same that comes again with another rule in it.
+ *
+ * @param {object|null} question The question, null for none.
+ * @returns {string} The key.
+ */
+export const dialogueKey = (question: Question | null): string =>
+    (question ? `ask-${question.ask.id}-${question.rules.map((rule) => rule.id).join('-')}` : 'menu');
 
 /** What the moves need of the workspace, read when it is needed. */
 export type MovesHost = {
@@ -109,6 +123,8 @@ export type MovesHost = {
     // Draw what was read after a move: the tree in one change, the competency current and in view, and the focus on it when
     // the person has not taken it elsewhere. `joined` says that it has another parent than before.
     land: (placed: Placed, joined: boolean) => Promise<void>,
+    // Whether what is told of a competency has to name it: another one is selected, or whoever reads it is on the next one.
+    names: (id: number) => boolean,
     // Take out of the tree what the server no longer has.
     drop: (ids: number[]) => void,
     say: (message: string) => void,
@@ -145,7 +161,7 @@ export type Moves = {
     // Whether anything is in the lane, as last drawn; busy() is the answer of this moment.
     working: boolean,
     busy: () => boolean,
-    // Whether a competency's own move is out: it takes no command.
+    // Whether a competency's own move is out, or stands aside for a question: it takes no command.
     holds: (id: number) => boolean,
     // Whether the last move can be undone now.
     undoable: () => boolean,
@@ -181,7 +197,8 @@ export type Moves = {
     // Close the message. With false only its newest words go, whose time is up or which were acted on: what went wrong before
     // stays.
     closeToast: (whole?: boolean) => void,
-    closeQuestion: () => void,
+    // Take the question away; of one that goes unanswered it is told that the competency was not moved.
+    closeQuestion: (end?: QuestionEnd) => void,
 };
 
 /**
@@ -230,6 +247,8 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         let offer: Offer | null = null;
         let written = 0;
         let asked: Question | null = null;
+        // The moves that stand aside for the question, each with what has it take another turn.
+        const aside: Map<MoveAsk, () => void> = new Map();
         let flight: Flight | null = null;
         // What was asked for while something is in the lane, and whether each opens something.
         let waiting: {task: () => void, opens: boolean}[] = [];
@@ -307,6 +326,17 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             }
             asked = next;
             setQuestion(next);
+        };
+
+        /**
+         * Let the moves that stood aside for the question take another turn, in their order.
+         *
+         * @returns {void}
+         */
+        const goOn = (): void => {
+            const turns = [...aside.values()];
+            aside.clear();
+            turns.forEach((turn) => turn());
         };
 
         /**
@@ -488,14 +518,14 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
          *
          * @param {object} next The move.
          * @param {object} outcome How it ended.
+         * @param {string} name What the competency was called as it was asked for: the tree may have forgotten it.
          * @returns {Promise} Resolves once drawn.
          */
-        const settle = async(next: MoveAsk, outcome: MoveOutcome): Promise<void> => {
+        const settle = async(next: MoveAsk, outcome: MoveOutcome, name: string): Promise<void> => {
             const wrote = flight !== null;
-            const words = outcomeWords(labels, next, outcome, wrote, (id) => at().nameOf(id));
             offer = offerAfter(offer, offerEvent(next, outcome));
             if (outcome.kind === 'ask') {
-                ask({ask: next, rules: outcome.rules});
+                ask({ask: next, rules: outcome.rules, name});
                 return;
             }
             if ('placed' in outcome && outcome.placed) {
@@ -504,7 +534,11 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 if (joined) {
                     at().changed();
                 }
-            } else if (outcome.kind === 'gone' && outcome.remove.length > 0) {
+            }
+            // Before what is gone is taken out of the tree, with its name.
+            const words = outcomeWords(labels, next, outcome, wrote, (id) => at().nameOf(id) || (id === next.id ? name : ''),
+                at().names(next.id));
+            if (outcome.kind === 'gone' && outcome.remove.length > 0) {
                 at().drop(outcome.remove);
             }
             if (words) {
@@ -525,7 +559,19 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
             leave(left);
             // Emptied, so that the same words are a change again, which is what is read.
             at().say('');
-            return inLane(async(tools) => {
+            const name = at().nameOf(next.id);
+            /**
+             * Take a turn in the lane; while a question that came before it is open, stand aside and take another one after that.
+             *
+             * @returns {Promise} Resolves once told.
+             */
+            const go = (): Promise<void> => inLane(async(tools) => {
+                if (asked !== null) {
+                    // Handed on in an object, or the lane would wait for the person.
+                    return {turn: new Promise<void>((resolve) => {
+                        aside.set(next, () => resolve(go()));
+                    })};
+                }
                 mark(next.id, next.place);
                 pace = labels.hubv2_moving;
                 timer = window.setTimeout(() => {
@@ -537,9 +583,11 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 const outcome = await work(tools);
                 window.clearTimeout(timer);
                 if (tools.live()) {
-                    await settle(next, outcome);
+                    await settle(next, outcome, name);
                 }
-            }, next.id).then(() => undefined, notifyError);
+                return null;
+            }, next.id).then((left) => left?.turn);
+            return go().catch(notifyError);
         };
 
         /**
@@ -621,7 +669,13 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         return {
             again, forget, inLane, undoable, wrote,
             busy: lane.busy,
-            holds: lane.holds,
+            /**
+             * Whether a competency's own move is out, or stands aside.
+             *
+             * @param {number} id The competency.
+             * @returns {boolean} Whether it does.
+             */
+            holds: (id: number) => lane.holds(id) || [...aside.keys()].some((other) => other.id === id),
             whenQuiet: lane.whenEmpty,
             /**
              * Move a competency.
@@ -762,11 +816,25 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
                 }
             },
             /**
-             * Let the question go unanswered, or take it away with its answer.
+             * Take the question away. What stood aside for it goes on: behind the answer, which is on its way when this is over,
+             * else at once, or the page could be drawn anew before it does.
              *
+             * @param {string} end How it ended.
              * @returns {void}
              */
-            closeQuestion: () => ask(null),
+            closeQuestion: (end: QuestionEnd = 'answered') => {
+                const left = asked;
+                ask(null);
+                if (left && end === 'unanswered') {
+                    const words = fill(labels.hubv2_move_not, left.name);
+                    say({text: words, said: words, failed: false, whole: true}, false, null);
+                }
+                if (end === 'answered') {
+                    Promise.resolve().then(goOn).catch(notifyError);
+                } else {
+                    goOn();
+                }
+            },
             /**
              * Whether Ctrl+Z (Cmd+Z) is the workspace's now.
              *

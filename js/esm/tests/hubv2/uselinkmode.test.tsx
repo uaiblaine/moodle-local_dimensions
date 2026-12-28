@@ -62,11 +62,10 @@ let relations: Relations;
 let places: Places;
 let waits: boolean;
 const seen = {said: [] as string[], selected: [] as [number, Pane][], opened: [] as [number, number, Pane][], released: 0,
-    started: [] as (number | null)[], drawn: 0};
+    started: [] as (number | null)[], drawn: 0, cleared: 0};
 /** What the workspace is: who may, what the page knows to be related, whether a line can be drawn, whose move is out, the last key.
  * */
-const at = {may: true, known: [] as string[], line: true, moving: null as number | null, keys: false, cleared: '', open: false,
-    empty: false};
+const at = {may: true, known: [] as string[], line: true, moving: null as number | null, keys: false, open: false, empty: false};
 
 /**
  * The mode with what it stands on, as the workspace wires them.
@@ -87,10 +86,13 @@ const useStage = (): void => {
     link = useLinkMode(labels, host, at.empty);
     host.current = {
         facts: () => ({may: at.may, moving: (id) => id === at.moving,
-            related: (a, b) => at.known.includes([a, b].sort((one, other) => one - other).join('-'))}),
+            related: (a, b) => at.known.includes([a, b].sort((one, other) => one - other).join('-')),
+            parentOf: () => ROOT, inside: () => false}),
         nameOf: (id) => `C${id}`, way: () => (at.keys ? 'keys' : 'press'), pane: () => 'outline',
         say: (words) => seen.said.push(words), afterwards: moves.afterwards,
-        clear: () => at.cleared, start: (first) => seen.started.push(first),
+        clear: () => {
+            seen.cleared++;
+        }, start: (first) => seen.started.push(first),
         select: (id, from) => seen.selected.push([id, from]),
         write: (a, b) => {
             relations.write({a, b, on: true});
@@ -102,12 +104,13 @@ const useStage = (): void => {
         release: () => {
             seen.released++;
         },
+        move: () => undefined, places: () => undefined, focused: () => null,
     };
     const root = useRef(document.getElementById('workspace'));
     waits = useRedraw({busy: () => link.on()}, [link.mode]);
     places = usePlaces(root, {} as BarButtons, labels, () => link.end(true));
     useEscape(link.mode !== null || at.open, {
-        uses: () => ({layer: false, field: false, line: at.open, first: link.first() !== null, mode: link.on(), move: false,
+        uses: () => ({layer: false, field: false, line: at.open, first: link.first() !== null, mode: link.on(),
             area: false, picks: false}),
         ends: {
             line: () => {
@@ -153,8 +156,8 @@ const stored = (): string[] => core.related().map((pair) => pair.join('-')).sort
 
 beforeEach(() => {
     core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}]);
-    Object.assign(seen, {said: [], selected: [], opened: [], released: 0, started: [], drawn: 0});
-    Object.assign(at, {may: true, known: [], line: true, moving: null, keys: false, cleared: '', open: false, empty: false});
+    Object.assign(seen, {said: [], selected: [], opened: [], released: 0, started: [], drawn: 0, cleared: 0});
+    Object.assign(at, {may: true, known: [], line: true, moving: null, keys: false, open: false, empty: false});
     document.body.innerHTML = '<div data-tab-content="structure"><div id="workspace"></div></div>';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
         call: (requests: RelationCall[]) => core.relate(requests),
@@ -385,10 +388,10 @@ describe('it begins', () => {
         expect(link.on()).toBe(true);
     });
 
-    it('with one chosen, and says all of it at once, what it ended too', () => {
-        Object.assign(at, {cleared: 'NO MOVE', keys: true});
+    it('with one chosen, and says all of it at once', () => {
+        at.keys = true;
         act(() => link.begin(3));
-        expect([link.first(), link.name, seen.started, seen.said]).toEqual([3, 'C3', [3], ['NO MOVE ON ENTER THEN C3']]);
+        expect([link.first(), link.name, seen.started, seen.said, seen.cleared]).toEqual([3, 'C3', [3], ['ON ENTER THEN C3'], 1]);
     });
 });
 

@@ -19,7 +19,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S5** One bar, done in `2026100570` | Context, framework, search, views and tools on one line; the framework's actions in a menu always in sight beside its name; the picker with each framework's size, hidden mark, and edit and hide on its row; "Show hidden frameworks" (board 20); ID numbers in the search; "Expand" (point 5; U2, U7, U14) | the administration's own rows above it, which are the theme's | Tier 3 with Behat: a count per framework is new SQL |
 | **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
 | **S7** Other widths and states, done: its part 1, keys, colours and low windows, in `2026100577`; its part 2, the narrow workspace, in `2026100578`; its part 3, waiting, empty and failed, in `2026100580`; what a phone's Safari showed, in `2026100581` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
-| **S8** Relate, its part 1, the lines, done in `2026100579`; its part 2, the mode *Relate*, done in `2026100582` | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat, and tier 3 for part 1, whose lines to closed branches need one more field of the insights. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
+| **S8** Relate, done: its part 1, the lines, in `2026100579`; its part 2, the mode *Relate*, in `2026100582`; its part 3, *Change parent*, in `2026100583` | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat, and tier 3 for part 1, whose lines to closed branches need one more field of the insights. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
 | **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
@@ -399,10 +399,6 @@ core's own over a competency's scale. *Change parent* is part 3.
   its place, and what was typed in it, until it is closed, and ends right at its button, or at the line's end, where it opens upwards; with
   the search open the sentence tells no key; what a press does is told over a card that has no room under it; and in a low window the message
   about the last pair is one line, whose names are cut.
-- For part 3: `LinkKind` has one kind, and the segmented control has its place before the sentence in `LinkCapsule.tsx`. `linkSays()`,
-  `refusalOf()` and `connectorLook()` take the words of the second, and `drop(null)` of `uselinkmode.ts` is where *Move to…* opens. The group of
-  the keys is called "Relate competencies" until there is another thing to link.
-- For part 3 too: the picking of a new parent on the map is still a mode of its own (`movingRef`), which ends this one and is ended by it.
 - With more than 1,500 relations (`LINKS_MAX`) only those of the current competency and of the one chosen are drawn meanwhile. The number comes
   from part 1's measurements, on a developer's machine.
 - Weak, seen in the page without a site: beside the outline and on it the message about the last pair covers three rows until it is closed or
@@ -414,6 +410,31 @@ core's own over a competency's scale. *Change parent* is part 3.
   two at once. `hub-relate` is in `shots.json`, to be taken on the demo site.
 - The fleet's Design System (`moodle-dev`) has to follow in `canvas-links.md` (the bar's three places, the line's four looks, "related already"),
   `canvas-toolbar.md` (Relate's place and its word) and `node-card.md` (the dots, the one chosen, one that is refused).
+
+**What S8's part 3 left.** A competency is given another parent as two are related: it and then the parent, by a line, by two presses or by keyboard, one
+after another, in the same bar. The picking of a new parent, which was a mode of its own, is that mode for one move. The panel and the details of a
+narrow page have no button that acts, and S8 is done.
+
+- For the owner to confirm, each a small change: "Concluir" (E-1) here too; "pai" everywhere in Portuguese (E-2); a drag begins anywhere on
+  the card and the child is always the first (E-9), where the board has the drag begin at the grey dot, which is drawn and is no aim of its own.
+- Settled where neither the board nor the design says it: what lands of a move takes nobody back who chose the next one or walked on, and the
+  message alone tells them, by the name of the one that moved; a mode begun for one move ends with one Escape; what Enter does is told in this kind alone, since in the other the bar says it;
+  over both panes the bar is as wide as they are, so its buttons stay where they are whatever it says; on a phone the search, or *Move to…*,
+  stands beside the sentence and the two choices under it.
+- Settled after the reviews: two presses on one spot never join what came under the pointer by itself, and over both panes the bar keeps from the
+  start the room of the buttons it gets once a child is chosen, two lines at 1024 px; the moves asked for after one that asks about a rule wait
+  for its answer; a press beside that question leaves it open, and one that goes unanswered says who was not moved; one chosen below a
+  competency that moves goes along with it; *Top-level* leaves the focus on the competency, as a place given in *Move to…* does. An arrow in
+  the choice of the kind keeps the focus there, as section 18 of the design has it, though the sentence speaks of the arrows of the panes.
+- For S9: the arrangement goes in the map's toolbar in a group before *Relate*. A map that grows downwards needs a joint of its own beside `jointOf()`
+  (`connector.ts`), as it needs a line of the hierarchy.
+- For S10: a simulation is a third `LinkKind`: its verdict, its act and its words in `linkmode.ts`. It has a segment only if it gets a row in
+  `LinkKinds.tsx`; the bar, Escape, the picks, an item's actions, the narrow page and a drawing that waits ask the mode and not its kind.
+- Weak, seen in the page without a site: on a small map the words of the card with the focus can cover the "Child" of the card under it; at 320 px
+  the bar has three lines once a pair is related; the Relations lens keeps its legend while parents are
+  changed, and no relation is drawn then; right to left, a message whose words are Latin has its end before its start.
+- Not looked at: a real phone, a pen, Safari, a screen reader, the site itself with this version. `hub-change-parent` is in `shots.json`, to be
+  taken on the demo site.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the

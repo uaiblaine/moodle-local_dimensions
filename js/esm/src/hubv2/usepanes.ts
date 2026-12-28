@@ -61,7 +61,6 @@ export type PanesOptions = {
     sheet: boolean,
     // What the panel holds besides what is selected.
     content: Content,
-    moving: boolean,
     // The box of the outline, its divider and the map.
     panes: RefObject<HTMLElement | null>,
     // Takes the focus where the panel's name is not drawn: the heading of what fills it.
@@ -101,7 +100,7 @@ export type Panes = {
  * @returns {object} The panes.
  */
 export const usePanes = (options: PanesOptions): Panes => {
-    const {saved, layout, workspace, sheet, content, moving, panes, fallback, onHide} = options;
+    const {saved, layout, workspace, sheet, content, panes, fallback, onHide} = options;
     // 0 for a width nobody chose.
     const [outlinechosen, setOutline] = useState(saved.outline);
     const [panelchosen, setPanel] = useState(saved.panel);
@@ -160,7 +159,7 @@ export const usePanes = (options: PanesOptions): Panes => {
     }, [panes]);
 
     const stacked = isStacked(workspace);
-    const facts = {stacked, sheet, hidden, moving, ...content};
+    const facts = {stacked, sheet, hidden, ...content};
     const drawn = panelDrawn(facts);
 
     // The focus follows the panel as it goes and comes, once what takes it is drawn.
@@ -187,16 +186,13 @@ export const usePanes = (options: PanesOptions): Panes => {
     };
 
     /**
-     * Hide the panel behind its rail, whose button takes the focus. Not during a move, whose buttons are in the panel. One
-     * that only the checker, a list or its trail had shown is hidden already: they end, and there is nothing to save.
+     * Hide the panel behind its rail, whose button takes the focus. One that only the checker, a list or its trail
+     * had shown is hidden already: they end, and there is nothing to save.
      *
      * @param {string} by The control that hid it.
      * @returns {void}
      */
     const hide = (by: 'button' | 'divider'): void => {
-        if (moving) {
-            return;
-        }
         hiddenby.current = by;
         focus.current = 'rail';
         onHide();

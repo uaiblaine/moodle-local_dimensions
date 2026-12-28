@@ -1,1 +1,1 @@
-s/\[data-region="peek"\] \[data-way="movecancel"\]/[data-region="peek"] [data-way="none"]/;
+s/\+ '\[data-action="link-done"\]'/+ '[data-action="none"]'/;

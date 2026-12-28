@@ -25,7 +25,10 @@
  */
 
 import type {InsightsIndex} from './insights';
+import type {LinkFacts} from './linkmode';
 import type {Pair} from './relationlines';
+import {isWithin} from './tree';
+import type {Tree} from './tree';
 
 /** Where it stands: over the map, in a strip over both panes, or at the workspace's foot. */
 export type CapsulePlace = 'map' | 'strip' | 'foot';
@@ -37,13 +40,28 @@ export type LinkNote = 'unread' | 'waits' | 'reading' | 'many' | null;
 type Panes = {outline: boolean, map: boolean};
 
 /**
- * Whether a press on an item means something else than selecting it.
+ * What the mode asks of where the competencies are.
  *
- * @param {number|null} moving The competency whose new parent is being picked, null for none.
- * @param {boolean} linking Whether a press links two.
- * @returns {boolean} Whether it does.
+ * @param {object} tree The tree.
+ * @returns {object} Its two answers.
  */
-export const isPressTaken = (moving: number | null, linking: boolean): boolean => moving !== null || linking;
+export const placesIn = (tree: Tree): Pick<LinkFacts, 'parentOf' | 'inside'> => ({
+    /**
+     * The parent of a competency.
+     *
+     * @param {number} id The competency.
+     * @returns {number|null} It, null for one the tree does not hold.
+     */
+    parentOf: (id) => tree.nodes[id]?.parentid ?? null,
+    /**
+     * Whether a competency is in the branch of another.
+     *
+     * @param {number} id The competency.
+     * @param {number} above The other.
+     * @returns {boolean} Whether it is.
+     */
+    inside: (id, above) => isWithin(tree, id, above),
+});
 
 /** What is drawn while a press links two: the place, what it takes of the page there, and in which panes a press is one. */
 export type LinkView = {
@@ -87,6 +105,8 @@ export const pairsRead = (index: InsightsIndex | null): Pair[] | null => index?.
 
 /** What decides which note is shown. */
 export type NoteFacts = {
+    // Whether two are being related: of the relations there is nothing to know for anything else.
+    relates: boolean,
     // How the reading of the structure's relations is, and whether there is an answer of an earlier one.
     status: 'idle' | 'loading' | 'ready' | 'failed',
     known: boolean,
@@ -101,15 +121,15 @@ export type NoteFacts = {
  * @param {object} facts What decides.
  * @returns {string|null} The note, null for none.
  */
-export const linkNote = ({status, known, waits, many}: NoteFacts): LinkNote => {
-    if (status === 'failed') {
+export const linkNote = ({relates, status, known, waits, many}: NoteFacts): LinkNote => {
+    if (relates && status === 'failed') {
         return 'unread';
     }
     if (waits) {
         return 'waits';
     }
-    if (!known) {
+    if (relates && !known) {
         return 'reading';
     }
-    return many ? 'many' : null;
+    return relates && many ? 'many' : null;
 };

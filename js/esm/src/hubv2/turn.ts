@@ -80,11 +80,10 @@ export const spotOf = (element: Element | null): Spot => SPOTS.find(([, selector
 
 /**
  * What stands at a narrow workspace's foot and leads to its panel: the peek's button, or the dock's, which lists the picks or, with
- * none, ends the picking. While a new parent is picked the peek has the way out of that instead, as the panel does. One of them is
- * drawn at a time. While a press links two it is the way out of that.
+ * none, ends the picking. One of them is drawn at a time. While a press links two it is the way out of that.
  */
 export const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], '
-    + '[data-region="peek"] [data-way="movecancel"], [data-action="link-done"]';
+    + '[data-action="link-done"]';
 
 /** The way out of the mode in which a press links two; and, while it is open, the search for one of them, and its field. */
 export const LINK_DONE = '[data-action="link-done"]';

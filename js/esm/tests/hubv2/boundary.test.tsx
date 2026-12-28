@@ -276,12 +276,14 @@ describe('a workspace that breaks', () => {
         const said = jest.fn();
         const Mode = ({broken}: {broken: boolean}): ReactNode => {
             const host = useRef<LinkHost | null>({
-                facts: () => ({may: true, moving: () => false, related: () => false}), nameOf: String, way: () => 'press',
-                say: said, pane: () => 'map', afterwards: (task: () => void) => task(), clear: () => '', start: () => undefined,
+                facts: () => ({may: true, moving: () => false, related: () => false, parentOf: () => 0, inside: () => false}),
+                nameOf: String, way: () => 'press',
+                say: said, pane: () => 'map', afterwards: (task: () => void) => task(), clear: () => undefined,
+                start: () => undefined,
             } as unknown as LinkHost);
             const link = useLinkMode(all, host);
             useEscape(link.mode !== null, {
-                uses: () => ({layer: false, field: false, line: false, first: false, mode: link.on(), move: false, area: false,
+                uses: () => ({layer: false, field: false, line: false, first: false, mode: link.on(), area: false,
                     picks: false}),
                 ends: {mode: link.back},
             });
@@ -295,7 +297,8 @@ describe('a workspace that breaks', () => {
                 throw new Error('no such member');
             }
             return link.mode === null ? null : (
-                <LinkCapsule labels={all} place="map" name={null} refused={null} note={null} low={false} input={input} draws={false}
+                <LinkCapsule labels={all} rtl={false} place="map" kind="relate" onKind={said} stacked={false} child={null}
+                    name={null} refused={null} note={null} low={false} input={input} draws={false}
                     again={null} made={[]} list={{} as never} onSearch={link.closed} onAgain={link.another} onRetry={said}
                     onDone={said} onRoom={() => undefined}
                     search={(anchor) => (

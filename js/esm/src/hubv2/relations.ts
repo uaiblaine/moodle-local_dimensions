@@ -31,7 +31,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {MoveWords, WordsPart} from './move';
+import {partsOf} from './move';
+import type {MoveWords} from './move';
 import {isGone, isRefusal, reasonOf} from './moves';
 import type {NodeAnswer} from './repository';
 import {fill, fillObject} from './strings';
@@ -211,21 +212,6 @@ export const relationWait = (labels: Labels, {a, b, on, names}: RelationAsk & {n
     (writes ? fillObject(labels[on ? 'hubv2_rel_making' : 'hubv2_rel_undoing'], {a: names[a], b: names[b]})
         : labels['core:loading']);
 
-/** What stands for each of the two in a sentence until it is taken apart: no name has it. */
-const [FIRST, OTHER] = ['\u0001', '\u0002'];
-
-/**
- * A sentence that names the two, in its parts.
- *
- * @param {string} template The sentence, as the language has it.
- * @param {string} a What the first is called.
- * @param {string} b What the other is called.
- * @returns {Array} The parts, in their order.
- */
-const partsOf = (template: string, a: string, b: string): WordsPart[] =>
-    fillObject(template, {a: FIRST, b: OTHER}).split(new RegExp(`([${FIRST}${OTHER}])`)).filter((part) => part !== '')
-        .map((part) => ({text: {[FIRST]: a, [OTHER]: b}[part] ?? part, name: part === FIRST || part === OTHER}));
-
 /**
  * What is told of it.
  *
@@ -256,5 +242,6 @@ export const relationWords = (labels: Labels, ask: RelationAsk, end: RelationEnd
     }
     const [key, failed] = WORDS[end.kind];
     const words = both(key);
-    return {text: words, said: words, failed, whole: true, ...(failed ? {} : {parts: partsOf(labels[key], names[a], names[b])})};
+    return {text: words, said: words, failed, whole: true,
+        ...(failed ? {} : {parts: partsOf(labels[key], {a: names[a], b: names[b]})})};
 };

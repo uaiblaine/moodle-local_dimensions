@@ -175,7 +175,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
     const around: MovesHost = {
         tree: () => tree, nameOf: (id) => `C${id}`, land: async() => undefined, drop: () => undefined, say: () => undefined,
         focus: () => undefined, focusPlace: () => 'elsewhere', layerOpen: () => false, taken: () => false, clear: () => undefined,
-        changed: () => undefined,
+        changed: () => undefined, names: () => false,
     };
     return renderHook(() => {
         const several = useBulk(9, tree, useRef<BulkHost | null>(picks));

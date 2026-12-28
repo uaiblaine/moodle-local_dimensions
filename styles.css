@@ -7530,7 +7530,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     font-weight: 500;
 }
 
-.local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+.local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell:is([aria-pressed="true"], [aria-checked="true"]) {
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
     font-weight: 600;
@@ -9040,8 +9040,9 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
     white-space: nowrap;
 }
 
-/* The chosen view's edge: on the dark page its elevation cannot be seen. */
-.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+/* The chosen cell's edge: on the dark page its elevation cannot be seen. */
+.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"],
+.local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell[aria-checked="true"] {
     box-shadow: inset 0 0 0 1px var(--local-dimensions-line), var(--local-dimensions-elevation-sm);
 }
 
@@ -9583,6 +9584,7 @@ p.local-dimensions-hubv2-popline {
 /* Forced colours keep no ground: what is chosen by its tint alone has an edge. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"],
+    .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell[aria-checked="true"],
     .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool[aria-pressed="true"],
     .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool.local-dimensions-hubv2-lensbtn-on,
     .local-dimensions-hubv2-poprow-current {
@@ -9781,15 +9783,6 @@ p.local-dimensions-hubv2-popline {
 .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-selected:focus {
     background-color: var(--local-dimensions-brand-tint);
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-ink);
-}
-
-.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
-}
-
-.local-dimensions-hubv2-picking .local-dimensions-hubv2-orow {
-    cursor: crosshair;
 }
 
 /* A row whose move is being written: it waits where it was, dimmed, and what is said of the wait is not. */
@@ -10460,24 +10453,6 @@ p.local-dimensions-hubv2-popline {
     text-align: start;
 }
 
-/* While a new parent is picked it is as tall as its sentence and its buttons, and no button covers it. */
-.local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
-    flex-direction: column;
-    align-items: stretch;
-    padding-block: 0.75rem;
-}
-
-.local-dimensions-hubv2-peek-ask {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-.local-dimensions-hubv2-peek-ways {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
 /* As tall as its pane, which knows of the window. */
 .local-dimensions-hubv2-layout.local-dimensions-hubv2-stacked {
     min-height: 0;
@@ -10509,8 +10484,7 @@ p.local-dimensions-hubv2-popline {
     }
 }
 
-/* In a low window it is one line, the name, and what else it says is a press away; a move keeps the way out of it, and the other
-   way is in the view options. */
+/* In a low window it is one line, the name, and what else it says is a press away. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
         min-height: 3rem;
@@ -10520,13 +10494,11 @@ p.local-dimensions-hubv2-popline {
     .local-dimensions-hubv2-peek > .local-dimensions-hubv2-grip,
     .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-kind,
     .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-line,
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back,
-    .local-dimensions-hubv2-peek [data-way="moveroot"] {
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back {
         display: none;
     }
 
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-name,
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-ask {
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-name {
         display: block;
         min-width: 0;
         overflow: hidden;
@@ -10534,16 +10506,6 @@ p.local-dimensions-hubv2-popline {
         text-overflow: ellipsis;
         unicode-bidi: plaintext;
         white-space: nowrap;
-    }
-
-    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .local-dimensions-hubv2-peek-ways {
-        flex: none;
     }
 }
 
@@ -10629,11 +10591,6 @@ p.local-dimensions-hubv2-popline {
 /* What points to a side of the page points to the other one in a page written right to left. */
 .dir-rtl .local-dimensions-hubv2-chevron {
     transform: scaleX(-1);
-}
-
-.local-dimensions-hubv2-movesec {
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
 }
 
 .local-dimensions-hubv2-kv {
@@ -11587,10 +11544,6 @@ button.local-dimensions-hubv2-fold-row:hover {
     outline-style: solid;
     outline-color: var(--local-dimensions-focus-ring);
     outline-offset: calc(2px / var(--local-dimensions-hubv2-zoom));
-}
-
-.local-dimensions-hubv2-picking .react-flow__node.selectable {
-    cursor: crosshair;
 }
 
 /* Every edge ends on a handle; none is a control here, so none is shown. */
@@ -12592,6 +12545,11 @@ button.local-dimensions-hubv2-fold-row:hover {
     .local-dimensions-hubv2-movetoast-close {
         min-width: 2.75rem;
         height: 2.75rem;
+    }
+
+    /* Its buttons are larger, and the last of them went under the others alone on a page of 320 px. */
+    .local-dimensions-hubv2-movetoast .local-dimensions-hubv2-movetoast-split {
+        flex-basis: 6rem;
     }
 }
 
@@ -14920,10 +14878,6 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: inset 0 0 0 calc(1px / var(--local-dimensions-hubv2-zoom)) var(--local-dimensions-surface);
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-moving {
-    --local-dimensions-hubv2-card-edge-style: dashed;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .local-dimensions-hubv2-pickwrap,
     .local-dimensions-hubv2-cardpick {
@@ -14974,7 +14928,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 .local-dimensions-hubv2-capsule--map {
-    --local-dimensions-hubv2-linkwide: min(45rem, 100% - 1.5rem);
+    --local-dimensions-hubv2-linkwide: min(58rem, 100% - 1.5rem);
 
     position: absolute;
     top: 2.5rem;
@@ -14992,7 +14946,6 @@ button.local-dimensions-hubv2-linkname:hover {
     top: var(--local-dimensions-hubv2-sitebar);
     z-index: 6;
     flex: none;
-    justify-content: center;
     border-width: 0 0 1px;
     border-radius: 0;
     box-shadow: none;
@@ -15023,6 +14976,57 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: var(--local-dimensions-elevation-lg);
 }
 
+/* What linking two does. It stands as near the capsule's start as its buttons do to its end. On a narrow page the sentence comes
+   first, with the search at its end, and this under them beside the way out, in two lines where it has to be. Its icons are for the
+   map's capsule, which has the room. */
+.local-dimensions-hubv2-linkkinds {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-inline-end: auto;
+}
+
+.local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-capsule--kinds {
+    padding-inline-start: 0.375rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .fa,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-linkkinds .fa {
+    display: none;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds {
+    flex: 1 1 10.5rem;
+    max-width: max-content;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding-inline: 0.5rem;
+    line-height: 1.125rem;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--kinds {
+    column-gap: 0.5rem;
+    padding-inline-start: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-acts {
+    display: contents;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds .local-dimensions-hubv2-capsule-find,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-again {
+    order: -1;
+}
+
 /* The sentence asks for the room it is read in, and has a line of its own over the buttons where there is less. */
 .local-dimensions-hubv2-capsule-words {
     flex: 1 1 16rem;
@@ -15034,15 +15038,23 @@ button.local-dimensions-hubv2-linkname:hover {
     flex-basis: 10rem;
 }
 
+/* All of the line but for the search, up to where everything is on one. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-words {
+    --local-dimensions-hubv2-linkwords: min(100% - 3.5rem, max(18rem, (41rem - 100%) * 999));
+
+    order: -1;
+    flex-basis: var(--local-dimensions-hubv2-linkwords);
+}
+
 /* A short sentence asks for no more than it is long, or the button would go under it: the capsule is as wide as what it holds. */
 .local-dimensions-hubv2-capsule--map .local-dimensions-hubv2-capsule-words {
     max-width: max-content;
 }
 
+/* It has the room between what linking does and the buttons, which stay where they are whatever it says. Where that is no more than
+   a word or two, the buttons are under it. */
 .local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-words {
-    flex-grow: 0;
-    flex-basis: auto;
-    max-width: 45rem;
+    flex-basis: 12rem;
 }
 
 .local-dimensions-hubv2-capsule-says,
@@ -15083,6 +15095,11 @@ button.local-dimensions-hubv2-linkname:hover {
     gap: 0.5rem;
 }
 
+/* Over both panes the bar has the height it is to have once a child is chosen: they stay under the pointer. */
+.local-dimensions-hubv2-capsule-room {
+    visibility: hidden;
+}
+
 .local-dimensions-hubv2-capsule .btn {
     --bs-btn-color: var(--local-dimensions-ink);
 
@@ -15112,9 +15129,11 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /* What can be done with the last one takes the sentence's place where the two have not the room for it, over the map, over both
-   panes and on a narrow page: who made a pair knows how, and the capsule does not grow. On a narrow page the search is its icon. */
+   panes, under the tree and on a narrow page: who made a pair knows how, and the capsule does not grow. On a narrow page the
+   search is its icon. */
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-find > span,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
+.local-dimensions-hubv2-capsule--foot.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
 .local-dimensions-hubv2-capsule--strip.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
 .local-dimensions-hubv2-capsule--map.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words {
     display: none;
@@ -15130,7 +15149,9 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-again {
-    flex: 1 1 8rem;
+    --local-dimensions-hubv2-linkwords: min(100% - 3.5rem, max(18rem, (41rem - 100%) * 999));
+
+    flex: 1 1 var(--local-dimensions-hubv2-linkwords);
     max-width: none;
     white-space: normal;
 }
@@ -15144,7 +15165,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 /* On a low map each is one line, whole in its tooltip: two lines and the buttons under them would leave two cards in sight. */
 .local-dimensions-hubv2-capsule--low,
-.local-dimensions-hubv2-capsule--strip {
+.local-dimensions-hubv2-capsule--strip.local-dimensions-hubv2-capsule--known {
     flex-wrap: nowrap;
 }
 
@@ -15159,10 +15180,30 @@ button.local-dimensions-hubv2-linkname:hover {
     white-space: nowrap;
 }
 
+/* Over both panes the sentence shares its line with the room of the buttons to come: with nothing under it, it has two lines, which
+   are no taller than the choice beside them. */
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-says:only-child {
+    display: -webkit-box;
+    white-space: normal;
+}
+
+/* The top level is in the view options there. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--foot {
         flex-wrap: nowrap;
         padding-block: 0.25rem;
+    }
+
+    /* On that one line the sentence gives way, cut and whole in its tooltip, and what linking does is read whole. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+        flex: none;
+        white-space: nowrap;
+        min-height: 0;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-root {
+        display: none;
     }
 
     .local-dimensions-hubv2-capsule--foot .local-dimensions-hubv2-capsule-says,
@@ -15229,6 +15270,13 @@ button.local-dimensions-hubv2-linkname:hover {
         inset-inline-end: -7px;
     }
 
+    /* Where a card's own parent joins it: no aim of its own, since the whole card is the child. A muted ink lets through what is
+       under it, a line and the card's edge. */
+    .local-dimensions-hubv2-card-dot--up {
+        background-color: var(--local-dimensions-surface);
+        background-image: linear-gradient(var(--local-dimensions-ink-muted), var(--local-dimensions-ink-muted));
+    }
+
     .local-dimensions-hubv2-card:hover > .local-dimensions-hubv2-card-dot {
         scale: 1.3;
     }
@@ -15272,13 +15320,29 @@ button.local-dimensions-hubv2-linkname:hover {
     height: 100%;
 }
 
-.local-dimensions-hubv2-connector line {
+/* The one with corners is drawn for a child over its new parent, whose side it ends at, and the straight one otherwise. */
+.local-dimensions-hubv2-connector path {
+    display: none;
+    fill: none;
+}
+
+.local-dimensions-hubv2-connector[data-joined] path {
+    display: inline;
+}
+
+.local-dimensions-hubv2-connector[data-joined] line {
+    display: none;
+}
+
+.local-dimensions-hubv2-connector line,
+.local-dimensions-hubv2-connector path {
     stroke: var(--local-dimensions-hubv2-aimcolour);
     stroke-width: 2.5px;
     stroke-dasharray: 7 5;
 }
 
 .local-dimensions-hubv2-connector--ok line,
+.local-dimensions-hubv2-connector--ok path,
 .local-dimensions-hubv2-connector--related line {
     stroke-dasharray: none;
 }
@@ -15363,8 +15427,37 @@ button.local-dimensions-hubv2-linkname:hover {
     pointer-events: none;
 }
 
-/* One that a press would relate, and one related already, whose line it would open: under the pointer, or with the keyboard on it.
-   */
+/* What it is to the other, in words over its edge: the two kinds of link press alike and do what is far apart. It is read at any
+   zoom, though it lies over the card above on a map drawn small. */
+.local-dimensions-hubv2-card-part {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 0;
+    z-index: 1;
+    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
+    transform-origin: bottom left;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-part,
+.local-dimensions-hubv2-opart {
+    flex: none;
+    padding: 0 0.375rem;
+    border: 1px solid var(--local-dimensions-focus-ring);
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-opart {
+    margin-inline-start: 0.375rem;
+}
+
+/* One that a press would link, and one related already, whose line it would open: under the pointer, or with the keyboard on it. */
 @media (hover: hover) {
     .local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-open:hover {
         --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
@@ -15434,6 +15527,12 @@ button.local-dimensions-hubv2-linkname:hover {
     pointer-events: none;
 }
 
+/* As wide as the script asks room for (connector.WORDS): a long name is on more lines and not out of the map. */
+.local-dimensions-hubv2-linkwords > .local-dimensions-hubv2-dragwords {
+    width: max-content;
+    max-width: 18rem;
+}
+
 /* A finger points at nothing before it presses. */
 @media (hover: none) {
     .local-dimensions-hubv2-linkwords--pointer {
@@ -15454,7 +15553,8 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink-muted);
 }
 
-.local-dimensions-hubv2-orow-link-refused > :not(.local-dimensions-hubv2-oname) {
+/* What says that its move is out is read all the same. */
+.local-dimensions-hubv2-orow-link-refused > :not(.local-dimensions-hubv2-oname):not(.local-dimensions-hubv2-owait) {
     opacity: 0.45;
 }
 
@@ -15479,7 +15579,8 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 
     /* A drawn line keeps the colour it is given, and an end that is filled is told from a ring by that alone. */
-    .local-dimensions-hubv2-connector line {
+    .local-dimensions-hubv2-connector line,
+    .local-dimensions-hubv2-connector path {
         stroke: currentcolor;
     }
 
@@ -15510,8 +15611,8 @@ button.local-dimensions-hubv2-linkname:hover {
  * Picking by area (usearea.ts): the crosshair while the tool is on or Shift draws, and the rectangle, over the cards and under what
  * stands at the map's foot. How many it touches stands by its corner, inside it or not.
  */
-.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane::before,
-.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane,
+.local-dimensions-hubv2-areaon .local-dimensions-hubv2-canvas .react-flow__pane::before,
+.local-dimensions-hubv2-areaon .local-dimensions-hubv2-canvas .react-flow__pane,
 .local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas,
 .local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas .react-flow__node {
     cursor: crosshair;
@@ -16305,9 +16406,9 @@ button.local-dimensions-hubv2-linkname:hover {
 
 /* Forced colours paint no ground and no shadow, and one colour for every edge. What a ground alone says in the workspace and its
    layers has an edge there: what is drawn while it is read, the message, the lines between groups, the dividers' grips, the row
-   that would receive the one dragged, the parent chosen for a move, the row being moved, the button whose menu is open, a
-   tooltip. The ring of the focus takes the place of an outline: it weighs more, and core's rules, which take the outline off an
-   open item of a tree and off one pressed, weigh less. */
+   that would receive the one dragged, the parent chosen for a move, the button whose menu is open, a tooltip. The ring of the
+   focus takes the place of an outline: it weighs more, and core's rules, which take the outline off an open item of a tree and
+   off one pressed, weigh less. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-layout .local-dimensions-sk-block,
     .local-dimensions-hubv2-dialog .local-dimensions-sk-block,
@@ -16340,11 +16441,6 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
     .local-dimensions-hubv2-picklist li.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
         outline: 2px solid highlight;
-        outline-offset: -2px;
-    }
-
-    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
-        outline: 2px dashed highlight;
         outline-offset: -2px;
     }
 

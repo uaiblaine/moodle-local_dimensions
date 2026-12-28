@@ -10,7 +10,24 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-const isPressTaken = /* @__PURE__ */ __name((moving, linking) => moving !== null || linking, "isPressTaken");
+import { isWithin } from "./tree";
+const placesIn = /* @__PURE__ */ __name((tree) => ({
+  /**
+   * The parent of a competency.
+   *
+   * @param {number} id The competency.
+   * @returns {number|null} It, null for one the tree does not hold.
+   */
+  parentOf: /* @__PURE__ */ __name((id) => tree.nodes[id]?.parentid ?? null, "parentOf"),
+  /**
+   * Whether a competency is in the branch of another.
+   *
+   * @param {number} id The competency.
+   * @param {number} above The other.
+   * @returns {boolean} Whether it is.
+   */
+  inside: /* @__PURE__ */ __name((id, above) => isWithin(tree, id, above), "inside")
+}), "placesIn");
 const linkView = /* @__PURE__ */ __name((linking, stacked, panes, room) => {
   if (!linking) {
     return { place: null, head: 0, lower: void 0, stays: stacked, pressed: { outline: false, map: false } };
@@ -26,22 +43,22 @@ const linkView = /* @__PURE__ */ __name((linking, stacked, panes, room) => {
   };
 }, "linkView");
 const pairsRead = /* @__PURE__ */ __name((index) => index?.pairs ?? null, "pairsRead");
-const linkNote = /* @__PURE__ */ __name(({ status, known, waits, many }) => {
-  if (status === "failed") {
+const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many }) => {
+  if (relates && status === "failed") {
     return "unread";
   }
   if (waits) {
     return "waits";
   }
-  if (!known) {
+  if (relates && !known) {
     return "reading";
   }
-  return many ? "many" : null;
+  return relates && many ? "many" : null;
 }, "linkNote");
 export {
-  isPressTaken,
   linkNote,
   linkView,
-  pairsRead
+  pairsRead,
+  placesIn
 };
 //# sourceMappingURL=linkview.dev.js.map

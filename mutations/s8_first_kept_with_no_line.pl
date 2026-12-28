@@ -1,1 +1,1 @@
-s/return \{mode: plain\(mode, null, act\.a\), does: \{does: 'write'/return {mode, does: {does: 'write'/;
+s/return linked\(mode, act\.a, act\.b\);/return {mode, does: {does: 'write', a: act.a, b: act.b}};/;

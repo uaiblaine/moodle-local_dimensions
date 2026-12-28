@@ -122,7 +122,7 @@ const turned = /* @__PURE__ */ __name((chord) => "key" in chord ? { ...chord, ke
 const sample = /* @__PURE__ */ __name((canmanage) => ({
   node: { id: 2, parentid: 1, canmanage, haschildren: true },
   frameworkcanmanage: canmanage,
-  moving: null,
+  linking: null,
   first: false,
   last: false,
   layout: "both",

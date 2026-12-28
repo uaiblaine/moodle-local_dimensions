@@ -132,9 +132,9 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      DeletionQuestion.tsx), the list of the keys (ShortcutsWindow.tsx over shortcuts.ts), a narrow
                      page's view, bar menu, peek and sheet (useview.ts, BarMenu.tsx, Peek.tsx, PanelSheet.tsx), what
                      waits or fails (Skeleton.tsx, Boundary.tsx, usebranches.ts, usesearch.ts), the relations'
-                     lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts), relating two by two presses,
-                     by a line drawn from one card to another and by a search (linkmode.ts, uselinkmode.ts, useconnector.ts,
-                     LinkCapsule.tsx, LinkSearch.tsx); bundled into
+                     lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts), relating two, or giving one another parent,
+                     by two presses, by a line drawn from one card to another and by a search (linkmode.ts, uselinkmode.ts, useconnector.ts,
+                     LinkCapsule.tsx, LinkKinds.tsx, LinkSearch.tsx); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -306,7 +306,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   have no lock and count from the order before. `repository.sendMoves()` alone names core's three services. One thing at a
   time: what opens something or writes waits (`waitsForMoves()`, `moves.afterwards()`), and is done in the order it was asked, of
   what opens something the last alone (`opensSomething()`); a competency on its way takes no command. A move that ends in a
-  question closes what was opened meanwhile (`clear()`), and a job of the lane that moves something asks `free()` first. A new write of the workspace calls `wrote()`: it ends the offer to undo, and "Read again" of the
+  question closes what was opened meanwhile (`clear()`), the moves after it stand aside until it is answered (`aside` in `usemoves.ts`: a second
+  question took the first one's place, and that move was dropped without a word) and go behind its answer, one that goes unanswered is told
+  (`closeQuestion('unanswered')`), and a job of the lane that moves something asks `free()` first. A new write of the workspace calls `wrote()`: it ends the offer to undo, and "Read again" of the
   competencies it is given, those whose place it writes. Only the reading right after a move's writes offers an Undo, never
   `readAgain()`: nothing in a late one says who moved the competency. Gates: `mutations/hub_tree_moves.conf`.
 - **`aria-modal` says nothing of an open dialogue**: core writes it on the message drawer and the notifications popover of every
@@ -467,7 +469,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   body that scrolls alone would have none. Up to 15rem so do a form's window and *Move to…*. A new window joins `LEAST_SCROLLS`
   (`stylesheet.test.ts`), which finds it in the source. What scrolls a list is asked of `scrollerOf()` (`listscroll.ts`), and what watches
   its end has the page as its root: the list would hold its own end in sight and read every page.
-- **What takes the focus to the page and is no dialogue closes what lies over the page first** (`openEditor()`, `startMove()` in `Hub.tsx`):
+- **What takes the focus to the page and is no dialogue closes what lies over the page first** (`openEditor()` in `Hub.tsx`, `begin()` of `uselinkmode.ts`):
   it may come long after it was asked for, and an Escape does not reach a list it left open.
 - **The rectangle is ours** (`usearea.ts`, `areapick.ts`): React Flow's unselects the current card first. It hears the press before the
   map does, and what it stops is `mousedown`, which the map pans by.
@@ -554,10 +556,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A late answer opens no line and takes no focus**: only a press on a pair the page knows to be related at that moment does. Who relates
   two that were related meanwhile is told so in the message.
 - **A mode holds back a drawing of the tab that nobody asked for, never a place the person asks for** (`onAsked` of `usePlaces()`), which
-  ends it. It is asked by whoever asks for `moving` (`isPressTaken()`, `linking` of the registry), but it is no layer: Ctrl+Z works in it.
+  ends it. Whoever asks what a press means asks it (`link.on()`, `linking` of the registry), but it is no layer: Ctrl+Z works in it.
 - **What is drawn by the last key or pointer (`uselastinput.ts`) does not change for a press on itself** before its click: its button went
   from under the pointer before it was let go of, and *Done* did nothing. A letter typed in a field is no key of the workspace's: a phone,
-  which has neither Enter on a card nor Esc, was told of both.
+  which has neither Enter on a card nor Esc, was told of both. Nor is the click of a press a key was pressed in: a line given up by Escape ends in one.
 - **What stands at a workspace's foot or over its panes meanwhile is `LinkCapsule.tsx`'s, in the place `linkView()` gives it**: over both
   panes it takes its height from them, so that the button that was pressed stays under the pointer.
 - **A line drawn from a card decides nothing** (`useconnector.ts`): it asks the mode what is under it and tells it where it ended, or a drag
@@ -589,7 +591,31 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   it is what the person wants to link. A line let go of on it opens the search, which finds what is in it.
 - **A mode ends with the last competency** (`empty` of `useLinkMode()`), which others may take meanwhile.
 - **A relation that is long on its way is said where its end will be**, by its two names (`slowly` of `userelations.ts`), and never in the
-  capsule, which would grow and shrink at each pair. Gates of these thirty-four: `mutations/hub_relate.conf`.
+  capsule, which would grow and shrink at each pair.
+- **What a press links two for is a `LinkKind`** (`linkmode.ts`), and nothing else is a mode of the press: a new one has its verdict in
+  `verdictOf()`, its act in `linked()` and its words in `KIND_WORDS`, and a segment in `LinkKinds.tsx` when it is the person's to choose there. The
+  picking of a new parent was a mode of its own, and some fifteen places had to ask for both.
+- **To change a parent the child is the first, always** (`asParent()`): "from the whole card" cannot mean two opposite things. Another kind chosen
+  lets go of the first, since what the two do is far apart, and so the kind is said on the card, on the line and in what Enter does.
+- **The mode moves through `moveTo(id, atTheEnd(parent))`, the door of the drag and of "Move to"**: its own verdict only guides, by the tree;
+  `moves.decide()` reads the parent's path and the rules right before it writes.
+- **Two presses on one spot are one, or are of what was there** (`readLinkPress()` of `gestures.ts`): the first may move the rows, and the second
+  made the one chosen a child of its neighbour. Within a double click's time it is the echo of the first, whatever item lies there and though the
+  mode be over; later it says again what is to be done, unless the person moved, scrolled or pressed a key (`usestill.ts`). A press that
+  travelled is noted as well as a click. And over both panes the bar keeps the room of what it will have (`PlacesRoom` of `LinkCapsule.tsx`):
+  what is to come into it later gets its room there too.
+- **Whoever is wanted below one that moves goes along** (`landing.ts`): `settleMove()` forgets what is under it, and one that was chosen there, or
+  waited for its own move, had no name, no parent and no dialogue left. So `moveAsk()` answers null for one the tree does not hold, the mode refuses
+  it as moving, and a dialogue open for nobody closes itself (`useClosedOver()`): it was drawn nowhere and kept Escape and Ctrl+Z from the page.
+- **A message about a move names it where whoever reads it is on another one** (`names` of `MovesHost`): the short words are for the one selected.
+- **What lands of a move takes nobody back who has gone on** (`wentOn()`): the focus went to the one that had moved, and the next Enter made it a parent.
+  The question of an earlier move, and an Undo, give the focus to the child that is chosen by then (`goesOnFrom()`), for the same reason.
+- **A line let go of on nothing makes no competency**: it opens the search, or "Move to".
+- **What says what Enter does is in the name of the map's Tab stop alone** (`withEnter()`) and in the description of the tree's: in every name it would be
+  read at each card, and drawing them all anew at each step of the arrows is what a large map cannot do.
+- **"Move to" opens on its title for a finger** (`isTouch()` of `MoveDialog.tsx`), as a list of the bar does: a phone's keyboard lay over the tree it is for.
+- **The parent is "pai" in Portuguese, everywhere** (`hub_terms_test`): two words for it on one page were read as two things. Gates of these
+  eighty-seven: `mutations/hub_relate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its

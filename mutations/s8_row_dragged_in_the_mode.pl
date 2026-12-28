@@ -1,1 +1,1 @@
-s/(const layered = \(\): boolean => overlaid\(\) \|\| movingRef\.current !== null) \|\| link\.on\(\)/$1/;
+s/(const layered = \(\): boolean => overlaid\(\)) \|\| link\.on\(\)/$1/;

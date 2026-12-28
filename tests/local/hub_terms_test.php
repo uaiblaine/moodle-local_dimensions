@@ -102,6 +102,19 @@ final class hub_terms_test extends \basic_testcase {
     }
 
     /**
+     * In Portuguese the parent of a competency is "pai" everywhere, as in the forms and in the warnings, and "mãe" nowhere.
+     *
+     * Change that must make it fail: have hubv2_keys_close say 'Fechar, ou ir para a mãe' in lang/pt_br.
+     *
+     * @return void
+     */
+    public function test_a_parent_has_one_name_in_portuguese(): void {
+        $strings = $this->strings('pt_br');
+        $this->assertContains('hubv2_reparent', $this->holding($strings, 'hubv2_', 'pai'));
+        $this->assertSame([], $this->holding($strings, '', 'mãe'));
+    }
+
+    /**
      * The form's section with the colours is the one called "Aparência", and the section on behaviour is not.
      *
      * Change that must make it fail: swap the two values in lang/pt_br.

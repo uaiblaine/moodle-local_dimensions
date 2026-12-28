@@ -52,7 +52,7 @@ const node = (extra: Partial<StructureNode> = {}): StructureNode => ({
  * @returns {object} The context.
  */
 const context = (extra: Partial<ActionContext> = {}): ActionContext => ({
-    node: node(), frameworkcanmanage: true, moving: null, first: false, last: false, layout: 'both', empty: false,
+    node: node(), frameworkcanmanage: true, linking: null, first: false, last: false, layout: 'both', empty: false,
     expanding: false, ...extra,
 });
 
@@ -66,8 +66,12 @@ const NODE_ACTIONS = ACTIONS.filter((spec) => spec.scope === 'node').map((spec) 
  * @param {object} given The context.
  * @returns {Array} The ids.
  */
-const offered = (scopes: ('node' | 'move' | 'workspace' | 'framework' | 'structures')[], given: ActionContext): ActionId[] =>
+const offered = (scopes: ('node' | 'link' | 'workspace' | 'framework' | 'structures')[], given: ActionContext): ActionId[] =>
     actionsFor(scopes, given).map((view) => view.spec.id);
+
+// Two being related, and 9, a child of 1, being given another parent.
+const LINKS: ActionContext['linking'] = {kind: 'relate', first: null};
+const MOVES: ActionContext['linking'] = {kind: 'parent', first: node({id: 9, parentid: 1})};
 
 describe('a reader', () => {
     it('is offered no action on a competency, in the panel, the menu or the palette, but the one that only looks', () => {
@@ -142,7 +146,7 @@ describe('a manager', () => {
     it('can pick the last set again while there is one and nothing is picked', () => {
         const given = {node: null, lastpicked: 3};
         expect(actionState('pickagain', context(given))).toBe('enabled');
-        [{lastpicked: 0}, {picked: 1}, {moving: node()}, {linking: true}, {frameworkcanmanage: false}].forEach((barred) =>
+        [{lastpicked: 0}, {picked: 1}, {linking: LINKS}, {linking: MOVES}, {frameworkcanmanage: false}].forEach((barred) =>
             expect(actionState('pickagain', context({...given, ...barred}))).toBe('hidden'));
     });
 
@@ -158,16 +162,18 @@ describe('a manager', () => {
         expect(offered(['node'], context({node: node({parentid: ROOT})}))).toEqual(NODE_ACTIONS);
     });
 
-    it('is offered only the move\'s own controls while a move is being picked', () => {
-        const moving = node({id: 9, parentid: 1});
-        const picking = context({moving});
+    it('is offered only what is done then while a press gives another parent', () => {
+        const picking = context({linking: MOVES});
         expect(offered(['node'], picking)).toEqual([]);
-        expect(offered(['move'], picking)).toEqual(['moveroot', 'movecancel']);
+        expect(offered(['link'], picking)).toEqual(['moveroot', 'reparentdone']);
         expect(actionState('addtop', picking)).toBe('hidden');
-        // A top-level competency has no "top level" to go to.
-        expect(offered(['move'], context({moving: node({id: 9, parentid: ROOT})}))).toEqual(['movecancel']);
-        // Control: no move, no move controls.
-        expect(offered(['move'], context())).toEqual([]);
+        // A top-level competency has no "top level" to go to, and with nobody chosen there is none to put there.
+        [node({id: 9, parentid: ROOT}), null].forEach((first) =>
+            expect(offered(['link'], context({linking: {kind: 'parent', first}}))).toEqual(['reparentdone']));
+        // Controls: none of it while two are related, nor while a press selects, nor for a reader.
+        expect(offered(['link'], context({linking: {...MOVES, kind: 'relate'}}))).toEqual(['relatedone']);
+        expect(offered(['link'], context())).toEqual([]);
+        expect(offered(['link'], context({linking: MOVES, frameworkcanmanage: false}))).toEqual([]);
     });
 });
 
@@ -215,14 +221,13 @@ describe('an item\'s menu', () => {
         expect(ids(contextOf({...shown, frameworkcanmanage: false}, row, 5))).not.toEqual([]);
     });
 
-    it('is empty for a reader, and while a move is being picked', () => {
+    it('is empty for a reader, and while a press links two', () => {
         expect(ids(context({node: node({canmanage: false})}))).toEqual([]);
         expect(ids(context({node: null, frameworkcanmanage: false}))).toEqual([]);
-        expect(ids(context({moving: node({id: 9})}))).toEqual([]);
-        expect(ids(context({node: null, moving: node({id: 9})}))).toEqual([]);
-        // Nor while a press links two.
-        expect(ids(context({linking: true}))).toEqual([]);
-        expect(ids(context({node: null, linking: true}))).toEqual([]);
+        [LINKS, MOVES].forEach((linking) => {
+            expect(ids(context({linking}))).toEqual([]);
+            expect(ids(context({node: null, linking}))).toEqual([]);
+        });
     });
 });
 
@@ -397,7 +402,7 @@ describe('the key of the list of the keys', () => {
     it('waits for no move, and is there for whoever only reads, moving or not', () => {
         expect(waitsForMoves('shortcuts')).toBe(false);
         expect(actionState('shortcuts', context({node: node({canmanage: false}), frameworkcanmanage: false}))).toBe('enabled');
-        expect(actionState('shortcuts', context({moving: node()}))).toBe('enabled');
+        expect(actionState('shortcuts', context({linking: MOVES}))).toBe('enabled');
     });
 });
 
@@ -449,12 +454,10 @@ describe('the framework on the root', () => {
         expect(offered(['framework'], context({node: null}))).not.toEqual([]);
     });
 
-    it('offers nothing on the framework, and nothing to create, while a move is being picked', () => {
-        const moving = context({node: null, moving: node({id: 9}), cancreate: true});
-        expect(offered(['framework', 'structures'], moving)).toEqual([]);
-        // A press that links two keeps the framework's from acting too; a new one is another place, which ends that.
-        expect(offered(['framework', 'structures'], context({node: null, linking: true, cancreate: true})))
-            .toEqual(['fwnew', 'fwimport']);
+    it('offers nothing on the framework while a press links two, and what leads to another', () => {
+        // A new one is another place, which ends that.
+        [LINKS, MOVES].forEach((linking) => expect(offered(['framework', 'structures'],
+            context({node: null, linking, cancreate: true}))).toEqual(['fwnew', 'fwimport']));
     });
 
     it('lets a manager of the tab\'s context create where the framework is not theirs to manage', () => {
@@ -523,16 +526,25 @@ describe('relating', () => {
     const states = (extra: Partial<ActionContext>): string[] =>
         (['relatemode', 'relatedone'] as const).map((id) => actionState(id, context({node: null, ...extra})));
 
-    it('is offered to begin to whoever manages a structure that holds something, a new parent being picked or not, and then to end',
+    it('is offered to begin to whoever manages a structure that holds something, a new parent being given or not, and then to end',
         () => {
             expect(states({})).toEqual(['enabled', 'hidden']);
-            expect(states({moving: node()})).toEqual(['enabled', 'hidden']);
-            expect(states({linking: true})).toEqual(['hidden', 'enabled']);
+            expect(states({linking: MOVES})).toEqual(['enabled', 'hidden']);
+            expect(states({linking: LINKS})).toEqual(['hidden', 'enabled']);
             expect(states({empty: true})).toEqual(['hidden', 'hidden']);
         });
 
+    it('is no other for changing parents', () => {
+        const other = (extra: Partial<ActionContext>) =>
+            (['reparentmode', 'reparentdone'] as ActionId[]).map((id) => actionState(id, context(extra)));
+        expect([other({}), other({linking: LINKS}), other({linking: MOVES}), other({empty: true}),
+            other({frameworkcanmanage: false}), other({linking: MOVES, frameworkcanmanage: false})]).toEqual([
+            ['enabled', 'hidden'], ['enabled', 'hidden'], ['hidden', 'enabled'], ['hidden', 'hidden'], ['hidden', 'hidden'],
+            ['hidden', 'hidden']]);
+    });
+
     it('is offered to no reader, by any of its names', () => {
-        [{}, {linking: true}].forEach((extra) =>
+        [{}, {linking: LINKS}].forEach((extra) =>
             expect(states({...extra, frameworkcanmanage: false})).toEqual(['hidden', 'hidden']));
         expect(actionState('relate', context({node: node({canmanage: false})}))).toBe('hidden');
         expect(actionState('relate', context({node: node()}))).toBe('enabled');
@@ -545,8 +557,7 @@ describe('the lines of a competency\'s relations', () => {
         expect([states({layout: 'map'}), states({layout: 'both'}), states({layout: 'outline'})])
             .toEqual(['enabled', 'enabled', 'hidden']);
         expect([null, 2, 0].map((relations) => states({layout: 'map', relations}))).toEqual(['enabled', 'enabled', 'disabled']);
-        expect(states({layout: 'map', moving: node()})).toBe('hidden');
-        expect(states({layout: 'map', linking: true})).toBe('hidden');
+        [LINKS, MOVES].forEach((linking) => expect(states({layout: 'map', linking})).toBe('hidden'));
     });
 
     it('are offered in the outline of a narrow page too, which has the map drawn for them, unlike picking a parent there', () => {

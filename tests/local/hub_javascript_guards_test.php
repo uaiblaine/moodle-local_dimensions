@@ -785,7 +785,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '}, id));',
         ]);
         $carry = $this->between($moves, 'const carry = (', "\n        };");
-        $this->assertStringContainsString('return inLane(async(tools) => {', $carry);
+        $this->assertStringContainsString('=> inLane(async(tools) => {', $carry);
 
         // What the dock's run does in the lane is Jest's (usebulkruns.test.tsx).
         $hub = $this->workspace_source('Hub.tsx');
@@ -904,15 +904,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/drop: \(id, place\) => \{\s*if \(!covered\(\)\) \{\s*moveTo\(id, place\);\s*\}\s*\},/',
             $host
         );
-        $this->assertStringContainsString(
-            'moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);',
+        // One the tree does not hold has a parent nobody here knows, and is moved from none.
+        $this->assertMatchesRegularExpression(
+            '/const ask = moveAsk\(treeRef\.current, id, place, agreed\);\s*if \(ask\) \{\s*moves\.move\(ask\)/',
             $this->between($hub, 'const moveTo = (', "\n    };")
         );
         $this->assertStringContainsString('const covered = (): boolean => taken() || layered();', $hub);
-        // Both halves: what is open over the panes, and a new parent being picked.
+        // Both halves: what is open over the panes, and a press that links two.
         $covered = $this->between($hub, 'const layered = ()', ';') . $this->between($hub, 'const overlaid = ()', ';');
-        $open = ['overlaid()', 'formRef.current !== null', 'layers.some(', 'palette', 'movingRef.current !== null',
-            'coreDialogueOpen()'];
+        $open = ['overlaid()', 'formRef.current !== null', 'layers.some(', 'palette', 'link.on()', 'coreDialogueOpen()'];
         foreach ($open as $over) {
             $this->assertStringContainsString($over, $covered);
         }
@@ -1011,14 +1011,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * How the workspace leads to the mode in which a press links two, which decides everything else by itself (linkmode.ts):
      * it is told who may relate, and only they have its button, and whether there is anybody to relate; what is the press
-     * before it once more, by a key held down or a double click, is told as that; a click on a card comes to it before React
-     * Flow, which says nothing of the card that is current; and as it begins it ends what else a press meant and reads who is
-     * related, as the picking of a new parent ends it.
+     * before it once more, by a key held down or a double click, is told as that, also where it is of another item or comes once
+     * the mode is over, and so is one on what came under a pointer that is still (gestures.ts); a click on a card comes to
+     * it before React Flow, which says nothing of the card that is current; and as it begins it ends what else a press meant and
+     * reads who is related.
      *
      * Changes that must make it fail: let a reader relate, or give them the button; count a held key or the second click of a
-     * double one as another press; ask it after React Flow, or after the picks; keep the picks, the rectangle or the picking of a
-     * new parent as it begins; begin without reading the relations; pick a new parent with it on; leave it on, or begin it, in a
-     * structure with no competency.
+     * double one as another press; join to the one chosen what came under the pointer by itself; forget a press that
+     * travelled, which may be the first of the two; ask it after React Flow, or after the picks; keep the picks or the
+     * rectangle as it begins; begin without reading the relations; leave it on, or begin it, in a structure with no competency.
      *
      * @return void
      */
@@ -1028,15 +1029,77 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('may: framework.canmanage', $lent);
         $this->assertMatchesRegularExpression('/useLinkMode\([^;]*count === 0\);/', $hub);
         $clears = $this->between($lent, 'clear: () => {', "\n        },");
-        foreach (['endMove(', 'closeLayers(', 'area.turn(false)', 'several.clear(', 'ensureInsights('] as $ends) {
+        foreach (['closeLayers(', 'area.turn(false)', 'several.clear(', 'ensureInsights('] as $ends) {
             $this->assertStringContainsString($ends, $clears);
         }
         $this->assertStringContainsString('framework.canmanage', $this->between($hub, 'const relateTool = (', ";\n"));
-        $this->assertStringContainsString('link.end(', $this->between($hub, 'const startMove = (', "\n    };"));
-        $this->assertStringContainsString('isSecondPress(', $this->between($hub, 'const takeLink = (', "\n    };"));
+        $this->assertMatchesRegularExpression(
+            '/const takeLink = [^;]*!ownsPress\([^;]*&& linkPress\(id, pane, pressOf\(id, event\)\);/',
+            $hub
+        );
+        $press = $this->between($hub, 'const linkPress = (', "\n    };");
+        $this->assert_in_order($press, [
+            'readLinkPress(pressed.current, next,', 'still: hand.still()', 'read === null', 'pressed.current = pressAfter(',
+            'hand.pressed(next)', "read === 'press'", 'activate(id, pane)', 'link.remind()',
+        ]);
+        foreach (['map', 'outline'] as $pane) {
+            $this->assertStringContainsString("linkPress(id, '{$pane}', {id, ...up, linking: true})", $hub);
+        }
         $this->assertStringContainsString('event.repeat', $this->between($hub, "case 'select':", 'break;'));
         $heard = $this->between($hub, 'onClickCapture={(event) => {', "\n                                }}");
         $this->assert_in_order($heard, ['takeLink(', 'stopPropagation()', 'pickClick(']);
+    }
+
+    /**
+     * What the mode does for who gives competencies another parent, as the workspace lends it: each goes through the one door
+     * of every move, last among its new siblings, and is judged by the tree of this moment; a place given in "Move to", or its
+     * end with nothing done, is told to the mode; what lands takes along whoever is chosen, or waits, below it (landing.ts),
+     * and takes nobody back who has gone on since; what is told of it names it; a question that goes unanswered is told, one
+     * of its own for each competency, and none is left open for a competency that is not there; and no relation is drawn
+     * meanwhile. They are driven together by reparent.test.tsx, wired as this holds them.
+     *
+     * Changes that must make it fail: send a move of its own, or to another place; judge by the tree as it was drawn; leave the
+     * child chosen once "Move to" moved it, or that dialogue unsaid as it closes; give the focus of a question, or of an Undo, to
+     * the competency it was about where the next one is chosen; forget the one chosen below what moved, or let go of it without
+     * a word; tell of a move without its name; close a question as if it were answered, or answer it as if it were not;
+     * select and show what lands to who chose the next one; draw the lines of the relations.
+     *
+     * @return void
+     */
+    public function test_the_mode_gives_a_parent_through_the_one_door(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
+        $this->assertStringContainsString('move: (id, parent) => moveTo(id, atTheEnd(parent)),', $lent);
+        $this->assertStringContainsString('...placesIn(treeRef.current)', $lent);
+        $this->assertStringContainsString('link.placed(id);', $this->between($hub, 'const commitMove = (', "\n    };"));
+        $dialogue = $this->between($hub, 'subjects={movesubjects}', "\n                    />");
+        $this->assertMatchesRegularExpression(
+            "/onClose=\\{\\(\\) => \\{\\s*closeMoveDialog\\('unanswered'\\);\\s*link\\.closed\\(\\);/",
+            $dialogue
+        );
+        $this->assertStringContainsString("closeMoveDialog('picked');", $dialogue);
+        $commit = $this->between($hub, 'const commitMove = (', "\n    };");
+        $this->assertStringContainsString("closeMoveDialog('answered');", $commit);
+        $close = $this->between($hub, 'const closeMoveDialog = (', "\n    };");
+        $this->assertStringContainsString('moves.closeQuestion(end);', $close);
+        $this->assertStringContainsString('key={dialogueKey(question)}', $this->between($hub, '{movednode ? (', 'labels='));
+        $missing = $this->between($hub, 'useClosedOver(movedid !== null && !moveto, () => {', "\n    });");
+        $this->assert_in_order($missing, ["closeMoveDialog('unanswered');", 'link.closed();']);
+        $names = $this->between($hub, "        names: (id) => ", ",\n");
+        $this->assertSame("link.kindNow() === 'parent' || selectedRef.current !== id", $names);
+        $this->assertStringContainsString('link.goesOnFrom(movednode.id)', $dialogue);
+        $this->assertStringContainsString(
+            'link.goesOnFrom(id)',
+            $this->between($hub, 'focus: (id) => giveFocusBack(', 'focusPlace:')
+        );
+        $this->assertStringContainsString('link.pick(', $dialogue);
+        $land = $this->between($hub, 'const land = async(', "\n    };");
+        $this->assert_in_order($land, [
+            'await landing(() => treeRef.current, placed,', 'link.holds().includes(other)', 'moves.holds(other)',
+            'link.lost(lost);', 'if (link.wentOn(id)) {', 'commit(() => next);', 'return;', 'centreOn.current',
+            'commit(() => next);', 'choose(id);',
+        ]);
+        $this->assertStringContainsString('hidden: reparents', $this->between($hub, 'const lines = useMapLines(', ";\n"));
     }
 
     /**
@@ -1066,7 +1129,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('linesRef.current?.close();', $layers);
         $this->assertStringContainsString("sheet.lower('asked');", $layers);
         $open = $this->between($host, 'layerOpen: () => ', ",\n");
-        foreach (['overlaid()', 'movingRef.current !== null', 'menu !== null', 'drag.active()'] as $layer) {
+        foreach (['overlaid()', 'menu !== null', 'drag.active()'] as $layer) {
             $this->assertStringContainsString($layer, $open);
         }
         // The window of a deletion opens over no question on its way.
@@ -1129,12 +1192,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the row whose new
-     * parent is picked. Either can come long after it was asked for, once a move was written or a branch was read, and the person
-     * may have opened the commands or the list of the keys meanwhile.
+     * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the item with which
+     * the mode begins in which a press links two. Either can come long after it was asked for, once a move was written or a branch
+     * was read, and the person may have opened the commands or the list of the keys meanwhile.
      *
      * Changes that must make it fail: open the editor without closing what lies over the page, from any of the places that open
-     * it; begin a move under the list of the keys.
+     * it; begin the mode under the list of the keys.
      *
      * @return void
      */
@@ -1146,7 +1209,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
         sort($found[1]);
         $this->assertSame(['next', 'null', 'null'], $found[1]);
         $this->assertGreaterThanOrEqual(3, substr_count($hub, 'openEditor({'));
-        $this->assert_in_order($this->between($hub, 'const startMove = (', "\n    };"), ['closeLayers();', 'focusItem(']);
+        $this->assertStringContainsString('closeLayers();', $this->between($hub, 'linkHost.current = {', "\n    };"));
+        $mode = $this->between($this->workspace_source('uselinkmode.ts'), 'begin: (', "\n            }),");
+        $this->assert_in_order($mode, ['at().clear();', 'at().start(']);
     }
 
     /**

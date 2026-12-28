@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: competencies get another parent as they are related, one press after another
+
+Version `2026100583`.
+
+- ***Change parent* is the second choice of the bar that *Relate* opens**, and a command. A press chooses the competency and the next one its new
+  parent, on the map and in the outline, with a mouse, a finger or the arrows and Enter; or a line is drawn from the one to the other. It goes
+  to the end of its new parent's children, and the next one can be chosen while it is on its way.
+- **It says what it is about to do**: the competency chosen carries the word "Child", the line has the corners of the hierarchy and ends at the
+  parent's side, and the card with the focus says what Enter makes of it. What cannot be the parent is faint and says why; a press on the parent it
+  has said "Move cancelled".
+- ***Top-level* and *Move to…* are in the bar** once one is chosen. A line let go of on the empty map opens *Move to…*, whose *Pick on the map* leads back
+  with the same competency chosen.
+- A move that would erase a rule asks first, as everywhere, and *Undo* and Ctrl+Z give the last one its place back. The moves asked for after such a
+  question wait for its answer. A press beside the question, meant for the next competency, leaves it open, and one that goes unanswered says
+  who was not moved.
+- **Two presses on one spot never join what came there by itself.** A double click chooses and no more, also where its first press ended the mode,
+  and the bar over both panes keeps its height as a competency is chosen, so that no row moves from under the pointer.
+- The message names who moved, since the next one is chosen by then. A competency chosen below one that moves, or whose move is undone,
+  stays chosen and in sight.
+- *Pick the new parent on the map*, in the commands, is the same mode, for one competency alone: it ends with its move, or with one Escape.
+
+### Changed
+
+- **The panel has no button that acts.** The buttons of a move, which opened a hidden panel, and those of the details on a narrow page are gone:
+  the bar has their place. An Escape in a field never ends the mode.
+- *Move to…* opens on its title on a touch screen, not in its search, whose keyboard covered the tree.
+- In Portuguese the parent of a competency is "pai" everywhere; two places said "mãe".
+- *Relate* and *Change parent* have one group in the list of the keys.
+
+### Fixed
+
+- The bar went on telling a mouse's words after an Escape had given up a line: the button going up counted as a press.
+- What says that a competency is being moved was as faint as the row it stands in, while parents are changed.
+- On a page of 320 px the message about a move had its cross alone on a second line.
+
 ### Added: two competencies are related on the hub's map, in the outline or by their names
 
 Version `2026100582`.
