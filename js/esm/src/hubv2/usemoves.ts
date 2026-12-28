@@ -81,7 +81,7 @@ export type Notice = {undo: (() => void) | null, back: () => void, may?: () => b
 export type Lost = Flight | RelationAsk;
 
 /** What went wrong and was not closed yet, while something newer is told under it; with what to read again, if anything. */
-export type Standing = {serial: number, text: string, said: string, flight: Lost | null};
+export type Standing = {serial: number, text: string, said: string, flight: Lost | null, parts?: MoveWords['parts']};
 
 /** The message about the last thing done: a move, or what notify() told. */
 export type Toast = MoveWords & {

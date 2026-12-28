@@ -63,6 +63,16 @@ describe('the map\'s tools', () => {
         expect(tool('pickarea', {area: {on: false, usable: false}})).toMatchObject({pressed: false, disabled: true});
     });
 
+    it('have relating in a group of its own, at the end, with its word where there is room for it, for a manager', () => {
+        const relate = {on: false, usable: true, worded: true};
+        expect(groups({relate})[3]).toEqual(['relate']);
+        expect(groups({relate: null})).toHaveLength(3);
+        expect(tool('relate', {relate})).toMatchObject({name: 'hubv2_relate', word: 'hubv2_relate_short', pressed: false,
+            disabled: false});
+        expect(tool('relate', {relate: {on: true, usable: false, worded: false}}))
+            .toMatchObject({word: undefined, pressed: true, disabled: true});
+    });
+
     it('leave out a group with nothing in it: a separator would part nothing', () => {
         expect(groups({expand: 'hidden', collapse: 'hidden'})).toHaveLength(2);
         expect(groups({expand: 'hidden'})[2]).toEqual(['collapseall']);
@@ -90,6 +100,9 @@ describe('the map\'s tools on a narrow workspace', () => {
     it('are three buttons, one of which zooms in without a second finger, and the area\'s where there is a mouse', () => {
         expect(groups(narrow)).toEqual([['zoomout', 'zoomin', 'fit']]);
         expect(groups({...narrow, area: {on: false, usable: true}})).toEqual([['zoomout', 'zoomin', 'fit', 'pickarea']]);
+        const relate = {on: false, usable: true, worded: true};
+        expect(groups({...narrow, relate})).toEqual([['zoomout', 'zoomin', 'fit', 'relate']]);
+        expect(tool('relate', {...narrow, relate})?.word).toBeUndefined();
         expect(tool('zoomin', {...narrow, percent: ZOOM.max * 100})?.disabled).toBe(true);
     });
 
@@ -122,6 +135,8 @@ describe('the map\'s framing', () => {
         expect(fitOptions(40)).toEqual({padding: {top: '56px', right: '32px', bottom: '72px', left: '32px'}, maxZoom: 1});
         expect(fitOptions(192).padding).toMatchObject({bottom: '224px'});
         expect(fitOptions(40, null, 16).padding).toEqual({top: '40px', right: '16px', bottom: '56px', left: '16px'});
+        // And of what stands under the headings.
+        expect(fitOptions(40, null, undefined, 50).padding).toMatchObject({top: '106px', bottom: '72px'});
     });
 
     it('leaves past the last column what the widest line takes there at the zoom it comes to, on the tree\'s growing side', () => {

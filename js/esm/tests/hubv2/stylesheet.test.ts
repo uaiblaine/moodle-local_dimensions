@@ -279,6 +279,17 @@ describe('a card of the map', () => {
         expect(rule(`${P}card${P}card-more`)['pointer-events']).toBe('all');
     });
 
+    it('has the whole of a search that found nothing in the room its popover asks for: its last line is the button', () => {
+        const within = `${P}search-results ${P}oempty`;
+        const px = (value: string): number => parseFloat(value) * 16;
+        const [loose, tight] = [rule(within), rule(`${P}popover ${within}`)];
+        const box = {...rule(`${P}oempty`), ...loose, ...tight};
+        // The picture, a line of a title, two of text and a small button, with three gaps, as measured with the theme at 390 px.
+        const [picture, words] = [px(rule(`${P}oempty-icon`).height), 97];
+        // ROOM of LinkSearch.tsx, less a field for a finger and what stands round the list.
+        expect(picture + words + 3 * px(box.gap) + 2 * px(box['padding-block'])).toBeLessThanOrEqual(240 - 44 - 12);
+    });
+
     it('has the words of an empty structure end over the map\'s tools in a low window: two lines and no more', () => {
         const low = css.slice(css.indexOf('@media (max-height: 30rem) {\n    .local-dimensions-hubv2-mapempty'));
         const within = low.slice(0, low.indexOf('\n}\n'));
@@ -362,6 +373,7 @@ describe('a narrow workspace', () => {
         const end = 'var(--local-dimensions-hubv2-footend)';
         expect(rule(`${P}main ${P}peek`)['padding-inline']).toContain(end);
         expect(rule(`${P}main ${P}dock${P}dock--line`)['padding-inline']).toContain(end);
+        expect(rule(`${P}stacked ${P}main ${P}capsule--foot`)['padding-inline']).toContain(end);
         expect(rule(`${P}stacked ${P}legend${P}legend-tree`)['padding-inline-end']).toBe(end);
         expect(rule(`${P}stacked ${P}mapfoot`)['inset-inline']).toContain(end);
         expect(rule(`${P}stacked ${P}messageslot > ${P}movetoast`)['inset-inline-end']).toBe(end);
@@ -389,9 +401,10 @@ describe('a narrow workspace', () => {
 
     it('sticks nothing over a row whose name is typed by touch: Safari brings its foot along over a keyboard', () => {
         const editing = under('pointer: coarse').filter(([name]) => name.startsWith(`${P}stacked${P}editing `));
-        expect(editing.map(([name]) => name.split(' ')[1])).toEqual([`${P}peek`, `${P}dock--line`, `${P}treestand`]);
+        expect(editing.map(([name]) => name.split(' ')[1]))
+            .toEqual([`${P}peek`, `${P}dock--line`, `${P}capsule--foot`, `${P}treestand`]);
         // Each of what sticks there, and with nothing that would shift it.
-        [`${P}main ${P}peek`, `${P}main ${P}dock`, `${P}treestand`].forEach((name) =>
+        [`${P}main ${P}peek`, `${P}main ${P}dock`, `${P}main ${P}capsule--foot`, `${P}treestand`].forEach((name) =>
             expect(rule(name).position).toBe('sticky'));
         editing.forEach(([, body]) => expect(body).toMatch(/position: relative;\s+bottom: auto;/));
         expect(hub).toContain("[editor !== null, 'local-dimensions-hubv2-editing'],");
@@ -884,6 +897,60 @@ describe('the lines of the relations', () => {
     });
 });
 
+describe('what says that a press links two', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('gives up its sentence for the last one, over the map, over both panes and on a narrow page, and has one line then', () => {
+        ['stacked ', 'capsule--strip', 'capsule--map'].forEach((place) =>
+            expect(says(`${P}${place}${P}capsule--known > ${P}capsule-words`).trim()).toBe('display: none;'));
+        expect(rule(`${P}capsule--map${P}capsule--known`)).toEqual({'flex-wrap': 'nowrap'});
+        // What is cut for it is the last one's name.
+        expect(rule(`${P}capsule ${P}capsule-again`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0'});
+    });
+
+    it('leaves a low window one line of what became of the two, whose names are cut and the rest is not', () => {
+        const named = `${P}linking ${P}movetoast--named`;
+        const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes(`${named} {`));
+        expect(low).toHaveLength(1);
+        expect(says(named)).toContain('flex-wrap: nowrap;');
+        expect(says(`${named} ${P}movetoast-text > *`).trim()).toBe('flex: none;');
+        expect(says(`${named}\n    ${P}movetoast-text > ${P}movetoast-name`))
+            .toMatch(/flex: 0 1 auto;[^]*text-overflow: ellipsis;/);
+    });
+});
+
+it('has no ring of a wait in the brand\'s fill, which is dark on a dark ground', () => {
+    const rings = rules.filter(({names}) => names.some((name) => /spinner-border|search-spin/.test(name)));
+    expect(rings.length).toBeGreaterThan(3);
+    expect(rings.filter(({body}) => /(^|\s)color: var\(--local-dimensions-brand-fill\)/.test(body))).toEqual([]);
+});
+
+describe('the line drawn from one card to another', () => {
+    const P = '.local-dimensions-hubv2-';
+
+    it('is told by its dash and its end beside its colour: whole and filled where letting go does something', () => {
+        expect(rule(`${P}connector line`)['stroke-dasharray']).toBe('7 5');
+        expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} line`).trim()))
+            .toEqual(['stroke-dasharray: none;', 'stroke-dasharray: none;', '']);
+        const ground = 'background-color: var(--local-dimensions-hubv2-aimcolour);';
+        expect(['ok', 'related', 'refused'].map((look) => says(`${P}connector--${look} > ${P}connector-end`).includes(ground)))
+            .toEqual([true, true, false]);
+    });
+
+    it('has its dots where there is a mouse or a pen, since a finger moves the map', () => {
+        expect(rule(`${P}card-dot`)).toEqual({display: 'none'});
+        const fine = css.split('@media (any-pointer: fine) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes(`${P}card-dot {`));
+        expect(fine).toHaveLength(1);
+        expect(fine[0]).toContain('display: block;');
+    });
+
+    it('says by its end alone what letting go does, and not under the card too, which has no word once its line is open', () => {
+        ['connecting', 'lineopen'].forEach((state) => expect(says(`${P}${state} ${P}linkwords`).trim()).toBe('display: none;'));
+    });
+});
+
 describe('forced colours', () => {
     const P = '.local-dimensions-hubv2-';
     const forced = css.replace(/\/\*[^]*?\*\//g, '').split('@media (forced-colors: active) {').slice(1)
@@ -900,6 +967,8 @@ describe('forced colours', () => {
         ['the row that would receive the one dragged', `${P}orow-into`, /outline: 2px solid highlight/],
         ['the parent chosen for a move', `${P}pick--chosen`, /outline: 2px solid highlight/],
         ['the row being moved', `${P}orow-moving`, /outline: 2px dashed/],
+        ['the row chosen to be linked', `${P}orow-link-first`, /outline: 2px solid highlight/],
+        ['what a press on a card would do', `${P}dragwords`, /border: 1px solid;/],
         ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
         ['a tooltip', '.local-dimensions-tip::after', /border: 1px solid;/],
         ['the relation\'s line that is open', `${P}linemark--on path`, /stroke: highlight/],
@@ -918,7 +987,7 @@ describe('forced colours', () => {
         expect(css).toContain(`:root ${P}tree ${P}orow:focus-visible {`);
         expect(css).toContain(`:root ${P}picklist ${P}pick:focus-visible {`);
         const edges = there.filter(([name, body]) => /orow-|pick--/.test(name) && /outline: \d/.test(body)).map(([name]) => name);
-        expect(edges).toHaveLength(4);
+        expect(edges).toHaveLength(5);
         // Three classes and an element: more than core's three, less than the ring's four.
         edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });

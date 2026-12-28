@@ -34,6 +34,7 @@
 import type {Edge, Node} from '../../vendor/xyflow/xyflow.js';
 import type {NameInfo} from './keynav';
 import type {ItemMark} from './lenses';
+import type {LinkLook} from './linkmode';
 import {layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
 import type {MoreWords} from './morewords';
@@ -61,7 +62,8 @@ export const EDGE_A11Y = {ariaRole: 'presentation', ariaLabel: null, domAttribut
 export const EDGE = {...EDGE_A11Y, interactionWidth: 0} as const;
 
 /** Data of the framework node: with its findings while the checker is open, and whether a change touches it. */
-export type FrameworkData = {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean};
+export type FrameworkData = {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean,
+    link: LinkLook | null, standing?: boolean};
 
 /** Data of a competency node. */
 export type CompetencyData = {
@@ -84,6 +86,10 @@ export type CompetencyData = {
     // Whether it is picked for the bulk dock, and how many picks its closed branch holds.
     picked: boolean,
     inside: number,
+    // What it is to the press that links two, null for one that is as ever; and whether the keyboard is on it meanwhile, for which
+    // that is told as it is for the pointer. The Tab stop alone has it (Hub.tsx).
+    link: LinkLook | null,
+    standing?: boolean,
 };
 
 /** Data of a node in the place of children that are not read: a page to load, on its way, or lost. */
@@ -146,6 +152,14 @@ const NODE_ATTRIBUTES = {tabIndex: -1, 'aria-roledescription': undefined};
  */
 export const competencyOf = (key: string): number | null => (/^c\d+$/.test(key) ? Number(key.slice(1)) : null);
 
+/**
+ * The item a node id names: a competency, or ROOT for the framework.
+ *
+ * @param {string} key The node id.
+ * @returns {number|null} The item, null for a "load more" node.
+ */
+export const itemOf = (key: string): number | null => (key === FRAMEWORK_ID ? ROOT : competencyOf(key));
+
 /** What the graph is built from. */
 export type GraphInput = {
     tree: Tree,
@@ -176,6 +190,8 @@ export type GraphInput = {
     decor?: Decor,
     /** The competencies picked for the bulk dock; none when absent. */
     picked?: Set<number>,
+    /** While a press links two: what each item is to that, ROOT for the framework; null for one that is as ever. */
+    link?: ((id: number) => LinkLook | null) | null,
     /** How many picks each closed branch holds, by its competency (multiselect.heldInside()). */
     inside?: Map<number, number>,
 };
@@ -220,6 +236,23 @@ const addWords = (info: NameInfo, related: string, lens: string, findings: strin
 };
 
 /**
+ * What an item is to the press that links two.
+ *
+ * @param {object} input The graph's input.
+ * @param {number} id The competency, ROOT for the framework.
+ * @returns {object|null} The look, null for one that is as ever.
+ */
+const linkOf = (input: GraphInput, id: number): LinkLook | null => input.link?.(id) ?? null;
+
+/**
+ * What its name says of that.
+ *
+ * @param {object|null} link The look.
+ * @returns {string} The words, '' for nothing.
+ */
+const saidOf = (link: LinkLook | null): string => link?.said ?? '';
+
+/**
  * The framework node's accessible name: its own, then its findings while the checker is open.
  *
  * @param {object} input The graph's input.
@@ -229,7 +262,7 @@ const addWords = (info: NameInfo, related: string, lens: string, findings: strin
 const frameworkLabel = (input: GraphInput, findings: string): string => {
     const {framework, labels} = input;
     const name = labels.framework ? labels.framework(framework.competencycount) : framework.shortname;
-    return findings ? `${name}, ${findings}` : name;
+    return [name, findings, saidOf(linkOf(input, ROOT))].filter((part) => part !== '').join(', ');
 };
 
 /**
@@ -305,7 +338,7 @@ export const buildGraph = (input: GraphInput): Graph => {
         type: 'framework',
         position: positions[FRAMEWORK_ID],
         data: {kind: 'framework', framework, count: framework.competencycount, findings: findingsOf(ROOT),
-            impact: !!decor.impact?.has(ROOT)},
+            impact: !!decor.impact?.has(ROOT), link: linkOf(input, ROOT)},
         ...CARD,
         selected: selected === null,
         ariaLabel: frameworkLabel(input, said(findingsOf(ROOT))),
@@ -359,7 +392,9 @@ export const buildGraph = (input: GraphInput): Graph => {
             decorated.mark ? decorated.mark.said : '', said(decorated.findings));
         const picked = !!input.picked?.has(item.id);
         const inside = input.inside?.get(item.id) ?? 0;
-        const chosen = [picked ? labels.picked : '', inside > 0 ? labels.inside?.(inside) : ''].filter((part) => part);
+        const link = linkOf(input, item.id);
+        const chosen = [picked ? labels.picked : '', inside > 0 ? labels.inside?.(inside) : '', saidOf(link)]
+            .filter((part) => part);
         if (chosen.length > 0) {
             info.picked = chosen.join(', ');
         }
@@ -378,6 +413,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 ...decorated,
                 picked,
                 inside,
+                link,
             },
             ...CARD,
             selected: selected === item.id,

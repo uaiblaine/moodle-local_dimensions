@@ -48,9 +48,12 @@ const MINIMAP = {width: 140, height: 96};
 /** Under this width of map, in pixels, the legend is folded; a common window with a drawer of Moodle's open leaves about 470. */
 export const NARROW = 400;
 
+/** Under this one the word of a tool of the map's goes, and its icon stays (the Design System's canvas toolbar). */
+export const WORDED = 480;
+
 /** The foot's props. */
 export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
-    facts: Omit<MapToolsProps['facts'], 'minimap'>,
+    facts: Omit<MapToolsProps['facts'], 'minimap' | 'relate'> & {relate?: {on: boolean, usable: boolean} | null},
     minimap: boolean,
     onMinimap: (shown: boolean) => void,
     // The current card's toolbar while it stands here, with the card's name, null while it does not.
@@ -64,13 +67,14 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
 };
 
 /**
- * Whether the map is a narrow one, measured before it is painted and as it changes.
+ * Whether the map is narrower than some widths, measured before it is painted and as it changes.
  *
  * @param {object} foot The foot, in a box as wide as the map.
- * @returns {boolean} Whether it is.
+ * @returns {object} Whether it is a narrow one, and whether a tool's word has room.
  */
-const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
+const useNarrow = (foot: RefObject<HTMLElement | null>): {narrow: boolean, worded: boolean} => {
     const [narrow, setNarrow] = useState(false);
+    const [worded, setWorded] = useState(false);
     useLayoutEffect(() => {
         const box = foot.current?.parentElement;
         if (!box) {
@@ -81,13 +85,16 @@ const useNarrow = (foot: RefObject<HTMLElement | null>): boolean => {
          *
          * @returns {void}
          */
-        const measure = (): void => setNarrow(box.clientWidth < NARROW);
+        const measure = (): void => {
+            setNarrow(box.clientWidth < NARROW);
+            setWorded(box.clientWidth >= WORDED);
+        };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(box);
         return () => observer.disconnect();
     }, [foot]);
-    return narrow;
+    return {narrow, worded};
 };
 
 /**
@@ -101,7 +108,9 @@ const MapFoot = (props: MapFootProps): ReactNode => {
     const {stacked = false} = facts;
     const minimap = props.minimap && !stacked;
     const box = useRef<HTMLDivElement>(null);
-    const narrow = useNarrow(box) || stacked;
+    const room = useNarrow(box);
+    const narrow = room.narrow || stacked;
+    const relate = facts.relate ? {...facts.relate, worded: room.worded} : null;
     const [opened, setOpened] = useState(false);
     useRoom(box, onRoom);
     const folded = !opened;
@@ -135,7 +144,7 @@ const MapFoot = (props: MapFootProps): ReactNode => {
 
     return (
         <div ref={box} className="local-dimensions-hubv2-mapfoot">
-            <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap}} read={read} subscribe={subscribe}
+            <MapTools labels={labels} rtl={rtl} facts={{...facts, minimap, relate}} read={read} subscribe={subscribe}
                 isWhole={isWhole} onRun={run} />
             {/* Two toolbars there would be of two things at once: the card's comes back as the line closes. */}
             {line}

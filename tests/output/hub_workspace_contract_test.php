@@ -417,6 +417,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         preg_match_all("/'([^']+)'/", $overlays[1], $written);
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
+            '.local-dimensions-hubv2-capsule--map' => ['LinkCapsule.tsx', "local-dimensions-hubv2-capsule--map'"],
             '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-fartools"'],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
@@ -533,7 +534,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString('{legend ? <Legend {...legend} place="map"', $foot);
         // After the message about a move, which lies over the rows and not over the legend.
         $this->assertMatchesRegularExpression(
-            '/<div className="local-dimensions-hubv2-messageslot">\{message\}<\/div>\s+\{legend\}/',
+            '/<div className="local-dimensions-hubv2-messageslot">\{message\}<\/div>\s+(?:\{line\}\s+)?\{legend\}/',
             $this->source('js/esm/src/hubv2/Outline.tsx')
         );
     }

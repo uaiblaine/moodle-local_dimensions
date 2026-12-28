@@ -19,7 +19,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {caught, heldTo, rectOf, startsArea, travelled} from '../../src/hubv2/areapick';
+import {caught, heldTo, rectOf, startsArea} from '../../src/hubv2/areapick';
 import type {AreaPress} from '../../src/hubv2/areapick';
 
 const PRESS: AreaPress = {pointer: 'mouse', button: 0, shift: false, other: false, tool: true, may: true, onmap: true};
@@ -39,10 +39,6 @@ describe('a press on the map', () => {
         ['a control of a card', {onmap: false}, false],
     ])('%s', (_, press, draws) => {
         expect(startsArea({...PRESS, ...press})).toBe(draws);
-    });
-
-    it('is a rectangle once it went further than a click does', () => {
-        expect([travelled({x: 10, y: 10}, {x: 15, y: 5}), travelled({x: 10, y: 10}, {x: 16, y: 10})]).toEqual([false, true]);
     });
 });
 

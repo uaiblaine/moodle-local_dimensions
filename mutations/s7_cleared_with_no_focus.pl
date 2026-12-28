@@ -1,1 +1,1 @@
-s/                    setQuery\(''\);\n                    toField\(\);/                    setQuery('');/;
+s/                    write\(''\);\n                    toField\(\);/                    write('');/;

@@ -183,7 +183,17 @@ describe('the words', () => {
         ['still', UNDO, true], ['lost', RELATE, true],
     ] as const)('of "%s" name the two, and stand only when it went wrong', (kind, ask, failed) => {
         const said = words(ask, {kind, undo: false, after: []});
-        expect(said).toEqual({text: `hubv2_rel_${kind} <b>C1</b> <b>C2</b>`, said: said.text, failed, whole: true});
+        expect(said).toMatchObject({text: `hubv2_rel_${kind} <b>C1</b> <b>C2</b>`, said: said.text, failed, whole: true});
+        // In its parts too, where it may be cut: what went wrong is not.
+        expect(said.parts?.map(({text}) => text).join('')).toBe(failed ? undefined : said.text);
+    });
+
+    it('come in parts that know the names in the order the language has them, whatever these are', () => {
+        const other = {...labels, 'hubv2_rel_made': '"{$a->b}" with "{$a->a}".'} as unknown as Labels;
+        const {parts} = relationWords(other, RELATE, {kind: 'made', undo: true, after: []},
+            (id) => ['', '" with "', '{$a->b}'][id]);
+        expect(parts?.map(({text, name}) => [text, name])).toEqual([['"', false], ['{$a->b}', true], ['" with "', false],
+            ['" with "', true], ['".', false]]);
     });
 
     it('of a refusal say which way it was and why, when there is a why', () => {

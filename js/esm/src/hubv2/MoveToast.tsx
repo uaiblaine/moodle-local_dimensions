@@ -24,7 +24,8 @@
  * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
  * wrong stays until it is closed, also once the time of what is told under it is up. So does what leads somewhere else than back.
  *
- * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
+ * A name too long for the line is cut, and the position after it is not: it goes to a line of its own. What became of two is read
+ * whole; in a low window while they are related one pair after another it is one line, whose names are cut (the stylesheet).
  *
  * @module     local_dimensions/hubv2/MoveToast
  * @copyright  2026 Anderson Blaine
@@ -65,13 +66,14 @@ export type MoveToastProps = {
  * @param {object} toast The message.
  * @returns {string} The classes.
  */
-const classOf = ({failed, notice, undo, standing, whole}: Toast): string => {
+const classOf = ({failed, notice, undo, standing, whole, parts}: Toast): string => {
     const wrong = failed || standing.length > 0;
     if (!wrong && !notice && !whole) {
         return 'local-dimensions-hubv2-movetoast';
     }
-    return wrong || undo ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
+    const read = wrong || undo ? 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole'
         : 'local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told';
+    return !wrong && parts ? `${read} local-dimensions-hubv2-movetoast--named` : read;
 };
 
 /**
@@ -82,11 +84,17 @@ const classOf = ({failed, notice, undo, standing, whole}: Toast): string => {
  */
 const Told = ({labels, item, tail = '', onAgain}: {labels: Labels, item: Standing, tail?: string,
     onAgain: (flight: Lost) => void}): ReactNode => {
-    const {text, said, flight} = item;
+    const {text, said, flight, parts} = item;
     return (
         <>
             {tail === '' ? (
-                <p className="local-dimensions-hubv2-movetoast-text" title={said}>{text}</p>
+                <p className="local-dimensions-hubv2-movetoast-text" title={said}>
+                    {parts ? parts.map((part, index) => (
+                        <span key={index} className={part.name ? 'local-dimensions-hubv2-movetoast-name' : undefined}>
+                            {part.text}
+                        </span>
+                    )) : text}
+                </p>
             ) : (
                 <p className="local-dimensions-hubv2-movetoast-text local-dimensions-hubv2-movetoast-split" title={said}>
                     <span className="local-dimensions-hubv2-movetoast-where">

@@ -56,6 +56,20 @@ export type MapToolsProps = {
 const percentOf = (viewport: Viewport): number => Math.round(viewport.zoom * 100);
 
 /**
+ * The classes of a button: an icon's, or one as wide as its words.
+ *
+ * @param {object} tool The tool.
+ * @returns {string} The classes.
+ */
+const looksOf = ({text, word}: Tool): string => {
+    if (text !== undefined) {
+        return 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-percent local-dimensions-tip';
+    }
+    return word === undefined ? 'local-dimensions-hubv2-iconbtn local-dimensions-tip'
+        : 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-worded local-dimensions-tip';
+};
+
+/**
  * No view is that of the whole tree, where nobody says which is.
  *
  * @returns {boolean} False.
@@ -106,8 +120,7 @@ const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}:
                 buttons.current[tool.id] = element;
             }}
             type="button"
-            className={tool.text === undefined ? 'local-dimensions-hubv2-iconbtn local-dimensions-tip'
-                : 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-percent local-dimensions-tip'}
+            className={looksOf(tool)}
             data-tool={tool.id}
             data-dim-tip={tool.tip}
             aria-label={tool.name}
@@ -122,6 +135,7 @@ const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}:
             }}
         >
             {tool.text ?? <i className={`fa ${tool.icon}`} aria-hidden="true" />}
+            {tool.word === undefined ? null : <span>{tool.word}</span>}
         </button>
     );
 

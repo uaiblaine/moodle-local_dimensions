@@ -44,13 +44,14 @@ export type Picked = {ids: number[], anchor: number | null, base: number[]};
 export const NONE: Picked = {ids: [], anchor: null, base: []};
 
 /**
- * Whether a person may pick now: whoever manages the framework's competencies, and not while a new parent is being picked.
+ * Whether a person may pick now: whoever manages the framework's competencies, and not while a press means something else, a new
+ * parent or one of two to relate.
  *
  * @param {boolean} canmanage Whether the viewer manages them.
- * @param {number|null} moving The competency whose new parent is being picked, null for none.
+ * @param {boolean} taken Whether a press means something else.
  * @returns {boolean} Whether they may.
  */
-export const mayPick = (canmanage: boolean, moving: number | null): boolean => canmanage && moving === null;
+export const mayPick = (canmanage: boolean, taken: boolean): boolean => canmanage && !taken;
 
 /**
  * The competencies of the walk, in its order: the rows a range runs over.

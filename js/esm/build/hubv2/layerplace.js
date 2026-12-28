@@ -1,4 +1,4 @@
-import{useEffect as s,useRef as a}from"react";/**
+import{useEffect as l,useRef as s}from"react";/**
  * Putting a layer that is measured on the page where it goes.
  *
  * Safari on a phone was seen to leave a menu where it had been measured, at the window's corner, for the eye and for the finger,
@@ -8,4 +8,4 @@ import{useEffect as s,useRef as a}from"react";/**
  * @module     local_dimensions/hubv2/layerplace
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const i=(e,n,o)=>{const t=o&&!e.contains(document.activeElement);t&&(e.style.display="none",e.getBoundingClientRect()),Object.entries(n).forEach(([r,c])=>{e.style[r]=`${c}px`}),t&&(e.style.display="")},u=()=>{const e=a(!0);return s(()=>{e.current=!1},[]),e};export{i as putLayer,u as useFresh};
+ */const i=(e,o,r)=>{const t=r&&!e.contains(document.activeElement);t&&(e.style.display="none",e.getBoundingClientRect()),Object.entries(o).forEach(([c,n])=>{e.style[c]=n===null?"":`${n}px`}),t&&(e.style.display="")},m=()=>{const e=s(!0);return l(()=>{e.current=!1},[]),e};export{i as putLayer,m as useFresh};

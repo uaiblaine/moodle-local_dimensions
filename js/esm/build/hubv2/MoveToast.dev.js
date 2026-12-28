@@ -13,7 +13,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * What went well is told for twenty seconds, and as long as the pointer or the focus is on the message; what went
  * wrong stays until it is closed, also once the time of what is told under it is up. So does what leads somewhere else than back.
  *
- * A name too long for the line is cut, and the position after it is not: it goes to a line of its own.
+ * A name too long for the line is cut, and the position after it is not: it goes to a line of its own. What became of two is read
+ * whole; in a low window while they are related one pair after another it is one line, whose names are cut (the stylesheet).
  *
  * @module     local_dimensions/hubv2/MoveToast
  * @copyright  2026 Anderson Blaine
@@ -22,45 +23,50 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 import { Fragment as Fragment2, useEffect, useRef, useState } from "react";
 import { useRoom } from "./useroom";
 const TOLD = 2e4;
-const classOf = /* @__PURE__ */ __name(({ failed, notice, undo, standing, whole }) => {
+const classOf = /* @__PURE__ */ __name(({ failed, notice, undo, standing, whole, parts }) => {
   const wrong = failed || standing.length > 0;
   if (!wrong && !notice && !whole) {
     return "local-dimensions-hubv2-movetoast";
   }
-  return wrong || undo ? "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole" : "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told";
+  const read = wrong || undo ? "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--whole" : "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told";
+  return !wrong && parts ? `${read} local-dimensions-hubv2-movetoast--named` : read;
 }, "classOf");
 const Told = /* @__PURE__ */ __name(({ labels, item, tail = "", onAgain }) => {
-  const { text, said, flight } = item;
+  const { text, said, flight, parts } = item;
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
-    tail === "" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text", title: said, children: text }, void 0, false, {
+    tail === "" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text", title: said, children: parts ? parts.map((part, index) => /* @__PURE__ */ jsxDEV("span", { className: part.name ? "local-dimensions-hubv2-movetoast-name" : void 0, children: part.text }, index, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-      lineNumber: 89,
+      lineNumber: 93,
+      columnNumber: 25
+    })) : text }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
+      lineNumber: 91,
       columnNumber: 17
     }) : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text local-dimensions-hubv2-movetoast-split", title: said, children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-movetoast-where", children: text.slice(0, -tail.length).trimEnd() }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-        lineNumber: 92,
+        lineNumber: 100,
         columnNumber: 21
       }),
       " ",
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-movetoast-tail", children: tail }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-        lineNumber: 96,
+        lineNumber: 104,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-      lineNumber: 91,
+      lineNumber: 99,
       columnNumber: 17
     }),
     flight ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: () => onAgain(flight), children: labels.hubv2_move_readagain }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-      lineNumber: 100,
+      lineNumber: 108,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-    lineNumber: 87,
+    lineNumber: 89,
     columnNumber: 9
   });
 }, "Told");
@@ -102,16 +108,16 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
       children: [
         [...toast.standing, toast].map((item) => /* @__PURE__ */ jsxDEV(Fragment2, { children: /* @__PURE__ */ jsxDEV(Told, { labels, item, tail: item === toast ? toast.tail : "", onAgain }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 159,
+          lineNumber: 167,
           columnNumber: 21
         }) }, item.serial, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 158,
+          lineNumber: 166,
           columnNumber: 17
         })),
         toast.undo ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-movetoast-button", onClick: onUndo, children: toast.notice?.way ?? labels.hubv2_undo }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-          lineNumber: 163,
+          lineNumber: 171,
           columnNumber: 17
         }) : null,
         toast.going && toast.standing.length === 0 ? null : /* @__PURE__ */ jsxDEV(
@@ -123,7 +129,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
             onClick: onClose,
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-              lineNumber: 171,
+              lineNumber: 179,
               columnNumber: 21
             })
           },
@@ -131,7 +137,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-            lineNumber: 169,
+            lineNumber: 177,
             columnNumber: 17
           }
         )
@@ -141,7 +147,7 @@ const MoveToast = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MoveToast.tsx",
-      lineNumber: 148,
+      lineNumber: 156,
       columnNumber: 9
     }
   );

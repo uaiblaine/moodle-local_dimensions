@@ -15,7 +15,7 @@
 
 /**
  * The pointer's gestures on an item: which presses are the item's, which two make a double click, and how far one goes before
- * it is no click any more.
+ * it is no click any more; and what a key held down is to a button.
  *
  * The first click of a double click selects the item, and the toolbar it pins can come up under the pointer: the
  * second click then lands on a button the person never aimed at. It is read here as the second press on the item.
@@ -81,6 +81,20 @@ export const pressAfter = (first: Press | null, next: Press): Press =>
  * @returns {boolean} Whether it does.
  */
 export const ownsPress = (target: Element): boolean => target.closest(OWN_PRESS) !== null;
+
+/**
+ * Do nothing at the repeats of a key that is held: what it would press by then is another button, or another choice.
+ *
+ * @param {object} event The key event.
+ * @returns {boolean} Whether it was one.
+ */
+export const heldKey = (event: Pick<KeyboardEvent, 'repeat' | 'key' | 'preventDefault'>): boolean => {
+    const held = event.repeat && (event.key === 'Enter' || event.key === ' ');
+    if (held) {
+        event.preventDefault();
+    }
+    return held;
+};
 
 /**
  * Whether an element is a text field, where a right click keeps the browser's menu.

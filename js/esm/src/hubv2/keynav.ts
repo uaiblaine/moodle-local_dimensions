@@ -285,7 +285,8 @@ export type NameInfo = {
     lens?: string,
     // Its findings while the checker is open, in words ("2 findings"); '' or absent for none.
     findings?: string,
-    // The word saying it is picked for the bulk dock, when it is; '' or absent otherwise.
+    // The word saying it is picked for the bulk dock, or chosen while a press links two, or why it cannot be; '' or absent
+    // otherwise.
     picked?: string,
 };
 

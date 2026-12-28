@@ -26,6 +26,7 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import {createRef} from 'react';
 import {MARK_CLASSES} from '../../src/hubv2/lenses';
 import type {ItemMark} from '../../src/hubv2/lenses';
+import type {LinkLook} from '../../src/hubv2/linkmode';
 import Outline from '../../src/hubv2/Outline';
 import type {OutlineActions, OutlineProps} from '../../src/hubv2/Outline';
 import {outlineRows} from '../../src/hubv2/outlinerows';
@@ -124,6 +125,43 @@ const said = (key: string): string => document.getElementById(row(key).getAttrib
 
 const lensmark = (className: string): ItemMark => ({className, line: '', full: '', said: 'lens words', icon: '',
     meta: {text: '7', icon: '', dashed: false}});
+
+describe('the rows while a press links two', () => {
+    const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen'}],
+        [ROOT, {look: 'refused', words: 'NO', said: 'NO'}]]);
+
+    it('show who is chosen and who cannot be, say it, and have no box', () => {
+        const {again} = draw({link: (id) => looks.get(id) ?? null});
+        expect(row('c1')).toHaveClass('local-dimensions-hubv2-orow-link-first');
+        expect(said('c1')).toContain('chosen');
+        expect(row('f')).toHaveClass('local-dimensions-hubv2-orow-link-refused');
+        expect(row('f')).toHaveAttribute('aria-disabled', 'true');
+        expect(said('f')).toContain('NO');
+        expect([row('c11').className.includes('-link-'), row('c11').hasAttribute('aria-disabled')]).toEqual([false, false]);
+        expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(0);
+        again({});
+        expect(row('f')).not.toHaveAttribute('aria-disabled');
+        expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(3);
+    });
+
+    it('leave the row of a branch that was lost what it is: no end of a link, and pressed to try again', () => {
+        const tree = setExpanded(createTree({items: [node(1, ROOT, RULED)], total: 1}), 1, true);
+        const link = jest.fn((): LinkLook => ({look: 'open', words: 'Press', said: ''}));
+        const {actions} = draw({link, rows: outlineRows(failBranch(tree, 1), 'Framework')});
+        expect(link.mock.calls).toEqual([[ROOT], [1]]);
+        expect([row('m1').className.includes('-link-'), row('m1').hasAttribute('aria-disabled')]).toEqual([false, false]);
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_branch_failed hubv2_insights_retry');
+        fireEvent.click(row('m1'));
+        expect((actions.loadMore as jest.Mock).mock.calls).toEqual([[1]]);
+        expect(actions.activate).not.toHaveBeenCalled();
+    });
+
+    it('have the toolbar of a relation under them, between the message and the legend', () => {
+        draw({message: <p>message</p>, line: <p>line</p>, legend: <p>legend</p>});
+        const stand = document.querySelector('.local-dimensions-hubv2-treestand');
+        expect([...stand?.children ?? []].map((part) => part.textContent)).toEqual(['message', 'line', 'legend']);
+    });
+});
 
 describe('the head of the outline', () => {
     it('is left out where the view options have its tools, and still names the region', () => {

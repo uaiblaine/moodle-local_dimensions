@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {renderHook} from '@testing-library/react';
+import {act, renderHook} from '@testing-library/react';
 import {REDRAW_EVENT} from '../../src/hubv2/selection';
 import {useRedraw} from '../../src/hubv2/useredraw';
 
@@ -38,17 +38,25 @@ describe('a workspace on the page', () => {
         const order: string[] = [];
         const task = (): number => order.push('drawn');
         const before = (): number => order.push('before');
-        const {rerender, unmount} = renderHook(({open}) => useRedraw({busy: () => open, before}, [open]),
+        const {rerender, unmount, result} = renderHook(({open}) => useRedraw({busy: () => open, before}, [open]),
             {initialProps: {open: false}});
-        expect(ask(task)).toBe(false);
+        act(() => {
+            expect(ask(task)).toBe(false);
+        });
         expect(order).toEqual(['before', 'drawn']);
+        expect(result.current).toBe(false);
 
         rerender({open: true});
-        expect(ask(task)).toBe(false);
+        act(() => {
+            expect(ask(task)).toBe(false);
+        });
         rerender({open: true});
         expect(order).toHaveLength(2);
+        // And says that it waits, for whoever has something to do about it.
+        expect(result.current).toBe(true);
         rerender({open: false});
         expect(order).toEqual(['before', 'drawn', 'before', 'drawn']);
+        expect(result.current).toBe(false);
 
         // Once it is gone nobody answers for it.
         unmount();
