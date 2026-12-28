@@ -28,8 +28,7 @@
 import {useEffect} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {EdgeLabelRenderer} from '../../vendor/xyflow/xyflow.js';
-import {CARD} from './graph';
-import type {Point} from './layout';
+import type {Rect} from './keynav';
 import type {PlacedLine} from './relationlines';
 import {useLinePointer} from './uselinepointer';
 import type {PointerFacts} from './uselinepointer';
@@ -44,7 +43,7 @@ const STATES = ['data-line', 'data-line-over', 'data-line-open'];
 /** The layer's props. */
 export type LineMarksProps = PointerFacts & {
     canvas: RefObject<HTMLElement | null>,
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     // The line whose toolbar is open.
     open: string | null,
 };
@@ -55,13 +54,13 @@ export type LineMarksProps = PointerFacts & {
  * @param {object} props The props.
  * @returns {ReactNode} Its drawing.
  */
-const Marked = ({line, on, positions}: {line: PlacedLine, on: boolean, positions: Record<string, Point>}): ReactNode => (
+const Marked = ({line, on, boxes}: {line: PlacedLine, on: boolean, boxes: Record<string, Rect>}): ReactNode => (
     <g className={`local-dimensions-hubv2-linemark${on ? ' local-dimensions-hubv2-linemark--on' : ''}${
         line.away ? ' local-dimensions-hubv2-linemark--away' : ''}`}>
         <path d={line.curve.path} />
-        {[...new Set([line.from, line.to])].filter((key) => positions[key]).map((key) => (
-            <rect key={key} x={positions[key].x - OFF} y={positions[key].y - OFF} width={CARD.width + 2 * OFF}
-                height={CARD.height + 2 * OFF} rx={RADIUS} />
+        {[...new Set([line.from, line.to])].filter((key) => boxes[key]).map((key) => (
+            <rect key={key} x={boxes[key].x - OFF} y={boxes[key].y - OFF} width={boxes[key].width + 2 * OFF}
+                height={boxes[key].height + 2 * OFF} rx={RADIUS} />
         ))}
     </g>
 );
@@ -72,7 +71,7 @@ const Marked = ({line, on, positions}: {line: PlacedLine, on: boolean, positions
  * @param {object} props The props.
  * @returns {ReactNode} The layer, or nothing.
  */
-const LineMarks = ({canvas, positions, open, ...pointer}: LineMarksProps): ReactNode => {
+const LineMarks = ({canvas, boxes, open, ...pointer}: LineMarksProps): ReactNode => {
     const over = useLinePointer(canvas, pointer);
     const marked = [open, over === open ? null : over]
         .flatMap((key) => (key === null ? [] : pointer.lines.filter((line) => line.key === key)));
@@ -86,7 +85,7 @@ const LineMarks = ({canvas, positions, open, ...pointer}: LineMarksProps): React
     return marked.length === 0 ? null : (
         <EdgeLabelRenderer>
             <svg className="local-dimensions-hubv2-linemarks" aria-hidden="true">
-                {marked.map((line) => <Marked key={line.key} line={line} on={line.key === open} positions={positions} />)}
+                {marked.map((line) => <Marked key={line.key} line={line} on={line.key === open} boxes={boxes} />)}
             </svg>
         </EdgeLabelRenderer>
     );

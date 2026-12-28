@@ -24,25 +24,28 @@ own small version.
 | **Preventing cycles** (`isValidConnection`) | "Change parent" by connector: from a child to its new parent, refused where it would make a circle, asked first where a rule would be erased | tried | S8 |
 | **Layout** | Four arrangements, section 2 | tried | S9 |
 | **Node position animation** (idea only) | Cards glide to their new place, their edges with them, so one can follow what moved. Off for reduced motion | tried | S9 |
-| **Contextual zoom** | From afar a card keeps only its name, then only its colour, and the first level's names stay readable | tried | S9 |
+| **Contextual zoom** | From afar a card keeps only its name, then only its colour, and the first level's names stay readable. Built: all of the card from 62 %, its name from 34, its colour under it; what a step does not show is not in the page, since hiding it saves nothing | built in `2026100584` | S9 |
 | **Sub flows and labelled groups** (idea only) | The frame around each domain in the board arrangement | tried | S9 |
 | **Selection by rectangle** (`selectionOnDrag`, `onSelectionEnd`) | Pick many by area, for the bulk dock: a tool on the canvas toolbar, or Shift and drag | tried | S6 |
 | **Viewport portal** (`ViewportPortal`) | The level headings move with the drawing. Today the plugin keeps them in step by hand (`ColumnHeads.tsx`, 139 lines) | tried | S4 |
 | **Node search**, `setCenter` with a duration | A result opens its branch and the view travels to it | tried | S5 |
 | **Focus on a branch** (I4 of November; `fitView`) | "Show only this branch", with a chip to come back | tried | S9 |
 | **Computing flows** | **Simulating a rule**: mark children as proficient, watch the points add up, and see what the rule's outcome does then (section 5). Nothing is saved | tried | S10 |
-| **Only visible elements** (`onlyRenderVisibleElements`) | Large frameworks draw only what is in view. The guide warns it costs something in small ones. The prototype turns it on above 220 cards, a guess to be measured in S9 | tried | S9 |
+| **Only visible elements** (`onlyRenderVisibleElements`) | Large frameworks draw only what is in view. The guide warns it costs something in small ones. The prototype turned it on above 220 cards. Built above 200, with each card's size and the ends of its lines told beforehand (`measured`, `handles`), or the library makes every card once to measure it, and with `dragging` on those that must stay in the page. Both are details of 13.1.0 | built in `2026100584` | S9 |
 
 ## 2. Arrangements
+
+What stands is in `s9-arrangements.md`, the design of S9. It settles two things of this section otherwise: the network is laid in columns by how many
+steps a competency is from its most related one, since forces ran 28 to 47 % of the lines under a card and columns run none; and top down is out.
 
 All four are calculated from the tree. No position is saved, so no table is needed, and everybody sees the same drawing.
 
 | Arrangement | Good for | Not good for | Recommendation |
 |---|---|---|---|
 | **Columns** (today's) | Editing. Levels are columns, names read across | Seeing everything: HUBUX with every branch open is 2,700 px tall | Stays the default |
-| **Board by domain** | Seeing the whole framework at once: the 43 competencies of HUBUX fit one screen at 65 % (1,416 by 602 px). Comparing domains, finding thin ones | Large frameworks: the prototype stops opening every branch at 260 competencies, a guess to be measured in S9; relations, whose lines would cross everything | **Add** |
+| **Board by domain** | Seeing the whole framework at once: the 43 competencies of HUBUX fit one screen at 65 % (1,416 by 602 px). Comparing domains, finding thin ones | Large frameworks: the prototype stops opening every branch at 260 competencies, a guess that S9 answers with 500, read by whole levels; relations, whose lines would cross everything | **Add** |
 | **Network of relations** | Seeing who relates to whom, whatever the domain. Shows only competencies that have a relation | Reading the hierarchy | **Add**, reached from the Relations lens too |
-| **Top down** | Showing a small framework to other people, as an organisation chart | Editing: two levels of HUBUX are 4,100 px wide, three are 6,400 | **Add last**, or leave out |
+| **Top down** | Showing a small framework to other people, as an organisation chart | Editing: two levels of HUBUX are 4,100 px wide, three are 6,400 | **Left out** (`s9-arrangements.md`): the board answers the same need on one screen |
 
 **No layout library.** The guide compares dagre (about 40 KB), d3-hierarchy (15 KB), d3-force (16 KB) and ELK (1.4 MB,
 asynchronous). The plugin's own `layoutTree()` is 40 lines and places equal cards of one tree exactly; the top-down

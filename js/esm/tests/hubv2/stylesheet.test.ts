@@ -28,9 +28,10 @@ import {GRID} from '../../src/hubv2/layout';
 import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, BOX_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
-import {TOOLS_ZOOM} from '../../src/hubv2/toolgroups';
+import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE} from '../../src/hubv2/toolgroups';
 import type {StructureNode} from '../../src/hubv2/types';
 import {FLOATS_PROPERTY} from '../../src/hubv2/usefloats';
+import {ZOOM_STEPS, zoomValue} from '../../src/hubv2/viewportfeed';
 import {LEAST, LOW} from '../../src/hubv2/visibleheight';
 
 const css = readFileSync(join(__dirname, '../../../../styles.css'), 'utf8');
@@ -309,7 +310,7 @@ describe('a card of the map', () => {
     it('keeps the width of the current one\'s edge and of the ring on the screen, however far the map is', () => {
         [`${P}card${P}selected`, `${P}card${P}card-picked`].forEach((card) =>
             expect(rule(card)['--local-dimensions-hubv2-card-edge']).toBe(`round(up, calc(2px / ${ZOOM}), 1px)`));
-        expect(rule(`${P}card-picked ${P}cardpick`).transform).toBe(`scale(calc(1 / ${ZOOM}))`);
+        expect(rule(`${P}cardpick`).transform).toBe(`scale(calc(1 / ${ZOOM}))`);
         expect(rule('.local-dimensions-hubv2 .react-flow__node:focus-visible')).toEqual({
             'outline-width': `round(up, calc(var(--local-dimensions-focus-width) / ${ZOOM}), 1px)`,
             'outline-style': 'solid',
@@ -320,6 +321,124 @@ describe('a card of the map', () => {
         // After what a lens and a pick paint, which weigh the same.
         expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`\n${P}card${P}card-picked {`));
         expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`${P}swatchbox${P}lens-quiet {`));
+    });
+});
+
+describe('a card from far away', () => {
+    const P = '.local-dimensions-hubv2-';
+    const ZOOM = 'var(--local-dimensions-hubv2-zoom)';
+    const NAMES = `${P}card-names > ${P}open`;
+
+    /**
+     * How wide what is pressed is on the screen at a zoom, by the least the stylesheet gives it.
+     *
+     * @param {string} least The declaration.
+     * @param {number} zoom The zoom.
+     * @returns {number} The width, in pixels.
+     */
+    const wide = (least: string, zoom: number): number => {
+        const [, fixed, by] = (/^max\(([\d.]+)px, calc\(([\d.]+)px \/ var\(--local-dimensions-hubv2-zoom\)\)\)$/).exec(least) ?? [];
+        return Math.max(Number(fixed), Number(by) / Number(zoomValue(zoom))) * zoom;
+    };
+
+    it('has a button of 24 pixels of the screen for as long as it has one, and of 44 for a finger', () => {
+        const least = '--local-dimensions-hubv2-open-least';
+        const [mouse, finger] = rules.filter(({names}) => names.includes(`${P}open`)).map(({body}) =>
+            (new RegExp(`${least}: ([^;]+);`)).exec(body)?.[1] ?? '').filter((value) => value !== '');
+        expect(rule(`${P}open`)['min-width']).toBe(`var(${least})`);
+        for (let percent = 34; percent <= 150; percent++) {
+            expect([percent, wide(mouse, percent / 100) >= 24]).toEqual([percent, true]);
+        }
+        for (let percent = 62; percent <= 150; percent++) {
+            expect([percent, wide(finger, percent / 100) >= 44]).toEqual([percent, true]);
+        }
+        // And as tall as the card: it is let out of the card's own padding, at both steps.
+        expect(rule(`${P}open`)).toMatchObject({'align-self': 'stretch', 'margin': 'calc(-0.5rem - 1px)'});
+        expect(rule(`${P}card`).padding).toBe('calc(0.5rem + 1px)');
+        expect([rule(`${P}card${P}card-names`).padding, rule(NAMES).margin]).toEqual(['2px 6px', '-2px -6px -2px 0']);
+        // A strip takes the foot of the card from the name, and not from what is pressed.
+        const reached = `${P}card-names${P}card-reached`;
+        expect([rule(reached)['padding-block'], rule(`${reached} > ${P}open`)['margin-block']])
+            .toEqual(['0 calc(8px + 3px)', '0 calc(-8px - 3px)']);
+        expect(rule(`${P}cardpick`)).toMatchObject({padding: '0.25rem', transform: `scale(calc(1 / ${ZOOM}))`});
+    });
+
+    it('has a name of 9 or 10 pixels of the screen, and two lines of it in the card at every zoom that shows it', () => {
+        const title = `${P}card-names ${P}card-title`;
+        expect(rule(title)).toMatchObject({'font-size': `calc(10px / ${ZOOM})`, 'line-height': '1.1'});
+        const low = `${P}canvas[data-zoomstep="0.34"] ${title}`;
+        expect(rule(low)).toMatchObject({'font-size': `calc(9px / ${ZOOM})`, 'line-height': '1.05'});
+        // Under it the strip and what is left under that.
+        const room = CARD.height - parseFloat(rule(`${P}card-reach`).height) - parseFloat(rule(`${P}card-reach`).bottom);
+        ZOOM_STEPS.filter((step) => step >= 0.34 && step <= 0.5).forEach((step) => {
+            const {'font-size': size, 'line-height': line} = rule(step === 0.34 ? low : title);
+            expect(2 * parseFloat(size.slice(5)) / step * Number(line)).toBeLessThanOrEqual(room);
+        });
+    });
+
+    it('has its name over what is free round it from furthest off, and touches no other card', () => {
+        const px = (value: string): number => [...value.matchAll(/(\d+)px/g)].reduce((sum, [, number]) => sum + Number(number), 0);
+        const far = rule(`${P}card${P}card-far`);
+        const [over, before] = [parseFloat(far.margin), parseFloat(far['margin-inline-start'])];
+        expect([px(far.height), px(far.width)]).toEqual([CARD.height - 2 * over, 264]);
+        // Two of them, one over the other; and one beside the next column.
+        expect(px(far.height) + over).toBeLessThan(GRID.rowHeight);
+        expect(px(far.width) + before).toBeLessThan(GRID.columnWidth);
+        // The focus's ring is round it, and not round the box under it.
+        expect(rule(`.local-dimensions-hubv2 .react-flow__node:focus-visible > ${P}card-far`)).toMatchObject({
+            'outline-width': `round(up, calc(var(--local-dimensions-focus-width) / ${ZOOM}), 1px)`,
+            'outline-offset': `calc(2px / ${ZOOM})`});
+        expect(rule(`.local-dimensions-hubv2 .react-flow__node${P}nodefar:focus-visible`)['outline-offset'])
+            .toBe(`calc(-1 * var(--local-dimensions-focus-width) / ${ZOOM})`);
+    });
+
+    it('has a strip of a third, two thirds or all of what it has, on the card and on its swatch', () => {
+        const width = (selector: string): string => rule(selector).width;
+        const strip = `${P}card-reach`;
+        expect([1, 2].map((reach) => width(`${strip}${strip}-${reach}`)).concat(width(strip)))
+            .toEqual(['calc((100% - 16px) / 3)', 'calc((100% - 16px) * 2 / 3)', 'calc(100% - 16px)']);
+        const swatch = `${P}swatchbox-far > ${strip}`;
+        expect([1, 2].map((reach) => width(`${swatch}${strip}-${reach}`)).concat(width(swatch)))
+            .toEqual(['calc((100% - 2px) / 3)', 'calc((100% - 2px) * 2 / 3)', 'calc(100% - 2px)']);
+        // Inside each, and hearing no press.
+        expect(parseFloat(rule(strip)['inset-inline-start'])).toBe(16 / 2);
+        expect(rule(strip)['pointer-events']).toBe('none');
+    });
+
+    it('is known in the legend by the edge it has there, where it has no strip', () => {
+        const [EDGE, box] = ['--local-dimensions-hubv2-card-edge', `${P}swatchbox`];
+        const [counted, quiet] = [`${P}lens-counted`, `${P}lens-quiet`];
+        // In whole pixels of the screen: twice as wide on what a rule counts, from where a card is its name alone.
+        ['names', 'block'].forEach((step) =>
+            expect(says(`${P}card-${step}${counted}`)).toContain(`${EDGE}: round(up, calc(2px / `));
+        expect(rule(`${box}-far${counted}`)[EDGE]).toBe('2px');
+        expect(says(`${P}card${P}card-block`)).toContain(`${EDGE}-colour: var(--local-dimensions-ink-muted);`);
+        expect(rule(`${box}-block${quiet}`)[`${EDGE}-colour`]).toBe('var(--local-dimensions-ink-muted)');
+        // The lens leaves both to the card it is on.
+        expect(says(`${P}card${quiet}`)).toMatch(/background-color/);
+        expect(says(`${P}card${quiet}`)).not.toContain(EDGE);
+    });
+
+    it('gives way to a lens, to what is picked and to what is current, whose rules come later and weigh the same', () => {
+        const at = (selector: string): number => css.indexOf(`\n${selector}`);
+        const block = at(`${P}card${P}card-block {`);
+        expect(block).toBeGreaterThan(0);
+        [`${P}card${P}lens-mid,`, `${P}card${P}card-picked {`, `${P}card${P}selected {`].forEach((later) =>
+            expect([later, at(later) > block]).toEqual([later, true]));
+        expect(at(`${P}card${P}card-far {`)).toBeGreaterThan(block);
+        // The current one's edge is parted from whatever colour the block is of.
+        expect(rule(`${P}card${P}selected${P}card-block::before`)['box-shadow'])
+            .toBe(`inset 0 0 0 calc(1px / ${ZOOM}) var(--local-dimensions-surface)`);
+    });
+});
+
+describe('a menu where there are no keys', () => {
+    it('shows none, nor does the list of the commands, and the list of the keys goes on showing them', () => {
+        const block = css.slice(css.indexOf('@media (hover: none) and (pointer: coarse) {\n    .local-dimensions-hubv2-menu'));
+        const [names, body] = block.slice(block.indexOf('{') + 1, block.indexOf('}')).split('{');
+        expect(names.split(',').map((name) => name.trim())).toEqual(['menu', 'palette-list'].map((list) =>
+            `.local-dimensions-hubv2-${list} .local-dimensions-hubv2-keys`));
+        expect(body.trim()).toBe('display: none;');
     });
 });
 
@@ -445,6 +564,12 @@ describe('a narrow workspace', () => {
         const left = (zoom: number): number => (GRID.rowHeight - CARD.height + CARD.height / 2) * zoom - (box - overlap);
         expect(left(TOOLS_ZOOM)).toBeGreaterThanOrEqual(0);
         expect(left(TOOLS_ZOOM - 0.01)).toBeLessThan(0);
+        // A mouse's, on a wide page: 28 px of button in the same box.
+        const fine = px(rule(`${P}tools ${P}iconbtn`).height) + 2 * px(rule(`${P}tools`).padding) + 2;
+        const wide = (zoom: number): number => (GRID.rowHeight - CARD.height + CARD.height / 2) * zoom - (fine - overlap);
+        expect(fine).toBe(36);
+        expect(wide(TOOLS_ZOOM_WIDE)).toBeGreaterThanOrEqual(0);
+        expect(wide(TOOLS_ZOOM_WIDE - 0.01)).toBeLessThan(0);
     });
 
     it('decides nothing of an item\'s toolbar by the window\'s width', () => {
@@ -854,6 +979,18 @@ describe('a name that is cut', () => {
     });
 });
 
+it('leaves what is in the rows of a long tree for later, each as tall as it is by its own rule', () => {
+    const [ROW, MANYROWS] = ['.local-dimensions-hubv2-orow', '.local-dimensions-hubv2-tree--many > .local-dimensions-hubv2-orow'];
+    expect(rule(MANYROWS)).toEqual({'content-visibility': 'auto', 'contain-intrinsic-size': `auto ${rule(ROW)['min-height']}`});
+    // That cuts what hangs out of a row: none lets anything out but one with a toolbar, whose tooltips do, and it is left whole.
+    expect(rule(ROW).overflow).toBe('hidden');
+    const TOOLED = `${ROW}-tooled`;
+    expect([rule(`${ROW}${TOOLED}`).overflow, rule(MANYROWS.replace(ROW, TOOLED))['content-visibility']])
+        .toEqual(['visible', 'visible']);
+    expect(rules.filter(({body}) => body.includes('overflow: visible')).flatMap(({names}) => names)
+        .filter((name) => name.includes(ROW))).toEqual([`${ROW}${TOOLED}`]);
+});
+
 describe('the lines of the relations', () => {
     const P = '.local-dimensions-hubv2-';
     const PATH = '.react-flow__edge-path';
@@ -879,8 +1016,27 @@ describe('the lines of the relations', () => {
         expect(css.indexOf(`\n${CROWD}--own ${PATH} {`)).toBeGreaterThan(css.indexOf(`\n${CROWD} ${PATH} {`));
     });
 
+    it('are thin and whole where they are drawn as one, those that lead elsewhere fainter, as in a crowd of elements', () => {
+        const one = says(`${P}linecrowd path`);
+        expect(one).toMatch(/stroke-width: calc\(1px \/ var\(--local-dimensions-hubv2-zoom\)\)/);
+        expect(one).toMatch(/fill: none/);
+        expect(one).not.toMatch(/dasharray/);
+        expect(says(`${P}linecrowd ${P}linecrowd-away`)).toMatch(/stroke-opacity: 0\.55/);
+        expect(says(`${P}linecrowd`)).toMatch(/overflow: visible/);
+    });
+
+    it('lie by the numbers of maplayers.ts: nothing between them and the cards makes a ground of its own', () => {
+        ['.react-flow__edges', '.react-flow__edgelabel-renderer', '.react-flow__nodes', `${P}linemarks`, `${P}linecrowd`]
+            .forEach((layer) => {
+                const said = says(layer) + says(`.local-dimensions-hubv2 ${layer}`);
+                expect(said).not.toBe('');
+                expect(said).not.toMatch(/z-index|isolation|filter|will-change/);
+            });
+    });
+
     it('go faint together while one is marked, and a card\'s toolbar leaves its place to an open one\'s', () => {
         expect(says(`${P}canvas[data-line] .react-flow__edges`)).toMatch(/opacity: 0\.35/);
+        expect(says(`${P}canvas[data-line] ${P}linecrowd`)).toMatch(/opacity: 0\.35/);
         expect(says(`${P}canvas[data-line-open] ${P}cardtools`)).toMatch(/visibility: hidden/);
     });
 
@@ -1023,6 +1179,8 @@ describe('forced colours', () => {
         ['the button whose menu is open', `${P}iconbtn[aria-expanded="true"]`, /border: 1px solid highlight/],
         ['a tooltip', '.local-dimensions-tip::after', /border: 1px solid;/],
         ['the relation\'s line that is open', `${P}linemark--on path`, /stroke: highlight/],
+        ['the button that opens a card', `${P}open::before`, /border: 1px solid;/],
+        ['a lens\'s strip on a card', `${P}card ${P}card-reach`, /background-color: buttontext;[^]*forced-color-adjust: none/],
     ])('show %s, which a ground alone says otherwise', (_, selector, edge) => {
         expect(there.some(([name, body]) => name.endsWith(selector) && edge.test(body))).toBe(true);
     });

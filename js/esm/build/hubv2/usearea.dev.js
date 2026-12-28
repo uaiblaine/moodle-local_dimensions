@@ -77,7 +77,7 @@ const useArea = /* @__PURE__ */ __name((map, drawn, host) => {
       const rect = rectOf(from.current, corner.current);
       const next = caught(
         { ...rect, x: rect.x - origin.left, y: rect.y - origin.top },
-        latest.current.positions(),
+        latest.current.boxes(),
         latest.current.viewport()
       );
       place();

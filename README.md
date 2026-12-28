@@ -134,6 +134,17 @@ everything** and **Overview map**, which is hidden until it is asked for; with t
 all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
 
+As the map is zoomed out a card shows what can be read of it. From 62 % up that is all of it; under that its name, in letters as large on the
+screen at any zoom, beside its band and the button that opens it; under 34 % its colour, and the first level alone keeps its names. The whole
+name is the card's tooltip, and what a press, the menu and the keys do is the same at any zoom. What one presses to open a card is never
+under 24 px on the screen, nor under 44 for a finger: where a card is too small for that, the button is in the selected card's toolbar. Under
+50 % (75 % for a finger, and on a narrow page) that toolbar stands at the map's foot, beside the map's own, and covers no other card.
+
+With more than 200 cards on the map only those in sight are in the page, so that a framework of thousands moves as a small one does.
+Nothing else changes: the keys, the search, the check, picking by area, a line drawn past the edge and a press in the outline reach every
+card, and the view goes there first. The page's own search (Ctrl or Cmd with F) finds what is in sight on such a map, and
+every row of the outline.
+
 **Delete** opens one small window at once, and checks what the deletion involves while it is there. When core allows
 it, the window says how many competencies below go too, with their relations and their links to evidence of prior
 learning, and whether the parent's rule is erased; the number is in the button, which no Enter presses by itself. That
@@ -197,7 +208,8 @@ another shape. Nothing of it is written down: a wide page shows again the view t
   **Done**, **Clear selection**, Escape or the same item ends it.
 - **The map opens on one column**, at a size that can be read: the first level, or the one of what is selected. Its tools are zoom out, zoom in and
   **Fit everything**, which leads to the whole tree and, pressed there again, back (**Go to the current one**). Under 75 % the selected
-  card's toolbar stands at the map's foot, where it covers no other card.
+  card's toolbar stands at the map's foot, where it covers no other card. A phone lying down, whose window is low and not narrow, opens its map on
+  one column too.
 - **While competencies are related, or given another parent,** the foot says so and what to do now, with **Done**; once one is chosen for
   another parent, with **Top-level** and **Move to…** too.
 
@@ -284,8 +296,10 @@ The **Lens** button in the workspace's bar opens a menu that puts one question a
 line under each card's name, a quiet mark at each outline row's end, and the same words in what a screen
 reader reads of the card and the row. No answer is given
 by colour alone: an unused competency has a dashed edge, a rule that can never fire a dashed warning
-edge and a triangle, and a rule or a relation an icon. A lens paints in blue-green steps, never in the colour of what is
-selected, and changes neither the view nor the panel.
+edge and a triangle, and a rule or a relation an icon. From 62 % down, where a card has no words for it, a strip along its foot says it by its
+length: a third, two thirds or all of the card, dashed for a rule that can never fire, and the legend's samples have the same strips. What only counts
+towards a rule has none, and an edge twice as wide. A lens
+paints in blue-green steps, never in the colour of what is selected, and changes neither the view nor the panel.
 
 - **Usage**: each competency's own use (a parent's does not add its children's), counted by courses,
   activities, plan templates or learning plans, in four steps (none; 1 to 2; 3 to 5; 6 or more). What is counted is chosen in the
@@ -345,7 +359,7 @@ the toolbar stays under the pointer until the map moves. It covers neither of th
 
 By keyboard, **Relations on the map** in a competency's menu, and in the commands, opens the first of its lines: Left and Right walk
 the toolbar, Enter does what a button says, and Escape gives the focus back to the item. On a narrow page the outline has it too: the
-map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % the toolbar stands at the
+map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % (50 % for a mouse on a wide page) the toolbar stands at the
 map's foot, in the place of the selected card's. It closes as the details, a list of the bar or **Pick several** come. A reader has the lines, the
 names and the command, and undoes nothing. Two are related with **Relate**, below.
 
@@ -366,7 +380,7 @@ the same result:
 
 Two that are related already open their line instead, with **Undo relation** in focus. After each pair **Relate another to "…"** chooses the
 first of it once more, and a button that counts the pairs made in this visit lists them, each with what undoes it, for as long as the
-same framework stays on the page. Every relation of the framework has its line meanwhile, up to 1,500; with more, those of the selected competency
+same framework stays on the page. Every relation of the framework has its line meanwhile, up to 5,000; with more, those of the selected competency
 and of the one chosen. **Done**, the button again, Escape or **Stop relating** in the commands ends it; with one competency chosen the
 first Escape lets go of it. The framework itself is not related to anything, nor is a competency whose move is being saved. The view can
 be changed with the mode on.

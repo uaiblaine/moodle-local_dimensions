@@ -1,1 +1,1 @@
-s/stacked \&\& zoom < TOOLS_ZOOM/zoom < TOOLS_ZOOM/;
+s/TOOLS_ZOOM_WIDE = 0\.5;/TOOLS_ZOOM_WIDE = 0.75;/;

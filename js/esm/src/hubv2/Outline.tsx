@@ -60,6 +60,7 @@ import {isHexColour} from './html';
 import {marksRule, markWords, rowMark} from './lenses';
 import type {ItemMark} from './lenses';
 import type {LinkLook} from './linkmode';
+import {isMany} from './mapsize';
 import Menu from './Menu';
 import {moreWords} from './morewords';
 import type {MoreWords} from './morewords';
@@ -87,6 +88,9 @@ const TREE_CLASSES = {
     still: 'local-dimensions-hubv2-tree',
     dragging: 'local-dimensions-hubv2-tree local-dimensions-hubv2-dragging',
 };
+
+/** The one it has besides with so many rows that what is in those out of sight is laid out only as they come into it. */
+const TREE_MANY = 'local-dimensions-hubv2-tree--many';
 
 /** How many grey rows stand for a branch being loaded. */
 const SKELETON_ROWS = 3;
@@ -1024,7 +1028,7 @@ const Outline = (props: OutlineProps): ReactNode => {
             {notice ? <p className="local-dimensions-hubv2-onotice">{notice}</p> : null}
             <ul
                 ref={listRef}
-                className={TREE_CLASSES[dragging ? 'dragging' : 'still']}
+                className={`${TREE_CLASSES[dragging ? 'dragging' : 'still']}${isMany(rows.length) ? ` ${TREE_MANY}` : ''}`}
                 role="tree"
                 aria-label={framework.shortname}
                 aria-multiselectable={multiselect ? true : undefined}

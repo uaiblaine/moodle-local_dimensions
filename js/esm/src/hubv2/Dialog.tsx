@@ -40,7 +40,8 @@
  * the focus: nothing takes it there.
  *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
- * As that gets less, what has the focus in it is brought back into sight.
+ * As that gets less, what has the focus in it is brought back into sight. And the page behind it is put back where that keyboard
+ * took it from, before the focus returns (pagekept.ts).
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -53,6 +54,7 @@ import {createPortal} from 'react-dom';
 import {enter} from './dialogstack';
 import type {HeldDialogue} from './heldfocus';
 import {watchFocus} from './layerfocus';
+import {keepPage} from './pagekept';
 import {WINDOW, markLow, useBroughtBack, useInSight} from './visibleheight';
 
 /** What can take the focus inside the dialogue, in the page's order. */
@@ -146,6 +148,7 @@ const Dialog = (props: DialogProps): ReactNode => {
     // The focus enters at the caller's element and returns, on close, to where it was.
     useEffect(() => {
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const back = keepPage();
         initialFocus.current?.focus();
         const inform = holds === 'form';
         const page = sheet ? null : undefined;
@@ -154,6 +157,7 @@ const Dialog = (props: DialogProps): ReactNode => {
         return () => {
             leave();
             unwatch?.();
+            back();
             if (latest.current.returnTo === 'opener' && opener && opener !== document.body && opener.isConnected) {
                 opener.focus({preventScroll: true});
             } else {

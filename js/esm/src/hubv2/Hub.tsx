@@ -124,23 +124,24 @@ import LinksWindow from './LinksWindow';
 import LensButton from './LensButton';
 import {countsChild, drawnSet, leadsAway, lensMarks, relatedElsewhere} from './lenses';
 import type {ItemMark} from './lenses';
-import LineMarks from './LineMarks';
+import MapCanvas from './MapCanvas';
 import LensList from './LensList';
 import Checker from './Checker';
 import ClassicGone from './ClassicGone';
 import {CheckButton} from './LensPanel';
 import MapFoot from './MapFoot';
 import type {MapFootProps} from './MapFoot';
-import {LOW_PAGE, ZOOM, farRoom, toolbarRoom, toolsAway} from './toolgroups';
+import {LOW_PAGE, toolbarRoom, toolsAway} from './toolgroups';
 import type {ToolFacts, ToolId} from './toolgroups';
 import {drawnPane, focusPlace, focusReturn, mayLand, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane, WalkFrom} from './focusreturn';
+import {comingRoom} from './footroom';
 import {useHeldFocus} from './heldfocus';
 import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
 import {cueOf} from './droptarget';
 import type {Cue} from './droptarget';
-import {REACH, isSecondPress, isTextField, ownsPress, pressAfter, readLinkPress} from './gestures';
+import {isSecondPress, isTextField, ownsPress, pressAfter, readLinkPress} from './gestures';
 import type {Press} from './gestures';
 import {goTo} from './goto';
 import {itemTools, toolbarHome} from './itemtools';
@@ -150,16 +151,18 @@ import type {MenuItem} from './Menu';
 import MoveDialog from './MoveDialog';
 import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
+import {farOpens} from './cardopens';
+import {stepAt} from './cardstep';
 import {carryOf, focusIsFree, useCarried} from './carry';
 import ColumnHeads from './ColumnHeads';
 import ConnectorLayer from './ConnectorLayer';
 import {contextName} from './ContextPicker';
 import {columnHeads, deepestLevel} from './columns';
 import {wordsBack, wordsOver} from './connector';
-import {Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
+import {ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import {load, notifyError} from './amd';
-import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey, withEnter} from './graph';
+import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
 import {
     branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, typeAhead,
@@ -172,7 +175,6 @@ import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight, showPane} from './scroller';
 import {useRoving} from './roving';
 import type {Roving} from './roving';
-import RelationEdge from './RelationEdge';
 import RuleWindow from './RuleWindow';
 import {madeAfter, madeSince, partnersOf, undoOf} from './madepairs';
 import type {MadePair} from './madepairs';
@@ -182,13 +184,13 @@ import type {Layout} from './selection';
 import Splitter from './Splitter';
 import {UNMEASURED, WHOLE_TOOLBAR, rowTools} from './outlinewidth';
 import type {RowRoom, RowTools} from './outlinewidth';
-import type {CanvasEdge, CanvasNode, Graph} from './graph';
+import type {CanvasNode, Graph} from './graph';
 import {rememberLens, rememberSelection} from './deeplink';
 import {doneWords, helpsToHide, involvedOf, seeUseOf} from './deletion';
 import type {SeeUse} from './deletion';
 import DeletionQuestion from './DeletionQuestion';
 import {escapeHtml} from './html';
-import {motionDuration} from './motion';
+import {motionDuration, viewMotion} from './motion';
 import {createdWords} from './move';
 import {landing} from './landing';
 import {meetLink} from './linkgone';
@@ -199,7 +201,7 @@ import type {MoveAsk, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
 import MoveToast from './MoveToast';
-import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from './Nodes';
+import {CanvasContext} from './Nodes';
 import type {CanvasActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {BackProps, PanelActions} from './Panel';
@@ -220,7 +222,7 @@ import {besideCards, drawsAll, endOf, pairOf} from './relationlines';
 import type {Pair} from './relationlines';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
-import {ZOOM_KEYS, asksForKeys} from './shortcuts';
+import {asksForKeys} from './shortcuts';
 import ShortcutsWindow from './ShortcutsWindow';
 import Skeleton from './Skeleton';
 import StructureButton from './StructureButton';
@@ -239,7 +241,7 @@ import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
 import {readOf, useBranches} from './usebranches';
-import {openingColumn} from './openingview';
+import {openingColumn, opensOnColumn} from './openingview';
 import {openAgain} from './openagain';
 import {useAskedList} from './openlist';
 import {useAnnouncer} from './useannouncer';
@@ -321,12 +323,6 @@ const cueFor = (rows: OutlineRow[], dragged: Dragged | null, out: Out | null): C
 
 /** The competency's form. */
 const FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
-
-/** Card components by node type; module-level so React Flow sees the same object on every render. */
-const NODE_TYPES = {framework: FrameworkNode, competency: CompetencyNode, more: MoreNode};
-
-/** The line of a relation, the same way; the tree's lines are the library's own. */
-const EDGE_TYPES = {relation: RelationEdge};
 
 /** The id of the canvas's description: the levels its columns are, in words. */
 const COLUMNS_ID = 'local-dimensions-hubv2-columns';
@@ -545,7 +541,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const linking = link.mode !== null;
     const input = useLastInput();
     const {words: announcement, announce} = useAnnouncer();
-    const [measured, setMeasured] = useState<Record<string, {width: number, height: number}>>({});
     const centreOn = useRef<string | null>(null);
     // Whether the focus stays where it is, and the map too unless the card is out of its view.
     const centreQuietly = useRef(false);
@@ -1311,13 +1306,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {object|null} The box, in the map's coordinates, or null while it is not placed.
      */
     const boxOf = (key: string, zoom: number = flow.getZoom()): Rect | null => {
-        const position = graphRef.current.positions[key];
-        if (!position) {
+        const box = graphRef.current.boxes[key];
+        if (!box) {
             return null;
         }
         // No card has a toolbar while a press links two.
         const room = framework.canmanage && !link.on() ? toolbarRoom(zoom, stackedRef.current, rowroom.coarse) : 0;
-        return {x: position.x, y: position.y - room, width: CARD.width, height: CARD.height + room};
+        return {...box, y: box.y - room, height: box.height + room};
     };
 
     /**
@@ -1326,26 +1321,25 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @param {string} key The node's key.
      * @returns {object|null} The box, null while it is not placed.
      */
-    const bareBox = (key: string): Rect | null => {
-        const position = graphRef.current.positions[key];
-        return position ? {...position, ...CARD} : null;
-    };
+    const bareBox = (key: string): Rect | null => graphRef.current.boxes[key] ?? null;
 
     /**
      * Pan the map, unless a node is already wholly visible and clear of what stands on the map
      * (keynav.panTarget); without animation when the viewer asks for reduced motion.
      *
      * @param {string} key The node's key.
-     * @returns {void}
+     * @returns {boolean} Whether the node has a place to go to.
      */
-    const panTo = (key: string): void => {
+    const panTo = (key: string): boolean => {
         const box = boxOf(key);
         const canvas = measureMap(canvasRef.current);
         const target = box && canvas ? panTarget(box, flow.getViewport(), canvas.view, canvas.obstacles, undefined, bareBox(key))
             : null;
         if (target) {
-            flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), duration: motionDuration(200)}).catch(() => null);
+            flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), ...viewMotion(200, graphRef.current.nodes.length)})
+                .catch(() => null);
         }
+        return box !== null;
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
@@ -1375,13 +1369,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @param {string} key The node.
          * @param {boolean} pan Whether the viewport may move.
-         * @returns {void}
+         * @returns {boolean} Whether there is nothing left to bring.
          */
-        beforeFocus: (key, pan) => {
-            if (pan) {
-                panTo(key);
-            }
-        },
+        beforeFocus: (key, pan) => !pan || panTo(key),
         onEnter: panTo,
     });
 
@@ -1526,21 +1516,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     /**
-     * React to what React Flow reports: a node's size, and a selection by click.
+     * React to a selection by click, as React Flow reports it.
      *
      * @param {object} changes The changes, a NodeChangeset.
      * @returns {void}
      */
     const onNodesChange = (changes: NodeChangeset<CanvasNode>): void => {
-        const sizes: Record<string, {width: number, height: number}> = {};
-        changes.getByType('dimensions').forEach((change) => {
-            if (change.dimensions) {
-                sizes[change.id] = change.dimensions;
-            }
-        });
-        if (Object.keys(sizes).length > 0) {
-            setMeasured((current) => ({...current, ...sizes}));
-        }
         if (link.on()) {
             // A press on the empty map lets go of nobody, and one on a card was taken before (takeLink()).
             return;
@@ -4590,7 +4571,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const relatedwords = useCallback((total: number): string => fillCount(labels, 'hubv2_outline_related', total), [labels]);
     const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
     const pickedset = useMemo(() => new Set(picked.ids), [picked]);
-    const graphRef = useRef<Graph>({nodes: [], edges: [], positions: {}});
+    const graphRef = useRef<Graph>({nodes: [], edges: [], boxes: {}});
     const inside = useMemo(() => heldInside(tree, picked.ids, drawn), [tree, picked, drawn]);
     const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
     const area = useArea(canvasRef, panes.map, {
@@ -4600,7 +4581,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object} The places, by key.
          */
-        positions: () => graphRef.current.positions,
+        boxes: () => graphRef.current.boxes,
         /**
          * The map's view.
          *
@@ -4675,28 +4656,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const readViewport = useCallback((): Viewport => flow.getViewport(), [flow]);
     // Whether the cards are too small for their toolbars; the current one's stands at the map's foot then, or that of a line.
     const away = useViewValue(readViewport, viewfeed.subscribe,
-        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked), [stacked]));
+        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked, rowroom.coarse), [stacked, rowroom.coarse]));
+    // What the zoom leaves of a card.
+    const step = useViewValue(readViewport, viewfeed.subscribe, stepAt);
     const everyline = drawsAll(pairsRead(index), lens === 'relations', linking);
     const lines = useMapLines({
-        labels, rtl, tree, drawn, index, related, positions: graph.positions, relations, current: selected,
+        labels, rtl, tree, drawn, index, related, boxes: graph.boxes, relations, current: selected,
         drawnmap: panes.map, narrow: stacked, away, stands: `${coverroom} ${footroom} ${messageroom}`,
         low: window.matchMedia(LOW_PAGE).matches, others: [sheet.open, barlayer !== null, several.mode],
         lens: everyline, first: reparents ? null : link.chosen, hidden: reparents, canmanage: framework.canmanage,
         canvas: canvasRef, pressedat: pressedAt, read: readViewport, subscribe: viewfeed.subscribe, uses: escapes,
     }, maplinesHost);
     linesRef.current = lines;
-    const edges = useMemo(() => [...graph.edges, ...lines.edges], [graph, lines.edges]);
 
-    // Only the Tab stop's node object changes when the stop moves: React Flow redraws that wrapper alone. While a press links two
-    // it is told whether the keyboard is on it.
+    // Whether the keyboard is on the map's Tab stop.
     const [standing, setStanding] = useState(false);
-    const nodes = useMemo((): CanvasNode[] => graph.nodes.map((node) => {
-        const sized = measured[node.id] ? {...node, measured: measured[node.id]} : node;
-        return node.id === mapStop.active ? {
-            ...withEnter(sized), domAttributes: {...sized.domAttributes, tabIndex: 0},
-            data: linking && standing ? {...sized.data, standing} : sized.data,
-        } : sized;
-    }), [graph, measured, mapStop.active, linking, standing]);
 
     // Reveal the competency the address named, once, when the server found it in this framework; say so when it is not here.
     useLinkGone(rootRef, props.linkgone, labels);
@@ -4778,7 +4752,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // Centre on a competency just revealed, once the layout has placed it.
     useEffect(() => {
         const key = centreOn.current;
-        if (!key || !graph.positions[key]) {
+        if (!key || !graph.boxes[key]) {
             return;
         }
         const walk = centreFor.current;
@@ -4841,23 +4815,23 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (id === null || !isExpanded(treeRef.current, id)) {
             return;
         }
-        const parent = graph.positions[competencyKey(id)];
+        const parent = graph.boxes[competencyKey(id)];
         const canvas = measureMap(canvasRef.current);
         const done = revealed.current;
         revealing.current = null;
         revealed.current = null;
         const keys = [...(treeRef.current.branches[id]?.ids ?? []).map(competencyKey), moreKey(id)];
-        const children = keys.flatMap((key) => (graph.positions[key] ? [{...graph.positions[key], ...CARD}] : []));
+        const children = keys.flatMap((key) => (graph.boxes[key] ? [graph.boxes[key]] : []));
         // One that was lost has its card alone there, and all that is said of it is in that.
         const aim = hasBranch(treeRef.current, id) ? branchTarget : lostTarget;
         const target = parent && canvas
-            ? aim({...parent, ...CARD}, children, flow.getViewport(), canvas.view, canvas.obstacles, rtl)
+            ? aim(parent, children, flow.getViewport(), canvas.view, canvas.obstacles, rtl)
             : null;
         if (!target) {
             done?.();
             return;
         }
-        flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), duration: motionDuration(200)})
+        flow.setCenter(target.x, target.y, {zoom: flow.getZoom(), ...viewMotion(200, graph.nodes.length)})
             .catch(() => null)
             .finally(() => done?.());
     }, [graph, flow, rtl]);
@@ -4925,8 +4899,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      *
      * @returns {number} The height, in pixels.
      */
-    const comingTools = (): number => farRoom(stacked && !away && toolsFor(selected ?? ROOT, 'map', false) !== null,
-        window.matchMedia(LOW_PAGE).matches);
+    const comingTools = (): number => comingRoom(canvasRef.current, graph.boxes, {
+        comes: toolsFor(selected ?? ROOT, 'map', false) !== null, away, stacked, low: window.matchMedia(LOW_PAGE).matches,
+        coarse: rowroom.coarse, opens: !!tree.nodes[selected ?? ROOT]?.haschildren,
+    });
     useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);
     const stands = useMemo(() => ({legend, minimap, messageroom, linkroom}), [legend, minimap, messageroom, linkroom]);
     const linkview = linkView(linking, stacked, panes, linkroom);
@@ -4934,15 +4910,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const comesBack = useMapLeft(framework.id, viewfeed.subscribe, () => mapStop.activeRef.current, views.returns);
     const framing = useFraming({
         flow, canvas: canvasRef, foot: footroom, dock: coverroom, shows: stands, settled: legend?.status !== 'reading',
-        first: comesBack, rtl,
-        reserve: comingTools(), head: linkview.head,
+        first: comesBack, rtl, cards: graph.nodes.length,
+        reserve: comingTools, head: linkview.head,
         /**
-         * The column a narrow workspace's map opens on, and that of a structure with no competency, which has words under its card.
+         * The column the map opens on.
          *
-         * @returns {object|null} It, null on a wide one.
+         * @returns {object|null} It, null where it opens on the whole tree.
          */
-        opening: () => (stacked || emptiness.map !== null
-            ? openingColumn(graph.positions, FRAMEWORK_ID, selected === null ? null : competencyKey(selected)) : null),
+        opening: () => (opensOnColumn({stacked, low: window.matchMedia(LOW_PAGE).matches, empty: emptiness.map !== null})
+            ? openingColumn(graph.boxes, FRAMEWORK_ID, selected === null ? null : competencyKey(selected)) : null),
         /**
          * The box of the card that is the map's Tab stop.
          *
@@ -4960,7 +4936,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object} It.
          */
-        beside: () => ({...besideCards(lines.lines, graph.positions, rtl), rtl}),
+        beside: () => ({...besideCards(lines.lines, graph.boxes, rtl), rtl}),
         onView: viewfeed.publish, onStands: keepMapStood,
     });
     maplinesHost.current = {
@@ -5309,10 +5285,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} The answer.
          */
         const asked = (id: number, ask: (card: Rect, map: MapMeasure) => boolean): boolean => {
-            const [at, {x, y, zoom}] = [graphRef.current.positions[itemKey(id)], readViewport()];
+            const [at, {x, y, zoom}] = [graphRef.current.boxes[itemKey(id)], readViewport()];
             const map = at ? measureMap(canvasRef.current) : null;
             return map !== null
-                && ask({x: x + at.x * zoom, y: y + at.y * zoom, width: CARD.width * zoom, height: CARD.height * zoom}, map);
+                && ask({x: x + at.x * zoom, y: y + at.y * zoom, width: at.width * zoom, height: at.height * zoom}, map);
         };
         return {
             read: readViewport, subscribe: viewfeed.subscribe,
@@ -5334,11 +5310,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [readViewport, viewfeed.subscribe, rtl]);
     const canvasActions: CanvasActions = useMemo(
         () => ({
-            labels, pagesize, rtl, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
+            labels, pagesize, rtl, step, coarse: rowroom.coarse, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor,
+            menuOpen: mapMenu, press: onMapTool,
             hover: onMapHover, multiselect: boxes, pick: pickOnMap, linking: link.kind, side: wordsside, empty: emptiness.map,
         }),
-        [labels, pagesize, rtl, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, boxes, pickOnMap, link.kind,
-            wordsside, emptiness.map]
+        [labels, pagesize, rtl, step, rowroom.coarse, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover, boxes,
+            pickOnMap, link.kind, wordsside, emptiness.map]
     );
 
     /**
@@ -5382,7 +5359,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object} The places, by key.
          */
-        positions: () => graphRef.current.positions,
+        boxes: () => graphRef.current.boxes,
         /**
          * Move the map.
          *
@@ -6137,8 +6114,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const facts = insightFacts(index);
     const offeredlenses = offeredLenses({current: lens, usagelevel: facts.usagelevel, canmanage: framework.canmanage});
     const legendprops: LegendProps | null = legend && {
-        labels, view: legend, listed: filling.content.filling === 'list', listRef: listButton, onList: filling.toggleList,
-        onRetry: actions.retryInsights, lensRef: lensButton,
+        labels, view: legend, step, listed: filling.content.filling === 'list', listRef: listButton,
+        onList: filling.toggleList, onRetry: actions.retryInsights, lensRef: lensButton,
     };
     /**
      * The legend at the tree's foot, while no map is drawn to have it.
@@ -6600,7 +6577,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const linkLine = (): ReactNode => (connector.from === null || !linking ? null : (
         <ConnectorLayer labels={labels} kind={link.kind ?? 'relate'} nameOf={nameNow} aim={connector.aim}
             rests={link.searching === 'line'} layerRef={connector.layer}
-            place={connector.place} subscribe={viewfeed.subscribe} positions={graph.positions}>
+            place={connector.place} subscribe={viewfeed.subscribe} boxes={graph.boxes}>
             {reparents ? undefined : linkSearch}
         </ConnectorLayer>
     ));
@@ -6612,8 +6589,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const farTools = (): MapFootProps['far'] => {
         const id = selected ?? ROOT;
         const held = away ? toolsFor(id, 'map', false) : null;
-        return held && {
-            name: (node ?? framework).shortname, tools: held, menuopen: menuIn(menu, 'map') === id,
+        const card = graph.nodes.find((one) => one.id === itemKey(id))?.data;
+        const opens = away ? farOpens(labels, card?.kind === 'competency' ? card : undefined, {step, coarse: rowroom.coarse, rtl,
+            busy: linking || several.mode || picked.ids.length > 0}, toggleOnMap) : null;
+        return (held || opens) && {
+            name: (node ?? framework).shortname, tools: held, opens, menuopen: menuIn(menu, 'map') === id,
             /**
              * Take a press on it.
              *
@@ -6844,51 +6824,24 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 />
                                 {linkCapsule('map')}
                                 <CanvasContext.Provider value={canvasActions}>
-                                    <ReactFlow<CanvasNode, CanvasEdge>
-                                        nodes={nodes}
-                                        edges={edges}
-                                        nodeTypes={NODE_TYPES}
-                                        edgeTypes={EDGE_TYPES}
+                                    <MapCanvas
+                                        name={framework.shortname}
+                                        aria={aria}
+                                        rtl={rtl}
+                                        step={step}
+                                        canvas={canvasRef}
+                                        graph={graph}
+                                        lines={lines}
+                                        stop={mapStop.active}
+                                        current={selected}
+                                        menu={mapMenu}
+                                        first={link.chosen}
+                                        linking={linking}
+                                        standing={standing}
+                                        read={readViewport}
+                                        publish={viewfeed.publish}
                                         onNodesChange={onNodesChange}
-                                        onMove={(event, viewport) => viewfeed.publish(viewport)}
-                                        // The workspace's own keyboard (walk) replaces the library's: no tabindex 0 on
-                                        // every node, no Enter, Space or Escape of its own, no pan on focus.
-                                        nodesFocusable={false}
-                                        nodesDraggable={false}
-                                        nodesConnectable={false}
-                                        edgesFocusable={false}
-                                        // The selected card's edges stay under the other cards.
-                                        elevateEdgesOnSelect={false}
-                                        selectNodesOnDrag={false}
-                                        // A hand that means to stay still goes a little way: that is a press on a card or on a
-                                        // line, and no pan.
-                                        paneDragThreshold={REACH}
-                                        deleteKeyCode={null}
-                                        selectionKeyCode={null}
-                                        multiSelectionKeyCode={null}
-                                        zoomOnDoubleClick={false}
-                                        zoomOnScroll={false}
-                                        zoomOnPinch
-                                        preventScrolling={false}
-                                        zoomActivationKeyCode={ZOOM_KEYS}
-                                        minZoom={ZOOM.min}
-                                        maxZoom={ZOOM.max}
-                                        ariaLabelConfig={aria}
-                                        // The library's wrapper is an application; it is named after the framework it draws.
-                                        aria-label={framework.shortname}
-                                        proOptions={{hideAttribution: true}}
-                                    >
-                                        <Background variant={BackgroundVariant.Dots} gap={18} size={1}
-                                            className="local-dimensions-hubv2-dots" />
-                                        <LineMarks
-                                            canvas={canvasRef}
-                                            lines={lines.lines}
-                                            positions={graph.positions}
-                                            open={lines.open}
-                                            read={readViewport}
-                                            may={lines.hears}
-                                        />
-                                    </ReactFlow>
+                                    />
                                 </CanvasContext.Provider>
                                 {areaLayer()}
                                 {linkLine()}

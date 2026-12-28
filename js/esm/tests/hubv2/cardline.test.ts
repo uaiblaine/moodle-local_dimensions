@@ -40,7 +40,7 @@ const node = (extra: Partial<StructureNode> = {}): StructureNode =>
  * @returns {object} The mark.
  */
 const mark = (extra: Partial<ItemMark> = {}): ItemMark =>
-    ({className: 'x', line: '', full: '', said: '', meta: null, icon: '', ...extra});
+    ({className: 'x', line: '', full: '', said: '', meta: null, icon: '', reach: 0, ...extra});
 
 const RULED = node({idnumber: 'D1', ruletype: 'all', rulelabel: 'All children are complete'});
 

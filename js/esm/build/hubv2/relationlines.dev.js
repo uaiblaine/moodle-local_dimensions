@@ -9,7 +9,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
- * without dashes, which is what a browser takes long for.
+ * without dashes, which is what a browser takes long for, and as one path (crowdOf()): an element for each is what it takes longest
+ * for.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -17,10 +18,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { CARD, EDGE, FRAMEWORK_ID, competencyKey } from "./graph";
-import { curveOf, distanceTo, lanesOf } from "./relationline";
+import { EDGE, FRAMEWORK_ID, competencyKey } from "./graph";
+import { curveOf, distanceTo, endEdge, lanesOf } from "./relationline";
 const LINES_MAX = 400;
-const LINKS_MAX = 1500;
+const LINKS_MAX = 5e3;
 const REACH = 12;
 const pairOf = /* @__PURE__ */ __name((one, other) => one < other ? [one, other] : [other, one], "pairOf");
 const currentFirst = /* @__PURE__ */ __name((pair, current) => pair[1] === current ? [pair[1], pair[0]] : pair, "currentFirst");
@@ -63,35 +64,34 @@ const relationLines = /* @__PURE__ */ __name((pairs, facts) => {
   });
   return [...lines.values()];
 }, "relationLines");
-const boxAt = /* @__PURE__ */ __name((at) => ({ ...at, ...CARD }), "boxAt");
-const lanesIn = /* @__PURE__ */ __name((lines, positions) => {
+const lanesIn = /* @__PURE__ */ __name((lines, boxes, rtl) => {
   const columns = /* @__PURE__ */ new Map();
   lines.forEach(({ key, from, to }) => {
-    const [a, b] = [positions[from], positions[to]];
-    if (from !== to && a.x === b.x) {
-      columns.set(a.x, [...columns.get(a.x) ?? [], { key, from: a.y, to: b.y }]);
+    const [a, b] = [boxes[from], boxes[to]];
+    const edge = endEdge(a, rtl);
+    if (from !== to && edge === endEdge(b, rtl)) {
+      columns.set(edge, [...columns.get(edge) ?? [], { key, from: a.y, to: b.y }]);
     }
   });
   return new Map([...columns.values()].flatMap((arcs) => [...lanesOf(arcs)]));
 }, "lanesIn");
-const placeLines = /* @__PURE__ */ __name((lines, positions, rtl) => {
-  const known = lines.filter(({ from, to }) => positions[from] && positions[to]);
-  const columns = [...new Set(Object.values(positions).map(({ x }) => x))].sort((a, b) => rtl ? b - a : a - b);
-  const last = columns[columns.length - 1];
-  const lanes = known.length > LINES_MAX ? null : lanesIn(known, positions);
+const placeLines = /* @__PURE__ */ __name((lines, boxes, rtl) => {
+  const known = lines.filter(({ from, to }) => boxes[from] && boxes[to]);
+  const last = Object.values(boxes).map((box) => endEdge(box, rtl)).reduce((most, edge) => rtl ? Math.min(most, edge) : Math.max(most, edge), rtl ? Infinity : -Infinity);
+  const lanes = known.length > LINES_MAX ? null : lanesIn(known, boxes, rtl);
   return known.map((line, index) => ({
     ...line,
-    curve: curveOf(boxAt(positions[line.from]), boxAt(positions[line.to]), {
+    curve: curveOf(boxes[line.from], boxes[line.to], {
       rtl,
       away: line.away,
-      followed: positions[line.from].x !== last,
+      followed: endEdge(boxes[line.from], rtl) !== last,
       lane: lanes ? lanes.get(line.key) ?? 0 : index % 3
     })
   }));
 }, "placeLines");
-const besideCards = /* @__PURE__ */ __name((lines, positions, rtl) => {
-  const [from, to] = Object.values(positions).reduce(
-    ([least, most], { x }) => [Math.min(least, x), Math.max(most, x + CARD.width)],
+const besideCards = /* @__PURE__ */ __name((lines, boxes, rtl) => {
+  const [from, to] = Object.values(boxes).reduce(
+    ([least, most], { x, width }) => [Math.min(least, x), Math.max(most, x + width)],
     [Infinity, -Infinity]
   );
   const over = lines.reduce((most, { curve: { middle } }) => Math.max(most, rtl ? from - middle.x : middle.x - to), 0);
@@ -113,17 +113,26 @@ const loneLine = /* @__PURE__ */ __name((pair) => ({
 }), "loneLine");
 const linesOf = /* @__PURE__ */ __name((id, lines) => lines.filter(({ pairs }) => pairs.some((pair) => pair.includes(id))).sort((one, other) => one.curve.middle.y - other.curve.middle.y).map(({ key }) => key), "linesOf");
 const pairName = /* @__PURE__ */ __name((one, other) => pairOf(one, other).join("-"), "pairName");
-const lineEdges = /* @__PURE__ */ __name((lines, { current, first = null, out }) => lines.map((line) => {
-  const { key, from, to, pairs, away, curve } = line;
+const isOf = /* @__PURE__ */ __name(({ pairs }, ids) => ids.some((id) => id !== null && pairs.some((pair) => pair.includes(id))), "isOf");
+const isOut = /* @__PURE__ */ __name(({ pairs }, out) => pairs.length === 1 && out.has(pairName(...pairs[0])), "isOut");
+const ownLines = /* @__PURE__ */ __name((lines, { current, first = null, out }) => lines.length > LINES_MAX ? lines.filter((line) => isOf(line, [current, first]) || isOut(line, out)) : lines, "ownLines");
+const crowdOf = /* @__PURE__ */ __name((lines, facts) => {
+  if (lines.length <= LINES_MAX) {
+    return null;
+  }
+  const own = new Set(ownLines(lines, facts));
+  const rest = lines.filter((line) => !own.has(line));
+  const pathOf = /* @__PURE__ */ __name((away) => rest.filter((line) => line.away === away).map(({ curve }) => curve.path).join(""), "pathOf");
+  return { drawn: pathOf(false), away: pathOf(true) };
+}, "crowdOf");
+const lineEdges = /* @__PURE__ */ __name((lines, facts) => ownLines(lines, facts).map((line) => {
+  const { key, from, to, away, curve } = line;
   const looks = [
     [true, "local-dimensions-hubv2-edge-relation"],
     [away, "local-dimensions-hubv2-edge-relation--away"],
     // In a crowd the lines of the current card, and of the one chosen, keep their look.
-    [
-      [current, first].some((id) => id !== null && pairs.some((pair) => pair.includes(id))),
-      "local-dimensions-hubv2-edge-relation--own"
-    ],
-    [pairs.length === 1 && out.has(pairName(...pairs[0])), "local-dimensions-hubv2-edge-relation--out"]
+    [isOf(line, [facts.current, facts.first ?? null]), "local-dimensions-hubv2-edge-relation--own"],
+    [isOut(line, facts.out), "local-dimensions-hubv2-edge-relation--out"]
   ];
   return {
     id: `l-${key}`,
@@ -140,6 +149,7 @@ export {
   LINKS_MAX,
   REACH,
   besideCards,
+  crowdOf,
   currentFirst,
   drawsAll,
   endOf,

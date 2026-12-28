@@ -15,10 +15,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LINES_MAX, lineEdges, linesOf, loneLine, pairsShown, placeLines, relationLines } from "./relationlines";
+import { LINES_MAX, crowdOf, lineEdges, linesOf, loneLine, pairsShown, placeLines, relationLines } from "./relationlines";
 import { ancestors } from "./tree";
 const useLines = /* @__PURE__ */ __name((facts) => {
-  const { drawnmap, tree, drawn, index, lens, first = null, hidden = false, current, related, positions, rtl, out } = facts;
+  const { drawnmap, tree, drawn, index, lens, first = null, hidden = false, current, related, boxes, rtl, out } = facts;
   const [asked, setAsked] = useState(null);
   const relatedpaths = useMemo(() => new Map((related ?? []).map((item) => [item.id, item.pathids])), [related]);
   const above = useCallback((id) => tree.nodes[id] ? ancestors(tree, id) : relatedpaths.get(id) ?? index?.paths.get(id) ?? null, [tree, relatedpaths, index]);
@@ -29,8 +29,11 @@ const useLines = /* @__PURE__ */ __name((facts) => {
     current,
     related: related?.map((item) => item.id) ?? null
   }), { drawn, above }), [drawnmap, hidden, drawn, index, lens, first, current, related, above]);
-  const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
-  const edges = useMemo(() => lineEdges(lines, { current, first, out }), [lines, current, first, out]);
+  const lines = useMemo(() => placeLines(joined, boxes, rtl), [joined, boxes, rtl]);
+  const [edges, crowd] = useMemo(() => {
+    const looks = { current, first, out };
+    return [lineEdges(lines, looks), crowdOf(lines, looks)];
+  }, [lines, current, first, out]);
   const lone = asked?.pair;
   const alone = useMemo(() => lone && !drawnmap ? loneLine(lone) : void 0, [lone, drawnmap]);
   const line = asked === null ? void 0 : alone ?? lines.find(({ key }) => key === asked.key);
@@ -51,6 +54,7 @@ const useLines = /* @__PURE__ */ __name((facts) => {
   return {
     lines,
     edges,
+    crowd,
     open,
     above,
     crowded: lines.length > LINES_MAX,

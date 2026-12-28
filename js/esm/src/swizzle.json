@@ -107,6 +107,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LineCrowd": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LineMarks": {
     "eject": "risky",
     "wrap": "risky"
@@ -136,6 +140,10 @@
     "wrap": "risky"
   },
   "hubv2/LinksWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/MapCanvas": {
     "eject": "risky",
     "wrap": "risky"
   },

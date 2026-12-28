@@ -48,6 +48,7 @@ let map = {width: 600, height: 500, top: 0};
 let back: MapBack | null;
 let opening: Opening | null;
 let reserve: number;
+let cards: number;
 let resized: () => void;
 const flow = {
     fitView: jest.fn(async() => {
@@ -88,8 +89,9 @@ const Canvas = ({room, dock = 0, shows = null, settled = true}: {room: number, d
     const canvas = useRef<HTMLDivElement>(null);
     ({fit: refit, zoom: zoomed, place, isWhole} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
-        first: () => back, opening: () => opening, reserve, current: () => card, bare: () => bare, beside: () => beside,
-        onView, onStands,
+        first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
+        beside: () => beside,
+        onView, onStands, cards,
     }));
     return room === 0 ? null : (
         <div ref={canvas} data-testid="canvas">
@@ -115,7 +117,7 @@ beforeEach(() => {
     beside = {cards: 532, over: 0, rtl: false};
     frames = [];
     map = {width: 600, height: 500, top: 0};
-    [back, opening, reserve, bare] = [null, null, 0, null];
+    [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
     window.ResizeObserver = class {
         /**
          * Keep what is told of a new size.
@@ -514,7 +516,7 @@ describe('the way back to the whole tree', () => {
         'keeps a narrow map\'s margin and gives the lines their side of it (right to left: %s)', async(rtl, sides) => {
             Object.defineProperty(HTMLElement.prototype, 'clientWidth', {configurable: true, get: () => 374});
             jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']});
-            opening = {top: {x: 300, y: 100}, current: null};
+            opening = {top: {x: 300, y: 100, width: 232, height: 72}, current: null};
             beside = {cards: 532, over: 100, rtl};
             render(<Canvas room={40} />);
             await settle();
@@ -531,7 +533,7 @@ describe('the way back to the whole tree', () => {
 
 describe('the map of a narrow workspace', () => {
     // A column that begins at 300, 100 down, and nothing current in it.
-    const COLUMN: Opening = {top: {x: 300, y: 100}, current: null};
+    const COLUMN: Opening = {top: {x: 300, y: 100, width: 232, height: 72}, current: null};
     const over = {x: -236, y: -36, zoom: 1};
     beforeEach(() => {
         jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']});
@@ -695,4 +697,22 @@ describe('showing the map for what is asked by a key', () => {
     it('leaves one beside the tree alone, unless the page hardly shows it', () => {
         expect([scrolled(400, false), scrolled(700, false)]).toEqual([0, 432]);
     });
+});
+
+it('goes straight to where it is led on a large map, whose every card a flight would have made', async() => {
+    const {rerender} = render(<Canvas room={40} />);
+    await settle();
+    const way = (): unknown => {
+        flow.setViewport.mockClear();
+        act(() => place({x: 0, y: -90000, zoom: 1}));
+        return (flow.setViewport.mock.calls as unknown as [Viewport, {interpolate?: string}][])[0][1].interpolate;
+    };
+    expect(way()).toBeUndefined();
+    cards = 2001;
+    rerender(<Canvas room={40} />);
+    expect(way()).toBe('linear');
+    // The way to the whole of it too.
+    flow.fitView.mockClear();
+    act(() => refit());
+    expect((flow.fitView.mock.calls as unknown as [{interpolate?: string}][])[0][0].interpolate).toBe('linear');
 });

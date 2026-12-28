@@ -181,6 +181,7 @@ const visibleItems = /* @__PURE__ */ __name((tree) => {
   walk(ROOT, 1);
   return items;
 }, "visibleItems");
+const openParents = /* @__PURE__ */ __name((items) => new Set(items.map(({ parent }) => parent)), "openParents");
 export {
   ROOT,
   ancestors,
@@ -197,6 +198,7 @@ export {
   isWithin,
   missingBranches,
   neighbourOf,
+  openParents,
   removeNode,
   replaceNode,
   setExpanded,

@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: a framework of thousands no longer stops the map
+
+Version `2026100584`.
+
+- **With more than 200 cards on the map only those in sight are in the page.** With 2,001 competencies open and 5,000 relations drawn, closing a
+  branch held the page for 383 ms and pressing a card for 233; now each takes a frame or two (17 to 33 ms). The Relations lens came on in half a
+  second and now comes on in one frame. Up to 200 cards the map is drawn as before.
+- **Every card is reached as before**, in sight or not: by the arrows, End, F8, the search, a press in the outline, a rectangle or a line drawn
+  past the map's edge. The view goes there first and the card is made for it. The card with the focus, or that had it last, the selected one, the one
+  whose menu is open, the first of two that are linked and one under a finger stay in the page wherever the map stands.
+- On such a map the view goes straight to where it is led; it no longer draws back on the way to a card that is far off.
+- **More than 400 lines of relations are drawn as one**, under the lines of the selected competency and over those of the hierarchy. A press on
+  any of them opens it, as before.
+- While *Relate* is on every relation has its line up to 5,000 of them; it was 1,500.
+- In an outline of more than 200 rows a branch opens in less than half the time.
+
+### Changed: from far away the map can still be read
+
+Version `2026100584`.
+
+- **A card shows what can be read at the zoom it is seen at.** From 62 % up it is as it was. Under that it is its name, 10 to 14 px on the screen and
+  no less, with a wider band and the number of its children. Under 34 % it is its colour, and the first level keeps its names. On a page
+  of 1366 by 768 a map with a branch open is seen at about 55 %, where a name had 7.5 px.
+- **A lens is told from far away by a shape too**: a strip at the card's foot, a third, two thirds or all of it, in the legend as well. What only
+  counts towards a rule has no strip and an edge twice as wide.
+- **What opens a card is as tall as the card and at least 24 px wide on the screen**, 44 for a finger. Where a card cannot hold it, it is in the
+  selected card's toolbar at the map's foot, for who only reads as well.
+- **On a wide page too the selected card's toolbar leaves the card for the map's foot**, under 50 %, or 75 % for a finger: it covered the card above. It
+  stands beside the map's own tools.
+- The box that picks a card has 24 px on the screen at any zoom.
+
+### Fixed
+
+Version `2026100584`.
+
+- In the dark mode of the family's theme the words on the usage lens's middle step had a contrast of 2.65 to 1; they have 7.9. With core's dark mode they
+  were readable and are.
+- On a phone, a form or another window of the hub that was closed with the keyboard up left the page scrolled, with the item it was opened from out of
+  sight. The page goes back to where it was, unless the person moved it.
+- On a phone lying down the map opened on the whole tree at 20 %. It opens on one column, at a size that can be read.
+- The menus and the commands no longer show keys on a phone, which has none.
+
 ### Added: competencies get another parent as they are related, one press after another
 
 Version `2026100583`.

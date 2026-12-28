@@ -93,6 +93,21 @@ describe('the graph', () => {
         });
     });
 
+    it('says open of what has children drawn under it, and not of what the tree holds to be', () => {
+        const labels = {...LABELS, name: ({expanded}: NameInfo) => (expanded ? 'open' : 'closed')};
+        // Opened again after a reload, before its children are read: nothing is drawn under it yet.
+        const tree = setExpanded(createTree({items: [node(1, ROOT, {haschildren: true})], total: 1}), 1, true);
+        const of = (some: typeof tree) => {
+            const card = buildGraph({tree: some, framework: FRAMEWORK, selected: null, related: [], labels})
+                .nodes.find((n) => n.id === 'c1');
+            return [card?.ariaLabel, (card?.data as {expanded: boolean}).expanded];
+        };
+        expect(of(tree)).toEqual(['closed', false]);
+        expect(of(insertChildren(tree, 1, {items: [node(11, 1)], total: 1}))).toEqual(['open', true]);
+        // What stands for children that were lost is drawn there too.
+        expect(of(failBranch(tree, 1))).toEqual(['open', true]);
+    });
+
     it('adds a load-more node after a partly loaded branch', () => {
         const tree = createTree({items: [node(1)], total: 30});
         const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], labels: LABELS});
@@ -280,16 +295,18 @@ describe('the graph for assistive technology and right to left', () => {
         expect(EDGE_A11Y.ariaLabel).toBeNull();
     });
 
-    it('mirrors the positions right to left and changes nothing else', () => {
+    it('mirrors the boxes right to left and changes nothing else', () => {
         const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], labels: LABELS};
         const ltr = buildGraph(input);
         const rtl = buildGraph({...input, rtl: true});
         expect(rtl.nodes.map((n) => n.id)).toEqual(ltr.nodes.map((n) => n.id));
         expect(rtl.edges).toEqual(ltr.edges);
-        expect(rtl.positions.c1.x).toBeLessThan(rtl.positions.f.x);
-        expect(rtl.positions.c11.x).toBeLessThan(rtl.positions.c1.x);
+        expect(rtl.boxes.c1.x).toBeLessThan(rtl.boxes.f.x);
+        expect(rtl.boxes.c11.x).toBeLessThan(rtl.boxes.c1.x);
         rtl.nodes.forEach((n, index) => {
             expect(n.position).toEqual({x: 0 - ltr.nodes[index].position.x, y: ltr.nodes[index].position.y});
+            // As large as its box, which every other part of the map goes by.
+            expect(rtl.boxes[n.id]).toEqual({...n.position, width: n.width, height: n.height});
         });
     });
 });

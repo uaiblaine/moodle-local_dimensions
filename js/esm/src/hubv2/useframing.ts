@@ -38,7 +38,8 @@ import {openingView} from './openingview';
 import type {Opening} from './openingview';
 import {fitOptions} from './toolgroups';
 import type {Beside} from './toolgroups';
-import {motionDuration} from './motion';
+import {viewMotion} from './motion';
+import type {ViewMotion} from './motion';
 import {pageShift} from './outlinerows';
 import {pageSight} from './scroller';
 import {useHand} from './usehand';
@@ -191,13 +192,15 @@ export type FramingOptions = {
     shows: unknown,
     // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
     settled: boolean,
+    // How many cards the map has, by which it goes somewhere (motion.viewMotion()); a small one when not said.
+    cards?: number,
     // Where the first view stands when it is not that of the whole tree; null for that one.
     first?: () => MapBack | null,
-    // The column a first view of a narrow workspace's own stands over, null for the whole tree; and which way the tree grows.
+    // The column the first view stands over (openingview.opensOnColumn()), null for the whole tree; and which way the tree grows.
     opening?: () => Opening | null,
     rtl?: boolean,
-    // What more of the foot will be covered once the whole tree is framed, in pixels, for what comes with a small zoom.
-    reserve?: number,
+    // What more of the foot will be covered once the whole tree is framed, in pixels: what comes with a small zoom (footroom.ts).
+    reserve?: () => number,
     // How much stands on the map under its headings, in pixels; none when not said.
     head?: number,
     // The box of the current card, in the map's coordinates, null while it is not drawn; and without the room of its toolbar, for a
@@ -254,6 +257,9 @@ export type Framing = {
     isWhole: (view: Viewport) => boolean,
 };
 
+/** How it goes to a view it opens with. */
+const AT_ONCE: ViewMotion = {duration: 0};
+
 /** How long the map takes to a view it is taken to, and a little after that until it is there, in milliseconds. */
 const PLACING = {way: 300, step: 150, after: 50};
 
@@ -279,31 +285,31 @@ export const useFraming = (options: FramingOptions): Framing => {
     const whole = useRef<Viewport | null>(null);
     const over = useRef(0);
 
-    const fit = useCallback((duration: number): Promise<void> => {
-        const {flow, canvas, opening, reserve = 0, head = 0, beside, onView} = latest.current;
-        over.current = coveredFoot(canvas.current) + reserve;
+    const fit = useCallback((motion: ViewMotion): Promise<void> => {
+        const {flow, canvas, opening, reserve, head = 0, beside, onView} = latest.current;
+        over.current = coveredFoot(canvas.current) + (reserve?.() ?? 0);
         const width = canvas.current?.clientWidth ?? 0;
         const margin = opening?.() ? NARROW_MARGIN : undefined;
-        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), duration}).then(() => {
+        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), ...motion}).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });
     }, []);
 
     /**
-     * Take the map to its first view: over one column on a narrow workspace, over the whole tree elsewhere.
+     * Take the map to its first view: over one column where it opens on one, over the whole tree elsewhere.
      *
-     * @param {number} duration How long it takes, in milliseconds.
+     * @param {object} motion How it goes.
      * @returns {Promise} Resolves once it is there.
      */
-    const show = useCallback((duration: number): Promise<void> => {
+    const show = useCallback((motion: ViewMotion): Promise<void> => {
         const {flow, canvas, opening, rtl = false, onView} = latest.current;
         const column = opening?.() ?? null;
         const measure = column && measureMap(canvas.current);
         if (!column || !measure) {
-            return fit(duration);
+            return fit(motion);
         }
-        return flow.setViewport(openingView(column, measure, rtl), {duration}).then(() => onView(flow.getViewport()));
+        return flow.setViewport(openingView(column, measure, rtl), motion).then(() => onView(flow.getViewport()));
     }, [fit]);
 
     /**
@@ -317,7 +323,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         framing.current = false;
         waited.current = !settled;
         if (stood.current !== null && sameView(early.current, flow.getViewport())) {
-            show(0).then(() => {
+            show(AT_ONCE).then(() => {
                 early.current = flow.getViewport();
                 return null;
             }).catch(() => null);
@@ -360,7 +366,7 @@ export const useFraming = (options: FramingOptions): Framing => {
             return;
         }
         framing.current = true;
-        show(0).then(() => {
+        show(AT_ONCE).then(() => {
             early.current = latest.current.flow.getViewport();
             window.requestAnimationFrame(reframe);
             return null;
@@ -388,7 +394,7 @@ export const useFraming = (options: FramingOptions): Framing => {
             return false;
         }
         if (coveredFoot(canvas.current) > over.current) {
-            fit(motionDuration(200)).catch(() => null);
+            fit(viewMotion(200, latest.current.cards ?? 0)).catch(() => null);
         }
         return true;
     }, [fit]);
@@ -428,7 +434,8 @@ export const useFraming = (options: FramingOptions): Framing => {
         const card = seenBefore(viewport, before);
         const target = card ? branchTarget(card, [], viewport, measure.view, measure.obstacles) : null;
         if (target) {
-            flow.setCenter(target.x, target.y, {zoom: viewport.zoom, duration: motionDuration(200)}).catch(() => null);
+            flow.setCenter(target.x, target.y, {zoom: viewport.zoom, ...viewMotion(200, latest.current.cards ?? 0)})
+                .catch(() => null);
         }
     }, [frame, staysWhole, seenBefore]);
     held.current = useHand(options.canvas, foot > 0, () => {
@@ -465,25 +472,25 @@ export const useFraming = (options: FramingOptions): Framing => {
      * Take the map somewhere, what changes at its foot meanwhile waiting until it is there.
      *
      * @param {number} way How long it takes, in milliseconds.
-     * @param {Function} move What takes it, given that time or none.
+     * @param {Function} move What takes it, given how it goes.
      * @returns {void}
      */
-    const travel = useCallback((way: number, move: (duration: number) => Promise<unknown>): void => {
-        const duration = motionDuration(way);
+    const travel = useCallback((way: number, move: (motion: ViewMotion) => Promise<unknown>): void => {
+        const motion = viewMotion(way, latest.current.cards ?? 0);
         window.clearTimeout(placing.current);
         placing.current = window.setTimeout(() => {
             placing.current = 0;
             if (owed.current) {
                 take(true);
             }
-        }, duration + PLACING.after);
-        move(duration).catch(() => null);
+        }, motion.duration + PLACING.after);
+        move(motion).catch(() => null);
     }, [take]);
     useEffect(() => () => window.clearTimeout(placing.current), []);
 
     return useMemo(() => ({
         /**
-         * Over the whole tree, or back from there where the first view is another: on a narrow workspace.
+         * Over the whole tree, or back from there where the first view is another: on a narrow workspace, or in a low window.
          *
          * @returns {void}
          */
@@ -497,14 +504,14 @@ export const useFraming = (options: FramingOptions): Framing => {
          * @param {object} view The view.
          * @returns {void}
          */
-        place: (view) => travel(PLACING.way, (duration) => latest.current.flow.setViewport(view, {duration})),
+        place: (view) => travel(PLACING.way, (motion) => latest.current.flow.setViewport(view, motion)),
         /**
          * By a step of the zoom.
          *
          * @param {Function} move What takes it.
          * @returns {void}
          */
-        zoom: (move) => travel(PLACING.step, move),
+        zoom: (move) => travel(PLACING.step, ({duration}) => move(duration)),
         /**
          * Whether a view is that of the whole tree.
          *

@@ -242,7 +242,9 @@ body {
 
    The hub's usage lens paints three steps of one tone: its edge, this mix, its ink. Each stands apart from a plain card and
    from its neighbour with no word read, on a light page and on a dark one
-   (colour_tokens_test::test_the_lenses_steps_are_told_apart_without_words).
+   (colour_tokens_test::test_the_lenses_steps_are_told_apart_without_words). What is written on the mix is black or white, by the
+   mix's own lightness, since it is on either side of the middle by whose dark palette it is made of; the least lightness that black
+   is read better on than white is 0.57. A browser that cannot tell has the page's strong ink.
    ============================================ */
 body {
     --local-dimensions-elevation-sm:
@@ -255,7 +257,14 @@ body {
     --local-dimensions-elevation-lg: var(--dimensions-elevation-lg, 0 12px 32px var(--local-dimensions-shadow));
     --local-dimensions-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
     --local-dimensions-lens-mid: color-mix(in srgb, var(--local-dimensions-info-edge) 60%, var(--local-dimensions-info-ink));
+    --local-dimensions-lens-mid-ink: var(--local-dimensions-ink-strong);
     --local-dimensions-picked-line: color-mix(in srgb, var(--local-dimensions-brand-edge) 40%, var(--local-dimensions-brand-ink));
+}
+
+@supports (color: oklch(from red l c h)) {
+    body {
+        --local-dimensions-lens-mid-ink: oklch(from var(--local-dimensions-lens-mid) clamp(0, calc((0.57 - l) * 999), 1) 0 0);
+    }
 }
 
 /* ============================================
@@ -9751,6 +9760,19 @@ p.local-dimensions-hubv2-popline {
     user-select: none;
 }
 
+/* Of a long tree (Outline.tsx) what is in a row is laid out only once the row is about to be seen: a branch that opens has the
+   browser work out every row otherwise. The row itself is there, as tall as it always is, so nothing measures it wrong. */
+.local-dimensions-hubv2-tree--many > .local-dimensions-hubv2-orow {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 2.25rem;
+}
+
+/* That cuts what hangs out of a row, though the row is in sight: the tooltips of its toolbar, whose buttons are icons alone. No
+   other row lets anything out. */
+.local-dimensions-hubv2-tree--many > .local-dimensions-hubv2-orow-tooled {
+    content-visibility: visible;
+}
+
 /* The whole row can be pressed, and a manager's dragged. Where nothing hovers this would stay on the row pressed last, as a state
    of its own, and over the ground of the one that is moved. */
 @media (hover: hover) {
@@ -11221,13 +11243,25 @@ button.local-dimensions-hubv2-fold-row:hover {
     background-color: var(--local-dimensions-brand-fill);
 }
 
-/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. */
+/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. The strip of a lens is its
+   length, in the text's colour, and the button's ground an edge. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-cardband,
     .local-dimensions-hubv2-band,
     .local-dimensions-hubv2-swatch,
     .local-dimensions-colour-fill {
         forced-color-adjust: none;
+    }
+
+    .local-dimensions-hubv2 .local-dimensions-hubv2-card .local-dimensions-hubv2-card-reach,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-swatchbox .local-dimensions-hubv2-card-reach {
+        background-color: buttontext;
+        background-image: none;
+        forced-color-adjust: none;
+    }
+
+    .local-dimensions-hubv2-card .local-dimensions-hubv2-open::before {
+        border: 1px solid;
     }
 }
 
@@ -11290,24 +11324,43 @@ button.local-dimensions-hubv2-fold-row:hover {
     line-height: 0.9375rem;
 }
 
-/* The button that opens a card's children: how many, once they were read, and the way they open. */
+/* The button that opens a card's children: how many, once they were read, and the way they open. What is pressed is as tall as the
+   card, up to its end and never under 24 px wide on the screen (44 for a finger); what is drawn of it is the ground behind the
+   number, in the middle of that. */
 .local-dimensions-hubv2-open {
+    --local-dimensions-hubv2-open-least: max(41px, calc(24px / var(--local-dimensions-hubv2-zoom)));
+
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     flex: none;
     align-items: center;
+    align-self: stretch;
     justify-content: center;
     gap: 0.25rem;
-    min-width: 1.75rem;
-    height: 1.75rem;
-    padding: 0 0.5rem;
+    min-width: var(--local-dimensions-hubv2-open-least);
+    margin: calc(-0.5rem - 1px);
+    margin-inline-start: -0.25rem;
+    padding: 0 0.75rem;
+    padding-inline-end: calc(1rem + 1px);
     border: 0;
-    border-radius: var(--local-dimensions-radius-md);
-    background-color: var(--local-dimensions-surface-inset);
+    background-color: transparent;
     color: var(--local-dimensions-ink);
     font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
+}
+
+.local-dimensions-hubv2-open::before {
+    position: absolute;
+    top: calc(50% - 0.875rem);
+    inset-inline: 0.25rem calc(0.5rem + 1px);
+    z-index: -1;
+    height: 1.75rem;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface-inset);
+    content: "";
 }
 
 .local-dimensions-hubv2-open:focus-visible {
@@ -11317,9 +11370,252 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 @media (pointer: coarse) {
     .local-dimensions-hubv2-open {
-        min-width: 2.75rem;
+        --local-dimensions-hubv2-open-least: max(57px, calc(44px / var(--local-dimensions-hubv2-zoom)));
+    }
+
+    .local-dimensions-hubv2-open::before {
+        top: calc(50% - 1.375rem);
         height: 2.75rem;
     }
+}
+
+/*
+ * A card from far away (cardstep.ts). What it shows is another at each step of the zoom, and what it does not is not in the page.
+ * What is read, and what tells one card from another, is divided by the zoom: a name is 9 or 10 px of the screen at the least. The
+ * lenses, what is picked and what is current come after these rules, and win.
+ */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-names,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block {
+    --local-dimensions-hubv2-card-edge: round(up, calc(1px / var(--local-dimensions-hubv2-zoom)), 1px);
+}
+
+/* Its name alone, in two lines, beside a band twice as wide. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-names {
+    gap: 0.25rem;
+    padding: 2px 6px;
+    padding-inline-start: calc(0.875rem + 8px);
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-cardband {
+    width: 8px;
+}
+
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(10px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.1;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.34"] .local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+/* The button's ground is as tall as the card but for 4 px, and its number stands over the chevron once both have no room side by
+   side. */
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    gap: calc(3px / var(--local-dimensions-hubv2-zoom));
+    margin: -2px -6px -2px 0;
+    padding: 0 calc(2px / var(--local-dimensions-hubv2-zoom));
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1;
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open::before {
+    inset: 4px;
+    height: auto;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    font-size: calc(10px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open > .fa {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open > .spinner-border {
+    width: calc(9px / var(--local-dimensions-hubv2-zoom));
+    height: calc(9px / var(--local-dimensions-hubv2-zoom));
+}
+
+/* A block is its colour, whole; one without a colour is known by its edge alone. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
+
+    padding: 0;
+    background-color: var(--local-dimensions-surface-inset);
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block::before {
+    z-index: 1;
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-cardband {
+    inset: 0;
+    width: auto;
+    border-radius: inherit;
+}
+
+/* The line that keeps a colour apart from a dark page is round the band, and inside a block, whose own edge would be another. */
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-band,
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-band {
+    outline-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-coloured {
+    --local-dimensions-hubv2-card-edge-colour: transparent;
+}
+
+.local-dimensions-hubv2-card-coloured > .local-dimensions-hubv2-band {
+    outline-offset: calc(-1px / var(--local-dimensions-hubv2-zoom));
+}
+
+/* One of the first level keeps its name, over its card and what of the map is free round it: 12 px over and under it, and 30 past
+   its end, where the next column begins 68 off. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-far {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-line);
+
+    gap: 0.25rem;
+    align-items: flex-start;
+    width: calc(232px + 32px);
+    height: calc(72px + 24px);
+    margin: -12px 0;
+    margin-inline-start: -2px;
+    padding: 4px 4px 0;
+    padding-inline-start: calc(1.25rem + 4px);
+    background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-cardband {
+    inset-block: 8px;
+    inset-inline: 6px auto;
+    width: 14px;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"] .local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    line-height: 1;
+}
+
+/* With a strip under it there is one line, which is cut at a letter and not at a hyphen. */
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"]
+.local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    hyphens: none;
+    word-break: break-all;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* The strip has the card's foot to itself: the name is in the middle of what is over it, and the band and the button's ground end
+   over it. As long as what it says, from the card's start. */
+.local-dimensions-hubv2-card-reach {
+    position: absolute;
+    bottom: 3px;
+    inset-inline-start: 8px;
+    z-index: 1;
+    width: calc(100% - 16px);
+    height: 8px;
+    outline: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-surface);
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: var(--local-dimensions-info-ink);
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-1 {
+    width: calc((100% - 16px) / 3);
+}
+
+.local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-2 {
+    width: calc((100% - 16px) * 2 / 3);
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-card-reach {
+    bottom: 6px;
+    height: 16px;
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-card-reach {
+    bottom: 3px;
+    height: 10px;
+}
+
+.local-dimensions-hubv2-lens-mid > .local-dimensions-hubv2-card-reach,
+.local-dimensions-hubv2-lens-high > .local-dimensions-hubv2-card-reach {
+    outline-color: transparent;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* Of a rule that cannot be met, as the card's own edge is. */
+.local-dimensions-hubv2-lens-cannotfire > .local-dimensions-hubv2-card-reach {
+    outline-color: transparent;
+    background-color: transparent;
+    background-image:
+        repeating-linear-gradient(
+            to right,
+            var(--local-dimensions-warning-ink) 0,
+            var(--local-dimensions-warning-ink) calc(4px / var(--local-dimensions-hubv2-zoom)),
+            transparent calc(4px / var(--local-dimensions-hubv2-zoom)),
+            transparent calc(7px / var(--local-dimensions-hubv2-zoom))
+        );
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached {
+    padding-block: 0 calc(8px + 3px);
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 14px;
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open {
+    margin-block: 0 calc(-8px - 3px);
+    padding-block-end: calc(8px + 3px);
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open::before {
+    inset-block-end: 14px;
+}
+
+.local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 16px;
+}
+
+/* What stands in the place of children that are not read is read as a name is. */
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-lines,
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-ask .btn {
+    padding: 0;
+    border: 0;
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-more > .fa,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-card-more > .fa {
+    font-size: calc(12px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-card-more {
+    justify-content: center;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* The rings of the focus and of what a change touches are round what is drawn. The ring of the element round a card that is larger
+   than its box lies under that card, whose own is seen. */
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-impact,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-impact {
+    outline-width: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
 }
 
 /* React Flow's base rules, scoped to the canvas. The library places everything from the left, whatever the page's language, and
@@ -11446,7 +11742,19 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke-dasharray: calc(7 * var(--local-dimensions-hubv2-px)) calc(5 * var(--local-dimensions-hubv2-px));
 }
 
+/* The rest of a crowd, drawn as one (LineCrowd.tsx). What lies over what is said once, in maplayers.ts. */
+.local-dimensions-hubv2-linecrowd path {
+    fill: none;
+    stroke: var(--local-dimensions-info-ink);
+    stroke-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-linecrowd .local-dimensions-hubv2-linecrowd-away {
+    stroke-opacity: 0.55;
+}
+
 /* The line under the pointer and the one that is open (LineMarks.tsx), each with an edge round its two cards. */
+.local-dimensions-hubv2-linecrowd,
 .local-dimensions-hubv2-linemarks {
     position: absolute;
     top: 0;
@@ -11475,6 +11783,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke: var(--local-dimensions-focus-ring);
 }
 
+.local-dimensions-hubv2-canvas[data-line] .local-dimensions-hubv2-linecrowd,
 .local-dimensions-hubv2-canvas[data-line] .react-flow__edges {
     opacity: 0.35;
 }
@@ -11489,6 +11798,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-canvas .local-dimensions-hubv2-linecrowd,
     .local-dimensions-hubv2-canvas .react-flow__edges {
         transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
     }
@@ -11497,6 +11807,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* The browser forces the text's colour and none on a drawn line; its width and its dashes still tell one kind from another. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2 .react-flow__edges .react-flow__edge-path,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linecrowd path,
     .local-dimensions-hubv2 .local-dimensions-hubv2-linemark path,
     .local-dimensions-hubv2 .local-dimensions-hubv2-linemark rect {
         stroke: currentcolor;
@@ -11540,6 +11851,17 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* The ring is as wide on the screen, and as far off the card, at any zoom. In whole pixels upwards: a browser cuts a line's
    fraction, and the ring would be thinner at 70 % than at 100. */
 .local-dimensions-hubv2 .react-flow__node:focus-visible {
+    outline-width: round(up, calc(var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom)), 1px);
+    outline-style: solid;
+    outline-color: var(--local-dimensions-focus-ring);
+    outline-offset: calc(2px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2 .react-flow__node.local-dimensions-hubv2-nodefar:focus-visible {
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2 .react-flow__node:focus-visible > .local-dimensions-hubv2-card-far {
     outline-width: round(up, calc(var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom)), 1px);
     outline-style: solid;
     outline-color: var(--local-dimensions-focus-ring);
@@ -11796,6 +12118,14 @@ button.local-dimensions-hubv2-fold-row:hover {
     box-shadow: none;
 }
 
+/* A phone has no keys. */
+@media (hover: none) and (pointer: coarse) {
+    .local-dimensions-hubv2-menu .local-dimensions-hubv2-keys,
+    .local-dimensions-hubv2-palette-list .local-dimensions-hubv2-keys {
+        display: none;
+    }
+}
+
 .local-dimensions-hubv2-iconbtn-chevron {
     font-size: 0.75rem;
 }
@@ -11918,6 +12248,12 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-iconbtn[aria-expanded="true"] {
     background-color: var(--local-dimensions-brand-tint);
     color: var(--local-dimensions-brand-ink);
+}
+
+/* But for the one that opens a card's children, which has no layer open. */
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-opens[aria-expanded="true"] {
+    background-color: transparent;
+    color: inherit;
 }
 
 /* A button's tooltip hides while its menu is open (Design System, tooltip.md). */
@@ -12363,11 +12699,23 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-fartools {
     display: flex;
     flex: 0 0 auto;
+    /* Beside the map's own, wherever the legend is. */
+    margin-inline-end: auto;
     max-width: 100%;
 }
 
 .local-dimensions-hubv2-fartools .local-dimensions-hubv2-tools {
     pointer-events: auto;
+}
+
+/* What opens the current card's children, whose card is too small to have it: how many there are, and the way they open. */
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-opens {
+    gap: 0.25rem;
+    width: auto;
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
@@ -12388,7 +12736,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (min-height: 30.01rem) {
-    .local-dimensions-hubv2-fartools,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-fartools,
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
         flex-basis: 100%;
     }
@@ -14196,8 +14544,8 @@ button.local-dimensions-hubv2-linkname:hover {
 /*
  * What a lens paints on a card, and the legend's swatch of it, which draws its edge from the same properties. The three lenses
  * share the information tone, which is never the selection's; amber warns, and nothing else is amber. A step is told by its
- * ground alone, since far away nothing else of a card is left. The card's line takes the card's ink: the muted one is too weak
- * on these grounds.
+ * ground, and from where no word is read by a strip as long as what it says. The card's line takes the card's ink: the muted one is
+ * too weak on these grounds.
  */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-low,
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-used,
@@ -14218,7 +14566,7 @@ button.local-dimensions-hubv2-linkname:hover {
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-lens-mid);
 
     background-color: var(--local-dimensions-lens-mid);
-    color: var(--local-dimensions-ink-strong);
+    color: var(--local-dimensions-lens-mid-ink);
 }
 
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-high,
@@ -14263,6 +14611,20 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: none;
 }
 
+/* From far away a dashed edge keeps its width on the screen as the others do. */
+.local-dimensions-hubv2-card-names:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire),
+.local-dimensions-hubv2-card-block:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire) {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+}
+
+/* One that a rule counts has no strip and no dash: its edge is twice that of one the lens does not speak of. */
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-lens-counted,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-lens-counted {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+
+    background-color: var(--local-dimensions-surface);
+}
+
 .local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-sub,
@@ -14302,6 +14664,32 @@ button.local-dimensions-hubv2-linkname:hover {
     font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+}
+
+/* From far away the triangle alone, as large on the screen at any zoom: over a name's card, in the gap between two, so that the
+   name keeps its room, and short of the button's number; at the end of a block, which has the room, and after a name there. */
+.local-dimensions-hubv2-findmark.local-dimensions-hubv2-findmark-far {
+    position: absolute;
+    inset-inline-end: calc(25px / var(--local-dimensions-hubv2-zoom));
+    bottom: calc(100% - 3px / var(--local-dimensions-hubv2-zoom));
+    z-index: 2;
+    padding: calc(1px / var(--local-dimensions-hubv2-zoom)) calc(2px / var(--local-dimensions-hubv2-zoom));
+    border-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+    font-size: calc(12px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-findmark-far {
+    inset-block: 2px;
+    inset-inline-end: 2px;
+    padding-block: 0;
+    border: 0;
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-findmark-far {
+    position: static;
+    align-self: center;
 }
 
 /* The impact preview: what a change being confirmed touches, a dashed outline and a mark of its own. */
@@ -14527,6 +14915,40 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-unused,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
     border-width: 1px;
+}
+
+/* While the cards have their strip the swatch is as long as three of its thirds need, and has it at its foot. */
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-swatchbox-far {
+    position: relative;
+    width: 1.25rem;
+    height: 0.875rem;
+}
+
+/* What has no strip is told by its edge, as on its cards: twice as wide on what a rule counts, and on what the lens does not speak
+   of the darker one that a block has. */
+.local-dimensions-hubv2-swatchbox-far.local-dimensions-hubv2-lens-counted {
+    --local-dimensions-hubv2-card-edge: 2px;
+}
+
+.local-dimensions-hubv2-swatchbox-block.local-dimensions-hubv2-lens-quiet {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach {
+    --local-dimensions-hubv2-zoom: 1;
+
+    bottom: 1px;
+    inset-inline-start: 1px;
+    width: calc(100% - 2px);
+    height: 4px;
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-1 {
+    width: calc((100% - 2px) / 3);
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-2 {
+    width: calc((100% - 2px) * 2 / 3);
 }
 
 /*
@@ -14808,6 +15230,8 @@ button.local-dimensions-hubv2-linkname:hover {
     margin: 0;
     padding: 0.25rem;
     opacity: 0;
+    /* As large on the screen at any zoom, from its middle, which is the card's corner: 24 px of it are pressed. */
+    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
     transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
 }
 
@@ -14851,7 +15275,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /* A picked card has a line of its own, as wide on the screen at any zoom and seen against the map, and the ground it had: a
-   ground is a lens's. Its filled box keeps its size on the screen too, since from far it is what tells it. */
+   ground is a lens's. Its filled box is there at any zoom, since from far it is what tells it. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-picked {
     --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
     --local-dimensions-hubv2-card-edge-style: solid;
@@ -14860,7 +15284,6 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-card-picked .local-dimensions-hubv2-cardpick {
     opacity: 1;
-    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
 }
 
 /* After every other state, since a lens keeps its ground on the current card and this one the edge, a picked one's too, which is
@@ -14871,6 +15294,11 @@ button.local-dimensions-hubv2-linkname:hover {
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-brand-ink);
 
     box-shadow: var(--local-dimensions-elevation-md);
+}
+
+/* A block may be of any colour, that edge's own too, and so the same line is in each. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-selected.local-dimensions-hubv2-card-block::before {
+    box-shadow: inset 0 0 0 calc(1px / var(--local-dimensions-hubv2-zoom)) var(--local-dimensions-surface);
 }
 
 /* The darkest step is as dark as that edge: a light line parts the two. */
@@ -15502,6 +15930,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 .local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-cardband,
+.local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-reach,
 .local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-sub {
     opacity: 0.45;
 }

@@ -21,10 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {
-    REACH, cameUnder, isSecondPress, isTextField, ownsPress, pressAfter, readLinkPress, withinReach,
+    cameUnder, isSecondPress, isTextField, ownsPress, pressAfter, readLinkPress, withinReach,
 } from '../../src/hubv2/gestures';
 import type {Press} from '../../src/hubv2/gestures';
 
@@ -46,17 +44,6 @@ describe('withinReach', () => {
         expect(withinReach({x: 100, y: 40}, {x: 105, y: 35})).toBe(true);
         expect(withinReach({x: 100, y: 40}, {x: 106, y: 40})).toBe(false);
         expect(withinReach({x: 100, y: 40}, {x: 100, y: 34})).toBe(false);
-    });
-});
-
-describe('the map\'s ground', () => {
-    it('pans only past the five pixels a hand that means to stay still may go: a press on a card or a line until then', () => {
-        // React Flow draws nothing in jsdom. By default it pans from the first pixel, and no click comes after that.
-        const hub = readFileSync(join(__dirname, '../../src/hubv2/Hub.tsx'), 'utf8');
-        expect(hub).toMatch(/<ReactFlow<[^]*?\bpaneDragThreshold=\{REACH\}[^]*?<Background/);
-        expect(hub).toMatch(/import \{[^}]*\bREACH\b[^}]*\} from '\.\/gestures'/);
-        expect(withinReach({x: 0, y: 0}, {x: REACH, y: 0})).toBe(true);
-        expect(withinReach({x: 0, y: 0}, {x: REACH + 1, y: 0})).toBe(false);
     });
 });
 

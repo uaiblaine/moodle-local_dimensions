@@ -27,6 +27,7 @@ import {createRef} from 'react';
 import {MARK_CLASSES} from '../../src/hubv2/lenses';
 import type {ItemMark} from '../../src/hubv2/lenses';
 import type {LinkLook} from '../../src/hubv2/linkmode';
+import {MANY} from '../../src/hubv2/mapsize';
 import Outline from '../../src/hubv2/Outline';
 import type {OutlineActions, OutlineProps} from '../../src/hubv2/Outline';
 import {outlineRows} from '../../src/hubv2/outlinerows';
@@ -125,6 +126,34 @@ const said = (key: string): string => document.getElementById(row(key).getAttrib
 
 const lensmark = (className: string): ItemMark => ({className, line: '', full: '', said: 'lens words', icon: '',
     meta: {text: '7', icon: '', dashed: false}});
+
+describe('a long tree', () => {
+    /**
+     * The tree with some competencies in a row.
+     *
+     * @param {number} count How many.
+     * @returns {boolean} Whether the browser may leave what is in the rows out of sight for later.
+     */
+    const leaves = (count: number): boolean => {
+        const flat = createTree({items: Array.from({length: count}, (nothing, index) => node(index + 1, ROOT)), total: count});
+        const {container} = draw({rows: outlineRows(flat, 'Framework')});
+        const list = container.querySelector('[role="tree"]');
+        // Every row is in the page whatever the browser does with what is in it.
+        expect(list?.querySelectorAll('[role="treeitem"]')).toHaveLength(count + 1);
+        return !!list?.classList.contains('local-dimensions-hubv2-tree--many');
+    };
+
+    it('of more than two hundred rows, the structure\'s among them, leaves those out of sight for later', () => {
+        expect([leaves(MANY - 1), leaves(MANY)]).toEqual([false, true]);
+    });
+
+    it('is still the tree while a row is dragged', () => {
+        const flat = createTree({items: Array.from({length: MANY}, (nothing, index) => node(index + 1, ROOT)), total: MANY});
+        const {container} = draw({rows: outlineRows(flat, 'Framework'), dragged: {id: 1, key: 'c1', count: 0} as never});
+        expect(container.querySelector('[role="tree"]')).toHaveClass('local-dimensions-hubv2-tree',
+            'local-dimensions-hubv2-dragging', 'local-dimensions-hubv2-tree--many');
+    });
+});
 
 describe('the rows while a press links two', () => {
     const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen', part: 'CHILD'}],

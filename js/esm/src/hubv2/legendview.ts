@@ -28,9 +28,10 @@
 import {lensAction, specOf} from './commands';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {
-    BUCKET_CLASSES, BUCKET_LABELS, LENS_LABELS, MARK_CLASSES, MEASURE_LABELS, relationsLegend, rulesLegend, usageLegend,
-    usageNotice,
+    BUCKET_CLASSES, BUCKET_LABELS, BUCKET_REACH, LENS_LABELS, MARK_CLASSES, MARK_REACH, MEASURE_LABELS, relationsLegend,
+    rulesLegend, usageLegend, usageNotice,
 } from './lenses';
+import type {Reach} from './lenses';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
@@ -39,6 +40,8 @@ export type LegendEntry = {
     key: string,
     // The mark's own class on the map, empty for none, and the line beside it.
     swatch: string,
+    // The strip a card with it has from far away.
+    reach: Reach,
     line: 'solid' | 'dashed' | 'dotted' | null,
     label: string,
     // Null for an entry that counts nothing.
@@ -98,7 +101,8 @@ const usageBody = (labels: Labels, index: InsightsIndex, measure: Measure): Body
     const unused = lines.find((line) => line.bucket === 'unused')?.count ?? 0;
     return {
         entries: lines.map(({bucket, count}) => ({
-            key: bucket, swatch: BUCKET_CLASSES[bucket], line: null, label: labels[BUCKET_LABELS[bucket]], count,
+            key: bucket, swatch: BUCKET_CLASSES[bucket], reach: BUCKET_REACH[bucket], line: null,
+            label: labels[BUCKET_LABELS[bucket]], count,
             row: bucket === 'unused' ? {icon: '', dashed: true} : NUMBER,
         })),
         notice: usageNotice(labels, index.answer.usagelevel),
@@ -121,14 +125,15 @@ const rulesBody = (labels: Labels, index: InsightsIndex): Body => {
     const counts = rulesLegend(index);
     return {
         entries: [
-            {key: 'fire', swatch: MARK_CLASSES.ruled, line: null, label: labels.hubv2_lens_rule_with, count: counts.fire,
-                row: {icon: 'fa-diagram-project', dashed: false}},
-            {key: 'cannotfire', swatch: MARK_CLASSES.cannotfire, line: null, label: labels.hubv2_lens_rule_cannotfire,
-                count: counts.cannotfire, row: {icon: 'fa-triangle-exclamation', dashed: false}},
-            {key: 'counted', swatch: MARK_CLASSES.counted, line: 'solid', label: labels.hubv2_lens_rule_counts, count: null,
-                row: null},
-            {key: 'without', swatch: MARK_CLASSES.quiet, line: null, label: labels.hubv2_lens_rule_without, count: counts.without,
-                row: NUMBER},
+            {key: 'fire', swatch: MARK_CLASSES.ruled, reach: MARK_REACH.ruled, line: null, label: labels.hubv2_lens_rule_with,
+                count: counts.fire, row: {icon: 'fa-diagram-project', dashed: false}},
+            {key: 'cannotfire', swatch: MARK_CLASSES.cannotfire, reach: MARK_REACH.cannotfire, line: null,
+                label: labels.hubv2_lens_rule_cannotfire, count: counts.cannotfire,
+                row: {icon: 'fa-triangle-exclamation', dashed: false}},
+            {key: 'counted', swatch: MARK_CLASSES.counted, reach: MARK_REACH.counted, line: 'solid',
+                label: labels.hubv2_lens_rule_counts, count: null, row: null},
+            {key: 'without', swatch: MARK_CLASSES.quiet, reach: MARK_REACH.quiet, line: null,
+                label: labels.hubv2_lens_rule_without, count: counts.without, row: NUMBER},
         ],
         notice: '',
         list: listing(labels, 'rules', total),
@@ -151,14 +156,14 @@ const relationsBody = (labels: Labels, index: InsightsIndex, away: boolean): Bod
     const counts = relationsLegend(index);
     return {
         entries: [
-            {key: 'related', swatch: MARK_CLASSES.related, line: null, label: labels.hubv2_lens_related, count: counts.related,
-                row: {icon: 'fa-share-nodes', dashed: false}},
-            {key: 'pairs', swatch: '', line: 'dashed', label: labels.hubv2_lens_pairline, count: total, row: null},
+            {key: 'related', swatch: MARK_CLASSES.related, reach: MARK_REACH.related, line: null,
+                label: labels.hubv2_lens_related, count: counts.related, row: {icon: 'fa-share-nodes', dashed: false}},
+            {key: 'pairs', swatch: '', reach: 0, line: 'dashed', label: labels.hubv2_lens_pairline, count: total, row: null},
             // How many lines that is says nothing: one may stand for several pairs.
-            ...(away ? [{key: 'away', swatch: '', line: 'dotted' as const, label: labels.hubv2_lens_pairaway, count: null,
-                row: null}] : []),
-            {key: 'unrelated', swatch: MARK_CLASSES.quiet, line: null, label: labels.hubv2_lens_unrelated,
-                count: counts.unrelated, row: NUMBER},
+            ...(away ? [{key: 'away', swatch: '', reach: 0 as const, line: 'dotted' as const, label: labels.hubv2_lens_pairaway,
+                count: null, row: null}] : []),
+            {key: 'unrelated', swatch: MARK_CLASSES.quiet, reach: MARK_REACH.quiet, line: null,
+                label: labels.hubv2_lens_unrelated, count: counts.unrelated, row: NUMBER},
         ],
         notice: '',
         list: listing(labels, 'relations', total),

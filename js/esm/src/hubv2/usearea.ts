@@ -30,7 +30,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {caught, heldTo, rectOf, startsArea} from './areapick';
 import {ownsPress} from './gestures';
-import type {Viewport} from './keynav';
+import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 import {hearPresses} from './mappress';
 import type {Presses} from './mappress';
@@ -49,7 +49,7 @@ const POINTS = '(any-pointer: fine)';
 export type AreaHost = {
     // Whether the person may pick now.
     may: () => boolean,
-    positions: () => Record<string, Point>,
+    boxes: () => Record<string, Rect>,
     viewport: () => Viewport,
     // The rectangle was let go of over these.
     pick: (ids: number[]) => void,
@@ -158,7 +158,7 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
                 top: Math.max(room.top, sight.top), bottom: Math.min(room.bottom, sight.bottom)});
             const origin = box.querySelector('.react-flow')?.getBoundingClientRect() ?? room;
             const rect = rectOf(from.current, corner.current);
-            const next = caught({...rect, x: rect.x - origin.left, y: rect.y - origin.top}, latest.current.positions(),
+            const next = caught({...rect, x: rect.x - origin.left, y: rect.y - origin.top}, latest.current.boxes(),
                 latest.current.viewport());
             place();
             if (next.join() !== ids.join()) {

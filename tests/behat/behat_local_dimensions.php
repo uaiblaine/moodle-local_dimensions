@@ -461,6 +461,37 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Fills a framework with domains of so many competencies each, for a map that is too large to list in a feature.
+     *
+     * They are named by their place: "Domain 2" is the second, and "Item 2.10" the tenth under it.
+     *
+     * @Given the framework :idnumber has :domains domains of :each competencies
+     * @param string $idnumber The idnumber of the framework.
+     * @param int $domains How many domains.
+     * @param int $each How many competencies under each.
+     * @return void
+     */
+    public function the_framework_has_domains_of_competencies(string $idnumber, int $domains, int $each): void {
+        $generator = $this->get_competency_generator();
+        $frameworkid = $this->get_framework_id_by_idnumber($idnumber);
+        for ($domain = 1; $domain <= $domains; $domain++) {
+            $parent = $generator->create_competency([
+                'competencyframeworkid' => $frameworkid,
+                'shortname' => "Domain {$domain}",
+                'idnumber' => "D{$domain}",
+            ]);
+            for ($item = 1; $item <= $each; $item++) {
+                $generator->create_competency([
+                    'competencyframeworkid' => $frameworkid,
+                    'parentid' => $parent->get('id'),
+                    'shortname' => "Item {$domain}.{$item}",
+                    'idnumber' => "I{$domain}-{$item}",
+                ]);
+            }
+        }
+    }
+
+    /**
      * Takes the link between a competency and a course away, as somebody else does while a page shows it.
      *
      * @Given the competency :idnumber is no longer linked to course :shortname

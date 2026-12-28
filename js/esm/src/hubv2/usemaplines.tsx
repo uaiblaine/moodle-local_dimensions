@@ -35,14 +35,14 @@ import {FRAMEWORK_ID, competencyKey} from './graph';
 import type {CanvasEdge} from './graph';
 import {escapeHtml} from './html';
 import type {InsightsIndex} from './insights';
-import type {Viewport} from './keynav';
+import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 import {isFull, openEnds} from './linebranches';
 import LineTools, {lineName} from './LineTools';
 import type {RelatedState} from './Panel';
 import {track} from './pending';
 import {currentFirst, pairName, pairOf} from './relationlines';
-import type {Pair, PlacedLine} from './relationlines';
+import type {Crowd, Pair, PlacedLine} from './relationlines';
 import {getNodes} from './repository';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
@@ -85,7 +85,7 @@ export type MapLinesFacts = {
     hidden?: boolean,
     current: number | null,
     related: RelatedState,
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     canmanage: boolean,
     canvas: RefObject<HTMLElement | null>,
     // Where the last press began.
@@ -135,6 +135,7 @@ export type MapLines = {
     lines: PlacedLine[],
     edges: CanvasEdge[],
     crowded: boolean,
+    crowd: Crowd | null,
     // The line that is open.
     open: string | null,
     // Those above a competency, as far as anything on the page tells.
@@ -186,21 +187,21 @@ export const cardOf = ({pairs, from, to}: PlacedLine, current: number | null, dr
 /**
  * Give the focus to a card once the branches opened for a line are drawn, since it may stand elsewhere by then.
  *
- * @param {object} positions Where the cards are.
+ * @param {object} boxes Where the cards are.
  * @param {object} host What the workspace does.
  * @returns {Function} Asks for a card.
  */
-const useCardAfter = (positions: Record<string, Point>, host: RefObject<MapLinesHost | null>): ((key: string) => void) => {
+const useCardAfter = (boxes: Record<string, Rect>, host: RefObject<MapLinesHost | null>): ((key: string) => void) => {
     const [card, setCard] = useState<string | null>(null);
     useEffect(() => {
         if (card === null) {
             return;
         }
         setCard(null);
-        if (positions[card] && host.current?.mayFocus()) {
+        if (boxes[card] && host.current?.mayFocus()) {
             host.current.focusCard(card);
         }
-    }, [card, positions, host]);
+    }, [card, boxes, host]);
     return setCard;
 };
 
@@ -290,10 +291,10 @@ const useRowAfter = (drawnmap: boolean, host: RefObject<MapLinesHost | null>): (
  */
 export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost | null>): MapLines => {
     const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, first, hidden, current, related,
-        positions, canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
+        boxes, canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
     // Where no map is drawn there is no line either, but for one asked for by its two.
     const lines = useLines({
-        drawnmap, tree, drawn, index, current, first, hidden, positions, rtl, lens, out: relations.out,
+        drawnmap, tree, drawn, index, current, first, hidden, boxes, rtl, lens, out: relations.out,
         related: related.status === 'ready' ? related.items : null,
     });
     const {open, above} = lines;
@@ -308,7 +309,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         shut.current = true;
         lines.close();
     };
-    const askCard = useCardAfter(positions, host);
+    const askCard = useCardAfter(boxes, host);
     const walkTo = useWalk(facts, lines, host);
     const goBack = useRowAfter(drawnmap, host);
 
@@ -548,7 +549,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             foot={atfoot}
             stands={stands}
             low={low}
-            positions={positions}
+            boxes={boxes}
             canvas={canvas}
             read={read}
             subscribe={subscribe}
@@ -566,8 +567,8 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         />
     ) : null;
     return {
-        lines: lines.lines, edges: lines.edges, crowded: lines.crowded, open: open?.key ?? null,
-        active: lines.active, above, close, press, walkTo, goTo,
+        lines: lines.lines, edges: lines.edges, crowded: lines.crowded, crowd: lines.crowd,
+        open: open?.key ?? null, active: lines.active, above, close, press, walkTo, goTo,
         /**
          * Open the line of two.
          *

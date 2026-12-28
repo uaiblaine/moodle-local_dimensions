@@ -40,6 +40,9 @@ export type BackgroundVariant = 'lines' | 'dots' | 'cross';
 /** A point on the canvas. */
 export type XYPosition = {x: number, y: number};
 
+/** A connection point the library is told of, in the place of one it would measure; in the node's own pixels. */
+export type NodeHandle = {type: 'source' | 'target', position: Position, x: number, y: number, width?: number, height?: number};
+
 /** A node as the canvas hands it to the library. */
 export type Node<NodeData extends Record<string, unknown> = Record<string, unknown>, NodeType extends string = string> = {
     id: string,
@@ -59,6 +62,10 @@ export type Node<NodeData extends Record<string, unknown> = Record<string, unkno
     ariaRole?: string,
     domAttributes?: Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label'>,
     measured?: {width?: number, height?: number},
+    /** Its connection points: with them and `measured` the library makes no node to measure it. */
+    handles?: NodeHandle[],
+    /** Whether it is being dragged: of the nodes out of sight the library still makes these. */
+    dragging?: boolean,
 };
 
 /** An edge as the canvas hands it to the library. */
@@ -163,7 +170,8 @@ export type FitPadding = PaddingWithUnit
         x?: PaddingWithUnit, y?: PaddingWithUnit};
 
 /** How fitView frames the nodes. */
-export type FitViewOptions = {padding?: FitPadding, minZoom?: number, maxZoom?: number, duration?: number, nodes?: {id: string}[]};
+export type FitViewOptions = {padding?: FitPadding, minZoom?: number, maxZoom?: number, duration?: number, nodes?: {id: string}[],
+    interpolate?: 'smooth' | 'linear'};
 
 /** The props of <ReactFlow> the canvas sets. */
 export type ReactFlowProps<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
@@ -173,6 +181,8 @@ export type ReactFlowProps<NodeType extends Node = Node, EdgeType extends Edge =
     edgeTypes?: Record<string, ComponentType<EdgeProps<EdgeType>>>,
     onNodesChange?: (changes: NodeChangeset<NodeType>) => void,
     onPaneClick?: (event: ReactMouseEvent) => void,
+    // Whether only the nodes and the edges in sight are made.
+    onlyRenderVisibleElements?: boolean,
     // Every change of the view, the fitted view and a programmatic one included.
     onMove?: (event: unknown, viewport: {x: number, y: number, zoom: number}) => void,
     nodesDraggable?: boolean,
@@ -249,14 +259,17 @@ export declare function getSmoothStepPath(params: {sourceX: number, sourceY: num
 
 /** The canvas's imperative helpers. */
 export type ReactFlowInstance = {
-    setCenter: (x: number, y: number, options?: {zoom?: number, duration?: number}) => Promise<boolean>,
+    // A move with a duration is a flight by itself, which draws back on its way to what is far; 'linear' goes straight there.
+    setCenter: (x: number, y: number, options?: {zoom?: number, duration?: number, interpolate?: 'smooth' | 'linear'}) =>
+        Promise<boolean>,
     fitView: (options?: FitViewOptions) => Promise<boolean>,
     zoomIn: (options?: {duration?: number}) => Promise<boolean>,
     zoomOut: (options?: {duration?: number}) => Promise<boolean>,
     zoomTo: (zoom: number, options?: {duration?: number}) => Promise<boolean>,
     getZoom: () => number,
     getViewport: () => {x: number, y: number, zoom: number},
-    setViewport: (viewport: {x: number, y: number, zoom: number}, options?: {duration?: number}) => Promise<boolean>,
+    setViewport: (viewport: {x: number, y: number, zoom: number},
+        options?: {duration?: number, interpolate?: 'smooth' | 'linear'}) => Promise<boolean>,
 };
 
 /** The canvas's imperative helpers, inside a ReactFlowProvider. */

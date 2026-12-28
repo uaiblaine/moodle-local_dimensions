@@ -21,7 +21,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {useMemo, useRef} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {navOrder} from '../../src/hubv2/keynav';
 import {useRoving} from '../../src/hubv2/roving';
@@ -140,6 +140,97 @@ describe('an item that is not drawn yet', () => {
         document.body.replaceChildren();
         // A toolbar that opened in the pane, and is no item of it.
         expect(asked('.tool')).toBe('Toolbar');
+    });
+});
+
+describe('an item of a pane that draws only what is in sight', () => {
+    let frames: FrameRequestCallback[] = [];
+    // What happened, in its order; what is in sight, and whether the third has a place yet.
+    let seen: string[] = [];
+    let sight = 'c1';
+    let placed = true;
+
+    /**
+     * A pane of three items, with the one in sight drawn.
+     *
+     * @returns {ReactNode} The pane.
+     */
+    const Culled = (): ReactNode => {
+        const container = useRef<HTMLDivElement>(null);
+        const three = useMemo(() => createTree({items: [1, 2, 3].map((id) => ({id, parentid: 0}) as StructureNode), total: 3}), []);
+        const walk = useMemo(() => navOrder(three), [three]);
+        const [, draw] = useState(0);
+        stop = useRoving({order: walk, tree: three, selected: null, container, item: '[data-id]',
+            keyOf: (element) => element.dataset.id,
+            find: (key) => container.current?.querySelector<HTMLElement>(`[data-id="${key}"]`) ?? null,
+            beforeFocus: (key, flag) => {
+                seen.push(`${flag ? 'to' : 'not to'} ${key}`);
+                if (placed && flag) {
+                    sight = key;
+                    window.setTimeout(() => act(() => draw((now) => now + 1)), 0);
+                }
+                return placed;
+            }});
+        return (
+            <div ref={container} onFocus={stop.onFocus} onBlur={stop.onBlur}>
+                <div key={sight} data-id={sight} tabIndex={-1} onFocus={() => seen.push(`focus ${sight}`)} />
+            </div>
+        );
+    };
+
+    /**
+     * Let the pane be drawn, and a frame go by.
+     *
+     * @returns {void}
+     */
+    const pass = (): void => {
+        jest.runOnlyPendingTimers();
+        act(() => frames.splice(0).forEach((frame) => frame(0)));
+    };
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        [frames, seen, sight, placed] = [[], [], 'c1', true];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    it('that is not made yet is brought into sight, then focused', () => {
+        render(<Culled />);
+        act(() => stop.focusKey('c3'));
+        // Nothing but the pane's going to it has it made, so that comes before it is looked for.
+        expect(seen).toEqual(['to c3']);
+        pass();
+        expect(seen).toEqual(['to c3', 'focus c3']);
+        expect(document.activeElement).toHaveAttribute('data-id', 'c3');
+    });
+
+    it('that is there is brought into sight and focused at once', () => {
+        render(<Culled />);
+        act(() => stop.focusKey('c1'));
+        expect(seen).toEqual(['to c1', 'focus c1']);
+        expect(frames).toEqual([]);
+    });
+
+    it('that has no place yet is brought there once it has one, and once', () => {
+        placed = false;
+        render(<Culled />);
+        act(() => stop.focusKey('c3'));
+        pass();
+        expect(seen).toEqual(['to c3', 'to c3']);
+        placed = true;
+        pass();
+        pass();
+        expect(seen).toEqual(['to c3', 'to c3', 'to c3', 'focus c3']);
+    });
+
+    it('is brought nowhere for who asks that the map stays', () => {
+        render(<Culled />);
+        act(() => stop.focusKey('c1', false));
+        expect(seen).toEqual(['not to c1', 'focus c1']);
     });
 });
 

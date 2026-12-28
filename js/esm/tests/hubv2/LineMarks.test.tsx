@@ -26,12 +26,15 @@ import type {ReactNode} from 'react';
 import LineMarks from '../../src/hubv2/LineMarks';
 import {placeLines, relationLines} from '../../src/hubv2/relationlines';
 import {linesUnder} from '../../src/hubv2/uselinepointer';
+import {boxesAt} from './boxes';
 
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({EdgeLabelRenderer: ({children}: {children?: ReactNode}) => <>{children}</>}));
 
-const positions = {f: {x: 0, y: 0}, c1: {x: 300, y: 0}, c2: {x: 300, y: 100}, c3: {x: 300, y: 200}, c4: {x: 300, y: 300}};
+const boxes = boxesAt({
+    f: {x: 0, y: 0}, c1: {x: 300, y: 0}, c2: {x: 300, y: 100}, c3: {x: 300, y: 200}, c4: {x: 336, y: 300, width: 196, height: 48},
+});
 const lines = placeLines(relationLines([[1, 2], [3, 4], [3, 9]], {drawn: new Set([1, 2, 3, 4]), above: () => [1]}),
-    positions, false);
+    boxes, false);
 const canvas = createRef<HTMLDivElement>();
 let may = true;
 
@@ -49,7 +52,7 @@ const map = (open: string | null = null): ReactNode => (
                 <div className="react-flow__node" data-testid="card" />
             </div>
         </div>
-        <LineMarks canvas={canvas} lines={lines} positions={positions} open={open} read={() => ({x: 0, y: 0, zoom: 1})}
+        <LineMarks canvas={canvas} lines={lines} boxes={boxes} open={open} read={() => ({x: 0, y: 0, zoom: 1})}
             may={() => may} />
     </div>
 );
@@ -107,6 +110,10 @@ describe('the marks of a line', () => {
         expect(states()).toEqual(['data-line', 'data-line-over']);
         await move('3-4');
         expect(marks()).toEqual([[pathOf('3-4'), 2, '']]);
+        // Round each card, as large as that one is.
+        expect([...document.querySelectorAll('rect')].map((rect) =>
+            ['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name)))))
+            .toEqual([[296, 196, 240, 80], [332, 296, 204, 56]]);
         await move('3-4', {over: 'canvas', type: 'pointerleave'});
         expect([marks(), states()]).toEqual([[], []]);
     });
