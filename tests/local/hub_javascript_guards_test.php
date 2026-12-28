@@ -1369,12 +1369,49 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         $this->assertStringContainsString(
             'listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {',
-            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, flow, landed]);')
+            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, landed]);')
         );
         $this->assertStringContainsString(
             '[outlineStop, mapStop].forEach((stop) => stop.standAt(beside));',
             $this->between($hub, 'runsHost.current = {', "\n    };")
         );
+    }
+
+    /**
+     * One thing at a time takes the map somewhere, and one place knows: what goes there by itself ends the way of what went before,
+     * half-way there, and where the map then stands depends on how fast the page is. So every way goes through useframing.ts, whose
+     * behaviour is Jest's (useframing.test.tsx); but for the edge of the map that a line is drawn to, which is under the hand. Who
+     * lands while a press links two comes into sight by the least, as the next one to press is beside it, and whoever is centred on
+     * has the map from a branch opened there before.
+     *
+     * Changes that must make it fail: move the map through React Flow from anywhere else; take a landing in the mode to the middle;
+     * leave an opened branch its claim on the map as somebody else is centred on.
+     *
+     * @return void
+     */
+    public function test_one_thing_at_a_time_takes_the_map_somewhere(): void {
+        $moves = '/\.(?:setCenter|setViewport|fitView|fitBounds|zoomIn|zoomOut|zoomTo)\(/';
+        $files = glob(__DIR__ . '/../../js/esm/src/hubv2/*.ts*');
+        $this->assertGreaterThan(100, count($files));
+        $found = [];
+        foreach ($files as $file) {
+            $name = basename($file);
+            $code = str_replace('framing.zoom((duration) => flow.', '', $this->workspace_source($name));
+            if ($name !== 'useframing.ts' && preg_match_all($moves, $code, $calls)) {
+                $found[$name] = $calls[0];
+            }
+        }
+        $this->assertSame(['Hub.tsx' => ['.setViewport(']], $found);
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertStringContainsString(
+            'flow.setViewport(view)',
+            $this->between($hub, 'const connector = useConnector(', "\n    });")
+        );
+        $land = $this->between($hub, 'const land = async(', "\n    };");
+        $this->assertStringContainsString('centreLeast.current = link.on();', $land);
+        $centres = $this->between($hub, 'const walk = centreFor.current;', '}, [graph, landed]);');
+        $this->assertStringContainsString("panTo(key, centreLeast.current ? 'least' : 'middle');", $centres);
+        $this->assertStringContainsString('settleReveal();', $centres);
     }
 
     /**
