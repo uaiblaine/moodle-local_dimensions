@@ -19,7 +19,7 @@
  * A flat list of treeitems (outlinerows.ts says why) with one Tab stop; the workspace owns the keyboard
  * (keynav.ts, the same key map as the map's, plus type-ahead here), the selection and every action,
  * and this component only draws the rows and reports clicks. A row's click selects it, or picks the
- * new parent in the move mode; its chevron only opens or closes. Each row is named by the competency
+ * one of two while a press links them; its chevron only opens or closes. Each row is named by the competency
  * alone and described by its meta in words (children, rule, related competencies), so the state a
  * screen reader already reads from aria-expanded and aria-level is not said twice. A lens adds its short meta
  * (a count, a mark) and its words to the description; while the checker is open a row with findings carries a
@@ -93,7 +93,7 @@ const SKELETON_ROWS = 3;
 
 /** What the outline reports to the workspace. */
 export type OutlineActions = {
-    // A row clicked: select it, or pick it as the new parent in the move mode.
+    // A row clicked: select it, or choose it as one of two while a press links them.
     activate: (row: OutlineRow, event: MouseEvent<HTMLElement>) => void,
     // A row double-clicked, and right-clicked.
     doubleClick: (row: OutlineRow, event: MouseEvent<HTMLElement>) => void,
@@ -126,7 +126,6 @@ export type OutlineProps = {
     count: number,
     rows: OutlineRow[],
     selected: number | null,
-    moving: number | null,
     // The selected competency's related competencies, once read; the only relations the tree knows.
     relatedcount: number | null,
     // The row that carries tabindex 0.
@@ -316,11 +315,10 @@ const displayed = (
 };
 
 /**
- * A row's classes: selected, being moved, touched by a change being confirmed, picked, showing its toolbar, waiting for its
+ * A row's classes: selected, touched by a change being confirmed, picked, showing its toolbar, waiting for its
  * move, going with a drag, receiving one, chosen to be linked or refused for it.
  *
  * @param {boolean} selected Whether it is selected.
- * @param {boolean} moving Whether it is being moved.
  * @param {boolean} impact Whether a change being confirmed touches it.
  * @param {boolean} picked Whether it is picked for the bulk dock.
  * @param {boolean} tooled Whether it shows its toolbar.
@@ -331,7 +329,6 @@ const displayed = (
  */
 const rowClasses = (
     selected: boolean,
-    moving: boolean,
     impact: boolean,
     picked: boolean,
     tooled: boolean,
@@ -345,9 +342,6 @@ const rowClasses = (
     }
     if (selected) {
         classes.push('local-dimensions-hubv2-orow-selected');
-    }
-    if (moving) {
-        classes.push('local-dimensions-hubv2-orow-moving');
     }
     if (impact) {
         classes.push('local-dimensions-hubv2-impact');
@@ -524,10 +518,14 @@ const PickBox = (props: {
  * What a row is to the press that links two: how it looks, what its description says of it, and whether a press on it is refused.
  *
  * @param {object|null} link The look, null for one that is as ever.
+ * @param {boolean} active Whether it is the tree's Tab stop, whose description says what Enter does where only that tells it.
  * @returns {object} The three.
  */
-const linkedAs = (link: LinkLook | null): {look: LinkLook['look'] | null, said: string, refused: true | undefined} =>
-    ({look: link?.look ?? null, said: link?.said ?? '', refused: link?.look === 'refused' ? true : undefined});
+const linkedAs = (link: LinkLook | null, active: boolean):
+    {look: LinkLook['look'] | null, said: string, refused: true | undefined} => ({
+    look: link?.look ?? null, said: link?.said || (active && link?.enter) || '',
+    refused: link?.look === 'refused' ? true : undefined,
+});
 
 /**
  * What tells it of each row, while a press links two.
@@ -595,7 +593,6 @@ const Row = (props: {
     labels: Labels,
     count: number,
     selected: boolean,
-    moving: boolean,
     related: number | null,
     active: boolean,
     rtl: boolean,
@@ -617,7 +614,7 @@ const Row = (props: {
     picked: boolean,
     // How many picks its closed branch holds.
     inside: number,
-    // Whether a press means something else than selecting: a new parent, or one of two to link. Nothing is picked meanwhile.
+    // Whether a press means something else than selecting: one of two to link. Nothing is picked meanwhile.
     placing: boolean,
     // What it is to the press that links two, null for one that is as ever.
     link: LinkLook | null,
@@ -627,7 +624,7 @@ const Row = (props: {
     dragging: boolean,
     drag: {goes: boolean, receives: boolean},
 }): ReactNode => {
-    const {row, labels, count, selected, moving, related, active, rtl, pagesize, busy, actions, display, narrow, toolsFor,
+    const {row, labels, count, selected, related, active, rtl, pagesize, busy, actions, display, narrow, toolsFor,
         menuopen, term, mark, findings, findingwords, impact, multiselect, picked, inside, placing, link, out, dragging,
         drag} = props;
     const [hovered, setHovered] = useState(false);
@@ -656,7 +653,7 @@ const Row = (props: {
             onAsk={() => actions.loadMore(row.id)} />;
     }
 
-    const linked = linkedAs(link);
+    const linked = linkedAs(link, active);
     const {shown, said: metasaid} = meta(labels, row, count, related, display.rule, marksRule(mark));
     const node = row.node;
     const extras = displayed(labels, node, display, term);
@@ -665,7 +662,7 @@ const Row = (props: {
         .filter((part) => part !== '').join(', ');
     const band = bandOf(node);
     const tools = toolsFor(row, hovered);
-    const classes = rowClasses(selected, moving, impact, picked, tools !== null, out !== null, drag, linked.look);
+    const classes = rowClasses(selected, impact, picked, tools !== null, out !== null, drag, linked.look);
     /**
      * Take the pointer's coming or going.
      *
@@ -718,6 +715,7 @@ const Row = (props: {
             {/* The browser's title shows a name the row truncates: the Design System's tooltip is for controls
                 and glyphs, and the row's overflow would clip its balloon. */}
             <span id={`${ID}-${row.key}-name`} className="local-dimensions-hubv2-oname" title={row.name}>{row.name}</span>
+            {link?.part ? <span className="local-dimensions-hubv2-opart" aria-hidden="true">{link.part}</span> : null}
             {out === null ? (
                 <RowEnd shown={shown} extras={extras.map((extra) => extra.shown)} mark={mark} findings={findings}
                     tooled={tools !== null && tools.replaces} />
@@ -805,7 +803,7 @@ const useEditorInSight = (listRef: RefObject<HTMLUListElement | null>, editor: O
  * @returns {ReactNode} The section.
  */
 const Outline = (props: OutlineProps): ReactNode => {
-    const {labels, framework, count, rows, selected, moving, relatedcount, active, loading, paging, expanding, notice, rtl,
+    const {labels, framework, count, rows, selected, relatedcount, active, loading, paging, expanding, notice, rtl,
         pagesize, listRef, actions, display, bare = false, narrow, toolsFor, menuOpen, editor, mac, marks, findings, findingwords,
         impact, multiselect, picked, inside, link, out, dragged, cue, message, room, dock, line, legend, empty,
         asked, landed} = props;
@@ -869,10 +867,9 @@ const Outline = (props: OutlineProps): ReactNode => {
     }, [asked, bare]);
 
     // A press means something else than selecting.
-    const placing = [moving, link].some((other) => other !== null && other !== undefined);
+    const placing = link !== null && link !== undefined;
     const lookOf = lookIn(link);
     const selectedkey = selected === null ? 'f' : `c${selected}`;
-    const movingkey = moving === null ? null : `c${moving}`;
     const outkey = out === null ? null : `c${out.id}`;
     const waiting = out === null ? null : out.words;
     const dragging = dragged !== null;
@@ -920,7 +917,6 @@ const Outline = (props: OutlineProps): ReactNode => {
                 labels={labels}
                 count={count}
                 selected={row.key === selectedkey}
-                moving={row.key === movingkey}
                 related={row.key === selectedkey ? relatedcount : null}
                 active={row.key === active}
                 rtl={rtl}

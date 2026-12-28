@@ -45,8 +45,6 @@
 import {Fragment, useId, useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {appearanceOf} from './appearance';
-import {iconClass} from './commands';
-import type {ActionId, ActionView} from './commands';
 import {completionOf} from './completion';
 import {useHeldFocus} from './heldfocus';
 import type {HeldFocus} from './heldfocus';
@@ -70,8 +68,6 @@ export type RelatedState = {status: 'loading' | 'ready' | 'failed', items: PathI
 
 /** What the panel's buttons do; none acts on the item. */
 export type PanelActions = {
-    // An action of the move in progress.
-    run: (id: ActionId) => void,
     reveal: (item: PathItem) => void,
     // Show the selected competency in the tree and on the map.
     locate: () => void,
@@ -107,11 +103,8 @@ export type PanelProps = {
     insights: InsightsState,
     // Whether a lens is on, whose legend tells when they cannot be read.
     lenson: boolean,
-    moving: StructureNode | null,
-    // The registry's actions on the move in progress.
-    moveactions: ActionView[],
     actions: PanelActions,
-    // Whether the panel can be hidden now: not as a sheet, nor during a move, whose buttons live here.
+    // Whether the panel can be hidden: not as a sheet.
     canhide: boolean,
     // Puts down the sheet it is drawn in; left out at the workspace's side.
     onClose?: () => void,
@@ -370,31 +363,6 @@ const Summary = ({labels, insights, lenson, actions, summaryRef}: {
         </section>
     );
 };
-
-/**
- * The move mode's controls: what to do next, and the move's own actions (top level, cancel).
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section.
- */
-const MoveSection = ({labels, moving, views, run}: {
-    labels: Labels,
-    moving: StructureNode,
-    views: ActionView[],
-    run: (id: ActionId) => void,
-}): ReactNode => (
-    <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-movesec">
-        <p className="mb-2">{fill(labels.hubv2_movepick, moving.shortname)}</p>
-        <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
-            {views.map((view, index) => (
-                <button key={view.spec.id} type="button" onClick={() => run(view.spec.id)}
-                    className={index === 0 ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'}>
-                    <i className={`${iconClass(view.spec)} me-1`} aria-hidden="true" />{labels[view.spec.label]}
-                </button>
-            ))}
-        </div>
-    </section>
-);
 
 /**
  * One section another plugin adds, folded: its first value in the row, then its rows, its note and its link, every text
@@ -675,11 +643,10 @@ const Back = ({words, count, onBack}: BackProps): ReactNode => (
  * @returns {ReactNode} The panel.
  */
 const Panel = (props: PanelProps): ReactNode => {
-    const {labels, framework, node, moving, moveactions, actions, filled, back, held} = props;
+    const {framework, node, filled, back, held} = props;
     const label = filled ? filled.label : (node ?? framework).shortname;
     return (
         <aside id={PANEL_ID} className="local-dimensions-hubv2-panel" aria-label={label} {...held}>
-            {moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null}
             {filled ? filled.content : (
                 <>
                     {back ? <Back {...back} /> : null}

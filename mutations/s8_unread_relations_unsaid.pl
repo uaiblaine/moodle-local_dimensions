@@ -1,1 +1,1 @@
-s/if \(status === 'failed'\) \{/if (false) {/;
+s/if \(relates && status === 'failed'\) \{/if (false) {/;

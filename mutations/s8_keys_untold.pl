@@ -1,1 +1,1 @@
-s/fill\(way === 'keys' \? labels\.hubv2_relate_secondkeys : /fill(/;
+s/labels\[way === 'keys' \? secondkeys : second\]/labels[second]/;

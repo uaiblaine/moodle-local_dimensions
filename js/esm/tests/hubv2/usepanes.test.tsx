@@ -45,7 +45,7 @@ let saved: Record<string, unknown>[];
 const Holder = ({content = PLAIN, workspace = 1400, sheet = false}: {content?: Content, workspace?: number, sheet?: boolean}):
     ReactNode => {
     panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: false}, layout: 'both', workspace, sheet, content,
-        moving: false, panes: createRef(), fallback: createRef(), onHide: jest.fn()});
+        panes: createRef(), fallback: createRef(), onHide: jest.fn()});
     return null;
 };
 
@@ -59,7 +59,7 @@ const [panesRef, fillingRef] = [createRef<HTMLDivElement>(), createRef<HTMLHeadi
  */
 const Parts = ({content, hidden = false}: {content: Content, hidden?: boolean}): ReactNode => {
     panes = usePanes({saved: {outline: 0, panel: 0, panelhidden: hidden}, layout: 'both', workspace: 1400, sheet: false, content,
-        moving: false, panes: panesRef, fallback: fillingRef, onHide: jest.fn()});
+        panes: panesRef, fallback: fillingRef, onHide: jest.fn()});
     return (
         <div>
             <div ref={panesRef} />

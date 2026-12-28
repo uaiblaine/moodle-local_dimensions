@@ -5,11 +5,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * is as it ends.
  *
  * It is held in a ref beside the state, since a key pressed twice before React draws has to find what the first one did. It is the
- * only one that has a relation written from a press, from a line drawn between two cards or from a hit of the search.
+ * only one that has a relation written, or a competency given another parent, from a press, from a line drawn between two cards
+ * or from a hit of the search.
  *
- * It begins once no move is out, as whatever opens something does, and lets go of what a press meant until then: the new parent
- * that was being picked, the picks, the rectangle. The first chosen is selected, so that the panel says whom it is related to; the
- * second is not. One a line is drawn from is selected once the line has come to something.
+ * It begins once no move is out, as whatever opens something does, and lets go of what a press meant until then: the picks, the
+ * rectangle. Another kind of it takes its place at once. The first chosen is selected, so that the panel says whom it is related
+ * to; the second is not. One a line is drawn from is selected once the line has come to something.
+ *
+ * A move takes its time, and the next one is asked for meanwhile: what lands of it takes nobody who went on back to it (wentOn()).
  *
  * It is over once the structure has no competency left, which others may take while it is on: nobody is left to press.
  *
@@ -21,8 +24,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { linkSays, refusalOf, step, verdictOf } from "./linkmode";
+import { competencyKey } from "./graph";
+import { KIND_WORDS, linkSays, refusalOf, step, verdictOf } from "./linkmode";
 import { fill } from "./strings";
+import { ROOT } from "./tree";
 const OFF = { mode: null, name: null, last: "", refused: null };
 const searchOf = /* @__PURE__ */ __name((mode) => {
   if (!mode?.search) {
@@ -35,18 +40,41 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
   const held = useRef(OFF);
   const hits = useRef(/* @__PURE__ */ new Map());
   const typed = useRef("");
+  const count = useRef(0);
+  const sent = useRef(/* @__PURE__ */ new Map());
   const acts = useMemo(() => {
     const at = /* @__PURE__ */ __name(() => host.current, "at");
     const take = /* @__PURE__ */ __name((act) => {
       const { mode: before, name: name2, last: last2 } = held.current;
       const { mode: mode2, does } = step(before, act, at().facts());
+      count.current += act.act !== "gone" && (mode2 !== before || does !== null) ? 1 : 0;
       const first = mode2?.first ?? null;
       const called = first === null || first === before?.first ? name2 : at().nameOf(first);
       const again = mode2?.last === void 0 || mode2.last === before?.last ? last2 : at().nameOf(mode2.last);
       held.current = { mode: mode2, name: first === null ? null : called, last: again, refused: null };
       return does;
     }, "take");
-    const says = /* @__PURE__ */ __name(() => linkSays(labels, held.current.name, at().way(), searchOf(held.current.mode) !== null), "says");
+    const says = /* @__PURE__ */ __name(() => linkSays(
+      labels,
+      held.current.mode?.kind ?? "relate",
+      held.current.name,
+      at().way(),
+      searchOf(held.current.mode) !== null
+    ), "says");
+    const places = /* @__PURE__ */ __name((id) => at().afterwards(() => {
+      const { mode: mode2 } = held.current;
+      if (!mode2?.search || mode2.first !== id) {
+        return;
+      }
+      if (at().facts().parentOf(id) === null) {
+        acts2.closed();
+        return;
+      }
+      at().places(id);
+    }), "places");
+    const note = /* @__PURE__ */ __name((id, focused) => {
+      sent.current.set(id, { acts: count.current, focused });
+    }, "note");
     const carry = /* @__PURE__ */ __name((does, from) => {
       switch (does?.does) {
         case "choose":
@@ -64,8 +92,18 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
             carry(take({ act: "unlined", a: does.a, b: does.b }), from);
           }
           break;
+        case "move":
+          note(does.id, at().focused());
+          at().move(does.id, does.parent);
+          if (held.current.mode === null) {
+            at().release();
+          }
+          break;
+        case "places":
+          places(does.id);
+          break;
         case "refuse":
-          held.current = { ...held.current, refused: refusalOf(labels, does.why) };
+          held.current = { ...held.current, refused: refusalOf(labels, does.why, at().nameOf(does.id)) };
           at().say(held.current.refused);
           break;
         case "say":
@@ -78,21 +116,29 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
     const land = /* @__PURE__ */ __name((does, from) => {
       if (does?.does === "write" || does?.does === "line") {
         at().select(does.a, "map");
+      } else if (does?.does === "places") {
+        at().select(does.id, "map");
       }
       carry(does, from);
     }, "land");
-    const over = /* @__PURE__ */ __name(() => {
-      at().say(labels.hubv2_relate_off);
+    const over = /* @__PURE__ */ __name((kind) => {
+      at().say(labels[KIND_WORDS[kind].off]);
       at().release();
     }, "over");
     const draw = /* @__PURE__ */ __name(() => setState(held.current), "draw");
-    return {
+    const acts2 = {
       /**
        * Whether it is on.
        *
        * @returns {boolean} Whether it is.
        */
       on: /* @__PURE__ */ __name(() => held.current.mode !== null, "on"),
+      /**
+       * Its kind.
+       *
+       * @returns {string|null} The kind, null while it is off.
+       */
+      kindNow: /* @__PURE__ */ __name(() => held.current.mode?.kind ?? null, "kindNow"),
       /**
        * Who is chosen.
        *
@@ -112,18 +158,33 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
        * Begin, with one chosen or nobody, once no move is out.
        *
        * @param {number|null} first The competency.
+       * @param {string} kind The kind.
+       * @param {boolean} once Whether it is for one link alone.
        * @returns {void}
        */
-      begin: /* @__PURE__ */ __name((first = null) => at().afterwards(() => {
-        const does = take({ act: "begin", kind: "relate", first });
+      begin: /* @__PURE__ */ __name((first = null, kind = "relate", once = false) => at().afterwards(() => {
+        const does = take({ act: "begin", kind, first, once });
         if (does?.does !== "begun") {
           return;
         }
-        const words = [at().clear(), labels.hubv2_relate_on, ...does.first === null ? [] : [says()]];
+        at().clear();
         draw();
         at().start(does.first);
-        at().say(words.filter((part) => part !== "").join(" "));
+        at().say([labels[KIND_WORDS[kind].on], ...does.first === null ? [] : [says()]].join(" "));
       }), "begin"),
+      /**
+       * Go over to another kind, with nobody chosen. The focus stays on what was pressed for it.
+       *
+       * @param {string} kind The kind.
+       * @returns {void}
+       */
+      turn: /* @__PURE__ */ __name((kind) => {
+        if (take({ act: "kind", kind })) {
+          at().clear();
+          at().say(labels[KIND_WORDS[kind].on]);
+        }
+        draw();
+      }, "turn"),
       /**
        * Take a press on an item.
        *
@@ -151,6 +212,22 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
         carry(take({ act: "another" }), at().pane());
         draw();
       }, "another"),
+      /**
+       * Take a press on the structure: the top level is what the one chosen gets. The button that asked for it goes with the
+       * choice, so the competency has the focus, as after a place given in "Move to": from the choice of the kind, which is
+       * what is left there, the next arrow would go over to relating.
+       *
+       * @returns {void}
+       */
+      toRoot: /* @__PURE__ */ __name(() => {
+        const does = take({ act: "press", id: ROOT });
+        carry(does, at().pane());
+        draw();
+        if (does?.does === "move") {
+          at().start(does.id);
+          note(does.id, competencyKey(does.id));
+        }
+      }, "toRoot"),
       /**
        * What an item is to the mode now.
        *
@@ -191,15 +268,64 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
         draw();
       }, "giveUp"),
       /**
-       * Open the search.
+       * Open the search, or "Move to" in its place.
        *
        * @returns {void}
        */
       search: /* @__PURE__ */ __name(() => {
         typed.current = "";
-        take({ act: "search" });
+        carry(take({ act: "search" }), at().pane());
         draw();
       }, "search"),
+      /**
+       * A competency was given a place in "Move to", which the focus goes back from to the competency.
+       *
+       * @param {number} id The competency.
+       * @returns {void}
+       */
+      placed: /* @__PURE__ */ __name((id) => {
+        take({ act: "placed", id });
+        note(id, competencyKey(id));
+        draw();
+      }, "placed"),
+      /**
+       * Go back from "Move to" to the panes, to pick the parent of the competency there.
+       *
+       * @param {number} id The competency.
+       * @returns {void}
+       */
+      pick: /* @__PURE__ */ __name((id) => {
+        if (held.current.mode?.kind !== "parent") {
+          acts2.begin(id, "parent", true);
+          return;
+        }
+        const does = take({ act: "pick", id });
+        draw();
+        at().start(id);
+        carry(does, at().pane());
+        draw();
+      }, "pick"),
+      /**
+       * Whether the person has gone on since they asked for a move. While the mode is off a move lands as any other does.
+       *
+       * @param {number} id The competency.
+       * @returns {boolean} Whether they have.
+       */
+      wentOn: /* @__PURE__ */ __name((id) => {
+        const [was, focused, { mode: mode2 }] = [sent.current.get(id), at().focused(), held.current];
+        sent.current.delete(id);
+        if (mode2 === null) {
+          return false;
+        }
+        return was === void 0 ? mode2.first !== null && mode2.first !== id : was.acts !== count.current || focused !== null && focused !== was.focused;
+      }, "wentOn"),
+      /**
+       * Who has the focus once something is about a competency.
+       *
+       * @param {number} id The competency.
+       * @returns {number} It, or the child that is chosen.
+       */
+      goesOnFrom: /* @__PURE__ */ __name((id) => (held.current.mode?.kind === "parent" ? held.current.mode.first : null) ?? id, "goesOnFrom"),
       /**
        * What is typed in the search.
        *
@@ -273,6 +399,25 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
         draw();
       }, "gone"),
       /**
+       * Some could not be found where one above them moved to.
+       *
+       * @param {Array} ids The competencies.
+       * @returns {void}
+       */
+      lost: /* @__PURE__ */ __name((ids) => {
+        const { mode: mode2, name: name2 } = held.current;
+        acts2.gone(ids);
+        if (mode2 && mode2.first !== null && ids.includes(mode2.first)) {
+          at().say(fill(labels.hubv2_link_letgo, name2 ?? ""));
+        }
+      }, "lost"),
+      /**
+       * Say again what is to be done now: what was pressed was meant for what had gone from there.
+       *
+       * @returns {void}
+       */
+      remind: /* @__PURE__ */ __name(() => at().say(says()), "remind"),
+      /**
        * Take an Escape.
        *
        * @returns {void}
@@ -281,7 +426,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
         const does = take({ act: "back" });
         draw();
         if (does?.does === "ended") {
-          over();
+          over(does.kind);
         } else {
           carry(does, "map");
         }
@@ -295,11 +440,12 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
       end: /* @__PURE__ */ __name((quiet = false) => {
         const does = take({ act: "end" });
         draw();
-        if (does && !quiet) {
-          over();
+        if (does?.does === "ended" && !quiet) {
+          over(does.kind);
         }
       }, "end")
     };
+    return acts2;
   }, [labels, host]);
   const { mode, name, last, refused } = state;
   const on = mode !== null;
@@ -311,6 +457,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
   return {
     ...acts,
     mode,
+    kind: mode?.kind ?? null,
     name,
     refused,
     chosen: mode?.first ?? null,

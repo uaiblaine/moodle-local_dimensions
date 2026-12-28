@@ -1,1 +1,1 @@
-s/ +typed\.current = '';\n( +take\(\{act: 'search'\}\);)/$1/;
+s/(search: \(\) => \{\n) +typed\.current = '';\n/$1/;

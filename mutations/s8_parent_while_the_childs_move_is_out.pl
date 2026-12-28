@@ -1,0 +1,1 @@
+s/ \|\| facts\.moving\(first\)//;

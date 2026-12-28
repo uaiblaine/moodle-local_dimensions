@@ -21,10 +21,8 @@
  * It is in the page's flow and sticks to the window's foot, as the bulk dock does, whose place it is while nothing is picked. The
  * whole of it is one button's. It is not live: the focus is on the row or the card, which says itself.
  *
- * While there is something to go back to, the way back has the third line's place. And while the new parent of a competency is
- * picked it has another form: the sentence that says so with the move's buttons, as tall as they need, since the way out of a move
- * is never behind a press. Their words are short, and part of their whole names. In a low window the second one is in the view
- * options (viewmenu.ts).
+ * While there is something to go back to, the way back has the third line's place. While a press links two, what says so has the
+ * peek's (LinkCapsule.tsx).
  *
  * @module     local_dimensions/hubv2/Peek
  * @copyright  2026 Anderson Blaine
@@ -33,8 +31,6 @@
 
 import {Fragment, useRef} from 'react';
 import type {ReactNode} from 'react';
-import {iconClass} from './commands';
-import type {ActionId, ActionView} from './commands';
 import type {BackProps} from './Panel';
 import type {PeekLine} from './peekline';
 import {fill} from './strings';
@@ -54,8 +50,6 @@ export type PeekProps = {
     line: PeekLine,
     // The way back to what filled the panel.
     back: BackProps | null,
-    // The competency whose new parent is being picked, with the move's actions; null for none.
-    move: {name: string, actions: ActionView[], run: (id: ActionId) => void} | null,
     onOpen: () => void,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
@@ -88,36 +82,13 @@ const Line = ({labels, line}: {labels: Labels, line: PeekLine}): ReactNode => ('
 ));
 
 /**
- * The move that is being picked: what to do next, and its actions, the way out of it first.
- *
- * @param {object} props The props.
- * @returns {ReactNode} It.
- */
-const Move = ({labels, move}: {labels: Labels, move: Exclude<PeekProps['move'], null>}): ReactNode => {
-    const words: Partial<Record<ActionId, string>> = {movecancel: labels['core:cancel'], moveroot: labels.hubv2_peek_root};
-    return (
-        <>
-            <p className="local-dimensions-hubv2-peek-ask">{fill(labels.hubv2_peek_move, move.name)}</p>
-            <div className="local-dimensions-hubv2-peek-ways">
-                {[...move.actions].reverse().map(({spec}) => (
-                    <button key={spec.id} type="button" data-way={spec.id} aria-label={labels[spec.label]}
-                        className="btn btn-outline-secondary" onClick={() => move.run(spec.id)}>
-                        <i className={`${iconClass(spec)} me-1`} aria-hidden="true" />{words[spec.id] ?? labels[spec.label]}
-                    </button>
-                ))}
-            </div>
-        </>
-    );
-};
-
-/**
  * The peek.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The peek.
  */
 const Peek = (props: PeekProps): ReactNode => {
-    const {labels, kind, idnumber, name, line, back, move, onOpen, onRoom} = props;
+    const {labels, kind, idnumber, name, line, back, onOpen, onRoom} = props;
     const box = useRef<HTMLElement>(null);
     useRoom(box, onRoom);
     const drag = useSheetDrag({
@@ -130,14 +101,6 @@ const Peek = (props: PeekProps): ReactNode => {
         follows: () => null,
         onEnd: onOpen,
     });
-    if (move) {
-        return (
-            <aside ref={box} data-region="peek" aria-label={name}
-                className="local-dimensions-hubv2-peek local-dimensions-hubv2-peek--mode">
-                <Move labels={labels} move={move} />
-            </aside>
-        );
-    }
     return (
         <aside ref={box} data-region="peek" aria-label={name} className="local-dimensions-hubv2-peek" {...drag}>
             <span className="local-dimensions-hubv2-grip" aria-hidden="true" />

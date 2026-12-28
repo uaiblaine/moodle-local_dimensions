@@ -1,1 +1,1 @@
-s/moving !== null \|\| linking === true/moving !== null/;
+s/(const isTaken = [^\n]*=>) linking !== null;/$1 linking === undefined;/;

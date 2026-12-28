@@ -16,7 +16,7 @@
 
 /**
  * Tests for the peek: what it says of what is selected, and what of a number that is not known; the one button that opens the
- * details; the way back, and a move with its way out.
+ * details; the way back.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -37,9 +37,8 @@ const labels = new Proxy({
     'hubv2_lens_count_modules': '{$a} activities', 'hubv2_peek_templates': '{$a} templates',
     'hubv2_peek_templates_one': '1 template',
     'hubv2_usage_ormore': 'or more', 'hubv2_peek_unread': 'Some numbers were not read', 'hubv2_usage_noaccess': 'No access',
-    'hubv2_sheet_open': 'See the details of {$a}', 'hubv2_peek_move': 'Choose the new parent of “{$a}”',
-    'hubv2_movecancel': 'Cancel move', 'core:cancel': 'Cancel', 'hubv2_moveroot': 'Make it a top-level competency',
-    'hubv2_peek_root': 'Top-level', 'core:idnumber': 'ID number',
+    'hubv2_sheet_open': 'See the details of {$a}',
+    'core:idnumber': 'ID number',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 const ALL: UsageAccess = {courses: 'all', activities: 'all', templates: 'all'};
 
@@ -72,7 +71,7 @@ const [onOpen, onRoom, run, onBack] = [jest.fn(), jest.fn(), jest.fn(), jest.fn(
  * @returns {object} What takes it away.
  */
 const draw = (props: Partial<PeekProps> = {}) => render(
-    <Peek labels={labels} kind="Competency" idnumber="HUBUX-2.1" name="Selection" back={null} move={null} onOpen={onOpen}
+    <Peek labels={labels} kind="Competency" idnumber="HUBUX-2.1" name="Selection" back={null} onOpen={onOpen}
         line={peekLine(labels, usage({courses: read(38), activities: read(12), templates: read(3)}), 38)}
         onRoom={onRoom} {...props} />
 );
@@ -187,37 +186,8 @@ describe('the peek', () => {
     });
 });
 
-describe('the peek while a new parent is picked', () => {
-    const actions = (['moveroot', 'movecancel'] as const).map((id) => ({spec: specOf(id), state: 'enabled' as const}));
-
-    it('names what is moved and has the way out first, in short words that are part of the whole names', () => {
-        const {container} = draw({move: {name: 'Selection', actions, run}, back: {words: 'Back', onBack}});
-        expect(container).toHaveTextContent('Choose the new parent of “Selection”');
-        const buttons = screen.getAllByRole('button');
-        expect(buttons.map((button) => [button.textContent, button.getAttribute('aria-label')])).toEqual([
-            ['Cancel', 'Cancel move'], ['Top-level', 'Make it a top-level competency'],
-        ]);
-        buttons.forEach((button) => {
-            expect(button.getAttribute('aria-label')?.toLowerCase()).toContain(button.textContent?.toLowerCase());
-            fireEvent.click(button);
-        });
-        expect(run.mock.calls).toEqual([['movecancel'], ['moveroot']]);
-        expect(onOpen).not.toHaveBeenCalled();
-    });
-
-    it('has at the workspace\'s foot what leads to the panel, and the way out of the move in its place', () => {
-        const at = (props: Partial<PeekProps>): string | null | undefined => {
-            const {container, unmount} = draw(props);
-            const found = [...container.querySelectorAll(FOOT_BUTTON)].map((button) => button.getAttribute('aria-label'));
-            unmount();
-            expect(found).toHaveLength(1);
-            return found[0];
-        };
-        expect([at({}), at({move: {name: 'Selection', actions, run}})]).toEqual(['See the details of Selection', 'Cancel move']);
-    });
-
-    it('has the way out alone for one that is at the top already', () => {
-        draw({move: {name: 'Selection', actions: actions.slice(1), run}});
-        expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel']);
-    });
+it('has at the workspace\'s foot what leads to the panel', () => {
+    const {container} = draw();
+    expect([...container.querySelectorAll(FOOT_BUTTON)].map((button) => button.getAttribute('aria-label')))
+        .toEqual(['See the details of Selection']);
 });

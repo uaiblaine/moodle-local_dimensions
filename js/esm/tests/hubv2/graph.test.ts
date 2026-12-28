@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf, itemOf} from '../../src/hubv2/graph';
+import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf, itemOf, withEnter} from '../../src/hubv2/graph';
 import type {Graph} from '../../src/hubv2/graph';
 import type {NameInfo} from '../../src/hubv2/keynav';
 import type {LinkLook} from '../../src/hubv2/linkmode';
@@ -64,7 +64,7 @@ const ruled = () => {
 
 describe('the graph', () => {
     it('draws the framework, every visible competency, and an edge to each from its parent', () => {
-        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS});
+        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: null, related: [], labels: LABELS});
         expect(graph.nodes.map((n) => n.id)).toEqual([FRAMEWORK_ID, 'c1', 'c11', 'c12', 'c13', 'c2']);
         expect(graph.nodes[0].selected).toBe(true);
         expect(graph.edges.map((e) => `${e.source}>${e.target}`)).toEqual(['f>c1', 'c1>c11', 'c1>c12', 'c1>c13', 'f>c2']);
@@ -74,7 +74,7 @@ describe('the graph', () => {
     });
 
     it('draws every line to a child alike at rest, and under the rules lens colours the ones a rule counts', () => {
-        const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS};
+        const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], labels: LABELS};
         const ruledlines = (graph: Graph): string[] => graph.edges
             .filter((e) => e.className?.includes('local-dimensions-hubv2-edge-rule')).map((e) => e.target);
         const rest = buildGraph(input);
@@ -95,7 +95,7 @@ describe('the graph', () => {
 
     it('adds a load-more node after a partly loaded branch', () => {
         const tree = createTree({items: [node(1)], total: 30});
-        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS});
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], labels: LABELS});
         const more = graph.nodes.find((n) => n.id === 'm0');
         expect(more?.data).toEqual({kind: 'more', parent: ROOT,
             words: {state: 'more', line: '0', action: '', name: 'Load 29 more'}});
@@ -103,18 +103,18 @@ describe('the graph', () => {
         expect(more?.ariaLabel).toBe('Load 29 more');
     });
 
-    it('marks the selected and the moving competency', () => {
-        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 12, related: [], moving: 12, labels: LABELS});
+    it('marks the selected competency', () => {
+        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 12, related: [], labels: LABELS});
         const card = graph.nodes.find((n) => n.id === 'c12');
         expect(card?.selected).toBe(true);
-        expect(card?.data).toMatchObject({kind: 'competency', moving: true, depth: 2, childcount: null});
+        expect(card?.data).toMatchObject({kind: 'competency', depth: 2, childcount: null});
         expect(graph.nodes.find((n) => n.id === 'c1')?.data).toMatchObject({expanded: true, childcount: 3});
         expect(graph.nodes[0].selected).toBe(false);
     });
 
     it('says how many children a card has before they are read, and then what was read', () => {
         const told: Record<string, number | null> = {};
-        const input = {framework: FRAMEWORK, selected: null, related: [], moving: null, labels: {...LABELS,
+        const input = {framework: FRAMEWORK, selected: null, related: [], labels: {...LABELS,
             /**
              * Note what the name is told.
              *
@@ -141,7 +141,7 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
     it('takes every node out of the Tab order and drops React Flow\'s English role description', () => {
         let tree = ruled();
         tree = insertChildren(tree, ROOT, {items: [node(1, ROOT, {haschildren: true}), node(2)], total: 9});
-        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS});
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], labels: LABELS});
         graph.nodes.forEach((n) => {
             expect(n.domAttributes?.tabIndex).toBe(-1);
             expect(n.ariaRole).toBe('group');
@@ -166,7 +166,7 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
             },
             framework: (total: number) => `DigCompEdu, ${total}`,
         };
-        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13], moving: null, labels});
+        const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13], labels});
         expect(graph.nodes[0].ariaLabel).toBe('DigCompEdu, 5');
         expect(graph.nodes.find((n) => n.id === 'c12')?.ariaLabel).toBe('name of C12');
         // The framework is level 1, as in the outline: a root competency is level 2.
@@ -188,7 +188,7 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
             related: (count: number) => `${count} related`,
         };
         const tree = createTree({items: [node(1, ROOT, {idnumber: 'D1'}), node(2)], total: 2});
-        const input = {tree, framework: FRAMEWORK, selected: null, related: [], moving: null, labels};
+        const input = {tree, framework: FRAMEWORK, selected: null, related: [], labels};
         const relations = (id: number): number => (id === 1 ? 2 : 0);
         const read = buildGraph({...input, decor: {relations}});
         expect(names.C1).toMatchObject({idnumber: 'D1', related: '2 related'});
@@ -206,10 +206,17 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
             [2, {look: 'related', words: 'W', said: ''}], [ROOT, {look: 'refused', words: 'NO', said: 'NO'}]]);
         const labels = {...LABELS, name: (info: NameInfo) => [info.name, info.picked ?? ''].join('/')};
         const {nodes} = buildGraph({tree: createTree({items: [node(1), node(2), node(3)], total: 3}), framework: FRAMEWORK,
-            selected: null, related: [], moving: null, labels, link: (id) => looks.get(id) ?? null});
+            selected: null, related: [], labels, link: (id) => looks.get(id) ?? null});
         expect(nodes.map(({ariaLabel}) => ariaLabel)).toEqual(['DigCompEdu, NO', 'C1/chosen', 'C2/', 'C3/']);
         expect(nodes.map(({data}) => (data as {link: LinkLook | null}).link?.look ?? null))
             .toEqual(['refused', 'first', 'related', null]);
+    });
+
+    it('has the one the keyboard is on say what Enter makes of it, where a card has that, and is the same card elsewhere', () => {
+        const {nodes} = buildGraph({tree: createTree({items: [node(1), node(2)], total: 2}), framework: FRAMEWORK, selected: null,
+            related: [], labels: LABELS, link: (id) => (id === 1 ? {look: 'open', words: 'W', said: '', enter: 'ENTER'} : null)});
+        expect(nodes.map((one) => withEnter(one).ariaLabel === `${one.ariaLabel}, ENTER`)).toEqual([false, true, false]);
+        expect(withEnter(nodes[2])).toBe(nodes[2]);
     });
 
     it('says no relation when the selected competency is not on the map', () => {
@@ -218,7 +225,7 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
             names[Number(info.name.slice(1))] = info;
             return info.name;
         }};
-        buildGraph({tree: setExpanded(ruled(), 1, false), framework: FRAMEWORK, selected: 11, related: [2], moving: null, labels});
+        buildGraph({tree: setExpanded(ruled(), 1, false), framework: FRAMEWORK, selected: 11, related: [2], labels});
         expect(names[2].relatedto).toBeNull();
     });
 });
@@ -247,7 +254,7 @@ describe('the graph for assistive technology and right to left', () => {
     it('has a card where the children of a branch that was lost would be, and marks one whose children come', () => {
         const tree = failBranch(createTree({items: [node(1, ROOT, {haschildren: true}), node(2, ROOT, {haschildren: true})],
             total: 2}), 1);
-        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], moving: null, opening: [2],
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: null, related: [], opening: [2],
             labels: LABELS});
         const lost = graph.nodes.find((n) => n.id === 'm1');
         expect(lost?.data).toMatchObject({kind: 'more', parent: 1, words: {state: 'failed'}});
@@ -259,7 +266,7 @@ describe('the graph for assistive technology and right to left', () => {
         let tree = ruled();
         tree = insertChildren(tree, 2, {items: [node(21, 2)], total: 30});
         tree = setExpanded(tree, 2, true);
-        const graph = buildGraph({tree, framework: FRAMEWORK, selected: 11, related: [13], moving: null, labels: LABELS,
+        const graph = buildGraph({tree, framework: FRAMEWORK, selected: 11, related: [13], labels: LABELS,
             decor: {counts: (parent, child) => child === 12}});
         expect(graph.edges.filter((e) => e.id.startsWith('e-m'))).toHaveLength(1);
         expect(graph.edges.filter((e) => e.className?.includes('edge-rule'))).toHaveLength(1);
@@ -274,7 +281,7 @@ describe('the graph for assistive technology and right to left', () => {
     });
 
     it('mirrors the positions right to left and changes nothing else', () => {
-        const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], moving: null, labels: LABELS};
+        const input = {tree: ruled(), framework: FRAMEWORK, selected: null, related: [], labels: LABELS};
         const ltr = buildGraph(input);
         const rtl = buildGraph({...input, rtl: true});
         expect(rtl.nodes.map((n) => n.id)).toEqual(ltr.nodes.map((n) => n.id));

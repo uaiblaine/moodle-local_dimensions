@@ -76,7 +76,7 @@ const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [num
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
-    related?: RelatedState['status'], view?: Pane, open?: number[], pane?: Pane, roots?: number,
+    related?: RelatedState['status'], hidden?: boolean, view?: Pane, open?: number[], pane?: Pane, roots?: number,
     narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean};
 
 /**
@@ -134,15 +134,15 @@ const Stage = (start: Start): ReactNode => {
     const relations = useRelations(labels, moves, relationshost);
     const host = useRef<MapLinesHost | null>(null);
     const drawn = drawnSet(tree);
-    const {positions} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [], moving: null,
+    const {positions} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
         labels: {roledescription: '', more: () => ''}});
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
     const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
         labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
-        drawn, index: start.noindex ? null : index, lens, current: selected, related,
+        drawn, index: start.noindex ? null : index, lens, hidden: start.hidden, current: selected, related,
         positions, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
-        uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, move: false, area: false,
+        uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, area: false,
             picks: false}),
     }, host);
     host.current = {
@@ -329,7 +329,7 @@ describe('a press on the map', () => {
         expect(ground).toHaveBeenCalledTimes(1);
     });
 
-    it('is nobody\'s while a new parent is being picked', async() => {
+    it('is nobody\'s while a press picks one of several', async() => {
         await draw({pairs: [[1, 2]], selected: 1, picking: true});
         await press('1-2');
         expect([bar(), ground.mock.calls.length]).toEqual([null, 1]);
@@ -857,6 +857,13 @@ describe('the toolbar on a map that is far out', () => {
         await settle();
         expect([foot.contains(bar()), focused()]).toEqual([false, 'Undo relation']);
     });
+});
+
+it('none is there while a press gives another parent, under the lens or not, where they are otherwise', async() => {
+    await draw({pairs: [[1, 2], [3, 4]], selected: 1, lens: true, hidden: true});
+    expect([lines.lines, lines.edges]).toEqual([[], []]);
+    await draw({pairs: [[1, 2], [3, 4]], selected: 1, lens: true});
+    expect(lines.lines).toHaveLength(2);
 });
 
 describe('without a map', () => {

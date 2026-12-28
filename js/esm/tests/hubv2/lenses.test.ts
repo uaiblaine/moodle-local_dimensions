@@ -382,7 +382,7 @@ describe('the words of a lens in a name', () => {
         const built = tree();
         const marks = lensMarks('usage', [...drawnSet(built)], context());
         const graph = buildGraph({tree: built, framework: {id: 9, shortname: 'F', competencycount: 8} as never,
-            selected: null, related: [], moving: null,
+            selected: null, related: [],
             labels: {roledescription: 'competency', more: () => '', name: (info) => nodeName(LABELS, info)},
             decor: {marks, findings: new Map([[12, 1]]), findingwords}});
         const named = (key: string): string | undefined => graph.nodes.find((item) => item.id === key)?.ariaLabel;

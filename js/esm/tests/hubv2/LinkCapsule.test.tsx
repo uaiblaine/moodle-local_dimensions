@@ -31,7 +31,7 @@ import {useLastInput} from '../../src/hubv2/uselastinput';
 const labels = {...Object.fromEntries(KEYS.map((key) => [key, key])), 'hubv2_relate_second': 'then {$a}',
     'hubv2_relate_secondkeys': 'Enter then {$a}', 'hubv2_link_again': 'another to {$a}', 'hubv2_link_made': '{$a} made',
     'hubv2_link_made_one': '1 made', 'hubv2_line_undo_of': 'undo {$a->a} and {$a->b}'} as unknown as Labels;
-const [onRetry, onDone, onSearch, onAgain, onGo, onUndo] = [jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn()];
+const [onRetry, onDone, onSearch, onAgain, onGo, onUndo, onKind] = Array.from({length: 7}, () => jest.fn());
 const list: LinkCapsuleProps['list'] = {rtl: false, canmanage: true, out: new Set(), onGo, onUndo, onPressed: () => undefined,
     names: {of: (id) => ({name: `<i>C${id}</i>`, idnumber: ''}), failed: false, retry: () => undefined}};
 
@@ -43,15 +43,15 @@ const list: LinkCapsuleProps['list'] = {rtl: false, canmanage: true, out: new Se
  */
 const draw = (props: Partial<LinkCapsuleProps> = {}): ((next: Partial<LinkCapsuleProps>) => void) => {
     const {result} = renderHook(() => useLastInput());
-    const all: LinkCapsuleProps = {labels, place: 'map', name: null, refused: null, note: null, low: false,
-        searching: false, input: result.current, draws: false, again: null, made: [], list, search: null, onSearch, onAgain,
-        onRetry, onDone, onRoom: () => undefined, ...props};
+    const all: LinkCapsuleProps = {labels, rtl: false, place: 'map', kind: 'relate', onKind, stacked: false, child: null,
+        name: null, refused: null, note: null, low: false, searching: false, input: result.current, draws: false, again: null,
+        made: [], list, search: null, onSearch, onAgain, onRetry, onDone, onRoom: () => undefined, ...props};
     const {rerender} = render(<LinkCapsule {...all} />);
     return (next) => rerender(<LinkCapsule {...all} {...next} />);
 };
 const says = () => document.querySelector('[data-region="link-says"]')?.textContent.trim();
 
-beforeEach(() => [onRetry, onDone, onSearch, onAgain, onGo, onUndo].forEach((mock) => mock.mockClear()));
+beforeEach(() => [onRetry, onDone, onSearch, onAgain, onGo, onUndo, onKind].forEach((mock) => mock.mockClear()));
 
 describe('its sentence', () => {
     it('tells the keys to who pressed one last, and the press to who has a pointer', () => {
@@ -89,6 +89,18 @@ describe('its sentence', () => {
         expect(says()).toBe('Enter then A');
         fireEvent.pointerDown(search);
         fireEvent.click(search, {detail: 1});
+        expect(says()).toBe('then A');
+    });
+
+    it('is the keys\' still once a press goes up during which a key was pressed, as a line that Escape gave up does', () => {
+        draw({name: 'A'});
+        fireEvent.pointerDown(document.body);
+        fireEvent.keyDown(document.body, {key: 'Escape'});
+        fireEvent.click(document.body, {detail: 1});
+        expect(says()).toBe('Enter then A');
+        // The next press is one.
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body, {detail: 1});
         expect(says()).toBe('then A');
     });
 
@@ -243,4 +255,90 @@ it('is a group with its name, and its button ends it', () => {
     expect(screen.getByRole('group', {name: 'hubv2_relate'})).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'hubv2_several_done'}));
     expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+describe('what linking two does', () => {
+    const kinds = () => screen.queryAllByRole('radio').map((cell) => [cell.dataset.kind, cell.getAttribute('aria-checked'),
+        cell.tabIndex]);
+
+    it('is a choice of one, with one Tab stop, that a press changes and the capsule is named after', () => {
+        const next = draw();
+        expect(screen.getByRole('radiogroup', {name: 'hubv2_link_kinds'})).toBeInTheDocument();
+        expect(kinds()).toEqual([['relate', 'true', 0], ['parent', 'false', -1]]);
+        fireEvent.click(screen.getByRole('radio', {name: 'hubv2_reparent'}));
+        expect(onKind.mock.calls).toEqual([['parent']]);
+        next({kind: 'parent'});
+        expect(kinds()).toEqual([['relate', 'false', -1], ['parent', 'true', 0]]);
+        expect(screen.getByRole('group', {name: 'hubv2_reparent'})).toBeInTheDocument();
+        expect(says()).toBe('hubv2_reparent_startpress');
+    });
+
+    it.each([[false, 'ArrowRight', 'parent'], [false, 'ArrowLeft', 'parent'], [true, 'ArrowRight', 'parent']])(
+        'goes round by the arrows, with the focus, right to left %s, %s', (rtl, key, kind) => {
+            draw({rtl});
+            const held = screen.getByRole('radio', {name: 'hubv2_relate_short'});
+            held.focus();
+            // A letter, and an arrow of the browser's own, are nobody's.
+            fireEvent.keyDown(held, {key: 'a'});
+            fireEvent.keyDown(held, {key, altKey: true});
+            expect(onKind).not.toHaveBeenCalled();
+            fireEvent.keyDown(held, {key});
+            expect(onKind.mock.calls).toEqual([[kind]]);
+            expect(screen.getByRole('radio', {name: 'hubv2_reparent'})).toHaveFocus();
+        });
+
+    it('gives its place on a narrow page to what can be done with the one chosen', () => {
+        const next = draw({stacked: true, place: 'foot'});
+        expect(kinds()).toHaveLength(2);
+        next({name: 'A'});
+        expect(kinds()).toHaveLength(0);
+        next({name: 'A', stacked: false});
+        expect(kinds()).toHaveLength(2);
+    });
+});
+
+describe('the one chosen for another parent', () => {
+    const [onRoot, onPlaces] = [jest.fn(), jest.fn()];
+    const child = {onRoot, onPlaces};
+    const buttons = () => screen.getAllByRole('button').map((one) => one.dataset.action);
+
+    it('has the top level and "Move to", in the search\'s place, and nothing of the relations', () => {
+        const next = draw({kind: 'parent', made: [{pair: [2, 4], names: {}}]});
+        expect(buttons()).toEqual(['link-done']);
+        next({kind: 'parent', name: 'A', child, made: [{pair: [2, 4], names: {}}]});
+        expect(buttons()).toEqual(['link-root', 'link-places', 'link-done']);
+        const root = button('hubv2_moveroot');
+        expect([root.textContent, root.title]).toEqual(['hubv2_moveroot_short', 'hubv2_moveroot']);
+        fireEvent.click(root);
+        fireEvent.click(button('hubv2_cmd_moveto'));
+        expect([onRoot.mock.calls.length, onPlaces.mock.calls.length]).toEqual([1, 1]);
+        next({kind: 'parent', name: 'A', child: {onRoot: null, onPlaces}});
+        expect(buttons()).toEqual(['link-places', 'link-done']);
+    });
+
+    it('has their room kept over both panes from the start: a line more would move the rows from under the pointer', () => {
+        const words = () => [...document.querySelectorAll('.local-dimensions-hubv2-capsule-acts > *')]
+            .map((one) => [one.textContent.trim(), one.tagName, one.getAttribute('aria-hidden')]);
+        const [root, places, done] = ['hubv2_moveroot_short', 'hubv2_cmd_moveto', 'hubv2_several_done'];
+        const next = draw({kind: 'parent', place: 'strip'});
+        expect(words()).toEqual([[root, 'SPAN', 'true'], [places, 'SPAN', 'true'], [done, 'BUTTON', null]]);
+        expect(document.querySelectorAll('.local-dimensions-hubv2-capsule-room')).toHaveLength(2);
+        next({kind: 'parent', place: 'strip', name: 'A', child});
+        expect(words()).toEqual([[root, 'BUTTON', null], [places, 'BUTTON', null], [done, 'BUTTON', null]]);
+        next({kind: 'parent', place: 'strip', name: 'A', child: {onRoot: null, onPlaces}});
+        expect(words()).toEqual([[root, 'SPAN', 'true'], [places, 'BUTTON', null], [done, 'BUTTON', null]]);
+        // Controls: over the map it lies over the cards, and for two that are related there is nothing to keep room for.
+        next({kind: 'parent', place: 'map'});
+        expect(words()).toEqual([[done, 'BUTTON', null]]);
+        next({kind: 'relate', place: 'strip'});
+        expect(document.querySelector('.local-dimensions-hubv2-capsule-room')).toBeNull();
+    });
+
+    it('is named as text, and gives the focus to the choice of the kind as its buttons go', () => {
+        const next = draw({kind: 'parent', name: '<b>A</b>', child});
+        expect(document.querySelector('[data-region="link-capsule"] b')).toBeNull();
+        button('hubv2_moveroot').focus();
+        next({kind: 'parent', name: null, child: null});
+        expect(screen.getByRole('radio', {name: 'hubv2_reparent'})).toHaveFocus();
+    });
 });

@@ -81,6 +81,8 @@ export type MapLinesFacts = {
     // Whether all of the structure's are drawn, and the one chosen while a press relates two; none when not said.
     lens: boolean,
     first?: number | null,
+    // Whether none is drawn: a press gives a competency another parent meanwhile.
+    hidden?: boolean,
     current: number | null,
     related: RelatedState,
     positions: Record<string, Point>,
@@ -101,7 +103,7 @@ export type MapLinesHost = {
     tree: () => Tree,
     selected: () => number | null,
     nameOf: (id: number) => string,
-    // Whether a press on the map picks, a new parent or one of several: no line is pressed meanwhile.
+    // Whether a press on the map picks one of several: no line is pressed meanwhile.
     picking: () => boolean,
     // Have a pane drawn in the place of the other, on a narrow workspace.
     draw: (pane: Pane) => void,
@@ -287,11 +289,11 @@ const useRowAfter = (drawnmap: boolean, host: RefObject<MapLinesHost | null>): (
  * @returns {object} The lines.
  */
 export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost | null>): MapLines => {
-    const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, first, current, related, positions,
-        canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
+    const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, first, hidden, current, related,
+        positions, canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
     // Where no map is drawn there is no line either, but for one asked for by its two.
     const lines = useLines({
-        drawnmap, tree, drawn, index, current, first, positions, rtl, lens, out: relations.out,
+        drawnmap, tree, drawn, index, current, first, hidden, positions, rtl, lens, out: relations.out,
         related: related.status === 'ready' ? related.items : null,
     });
     const {open, above} = lines;

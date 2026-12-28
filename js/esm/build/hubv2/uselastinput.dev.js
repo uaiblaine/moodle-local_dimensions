@@ -54,19 +54,22 @@ const useLastInput = /* @__PURE__ */ __name(() => {
     };
   });
   useEffect(() => {
+    let pressing = false;
     const onKey = /* @__PURE__ */ __name((event) => {
       const typed = isTextField(event.target) && !GOES.includes(event.key);
       if (!HELD.includes(event.key) && !typed) {
+        pressing = false;
         store.take(true);
       }
     }, "onKey");
     const onPointer = /* @__PURE__ */ __name((event) => {
+      pressing = true;
       if (!event.target.closest?.(SHOWS)) {
         store.take(false);
       }
     }, "onPointer");
     const onClick = /* @__PURE__ */ __name((event) => {
-      if (event.detail > 0) {
+      if (event.detail > 0 && pressing) {
         store.take(false);
       }
     }, "onClick");

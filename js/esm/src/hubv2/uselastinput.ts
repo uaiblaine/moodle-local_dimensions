@@ -87,6 +87,8 @@ export const useLastInput = (): LastInput => {
         };
     });
     useEffect(() => {
+        // Whether a press of the pointer is on, with no key since it began.
+        let pressing = false;
         /**
          * Take a key.
          *
@@ -96,6 +98,7 @@ export const useLastInput = (): LastInput => {
         const onKey = (event: KeyboardEvent): void => {
             const typed = isTextField(event.target as Element) && !GOES.includes(event.key);
             if (!HELD.includes(event.key) && !typed) {
+                pressing = false;
                 store.take(true);
             }
         };
@@ -107,18 +110,20 @@ export const useLastInput = (): LastInput => {
          * @returns {void}
          */
         const onPointer = (event: PointerEvent): void => {
+            pressing = true;
             if (!(event.target as Element).closest?.(SHOWS)) {
                 store.take(false);
             }
         };
         /**
-         * Take that press once it is over, when nothing goes from under it any more. A key's click counts no presses.
+         * Take that press once it is over, when nothing goes from under it any more. A key's click counts no presses, and that of a
+         * press during which a key was pressed is no news: a line given up by Escape ends with one as the button goes up.
          *
          * @param {object} event The click.
          * @returns {void}
          */
         const onClick = (event: MouseEvent): void => {
-            if (event.detail > 0) {
+            if (event.detail > 0 && pressing) {
                 store.take(false);
             }
         };

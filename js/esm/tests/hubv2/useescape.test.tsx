@@ -22,7 +22,7 @@
 import {renderHook} from '@testing-library/react';
 import {useEscape} from '../../src/hubv2/useescape';
 
-const NOTHING = {layer: false, field: false, line: false, first: false, mode: false, move: false, area: false, picks: false};
+const NOTHING = {layer: false, field: false, line: false, first: false, mode: false, area: false, picks: false};
 let facts = NOTHING;
 const ends = {area: jest.fn(), picks: jest.fn()};
 
@@ -55,7 +55,7 @@ describe('an Escape', () => {
         expect(ends.picks).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['layer', 'field', 'line', 'first', 'mode', 'move'] as const)('is for what comes before them: %s', (before) => {
+    it.each(['layer', 'field', 'line', 'first', 'mode'] as const)('is for what comes before them: %s', (before) => {
         facts = {...NOTHING, picks: true, area: true, [before]: true};
         expect(press().defaultPrevented).toBe(false);
         expect(ends.area).not.toHaveBeenCalled();

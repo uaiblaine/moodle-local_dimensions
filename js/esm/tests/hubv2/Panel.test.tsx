@@ -110,7 +110,7 @@ const summaryRef = createRef<HTMLHeadingElement>();
 const panel = (props: Partial<PanelProps> = {}): React.JSX.Element => (
     <Panel labels={labels} framework={framework} node={node()} path={[]} list={null} folds={[]}
         usage={usage({courses: read(0), activities: read(0), templates: read(0)})} related={{status: 'ready', items: []}}
-        insights={IDLE} lenson={false} moving={null} moveactions={[]} actions={actions as unknown as PanelActions} canhide
+        insights={IDLE} lenson={false} actions={actions as unknown as PanelActions} canhide
         asrows={false} astable={false} nameRef={nameRef} hideRef={createRef()} summaryRef={summaryRef} {...props} />
 );
 

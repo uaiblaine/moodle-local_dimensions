@@ -23,7 +23,7 @@
 import {act, renderHook} from '@testing-library/react';
 import {useRef} from 'react';
 import {notifyError} from '../../src/hubv2/amd';
-import {moveAsk, SETTLE_WAIT} from '../../src/hubv2/moves';
+import {askFrom, moveAsk, SETTLE_WAIT} from '../../src/hubv2/moves';
 import {atTheEnd} from '../../src/hubv2/movesteps';
 import type {MoveCall, Place} from '../../src/hubv2/movesteps';
 import type {Flight, ReadAsk} from '../../src/hubv2/moves';
@@ -72,6 +72,8 @@ let tree: Tree;
 let focus: FocusPlace;
 let layer: boolean;
 let taken: boolean;
+/** Whether what is told of a move names it, as the workspace asks for. */
+let named: boolean;
 const host = {
     cleared: 0, said: [] as string[], landed: [] as [number, boolean][], dropped: [] as number[], focused: [] as number[],
     changed: 0,
@@ -100,6 +102,7 @@ const draw = (options: {rule?: boolean, many?: number} = {}) => {
             tree = settleMove(tree, placed);
             host.landed.push([placed.node.id, joined]);
         },
+        names: () => named,
         drop: (ids) => host.dropped.push(...ids),
         say: (message) => host.said.push(message),
         focus: (id) => host.focused.push(id),
@@ -191,6 +194,7 @@ beforeEach(() => {
     focus = 'tree';
     layer = false;
     taken = false;
+    named = false;
     Object.assign(host, {cleared: 0, said: [], landed: [], dropped: [], focused: [], changed: 0});
     (notifyError as unknown as jest.Mock).mockClear();
 });
@@ -344,7 +348,7 @@ describe('the question about a rule', () => {
         const moves = draw({rule: true});
         const ask = moveAsk(tree, 12, start(2, 21));
         await act(() => moves.current.move(ask));
-        expect(moves.current.question).toEqual({ask, rules: [{id: 2, shortname: 'C2', side: 'new'}]});
+        expect(moves.current.question).toEqual({ask, rules: [{id: 2, shortname: 'C2', side: 'new'}], name: 'C12'});
         expect([core.log.calls, moves.current.busy(), moves.current.toast]).toEqual([[], false, null]);
         act(() => moves.current.closeQuestion());
         expect(moves.current.question).toBeNull();
@@ -480,7 +484,7 @@ describe('leaving the page', () => {
         gate = new Promise(() => undefined);
         core.others.add(77, 1);
         act(() => {
-            moves.current.run(({fly}) => fly({...moveAsk(tree, 77, start(1, 11)), from: 1, created: 'New'}));
+            moves.current.run(({fly}) => fly({...askFrom(tree, 77, 1, start(1, 11), []), created: 'New'}));
         });
         await pass();
         gate = null;
@@ -503,7 +507,7 @@ describe('leaving the page', () => {
         core.deps.read = () => new Promise(() => undefined);
         let result: unknown = 'waits';
         act(() => {
-            moves.current.run(({fly}) => fly({...moveAsk(tree, 77, place), from: parent, created: 'New'})).then((answer) => {
+            moves.current.run(({fly}) => fly({...askFrom(tree, 77, parent, place, []), created: 'New'})).then((answer) => {
                 result = answer;
                 return null;
             }).catch(() => null);

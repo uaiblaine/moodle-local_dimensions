@@ -122,7 +122,7 @@ describe('the structure in the bar', () => {
      */
     const buttonsOf = (extra: Partial<StructureButtonProps> = {}): ReactNode => (
         <StructureButton labels={labels} structure={{shortname: 'Core skills', idnumber: 'CORE', visible: true, count: 43}}
-            canmanage moving={false} layer={null} pickerid="picker" buttons={buttons} {...calls} {...extra} />
+            canmanage linking={false} layer={null} pickerid="picker" buttons={buttons} {...calls} {...extra} />
     );
 
     beforeEach(() => {
@@ -140,11 +140,11 @@ describe('the structure in the bar', () => {
         expect(container).toHaveTextContent('Hidden');
     });
 
-    it('has a menu for whoever manages it alone, and none to open while a parent is picked', () => {
+    it('has a menu for whoever manages it alone, and none to open while a press links two', () => {
         const {rerender} = render(buttonsOf());
         fireEvent.click(screen.getByRole('button', {name: 'Actions of Core skills'}));
         expect(calls.onMenu).toHaveBeenCalledTimes(1);
-        rerender(buttonsOf({moving: true}));
+        rerender(buttonsOf({linking: true}));
         const more = screen.getByRole('button', {name: 'Actions of Core skills'});
         expect(more).toHaveAttribute('aria-disabled', 'true');
         fireEvent.click(more);

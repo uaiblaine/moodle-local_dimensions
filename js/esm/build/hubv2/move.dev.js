@@ -30,6 +30,14 @@ const standOf = /* @__PURE__ */ __name((placed) => {
   const index = page?.items.findIndex((item) => item.id === node.id) ?? -1;
   return page && index >= 0 ? { parent: node.parentid, index, total: page.total } : null;
 }, "standOf");
+const partsOf = /* @__PURE__ */ __name((template, names, values = {}) => {
+  const marks = Object.keys(names).map((key, index) => ({ key, mark: String.fromCharCode(index + 1) }));
+  const held = fillObject(template, { ...values, ...Object.fromEntries(marks.map(({ key, mark }) => [key, mark])) });
+  return held.split(new RegExp(`([${marks.map(({ mark }) => mark).join("")}])`)).filter((part) => part !== "").map((part) => {
+    const found = marks.find(({ mark }) => mark === part);
+    return { text: found ? names[found.key] : part, name: found !== void 0 };
+  });
+}, "partsOf");
 const tailOf = /* @__PURE__ */ __name((template, values) => fillObject(template.split("{$a->parent}")[1] ?? "", values).replace(/^[\s,;:]+/, ""), "tailOf");
 const notMoved = /* @__PURE__ */ __name((labels, name, reason) => reason === "" ? fill(labels.hubv2_move_not, name) : fillObject(labels.hubv2_bulk_move_refused, { name: `"${name}"`, reason }), "notMoved");
 const partlyWords = /* @__PURE__ */ __name((labels, name, at, parentname, reason) => {
@@ -37,7 +45,7 @@ const partlyWords = /* @__PURE__ */ __name((labels, name, at, parentname, reason
   const where = fillObject(at.parent === ROOT ? labels.hubv2_move_partlytop : labels.hubv2_move_partly, values);
   return reason === "" ? where : `${where} ${fill(labels.hubv2_move_reason, reason)}`;
 }, "partlyWords");
-const movedWords = /* @__PURE__ */ __name((labels, ask, name, at, parentname) => {
+const movedWords = /* @__PURE__ */ __name((labels, ask, name, at, parentname, named) => {
   const values = { name, parent: parentname, position: String(at.index + 1), total: String(at.total) };
   const attop = at.parent === ROOT;
   let text;
@@ -52,7 +60,8 @@ const movedWords = /* @__PURE__ */ __name((labels, ask, name, at, parentname) =>
     text = attop ? labels.hubv2_movedshort_totop : labels.hubv2_movedshort_to;
     said = attop ? labels.hubv2_moved_totop : labels.hubv2_moved_to;
   }
-  return { text: fillObject(text, values), said: fillObject(said, values), failed: false, tail: tailOf(text, values) };
+  const whole = fillObject(said, values);
+  return named ? { text: whole, said: whole, failed: false, whole: true, parts: partsOf(said, { name, parent: parentname }, values) } : { text: fillObject(text, values), said: whole, failed: false, tail: tailOf(text, values) };
 }, "movedWords");
 const createdWords = /* @__PURE__ */ __name((labels, name, outcome, nameOf) => {
   const added = fill(labels.hubv2_editor_created, name);
@@ -63,7 +72,7 @@ const createdWords = /* @__PURE__ */ __name((labels, name, outcome, nameOf) => {
   const where = at ? partlyWords(labels, name, at, at.parent === ROOT ? "" : nameOf(at.parent), "reason" in outcome ? outcome.reason : "") : labels.hubv2_editor_placeunknown;
   return { text: `${added} ${where}`, said: `${added} ${where}`, failed: true };
 }, "createdWords");
-const outcomeWords = /* @__PURE__ */ __name((labels, ask, outcome, wrote, nameOf) => {
+const outcomeWords = /* @__PURE__ */ __name((labels, ask, outcome, wrote, nameOf, named = false) => {
   if (ask.created !== void 0) {
     return createdWords(labels, ask.created, outcome, nameOf);
   }
@@ -71,7 +80,14 @@ const outcomeWords = /* @__PURE__ */ __name((labels, ask, outcome, wrote, nameOf
   const failure = /* @__PURE__ */ __name((words) => ({ text: words, said: words, failed: true }), "failure");
   switch (outcome.kind) {
     case "moved":
-      return movedWords(labels, ask, name, outcome.at, outcome.at.parent === ROOT ? "" : nameOf(outcome.at.parent));
+      return movedWords(
+        labels,
+        ask,
+        name,
+        outcome.at,
+        outcome.at.parent === ROOT ? "" : nameOf(outcome.at.parent),
+        named
+      );
     case "partly":
       return failure(partlyWords(
         labels,
@@ -97,7 +113,7 @@ const outcomeWords = /* @__PURE__ */ __name((labels, ask, outcome, wrote, nameOf
       return failure(labels.hubv2_moveinvalid);
     case "same": {
       const at = ask.back && outcome.placed ? standOf(outcome.placed) : null;
-      return at ? movedWords(labels, ask, name, at, at.parent === ROOT ? "" : nameOf(at.parent)) : null;
+      return at ? movedWords(labels, ask, name, at, at.parent === ROOT ? "" : nameOf(at.parent), named) : null;
     }
     default:
       return null;
@@ -107,6 +123,7 @@ export {
   createdWords,
   outcomeWords,
   partlyWords,
+  partsOf,
   ruleNotes,
   rulesLost,
   standOf
