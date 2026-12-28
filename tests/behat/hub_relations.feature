@@ -293,9 +293,11 @@ Feature: See the relations between competencies on the Competency hub's map, and
     When I drag a line from the card "Bravo" to the card "Charlie"
     Then I should see "Release to relate" in the "[data-region='link-line']" "css_element"
     When I press the escape key
-    And I let go of the line
+    Then I should see "The arrows and Enter choose the two." in the "[data-region='link-says']" "css_element"
+    When I let go of the line
     Then "[data-region='link-line']" "css_element" should not exist
     And "[data-region='move-toast']" "css_element" should not exist
+    # A press during which a key was pressed is the key's: the bar goes on speaking to it.
     And I should see "The arrows and Enter choose the two." in the "[data-region='link-says']" "css_element"
     When I drag a line from the card "Bravo" to the card "Charlie"
     And I let go of the line
