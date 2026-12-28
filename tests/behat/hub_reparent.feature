@@ -222,4 +222,4 @@ Feature: Give competencies another parent on the Competency hub by pressing one 
     And I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Alpha,')]" "xpath_element"
     When I press the ctrl k key
     And I type "Change par"
-    Then I should see "No command or competency matches."
+    Then I should see "No command or competency matches." in the ".local-dimensions-hubv2-palette" "css_element"
