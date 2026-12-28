@@ -642,21 +642,22 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
-     * Waits until the workspace's map stands still. It glides to what was moved or found, and a card that is taken hold of
-     * meanwhile is no longer under the mouse as the button goes down.
+     * Waits until the workspace's map has stood still for a while. It glides to what was moved or found, a moment after the
+     * message says so, and a card that is taken hold of meanwhile is no longer under the mouse as the button goes down.
      *
      * @return void
      */
     protected function wait_for_map_to_rest(): void {
-        $last = null;
+        [$last, $since] = [null, 0];
         $this->spin(
-            function () use (&$last): bool {
+            function () use (&$last, &$since): bool {
                 $place = $this->evaluate_script(
                     'return document.querySelector(".local-dimensions-hubv2-canvas .react-flow__viewport").style.transform;'
                 );
-                $still = $place === $last;
-                $last = $place;
-                return $still;
+                if ($place !== $last) {
+                    [$last, $since] = [$place, microtime(true)];
+                }
+                return microtime(true) - $since > 0.5;
             },
             [],
             behat_base::get_reduced_timeout(),

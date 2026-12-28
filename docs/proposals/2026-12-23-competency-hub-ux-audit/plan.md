@@ -417,6 +417,8 @@ narrow page have no button that acts, and S8 is done.
 
 - For the owner to confirm, each a small change: "Concluir" (E-1) here too; "pai" everywhere in Portuguese (E-2); a drag begins anywhere on
   the card and the child is always the first (E-9), where the board has the drag begin at the grey dot, which is drawn and is no aim of its own.
+- Settled after its Behat: what lands while parents are changed is brought into sight by the least, where any other landing goes to the middle, since
+  the next one to press is beside it; and one thing at a time takes the map somewhere (`travel()` of `useframing.ts`).
 - Settled where neither the board nor the design says it: what lands of a move takes nobody back who chose the next one or walked on, and the
   message alone tells them, by the name of the one that moved; a mode begun for one move ends with one Escape; what Enter does is told in this kind alone, since in the other the bar says it;
   over both panes the bar is as wide as they are, so its buttons stay where they are whatever it says; on a phone the search, or *Move to…*,

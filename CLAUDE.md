@@ -367,8 +367,13 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **Under `TOOLS_ZOOM` (75 %) no card of a narrow map carries a toolbar** (`toolgroups.toolsAway()`): it keeps its size and would cover the
   middle of the card above, where a press opened "Edit" of another. It stands in the map's foot. `toolgroups.test.ts` works the number out from the
   card, the grid and the button, and a first view never goes under it (`openingview.ts`).
-- **What takes the map somewhere goes through `travel()`** (`useframing.ts`), or what changes at its foot on the way, as the peek of the one
-  just selected, ends the way there. What is known of its view is asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
+- **What takes the map somewhere goes through `travel()`** (`framing.go()`, `fit()`, `zoom()` of `useframing.ts`; `hub_javascript_guards_test`
+  lists who does not), or what changes at its foot on the way, as the message about a move or the peek of the one just selected, ends the way
+  there: a landing in *Change parent* swung and stopped at thirty-four places in forty runs. A way is over when React Flow says so and never by a
+  clock, which a slow page outlasts; it leaves once the first view is there; and an aim is asked of where the map will stand, not of where it
+  passes. A landing while a press links two goes by the least, elsewhere to the middle (`cardAim()`, `centreAim()`). Whoever is centred on has the
+  map from a branch opened before (`settleReveal()`). Gates: the last section of `mutations/hub_relate.conf`. What is known of its view is
+  asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
 - **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of what the
   page floats there. `usefloats.ts` measures it, whoever drew it, and no theme's class is named: a new kind of it is a small fixed box with a
   control in it, or is no such thing. The narrow workspace is `isolation: isolate`, so a z-index in it says nothing against the page. Such a

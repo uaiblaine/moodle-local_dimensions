@@ -932,7 +932,7 @@ describe('what says that a press links two', () => {
     it('has what linking does read whole in a low window, where the sentence gives way', () => {
         const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
         const cells = `${P}stacked ${P}linkkinds .local-dimensions-central-viewswitch-cell`;
-        expect(low).toMatch(new RegExp(`${cells.replace(/\./g, '\\.')} \\{\\s*flex: none;\\s*white-space: nowrap;`));
+        expect(low).toMatch(new RegExp(`${cells.replace(/[.\\]/g, '\\$&')} \\{\\s*flex: none;\\s*white-space: nowrap;`));
         expect(low).toMatch(/\.local-dimensions-hubv2-stacked \S+linkkinds,/);
         // Where they may break they are as tall as the two lines.
         const two = 2 * parseFloat(rule(cells)['line-height']);

@@ -149,10 +149,8 @@ import {
   isTypeAheadKey,
   keyAction,
   lostTarget,
-  middleTarget,
   navOrder,
   nodeName,
-  panTarget,
   typeAhead
 } from "./keynav";
 import Outline, { OUTLINE_ID, bandOf } from "./Outline";
@@ -170,7 +168,6 @@ import { rememberLens, rememberSelection } from "./deeplink";
 import { doneWords, helpsToHide, involvedOf, seeUseOf } from "./deletion";
 import DeletionQuestion from "./DeletionQuestion";
 import { escapeHtml } from "./html";
-import { motionDuration } from "./motion";
 import { createdWords } from "./move";
 import { landing } from "./landing";
 import { meetLink } from "./linkgone";
@@ -247,7 +244,7 @@ import { useExpanded, useExpandedVisit } from "./useexpanded";
 import { useEmptied, useFilling } from "./usefilling";
 import { FLOATS_PROPERTY, useFloats } from "./usefloats";
 import { stageOf, useFrameFocus } from "./useframefocus";
-import { measureMap, useFraming, useLowMap } from "./useframing";
+import { cardAim, centreAim, measureMap, useFraming, useLowMap } from "./useframing";
 import { useLastInput } from "./uselastinput";
 import { useLastPane } from "./uselastpane";
 import { useLensSaid } from "./uselenssaid";
@@ -391,6 +388,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const centreOn = useRef(null);
   const centreQuietly = useRef(false);
   const centreStill = useRef(false);
+  const centreLeast = useRef(false);
   const centreFor = useRef(null);
   const [landed, setLanded] = useState(null);
   const [messageroom, setMessageroom] = useState(0);
@@ -887,13 +885,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     const position = graphRef.current.positions[key];
     return position ? { ...position, ...CARD } : null;
   }, "bareBox");
-  const panTo = /* @__PURE__ */ __name((key) => {
-    const box = boxOf(key);
-    const canvas = measureMap(canvasRef.current);
-    const target = box && canvas ? panTarget(box, flow.getViewport(), canvas.view, canvas.obstacles, void 0, bareBox(key)) : null;
-    if (target) {
-      flow.setCenter(target.x, target.y, { zoom: flow.getZoom(), duration: motionDuration(200) }).catch(() => null);
-    }
+  const panTo = /* @__PURE__ */ __name((key, by = "middle") => {
+    framing.go(cardAim((zoom) => boxOf(key, zoom), bareBox(key), by)).catch(() => null);
   }, "panTo");
   const order = useMemo(() => navOrder(tree), [tree]);
   const mapStop = useRoving({
@@ -1051,7 +1044,8 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     }
     centreOn.current = competencyKey(id);
     centreQuietly.current = !mayTakeFocus(document.activeElement, rootRef.current);
-    centreStill.current = !joined || link.on();
+    centreLeast.current = link.on();
+    centreStill.current = !joined || centreLeast.current;
     commit(() => next);
     if (missingBranches(treeRef.current, placed.pathids).length > 0 || !treeRef.current.nodes[id] || placed.pathids.some((above) => !treeRef.current.nodes[above])) {
       await ensureVisible(id, placed.pathids);
@@ -3328,6 +3322,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     const walk2 = centreFor.current;
     centreOn.current = null;
     centreFor.current = null;
+    settleReveal();
     if (walk2 && mayLand(walk2, document.activeElement)) {
       giveFocusBack({ kind: "layer" }, key);
     } else if (!walk2 && !centreQuietly.current) {
@@ -3341,18 +3336,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       if (stackedRef.current && canvasRef.current && !centreStill.current) {
         showPane(canvasRef.current);
       }
-      const zoom = Math.max(flow.getZoom(), 0.8);
-      const [box, canvas] = [boxOf(key, zoom), measureMap(canvasRef.current)];
       if (centreStill.current) {
-        panTo(key);
-      } else if (box && canvas) {
-        const { x, y } = middleTarget(box, zoom, canvas.view, canvas.obstacles, void 0, bareBox(key));
-        framing.place({ x: canvas.view.width / 2 - x * zoom, y: canvas.view.height / 2 - y * zoom, zoom });
+        panTo(key, centreLeast.current ? "least" : "middle");
+      } else {
+        framing.go(centreAim((zoom) => boxOf(key, zoom), bareBox(key)), "way").catch(() => null);
       }
     }
-    centreQuietly.current = false;
-    centreStill.current = false;
-  }, [graph, flow, landed]);
+    [centreQuietly.current, centreStill.current, centreLeast.current] = [false, false, false];
+  }, [graph, landed]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) {
@@ -3375,20 +3366,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       return;
     }
     const parent = graph.positions[competencyKey(id)];
-    const canvas = measureMap(canvasRef.current);
     const done = revealed.current;
     revealing.current = null;
     revealed.current = null;
     const keys = [...(treeRef.current.branches[id]?.ids ?? []).map(competencyKey), moreKey(id)];
     const children = keys.flatMap((key) => graph.positions[key] ? [{ ...graph.positions[key], ...CARD }] : []);
     const aim = hasBranch(treeRef.current, id) ? branchTarget : lostTarget;
-    const target = parent && canvas ? aim({ ...parent, ...CARD }, children, flow.getViewport(), canvas.view, canvas.obstacles, rtl) : null;
-    if (!target) {
-      done?.();
-      return;
-    }
-    flow.setCenter(target.x, target.y, { zoom: flow.getZoom(), duration: motionDuration(200) }).catch(() => null).finally(() => done?.());
-  }, [graph, flow, rtl]);
+    framing.go((from, { view, obstacles }) => parent ? aim({ ...parent, ...CARD }, children, from, view, obstacles, rtl) : null).finally(() => done?.()).catch(() => null);
+  }, [graph, rtl]);
   const selectedcontext = contextFor(selected);
   const touch = window.matchMedia("(hover: none)").matches;
   const home = toolbarHome(acted, menu ?? hover, selected ?? ROOT, panes);
@@ -3753,7 +3738,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         framing.zoom((duration) => flow.zoomOut({ duration }));
         break;
       case "percent":
-        flow.zoomTo(1, { duration: motionDuration(200) }).catch(() => null);
+        framing.zoom((duration) => flow.zoomTo(1, { duration }));
         break;
       case "fit":
         framing.fit();
@@ -4039,7 +4024,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 5540,
+            lineNumber: 5523,
             columnNumber: 21
           }
         ) };
@@ -4069,7 +4054,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 5555,
+            lineNumber: 5538,
             columnNumber: 21
           }
         ) };
@@ -4152,7 +4137,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5707,
+        lineNumber: 5690,
         columnNumber: 17
       }
     ) : null,
@@ -4185,13 +4170,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5719,
+        lineNumber: 5702,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5705,
+    lineNumber: 5688,
     columnNumber: 9
   }), "barLayers");
   const tools = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-bartools", children: [
@@ -4213,7 +4198,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5754,
+        lineNumber: 5737,
         columnNumber: 13
       }
     ),
@@ -4230,13 +4215,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5756,
+        lineNumber: 5739,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-tool-sep", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 5758,
+      lineNumber: 5741,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -4255,7 +4240,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         },
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-terminal", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5772,
+          lineNumber: 5755,
           columnNumber: 17
         })
       },
@@ -4263,7 +4248,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5759,
+        lineNumber: 5742,
         columnNumber: 13
       }
     ),
@@ -4282,7 +4267,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         },
         children: /* @__PURE__ */ jsxDEV("i", { className: iconClass(specOf("shortcuts")), "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5786,
+          lineNumber: 5769,
           columnNumber: 17
         })
       },
@@ -4290,7 +4275,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5774,
+        lineNumber: 5757,
         columnNumber: 13
       }
     ),
@@ -4305,7 +4290,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         onClick: () => runAction(expanded ? "restoreview" : "expandview", null),
         children: /* @__PURE__ */ jsxDEV("i", { className: `fa ${expanded ? "fa-compress" : "fa-expand"}`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5796,
+          lineNumber: 5779,
           columnNumber: 17
         })
       },
@@ -4313,13 +4298,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5788,
+        lineNumber: 5771,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 5753,
+    lineNumber: 5736,
     columnNumber: 9
   }), "tools");
   const viewOptions = /* @__PURE__ */ __name(() => {
@@ -4386,7 +4371,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 5826,
+        lineNumber: 5809,
         columnNumber: 13
       }
     );
@@ -4408,7 +4393,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 5862,
+      lineNumber: 5845,
       columnNumber: 9
     }
   ) : null, "linksWindow");
@@ -4424,7 +4409,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 5882,
+      lineNumber: 5865,
       columnNumber: 9
     }
   ) : null, "keysWindow");
@@ -4463,7 +4448,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5911,
+          lineNumber: 5894,
           columnNumber: 21
         }
       ) : null,
@@ -4493,7 +4478,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5938,
+          lineNumber: 5921,
           columnNumber: 21
         }
       ) : null,
@@ -4517,7 +4502,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5959,
+          lineNumber: 5942,
           columnNumber: 21
         }
       ) : null,
@@ -4555,7 +4540,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 5975,
+          lineNumber: 5958,
           columnNumber: 21
         }
       ) : null,
@@ -4584,7 +4569,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6010,
+          lineNumber: 5993,
           columnNumber: 21
         }
       ) : null,
@@ -4620,7 +4605,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6031,
+          lineNumber: 6014,
           columnNumber: 21
         }
       ) : null,
@@ -4644,7 +4629,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6061,
+          lineNumber: 6044,
           columnNumber: 21
         }
       ) : null,
@@ -4663,7 +4648,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6078,
+          lineNumber: 6061,
           columnNumber: 21
         }
       ) : null,
@@ -4684,7 +4669,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6091,
+          lineNumber: 6074,
           columnNumber: 21
         }
       ) : null,
@@ -4708,13 +4693,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6105,
+          lineNumber: 6088,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 5909,
+      lineNumber: 5892,
       columnNumber: 13
     });
   }, "overlays");
@@ -4742,7 +4727,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   };
   const treeLegend = /* @__PURE__ */ __name(() => legendprops && !panes.map ? /* @__PURE__ */ jsxDEV(Legend, { ...legendprops, place: "tree" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6148,
+    lineNumber: 6131,
     columnNumber: 70
   }) : null, "treeLegend");
   const wholetree = contextFor(null);
@@ -4773,7 +4758,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6157,
+      lineNumber: 6140,
       columnNumber: 9
     }
   ), "checkerPanel");
@@ -4800,7 +4785,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6185,
+      lineNumber: 6168,
       columnNumber: 9
     }
   ), "picksPanel");
@@ -4839,7 +4824,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6222,
+        lineNumber: 6205,
         columnNumber: 13
       }
     ) };
@@ -4906,7 +4891,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6288,
+      lineNumber: 6271,
       columnNumber: 9
     }
   ), "panel");
@@ -4930,7 +4915,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6322,
+        lineNumber: 6305,
         columnNumber: 17
       }
     ) : null,
@@ -4946,7 +4931,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         onClick: () => side.show(true),
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-angles-left local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6342,
+          lineNumber: 6325,
           columnNumber: 25
         })
       },
@@ -4954,22 +4939,22 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6338,
+        lineNumber: 6321,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6337,
+      lineNumber: 6320,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6320,
+    lineNumber: 6303,
     columnNumber: 9
   }), "panelSide");
   const panelSheet = /* @__PURE__ */ __name(() => side.drawn && sheet.open ? /* @__PURE__ */ jsxDEV(PanelSheet, { label: filled()?.label ?? (node ?? framework).shortname, sheet, onClose: putDown, children: panel() }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6355,
+    lineNumber: 6338,
     columnNumber: 9
   }) : null, "panelSheet");
   const peek = /* @__PURE__ */ __name(() => {
@@ -4993,7 +4978,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6369,
+        lineNumber: 6352,
         columnNumber: 13
       }
     );
@@ -5035,7 +5020,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6391,
+        lineNumber: 6374,
         columnNumber: 13
       }
     ) : null;
@@ -5049,11 +5034,11 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       const waits = relations.slowly || (panes.outline ? "" : out?.words ?? "");
       return waits === "" ? null : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-movetoast local-dimensions-hubv2-movetoast--told", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-movetoast-text", children: waits }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6443,
+        lineNumber: 6426,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6442,
+        lineNumber: 6425,
         columnNumber: 17
       });
     }
@@ -5086,14 +5071,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6464,
+          lineNumber: 6447,
           columnNumber: 17
         }
       );
     }
     return barred === "picks" || barred && moves.working ? /* @__PURE__ */ jsxDEV(DragLayer, { labels, layerRef: dragLayer, place: drag.place, copy: null, words: why, refused: false }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6474,
+      lineNumber: 6457,
       columnNumber: 15
     }) : null;
   }, "dragging");
@@ -5176,7 +5161,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6532,
+      lineNumber: 6515,
       columnNumber: 9
     }
   ), "linkCapsule");
@@ -5207,7 +5192,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6592,
+      lineNumber: 6575,
       columnNumber: 9
     }
   ), "linkSearch");
@@ -5229,7 +5214,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6601,
+      lineNumber: 6584,
       columnNumber: 9
     }
   ), "linkLine");
@@ -5252,7 +5237,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   }, "farTools");
   const areaLayer = /* @__PURE__ */ __name(() => touched === null ? null : /* @__PURE__ */ jsxDEV(AreaLayer, { layerRef: area.layer, place: area.place, count: touched.length }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6633,
+    lineNumber: 6616,
     columnNumber: 11
   }), "areaLayer");
   const listsPicks = /* @__PURE__ */ __name(() => filling.content.filling === "picks" && side.drawn, "listsPicks");
@@ -5318,13 +5303,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 6678,
+            lineNumber: 6661,
             columnNumber: 21
           }
         ),
         views: /* @__PURE__ */ jsxDEV(ViewSwitch, { labels, layout, stacked, onView: views.switchTo }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-          lineNumber: 6691,
+          lineNumber: 6674,
           columnNumber: 24
         }),
         options: viewOptions(),
@@ -5334,7 +5319,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6666,
+        lineNumber: 6649,
         columnNumber: 13
       }
     ),
@@ -5351,7 +5336,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6696,
+        lineNumber: 6679,
         columnNumber: 13
       }
     ),
@@ -5422,7 +5407,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 6717,
+                  lineNumber: 6700,
                   columnNumber: 29
                 }
               ) : null,
@@ -5442,7 +5427,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 6764,
+                  lineNumber: 6747,
                   columnNumber: 29
                 }
               ) : null,
@@ -5518,7 +5503,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                       false,
                       {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                        lineNumber: 6835,
+                        lineNumber: 6818,
                         columnNumber: 33
                       }
                     ),
@@ -5565,7 +5550,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                             false,
                             {
                               fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                              lineNumber: 6881,
+                              lineNumber: 6864,
                               columnNumber: 41
                             }
                           ),
@@ -5583,7 +5568,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                             false,
                             {
                               fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                              lineNumber: 6883,
+                              lineNumber: 6866,
                               columnNumber: 41
                             }
                           )
@@ -5593,12 +5578,12 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                       true,
                       {
                         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                        lineNumber: 6847,
+                        lineNumber: 6830,
                         columnNumber: 37
                       }
                     ) }, void 0, false, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 6846,
+                      lineNumber: 6829,
                       columnNumber: 33
                     }),
                     areaLayer(),
@@ -5633,14 +5618,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                         false,
                         {
                           fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                          lineNumber: 6897,
+                          lineNumber: 6880,
                           columnNumber: 37
                         }
                       ),
                       message("map")
                     ] }, void 0, true, {
                       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                      lineNumber: 6896,
+                      lineNumber: 6879,
                       columnNumber: 33
                     })
                   ]
@@ -5649,7 +5634,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
                 true,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-                  lineNumber: 6776,
+                  lineNumber: 6759,
                   columnNumber: 29
                 }
               ) : null
@@ -5659,7 +5644,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 6701,
+            lineNumber: 6684,
             columnNumber: 21
           }
         ),
@@ -5688,7 +5673,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-            lineNumber: 6920,
+            lineNumber: 6903,
             columnNumber: 21
           }
         ),
@@ -5696,52 +5681,52 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         linkCapsule("foot")
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-        lineNumber: 6699,
+        lineNumber: 6682,
         columnNumber: 17
       }),
       panelSide()
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6698,
+      lineNumber: 6681,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: announcement }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6945,
+      lineNumber: 6928,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", role: "status", children: branches.said }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6946,
+      lineNumber: 6929,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", role: "status", children: relations.slowly }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6947,
+      lineNumber: 6930,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", role: "alert", children: branches.lost }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6948,
+      lineNumber: 6931,
       columnNumber: 13
     }),
     dragging(),
     overlays()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6665,
+    lineNumber: 6648,
     columnNumber: 9
   });
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     workspace,
     expanded ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-gap" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6957,
+      lineNumber: 6940,
       columnNumber: 25
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6954,
+    lineNumber: 6937,
     columnNumber: 9
   });
 }, "Workspace");
@@ -5768,29 +5753,29 @@ const Hub = /* @__PURE__ */ __name((props) => {
   if (!labels) {
     return lost ? /* @__PURE__ */ jsxDEV(WordsLost, { wayout, frame }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6994,
+      lineNumber: 6977,
       columnNumber: 23
     }) : /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, place }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-      lineNumber: 6994,
+      lineNumber: 6977,
       columnNumber: 69
     });
   }
   return /* @__PURE__ */ jsxDEV(Boundary, { labels, wayout, frame, children: props.framework === null ? /* @__PURE__ */ jsxDEV(EmptyHub, { ...props, labels }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6998,
+    lineNumber: 6981,
     columnNumber: 41
   }) : /* @__PURE__ */ jsxDEV(ReactFlowProvider, { children: /* @__PURE__ */ jsxDEV(Workspace, { ...props, labels, room }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 7e3,
+    lineNumber: 6983,
     columnNumber: 21
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6999,
+    lineNumber: 6982,
     columnNumber: 17
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Hub.tsx",
-    lineNumber: 6997,
+    lineNumber: 6980,
     columnNumber: 9
   });
 }, "Hub");
