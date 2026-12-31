@@ -296,7 +296,8 @@ export const entryKey = (tree: Tree, order: NavItem[], selected: number | null):
 
 /**
  * Where the focus goes when its item leaves the pane (collapsed away, deleted, moved, a branch
- * reloaded without it): its nearest ancestor that is still drawn, else the first stop, the framework's.
+ * reloaded without it): its nearest ancestor that is still drawn, else the first stop, the framework's. A "load more" card that
+ * brought the last of them leaves its place to the first it brought.
  *
  * The ancestors are read from the walk before the change, because a deleted competency is no
  * longer in the tree.
@@ -309,6 +310,11 @@ export const entryKey = (tree: Tree, order: NavItem[], selected: number | null):
 export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): string => {
     const keys = new Set(after.map((item) => item.key));
     const parents = new Map(before.map((item) => [item.key, item.parent]));
+    const gone = before.find((item) => item.key === lost && item.kind === 'more' && !keys.has(lost));
+    const brought = gone && after.find((item) => item.parent === gone.parent && !parents.has(item.key));
+    if (brought) {
+        return brought.key;
+    }
     let key: string | null | undefined = lost;
     const seen = new Set<string>();
     while (key && !seen.has(key)) {

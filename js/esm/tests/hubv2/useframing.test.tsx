@@ -31,6 +31,8 @@ import {ZOOM} from '../../src/hubv2/toolgroups';
 import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
+import {glideClock} from '../../src/hubv2/useglide';
+import type {Glide} from '../../src/hubv2/useglide';
 import type {MapBack} from '../../src/hubv2/useview';
 
 const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
@@ -56,6 +58,9 @@ let resized: () => void;
 let shape: string | undefined;
 let board: BoardFraming | null;
 let was: MapBack | null;
+// The clock the cards glide by, and where they are going to.
+let glide: Glide | undefined;
+let boxes: Record<string, Rect>;
 const flow = {
     fitView: jest.fn(async() => {
         view = {...FRAMED};
@@ -97,7 +102,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
-        onView, onStands, cards, shape, board, was: () => was,
+        onView, onStands, cards, shape, board, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
     }));
     return !drawn ? null : (
         <div ref={canvas} data-testid="canvas">
@@ -180,7 +185,7 @@ beforeEach(() => {
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
-    [shape, board, was] = [undefined, null, null];
+    [shape, board, was, glide, boxes] = [undefined, null, null, undefined, {}];
     window.ResizeObserver = class {
         /**
          * Keep what is told of a new size.
@@ -1273,4 +1278,95 @@ it('goes straight to where it is led on a large map, whose every card a flight w
     flow.fitView.mockClear();
     act(() => refit());
     expect((flow.fitView.mock.calls as unknown as [{interpolate?: string}][])[0][0].interpolate).toBe('linear');
+});
+
+describe('a map whose cards glide', () => {
+    let time = 0;
+    /** Have the cards go to other places, as the map does once it is drawn with them (useglide.ts). */
+    const setOut = (arrangement = true): void => glide?.start({
+        from: {c1: {x: 0, y: 0}}, before: () => ({c1: {x: 0, y: 0, width: 232, height: 72}}), to: {c1: {x: 0, y: 400}},
+        parentOf: () => null, arrangement, glides: true, draw: () => undefined,
+    });
+    /** Let frames go by until all of it is over. */
+    const next = (): Promise<void> => {
+        time += 16;
+        return act(async() => frames.splice(0).forEach((frame) => frame()));
+    };
+    const toEnd = async(): Promise<void> => {
+        for (let count = 0; count < 60 && frames.length > 0; count++) {
+            await next();
+        }
+    };
+    const WHOLE = {x: 32, y: 56, zoom: 1};
+
+    beforeEach(() => {
+        atOnce();
+        time = 1000;
+        window.matchMedia = (() => ({matches: false})) as unknown as typeof window.matchMedia;
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(time)));
+        glide = glideClock(flow as unknown as ReactFlowInstance);
+        // As wide as the map between its margins, and as tall.
+        boxes = {c1: {x: 0, y: 0, width: 536, height: 72}, c2: {x: 0, y: 300, width: 536, height: 72}};
+        shape = 'columns';
+    });
+
+    it('goes to the first view of another arrangement with them, over the places they are going to', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        flow.fitView.mockClear();
+        shape = 'board';
+        setOut();
+        rerender(<Canvas room={40} />);
+        // React Flow would frame them where they are, and by another clock.
+        await toEnd();
+        expect([flow.fitView.mock.calls.length, view]).toEqual([0, WHOLE]);
+        expect(flow.setViewport.mock.calls.every((call) => (call as unknown[])[1] === undefined)).toBe(true);
+        expect(onView).toHaveBeenLastCalledWith(WHOLE);
+        expect(isWhole(WHOLE)).toBe(true);
+    });
+
+    it('goes on by their clock with a way it was on already', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'queueMicrotask', 'nextTick']});
+        place({x: -300, y: -200, zoom: 1});
+        await act(async() => jest.advanceTimersByTime(100));
+        expect(been.at(-1)?.x).toBeGreaterThan(-300);
+        jest.useRealTimers();
+        setOut();
+        await toEnd();
+        expect(view).toEqual({x: -300, y: -200, zoom: 1});
+    });
+
+    it('is asked from where it will stand then, for a step of the zoom', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        setOut();
+        glide?.take({to: {x: -100, y: -50, zoom: 0.5}, again: null, time: 300}).catch(() => null);
+        zoomed((zoom) => zoom * 2);
+        await toEnd();
+        expect(view).toEqual({x: -500, y: -350, zoom: 1});
+    });
+
+    it('holds nothing while its first view is owed, and says what is seen of it over its foot', async() => {
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        const held = jest.fn();
+        glide?.follow(null);
+        const follow = jest.spyOn(glide as Glide, 'follow').mockImplementation(held);
+        document.body.replaceChildren();
+        const second = render(<Canvas room={40} settled={false} />);
+        await settle();
+        const host = held.mock.calls.at(-1)?.[0];
+        expect([host.owes(), host.still(), host.current()]).toEqual([true, false, 'c1']);
+        second.rerender(<Canvas room={40} settled={true} shows="ready" />);
+        await settle();
+        expect(host.owes()).toBe(false);
+        view = {x: -100, y: 50, zoom: 0.5};
+        // 500 of the screen, less the foot of 40 and how far it stands off the edge.
+        expect(host.sight()).toEqual({x: 200, y: -100, width: 1200, height: 888});
+        follow.mockRestore();
+        rerender(<Canvas room={0} />);
+    });
 });

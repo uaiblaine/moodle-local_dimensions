@@ -1275,3 +1275,11 @@ describe('a board', () => {
         expect(frame['z-index']).toBeUndefined();
     });
 });
+
+it('has what is drawn where the cards will be wait for them, and the lines that are on them not', () => {
+    const P = '.local-dimensions-hubv2-';
+    const glides = `${P}canvas ${P}map--glides`;
+    ['boardframe', 'linecrowd', 'linemarks', 'edge-relation'].forEach((part) =>
+        expect(says(`${glides} ${P}${part}`)).toContain('opacity: 0;'));
+    expect(css).not.toContain(`${P}map--glides .react-flow__edge`);
+});

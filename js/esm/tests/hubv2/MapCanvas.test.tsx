@@ -38,6 +38,8 @@ import {MANY} from '../../src/hubv2/mapsize';
 import {CanvasContext} from '../../src/hubv2/Nodes';
 import type {CanvasActions} from '../../src/hubv2/Nodes';
 import type {Crowd} from '../../src/hubv2/relationlines';
+import {glideClock} from '../../src/hubv2/useglide';
+import type {Glide} from '../../src/hubv2/useglide';
 import {useRoving} from '../../src/hubv2/roving';
 import type {Roving} from '../../src/hubv2/roving';
 import {ROOT, createTree} from '../../src/hubv2/tree';
@@ -143,10 +145,11 @@ const Map = ({count, selected}: {count: number, selected: number | null}): React
             }}>
                 <CanvasContext.Provider value={{labels, rtl: false, step, coarse: true, multiselect: true, toolsFor: () => null,
                     hover: () => undefined, toggle: () => undefined, pick: () => undefined} as unknown as CanvasActions}>
-                    <MapCanvas name="F" aria={{}} rtl={false} step={step} canvas={canvas} graph={graph} stop={stop.active}
+                    <MapCanvas name="F" aria={{}} rtl={false} step={step} canvas={canvas} graph={graph} glide={glide}
+                        stop={stop.active}
                         current={selected} menu={null} first={null} linking={false} standing={false} read={() => mockView}
                         publish={() => undefined} onNodesChange={reported}
-                        lines={{lines: [], edges: [], crowd, open: null, hears: () => false}} />
+                        lines={{lines: [], edges: [], crowd, open: null, hears: mockHears}} />
                 </CanvasContext.Provider>
             </div>
             {layer ? <Layer /> : null}
@@ -155,6 +158,15 @@ const Map = ({count, selected}: {count: number, selected: number | null}): React
 };
 
 let frames: FrameRequestCallback[] = [];
+
+// What the cards glide by, over the map's own view.
+let glide: Glide;
+const mockHears = jest.fn(() => true);
+const mockMarks = jest.fn();
+jest.mock('../../src/hubv2/LineMarks', () => ({'__esModule': true, 'default': (props: unknown) => {
+    mockMarks(props);
+    return null;
+}}));
 
 /**
  * Draw one.
@@ -225,6 +237,13 @@ beforeEach(() => {
     [frames, crowd, step, layer, mockWhole] = [[], null, 'whole', false, false];
     lost.mockClear();
     mockView = {x: 0, y: 0, zoom: 1};
+    glide = glideClock({
+        getViewport: () => mockView,
+        setViewport: async(next) => {
+            mockView = next;
+            return true;
+        },
+    });
     reported.mockClear();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
 });
@@ -414,4 +433,47 @@ it('draws a crowd of lines where there is one', () => {
     crowd = {drawn: 'M0,0', away: ''};
     pass();
     expect(document.querySelector('[data-region="line-crowd"] path')).toHaveAttribute('d', 'M0,0');
+});
+
+describe('while the cards glide', () => {
+    /** Let a frame go by. */
+    const tick = (at: number): void => act(() => frames.splice(0).forEach((frame) => frame(at)));
+
+    beforeEach(() => {
+        window.matchMedia = (() => ({matches: false})) as unknown as typeof window.matchMedia;
+    });
+
+    it('what is drawn at their last places waits, and no line is there to be pointed at', () => {
+        draw(3);
+        const may = (): boolean => (mockMarks.mock.lastCall?.[0] as {may: () => boolean}).may();
+        expect([mockLast.className, may()]).toEqual([undefined, true]);
+        act(() => redraw(5));
+        expect([mockLast.className, may()]).toEqual(['local-dimensions-hubv2-map--glides', false]);
+        tick(1000);
+        tick(1100);
+        expect(may()).toBe(false);
+        tick(2000);
+        expect([mockLast.className, may()]).toEqual([undefined, true]);
+    });
+
+    it('what is on a card is drawn no more for another place of it', () => {
+        draw(3);
+        const Card = mockLast.nodeTypes?.competency as unknown as {compare: (one: object, other: object) => boolean};
+        const card = {id: 'c1', data: {}, selected: false, positionAbsoluteX: 0};
+        expect(Card.compare(card, {...card, positionAbsoluteX: 90})).toBe(true);
+        expect(Card.compare(card, {...card, data: {}})).toBe(false);
+        expect(Card.compare(card, {...card, selected: true})).toBe(false);
+    });
+
+    it('hands the library the same cards when it measures again what it measured', () => {
+        draw(3);
+        const measure = (height: number): void => act(() => mockLast.onNodesChange?.({
+            getByType: () => [{id: 'c1', dimensions: {width: 232, height}}],
+        } as never));
+        measure(72);
+        const before = mockLast.nodes;
+        expect(before.find(({id}) => id === 'c1')?.measured).toEqual({width: 232, height: 72});
+        measure(48);
+        expect(mockLast.nodes).toBe(before);
+    });
 });

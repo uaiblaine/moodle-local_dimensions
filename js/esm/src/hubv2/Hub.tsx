@@ -264,6 +264,7 @@ import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
 import {ZOOM_STEP, cardAim, centreAim, measureMap, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
+import {glideClock} from './useglide';
 import {useLastInput} from './uselastinput';
 import {useLastPane} from './uselastpane';
 import {useLensSaid} from './uselenssaid';
@@ -552,6 +553,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const [count, setCount] = useState(framework.competencycount);
     // What was carried over from the workspace before this one (carry.ts), and how the map is arranged.
     const carried = useCarried(framework.id);
+    // The clock by which the cards go to other places, and the view with them (useglide.ts).
+    const [glide] = useState(() => glideClock(flow));
     const arranged = useArrange(props.arrangement, carried.current, {some: count > 0, drawn: panes.map});
     const {view: mapview, board, onboard} = arranged;
     const {arrangement} = mapview;
@@ -1150,6 +1153,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             return;
         }
         if (onmap && panesRef.current.map) {
+            glide.press({key: competencyKey(id), done: isOpen});
             settleReveal();
             revealing.current = id;
             track('reveal', new Promise<void>((resolve) => {
@@ -1158,21 +1162,36 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
         (under ? readUnder : openRead)(id).catch(notifyError).finally(() => {
             // One that was refused opens nothing, so nothing is drawn to bring into view.
-            if (revealing.current === id && !isOpen()) {
-                settleReveal();
+            if (!isOpen()) {
+                glide.forget(competencyKey(id));
+                if (revealing.current === id) {
+                    settleReveal();
+                }
             }
         });
-    }, [asked, openRead, readUnder, onboard]);
+    }, [asked, openRead, readUnder, onboard, glide]);
 
     /**
      * Close a competency's children; they stay loaded.
      *
      * @param {number} id The competency.
+     * @param {boolean} onmap Whether it was closed on the map.
      * @returns {void}
      */
-    const closeBranch = useCallback((id: number): void => {
+    const closeBranch = useCallback((id: number, onmap: boolean = false): void => {
+        if (onmap) {
+            glide.press({
+                key: competencyKey(id),
+                /**
+                 * Whether it is closed.
+                 *
+                 * @returns {boolean} Whether it is.
+                 */
+                done: () => !isExpanded(treeRef.current, id),
+            });
+        }
         commit((current) => setExpanded(current, id, false));
-    }, [commit]);
+    }, [commit, glide]);
 
     /**
      * Open or close a competency's children, as the outline's chevron or a card's button asks.
@@ -1183,7 +1202,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const toggle = useCallback((id: number, onmap: boolean = false): void => {
         if (isExpanded(treeRef.current, id) && !(onmap && onboard())) {
-            closeBranch(id);
+            closeBranch(id, onmap);
         } else {
             openBranch(id, onmap);
         }
@@ -1206,6 +1225,44 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const loadMore = useCallback((parent: number): void => {
         readOn(parent).catch(notifyError);
     }, [readOn]);
+
+    /**
+     * Have the first of what a "load more" card brings stand where that card was as it was pressed, until it has come or was lost.
+     *
+     * @param {number} parent The parent.
+     * @param {Promise} reading What reads it.
+     * @returns {Promise} The same.
+     */
+    const holdMore = useCallback(<T, >(parent: number, reading: Promise<T>): Promise<T> => {
+        /**
+         * Those that are there now.
+         *
+         * @returns {Array} The competencies.
+         */
+        const read = (): number[] => treeRef.current.branches[parent]?.ids ?? [];
+        const [before, key] = [read().length, moreKey(parent)];
+        /**
+         * Whether more of them are.
+         *
+         * @returns {boolean} Whether they are.
+         */
+        const done = (): boolean => read().length > before;
+        glide.press({
+            key, done,
+            /**
+             * The first of those it brought.
+             *
+             * @returns {string} Its key.
+             */
+            lands: () => competencyKey(read()[before]),
+        });
+        return reading.finally(() => (done() ? undefined : glide.forget(key)));
+    }, [glide]);
+
+    // Load a parent's next page of children from its card on the map, as its key does: the first of them has the focus of the card
+    // it stands in the place of, and the map does not go to where the focus would fall back to.
+    const moreRef = useRef<(parent: number) => void>(() => undefined);
+    const loadMoreOnMap = useCallback((parent: number): void => moreRef.current(parent), []);
 
     /**
      * Close what may be opened while a move is written or a branch is read, before something else takes the person's attention: the
@@ -2452,14 +2509,22 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {void}
      */
     const loadMoreAndFocus = (parent: number, stop: Roving): void => {
-        readOn(parent, () => stop.activeRef.current === moreKey(parent)
-            && mayTakeFocus(document.activeElement, rootRef.current)).then((first) => {
+        const reading = readOn(parent, () => stop.activeRef.current === moreKey(parent)
+            && mayTakeFocus(document.activeElement, rootRef.current));
+        (stop === mapStop ? holdMore(parent, reading) : reading).then((first) => {
             if (first !== null) {
                 stop.focusKey(competencyKey(first));
             }
             return null;
         }).catch(notifyError);
     };
+    /**
+     * The same for a press on the card.
+     *
+     * @param {number} parent The parent.
+     * @returns {void}
+     */
+    moreRef.current = (parent) => loadMoreAndFocus(parent, mapStop);
 
     /**
      * Move the outline's focus to the next visible name that starts with what was typed.
@@ -4393,7 +4458,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 openBranch(action.id, from === 'map');
                 break;
             case 'collapse':
-                closeBranch(action.id);
+                closeBranch(action.id, from === 'map');
                 break;
             case 'select':
                 activate(action.id, from, event.repeat);
@@ -4646,7 +4711,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         [tree, picked, drawn, mapdrawn, inside]);
     const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
     const area = useArea(canvasRef, panes.map, {
-        may: picksNow,
+        /**
+         * Whether the person may pick now: not while the cards are on their way, whose places are the last ones.
+         *
+         * @returns {boolean} Whether they may.
+         */
+        may: () => picksNow() && !glide.runs(),
         /**
          * Where the cards are.
          *
@@ -4771,6 +4841,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // After a reload of the pane for this framework (an action on it), open again what the viewer had opened,
     // as many children loaded as before, and select what was selected (carry.ts). Once, at mount.
     const {takeBack, turnOn: pickByPressing} = several;
+    const restores = useRef(false);
+    const [restored, setRestored] = useState(false);
     const latestBring = useRef(bringBack);
     latestBring.current = bringBack;
     useEffect(() => {
@@ -4779,6 +4851,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (!carry) {
             return;
         }
+        restores.current = true;
         track('restore', (async() => {
             const refused = await openAgain(carry, {
                 /**
@@ -4822,8 +4895,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 pickByPressing();
             }
             latestBring.current(() => takeBack(carry.picked, true));
-        })()).catch(notifyError);
+        })()).catch(notifyError).finally(() => setRestored(true));
     }, [carried, choose, commit, miss, loadPath, reloadBranch, frombar, takeBack, pickByPressing]);
+    // Not before the last of it is drawn, which this comes with or after.
+    useEffect(() => {
+        restores.current = restores.current && !restored;
+    }, [restored]);
 
     // Centre on a competency just revealed, once the layout has placed it.
     useEffect(() => {
@@ -4974,8 +5051,20 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const low = window.matchMedia(LOW_PAGE).matches;
     const framing = useFraming({
         flow, canvas: canvasRef, foot: footroom, dock: coverroom, shows: stands,
-        settled: isAnswered(legend, reads), shape: arrangement,
+        settled: isAnswered(legend, reads), shape: arrangement, glide,
+        /**
+         * Where the cards are, or are going to.
+         *
+         * @returns {object} The places, by key.
+         */
+        boxes: () => graph.boxes,
         first: comesBack, rtl, cards: graph.nodes.length,
+        /**
+         * Whether what was open before is on its way back.
+         *
+         * @returns {boolean} Whether it is.
+         */
+        restores: () => restores.current,
         board: boardFraming(plan, {tree, current: selected, stacked, low, rtl}),
         /**
          * Where it was left as it is arranged now.
@@ -4997,6 +5086,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {object|null} The box.
          */
         current: () => boxOf(mapStop.activeRef.current),
+        /**
+         * Its key.
+         *
+         * @returns {string} The key.
+         */
+        stop: () => mapStop.activeRef.current,
         /**
          * The box of that card alone, on a narrow workspace.
          *
@@ -5026,11 +5121,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         selected: () => selectedRef.current,
         nameOf: nameNow,
         /**
-         * Whether a press on the map picks one of several.
+         * Whether a press on the map is none on a line: it picks one of several, or the cards are on their way.
          *
-         * @returns {boolean} Whether it does.
+         * @returns {boolean} Whether it is.
          */
-        picking: () => several.mode,
+        picking: () => several.mode || glide.runs(),
         draw: views.switchTo,
         /**
          * Note the map as the pane acted in.
@@ -5396,12 +5491,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [readViewport, viewfeed.subscribe, rtl]);
     const canvasActions: CanvasActions = useMemo(
         () => ({
-            labels, pagesize, rtl, step, coarse: rowroom.coarse, onrow, toggle: toggleOnMap, loadMore, toolsFor: mapToolsFor,
-            menuOpen: mapMenu, press: onMapTool,
+            labels, pagesize, rtl, step, coarse: rowroom.coarse, onrow, toggle: toggleOnMap, loadMore: loadMoreOnMap,
+            toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
             hover: onMapHover, multiselect: boxes, pick: pickOnMap, linking: link.kind, side: wordsside, empty: emptiness.map,
         }),
-        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMore, mapToolsFor, mapMenu, onMapTool, onMapHover,
-            boxes, pickOnMap, link.kind, wordsside, emptiness.map]
+        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMoreOnMap, mapToolsFor, mapMenu, onMapTool,
+            onMapHover, boxes, pickOnMap, link.kind, wordsside, emptiness.map]
     );
 
     /**
@@ -5462,6 +5557,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} Whether there is one.
          */
         draw: (id) => {
+            if (glide.runs()) {
+                return false;
+            }
             lines.close();
             return link.draw(id);
         },
@@ -6922,6 +7020,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                         step={step}
                                         canvas={canvasRef}
                                         graph={graph}
+                                        glide={glide}
                                         lines={lines}
                                         stop={mapStop.active}
                                         current={selected}

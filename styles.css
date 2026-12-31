@@ -11954,6 +11954,15 @@ button.local-dimensions-hubv2-fold-row:hover {
     opacity: 0.35;
 }
 
+/* What is drawn where the cards will be waits until they are there. The lines of the hierarchy are on their cards all the way. */
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-boardframe,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-linecrowd,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-linemarks,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-edge-relation {
+    opacity: 0;
+    transition: none;
+}
+
 .local-dimensions-hubv2-canvas[data-line-over] .react-flow__pane::before {
     cursor: pointer;
 }

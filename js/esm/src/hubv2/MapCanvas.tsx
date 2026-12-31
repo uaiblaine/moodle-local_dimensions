@@ -16,6 +16,8 @@
 /**
  * The map: React Flow with its cards and lines, and what is drawn on the same ground, under or over them.
  *
+ * It is where the cards glide to other places (useglide.ts): they are drawn here at every frame of that, and nothing else is.
+ *
  * It decides nothing. What the cards are is the graph's to say (graph.ts), how the library is told of them mapnodes.ts's, which
  * lines there are relationlines.ts's. What it holds is what the library measured, so that no such report draws the workspace again.
  *
@@ -27,10 +29,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useMemo, useState} from 'react';
+import {memo, useCallback, useMemo, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {Background, BackgroundVariant, ReactFlow} from '../../vendor/xyflow/xyflow.js';
-import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
+import type {AriaLabelConfig, NodeChangeset, NodeProps} from '../../vendor/xyflow/xyflow.js';
 import type {CardStep} from './cardstep';
 import BoardFrames from './BoardFrames';
 import {REACH} from './gestures';
@@ -49,14 +51,32 @@ import {ZOOM_KEYS} from './shortcuts';
 import {ZOOM} from './toolgroups';
 import {useFingers} from './usefingers';
 import {useLastFocus} from './uselastfocus';
+import {placedNodes, useGlide} from './useglide';
+import type {Glide} from './useglide';
 import type {MapLines} from './usemaplines';
 import type {ViewportFeed} from './viewportfeed';
 
+/**
+ * Whether a card has nothing new to draw. React Flow hands it its place too, which is the wrapper's to draw: another one at every
+ * frame while the cards glide.
+ *
+ * @param {object} before What it was drawn with.
+ * @param {object} now What it is given now.
+ * @returns {boolean} Whether it has not.
+ */
+const isSameCard = (before: NodeProps<CanvasNode>, now: NodeProps<CanvasNode>): boolean =>
+    before.id === now.id && before.data === now.data && before.selected === now.selected;
+
 /** Card components by node type; module-level so React Flow sees the same object on every render. */
-const NODE_TYPES = {framework: FrameworkNode, competency: CompetencyNode, more: MoreNode};
+const NODE_TYPES = {
+    framework: memo(FrameworkNode, isSameCard), competency: memo(CompetencyNode, isSameCard), more: memo(MoreNode, isSameCard),
+};
 
 /** The line of a relation, the same way; the tree's lines are the library's own. */
 const EDGE_TYPES = {relation: RelationEdge};
+
+/** What the map has while they do: what is drawn at their last places waits for them (styles.css). */
+const GLIDES = 'local-dimensions-hubv2-map--glides';
 
 /** The map's props. */
 export type MapCanvasProps = Omit<Kept, 'fingers' | 'last'> & {
@@ -68,6 +88,8 @@ export type MapCanvasProps = Omit<Kept, 'fingers' | 'last'> & {
     step: CardStep,
     canvas: RefObject<HTMLElement | null>,
     graph: Graph,
+    // The clock the cards go to other places by.
+    glide: Glide,
     lines: Pick<MapLines, 'lines' | 'edges' | 'crowd' | 'open' | 'hears'>,
     // Whether a press links two, while which the Tab stop is told whether the keyboard is on it; and whether that is.
     linking: boolean,
@@ -86,7 +108,7 @@ export type MapCanvasProps = Omit<Kept, 'fingers' | 'last'> & {
  * @returns {ReactNode} The map.
  */
 const MapCanvas = (props: MapCanvasProps): ReactNode => {
-    const {name, aria, rtl, step, canvas, graph, lines, stop, current, menu, first, linking, standing, read, publish,
+    const {name, aria, rtl, step, canvas, graph, glide, lines, stop, current, menu, first, linking, standing, read, publish,
         onNodesChange} = props;
     // Handing each measure back to the library keeps a card from being measured, and hidden for a frame, at every drawing.
     const [measured, setMeasured] = useState<Measured>({});
@@ -98,6 +120,11 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
     const far = useMemo(() => farNodes(sized, step), [sized, step]);
     const nodes = useMemo(() => toldNodes(far, {stop, standing: linking && standing, kept, fingers}),
         [far, stop, linking, standing, kept, fingers]);
+    const gliding = useGlide(glide, {graph, canvas});
+    const placed = useMemo(() => placedNodes(nodes, gliding), [nodes, gliding]);
+    // A line is not there to be pointed at before its cards are.
+    const {hears} = lines;
+    const may = useCallback((): boolean => !glide.runs() && hears(), [glide, hears]);
     const edges = useMemo(() => [...graph.edges, ...lines.edges], [graph, lines.edges]);
 
     /**
@@ -109,7 +136,10 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
     const onChange = (changes: NodeChangeset<CanvasNode>): void => {
         const sizes = changes.getByType('dimensions').flatMap(({id, dimensions}) => (dimensions ? [[id, dimensions]] : []));
         if (sizes.length > 0) {
-            setMeasured((before) => ({...before, ...Object.fromEntries(sizes)}));
+            // One it measured before is as large as its box says (mapnodes.ts): another size of it changes nothing here, and would
+            // hand the library every card anew.
+            setMeasured((before) => (sizes.every(([id]) => (id as string) in before) ? before
+                : {...before, ...Object.fromEntries(sizes)}));
         }
         onNodesChange(changes);
     };
@@ -117,7 +147,8 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
 
     return (
         <ReactFlow<CanvasNode, CanvasEdge>
-            nodes={nodes}
+            className={gliding ? GLIDES : undefined}
+            nodes={placed}
             edges={edges}
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
@@ -154,7 +185,7 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
             <Background variant={BackgroundVariant.Dots} gap={18} size={1} className="local-dimensions-hubv2-dots" />
             {graph.frames ? <BoardFrames frames={graph.frames} /> : null}
             {lines.crowd ? <LineCrowd {...lines.crowd} /> : null}
-            <LineMarks canvas={canvas} lines={lines.lines} boxes={graph.boxes} open={lines.open} read={read} may={lines.hears} />
+            <LineMarks canvas={canvas} lines={lines.lines} boxes={graph.boxes} open={lines.open} read={read} may={may} />
         </ReactFlow>
     );
 };

@@ -22,7 +22,8 @@
 
 import type {Labels} from '../../src/hubv2/strings';
 import {WHOLE_FROM, opensOnCard, stepOf} from '../../src/hubv2/cardstep';
-import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway} from '../../src/hubv2/toolgroups';
+import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway,
+    wholeView} from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
 const labels = new Proxy({'hubv2_zoomnow': '{$a}%. Back to 100%', 'hubv2_zoomtip': '{$a} (wheel)'} as Labels,
@@ -192,5 +193,20 @@ describe('a board', () => {
     it('is framed with no room for headings, which it has not', () => {
         const top = (heads: boolean): unknown => (fitOptions(40, null, 32, 10, heads).padding as {top: string}).top;
         expect([top(true), top(false)]).toEqual(['66px', '42px']);
+    });
+});
+
+describe('the view of the whole tree, for the places the cards are going to', () => {
+    const cards = (width: number, height: number) => [{x: 0, y: 0, width: 232, height: 72}, {x: width - 232, y: height - 72,
+        width: 232, height: 72}];
+
+    // Read off React Flow's own getViewportForBounds() with the same numbers (@xyflow/system 1.0.2).
+    it('is the one React Flow frames them in', () => {
+        const options = fitOptions(40);
+        // By the height: 772 of 900 pixels, in the middle of what the head and the foot leave.
+        expect(wholeView(cards(1000, 1544), {width: 1440, height: 900}, options)).toEqual({x: 470, y: 56, zoom: 0.5});
+        // Never larger than life, and as far as the map goes at the most.
+        expect(wholeView(cards(500, 300), {width: 1440, height: 900}, options)).toEqual({x: 470, y: 300, zoom: 1});
+        expect(wholeView(cards(500, 90000), {width: 1440, height: 900}, options).zoom).toBe(ZOOM.min);
     });
 });

@@ -307,10 +307,14 @@ describe('where the focus lands when its node leaves the canvas', () => {
         expect(survivorKey(before, navOrder(sample()), 'c999')).toBe('f');
     });
 
-    it('is the parent of a "load more" node once its last page is in', () => {
+    it('is the first that a "load more" node brought, which stands in its place, and its parent when it brought none', () => {
         const before = navOrder(sample());
         const loaded = insertChildren(sample(), 1, {items: [node(13, 1)], total: 3}, true);
-        expect(survivorKey(before, navOrder(loaded), 'm1')).toBe('c1');
+        expect(survivorKey(before, navOrder(loaded), 'm1')).toBe('c13');
+        expect(survivorKey(before, navOrder(setExpanded(sample(), 1, false)), 'm1')).toBe('c1');
+        // One that is still there keeps it.
+        const some = insertChildren(sample(), 1, {items: [node(13, 1)], total: 9}, true);
+        expect(survivorKey(before, navOrder(some), 'm1')).toBe('m1');
     });
 });
 

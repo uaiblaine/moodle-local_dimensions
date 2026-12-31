@@ -30,6 +30,7 @@
 
 import type {FitViewOptions} from '../../vendor/xyflow/xyflow.js';
 import type {ActionState} from './commands';
+import type {Rect, Viewport} from './keynav';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
@@ -229,4 +230,37 @@ export const fitOptions = (foot: number, beside: Beside | null = null, margin: n
         },
         maxZoom: 1,
     };
+};
+
+/** The sides of a map, in pixels. */
+type Sides = Record<'top' | 'right' | 'bottom' | 'left', number>;
+
+/**
+ * The view React Flow frames cards in, for the places they are going to: it answers only for where they are. The same as its own
+ * getViewportForBounds() (@xyflow/system), down to the whole pixels it takes back what is too near an edge by.
+ *
+ * @param {Array} boxes Where they will be.
+ * @param {object} map The map's size.
+ * @param {object} options How they are framed (fitOptions()).
+ * @returns {object} The view.
+ */
+export const wholeView = (boxes: Rect[], map: {width: number, height: number}, options: FitViewOptions): Viewport => {
+    const [width, height] = [Math.round(map.width), Math.round(map.height)];
+    // One by one: a map may have thousands, and a call takes only so many arguments.
+    const all = boxes.reduce((sum, box) => ({
+        left: Math.min(sum.left, box.x), top: Math.min(sum.top, box.y),
+        right: Math.max(sum.right, box.x + box.width), bottom: Math.max(sum.bottom, box.y + box.height),
+    }), {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity});
+    const pad = Object.fromEntries(Object.entries(options.padding as Record<string, string>)
+        .map(([side, value]) => [side, Math.floor(parseFloat(value))])) as Sides;
+    const zoom = Math.min(options.maxZoom ?? ZOOM.max, Math.max(ZOOM.min, Math.min(
+        (width - pad.left - pad.right) / (all.right - all.left), (height - pad.top - pad.bottom) / (all.bottom - all.top))));
+    const x = width / 2 - (all.left + all.right) / 2 * zoom;
+    const y = height / 2 - (all.top + all.bottom) / 2 * zoom;
+    const near = {
+        left: Math.min(0, Math.floor(all.left * zoom + x) - pad.left), top: Math.min(0, Math.floor(all.top * zoom + y) - pad.top),
+        right: Math.min(0, Math.floor(width - all.right * zoom - x) - pad.right),
+        bottom: Math.min(0, Math.floor(height - all.bottom * zoom - y) - pad.bottom),
+    };
+    return {x: x - near.left + near.right, y: y - near.top + near.bottom, zoom};
 };
