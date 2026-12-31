@@ -13,9 +13,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { opensOnCard, stepOf } from "./cardstep";
-import { farRoom, fitOptions, toolsZoom } from "./toolgroups";
+import { farRoom, fitOptions, isTight, toolsZoom } from "./toolgroups";
 import { coveredFoot } from "./useframing";
 const FAR_WIDTH = { fine: { bare: 216, opens: 280 }, coarse: { bare: 276, opens: 352 } };
+const FAR_TIGHT = { fine: 112, coarse: 164 };
 const GAP = 8;
 const footHeight = /* @__PURE__ */ __name((parts, room) => {
   const lines = [];
@@ -45,6 +46,10 @@ const wholeZoom = /* @__PURE__ */ __name((boxes, map) => {
     (map.height - sides.top - sides.bottom) / (bottom - top)
   );
 }, "wholeZoom");
+const farWidth = /* @__PURE__ */ __name((tight, opens, coarse) => {
+  const pointer = coarse ? "coarse" : "fine";
+  return tight ? FAR_TIGHT[pointer] : FAR_WIDTH[pointer][opens ? "opens" : "bare"];
+}, "farWidth");
 const comingRoom = /* @__PURE__ */ __name((canvas, boxes, facts) => {
   const { comes, away, opens, stacked, low, coarse } = facts;
   if (!comes || away || stacked) {
@@ -59,15 +64,15 @@ const comingRoom = /* @__PURE__ */ __name((canvas, boxes, facts) => {
   if (zoom >= toolsZoom(false, coarse)) {
     return 0;
   }
-  const wide = coarse ? FAR_WIDTH.coarse : FAR_WIDTH.fine;
   const toolbar = {
-    width: opens && !opensOnCard(stepOf(zoom), coarse) ? wide.opens : wide.bare,
+    width: farWidth(isTight(low, map.width), opens && !opensOnCard(stepOf(zoom), coarse), coarse),
     height: farRoom(true, false, coarse) - GAP
   };
   const [own, ...rest] = [...foot.children].map((part) => part.getBoundingClientRect());
   return footHeight([own, toolbar, ...rest], foot.clientWidth) - footHeight([own, ...rest], foot.clientWidth);
 }, "comingRoom");
 export {
+  FAR_TIGHT,
   FAR_WIDTH,
   comingRoom,
   footHeight,

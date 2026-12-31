@@ -42,12 +42,12 @@ const host: AreaHost = {may: () => may, boxes: () => boxesAt({c1: {x: 0, y: 0}, 
 /**
  * The map with a card, its button, and the pane.
  *
- * @param {object} props Whether the map is drawn.
+ * @param {object} props Whether the map is drawn, and how it is arranged.
  * @returns {object} The map.
  */
-const Map = ({drawn = true}: {drawn?: boolean}) => {
+const Map = ({drawn = true, laid = 'columns'}: {drawn?: boolean, laid?: string}) => {
     const box = useRef<HTMLDivElement>(null);
-    area = useArea(box, drawn, host);
+    area = useArea(box, drawn, {...host, laid});
     return drawn ? (
         <div ref={box}>
             <div className="react-flow">
@@ -235,4 +235,22 @@ describe('the tool', () => {
         render(<Map />);
         expect(area.offered).toBe(false);
     });
+});
+
+it('gives a rectangle up as the map is arranged in another way, keeps the tool, and draws the next one', async() => {
+    const {rerender} = render(<Map />);
+    act(() => area.turn(true));
+    await send('down', 300, 60);
+    await send('move', 200, 110);
+    // Drawn again as it is, it goes on.
+    rerender(<Map />);
+    expect(area.touched).toEqual([1, 2]);
+    rerender(<Map laid="board" />);
+    expect([area.touched, area.on]).toEqual([null, true]);
+    await send('up', 200, 110);
+    expect(pick).not.toHaveBeenCalled();
+    await send('down', 300, 60);
+    await send('move', 200, 110);
+    await send('up', 200, 110);
+    expect(pick.mock.calls).toEqual([[[1, 2]]]);
 });

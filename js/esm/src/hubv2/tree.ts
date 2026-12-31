@@ -201,6 +201,16 @@ export const childrenOf = (tree: Tree, id: number): number | null =>
     tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null;
 
 /**
+ * How many competencies the tree tells of: each parent's children, whether they were read or not. There may be more, under one
+ * that nobody opened.
+ *
+ * @param {object} tree The tree.
+ * @returns {number} The number.
+ */
+export const knownCount = (tree: Tree): number => [ROOT, ...Object.keys(tree.nodes).map(Number)]
+    .reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0);
+
+/**
  * Open or close a competency. Closing keeps its loaded children, so opening again asks nothing, and forgets a page that was lost,
  * so opening again asks for that.
  *

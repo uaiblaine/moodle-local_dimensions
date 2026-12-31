@@ -1,1 +1,1 @@
-s/\{step === 'whole' \? <CardSub data=\{data\} \/> : null\}/<CardSub data={data} \/>/;
+s/step === 'whole' && (data\.place !== 'row' \? <CardSub)/$1/;

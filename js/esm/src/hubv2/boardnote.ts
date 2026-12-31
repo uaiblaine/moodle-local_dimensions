@@ -39,17 +39,44 @@ export type NoteFacts = {
     total: number,
 };
 
+/** A note of the map: all of it, and the few words it folds to on a narrow or a low map, '' for one that never folds. */
+export type MapNote = {
+    text: string,
+    brief: string,
+    // Whether it is of a wait, which the workspace says by itself.
+    waits: boolean,
+};
+
 /**
  * What is written.
  *
  * @param {object} labels The labels.
  * @param {object} facts What decides it.
- * @returns {string} The words, '' for nothing.
+ * @returns {object|null} The note, null for nothing.
  */
-export const boardNote = (labels: Labels, {plan, held, shown, total}: NoteFacts): string => (plan === null ? '' : [
-    ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
-    ...held ? [fillObject(labels.hubv2_board_some, {shown: String(shown), total: String(total)}), labels.hubv2_board_held] : [],
-].join(' '));
+export const boardNote = (labels: Labels, {plan, held, shown, total}: NoteFacts): MapNote | null => {
+    if (plan === null || (plan.onedomain === null && !held)) {
+        return null;
+    }
+    const some = {shown: String(shown), total: String(total)};
+    return {
+        text: [
+            ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
+            ...held ? [fillObject(labels.hubv2_board_some, some), labels.hubv2_board_held] : [],
+        ].join(' '),
+        // What is not there is the first thing to know.
+        brief: held ? fillObject(labels.hubv2_board_some_short, some) : labels.hubv2_board_onedomain_short,
+        waits: false,
+    };
+};
+
+/**
+ * What is written while the board is read.
+ *
+ * @param {string} words What is said of the wait, '' for none.
+ * @returns {object|null} The note, null for nothing.
+ */
+export const waitNote = (words: string): MapNote | null => (words === '' ? null : {text: words, brief: '', waits: true});
 
 /**
  * What each card of the map is described by: the keys that go on from it.

@@ -22,13 +22,14 @@
 
 import type {Labels} from '../../src/hubv2/strings';
 import {WHOLE_FROM, opensOnCard, stepOf} from '../../src/hubv2/cardstep';
-import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway,
-    wholeView} from '../../src/hubv2/toolgroups';
+import {
+    TIGHT, TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, isTight, mapTools, toolbarRoom, toolsAway, wholeView,
+} from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
 const labels = new Proxy({'hubv2_zoomnow': '{$a}%. Back to 100%', 'hubv2_zoomtip': '{$a} (wheel)'} as Labels,
     {get: (words, key) => words[key as string] ?? String(key)});
-const FACTS: ToolFacts = {percent: 90, minimap: false, alone: true, expand: 'enabled', collapse: 'enabled'};
+const FACTS: ToolFacts = {percent: 90, minimap: false, arrange: {now: 'columns', usable: true}};
 
 /**
  * The ids of the groups.
@@ -50,11 +51,20 @@ const tool = (id: string, extra: Partial<ToolFacts> = {}) =>
     mapTools(labels, {...FACTS, ...extra}).flat().find((one) => one.id === id);
 
 describe('the map\'s tools', () => {
-    it('are the zoom, the view and, with the map alone, the whole tree', () => {
+    it('are the zoom, the view, and how the map is arranged before relating two', () => {
         const view = [['zoomout', 'percent', 'zoomin'], ['fit', 'minimap']];
-        expect(groups()).toEqual([...view, ['expandall', 'collapseall']]);
-        // The tree's own head has the two beside the map.
-        expect(groups({alone: false})).toEqual(view);
+        expect(groups()).toEqual([...view, ['arrange']]);
+        expect(groups({relate: {on: false, usable: true}})).toEqual([...view, ['arrange', 'relate']]);
+    });
+
+    it('name the arrangement in force, which its icon and its word are, and open its menu', () => {
+        expect(tool('arrange')).toMatchObject({name: 'hubv2_arrange_now', icon: 'fa-bars-staggered', turns: true, word: undefined,
+            opens: 'menu', disabled: false});
+        expect(tool('arrange', {arrange: {now: 'board', usable: false}, worded: true}))
+            .toMatchObject({icon: 'fa-table', word: 'hubv2_arrange_board', disabled: true});
+        const spoken = {...labels, 'hubv2_arrange_now': 'Map: {$a}', 'hubv2_arrange_board': 'Board'} as Labels;
+        const [arrange] = mapTools(spoken, {...FACTS, arrange: {now: 'board', usable: true}})[2];
+        expect(arrange.name).toBe('Map: Board');
     });
 
     it('have picking by area after the overview map, where it is offered', () => {
@@ -65,19 +75,17 @@ describe('the map\'s tools', () => {
         expect(tool('pickarea', {area: {on: false, usable: false}})).toMatchObject({pressed: false, disabled: true});
     });
 
-    it('have relating in a group of its own, at the end, with its word where there is room for it, for a manager', () => {
-        const relate = {on: false, usable: true, worded: true};
-        expect(groups({relate})[3]).toEqual(['relate']);
-        expect(groups({relate: null})).toHaveLength(3);
-        expect(tool('relate', {relate})).toMatchObject({name: 'hubv2_relate', word: 'hubv2_relate_short', pressed: false,
-            disabled: false});
-        expect(tool('relate', {relate: {on: true, usable: false, worded: false}}))
+    it('have relating at the end, with its word where there is room for it, for a manager', () => {
+        const relate = {on: false, usable: true};
+        expect(groups({relate: null})[2]).toEqual(['arrange']);
+        expect(tool('relate', {relate, worded: true})).toMatchObject({name: 'hubv2_relate', word: 'hubv2_relate_short',
+            pressed: false, disabled: false});
+        expect(tool('relate', {relate: {on: true, usable: false}}))
             .toMatchObject({word: undefined, pressed: true, disabled: true});
     });
 
     it('leave out a group with nothing in it: a separator would part nothing', () => {
-        expect(groups({expand: 'hidden', collapse: 'hidden'})).toHaveLength(2);
-        expect(groups({expand: 'hidden'})[2]).toEqual(['collapseall']);
+        expect(groups({arrange: null})).toHaveLength(2);
     });
 
     it('say the zoom, and how else it changes', () => {
@@ -87,12 +95,19 @@ describe('the map\'s tools', () => {
         expect(tool('fit')?.pressed).toBeUndefined();
     });
 
-    it('do nothing at the ends of the zoom, nor "Expand all" while it runs', () => {
+    it('go without the per cent and the overview map where the toolbar shares its line, and with nothing else', () => {
+        expect(groups({tight: true, area: {on: false, usable: true}, relate: {on: false, usable: true}}))
+            .toEqual([['zoomout', 'zoomin'], ['fit', 'pickarea'], ['arrange', 'relate']]);
+        // On a map that is hardly wide enough the per cent alone does.
+        expect(groups({cramped: true})).toEqual([['zoomout', 'zoomin'], ['fit', 'minimap'], ['arrange']]);
+        // Only a low window has no height for two lines, and only under a width have both to give way.
+        expect([isTight(true, TIGHT - 1), isTight(true, TIGHT), isTight(false, TIGHT - 1)]).toEqual([true, false, false]);
+    });
+
+    it('do nothing at the ends of the zoom', () => {
         const ends = [ZOOM.min * 100, ZOOM.max * 100];
         expect(ends.map((percent) => tool('zoomout', {percent})?.disabled)).toEqual([true, false]);
         expect(ends.map((percent) => tool('zoomin', {percent})?.disabled)).toEqual([false, true]);
-        expect(tool('expandall', {expand: 'disabled'})?.disabled).toBe(true);
-        expect(tool('expandall')?.disabled).toBe(false);
     });
 });
 
@@ -102,9 +117,9 @@ describe('the map\'s tools on a narrow workspace', () => {
     it('are three buttons, one of which zooms in without a second finger, and the area\'s where there is a mouse', () => {
         expect(groups(narrow)).toEqual([['zoomout', 'zoomin', 'fit']]);
         expect(groups({...narrow, area: {on: false, usable: true}})).toEqual([['zoomout', 'zoomin', 'fit', 'pickarea']]);
-        const relate = {on: false, usable: true, worded: true};
+        const relate = {on: false, usable: true};
         expect(groups({...narrow, relate})).toEqual([['zoomout', 'zoomin', 'fit', 'relate']]);
-        expect(tool('relate', {...narrow, relate})?.word).toBeUndefined();
+        expect(tool('relate', {...narrow, relate, worded: true})?.word).toBeUndefined();
         expect(tool('zoomin', {...narrow, percent: ZOOM.max * 100})?.disabled).toBe(true);
     });
 

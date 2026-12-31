@@ -8,4 +8,4 @@ import{fillObject as e}from"./strings";/**
  * @module     local_dimensions/hubv2/boardnote
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const d=(o,{plan:t,held:n,shown:r,total:a})=>t===null?"":[...t.onedomain===null?[]:[o.hubv2_board_onedomain],...n?[e(o.hubv2_board_some,{shown:String(r),total:String(a)}),o.hubv2_board_held]:[]].join(" "),i=(o,t)=>t?o.hubv2_a11y_board:`${o.hubv2_a11y_node} ${o.hubv2_a11y_blocks}`;export{d as boardNote,i as walkWords};
+ */const u=(o,{plan:t,held:n,shown:a,total:i})=>{if(t===null||t.onedomain===null&&!n)return null;const r={shown:String(a),total:String(i)};return{text:[...t.onedomain===null?[]:[o.hubv2_board_onedomain],...n?[e(o.hubv2_board_some,r),o.hubv2_board_held]:[]].join(" "),brief:n?e(o.hubv2_board_some_short,r):o.hubv2_board_onedomain_short,waits:!1}},s=o=>o===""?null:{text:o,brief:"",waits:!0},l=(o,t)=>t?o.hubv2_a11y_board:`${o.hubv2_a11y_node} ${o.hubv2_a11y_blocks}`;export{u as boardNote,s as waitNote,l as walkWords};

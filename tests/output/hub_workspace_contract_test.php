@@ -498,9 +498,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
             '.local-dimensions-hubv2-capsule--map' => ['LinkCapsule.tsx', "local-dimensions-hubv2-capsule--map'"],
-            '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-fartools"'],
+            '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', "'local-dimensions-hubv2-fartools'"],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
-            '.local-dimensions-hubv2-mapnote' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-mapnote"'],
+            '.local-dimensions-hubv2-mapnote' => ['MapNote.tsx', 'className="local-dimensions-hubv2-mapnote"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
             '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast' => [
@@ -805,7 +805,8 @@ final class hub_workspace_contract_test extends \basic_testcase {
     /**
      * The workspace hands on to each part of the map whether that is a board, which every one of them does another thing for. What
      * comes of it is held where it is done: keynav.test.ts, relationlines.test.ts, toolgroups.test.ts, useframing.test.tsx,
-     * useboardreads.test.tsx and carry.test.ts.
+     * useboardreads.test.tsx, carry.test.ts, commands.test.ts, usearea.test.tsx, useconnector.test.tsx, usearrangesaid.test.tsx and
+     * useshownmap.test.tsx.
      *
      * Change that must make it fail: hand 'false' on in place of any of these in js/esm/src/hubv2/Hub.tsx.
      *
@@ -827,10 +828,38 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'who is led to one has a card to go to' => '/centreOn\.current = lead\(found\) \?/',
             'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
             'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
+            'nothing is done to a tree that nothing shows' => '/arrangement: onboard\(\) \?/',
+            'a rectangle over it is given up as it comes' => '/may: picksNow, laid: arrangement,/',
+            'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{arrangement\}\x60/',
+            'it is said once it is chosen' => '/useArrangeSaid\(labels, \{\s*chosen: arranged\.chosen\.arrangement,/',
+            'a low window goes to it' => '/useShownMap\(canvasRef, arranged\.drawn, low,/',
+            'and for a key' => '/showForKey\(canvasRef\.current, low, input\.keys\(\)\);/',
+            'the folded sheet takes none of a low map' => '/setCoverroom\(low && panes\.map \? 0 : height\)/',
         ];
         foreach ($told as $what => $token) {
             $this->assertMatchesRegularExpression($token, $hub, $what);
         }
+    }
+
+    /**
+     * A choice of the arrangement closes what goes by where the cards were, and reaches the map by one way, whoever makes it: the
+     * menu of the map's toolbar, a command or the view options. And what is said to be there is never less than the tree tells of.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: leave the open line, or the search of one drawn, as it is; have
+     * the menu call arranged.arrange() by itself; take the server's number alone.
+     *
+     * @return void
+     */
+    public function test_an_arrangement_is_chosen_by_one_way(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/const arrangeMap = \(next: Arrangement\): void => \{(.*?)\n    \};/s', $hub, $body));
+        foreach (['linesRef.current?.close();', 'link.closed();', 'arranged.arrange(next);'] as $act) {
+            $this->assertStringContainsString($act, $body[1]);
+        }
+        $this->assertSame(1, substr_count($hub, 'arranged.arrange('));
+        $this->assertMatchesRegularExpression('/const way = arrangementOf\(id\);\s*if \(way\) \{\s*arrangeMap\(way\);/', $hub);
+        $this->assertMatchesRegularExpression('/const known = useMemo\(\(\) => knownCount\(tree\)/', $hub);
+        $this->assertMatchesRegularExpression('/const count = Math\.max\(told, known\);/', $hub);
     }
 
     /**
