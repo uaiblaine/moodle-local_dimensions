@@ -28,7 +28,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * the focus: nothing takes it there.
  *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
- * As that gets less, what has the focus in it is brought back into sight.
+ * As that gets less, what has the focus in it is brought back into sight. And the page behind it is put back where that keyboard
+ * took it from, before the focus returns (pagekept.ts).
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -38,6 +39,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { enter } from "./dialogstack";
 import { watchFocus } from "./layerfocus";
+import { keepPage } from "./pagekept";
 import { WINDOW, markLow, useBroughtBack, useInSight } from "./visibleheight";
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"], a[href]';
 const pageOf = /* @__PURE__ */ __name((element) => {
@@ -93,6 +95,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   });
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const back = keepPage();
     initialFocus.current?.focus();
     const inform = holds === "form";
     const page = sheet ? null : void 0;
@@ -101,6 +104,7 @@ const Dialog = /* @__PURE__ */ __name((props) => {
     return () => {
       leave();
       unwatch?.();
+      back();
       if (latest.current.returnTo === "opener" && opener && opener !== document.body && opener.isConnected) {
         opener.focus({ preventScroll: true });
       } else {
@@ -174,12 +178,12 @@ const Dialog = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-        lineNumber: 226,
+        lineNumber: 230,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 223,
+      lineNumber: 227,
       columnNumber: 9
     }),
     document.body
@@ -187,13 +191,13 @@ const Dialog = /* @__PURE__ */ __name((props) => {
   return holds === "form" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { ref: place, hidden: true }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-      lineNumber: 238,
+      lineNumber: 242,
       columnNumber: 33
     }),
     layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Dialog.tsx",
-    lineNumber: 238,
+    lineNumber: 242,
     columnNumber: 31
   }) : layer;
 }, "Dialog");

@@ -35,10 +35,10 @@ const wordsOf = /* @__PURE__ */ __name(({ labels, kind, aim, nameOf }) => {
   return aim.kind === "ground" ? labels[kind === "parent" ? "hubv2_aim_places" : "hubv2_aim_search"] : "";
 }, "wordsOf");
 const ConnectorLayer = /* @__PURE__ */ __name((props) => {
-  const { aim, rests, layerRef, place, subscribe, positions, children } = props;
+  const { aim, rests, layerRef, place, subscribe, boxes, children } = props;
   const [end, setEnd] = useState(null);
   const [look, words] = [lookOf(aim), wordsOf(props)];
-  useLayoutEffect(place, [place, positions, words, rests]);
+  useLayoutEffect(place, [place, boxes, words, rests]);
   useLayoutEffect(() => subscribe(place), [subscribe, place]);
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("div", { ref: layerRef, className: LOOKS[look], "data-region": "link-line", "aria-hidden": "true", children: [

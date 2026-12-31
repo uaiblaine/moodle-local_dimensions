@@ -37,11 +37,11 @@ const MAP: LegendPlace = {place: 'map', fold: null};
 const VIEW: LegendView = {
     title: 'Rules', about: '', notice: '', status: 'ready', list: {label: 'List the rules', title: 'Rules (2)', count: 2},
     entries: [
-        {key: 'fire', swatch: 'ruled', line: null, label: 'With a rule', count: 1,
+        {key: 'fire', swatch: 'ruled', reach: 3, line: null, label: 'With a rule', count: 1,
             row: {icon: 'fa-diagram-project', dashed: false}},
-        {key: 'counted', swatch: 'counted', line: 'solid', label: 'Counts for a rule', count: null, row: null},
-        {key: 'unused', swatch: 'unused', line: null, label: 'Not used', count: 8, row: {icon: '', dashed: true}},
-        {key: 'low', swatch: 'low', line: null, label: '1 to 2', count: 0, row: {icon: '', dashed: false}},
+        {key: 'counted', swatch: 'counted', reach: 0, line: 'solid', label: 'Counts for a rule', count: null, row: null},
+        {key: 'unused', swatch: 'unused', reach: 0, line: null, label: 'Not used', count: 8, row: {icon: '', dashed: true}},
+        {key: 'low', swatch: 'low', reach: 1, line: null, label: '1 to 2', count: 0, row: {icon: '', dashed: false}},
     ],
 };
 
@@ -90,6 +90,27 @@ describe('the legend', () => {
             ['Not used8', [sign, `${box} unused`]],
             ['1 to 20', [sign, `${box} low`]],
         ]);
+    });
+
+    it('gives each swatch the strip its cards have, while the map is so far that they have one', () => {
+        const strips = (): (string | null)[] => screen.getAllByRole('listitem').map((item) =>
+            (/card-reach-(\d)/).exec(item.querySelector('.local-dimensions-hubv2-swatchbox')?.innerHTML ?? '')?.[1] ?? null);
+        const {rerender} = render(legend());
+        expect(strips()).toEqual([null, null, null, null]);
+        (['names', 'blocks'] as const).forEach((step) => {
+            rerender(legend({}, MAP, {step}));
+            expect([step, ...strips()]).toEqual([step, '3', null, null, '1']);
+        });
+    });
+
+    it('tells a swatch that its cards are blocks, whose edge is another, and no sooner', () => {
+        const block = (): number => document.querySelectorAll('.local-dimensions-hubv2-swatchbox-block').length;
+        const {rerender} = render(legend());
+        const at = (['whole', 'names', 'blocks'] as const).map((step) => {
+            rerender(legend({}, MAP, {step}));
+            return [step, block()];
+        });
+        expect(at).toEqual([['whole', 0], ['names', 0], ['blocks', VIEW.entries.length]]);
     });
 
     it('shows the rows\' signs in the tree, and leaves out what the tree does not draw', () => {

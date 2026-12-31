@@ -28,7 +28,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {CARD} from './graph';
 import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 import type {MapMeasure} from './useframing';
@@ -62,22 +61,21 @@ export type Sides = {left: number, right: number, top: number, bottom: number};
  * How far a point is from a card, 0 inside it.
  *
  * @param {object} point The point.
- * @param {object} at The card's place.
+ * @param {object} box The card's box.
  * @returns {number} The distance, by the side that is further.
  */
-const farFrom = (point: Point, at: Point): number => Math.max(
-    at.x - point.x, point.x - at.x - CARD.width, at.y - point.y, point.y - at.y - CARD.height, 0
-);
+const farFrom = (point: Point, {x, y, width, height}: Rect): number =>
+    Math.max(x - point.x, point.x - x - width, y - point.y, point.y - y - height, 0);
 
 /**
  * The card a point is on, or right beside.
  *
  * @param {object} point The point, in the map's own measure.
- * @param {object} positions The cards' places, by key.
+ * @param {object} boxes The cards' boxes, by key.
  * @returns {string|null} The card's key, the nearest of two, null for none.
  */
-export const cardNear = (point: Point, positions: Record<string, Point>): string | null => {
-    const near = Object.keys(positions).map((key) => ({key, far: farFrom(point, positions[key])}))
+export const cardNear = (point: Point, boxes: Record<string, Rect>): string | null => {
+    const near = Object.keys(boxes).map((key) => ({key, far: farFrom(point, boxes[key])}))
         .filter(({far}) => far <= ROUND).sort((one, other) => one.far - other.far);
     return near[0]?.key ?? null;
 };
@@ -195,16 +193,16 @@ export const edgeStep = (pointer: Point, seen: Sides, cards: Sides): Point => {
 /**
  * What the cards take together in the window.
  *
- * @param {object} positions The cards' places, by key.
+ * @param {object} boxes The cards' boxes, by key.
  * @param {object} view The map's view.
  * @param {object} origin The map's own corner, in the window.
  * @returns {object} The sides.
  */
-export const spreadOf = (positions: Record<string, Point>, {x, y, zoom}: Viewport, origin: Point): Sides => {
+export const spreadOf = (boxes: Record<string, Rect>, {x, y, zoom}: Viewport, origin: Point): Sides => {
     // One by one: a map may have thousands, and a call takes only so many arguments.
-    const all = Object.values(positions).reduce(({left, right, top, bottom}, at) => ({
-        left: Math.min(left, at.x), right: Math.max(right, at.x + CARD.width),
-        top: Math.min(top, at.y), bottom: Math.max(bottom, at.y + CARD.height),
+    const all = Object.values(boxes).reduce(({left, right, top, bottom}, at) => ({
+        left: Math.min(left, at.x), right: Math.max(right, at.x + at.width),
+        top: Math.min(top, at.y), bottom: Math.max(bottom, at.y + at.height),
     }), {left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity});
     return {
         left: origin.x + x + all.left * zoom, right: origin.x + x + all.right * zoom,

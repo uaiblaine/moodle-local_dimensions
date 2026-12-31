@@ -24,7 +24,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf } from "./connector";
 import { withinReach } from "./gestures";
-import { CARD, competencyKey, parentKey } from "./graph";
+import { competencyKey, parentKey } from "./graph";
 import { pageSight } from "./scroller";
 import { QUICK } from "./usetreedrag";
 const PANE = ".react-flow__renderer";
@@ -56,17 +56,17 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
   }, [canvas]);
   const place = useCallback(() => {
     const [element, box, from] = [layer.current, canvas.current?.getBoundingClientRect(), held.current?.from];
-    const at = from === void 0 ? void 0 : latest.current.positions()[competencyKey(from)];
+    const at = from === void 0 ? void 0 : latest.current.boxes()[competencyKey(from)];
     if (!element || !box) {
       return;
     }
     const [{ x, y, zoom }, origin] = [latest.current.read(), originOf()];
-    const start = at ? edgePoint({ ...at, ...CARD }, end.current) : null;
+    const start = at ? edgePoint(at, end.current) : null;
     const seen = /* @__PURE__ */ __name((point) => ({ x: origin.x - box.left + x + point.x * zoom, y: origin.y - box.top + y + point.y * zoom }), "seen");
     const [one, other] = [seen(start ?? end.current), seen(end.current)];
     const aim = held.current?.aim;
-    const parent = latest.current.joins && aim?.kind === "card" && aim.verdict.kind === "ok" ? latest.current.positions()[parentKey(aim.id)] : void 0;
-    const boxOf = /* @__PURE__ */ __name((card) => ({ ...seen(card), width: CARD.width * zoom, height: CARD.height * zoom }), "boxOf");
+    const parent = latest.current.joins && aim?.kind === "card" && aim.verdict.kind === "ok" ? latest.current.boxes()[parentKey(aim.id)] : void 0;
+    const boxOf = /* @__PURE__ */ __name((card) => ({ ...seen(card), width: card.width * zoom, height: card.height * zoom }), "boxOf");
     const joint = at && parent ? jointOf(boxOf(at), boxOf(parent), latest.current.rtl, zoom) : null;
     element.querySelectorAll(":scope > :not(svg)").forEach((part) => {
       const stands = joint && part.tagName === "SPAN" ? joint.to : other;
@@ -91,7 +91,7 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
       if (!document.elementFromPoint(x, y)?.closest(PANE) || !canvas.current?.contains(document.elementFromPoint(x, y))) {
         return OFF;
       }
-      const key = cardNear(end.current, latest.current.positions());
+      const key = cardNear(end.current, latest.current.boxes());
       const id = key === null ? null : latest.current.itemOf(key);
       if (id === null) {
         return GROUND;
@@ -141,7 +141,7 @@ const useConnector = /* @__PURE__ */ __name((canvas, searching, host) => {
         return;
       }
       const view = latest.current.read();
-      const step = edgeStep(pointer.current, seenOf(box), spreadOf(latest.current.positions(), view, originOf()));
+      const step = edgeStep(pointer.current, seenOf(box), spreadOf(latest.current.boxes(), view, originOf()));
       const near = step.x !== 0 || step.y !== 0 ? came ?? now : null;
       if (near !== null && now - near >= EDGE_WAIT) {
         const frames = Math.min(LATE, Math.max(0, now - since) / FRAME);

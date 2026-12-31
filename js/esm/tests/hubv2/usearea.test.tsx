@@ -28,6 +28,7 @@ import {useRef} from 'react';
 import AreaLayer from '../../src/hubv2/AreaLayer';
 import {useArea} from '../../src/hubv2/usearea';
 import type {Area, AreaHost} from '../../src/hubv2/usearea';
+import {boxesAt} from './boxes';
 
 let area: Area;
 let may: boolean;
@@ -35,7 +36,7 @@ let fine: boolean;
 const pick = jest.fn();
 /** What the map hears: the press it pans by, and the click it selects by. */
 const [pans, clicks] = [jest.fn(), jest.fn()];
-const host: AreaHost = {may: () => may, positions: () => ({c1: {x: 0, y: 0}, c2: {x: 0, y: 100}}),
+const host: AreaHost = {may: () => may, boxes: () => boxesAt({c1: {x: 0, y: 0}, c2: {x: 0, y: 100}}),
     viewport: () => ({x: 0, y: 0, zoom: 1}), pick};
 
 /**

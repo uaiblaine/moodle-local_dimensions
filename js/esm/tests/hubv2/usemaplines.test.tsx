@@ -134,14 +134,14 @@ const Stage = (start: Start): ReactNode => {
     const relations = useRelations(labels, moves, relationshost);
     const host = useRef<MapLinesHost | null>(null);
     const drawn = drawnSet(tree);
-    const {positions} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
+    const {boxes} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
         labels: {roledescription: '', more: () => ''}});
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
     const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
         labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
         drawn, index: start.noindex ? null : index, lens, hidden: start.hidden, current: selected, related,
-        positions, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
+        boxes, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
         uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, area: false,
             picks: false}),
     }, host);

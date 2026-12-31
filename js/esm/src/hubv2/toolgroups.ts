@@ -37,11 +37,14 @@ import type {Labels} from './strings';
 export const ZOOM = {min: 0.2, max: 1.5};
 
 /**
- * The least zoom at which a card carries its toolbar on a narrow workspace. A toolbar keeps its size whatever the zoom: 52 px of a
- * finger's, which comes 4 over its card, covers the middle of the card above once a gap of the grid and half a card are less than
- * the rest of it. toolgroups.test.ts works it out from the card and the grid.
+ * The least zoom at which a card carries its toolbar on a narrow workspace, and for a finger on any. A toolbar keeps its size
+ * whatever the zoom: 52 px of a finger's, which comes 4 over its card, covers the middle of the card above once a gap of the grid
+ * and half a card are less than the rest of it. stylesheet.test.ts works it out from the card and the grid.
  */
 export const TOOLS_ZOOM = 0.75;
+
+/** The same for a mouse on a wide one, whose toolbar is 36 px tall. */
+export const TOOLS_ZOOM_WIDE = 0.5;
 
 /**
  * A window in which the workspace's own foot is lower: the peek and the dock are one line, and the item's toolbar stands beside the
@@ -50,25 +53,45 @@ export const TOOLS_ZOOM = 0.75;
  */
 export const LOW_PAGE = '(max-height: 30rem)';
 
+/** How tall that toolbar is, a finger's and a mouse's, with the gap under it, in pixels. */
+const FAR_ROOM = {coarse: 60, fine: 42};
+
 /**
  * How much of the foot the current card's toolbar will take once it stands there, with the gap under it, by which the whole tree is
  * framed before it comes.
  *
  * @param {boolean} comes Whether one is to come.
- * @param {boolean} low Whether the window is a low one, where it stands beside the map's own.
+ * @param {boolean} beside Whether it stands beside the map's own, as in a low window and on a map as wide as both.
+ * @param {boolean} coarse Whether the pointer is a finger, for which it is taller.
  * @returns {number} The height, in pixels.
  */
-export const farRoom = (comes: boolean, low: boolean): number => (comes && !low ? 60 : 0);
+export const farRoom = (comes: boolean, beside: boolean, coarse: boolean = true): number => {
+    if (!comes || beside) {
+        return 0;
+    }
+    return coarse ? FAR_ROOM.coarse : FAR_ROOM.fine;
+};
+
+/**
+ * The least zoom at which a card carries its toolbar.
+ *
+ * @param {boolean} stacked Whether the workspace is narrow, where it is a finger's as a rule.
+ * @param {boolean} coarse Whether the pointer is a finger, on a wide one too.
+ * @returns {number} The zoom.
+ */
+export const toolsZoom = (stacked: boolean, coarse: boolean): number => (stacked || coarse ? TOOLS_ZOOM : TOOLS_ZOOM_WIDE);
 
 /**
  * Whether the cards are too small for their toolbars, which the current one's then leaves for the map's foot, as does that of a
- * relation's line that is open: a line may be a few pixels long there.
+ * relation's line that is open: a line may be a few pixels long there. For a finger they are before a card loses the button that
+ * opens it (cardstep.opensOnCard()), which stands in that toolbar from then on.
  *
  * @param {number} zoom The map's zoom.
- * @param {boolean} stacked Whether the workspace is narrow: on a wide one a card carries it at any zoom.
+ * @param {boolean} stacked Whether the workspace is narrow.
+ * @param {boolean} coarse Whether the pointer is a finger.
  * @returns {boolean} Whether they are.
  */
-export const toolsAway = (zoom: number, stacked: boolean): boolean => stacked && zoom < TOOLS_ZOOM;
+export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean): boolean => zoom < toolsZoom(stacked, coarse);
 
 /**
  * How much room a card's toolbar takes over it, in the map's coordinates: it keeps its size, so that grows as the map is zoomed
@@ -80,7 +103,7 @@ export const toolsAway = (zoom: number, stacked: boolean): boolean => stacked &&
  * @returns {number} The room.
  */
 export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean): number =>
-    (toolsAway(zoom, stacked) ? 0 : (coarse ? 48 : 32) / zoom);
+    (toolsAway(zoom, stacked, coarse) ? 0 : (coarse ? 48 : 32) / zoom);
 
 /** A tool of the toolbar. */
 export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall' | 'relate';

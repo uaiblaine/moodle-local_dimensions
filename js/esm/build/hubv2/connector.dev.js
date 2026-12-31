@@ -14,22 +14,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { CARD } from "./graph";
 const ROUND = 8;
 const WORDS = { wide: 304, high: 72 };
 const EDGE_ZONE = 40;
 const EDGE_STEP = 12;
 const EDGE_WAIT = 300;
 const PAST = 48;
-const farFrom = /* @__PURE__ */ __name((point, at) => Math.max(
-  at.x - point.x,
-  point.x - at.x - CARD.width,
-  at.y - point.y,
-  point.y - at.y - CARD.height,
-  0
-), "farFrom");
-const cardNear = /* @__PURE__ */ __name((point, positions) => {
-  const near = Object.keys(positions).map((key) => ({ key, far: farFrom(point, positions[key]) })).filter(({ far }) => far <= ROUND).sort((one, other) => one.far - other.far);
+const farFrom = /* @__PURE__ */ __name((point, { x, y, width, height }) => Math.max(x - point.x, point.x - x - width, y - point.y, point.y - y - height, 0), "farFrom");
+const cardNear = /* @__PURE__ */ __name((point, boxes) => {
+  const near = Object.keys(boxes).map((key) => ({ key, far: farFrom(point, boxes[key]) })).filter(({ far }) => far <= ROUND).sort((one, other) => one.far - other.far);
   return near[0]?.key ?? null;
 }, "cardNear");
 const edgePoint = /* @__PURE__ */ __name(({ x, y, width, height }, to) => {
@@ -80,12 +73,12 @@ const edgeStep = /* @__PURE__ */ __name((pointer, seen, cards) => {
     y: stepAlong(pointer.y, seen.top, seen.bottom, [cards.top, cards.bottom])
   } : { x: 0, y: 0 };
 }, "edgeStep");
-const spreadOf = /* @__PURE__ */ __name((positions, { x, y, zoom }, origin) => {
-  const all = Object.values(positions).reduce(({ left, right, top, bottom }, at) => ({
+const spreadOf = /* @__PURE__ */ __name((boxes, { x, y, zoom }, origin) => {
+  const all = Object.values(boxes).reduce(({ left, right, top, bottom }, at) => ({
     left: Math.min(left, at.x),
-    right: Math.max(right, at.x + CARD.width),
+    right: Math.max(right, at.x + at.width),
     top: Math.min(top, at.y),
-    bottom: Math.max(bottom, at.y + CARD.height)
+    bottom: Math.max(bottom, at.y + at.height)
   }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
   return {
     left: origin.x + x + all.left * zoom,

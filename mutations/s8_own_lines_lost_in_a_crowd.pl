@@ -1,1 +1,1 @@
-s/\[\[current, first\]\.some\(\(id\) => id !== null \&\& /[[current, first].some((id) => id === null \&\& /;
+s/ids\.some\(\(id\) => id !== null \&\& /ids.some((id) => id === null \&\& /;

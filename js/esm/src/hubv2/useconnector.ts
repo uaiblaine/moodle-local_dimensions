@@ -40,7 +40,7 @@ import type {RefObject} from 'react';
 import {EDGE_WAIT, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf} from './connector';
 import type {Sides} from './connector';
 import {withinReach} from './gestures';
-import {CARD, competencyKey, parentKey} from './graph';
+import {competencyKey, parentKey} from './graph';
 import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 import type {Verdict} from './linkmode';
@@ -60,7 +60,7 @@ export type ConnectorHost = {
     // Whether the map is drawn; and how the workspace is laid out, another value whenever that changes.
     drawn: boolean,
     laid: string,
-    positions: () => Record<string, Point>,
+    boxes: () => Record<string, Rect>,
     // The item a card draws, null for one that is none.
     itemOf: (key: string) => number | null,
     read: () => Viewport,
@@ -170,12 +170,12 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
      */
     const place = useCallback((): void => {
         const [element, box, from] = [layer.current, canvas.current?.getBoundingClientRect(), held.current?.from];
-        const at = from === undefined ? undefined : latest.current.positions()[competencyKey(from)];
+        const at = from === undefined ? undefined : latest.current.boxes()[competencyKey(from)];
         if (!element || !box) {
             return;
         }
         const [{x, y, zoom}, origin] = [latest.current.read(), originOf()];
-        const start = at ? edgePoint({...at, ...CARD}, end.current) : null;
+        const start = at ? edgePoint(at, end.current) : null;
         /**
          * A point of the map in the drawing's box.
          *
@@ -187,14 +187,14 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
         const [one, other] = [seen(start ?? end.current), seen(end.current)];
         const aim = held.current?.aim;
         const parent = latest.current.joins && aim?.kind === 'card' && aim.verdict.kind === 'ok'
-            ? latest.current.positions()[parentKey(aim.id)] : undefined;
+            ? latest.current.boxes()[parentKey(aim.id)] : undefined;
         /**
          * A card's box in the drawing's.
          *
-         * @param {object} card Its place.
+         * @param {object} card It, as the map has it.
          * @returns {object} The box.
          */
-        const boxOf = (card: Point): Rect => ({...seen(card), width: CARD.width * zoom, height: CARD.height * zoom});
+        const boxOf = (card: Rect): Rect => ({...seen(card), width: card.width * zoom, height: card.height * zoom});
         const joint = at && parent ? jointOf(boxOf(at), boxOf(parent), latest.current.rtl, zoom) : null;
         // The map is left to right in every language, and so is this. The words stay by the pointer; the end goes with the line.
         element.querySelectorAll<HTMLElement>(':scope > :not(svg)').forEach((part) => {
@@ -235,7 +235,7 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
             if (!document.elementFromPoint(x, y)?.closest(PANE) || !canvas.current?.contains(document.elementFromPoint(x, y))) {
                 return OFF;
             }
-            const key = cardNear(end.current, latest.current.positions());
+            const key = cardNear(end.current, latest.current.boxes());
             const id = key === null ? null : latest.current.itemOf(key);
             if (id === null) {
                 return GROUND;
@@ -325,7 +325,7 @@ export const useConnector = (canvas: RefObject<HTMLElement | null>, searching: b
                 return;
             }
             const view = latest.current.read();
-            const step = edgeStep(pointer.current, seenOf(box), spreadOf(latest.current.positions(), view, originOf()));
+            const step = edgeStep(pointer.current, seenOf(box), spreadOf(latest.current.boxes(), view, originOf()));
             const near = step.x !== 0 || step.y !== 0 ? came ?? now : null;
             if (near !== null && now - near >= EDGE_WAIT) {
                 const frames = Math.min(LATE, Math.max(0, now - since) / FRAME);

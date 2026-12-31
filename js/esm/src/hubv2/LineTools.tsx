@@ -37,10 +37,9 @@ import {shortcutAction} from './commands';
 import {DOUBLE_TIME, heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
 import {putLayer, useFresh} from './layerplace';
-import type {Viewport} from './keynav';
+import type {Rect, Viewport} from './keynav';
 import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from './lineform';
 import type {ToolsForm} from './lineform';
-import {CARD} from './graph';
 import type {Point} from './layout';
 import {Name} from './LensPanel';
 import Popover from './Popover';
@@ -73,7 +72,7 @@ export type LineToolsProps = {
     // Whether the window is a low one (toolgroups.LOW_PAGE).
     low: boolean,
     // Where the cards are, in the map's own measure.
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     canvas: RefObject<HTMLElement | null>,
     read: () => Viewport,
     subscribe: (listener: (viewport: Viewport) => void) => () => void,
@@ -142,7 +141,7 @@ type Stood = {serial: number, view: Viewport, corner: Point};
  */
 const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
     {shape, width: wide, stays}: {shape: string, width: number, stays: RefObject<boolean>}): void => {
-    const {rtl, open: {line, serial, round}, foot, stands, low, positions, canvas, read, subscribe} = props;
+    const {rtl, open: {line, serial, round}, foot, stands, low, boxes, canvas, read, subscribe} = props;
     const stood = useRef<Stood | null>(null);
     const fresh = useFresh();
     const {width: most, height: tallest} = largestTools(wide, round.map(({pairs, away}) =>
@@ -172,9 +171,9 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
                 const was = stood.current;
                 const at = stays.current && was?.serial === serial && sameView(was.view, view)
                     ? toolsStay(was.corner, size, room, rtl)
-                    : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => positions[key])
+                    : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => boxes[key])
                         .map((key) => ({
-                            ...seen(positions[key]), width: CARD.width * view.zoom, height: CARD.height * view.zoom,
+                            ...seen(boxes[key]), width: boxes[key].width * view.zoom, height: boxes[key].height * view.zoom,
                         })), {largest: {width: most, height: tallest}, rtl});
                 stood.current = {serial, view, corner: cornerOf(at, size, rtl)};
                 // The map is left to right in every language, and so is this.
@@ -189,7 +188,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
             stop();
             observer?.disconnect();
         };
-    }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest, fresh]);
+    }, [box, canvas, foot, stands, line, boxes, read, shape, subscribe, serial, stays, rtl, most, tallest, fresh]);
 };
 
 /**

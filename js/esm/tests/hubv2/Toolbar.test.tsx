@@ -76,4 +76,21 @@ describe('Toolbar', () => {
         fireEvent.click(screen.getByText('Leaf'));
         expect(item).toHaveBeenCalledTimes(1);
     });
+
+    it('has what opens the item\'s children where its card has not, before its menu, and that alone for a reader', () => {
+        const run = jest.fn();
+        const opens = {label: 'Expand Leaf, 4 children', count: 4, expanded: false, icon: 'fa-chevron-right', run};
+        const names = (): (string | null)[] => screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+        const {rerender} = render(<Toolbar labels={labels} name="Leaf" tools={whole} row={false} menuopen={false} rtl={false}
+            onPress={jest.fn()} opens={opens} />);
+        expect(names().slice(-2)).toEqual(['Expand Leaf, 4 children', 'Actions of Leaf']);
+        const button = screen.getByRole('button', {name: 'Expand Leaf, 4 children'});
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+        expect(button).toHaveTextContent('4');
+        fireEvent.click(button);
+        expect(run).toHaveBeenCalledTimes(1);
+        rerender(<Toolbar labels={labels} name="Leaf" tools={tools([], null)} row={false} menuopen={false} rtl={false}
+            onPress={jest.fn()} opens={opens} menu={false} />);
+        expect(names()).toEqual(['Expand Leaf, 4 children']);
+    });
 });

@@ -35,17 +35,17 @@ const tell = /* @__PURE__ */ __name((words, type) => {
   load("local_dimensions/central/toast").then((toast) => toast.add(escapeHtml(words), { type })).catch(notifyError);
 }, "tell");
 const cardOf = /* @__PURE__ */ __name(({ pairs, from, to }, current, drawn) => current !== null && drawn.has(current) && pairs.some((pair) => pair.includes(current)) ? competencyKey(current) : [from, to].find((key) => key !== FRAMEWORK_ID) ?? FRAMEWORK_ID, "cardOf");
-const useCardAfter = /* @__PURE__ */ __name((positions, host) => {
+const useCardAfter = /* @__PURE__ */ __name((boxes, host) => {
   const [card, setCard] = useState(null);
   useEffect(() => {
     if (card === null) {
       return;
     }
     setCard(null);
-    if (positions[card] && host.current?.mayFocus()) {
+    if (boxes[card] && host.current?.mayFocus()) {
       host.current.focusCard(card);
     }
-  }, [card, positions, host]);
+  }, [card, boxes, host]);
   return setCard;
 }, "useCardAfter");
 const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narrow, drawnmap }, lines, host) => {
@@ -117,7 +117,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     hidden,
     current,
     related,
-    positions,
+    boxes,
     canmanage,
     canvas,
     pressedat,
@@ -134,7 +134,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     current,
     first,
     hidden,
-    positions,
+    boxes,
     rtl,
     lens,
     out: relations.out,
@@ -146,7 +146,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     shut.current = true;
     lines.close();
   }, "close");
-  const askCard = useCardAfter(positions, host);
+  const askCard = useCardAfter(boxes, host);
   const walkTo = useWalk(facts, lines, host);
   const goBack = useRowAfter(drawnmap, host);
   const at = /* @__PURE__ */ __name(() => host.current, "at");
@@ -304,7 +304,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
       foot: atfoot,
       stands,
       low,
-      positions,
+      boxes,
       canvas,
       read,
       subscribe,
@@ -324,7 +324,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 541,
+      lineNumber: 542,
       columnNumber: 9
     }
   ) : null;
@@ -332,6 +332,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     lines: lines.lines,
     edges: lines.edges,
     crowded: lines.crowded,
+    crowd: lines.crowd,
     open: open?.key ?? null,
     active: lines.active,
     above,

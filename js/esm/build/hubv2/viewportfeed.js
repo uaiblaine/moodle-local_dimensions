@@ -9,4 +9,4 @@
  * @module     local_dimensions/hubv2/viewportfeed
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const i=()=>{const t=new Set;return{publish:e=>t.forEach(o=>o(e)),subscribe:e=>(t.add(e),()=>{t.delete(e)})}},r=[1,.75,.5,.35,.25,.2],p=t=>String(r.find(e=>e<=t+1e-4)??r[r.length-1]);export{r as ZOOM_STEPS,i as viewportFeed,p as zoomValue};
+ */const p=()=>{const t=new Set;return{publish:e=>t.forEach(o=>o(e)),subscribe:e=>(t.add(e),()=>{t.delete(e)})}},r=[1,.75,.5,.4,.34,.25,.2],i=1e-4,n=t=>String(r.find(e=>e<=t+i)??r[r.length-1]);export{i as HAIR,r as ZOOM_STEPS,p as viewportFeed,n as zoomValue};

@@ -10,6 +10,7 @@ administration part of the hub in its new views (Tree, Map, Both). Learning plan
 | `parity.md` | the classic view's actions against the new view's, with file and line on both sides |
 | `plan.md` | the stages, their gates, and the decisions that are the owner's |
 | `react-flow.md` | the second round: what React Flow's catalogue adds, arrangements, relating by connector, long lists |
+| `s9-arrangements.md` | the design of S9, with the decisions on the objections to it: large and far, the board by domain, one branch alone and the network |
 | `react-migration.md` | what moves to React now that only 5.3 and later count, what stays core's, and why |
 | `prototype/` | the interactive prototype's sources and build script (`dist/` is built, not kept) |
 | `captures/` | the pages as they were on 2026-12-23 |

@@ -17,8 +17,9 @@
  * The shape of a relation's line between two cards of the map.
  *
  * It knows boxes and nothing of the tree, so whatever places the cards can hand it theirs. The line passes under the cards, as the
- * tree's lines do; between two cards of one column it is an arc beside them. Where another column follows, the arc stays short of
- * the middle of the gap, on which the tree's own lines run down: a cubic goes out three quarters of its handles.
+ * tree's lines do; between two cards of one column, which are those that end at one edge, it is an arc beside them. Where another
+ * column follows, the arc stays short of the middle of the gap, on which the tree's own lines run down: a cubic goes out three
+ * quarters of its handles.
  *
  * Its points are worked out only for who asks, which is a press or the pointer over a line that may be near: a map may draw
  * thousands of lines.
@@ -120,6 +121,15 @@ const endOn = ({y, height}: Rect, away: boolean): number => {
 };
 
 /**
+ * Where a card ends, on the side the children are at. Two that end at one edge are of one column, wherever each begins.
+ *
+ * @param {object} box The card.
+ * @param {boolean} rtl Whether the tree grows from right to left.
+ * @returns {number} The edge.
+ */
+export const endEdge = ({x, width}: Rect, rtl: boolean): number => (rtl ? x : x + width);
+
+/**
  * The line between two cards, or of one with itself.
  *
  * @param {object} a A card.
@@ -130,14 +140,14 @@ const endOn = ({y, height}: Rect, away: boolean): number => {
 export const curveOf = (a: Rect, b: Rect, {rtl, followed, lane, away}: CurveFacts): Curve => {
     const out = rtl ? -1 : 1;
     // The side the children are at: the right one, the left in a tree that grows from right to left.
-    const side = rtl ? a.x : a.x + a.width;
+    const side = endEdge(a, rtl);
     if (a.x === b.x && a.y === b.y) {
         const [from, to] = [a.y + a.height * LOOP.from, a.y + a.height * LOOP.to];
         const bend = side + out * LOOP.handle;
         return curveBy([{x: side, y: from}, {x: bend, y: from}, {x: bend, y: to}, {x: side, y: to}]);
     }
     const [ya, yb] = [endOn(a, away), endOn(b, away)];
-    if (a.x === b.x) {
+    if (side === endEdge(b, rtl)) {
         const wide = WIDE.least + Math.min(WIDE.most, Math.abs(yb - ya) * WIDE.share) + WIDE.lane * lane;
         const bend = side + out * (followed ? GAP_HANDLES[lane] : wide);
         return curveBy([{x: side, y: ya}, {x: bend, y: ya}, {x: bend, y: yb}, {x: side, y: yb}]);

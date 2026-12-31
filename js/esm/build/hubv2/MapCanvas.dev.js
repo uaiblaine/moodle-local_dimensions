@@ -1,0 +1,135 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+import { jsxDEV } from "react/jsx-dev-runtime";
+/**
+ * The map: React Flow with its cards and lines, and what is drawn on the same ground, under or over them.
+ *
+ * It decides nothing. What the cards are is the graph's to say (graph.ts), how the library is told of them mapnodes.ts's, which
+ * lines there are relationlines.ts's. What it holds is what the library measured, so that no such report draws the workspace again.
+ *
+ * What stands on the map and keeps its size is outside it (MapFoot.tsx, LinkCapsule.tsx): this box is written left to right
+ * whatever the page is.
+ *
+ * @module     local_dimensions/hubv2/MapCanvas
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { useCallback, useMemo, useState } from "react";
+import { Background, BackgroundVariant, ReactFlow } from "../../vendor/xyflow/xyflow.js";
+import { REACH } from "./gestures";
+import { keepDrawn } from "./keepdrawn";
+import LineCrowd from "./LineCrowd";
+import LineMarks from "./LineMarks";
+import { farNodes, sizedNodes, toldNodes } from "./mapnodes";
+import { isMany } from "./mapsize";
+import { CompetencyNode, FrameworkNode, MoreNode } from "./Nodes";
+import RelationEdge from "./RelationEdge";
+import { ZOOM_KEYS } from "./shortcuts";
+import { ZOOM } from "./toolgroups";
+import { useFingers } from "./usefingers";
+import { useLastFocus } from "./uselastfocus";
+const NODE_TYPES = { framework: FrameworkNode, competency: CompetencyNode, more: MoreNode };
+const EDGE_TYPES = { relation: RelationEdge };
+const MapCanvas = /* @__PURE__ */ __name((props) => {
+  const {
+    name,
+    aria,
+    rtl,
+    step,
+    canvas,
+    graph,
+    lines,
+    stop,
+    current,
+    menu,
+    first,
+    linking,
+    standing,
+    read,
+    publish,
+    onNodesChange
+  } = props;
+  const [measured, setMeasured] = useState({});
+  const sized = useMemo(() => sizedNodes(graph.nodes, measured, rtl), [graph, measured, rtl]);
+  const fingers = useFingers(canvas, step);
+  const last = useLastFocus(canvas);
+  const kept = useMemo(
+    () => keepDrawn({ stop, last, fingers, current, menu, first }),
+    [stop, last, fingers, current, menu, first]
+  );
+  const far = useMemo(() => farNodes(sized, step), [sized, step]);
+  const nodes = useMemo(
+    () => toldNodes(far, { stop, standing: linking && standing, kept, fingers }),
+    [far, stop, linking, standing, kept, fingers]
+  );
+  const edges = useMemo(() => [...graph.edges, ...lines.edges], [graph, lines.edges]);
+  const onChange = /* @__PURE__ */ __name((changes) => {
+    const sizes = changes.getByType("dimensions").flatMap(({ id, dimensions }) => dimensions ? [[id, dimensions]] : []);
+    if (sizes.length > 0) {
+      setMeasured((before) => ({ ...before, ...Object.fromEntries(sizes) }));
+    }
+    onNodesChange(changes);
+  }, "onChange");
+  const onMove = useCallback((event, viewport) => publish(viewport), [publish]);
+  return /* @__PURE__ */ jsxDEV(
+    ReactFlow,
+    {
+      nodes,
+      edges,
+      nodeTypes: NODE_TYPES,
+      edgeTypes: EDGE_TYPES,
+      onNodesChange: onChange,
+      onMove,
+      onlyRenderVisibleElements: isMany(graph.nodes.length),
+      nodesFocusable: false,
+      nodesDraggable: false,
+      nodesConnectable: false,
+      edgesFocusable: false,
+      elevateEdgesOnSelect: false,
+      selectNodesOnDrag: false,
+      paneDragThreshold: REACH,
+      deleteKeyCode: null,
+      selectionKeyCode: null,
+      multiSelectionKeyCode: null,
+      zoomOnDoubleClick: false,
+      zoomOnScroll: false,
+      zoomOnPinch: true,
+      preventScrolling: false,
+      zoomActivationKeyCode: ZOOM_KEYS,
+      minZoom: ZOOM.min,
+      maxZoom: ZOOM.max,
+      ariaLabelConfig: aria,
+      "aria-label": name,
+      proOptions: { hideAttribution: true },
+      children: [
+        /* @__PURE__ */ jsxDEV(Background, { variant: BackgroundVariant.Dots, gap: 18, size: 1, className: "local-dimensions-hubv2-dots" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
+          lineNumber: 153,
+          columnNumber: 13
+        }),
+        lines.crowd ? /* @__PURE__ */ jsxDEV(LineCrowd, { ...lines.crowd }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
+          lineNumber: 154,
+          columnNumber: 28
+        }) : null,
+        /* @__PURE__ */ jsxDEV(LineMarks, { canvas, lines: lines.lines, boxes: graph.boxes, open: lines.open, read, may: lines.hears }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
+          lineNumber: 155,
+          columnNumber: 13
+        })
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
+      lineNumber: 118,
+      columnNumber: 9
+    }
+  );
+}, "MapCanvas");
+var MapCanvas_default = MapCanvas;
+export {
+  MapCanvas_default as default
+};
+//# sourceMappingURL=MapCanvas.dev.js.map

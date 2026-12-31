@@ -14,40 +14,39 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useEffect } from "react";
 import { EdgeLabelRenderer } from "../../vendor/xyflow/xyflow.js";
-import { CARD } from "./graph";
 import { useLinePointer } from "./uselinepointer";
 const OFF = 4;
 const RADIUS = 12 + OFF;
 const STATES = ["data-line", "data-line-over", "data-line-open"];
-const Marked = /* @__PURE__ */ __name(({ line, on, positions }) => /* @__PURE__ */ jsxDEV("g", { className: `local-dimensions-hubv2-linemark${on ? " local-dimensions-hubv2-linemark--on" : ""}${line.away ? " local-dimensions-hubv2-linemark--away" : ""}`, children: [
+const Marked = /* @__PURE__ */ __name(({ line, on, boxes }) => /* @__PURE__ */ jsxDEV("g", { className: `local-dimensions-hubv2-linemark${on ? " local-dimensions-hubv2-linemark--on" : ""}${line.away ? " local-dimensions-hubv2-linemark--away" : ""}`, children: [
   /* @__PURE__ */ jsxDEV("path", { d: line.curve.path }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-    lineNumber: 61,
+    lineNumber: 60,
     columnNumber: 9
   }),
-  [.../* @__PURE__ */ new Set([line.from, line.to])].filter((key) => positions[key]).map((key) => /* @__PURE__ */ jsxDEV(
+  [.../* @__PURE__ */ new Set([line.from, line.to])].filter((key) => boxes[key]).map((key) => /* @__PURE__ */ jsxDEV(
     "rect",
     {
-      x: positions[key].x - OFF,
-      y: positions[key].y - OFF,
-      width: CARD.width + 2 * OFF,
-      height: CARD.height + 2 * OFF,
+      x: boxes[key].x - OFF,
+      y: boxes[key].y - OFF,
+      width: boxes[key].width + 2 * OFF,
+      height: boxes[key].height + 2 * OFF,
       rx: RADIUS
     },
     key,
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-      lineNumber: 63,
+      lineNumber: 62,
       columnNumber: 13
     }
   ))
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-  lineNumber: 59,
+  lineNumber: 58,
   columnNumber: 5
 }), "Marked");
-const LineMarks = /* @__PURE__ */ __name(({ canvas, positions, open, ...pointer }) => {
+const LineMarks = /* @__PURE__ */ __name(({ canvas, boxes, open, ...pointer }) => {
   const over = useLinePointer(canvas, pointer);
   const marked = [open, over === open ? null : over].flatMap((key) => key === null ? [] : pointer.lines.filter((line) => line.key === key));
   const said = [marked.length > 0, marked.some(({ key }) => key === over), marked.some(({ key }) => key === open)].join();
@@ -56,17 +55,17 @@ const LineMarks = /* @__PURE__ */ __name(({ canvas, positions, open, ...pointer 
     said.split(",").forEach((on, index) => box?.toggleAttribute(STATES[index], on === "true"));
     return () => STATES.forEach((state) => box?.removeAttribute(state));
   }, [canvas, said]);
-  return marked.length === 0 ? null : /* @__PURE__ */ jsxDEV(EdgeLabelRenderer, { children: /* @__PURE__ */ jsxDEV("svg", { className: "local-dimensions-hubv2-linemarks", "aria-hidden": "true", children: marked.map((line) => /* @__PURE__ */ jsxDEV(Marked, { line, on: line.key === open, positions }, line.key, false, {
+  return marked.length === 0 ? null : /* @__PURE__ */ jsxDEV(EdgeLabelRenderer, { children: /* @__PURE__ */ jsxDEV("svg", { className: "local-dimensions-hubv2-linemarks", "aria-hidden": "true", children: marked.map((line) => /* @__PURE__ */ jsxDEV(Marked, { line, on: line.key === open, boxes }, line.key, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-    lineNumber: 89,
+    lineNumber: 88,
     columnNumber: 39
   })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-    lineNumber: 88,
+    lineNumber: 87,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineMarks.tsx",
-    lineNumber: 87,
+    lineNumber: 86,
     columnNumber: 9
   });
 }, "LineMarks");

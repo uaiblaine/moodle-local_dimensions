@@ -1,0 +1,1 @@
+s/ \|\| isOut\(line, out\)//;

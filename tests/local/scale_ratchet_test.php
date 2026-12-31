@@ -230,6 +230,9 @@ final class scale_ratchet_test extends basic_testcase {
     /** @var string A length kept as wide on the screen at any zoom of the hub's map, %s being the length. */
     private const BY_ZOOM = 'calc(%s / var(--local-dimensions-hubv2-zoom))';
 
+    /** @var array The sizes of what is read on that map from far away, in pixels of the screen: a name's two, and a sign's. */
+    private const FONT_SIZES_BY_ZOOM = ['9px', '10px', '12px'];
+
     /** @var array The tokens that are a whole shadow besides the three elevations: the course card's and the tabs'. */
     private const SHADOW_TOKENS = [
         'var(--local-dimensions-card-shadow)',
@@ -442,6 +445,24 @@ final class scale_ratchet_test extends basic_testcase {
             }
         }
         $this->assert_ratchet($off, self::OFF_SCALE_FONT_SIZE, 'OFF_SCALE_FONT_SIZE');
+    }
+
+    /**
+     * What is read on the hub's map from far away is of one of three sizes on the screen, and no rule divides another by the zoom.
+     *
+     * Changes that must make it fail: a name of 11px, or one of 0.875rem, divided by the zoom.
+     *
+     * @return void
+     */
+    public function test_what_is_read_from_far_away_is_of_three_sizes(): void {
+        $sizes = array_map(static fn(string $size): string => sprintf(self::BY_ZOOM, $size), self::FONT_SIZES_BY_ZOOM);
+        $found = array_values(array_unique(array_filter(
+            array_column($this->declarations('font-size'), 2),
+            static fn(string $value): bool => str_contains($value, 'zoom')
+        )));
+        sort($found);
+        sort($sizes);
+        $this->assertSame($sizes, $found);
     }
 
     /**

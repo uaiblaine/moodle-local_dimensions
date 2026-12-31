@@ -20,7 +20,7 @@ hub whole. They run in order, because S1, S2 and S6 share `Panel.tsx`, and S3 to
 | **S6** Several, and the checker, done in `2026100571`; its part B, the classic view's end (O24), done in `2026100572` | Current against picked; the panel lists the picked; room for the dock; picking by area on the map; "Set appearance" with its five fields and the contrast panel, for several and for one (board 18); the checker as a list that leads to the node (U4, U21, U22); a position for several moved together, which S3 left at the end | new bulk actions, new checks | Tier 3 with Behat: the check's service returns two more fields |
 | **S7** Other widths and states, done: its part 1, keys, colours and low windows, in `2026100577`; its part 2, the narrow workspace, in `2026100578`; its part 3, waiting, empty and failed, in `2026100580`; what a phone's Safari showed, in `2026100581` | One view at a time and a bottom sheet on a phone; the shortcuts behind "?"; skeleton, empty, no result and failed states; a pass by keyboard, dark mode and right to left (U20) | drag by touch: "Move to…" does it | Tier 2 with Behat |
 | **S8** Relate, done: its part 1, the lines, in `2026100579`; its part 2, the mode *Relate*, in `2026100582`; its part 3, *Change parent*, in `2026100583` | Relating by connector, by two clicks and by keyboard; the search where a connector is dropped on nothing; relation lines with their own toolbar, drawn to closed branches too; "Change parent" (board 15) | kinds or directions of relation, which core does not have | Tier 2 with Behat, and tier 3 for part 1, whose lines to closed branches need one more field of the insights. Core's relation services, and its move service for "Change parent", behind the same question as in S3. Needs S4, whose canvas toolbar holds "Relate" |
-| **S9** Arrange | Board by domain, network of relations, and top down last (O18); the glide between them; contextual zoom; one branch alone; only visible cards for large frameworks (board 16) | places chosen by hand; a layout library | Tier 2 with Behat |
+| **S9** Arrange (`s9-arrangements.md`): its part 1, large and far, done in `2026100584` | Part 1: only visible cards for large frameworks, contextual zoom. Part 2: board by domain, the glide. Part 3: one branch alone, network of relations (board 16) | places chosen by hand; a layout library; top down (O18) | Tier 2 with Behat, and tier 3 for part 3, whose network reads by a service |
 | **S10** Simulate a rule | In the Rules lens, children marked as proficient and what follows from it, by the rule's outcome: only "Complete" counts one level up (board 17) | saving a simulation; real learners' ratings | Tier 2 with Behat. The client's rule is checked against core's `competency_rule_all`, `competency_rule_points` and the four outcomes by a shared table of cases |
 | **R1** Windows, done in `2026100565` | A React window around core's forms, the competency's and the framework's; the contrast panel in React (board 19, `react-migration.md`) | rewriting a form's fields | Tier 3 with Behat. Right after S1 |
 | **R2** The rest, its part A, the confirmations, done in `2026100573`; its part B, the rule, done in `2026100574`; its part C, the links, done in `2026100575`; its part D, a structure's scale and the import, done in `2026100576` | Rule, courses and activities, a framework's scale, confirmations and the import's window in React | the Learning plans tab | Tier 3 with Behat, a pull request for each. After S6 and O24 |
@@ -437,6 +437,43 @@ narrow page have no button that acts, and S8 is done.
   changed, and no relation is drawn then; right to left, a message whose words are Latin has its end before its start.
 - Not looked at: a real phone, a pen, Safari, a screen reader, the site itself with this version. `hub-change-parent` is in `shots.json`, to be
   taken on the demo site.
+
+**What S9's part 1 left** (`2026100584`). Its design, and that of the two parts to come, is `s9-arrangements.md`. Past 200 cards the map makes only
+those in sight, a crowd of relation lines is one path, and whatever leads to a card has the view go first, through the one door that S8 left
+(`travel()`), straight there. From far away a card is its name and then its colour, a lens is a strip, and a card's toolbar stands at the map's foot. Measured on S0LOAD's shape (2,001 cards, 5,000 relations, all open, 1440 by 900,
+one CPU, headless Chrome, production React, the family theme's sheet), the longest gap between two frames, the median of three runs on the
+finished tree beside the version before it:
+
+| | Before | After | Goal |
+|---|---|---|---|
+| Pan: median, p95 | 17, 50 ms | 17, 17 ms | 17, 20 |
+| A branch closes, or opens | 383, 333 | 17, 17 | 50 |
+| A card is pressed | 233 | 17 | 50 |
+| Zoom, through every step | 183 | 17 | 50 |
+| The Relations lens comes on | 500 | 17 | 50 |
+| Everything opens: longest task | 325 | 71 | 80 |
+| The same in "Both": longest gap | 750 | 117 | 120 |
+| "Both": a branch closes | 467 | 50 | |
+| 401 cards, 1,000 relations: a branch closes | 67 | 17 | 35 |
+
+- For the owner to know: at 1366 by 768 a card with a branch open has lost its ID number and has a name of 10.7 px in place of 7.5, which costs one name of
+  eight (in the title and the panel); `LINKS_MAX` went from 1,500 to 5,000, and with every one of them drawn the lines are a dark wall beside the cards.
+- Settled where the design says nothing: the triangle of the findings stands over the edge of a card that shows its name alone; what a rule counts has
+  an edge twice as wide; a finger has its toolbar at the foot under 75 % on a wide page too, since from 62 % down it has no button on a card; while a
+  press picks or links, no branch is opened at the foot, but by a zoom or the arrows; a low window opens its map on one column.
+- For part 2: the frames' layer has its number already; the far look of a domain and of a row is another there, with its numbers in the design; the arrow
+  keys take their walk from what is drawn. A branch closed on a tall map still takes its card out of sight, and "Collapse all" may leave the
+  map empty.
+- For S10: at `names` and `blocks` its sign takes the strip's place.
+- Weak: a key pressed in the third of a second that "Fit everything" takes, or in a step of the zoom, ends it half-way, at a zoom that depends on how
+  fast the page is, since only React Flow knows where those two end (`to` of a way in `useframing.ts`); a legend that just fits its line takes a
+  second one as its swatches lengthen from far away, so that a second "Fit everything" draws the map 2 % smaller (the Rules lens in English at 1366); while a pinch goes on the cards under the fingers keep what they showed at its start;
+  first-level cards with closed branches nearly touch under 34 %; at 21 % with a lens most first-level names are cut; right to left the dots of a cut
+  Latin name are lost or fall under the band; on a phone lying down the whole tree has two toolbars over it, one on the other; the strip on
+  the middle step of a lens has 3.09 to 1 in core's dark mode, just enough.
+- Not looked at: Safari, a real phone or finger, a screen reader on a map of thousands, a slower machine, the site itself. That a phone's page goes back
+  after its keyboard is held by Jest and waits for one. `hub-far` is in `shots.json`, to be taken on the demo site.
+- The Design System follows in its own pull request: `node-card.md`, `canvas-toolbar.md`, `canvas-links.md`.
 
 **What a move costs.** Core has no "put it at place N". A drop is one call that sets the parent, which puts the
 competency last, then one call per place upwards, in requests of at most 50 calls one after another. In a branch of 24 the
