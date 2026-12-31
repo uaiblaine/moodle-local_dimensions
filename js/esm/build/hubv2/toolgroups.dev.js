@@ -129,6 +129,29 @@ const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, h
     maxZoom: 1
   };
 }, "fitOptions");
+const wholeView = /* @__PURE__ */ __name((boxes, map, options) => {
+  const [width, height] = [Math.round(map.width), Math.round(map.height)];
+  const all = boxes.reduce((sum, box) => ({
+    left: Math.min(sum.left, box.x),
+    top: Math.min(sum.top, box.y),
+    right: Math.max(sum.right, box.x + box.width),
+    bottom: Math.max(sum.bottom, box.y + box.height)
+  }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+  const pad = Object.fromEntries(Object.entries(options.padding).map(([side, value]) => [side, Math.floor(parseFloat(value))]));
+  const zoom = Math.min(options.maxZoom ?? ZOOM.max, Math.max(ZOOM.min, Math.min(
+    (width - pad.left - pad.right) / (all.right - all.left),
+    (height - pad.top - pad.bottom) / (all.bottom - all.top)
+  )));
+  const x = width / 2 - (all.left + all.right) / 2 * zoom;
+  const y = height / 2 - (all.top + all.bottom) / 2 * zoom;
+  const near = {
+    left: Math.min(0, Math.floor(all.left * zoom + x) - pad.left),
+    top: Math.min(0, Math.floor(all.top * zoom + y) - pad.top),
+    right: Math.min(0, Math.floor(width - all.right * zoom - x) - pad.right),
+    bottom: Math.min(0, Math.floor(height - all.bottom * zoom - y) - pad.bottom)
+  };
+  return { x: x - near.left + near.right, y: y - near.top + near.bottom, zoom };
+}, "wholeView");
 export {
   ARRANGE_LABELS,
   CRAMPED,
@@ -143,6 +166,7 @@ export {
   mapTools,
   toolbarRoom,
   toolsAway,
-  toolsZoom
+  toolsZoom,
+  wholeView
 };
 //# sourceMappingURL=toolgroups.dev.js.map

@@ -143,6 +143,11 @@ const entryKey = /* @__PURE__ */ __name((tree, order, selected) => {
 const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
   const keys = new Set(after.map((item) => item.key));
   const parents = new Map(before.map((item) => [item.key, item.parent]));
+  const gone = before.find((item) => item.key === lost && item.kind === "more" && !keys.has(lost));
+  const brought = gone && after.find((item) => item.parent === gone.parent && !parents.has(item.key));
+  if (brought) {
+    return brought.key;
+  }
   let key = lost;
   const seen = /* @__PURE__ */ new Set();
   while (key && !seen.has(key)) {
