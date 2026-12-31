@@ -32,6 +32,7 @@ import type {ReactNode, RefObject} from 'react';
 import {Background, BackgroundVariant, ReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import type {CardStep} from './cardstep';
+import BoardFrames from './BoardFrames';
 import {REACH} from './gestures';
 import type {CanvasEdge, CanvasNode, Graph} from './graph';
 import {keepDrawn} from './keepdrawn';
@@ -151,6 +152,7 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
             proOptions={{hideAttribution: true}}
         >
             <Background variant={BackgroundVariant.Dots} gap={18} size={1} className="local-dimensions-hubv2-dots" />
+            {graph.frames ? <BoardFrames frames={graph.frames} /> : null}
             {lines.crowd ? <LineCrowd {...lines.crowd} /> : null}
             <LineMarks canvas={canvas} lines={lines.lines} boxes={graph.boxes} open={lines.open} read={read} may={lines.hears} />
         </ReactFlow>

@@ -23,6 +23,8 @@
 
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {BOARD} from '../../src/hubv2/boardlayout';
+import {ROW_OPENS_FROM} from '../../src/hubv2/cardstep';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
 import {bandOf} from '../../src/hubv2/Outline';
@@ -1199,5 +1201,77 @@ describe('forced colours', () => {
         expect(edges).toHaveLength(4);
         // Three classes and an element: more than core's three, less than the ring's four.
         edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
+    });
+});
+
+describe('a board', () => {
+    const P = '.local-dimensions-hubv2-';
+    const ZOOM = 'var(--local-dimensions-hubv2-zoom)';
+    const [ROW, TITLE] = [`${P}card-row`, `${P}card-title`];
+    const rem = (value: string): number => parseFloat(value) * 16;
+    const sum = (value: string): number => [...value.matchAll(/(\d+)px/g)].reduce((all, [, number]) => all + Number(number), 0);
+    const lines = (count: number, size: number, tall: number, step: number): number => count * size * tall / step;
+
+    it('has a row as tall as its layout counts on: two lines of its name and the room over and under them', () => {
+        const row = rule(`${P}card${ROW}`);
+        expect([row.height, row.width]).toEqual(['100%', '100%']);
+        const {'font-size': size} = rule(`${ROW} ${TITLE}`);
+        expect(2 * rem(size) * Number(rule(TITLE)['line-height']) + 2 * rem(row.padding.split(' ')[0])).toBe(BOARD.row);
+    });
+
+    it('has in a row as many lines of a name as are whole there, at every zoom that shows it', () => {
+        const title = rule(`${ROW}${P}card-names ${TITLE}`);
+        expect(title).toMatchObject({'font-size': `calc(9px / ${ZOOM})`, 'line-height': '1.05'});
+        // Two from 40 per cent, but for one that has a lens's strip there, and one under that.
+        expect([0.5, 0.4].every((step) => lines(2, 9, 1.05, step) <= BOARD.row)).toBe(true);
+        expect(lines(2, 9, 1.05, 0.34)).toBeGreaterThan(BOARD.row);
+        const one = rules.filter(({names, body}) => names[0].includes(ROW)
+            && body.includes('white-space: nowrap')).flatMap(({names}) => names);
+        expect(one.map((name) => name.replace(/\s+/g, ' '))).toEqual([
+            `${P}canvas[data-zoomstep="0.34"] ${ROW}${P}card-names ${TITLE}`,
+                `${P}canvas[data-zoomstep="0.4"] ${ROW}${P}card-lensed ${TITLE}`]);
+        // With the strip at its foot from 50 per cent: closer, and over it.
+        const reached = `${ROW}${P}card-reached`;
+        const strip = rule(`${ROW} > ${P}card-reach`);
+        const foot = sum(rule(`${ROW}${P}card-names${P}card-reached`)['padding-block']);
+        expect(foot).toBeGreaterThanOrEqual(parseFloat(strip.height) + parseFloat(strip.bottom));
+        expect(lines(2, 9, Number(rule(`${reached} ${TITLE}`)['line-height']), 0.5) + foot).toBeLessThanOrEqual(BOARD.row);
+    });
+
+    it('has a row\'s button as tall as the row, which is 24 pixels of the screen from where it has one', () => {
+        expect(rem(rule(`${P}card${ROW}`).padding.split(' ')[0]) + rem(rule(`${ROW} > ${P}open`).margin.split(' ')[0])).toBe(0);
+        expect(rule(`${ROW}${P}card-names > ${P}open`).margin).toBe('0 -6px 0 0');
+        expect([rule(`${ROW}${P}card-reached > ${P}open`)['margin-block'],
+            BOARD.row * ROW_OPENS_FROM.fine]).toEqual(['0 calc(-6px - 3px)',
+            24]);
+    });
+
+    it('has the name of a domain from furthest off over the head of its frame, and over no row', () => {
+        const head = rule(`${P}card${P}card-far-head`);
+        const [out, wide, tall] = [parseFloat(head.margin), sum(head.width), sum(head.height)];
+        expect([out > -BOARD.pad, wide + out < CARD.width + BOARD.pad, tall + out < CARD.height + BOARD.headgap]).toEqual([true,
+            true, true]);
+        // Both lines of it over the strip, at the least zoom too.
+        const strip = rule(`${P}canvas[data-zoomstep="0.2"] ${P}card-far-head > ${P}card-reach`);
+        expect(4 + lines(2, 9, 1, 0.2) + parseFloat(strip.height) + parseFloat(strip.bottom)).toBeLessThanOrEqual(tall);
+        const both = `${P}canvas[data-zoomstep="0.2"]\n${P}card-far-head${P}card-reached ${TITLE}`;
+        expect(says(both)).toContain('-webkit-line-clamp: 2');
+    });
+
+    it('has a row\'s box in the middle of its start edge, and off the name of the row over it', () => {
+        const box = rule(`${ROW} > ${P}cardpick`);
+        // Half of what is pressed: the box and the room round it.
+        const half = (16 + 2 * rem(rule(`${P}cardpick`).padding)) / 2;
+        expect([box.top, box['inset-inline-start']]).toEqual([`calc(50% - ${half / 16}rem)`, `-${half / 16}rem`]);
+        expect(css.indexOf(`\n${ROW} > ${P}cardpick {`)).toBeGreaterThan(css.indexOf(`\n${P}cardpick {`));
+    });
+
+    it('has a frame as thin at any zoom, in its domain\'s colour or in none, and the line round it that a band has', () => {
+        const frame = rule(`${P}boardframe`);
+        expect([frame.border, frame.outline]).toEqual([`calc(1px / ${ZOOM}) solid var(--local-dimensions-hubv2-frame)`,
+            `calc(1px / ${ZOOM}) solid var(--local-dimensions-line)`]);
+        expect(says('.local-dimensions-hubv2-layout')).toContain('--local-dimensions-hubv2-frame: var(--local-dimensions-line);');
+        expect(rule(`${P}band`).outline).toBe('1px solid var(--local-dimensions-line)');
+        expect(frame['z-index']).toBeUndefined();
     });
 });

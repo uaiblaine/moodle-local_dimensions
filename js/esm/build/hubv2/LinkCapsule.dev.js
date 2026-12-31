@@ -281,7 +281,8 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
     unread: labels.hubv2_link_unread,
     waits: labels.hubv2_link_waits,
     reading: labels.hubv2_link_reading,
-    many: labels.hubv2_link_many
+    many: labels.hubv2_link_many,
+    board: labels.hubv2_board_lines
   };
   const kinds = !stacked || name === null;
   const classes = [

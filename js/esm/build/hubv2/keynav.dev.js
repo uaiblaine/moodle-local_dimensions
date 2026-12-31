@@ -13,8 +13,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * and Right swap, as core/tree swaps them: the outline is mirrored by the page's direction and the
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
- * Both panes walk the same order (navOrder), the framework first: a competency's level is its
- * depth plus one in both, so the outline's aria-level and the map's spoken level agree.
+ * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
+ * same, and a competency's level is its depth plus one in both, so the outline's aria-level and the map's spoken level agree. On
+ * the map alone Page Down and Page Up go from one first-level competency to the next, which is as many Downs away as it has rows
+ * on a board. There nothing closes: Right reads what is not read yet, and Left goes to the parent.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -22,28 +24,42 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { FRAMEWORK_ID, competencyKey, moreKey, parentKey } from "./graph";
+import { FRAMEWORK_ID, competencyKey, competencyOf, moreKey, parentKey } from "./graph";
 import { fill, fillCount, fillObject } from "./strings";
-import { ROOT, ancestors, isExpanded, visibleItems } from "./tree";
+import { ROOT, ancestors, isExpanded, openParents, visibleItems } from "./tree";
 const WALK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "];
-const navOrder = /* @__PURE__ */ __name((tree) => [
-  { key: FRAMEWORK_ID, parent: null, kind: "framework", id: ROOT, expandable: true, expanded: true },
-  ...visibleItems(tree).map((item) => item.kind === "more" ? {
-    key: moreKey(item.parent),
-    parent: parentKey(item.parent),
-    kind: "more",
-    id: item.parent,
-    expandable: false,
-    expanded: false
-  } : {
-    key: competencyKey(item.id),
-    parent: parentKey(item.parent),
+const FRAMEWORK_STOP = { key: FRAMEWORK_ID, parent: null, kind: "framework", id: ROOT, expandable: true, expanded: true };
+const stopOf = /* @__PURE__ */ __name((tree, item) => item.kind === "more" ? { key: moreKey(item.parent), parent: parentKey(item.parent), kind: "more", id: item.parent, expandable: false, expanded: false } : {
+  key: competencyKey(item.id),
+  parent: parentKey(item.parent),
+  kind: "competency",
+  id: item.id,
+  expandable: !!tree.nodes[item.id]?.haschildren,
+  expanded: isExpanded(tree, item.id)
+}, "stopOf");
+const navOrder = /* @__PURE__ */ __name((tree) => [FRAMEWORK_STOP, ...visibleItems(tree).map((item) => stopOf(tree, item))], "navOrder");
+const mapOrder = /* @__PURE__ */ __name((tree, { root, items }, heads) => {
+  const only = tree.nodes[competencyOf(root) ?? ROOT];
+  const open = heads ? openParents(items) : null;
+  const first = only ? {
+    key: root,
+    parent: null,
     kind: "competency",
-    id: item.id,
-    expandable: !!tree.nodes[item.id]?.haschildren,
-    expanded: isExpanded(tree, item.id)
-  })
-], "navOrder");
+    id: only.id,
+    expandable: only.haschildren,
+    expanded: true,
+    stays: true
+  } : FRAMEWORK_STOP;
+  return [first, ...items.map((item) => {
+    const stop = stopOf(tree, item);
+    const block = heads && stop.kind === "competency" ? heads.has(stop.key) : stop.parent === root;
+    return {
+      ...stop,
+      ...open && stop.kind === "competency" ? { expanded: open.has(stop.id), stays: true } : {},
+      ...block ? { block } : {}
+    };
+  })];
+}, "mapOrder");
 const modified = /* @__PURE__ */ __name((key) => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey), "modified");
 const intoChildren = /* @__PURE__ */ __name((order, index) => {
   const item = order[index];
@@ -57,7 +73,7 @@ const intoChildren = /* @__PURE__ */ __name((order, index) => {
   return next && next.parent === item.key ? { type: "focus", key: next.key } : { type: "none" };
 }, "intoChildren");
 const towardsRoot = /* @__PURE__ */ __name((item) => {
-  if (item.kind === "competency" && item.expandable && item.expanded) {
+  if (item.kind === "competency" && item.expandable && item.expanded && !item.stays) {
     return { type: "collapse", id: item.id };
   }
   return item.parent !== null ? { type: "focus", key: item.parent } : { type: "none" };
@@ -70,6 +86,13 @@ const alongOrder = /* @__PURE__ */ __name((order, index, key) => {
   const target = order[targets[key]];
   return target ? { type: "focus", key: target.key } : { type: "none" };
 }, "alongOrder");
+const alongBlocks = /* @__PURE__ */ __name((order, index, key) => {
+  if (key !== "PageDown" && key !== "PageUp" || !order.some(({ block }) => block)) {
+    return null;
+  }
+  const target = key === "PageDown" ? order.slice(index + 1).find(({ block }) => block) : order.slice(0, index).reverse().find(({ block }) => block);
+  return target ? { type: "focus", key: target.key } : { type: "none" };
+}, "alongBlocks");
 const keyAction = /* @__PURE__ */ __name((order, current, key, rtl = false) => {
   if (modified(key) || order.length === 0) {
     return null;
@@ -88,7 +111,7 @@ const keyAction = /* @__PURE__ */ __name((order, current, key, rtl = false) => {
   if (key.key === "Enter" || key.key === " ") {
     return item.kind === "more" ? { type: "loadmore", parent: item.id } : { type: "select", id: item.id };
   }
-  return alongOrder(order, index, key.key);
+  return alongBlocks(order, index, key.key) ?? alongOrder(order, index, key.key);
 }, "keyAction");
 const isTypeAheadKey = /* @__PURE__ */ __name((key) => key.key.length === 1 && key.key !== " " && !key.altKey && !key.ctrlKey && !key.metaKey, "isTypeAheadKey");
 const typeAhead = /* @__PURE__ */ __name((names, current, query) => {
@@ -109,12 +132,13 @@ const typeAhead = /* @__PURE__ */ __name((names, current, query) => {
   return null;
 }, "typeAhead");
 const entryKey = /* @__PURE__ */ __name((tree, order, selected) => {
+  const first = order[0]?.key ?? FRAMEWORK_ID;
   if (selected === null) {
-    return FRAMEWORK_ID;
+    return first;
   }
   const keys = new Set(order.map((item) => item.key));
   const chain = [...ancestors(tree, selected), selected].reverse();
-  return chain.map(competencyKey).find((key) => keys.has(key)) ?? FRAMEWORK_ID;
+  return chain.map(competencyKey).find((key) => keys.has(key)) ?? first;
 }, "entryKey");
 const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
   const keys = new Set(after.map((item) => item.key));
@@ -128,7 +152,7 @@ const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
     seen.add(key);
     key = parents.get(key);
   }
-  return FRAMEWORK_ID;
+  return after[0]?.key ?? FRAMEWORK_ID;
 }, "survivorKey");
 const nodeName = /* @__PURE__ */ __name((labels, info) => {
   const parts = [
@@ -255,6 +279,7 @@ export {
   isTypeAheadKey,
   keyAction,
   lostTarget,
+  mapOrder,
   middleTarget,
   navOrder,
   nodeName,

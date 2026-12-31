@@ -23,9 +23,11 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, survivorKey,
-    typeAhead,
+    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, mapOrder, middleTarget, navOrder, nodeName, panTarget,
+    survivorKey, typeAhead,
 } from '../../src/hubv2/keynav';
+import {mapItems} from '../../src/hubv2/mapview';
+import type {MapView} from '../../src/hubv2/mapview';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, failBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -524,5 +526,65 @@ describe('when the map moves after a branch opens on it', () => {
         expect(parent.y + size.height).toBeLessThanOrEqual(view.height - 16);
         const middle = landed({x: 1320, y: 1200}, target);
         expect(middle.x + size.width).toBeLessThanOrEqual(view.width - 16);
+    });
+});
+
+describe('the keys on the map', () => {
+    const BOARD: MapView = {arrangement: 'board', only: null};
+    const HEADS = new Set(['c1', 'c2', 'c3']);
+    // As sample() has it: 1 is open with 11, and 12 that is closed over 121; 3 is closed and nobody read it.
+    const columns = mapOrder(sample(), mapItems(sample(), {arrangement: 'columns', only: null}), null);
+    const board = mapOrder(sample(), mapItems(sample(), BOARD), HEADS);
+    const on = (order: typeof board, current: string, key: string, rtl: boolean = false) => keyAction(order, current, {key}, rtl);
+
+    it('are the outline\'s in Columns, over the same walk', () => {
+        const tree = navOrder(sample());
+        expect(columns.map(({block, ...item}) => item)).toEqual(tree);
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].forEach((key) => tree.forEach((item) =>
+            expect(on(columns, item.key, key)).toEqual(keyAction(tree, item.key, {key}))));
+    });
+
+    it('go from one first-level competency to the next by Page Down, and back by Page Up, from below one to that one', () => {
+        [columns, board].forEach((order) => {
+            const walk = (from: string, key: string) => on(order, from, key);
+            expect([walk('f', 'PageDown'), walk('c1', 'PageDown'), walk('c12', 'PageDown'), walk('c3', 'PageDown')])
+                .toEqual([{type: 'focus', key: 'c1'}, {type: 'focus', key: 'c2'}, {type: 'focus', key: 'c2'}, {type: 'none'}]);
+            expect([walk('c3', 'PageUp'), walk('c12', 'PageUp'), walk('c1', 'PageUp'), walk('f', 'PageUp')])
+                .toEqual([{type: 'focus', key: 'c2'}, {type: 'focus', key: 'c1'}, {type: 'none'}, {type: 'none'}]);
+        });
+        // The outline leaves both to the page.
+        expect(press('c1', 'PageDown')).toBeNull();
+        expect(keyAction(board, 'c1', {key: 'PageDown', shiftKey: true})).toBeNull();
+    });
+
+    it('stop at what heads a column, where that is no domain, and at what is not read of the first level', () => {
+        const heads = mapOrder(sample(), mapItems(sample(), BOARD), new Set(['c11', 'c12']));
+        expect([on(heads, 'f', 'PageDown'), on(heads, 'c11', 'PageDown')]).toEqual([{type: 'focus', key: 'c11'}, {type: 'focus',
+            key: 'c12'}]);
+        const more = insertChildren(sample(), ROOT, {items: [node(1, ROOT, true), node(2)], total: 9});
+        expect(on(mapOrder(more, mapItems(more, BOARD), HEADS), 'c2', 'PageDown')).toEqual({type: 'focus', key: 'm0'});
+    });
+
+    it('read a branch on a board with Right, and close none with Left', () => {
+        // It goes through all that was read, which the tree has closed.
+        expect(board.map(({key}) => key)).toEqual(['f', 'c1', 'c11', 'c12', 'c121', 'm1', 'c2', 'c3']);
+        expect([on(board, 'c12', 'ArrowRight'), on(board, 'c3', 'ArrowRight'), on(board, 'c121', 'ArrowRight')])
+            .toEqual([{type: 'focus', key: 'c121'}, {type: 'expand', id: 3}, {type: 'none'}]);
+        expect([on(board, 'c1', 'ArrowLeft'), on(board, 'c12', 'ArrowLeft'), on(board, 'f', 'ArrowLeft')])
+            .toEqual([{type: 'focus', key: 'f'}, {type: 'focus', key: 'c1'}, {type: 'none'}]);
+        // The control: in Columns it closes.
+        expect(on(columns, 'c1', 'ArrowLeft')).toEqual({type: 'collapse', id: 1});
+        // Right to left the two change places.
+        expect([on(board, 'c12', 'ArrowLeft', true), on(board, 'c1', 'ArrowRight', true)])
+            .toEqual([{type: 'focus', key: 'c121'}, {type: 'focus', key: 'f'}]);
+    });
+
+    it('begin at the branch\'s own card where that stands alone, which stays open, and come back to it', () => {
+        const tree = setExpanded(sample(), 1, false);
+        const alone = mapOrder(tree, mapItems(tree, {arrangement: 'columns', only: 1}), null);
+        expect(alone[0]).toMatchObject({key: 'c1', kind: 'competency', parent: null, expanded: true});
+        expect(on(alone, 'c1', 'ArrowLeft')).toEqual({type: 'none'});
+        expect([entryKey(tree, alone, null), entryKey(tree, alone, 2), entryKey(tree, alone, 121)]).toEqual(['c1', 'c1', 'c12']);
+        expect(survivorKey(board, alone, 'c2')).toBe('c1');
     });
 });

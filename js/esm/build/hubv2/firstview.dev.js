@@ -1,0 +1,89 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+/**
+ * Where a board opens. The whole of it, where that is large enough for its rows to be told apart; else over one domain, that of the
+ * current competency, with its frame's top at the head of the map and "Fit everything" one press away.
+ *
+ * On a narrow workspace, and in a low window, it always opens over a domain: as wide as the map has it, and the edge of the next
+ * one in sight.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/firstview
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { wholeZoom } from "./footroom";
+import { competencyKey } from "./graph";
+import { branchTarget, roomTop } from "./keynav";
+import { ancestors } from "./tree";
+import { HAIR } from "./viewportfeed";
+const WHOLE_FROM = 0.55;
+const OVER_DOMAIN = 0.75;
+const MARGIN = { narrow: 16, wide: 32 };
+const HEAD = 12;
+const boardOpening = /* @__PURE__ */ __name(({ boxes, frames }, tree, current, narrow) => {
+  const above = current === null ? [] : [...ancestors(tree, current), current].map(competencyKey);
+  return {
+    boxes,
+    narrow,
+    frame: frames.find(({ key }) => above.includes(key)) ?? frames[0] ?? null,
+    current: current === null ? null : boxes[competencyKey(current)] ?? null
+  };
+}, "boardOpening");
+const across = /* @__PURE__ */ __name((frame, boxes, zoom, width, how) => {
+  const { narrow, rtl } = how;
+  const margin = narrow ? MARGIN.narrow : MARGIN.wide;
+  const [atleft, atright] = [margin - frame.x * zoom, width - margin - (frame.x + frame.width) * zoom];
+  const start = rtl ? atright : atleft;
+  if (narrow || frame.width * zoom > width - 2 * margin) {
+    return start;
+  }
+  const middle = (width - frame.width * zoom) / 2 - frame.x * zoom;
+  const least = width - margin - Math.max(...boxes.map((box) => box.x + box.width)) * zoom;
+  const most = margin - Math.min(...boxes.map((box) => box.x)) * zoom;
+  if (least > most) {
+    return rtl ? least : most;
+  }
+  return Math.min(most, Math.max(least, middle));
+}, "across");
+const boardView = /* @__PURE__ */ __name(({ boxes, frame, current, narrow }, map, rtl) => {
+  const { view, obstacles, foot, head } = map;
+  const all = Object.values(boxes);
+  if (!frame || !narrow && wholeZoom(all, { ...view, foot, head, heads: false }) + HAIR >= WHOLE_FROM) {
+    return null;
+  }
+  const fills = Math.floor((view.width - 2 * MARGIN.narrow) / frame.width * 1e3) / 1e3;
+  const zoom = narrow ? Math.min(1, Math.max(OVER_DOMAIN, fills)) : OVER_DOMAIN;
+  const opened = {
+    x: Math.round(across(frame, all, zoom, view.width, { narrow, rtl })),
+    // Short of the structure's card, which stands over the first line of them.
+    y: Math.round(roomTop(obstacles, view, HEAD) - frame.y * zoom),
+    zoom
+  };
+  const target = current && branchTarget(current, [], opened, view, obstacles, rtl);
+  return target ? { x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom } : opened;
+}, "boardView");
+const boardFraming = /* @__PURE__ */ __name((plan, facts) => {
+  const { tree, current, stacked, low, rtl } = facts;
+  const narrow = stacked || low;
+  return plan && {
+    narrow,
+    cards: Object.keys(plan.boxes).length,
+    /**
+     * Where it opens.
+     *
+     * @param {object} map The map.
+     * @returns {object|null} The view, null for all of it.
+     */
+    view: /* @__PURE__ */ __name((map) => boardView(boardOpening(plan, tree, current, narrow), map, rtl), "view")
+  };
+}, "boardFraming");
+export {
+  OVER_DOMAIN,
+  WHOLE_FROM,
+  boardFraming,
+  boardOpening,
+  boardView
+};
+//# sourceMappingURL=firstview.dev.js.map

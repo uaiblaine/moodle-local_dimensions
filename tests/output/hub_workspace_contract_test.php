@@ -500,6 +500,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             '.local-dimensions-hubv2-capsule--map' => ['LinkCapsule.tsx', "local-dimensions-hubv2-capsule--map'"],
             '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-fartools"'],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
+            '.local-dimensions-hubv2-mapnote' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-mapnote"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
             '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast' => [
@@ -782,6 +783,53 @@ final class hub_workspace_contract_test extends \basic_testcase {
             $this->assertSame(1, preg_match('/initial: (\d+)/', $this->source("js/esm/src/hubv2/{$module}"), $initial));
             $this->assertSame($initial[1], $default[1], "The sheet's default and the divider's differ: {$pane}.");
             $this->assertMatchesRegularExpression("/\n{$selector} \{[^}]*width: var\({$property}\);/", $css);
+        }
+    }
+
+    /**
+     * The server, the page's store and the workspace know the same arrangements of the map, and the store writes one only after
+     * its choice.
+     *
+     * Change that must make it fail: drop 'board' from STRUCTURE_ARRANGEMENTS in amd/src/central/preferences.js.
+     *
+     * @return void
+     */
+    public function test_the_arrangements_are_one_list(): void {
+        $store = $this->source('amd/src/central/preferences.js');
+        $this->assertSame(['columns', 'board'], hub_map::ARRANGEMENTS);
+        $this->assertSame(hub_map::ARRANGEMENTS, $this->list_of($this->source('js/esm/src/hubv2/mapview.ts'), 'ARRANGEMENTS'));
+        $this->assertSame(hub_map::ARRANGEMENTS, $this->list_of($store, 'STRUCTURE_ARRANGEMENTS'));
+        $this->assertContains('arrangement', $this->list_of($store, 'CHOSEN_ONLY'));
+    }
+
+    /**
+     * The workspace hands on to each part of the map whether that is a board, which every one of them does another thing for. What
+     * comes of it is held where it is done: keynav.test.ts, relationlines.test.ts, toolgroups.test.ts, useframing.test.tsx,
+     * useboardreads.test.tsx and carry.test.ts.
+     *
+     * Change that must make it fail: hand 'false' on in place of any of these in js/esm/src/hubv2/Hub.tsx.
+     *
+     * @return void
+     */
+    public function test_the_workspace_tells_the_map_that_it_is_a_board(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'the walk of the map is its own' => '/useRoving\(\{\s*order: maporder,/',
+            'a key goes by the walk of the pane it is pressed in' => '/keyAction\(stopsOf\(from\),/',
+            'no card carries a toolbar' => '/toolsAway\([^)]*, board\)/',
+            'nor has the room of one over it' => '/toolbarRoom\([^)]*, board\)/',
+            'the lines are those of the current one' => '/drawsAll\([^;]*, board\);/',
+            'they lead to what the map draws' => '/useMapLines\(\{[^}]*\bdrawn: mapdrawn,/',
+            'its first view is owed while it is read' => '/settled: isAnswered\(legend, reads\)/',
+            'it is framed as a board' => '/board: boardFraming\(plan,/',
+            'each shape has its own view' => '/shape: arrangement,/',
+            'what it shows is carried over' => '/carryOf\([^;]*arranged\.chosen\)/',
+            'who is led to one has a card to go to' => '/centreOn\.current = lead\(found\) \?/',
+            'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
+            'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
         }
     }
 

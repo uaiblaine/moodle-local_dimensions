@@ -99,6 +99,8 @@ describe('which relations are drawn', () => {
         expect([many(LINKS_MAX), many(LINKS_MAX + 1), null].map((pairs) => drawsAll(pairs, false, true)))
             .toEqual([true, false, true]);
         expect([drawsAll(many(LINKS_MAX + 1), true, true), drawsAll(all, false, false)]).toEqual([true, false]);
+        // On a board never: they would cross every column.
+        expect([drawsAll(all, true, false, true), drawsAll(all, false, true, true)]).toEqual([false, false]);
     });
 
     it('say whom one is related to, by the list of the current one where there is one', () => {

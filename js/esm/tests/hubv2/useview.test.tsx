@@ -30,7 +30,7 @@ import type {Narrow} from '../../src/hubv2/panelstate';
 import {STACK_BELOW} from '../../src/hubv2/panelwidth';
 import {LAYOUT_EVENT} from '../../src/hubv2/selection';
 import type {Layout} from '../../src/hubv2/selection';
-import {drawnLayout, useKeptView, useMapLeft, useStackedRoom, useView} from '../../src/hubv2/useview';
+import {drawnLayout, shapeLeft, useKeptView, useMapLeft, useStackedRoom, useView} from '../../src/hubv2/useview';
 import {viewportFeed} from '../../src/hubv2/viewportfeed';
 
 /** What a test says of the page. */
@@ -248,6 +248,20 @@ describe('a map that is drawn again', () => {
         keepMapStood(measure);
         rerender({stacked: true});
         expect(result.current.back()).toEqual({...stood, stood: measure});
+    });
+
+    it('stands in each shape where that was left, and one that comes to a shape does so with the current card in sight', () => {
+        maps({});
+        expect(shapeLeft(7, 'columns')).toEqual({view: stood.view, stood: null, follow: true});
+        expect([shapeLeft(7, 'board'), shapeLeft(8, 'columns')]).toEqual([null, null]);
+        const feed = viewportFeed();
+        const {result, rerender} = renderHook(({shape}: {shape: string}) => useMapLeft(7, feed.subscribe, () => 'c5', () => true,
+            shape),
+            {initialProps: {shape: 'board'}});
+        act(() => feed.publish({x: 5, y: 5, zoom: 0.6}));
+        expect(result.current()?.view.zoom).toBe(0.6);
+        rerender({shape: 'columns'});
+        expect(result.current()?.view).toEqual(stood.view);
     });
 
     it('is another map in another structure', () => {

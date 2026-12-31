@@ -22,7 +22,7 @@
 
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, failBranch, followMove, forgetBranch, hasBranch,
-    insertChildren, isExpanded, isWithin, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
+    insertChildren, isExpanded, isWithin, joinPage, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
     settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -314,5 +314,24 @@ describe('a branch that was lost', () => {
         expect(failBranch(fresh, 2)).toBe(fresh);
         const two = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
         expect(failBranch(failBranch(failBranch(two, 1), 2), 1).failed).toEqual([2, 1]);
+    });
+});
+
+describe('a page somebody waited for', () => {
+    const page = (ids: number[], total: number) => ({items: ids.map((id) => ({id, parentid: 1} as never)), total});
+    const begun = () => createTree({items: [{id: 1, parentid: 0, haschildren: true} as never], total: 1});
+
+    it('takes nothing out: the first one is nothing where the branch is there, whoever read more of it meanwhile', () => {
+        const first = joinPage(begun(), 1, page([11, 12], 4), 0);
+        const whole = joinPage(first, 1, page([13, 14], 4), 2);
+        expect([first.branches[1].ids, whole.branches[1].ids]).toEqual([[11, 12], [11, 12, 13, 14]]);
+        expect(joinPage(whole, 1, page([11, 12], 4), 0)).toBe(whole);
+        // The control: a branch read again whole takes out what it does not name.
+        expect(insertChildren(whole, 1, page([11, 12], 2)).branches[1].ids).toEqual([11, 12]);
+    });
+
+    it('is nothing where what comes before it is not there, nor its parent', () => {
+        const tree = begun();
+        expect([joinPage(tree, 1, page([13], 4), 2), joinPage(tree, 9, page([91], 1), 0)]).toEqual([tree, tree]);
     });
 });

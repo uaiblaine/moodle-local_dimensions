@@ -125,3 +125,9 @@ describe('the focus after a reload', () => {
         expect(focusIsFree(at('pane'), null)).toBe(false);
     });
 });
+
+it('keeps what the map shows, and says nothing of it for a workspace that does not', () => {
+    const view = {arrangement: 'board', only: 12} as const;
+    expect(carryOf(7, opened(), null, null, [], false, view).view).toEqual(view);
+    expect('view' in carryOf(7, opened(), null)).toBe(false);
+});

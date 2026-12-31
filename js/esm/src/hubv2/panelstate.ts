@@ -299,28 +299,43 @@ export const keepView = (view: KeptView | null): void => {
     kept = view;
 };
 
-/** Where the map was left: of which structure, how it stood, and the item that was current then, by its key. */
-export type MapLeft = {frameworkid: number, view: Viewport, current: string};
+/**
+ * Where the map was left: of which structure, how it stood, the item that was current then, by its key, and how it was arranged, in
+ * Columns when not said.
+ */
+export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string};
 
-/** The one kept, null before a map of the page moved. */
-let left: MapLeft | null = null;
+/** The shape of a map of which none is said. */
+const UNSAID = 'columns';
+
+/** Where each shape was left, all of one structure; none before a map of the page moved. */
+let left = new Map<string, MapLeft>();
 
 /**
  * Where the map of a structure was left on this page.
  *
  * @param {number} frameworkid The structure.
- * @returns {object|null} It, null when its map was not drawn, or another structure's was since.
+ * @param {string} shape How the map is arranged.
+ * @returns {object|null} It, null when it was not drawn in that shape, or another structure's was since.
  */
-export const mapLeft = (frameworkid: number): MapLeft | null => (left?.frameworkid === frameworkid ? left : null);
+export const mapLeft = (frameworkid: number, shape: string = UNSAID): MapLeft | null => {
+    const one = left.get(shape);
+    return one?.frameworkid === frameworkid ? one : null;
+};
 
 /**
- * Keep where the map stands.
+ * Keep where the map stands. What was kept of another structure goes.
  *
- * @param {object|null} now It; null forgets it.
+ * @param {object|null} now It; null forgets all of them.
  * @returns {void}
  */
 export const keepMapLeft = (now: MapLeft | null): void => {
-    left = now;
+    if (now === null || [...left.values()].some(({frameworkid}) => frameworkid !== now.frameworkid)) {
+        left = new Map();
+    }
+    if (now) {
+        left.set(now.shape ?? UNSAID, now);
+    }
 };
 
 /** The size of the map that was drawn last and what stood on it, null before one was. */

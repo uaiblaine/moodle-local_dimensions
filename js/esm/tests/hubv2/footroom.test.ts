@@ -113,3 +113,10 @@ describe('the room of the toolbar that comes to the foot', () => {
         expect(comingRoom(null, TALL, FACTS)).toBe(0);
     });
 });
+
+it('has the whole of a board nearer, which has no headings, and by what else is said of its map', () => {
+    const boxes = [{x: 0, y: 0, width: 400, height: 900}];
+    const zoom = (more: object): number => wholeZoom(boxes, {width: 1000, height: 540, foot: 40, ...more});
+    expect([zoom({}), zoom({heads: false}), zoom({heads: false, margin: 16, head: 50})])
+        .toEqual([(540 - 40 - 64 - 24) / 900, (540 - 40 - 64) / 900, (540 - 40 - 32 - 50) / 900]);
+});

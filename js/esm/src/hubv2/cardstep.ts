@@ -70,3 +70,16 @@ export const stepAt = (view: Viewport): CardStep => stepOf(view.zoom);
  * @returns {boolean} Whether it has. The current one's stands at the map's foot elsewhere.
  */
 export const opensOnCard = (step: CardStep, coarse: boolean): boolean => step === 'whole' || (step === 'names' && !coarse);
+
+/** The least zoom at which a row of a board has that button, for a mouse and for a finger: a row is 48 px tall there. */
+export const ROW_OPENS_FROM = {fine: 0.5, coarse: 0.92};
+
+/**
+ * The same of a row of a board.
+ *
+ * @param {number} zoom The map's zoom.
+ * @param {boolean} coarse Whether the pointer is a finger.
+ * @returns {boolean} Whether it has.
+ */
+export const opensOnRow = (zoom: number, coarse: boolean): boolean =>
+    zoom + HAIR >= (coarse ? ROW_OPENS_FROM.coarse : ROW_OPENS_FROM.fine);

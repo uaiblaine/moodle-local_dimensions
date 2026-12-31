@@ -93,20 +93,27 @@ const useView = /* @__PURE__ */ __name((options) => {
   const returns = useCallback(() => latest.current.stacked || turned.current, []);
   return { chosen, layout, switchTo, returns };
 }, "useView");
-const useMapLeft = /* @__PURE__ */ __name((frameworkid, subscribe, current, returns) => {
-  const latest = useRef({ current, returns });
-  latest.current = { current, returns };
-  useEffect(
-    () => subscribe((view) => keepMapLeft({ frameworkid, view, current: latest.current.current() })),
-    [frameworkid, subscribe]
-  );
+const useMapLeft = /* @__PURE__ */ __name((frameworkid, subscribe, current, returns, shape = "columns") => {
+  const latest = useRef({ current, returns, shape });
+  latest.current = { current, returns, shape };
+  useEffect(() => subscribe((view) => keepMapLeft({
+    frameworkid,
+    view,
+    current: latest.current.current(),
+    shape: latest.current.shape
+  })), [frameworkid, subscribe]);
   return useCallback(() => {
-    const was = latest.current.returns() ? mapLeft(frameworkid) : null;
+    const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
     return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current() };
   }, [frameworkid]);
 }, "useMapLeft");
+const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape) => {
+  const was = mapLeft(frameworkid, shape);
+  return was && { view: was.view, stood: null, follow: true };
+}, "shapeLeft");
 export {
   drawnLayout,
+  shapeLeft,
   useKeptView,
   useMapLeft,
   useSiteBar,

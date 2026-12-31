@@ -82,17 +82,20 @@ export const footHeight = (parts: Size[], room: number): number => {
  * out.
  *
  * @param {Array} boxes The cards' boxes.
- * @param {object} map The map's size, and how much of its foot is covered.
+ * @param {object} map The map's size, and how much of its foot is covered; on a board, that it has no headings, the margin round it
+ *     and what else stands at its head.
  * @returns {number} The zoom, 1 at the most.
  */
-export const wholeZoom = (boxes: Rect[], map: {width: number, height: number, foot: number}): number => {
+export const wholeZoom = (boxes: Rect[], map: {width: number, height: number, foot: number, heads?: boolean, margin?: number,
+    head?: number}): number => {
     if (boxes.length === 0) {
         return 1;
     }
     const [left, top] = [Math.min(...boxes.map(({x}) => x)), Math.min(...boxes.map(({y}) => y))];
     const right = Math.max(...boxes.map(({x, width}) => x + width));
     const bottom = Math.max(...boxes.map(({y, height}) => y + height));
-    const sides = Object.fromEntries(Object.entries(fitOptions(map.foot).padding as Record<string, string>)
+    const {padding} = fitOptions(map.foot, null, map.margin, map.head, map.heads);
+    const sides = Object.fromEntries(Object.entries(padding as Record<string, string>)
         .map(([side, value]) => [side, parseInt(value, 10)]));
     return Math.min(1, (map.width - sides.left - sides.right) / (right - left),
         (map.height - sides.top - sides.bottom) / (bottom - top));

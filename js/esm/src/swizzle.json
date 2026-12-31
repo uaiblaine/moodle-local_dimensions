@@ -15,6 +15,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/BoardFrames": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Boundary": {
     "eject": "risky",
     "wrap": "risky"

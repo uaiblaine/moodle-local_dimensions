@@ -8397,6 +8397,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     --local-dimensions-hubv2-mapfoot: 2.5rem;
     /* The map's zoom, 1 at the most, which Hub.tsx writes on the canvas: what must keep its width far away is divided by it. */
     --local-dimensions-hubv2-zoom: 1;
+    /* The colour of a frame of the board, where its domain has none; BoardFrames.tsx writes the domain's on the frame. */
+    --local-dimensions-hubv2-frame: var(--local-dimensions-line);
     /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
     --local-dimensions-hubv2-panel-width: 360px;
     /* How tall the dock or the peek is at the window's foot, and the site's bar at its head; the script measures both. */
@@ -11380,6 +11382,80 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 /*
+ * The board (boardlayout.ts), whose cards are read at two thirds of their size and so have a larger name. A row is its name in
+ * two lines, over the ground of the frame it is in: no shadow, a thinner band, and at its end what a lens or the checker says of
+ * it. Its button is as tall as the row, for the screen's 24 px of it.
+ */
+.local-dimensions-hubv2-card-lead .local-dimensions-hubv2-card-title {
+    font-size: 1rem;
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-row {
+    gap: 0.25rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.25rem 0.5rem;
+    padding-inline-start: calc(0.75rem + 2px);
+    border-radius: var(--local-dimensions-radius-md);
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-cardband {
+    inset-block: 6px;
+    inset-inline-start: 5px;
+}
+
+.local-dimensions-hubv2-card-row .local-dimensions-hubv2-card-title {
+    font-size: 1rem;
+    font-weight: 500;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-open {
+    margin: -0.25rem -0.5rem;
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-findmark {
+    align-self: center;
+}
+
+/* What a lens says of a row, as in the tree's. */
+.local-dimensions-hubv2-card-sign {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Of what was lost of a frame's rows, one line each. */
+.local-dimensions-hubv2-card-row .local-dimensions-hubv2-card-lines {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* The frame round a domain (BoardFrames.tsx), in its own colour, with the line round it that keeps such a colour apart from a dark
+   page, as a band has. The ground is under its cards and lets the map's dots through. */
+.local-dimensions-hubv2-boardframe {
+    position: absolute;
+    box-sizing: border-box;
+    border: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-hubv2-frame);
+    outline: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-xl);
+}
+
+.local-dimensions-hubv2-boardframe::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--local-dimensions-surface);
+    opacity: 0.55;
+    content: "";
+}
+
+/*
  * A card from far away (cardstep.ts). What it shows is another at each step of the zoom, and what it does not is not in the page.
  * What is read, and what tells one card from another, is divided by the zoom: a name is 9 or 10 px of the screen at the least. The
  * lenses, what is picked and what is current come after these rules, and win.
@@ -11441,6 +11517,32 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open > .spinner-border {
     width: calc(9px / var(--local-dimensions-hubv2-zoom));
     height: calc(9px / var(--local-dimensions-hubv2-zoom));
+}
+
+/* A row's, on a board: two lines from 40 %, and one under that, or under a half with the strip of a lens in the row. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names {
+    padding: 0 6px;
+    padding-inline-start: 20px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.34"]
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title,
+.local-dimensions-hubv2-canvas[data-zoomstep="0.4"]
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-lensed .local-dimensions-hubv2-card-title {
+    display: block;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    margin: 0 -6px 0 0;
 }
 
 /* A block is its colour, whole; one without a colour is known by its edge alone. */
@@ -11509,6 +11611,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     line-height: 1;
 }
 
+/* One that heads a frame has the frame's own head for it, down to its rows: over its card and what is free under that. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-far-head {
+    width: calc(232px + 24px);
+    height: calc(72px + 40px);
+    margin: -12px;
+}
+
 /* With a strip under it there is one line, which is cut at a letter and not at a hyphen. */
 .local-dimensions-hubv2-canvas[data-zoomstep="0.2"]
 .local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
@@ -11516,6 +11625,15 @@ button.local-dimensions-hubv2-fold-row:hover {
     word-break: break-all;
     -webkit-line-clamp: 1;
     line-clamp: 1;
+}
+
+/* The head of a frame has room for both. */
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"]
+.local-dimensions-hubv2-card-far-head.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    hyphens: auto;
+    word-break: normal;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 /* The strip has the card's foot to itself: the name is in the middle of what is over it, and the band and the button's ground end
@@ -11548,6 +11666,33 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-card-far > .local-dimensions-hubv2-card-reach {
     bottom: 3px;
+    height: 10px;
+}
+
+/* On a board: in a row, and in the head of a frame. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-card-reach {
+    bottom: 2px;
+    height: 6px;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-card-reach {
+    bottom: 3px;
+    height: 8px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-card-reach {
+    bottom: 5px;
+    height: 14px;
+}
+
+.local-dimensions-hubv2-card-far-head > .local-dimensions-hubv2-card-reach {
+    bottom: 7px;
+    height: 14px;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"] .local-dimensions-hubv2-card-far-head > .local-dimensions-hubv2-card-reach {
+    bottom: 5px;
     height: 10px;
 }
 
@@ -11590,6 +11735,27 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
     inset-block-end: 16px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached {
+    padding-block: 0 calc(6px + 3px);
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    line-height: 1;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block: 4px 12px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open {
+    margin-block: 0 calc(-6px - 3px);
+    padding-block-end: calc(6px + 3px);
+}
+
+.local-dimensions-hubv2-card-far-head.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 24px;
 }
 
 /* What stands in the place of children that are not read is read as a name is. */
@@ -12596,6 +12762,33 @@ button.local-dimensions-hubv2-fold-row:hover {
     min-width: 0;
     max-width: 100%;
     margin-inline-start: auto;
+}
+
+/* What a board does not show, and why: said where the legend is, before it. */
+.local-dimensions-hubv2-mapnote {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    margin-inline-start: auto;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    line-height: 1.25;
+    pointer-events: auto;
+}
+
+.local-dimensions-hubv2-mapnote + .local-dimensions-hubv2-mapend {
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapnote {
+    padding-block: 0.25rem;
+    font-size: 0.75rem;
 }
 
 /* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. On the narrowest maps its buttons give way,
@@ -14692,6 +14885,12 @@ button.local-dimensions-hubv2-linkname:hover {
     align-self: center;
 }
 
+/* A row has no gap over it for one. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-findmark-far {
+    position: static;
+    align-self: center;
+}
+
 /* The impact preview: what a change being confirmed touches, a dashed outline and a mark of its own. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-impact {
     outline: 2px dashed var(--local-dimensions-danger-ink);
@@ -15244,6 +15443,12 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-severalon .local-dimensions-hubv2-cardpick,
 .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-cardpick {
     opacity: 1;
+}
+
+/* A row's is in the middle of its start edge: at the corner it would cover the name of the row over it. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-cardpick {
+    top: calc(50% - 0.75rem);
+    inset-inline-start: -0.75rem;
 }
 
 @media (hover: none), (any-pointer: coarse) {

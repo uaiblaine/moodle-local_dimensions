@@ -259,6 +259,9 @@ describe('the relations on the map', () => {
         expect(leadsAway(index, new Set([11, 12, 30]))).toBe(true);
         expect(leadsAway(index, new Set([11, 12]))).toBe(true);
         expect(leadsAway(null, new Set())).toBe(false);
+        // On a board by the lines of the current one alone.
+        const of = (current: number | null): boolean => leadsAway(index, new Set([11, 12, 30]), true, current);
+        expect([of(30), of(11), of(null)]).toEqual([true, false, false]);
     });
 
     it('counts the legend from the relation counts', () => {

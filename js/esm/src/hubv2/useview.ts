@@ -212,6 +212,7 @@ export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean
  * @param {Function} subscribe Hears each view of the map (viewportfeed.ts).
  * @param {Function} current The key of the item that is current on it.
  * @param {Function} returns Whether a map drawn now stands where the last one was left.
+ * @param {string} shape How the map is arranged, each way with a view of its own.
  * @returns {Function} Where one drawn now stands; null for a first view of its own.
  */
 export const useMapLeft = (
@@ -219,13 +220,26 @@ export const useMapLeft = (
     subscribe: (listener: (view: Viewport) => void) => () => void,
     current: () => string,
     returns: () => boolean,
+    shape: string = 'columns',
 ): (() => MapBack | null) => {
-    const latest = useRef({current, returns});
-    latest.current = {current, returns};
-    useEffect(() => subscribe((view) => keepMapLeft({frameworkid, view, current: latest.current.current()})),
-        [frameworkid, subscribe]);
+    const latest = useRef({current, returns, shape});
+    latest.current = {current, returns, shape};
+    useEffect(() => subscribe((view) => keepMapLeft({frameworkid, view, current: latest.current.current(),
+        shape: latest.current.shape})), [frameworkid, subscribe]);
     return useCallback(() => {
-        const was = latest.current.returns() ? mapLeft(frameworkid) : null;
+        const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
         return was && {view: was.view, stood: mapStood(), follow: was.current !== latest.current.current()};
     }, [frameworkid]);
+};
+
+/**
+ * Where a map that is arranged in another way stands: where it was left so in this visit, with the current card in sight.
+ *
+ * @param {number} frameworkid The structure.
+ * @param {string} shape How it is arranged now.
+ * @returns {object|null} The view; null for a first view, as of a shape it did not have yet.
+ */
+export const shapeLeft = (frameworkid: number, shape: string): MapBack | null => {
+    const was = mapLeft(frameworkid, shape);
+    return was && {view: was.view, stood: null, follow: true};
 };

@@ -84,14 +84,17 @@ export const toolsZoom = (stacked: boolean, coarse: boolean): number => (stacked
 /**
  * Whether the cards are too small for their toolbars, which the current one's then leaves for the map's foot, as does that of a
  * relation's line that is open: a line may be a few pixels long there. For a finger they are before a card loses the button that
- * opens it (cardstep.opensOnCard()), which stands in that toolbar from then on.
+ * opens it (cardstep.opensOnCard()), which stands in that toolbar from then on. On a board they are at any zoom: its rows are six
+ * pixels apart, and a toolbar over one would cover those above it.
  *
  * @param {number} zoom The map's zoom.
  * @param {boolean} stacked Whether the workspace is narrow.
  * @param {boolean} coarse Whether the pointer is a finger.
+ * @param {boolean} board Whether the map is a board.
  * @returns {boolean} Whether they are.
  */
-export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean): boolean => zoom < toolsZoom(stacked, coarse);
+export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean, board: boolean = false): boolean =>
+    board || zoom < toolsZoom(stacked, coarse);
 
 /**
  * How much room a card's toolbar takes over it, in the map's coordinates: it keeps its size, so that grows as the map is zoomed
@@ -100,10 +103,11 @@ export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean): bool
  * @param {number} zoom The map's zoom.
  * @param {boolean} stacked Whether the workspace is narrow.
  * @param {boolean} coarse Whether the pointer is a finger, for which it is taller.
+ * @param {boolean} board Whether the map is a board.
  * @returns {number} The room.
  */
-export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean): number =>
-    (toolsAway(zoom, stacked, coarse) ? 0 : (coarse ? 48 : 32) / zoom);
+export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean, board: boolean = false): number =>
+    (toolsAway(zoom, stacked, coarse, board) ? 0 : (coarse ? 48 : 32) / zoom);
 
 /** A tool of the toolbar. */
 export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall' | 'relate';
@@ -208,9 +212,11 @@ export type Beside = {width: number, cards: number, over: number, rtl: boolean};
  * @param {object|null} beside What the lines take beside the cards, null for none.
  * @param {number} margin The margin, in pixels: a narrow workspace has less to give.
  * @param {number} head How much stands on the map under its headings, in pixels.
+ * @param {boolean} heads Whether the map has headings, which a board has not.
  * @returns {object} The options.
  */
-export const fitOptions = (foot: number, beside: Beside | null = null, margin: number = SIDE, head: number = 0): FitViewOptions => {
+export const fitOptions = (foot: number, beside: Beside | null = null, margin: number = SIDE, head: number = 0,
+    heads: boolean = true): FitViewOptions => {
     const {width, cards, over, rtl} = beside ?? {width: 0, cards: 0, over: 0, rtl: false};
     // The zoom at which the cards and the line past them fill the width; a map framed by its height stands further out.
     const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
@@ -218,7 +224,8 @@ export const fitOptions = (foot: number, beside: Beside | null = null, margin: n
     const start = `${margin}px` as const;
     return {
         padding: {
-            top: `${margin + HEADS + head}px`, right: rtl ? start : end, bottom: `${foot + margin}px`, left: rtl ? end : start,
+            top: `${margin + (heads ? HEADS : 0) + head}px`, right: rtl ? start : end, bottom: `${foot + margin}px`,
+            left: rtl ? end : start,
         },
         maxZoom: 1,
     };

@@ -271,3 +271,41 @@ describe('what was lost', () => {
         expect(said()).toEqual(['', '']);
     });
 });
+
+describe('one ledger', () => {
+    it('has who is led somewhere wait for a page a press asked for, and asks no other', async() => {
+        const {end} = start(() => branches.open(1));
+        const path = start(() => branches.load(1, false));
+        expect(answers).toHaveLength(1);
+        answers[0].come({items: [node(11, 1)], total: 30});
+        await run(() => Promise.all([end, path.end]));
+        expect([answers.length, rows()]).toEqual([1, [1, 11, 'more 1', 2, 'more 0']]);
+        // The next page is another: two who want it have it once.
+        const [one, other] = [start(() => branches.next(1, () => true)), start(() => branches.load(1, true))];
+        expect(answers.map(({append}) => append)).toEqual([false, true]);
+        answers[1].come({items: [node(12, 1)], total: 30});
+        expect(await run(() => one.end)).toBe(12);
+        await run(() => other.end);
+        expect(answers).toHaveLength(2);
+    });
+
+    it('has a press that waited for somebody else\'s page lead to the first of it', async() => {
+        const path = start(() => branches.load(ROOT, true));
+        const press = start(() => branches.next(ROOT, () => true));
+        expect(answers).toHaveLength(1);
+        answers[0].come({items: [node(3, ROOT)], total: 4});
+        await run(() => path.end);
+        expect([await run(() => press.end), answers.length]).toEqual([3, 1]);
+    });
+
+    it('asks by itself once the other one was lost, which is told to who asked for that alone', async() => {
+        const path = start(() => branches.load(1, false));
+        const press = start(() => branches.open(1));
+        answers[0].fail(LOST);
+        await run(() => expect(path.end).rejects.toBe(LOST));
+        expect([answers.length, rows(), said()[1]]).toEqual([2, [1, 2, 'more 0'], '']);
+        answers[1].come({items: [node(11, 1)], total: 1});
+        await run(() => press.end);
+        expect(rows()).toEqual([1, 11, 2, 'more 0']);
+    });
+});

@@ -22,7 +22,7 @@
 import {load} from '../../src/hubv2/amd';
 import {isRefusal} from '../../src/hubv2/moves';
 import {
-    PATIENCE, browse, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
+    PATIENCE, browse, browseMany, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, readForMove, sendMoves,
     updateRule,
 } from '../../src/hubv2/repository';
 
@@ -135,5 +135,27 @@ describe('a move\'s requests', () => {
         expect(isRefusal(error)).toBe(false);
         // What the hub's error router takes for a connection that failed, and not for a fault to show in a dialogue.
         expect((error as Error).message).toMatch(/^HTTP 5\d\d: /);
+    });
+});
+
+describe('several pages in one request', () => {
+    const pages = [{parent: 1, from: 0}, {parent: 1, from: 25}, {parent: 2, from: 0}];
+
+    it('are one call of core\'s with one of the service for each, and each says what became of it', async() => {
+        const page = {items: [], total: 30};
+        const refused = {errorcode: 'nopermissions'};
+        call.mockReset();
+        call.mockReturnValue([Promise.resolve(page), Promise.reject(refused), Promise.reject(refused)]);
+        (load as unknown as jest.Mock).mockResolvedValue({call});
+        expect(await browseMany(7, pages, 25)).toEqual([{status: 'fulfilled', value: page}, {status: 'rejected', reason: refused},
+            {status: 'rejected', reason: refused}]);
+        expect(call.mock.calls).toEqual([[pages.map(({parent, from}) => ({methodname: 'local_dimensions_browse_structure',
+            args: {frameworkid: 7, parentid: parent, limitfrom: from, limitnum: 25}}))]]);
+    });
+
+    it('each end in what ended the request where there was no answer at all', async() => {
+        const lost = new Error('no script');
+        (load as unknown as jest.Mock).mockRejectedValue(lost);
+        expect(await browseMany(7, pages, 25)).toEqual(pages.map(() => ({status: 'rejected', reason: lost})));
     });
 });

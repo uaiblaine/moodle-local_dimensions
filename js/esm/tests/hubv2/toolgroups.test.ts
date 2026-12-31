@@ -178,3 +178,19 @@ describe('the map\'s framing', () => {
         });
     });
 });
+
+describe('a board', () => {
+    it('has the toolbar of the current one at its foot at every zoom, a mouse\'s too, and no room for one over a card', () => {
+        [0.2, 0.5, 0.75, 1, 1.5].forEach((zoom) => {
+            expect(toolsAway(zoom, false, false, true)).toBe(true);
+            expect(toolbarRoom(zoom, false, false, true)).toBe(0);
+        });
+        // The control: in Columns a card carries it from 50 per cent.
+        expect([toolsAway(1, false, false), toolbarRoom(1, false, false)]).toEqual([false, 32]);
+    });
+
+    it('is framed with no room for headings, which it has not', () => {
+        const top = (heads: boolean): unknown => (fitOptions(40, null, 32, 10, heads).padding as {top: string}).top;
+        expect([top(true), top(false)]).toEqual(['66px', '42px']);
+    });
+});

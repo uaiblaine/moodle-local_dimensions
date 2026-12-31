@@ -210,7 +210,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_write_carries_only_what_was_chosen_since(): void {
         $source = $this->code($this->source('preferences'));
         $this->assertStringContainsString(
-            "const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];",
+            "const CHOSEN_ONLY = ['lens', 'arrangement', 'outlinewidth', 'panelwidth', 'panelhidden'];",
             $source
         );
         $this->assert_in_order($this->body($source, 'displayPayload'), [
@@ -1327,7 +1327,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString('inTime(', $line);
             }
         }
-        $this->assertSame(array_fill(0, 3, 'repository.ts'), $calls);
+        $this->assertSame(array_fill(0, 4, 'repository.ts'), $calls);
 
         $question = $this->source('question');
         $this->assertMatchesRegularExpression(

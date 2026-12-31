@@ -205,3 +205,15 @@ describe('the legend of a narrow map', () => {
         expect([isOpen(), screen.queryByTestId('minimap') !== null]).toEqual([false, false]);
     });
 });
+
+it('has what the map does not show written before the legend, and nothing where there is nothing to say', () => {
+    const foot = (note?: string): HTMLElement => render(
+        <MapFoot labels={labels} rtl={false} facts={{alone: false, expand: 'enabled', collapse: 'enabled'}} note={note}
+            read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () =>
+                undefined} onRun={onRun} minimap={false} onMinimap={jest.fn()}
+            onRoom={onRoom} legend={{labels, view: VIEW, onList: jest.fn(), onRetry: jest.fn(), lensRef: createRef()}} />
+    ).container;
+    const note = foot('103 of 2001').querySelector('[data-region="map-note"]');
+    expect([note?.textContent, note?.nextElementSibling?.className]).toEqual(['103 of 2001', 'local-dimensions-hubv2-mapend']);
+    expect([foot(''), foot()].map((one) => one.querySelector('[data-region="map-note"]'))).toEqual([null, null]);
+});

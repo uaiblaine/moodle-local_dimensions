@@ -26,8 +26,10 @@
  * and Right swap, as core/tree swaps them: the outline is mirrored by the page's direction and the
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
- * Both panes walk the same order (navOrder), the framework first: a competency's level is its
- * depth plus one in both, so the outline's aria-level and the map's spoken level agree.
+ * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
+ * same, and a competency's level is its depth plus one in both, so the outline's aria-level and the map's spoken level agree. On
+ * the map alone Page Down and Page Up go from one first-level competency to the next, which is as many Downs away as it has rows
+ * on a board. There nothing closes: Right reads what is not read yet, and Left goes to the parent.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -36,11 +38,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FRAMEWORK_ID, competencyKey, moreKey, parentKey} from './graph';
+import {FRAMEWORK_ID, competencyKey, competencyOf, moreKey, parentKey} from './graph';
 import {fill, fillCount, fillObject} from './strings';
+import type {MapItems} from './mapview';
 import type {Labels} from './strings';
-import {ROOT, ancestors, isExpanded, visibleItems} from './tree';
-import type {Tree} from './tree';
+import {ROOT, ancestors, isExpanded, openParents, visibleItems} from './tree';
+import type {Tree, VisibleItem} from './tree';
 
 /** One stop of the keyboard walk, in the order both panes draw it. */
 export type NavItem = {
@@ -51,6 +54,9 @@ export type NavItem = {
     id: number,
     expandable: boolean,
     expanded: boolean,
+    // Said of the map's alone: that Left never closes it, and that Page Down and Page Up stop at it.
+    stays?: boolean,
+    block?: boolean,
 };
 
 /** What a key asks the pane to do. */
@@ -68,20 +74,51 @@ export type KeyPress = {key: string, altKey?: boolean, ctrlKey?: boolean, metaKe
 /** The keys the walk consumes; every other key is left to the browser. */
 const WALK_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
 
+/** The framework's stop. */
+const FRAMEWORK_STOP: NavItem = {key: FRAMEWORK_ID, parent: null, kind: 'framework', id: ROOT, expandable: true, expanded: true};
+
 /**
- * Every stop of the walk: the framework first, then what the panes draw, depth first.
+ * The stop of an item.
+ *
+ * @param {object} tree The tree.
+ * @param {object} item The item.
+ * @returns {object} The stop, open as the tree has it.
+ */
+const stopOf = (tree: Tree, item: VisibleItem): NavItem => (item.kind === 'more'
+    ? {key: moreKey(item.parent), parent: parentKey(item.parent), kind: 'more', id: item.parent, expandable: false, expanded: false}
+    : {key: competencyKey(item.id), parent: parentKey(item.parent), kind: 'competency', id: item.id,
+        expandable: !!tree.nodes[item.id]?.haschildren, expanded: isExpanded(tree, item.id)});
+
+/**
+ * Every stop of the outline's walk: the framework first, then what it draws, depth first.
  *
  * @param {object} tree The tree.
  * @returns {Array} The stops.
  */
-export const navOrder = (tree: Tree): NavItem[] => [
-    {key: FRAMEWORK_ID, parent: null, kind: 'framework', id: ROOT, expandable: true, expanded: true},
-    ...visibleItems(tree).map((item): NavItem => (item.kind === 'more'
-        ? {key: moreKey(item.parent), parent: parentKey(item.parent), kind: 'more', id: item.parent, expandable: false,
-            expanded: false}
-        : {key: competencyKey(item.id), parent: parentKey(item.parent), kind: 'competency', id: item.id,
-            expandable: !!tree.nodes[item.id]?.haschildren, expanded: isExpanded(tree, item.id)})),
-];
+export const navOrder = (tree: Tree): NavItem[] => [FRAMEWORK_STOP, ...visibleItems(tree).map((item) => stopOf(tree, item))];
+
+/**
+ * Every stop of the map's walk, in the order of its own list.
+ *
+ * @param {object} tree The tree.
+ * @param {object} shown What the map shows (mapview.mapItems()).
+ * @param {Set|null} heads On a board, the cards that head a column, by which Page Down goes; null in Columns, where they are those
+ *     of the first level, and a card is open as the tree has it and not as it is drawn.
+ * @returns {Array} The stops.
+ */
+export const mapOrder = (tree: Tree, {root, items}: MapItems, heads: ReadonlySet<string> | null): NavItem[] => {
+    const only = tree.nodes[competencyOf(root) ?? ROOT];
+    const open = heads ? openParents(items) : null;
+    // One branch alone hangs from its own card, which stays open whatever the tree has.
+    const first: NavItem = only ? {key: root, parent: null, kind: 'competency', id: only.id, expandable: only.haschildren,
+        expanded: true, stays: true} : FRAMEWORK_STOP;
+    return [first, ...items.map((item): NavItem => {
+        const stop = stopOf(tree, item);
+        const block = (heads && stop.kind === 'competency') ? heads.has(stop.key) : stop.parent === root;
+        return {...stop, ...open && stop.kind === 'competency' ? {expanded: open.has(stop.id), stays: true} : {},
+            ...block ? {block} : {}};
+    })];
+};
 
 /**
  * Whether a key is held with Alt, Ctrl, Meta or Shift: such a key is always the browser's.
@@ -111,13 +148,13 @@ const intoChildren = (order: NavItem[], index: number): NavAction => {
 };
 
 /**
- * What the key towards the root does: close an open competency, else go to the parent.
+ * What the key towards the root does: close an open competency, where one closes, else go to the parent.
  *
  * @param {object} item The focused item.
  * @returns {object} The action.
  */
 const towardsRoot = (item: NavItem): NavAction => {
-    if (item.kind === 'competency' && item.expandable && item.expanded) {
+    if (item.kind === 'competency' && item.expandable && item.expanded && !item.stays) {
         return {type: 'collapse', id: item.id};
     }
     return item.parent !== null ? {type: 'focus', key: item.parent} : {type: 'none'};
@@ -137,6 +174,24 @@ const alongOrder = (order: NavItem[], index: number, key: string): NavAction | n
         return null;
     }
     const target = order[targets[key]];
+    return target ? {type: 'focus', key: target.key} : {type: 'none'};
+};
+
+/**
+ * Where Page Down and Page Up go: the next first-level competency in the walk, and the one before, which from below one is that
+ * one.
+ *
+ * @param {Array} order The stops.
+ * @param {number} index The focused item's place in them.
+ * @param {string} key The key.
+ * @returns {object|null} The action; null for another key, and in a pane that has no such stops, where the page keeps them.
+ */
+const alongBlocks = (order: NavItem[], index: number, key: string): NavAction | null => {
+    if ((key !== 'PageDown' && key !== 'PageUp') || !order.some(({block}) => block)) {
+        return null;
+    }
+    const target = key === 'PageDown' ? order.slice(index + 1).find(({block}) => block)
+        : order.slice(0, index).reverse().find(({block}) => block);
     return target ? {type: 'focus', key: target.key} : {type: 'none'};
 };
 
@@ -172,7 +227,7 @@ export const keyAction = (order: NavItem[], current: string, key: KeyPress, rtl:
     if (key.key === 'Enter' || key.key === ' ') {
         return item.kind === 'more' ? {type: 'loadmore', parent: item.id} : {type: 'select', id: item.id};
     }
-    return alongOrder(order, index, key.key);
+    return alongBlocks(order, index, key.key) ?? alongOrder(order, index, key.key);
 };
 
 /**
@@ -221,7 +276,7 @@ export const typeAhead = (names: {key: string, name: string}[], current: string,
 
 /**
  * Where a pane is entered by Tab: the selected item, else its nearest ancestor that is drawn, else
- * the framework (APG Tree View: "If a node is selected before the tree receives focus, focus is set
+ * the first stop, the framework's (APG Tree View: "If a node is selected before the tree receives focus, focus is set
  * on the selected node").
  *
  * @param {object} tree The tree.
@@ -230,17 +285,18 @@ export const typeAhead = (names: {key: string, name: string}[], current: string,
  * @returns {string} The item's key.
  */
 export const entryKey = (tree: Tree, order: NavItem[], selected: number | null): string => {
+    const first = order[0]?.key ?? FRAMEWORK_ID;
     if (selected === null) {
-        return FRAMEWORK_ID;
+        return first;
     }
     const keys = new Set(order.map((item) => item.key));
     const chain = [...ancestors(tree, selected), selected].reverse();
-    return chain.map(competencyKey).find((key) => keys.has(key)) ?? FRAMEWORK_ID;
+    return chain.map(competencyKey).find((key) => keys.has(key)) ?? first;
 };
 
 /**
  * Where the focus goes when its item leaves the pane (collapsed away, deleted, moved, a branch
- * reloaded without it): its nearest ancestor that is still drawn, else the framework.
+ * reloaded without it): its nearest ancestor that is still drawn, else the first stop, the framework's.
  *
  * The ancestors are read from the walk before the change, because a deleted competency is no
  * longer in the tree.
@@ -262,7 +318,7 @@ export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): 
         seen.add(key);
         key = parents.get(key);
     }
-    return FRAMEWORK_ID;
+    return after[0]?.key ?? FRAMEWORK_ID;
 };
 
 /** What a competency node's name says on the map. */

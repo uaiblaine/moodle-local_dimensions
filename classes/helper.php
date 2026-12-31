@@ -2731,6 +2731,8 @@ class helper {
                 'lens' => in_array($structsrc['lens'] ?? null, \local_dimensions\output\hub_map::LENSES, true)
                     ? (string) $structsrc['lens']
                     : '',
+                // How the workspace's map is arranged; anything but a known word is none saved (''), and the map is in Columns.
+                'arrangement' => \local_dimensions\output\hub_map::clean_arrangement($structsrc),
             // The workspace's panes: 0 for a width nobody chose, which is each pane's first one.
             ] + \local_dimensions\output\hub_map::clean_panes($structsrc)
                 + ['outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false],

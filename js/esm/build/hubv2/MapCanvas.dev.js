@@ -16,6 +16,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useCallback, useMemo, useState } from "react";
 import { Background, BackgroundVariant, ReactFlow } from "../../vendor/xyflow/xyflow.js";
+import BoardFrames from "./BoardFrames";
 import { REACH } from "./gestures";
 import { keepDrawn } from "./keepdrawn";
 import LineCrowd from "./LineCrowd";
@@ -104,17 +105,22 @@ const MapCanvas = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV(Background, { variant: BackgroundVariant.Dots, gap: 18, size: 1, className: "local-dimensions-hubv2-dots" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 153,
+          lineNumber: 154,
           columnNumber: 13
         }),
+        graph.frames ? /* @__PURE__ */ jsxDEV(BoardFrames, { frames: graph.frames }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
+          lineNumber: 155,
+          columnNumber: 29
+        }) : null,
         lines.crowd ? /* @__PURE__ */ jsxDEV(LineCrowd, { ...lines.crowd }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 154,
+          lineNumber: 156,
           columnNumber: 28
         }) : null,
         /* @__PURE__ */ jsxDEV(LineMarks, { canvas, lines: lines.lines, boxes: graph.boxes, open: lines.open, read, may: lines.hears }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 155,
+          lineNumber: 157,
           columnNumber: 13
         })
       ]
@@ -123,7 +129,7 @@ const MapCanvas = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-      lineNumber: 118,
+      lineNumber: 119,
       columnNumber: 9
     }
   );

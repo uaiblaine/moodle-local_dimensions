@@ -20,6 +20,10 @@
  * A card is asked for as the map was before the change, by its size and by what stood on it and on the page's foot then, and as the
  * page is scrolled now: one that somebody left out of sight, by moving the map or by scrolling the page, stays there.
  *
+ * A first view is owed for as long as what it is framed over is still to come, the legend's answer or what a board reads by itself:
+ * it is framed again as that comes, until somebody moves the map. And the map has one for each shape it is arranged in: a new shape
+ * goes to where it was left, or to its first view, and never to what the other one's was.
+ *
  * Nothing here is a constant of the foot's: it is as tall as the lens, the overview map and the map's width make it, and it
  * stands higher while the bulk dock or the window's own foot is over the map's (styles.css).
  *
@@ -32,6 +36,7 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from
 import type {RefObject} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {CARD} from './graph';
+import type {BoardFraming} from './firstview';
 import {branchTarget, middleTarget, panTarget} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
@@ -48,7 +53,7 @@ import type {MapBack} from './useview';
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
     '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, '
-    + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-legend, .react-flow__minimap, '
+    + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, '
     + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 
 /** The map's foot, and how far it stands off the map's own edge, in pixels. */
@@ -192,6 +197,8 @@ export type FramingOptions = {
     shows: unknown,
     // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
     settled: boolean,
+    // How the map is arranged, another value for each shape; one shape when not said.
+    shape?: string,
     // How many cards the map has, by which it goes somewhere (motion.viewMotion()); a small one when not said.
     cards?: number,
     // Where the first view stands when it is not that of the whole tree; null for that one.
@@ -199,6 +206,10 @@ export type FramingOptions = {
     // The column the first view stands over (openingview.opensOnColumn()), null for the whole tree; and which way the tree grows.
     opening?: () => Opening | null,
     rtl?: boolean,
+    // The same of a board (firstview.ts), which has no headings and is read as it is seen; null in Columns.
+    board?: BoardFraming | null,
+    // Where the shape it has now was left, null for one that was not drawn yet.
+    was?: () => MapBack | null,
     // What more of the foot will be covered once the whole tree is framed, in pixels: what comes with a small zoom (footroom.ts).
     reserve?: () => number,
     // How much stands on the map under its headings, in pixels; none when not said.
@@ -214,6 +225,15 @@ export type FramingOptions = {
     onView: (viewport: Viewport) => void,
     onStands?: (measure: MapMeasure) => void,
 };
+
+/**
+ * Whether the map opens on a part of what it shows for the room there is, a narrow or a low one: it has less margin then, a way
+ * back there from the whole, and stands over that as its foot changes.
+ *
+ * @param {object} options What the hook needs.
+ * @returns {boolean} Whether it does.
+ */
+const opensNarrow = ({opening, board}: FramingOptions): boolean => (board ? board.narrow : !!opening?.());
 
 /**
  * Whether the map stands where a view left it.
@@ -344,7 +364,8 @@ const viewOf = (point: {x: number, y: number}, zoom: number, view: MapView): Vie
  * @returns {object} What takes the map elsewhere.
  */
 export const useFraming = (options: FramingOptions): Framing => {
-    const {foot, dock, shows} = options;
+    const {foot, dock, shows, shape} = options;
+    const cardsread = options.board?.cards;
     const latest = useRef(options);
     latest.current = options;
     // The map before it changed, null until the first view is framed.
@@ -352,6 +373,8 @@ export const useFraming = (options: FramingOptions): Framing => {
     // The first view the map was framed in, and whether the legend was waiting for its answer then.
     const early = useRef<Viewport | null>(null);
     const waited = useRef(false);
+    // How much there was of what is still being read as it was framed.
+    const framedat = useRef(cardsread);
     // The first view that is on its way, null for none, and what lets go of who waits for it: React Flow frames only once it has
     // measured the cards, and would then end any way begun before.
     const framing = useRef<FirstView | null>(null);
@@ -367,30 +390,30 @@ export const useFraming = (options: FramingOptions): Framing => {
     const over = useRef(0);
 
     const fit = useCallback((motion: ViewMotion): Promise<void> => {
-        const {flow, canvas, opening, reserve, head = 0, beside, onView} = latest.current;
+        const {flow, canvas, reserve, head = 0, board, beside, onView} = latest.current;
         over.current = coveredFoot(canvas.current) + (reserve?.() ?? 0);
         const width = canvas.current?.clientWidth ?? 0;
-        const margin = opening?.() ? NARROW_MARGIN : undefined;
-        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), ...motion}).then(() => {
+        const margin = opensNarrow(latest.current) ? NARROW_MARGIN : undefined;
+        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head, !board), ...motion}).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });
     }, []);
 
     /**
-     * Take the map to its first view: over one column where it opens on one, over the whole tree elsewhere.
+     * Take the map to its first view: over one column or one domain where it opens on one, over the whole tree elsewhere.
      *
      * @param {object} motion How it goes.
      * @returns {Promise} Resolves once it is there.
      */
     const show = useCallback((motion: ViewMotion): Promise<void> => {
-        const {flow, canvas, opening, rtl = false, onView} = latest.current;
+        const {flow, canvas, opening, board, head = 0, reserve, rtl = false, onView} = latest.current;
         const column = opening?.() ?? null;
-        const measure = column && measureMap(canvas.current);
-        if (!column || !measure) {
-            return fit(motion);
-        }
-        return flow.setViewport(openingView(column, measure, rtl), motion).then(() => onView(flow.getViewport()));
+        const measure = column || board ? measureMap(canvas.current) : null;
+        const covered = coveredFoot(canvas.current) + (reserve?.() ?? 0);
+        const domain = measure && board ? board.view({...measure, head, foot: covered}) : null;
+        const to = measure && column ? openingView(column, measure, rtl) : domain;
+        return to ? flow.setViewport(to, motion).then(() => onView(flow.getViewport())) : fit(motion);
     }, [fit]);
 
     /**
@@ -428,19 +451,29 @@ export const useFraming = (options: FramingOptions): Framing => {
     }, []);
 
     /**
+     * The view a map was left in, moved by the least that has in sight what has to be.
+     *
+     * @param {object} back Where it was left.
+     * @returns {object} The view.
+     */
+    const viewBack = useCallback((back: MapBack): Viewport => {
+        const {canvas, current} = latest.current;
+        const measure = measureMap(canvas.current);
+        const card = back.follow ? current() : back.stood && seenBefore(back.view, back.stood);
+        const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
+        return target && measure ? viewOf(target, back.view.zoom, measure.view) : back.view;
+    }, [seenBefore]);
+
+    /**
      * Frame the first view.
      *
      * @returns {void}
      */
     const frame = useCallback((): void => {
-        const {flow, canvas, current, first} = latest.current;
+        const {flow, first} = latest.current;
         const back = first?.() ?? null;
         if (back) {
-            const measure = measureMap(canvas.current);
-            const card = back.follow ? current() : back.stood && seenBefore(back.view, back.stood);
-            const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
-            const view = target && measure ? viewOf(target, back.view.zoom, measure.view) : back.view;
-            flow.setViewport(view).then(() => latest.current.onView(flow.getViewport())).catch(() => null);
+            flow.setViewport(viewBack(back)).then(() => latest.current.onView(flow.getViewport())).catch(() => null);
             return;
         }
         const begun = firstView();
@@ -453,7 +486,7 @@ export const useFraming = (options: FramingOptions): Framing => {
             framing.current = null;
             begun.end();
         });
-    }, [show, reframe, seenBefore]);
+    }, [show, reframe, viewBack]);
 
     // Whether what stands on the map changed while somebody had it in their hand, or while it was on its way to a view: the peek is
     // as tall as the name of what was just selected, and the least move from halfway there would end the way.
@@ -531,8 +564,8 @@ export const useFraming = (options: FramingOptions): Framing => {
      * @returns {boolean} Whether it does.
      */
     const staysWhole = useCallback((viewport: Viewport): boolean => {
-        const {canvas, opening} = latest.current;
-        if (!opening?.() || !sameView(whole.current, viewport)) {
+        const {canvas} = latest.current;
+        if (!opensNarrow(latest.current) || !sameView(whole.current, viewport)) {
             return false;
         }
         if (coveredFoot(canvas.current) > over.current) {
@@ -576,7 +609,7 @@ export const useFraming = (options: FramingOptions): Framing => {
      * @returns {void}
      */
     const take = useCallback((rests: boolean): void => {
-        const {flow, canvas, settled} = latest.current;
+        const {flow, canvas, settled, board} = latest.current;
         const measure = latest.current.foot > 0 ? measureMap(canvas.current) : null;
         const before = stood.current;
         if (!measure) {
@@ -600,7 +633,9 @@ export const useFraming = (options: FramingOptions): Framing => {
             return;
         }
         const viewport = flow.getViewport();
-        if (before === null || (waited.current && settled && sameView(early.current, viewport))) {
+        const more = framedat.current !== board?.cards;
+        framedat.current = board?.cards;
+        if (before === null || (waited.current && (settled || more) && sameView(early.current, viewport))) {
             frame();
             return;
         }
@@ -622,7 +657,41 @@ export const useFraming = (options: FramingOptions): Framing => {
     };
     held.current = useHand(options.canvas, foot > 0, () => retake.current());
 
-    useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, take]);
+    // Another shape: where that was left, or its first view, on the way everybody goes, so that whoever is led somewhere since goes
+    // on from there. What was known of the views of the one before is of no use to it. Before what follows, which would bring the
+    // current card back by the least first.
+    const shaped = useRef(shape);
+    useEffect(() => {
+        if (shaped.current === shape) {
+            return;
+        }
+        shaped.current = shape;
+        [whole.current, early.current, waited.current] = [null, null, false];
+        if (stood.current === null) {
+            return;
+        }
+        const {flow, was} = latest.current;
+        const back = was?.() ?? null;
+        /**
+         * Take it there, and note what it is framed over when that is a first view.
+         *
+         * @param {object} motion How it goes.
+         * @returns {Promise} Resolves then.
+         */
+        const move = async(motion: ViewMotion): Promise<void> => {
+            if (back) {
+                await flow.setViewport(viewBack(back), motion);
+                latest.current.onView(flow.getViewport());
+                return;
+            }
+            waited.current = !latest.current.settled;
+            await show(motion);
+            early.current = flow.getViewport();
+        };
+        travel(PLACING.way, () => ({to: null, move})).then(() => take(true)).catch(() => null);
+    }, [shape, show, take, travel, viewBack]);
+
+    useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, cardsread, take]);
 
     // The panel or a drawer that comes, the window that turns, a divider: the map is another size once they rest.
     const drawn = foot > 0;
@@ -681,8 +750,8 @@ export const useFraming = (options: FramingOptions): Framing => {
          * @returns {void}
          */
         fit: () => {
-            const {flow, opening} = latest.current;
-            const move = opening?.() && sameView(whole.current, flow.getViewport()) ? show : fit;
+            const {flow} = latest.current;
+            const move = opensNarrow(latest.current) && sameView(whole.current, flow.getViewport()) ? show : fit;
             travel(PLACING.way, () => ({to: null, move})).catch(() => null);
         },
         /**

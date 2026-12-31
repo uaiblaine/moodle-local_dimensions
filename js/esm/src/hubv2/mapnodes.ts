@@ -14,7 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The cards as React Flow takes them, from the graph's: with the size it measured, or in a large map with one told beforehand.
+ * The cards as React Flow takes them, from the graph's: once it measured one, or in a large map before that, with its size told. A
+ * card is as large as its box, so that is what is told: the same card is another size as the map is arranged in another way, and
+ * would have the old one until it is measured again.
  *
  * Of a large map the library makes only the cards in sight. One it has no measure of it makes all the same, to measure it: 2,000
  * cards that would each be there once. So each is told its size, which is its box's, and where its lines end, which is what the
@@ -68,7 +70,8 @@ const handlesOf = ({width = 0, height = 0, data}: CanvasNode, rtl: boolean): Nod
  */
 export const sizedNodes = (nodes: CanvasNode[], measured: Measured, rtl: boolean): CanvasNode[] => (isMany(nodes.length)
     ? nodes.map((node) => ({...node, measured: {width: node.width, height: node.height}, handles: handlesOf(node, rtl)}))
-    : nodes.map((node) => (measured[node.id] ? {...node, measured: measured[node.id]} : node)));
+    : nodes.map((node) => (measured[node.id] ? {...node, measured: {width: node.width ?? measured[node.id].width,
+        height: node.height ?? measured[node.id].height}} : node)));
 
 /** What the element round a card has where that is drawn larger than its box: the ring of the focus is the card's own then. */
 const FAR = 'local-dimensions-hubv2-nodefar';

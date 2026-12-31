@@ -37,7 +37,8 @@ const wholeZoom = /* @__PURE__ */ __name((boxes, map) => {
   const [left, top] = [Math.min(...boxes.map(({ x }) => x)), Math.min(...boxes.map(({ y }) => y))];
   const right = Math.max(...boxes.map(({ x, width }) => x + width));
   const bottom = Math.max(...boxes.map(({ y, height }) => y + height));
-  const sides = Object.fromEntries(Object.entries(fitOptions(map.foot).padding).map(([side, value]) => [side, parseInt(value, 10)]));
+  const { padding } = fitOptions(map.foot, null, map.margin, map.head, map.heads);
+  const sides = Object.fromEntries(Object.entries(padding).map(([side, value]) => [side, parseInt(value, 10)]));
   return Math.min(
     1,
     (map.width - sides.left - sides.right) / (right - left),

@@ -65,6 +65,8 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     far?: {name: string, tools: ItemTools | null, menuopen: boolean, onPress: ToolPress, opens?: ToolOpens | null} | null,
     // The toolbar of the relation's line that is open while it stands here, null while it does not: it has the place of the card's.
     line?: ReactNode,
+    // What of the structure the map does not show, and why; '' or absent for nothing.
+    note?: string,
     // The legend, null without a lens.
     legend: LegendProps | null,
     // Told how tall it is, in pixels, and 0 once it is gone.
@@ -159,6 +161,7 @@ const MapFoot = (props: MapFootProps): ReactNode => {
                         rtl={rtl} onPress={far.onPress} opens={far.opens} menu={far.tools !== null} />
                 </div>
             ) : null}
+            {props.note ? <p className="local-dimensions-hubv2-mapnote" data-region="map-note">{props.note}</p> : null}
             {minimap || legend ? (
                 <div className="local-dimensions-hubv2-mapend">
                     {minimap ? <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} /> : null}

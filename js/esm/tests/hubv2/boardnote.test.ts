@@ -1,0 +1,43 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for what is written on the map of what a board does not show, and for what the keys are said to do there.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {boardNote, walkWords} from '../../src/hubv2/boardnote';
+import type {Labels} from '../../src/hubv2/strings';
+
+const labels = {
+    'hubv2_board_onedomain': 'One domain.', 'hubv2_board_some': '{$a->shown} of {$a->total}.', 'hubv2_board_held': 'One at a time.',
+    'hubv2_a11y_node': 'Tree keys.', 'hubv2_a11y_blocks': 'Page keys.', 'hubv2_a11y_board': 'Board keys.',
+} as unknown as Labels;
+const facts = {plan: {onedomain: null}, held: false, shown: 103, total: 2001};
+
+it('says how much of the structure is there where the rest is not read, and why the columns are no domains', () => {
+    expect(boardNote(labels, facts)).toBe('');
+    expect(boardNote(labels, {...facts, held: true})).toBe('103 of 2001. One at a time.');
+    expect(boardNote(labels, {...facts, plan: {onedomain: 'c1'}})).toBe('One domain.');
+    expect(boardNote(labels, {...facts, held: true, plan: {onedomain: 'c1'}})).toBe('One domain. 103 of 2001. One at a time.');
+    // In Columns nothing is held back: what is closed has its button.
+    expect(boardNote(labels, {...facts, held: true, plan: null})).toBe('');
+});
+
+it('says of a board that nothing closes there, and of both what Page Down does', () => {
+    expect([walkWords(labels, false), walkWords(labels, true)]).toEqual(['Tree keys. Page keys.', 'Board keys.']);
+});

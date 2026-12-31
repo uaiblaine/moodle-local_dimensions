@@ -139,6 +139,22 @@ export const insertChildren = (tree: Tree, parentid: number, page: NodePage, app
 };
 
 /**
+ * Put a page somebody waited for into the tree, among what others may have read since it was asked for: it takes nothing out. A
+ * branch is read again whole, and its children compared, by a page that replaces it (insertChildren()), and by no other.
+ *
+ * @param {object} tree The tree.
+ * @param {number} parent The parent (ROOT for the root competencies).
+ * @param {object} page The page, with the parent's total.
+ * @param {number} from How many children are before it.
+ * @returns {object} The new tree; the same one where the parent is gone, the children it follows were not read, or it is a first
+ *     page of a branch that is there.
+ */
+export const joinPage = (tree: Tree, parent: number, page: NodePage, from: number): Tree => {
+    const there = hasBranch(tree, parent);
+    return (parent !== ROOT && !tree.nodes[parent]) || there === (from === 0) ? tree : insertChildren(tree, parent, page, there);
+};
+
+/**
  * Whether a competency's children are drawn. The framework's always are.
  *
  * @param {object} tree The tree.
@@ -397,14 +413,27 @@ export const expandPath = (tree: Tree, pathids: number[]): Tree =>
 export const branchHas = (tree: Tree, parentid: number, id: number): boolean =>
     tree.branches[parentid]?.ids.includes(id) ?? false;
 
+/** What of the tree is walked, when that is not what it has open from its first level on. */
+export type Walked = {
+    // The competency whose branch alone is walked, which counts as open whatever the tree has. Its children keep their real depth.
+    from?: number,
+    // Whether every branch that was read is, whatever the tree has open; and the parents a page was lost of besides the tree's own.
+    all?: boolean,
+    lost?: ReadonlySet<number>,
+};
+
+/** Nobody lost anything but what the tree says. */
+const NO_LOSS: ReadonlySet<number> = new Set();
+
 /**
  * What the canvas draws: every competency under an open parent, depth first in the server's order,
  * and a "load more" entry after a branch that has more children than are loaded, or in the place of one that was lost.
  *
  * @param {object} tree The tree.
+ * @param {object} walked What of it is walked.
  * @returns {Array} The visible items.
  */
-export const visibleItems = (tree: Tree): VisibleItem[] => {
+export const visibleItems = (tree: Tree, {from = ROOT, all = false, lost = NO_LOSS}: Walked = {}): VisibleItem[] => {
     const items: VisibleItem[] = [];
     /**
      * Add an open parent's loaded children, and theirs, at a depth.
@@ -415,8 +444,8 @@ export const visibleItems = (tree: Tree): VisibleItem[] => {
      */
     const walk = (parent: number, depth: number): void => {
         const branch = tree.branches[parent];
-        const failed = tree.failed.includes(parent);
-        if (!isExpanded(tree, parent)) {
+        const failed = tree.failed.includes(parent) || lost.has(parent);
+        if (!all && parent !== from && !isExpanded(tree, parent)) {
             return;
         }
         if (!branch) {
@@ -436,7 +465,7 @@ export const visibleItems = (tree: Tree): VisibleItem[] => {
             items.push({kind: 'more', parent, depth, remaining: branch.total - branch.ids.length, failed});
         }
     };
-    walk(ROOT, 1);
+    walk(from, from === ROOT ? 1 : ancestors(tree, from).length + 2);
     return items;
 };
 

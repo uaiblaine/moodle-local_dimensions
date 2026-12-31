@@ -87,10 +87,19 @@ const keptView = /* @__PURE__ */ __name(() => kept ?? { folds: [], list: null, m
 const keepView = /* @__PURE__ */ __name((view) => {
   kept = view;
 }, "keepView");
-let left = null;
-const mapLeft = /* @__PURE__ */ __name((frameworkid) => left?.frameworkid === frameworkid ? left : null, "mapLeft");
+const UNSAID = "columns";
+let left = /* @__PURE__ */ new Map();
+const mapLeft = /* @__PURE__ */ __name((frameworkid, shape = UNSAID) => {
+  const one = left.get(shape);
+  return one?.frameworkid === frameworkid ? one : null;
+}, "mapLeft");
 const keepMapLeft = /* @__PURE__ */ __name((now) => {
-  left = now;
+  if (now === null || [...left.values()].some(({ frameworkid }) => frameworkid !== now.frameworkid)) {
+    left = /* @__PURE__ */ new Map();
+  }
+  if (now) {
+    left.set(now.shape ?? UNSAID, now);
+  }
 }, "keepMapLeft");
 let stands = null;
 const mapStood = /* @__PURE__ */ __name(() => stands, "mapStood");

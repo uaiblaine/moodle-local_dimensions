@@ -115,9 +115,10 @@ const usageBody = (labels: Labels, index: InsightsIndex, measure: Measure): Body
  *
  * @param {object} labels The labels.
  * @param {object} index The insights.
+ * @param {boolean} board Whether the map is a board, which has no line of the hierarchy to draw.
  * @returns {object} Its body.
  */
-const rulesBody = (labels: Labels, index: InsightsIndex): Body => {
+const rulesBody = (labels: Labels, index: InsightsIndex, board: boolean): Body => {
     const total = index.answer.rules.length;
     if (total === 0) {
         return {entries: [], notice: labels.hubv2_lens_rules_empty, list: null};
@@ -130,7 +131,7 @@ const rulesBody = (labels: Labels, index: InsightsIndex): Body => {
             {key: 'cannotfire', swatch: MARK_CLASSES.cannotfire, reach: MARK_REACH.cannotfire, line: null,
                 label: labels.hubv2_lens_rule_cannotfire, count: counts.cannotfire,
                 row: {icon: 'fa-triangle-exclamation', dashed: false}},
-            {key: 'counted', swatch: MARK_CLASSES.counted, reach: MARK_REACH.counted, line: 'solid',
+            {key: 'counted', swatch: MARK_CLASSES.counted, reach: MARK_REACH.counted, line: board ? null : 'solid',
                 label: labels.hubv2_lens_rule_counts, count: null, row: null},
             {key: 'without', swatch: MARK_CLASSES.quiet, reach: MARK_REACH.quiet, line: null,
                 label: labels.hubv2_lens_rule_without, count: counts.without, row: NUMBER},
@@ -146,9 +147,10 @@ const rulesBody = (labels: Labels, index: InsightsIndex): Body => {
  * @param {object} labels The labels.
  * @param {object} index The insights.
  * @param {boolean} away Whether a line leads to what is not drawn.
+ * @param {boolean} board Whether the map is a board, which draws the current one's lines alone.
  * @returns {object} Its body.
  */
-const relationsBody = (labels: Labels, index: InsightsIndex, away: boolean): Body => {
+const relationsBody = (labels: Labels, index: InsightsIndex, away: boolean, board: boolean): Body => {
     const total = index.answer.pairs.length;
     if (total === 0) {
         return {entries: [], notice: labels.hubv2_lens_pairs_empty, list: null};
@@ -165,7 +167,7 @@ const relationsBody = (labels: Labels, index: InsightsIndex, away: boolean): Bod
             {key: 'unrelated', swatch: MARK_CLASSES.quiet, reach: MARK_REACH.quiet, line: null,
                 label: labels.hubv2_lens_unrelated, count: counts.unrelated, row: NUMBER},
         ],
-        notice: '',
+        notice: board ? labels.hubv2_board_lines : '',
         list: listing(labels, 'relations', total),
     };
 };
@@ -181,13 +183,14 @@ const NOTHING: Body = {entries: [], notice: '', list: null};
  * @param {object} index The insights.
  * @param {string} measure The measure.
  * @param {boolean} away Whether a line of the relations leads to what is not drawn.
+ * @param {boolean} board Whether the map is a board.
  * @returns {object} Its body.
  */
-const bodyOf = (labels: Labels, lens: Lens, index: InsightsIndex, measure: Measure, away: boolean): Body => {
+const bodyOf = (labels: Labels, lens: Lens, index: InsightsIndex, measure: Measure, away: boolean, board: boolean): Body => {
     if (lens === 'usage') {
         return usageBody(labels, index, measure);
     }
-    return lens === 'rules' ? rulesBody(labels, index) : relationsBody(labels, index, away);
+    return lens === 'rules' ? rulesBody(labels, index, board) : relationsBody(labels, index, away, board);
 };
 
 /**
@@ -211,10 +214,11 @@ const statusOf = (state: InsightsState): LegendView['status'] => {
  * @param {object} state The insights.
  * @param {string} measure What the usage lens counts.
  * @param {boolean} away Whether a line of the relations leads to what is not drawn.
+ * @param {boolean} board Whether the map is a board.
  * @returns {object|null} The legend, or null without a lens.
  */
 export const lensLegend = (labels: Labels, lens: Lens, state: InsightsState, measure: Measure,
-    away: boolean = false): LegendView | null => {
+    away: boolean = false, board: boolean = false): LegendView | null => {
     if (lens === 'none') {
         return null;
     }
@@ -224,7 +228,7 @@ export const lensLegend = (labels: Labels, lens: Lens, state: InsightsState, mea
     return {
         title,
         about: measured ? fill(labels.hubv2_lens_usageof, title) : '',
-        ...(state.index ? bodyOf(labels, lens, state.index, measure, away) : NOTHING),
+        ...(state.index ? bodyOf(labels, lens, state.index, measure, away, board) : NOTHING),
         status: statusOf(state),
     };
 };

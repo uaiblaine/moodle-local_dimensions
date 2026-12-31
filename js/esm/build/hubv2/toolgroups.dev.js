@@ -28,8 +28,8 @@ const farRoom = /* @__PURE__ */ __name((comes, beside, coarse = true) => {
   return coarse ? FAR_ROOM.coarse : FAR_ROOM.fine;
 }, "farRoom");
 const toolsZoom = /* @__PURE__ */ __name((stacked, coarse) => stacked || coarse ? TOOLS_ZOOM : TOOLS_ZOOM_WIDE, "toolsZoom");
-const toolsAway = /* @__PURE__ */ __name((zoom, stacked, coarse) => zoom < toolsZoom(stacked, coarse), "toolsAway");
-const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse) => toolsAway(zoom, stacked, coarse) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
+const toolsAway = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) => board || zoom < toolsZoom(stacked, coarse), "toolsAway");
+const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) => toolsAway(zoom, stacked, coarse, board) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
 const mapTools = /* @__PURE__ */ __name((labels, facts) => {
   const { percent, minimap, area, relate, alone, stacked, whole: framed, expand, collapse } = facts;
   const whole = [
@@ -102,14 +102,14 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
 const SIDE = 32;
 const LINE_SIDE = 8;
 const HEADS = 24;
-const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, head = 0) => {
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, head = 0, heads = true) => {
   const { width, cards, over, rtl } = beside ?? { width: 0, cards: 0, over: 0, rtl: false };
   const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
   const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px`;
   const start = `${margin}px`;
   return {
     padding: {
-      top: `${margin + HEADS + head}px`,
+      top: `${margin + (heads ? HEADS : 0) + head}px`,
       right: rtl ? start : end,
       bottom: `${foot + margin}px`,
       left: rtl ? end : start
