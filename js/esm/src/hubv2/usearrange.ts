@@ -53,6 +53,8 @@ export type Arrange = {
     chosen: MapView,
     view: MapView,
     board: boolean,
+    // How the map that is drawn is arranged, null while none is.
+    drawn: Arrangement | null,
     onboard: () => boolean,
     // Show something else for this visit; and arrange it in another way, which is kept for the next one.
     show: (view: MapView) => void,
@@ -83,5 +85,5 @@ export const useArrange = (saved: unknown, carried: {view?: MapView} | null, {so
             return null;
         }).catch(notifyError);
     }, []);
-    return {chosen: wanted, view, board, onboard, show: setView, arrange};
+    return {chosen: wanted, view, board, drawn: drawn ? view.arrangement : null, onboard, show: setView, arrange};
 };

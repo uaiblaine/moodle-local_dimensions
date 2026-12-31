@@ -7,6 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * selected by it. A press that did not travel is what it always is, but on the empty map with the tool on, where it does nothing: a
  * rectangle that failed must not change what the panel describes.
  *
+ * One that is drawn as the cards take other places is given up: what is under it is no longer what the person drew it round.
+ *
  * The rectangle is placed past React, since it follows the pointer; what it touches is told only when that changes.
  *
  * @module     local_dimensions/hubv2/usearea
@@ -38,6 +40,7 @@ const useArea = /* @__PURE__ */ __name((map, drawn, host) => {
   const on = wanted && drawn && offered;
   const onRef = useRef(on);
   onRef.current = on;
+  const { laid } = host;
   const latest = useRef(host);
   latest.current = host;
   const layer = useRef(null);
@@ -141,7 +144,7 @@ const useArea = /* @__PURE__ */ __name((map, drawn, host) => {
     });
     presses.current = heard;
     return heard.release;
-  }, [map, drawn, place]);
+  }, [map, drawn, laid, place]);
   const active = useCallback(() => onRef.current || presses.current?.drawing() === true, []);
   return { offered, on, touched, turn: setWanted, active, layer, place };
 }, "useArea");

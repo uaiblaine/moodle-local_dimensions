@@ -29,7 +29,7 @@ import type {ActionId, ActionState} from '../../src/hubv2/commands';
 import {LENSES} from '../../src/hubv2/insights';
 import type {Labels} from '../../src/hubv2/strings';
 import {SEE_DETAILS, viewItems, withDetails} from '../../src/hubv2/viewmenu';
-import type {ViewFacts} from '../../src/hubv2/viewmenu';
+import type {ViewFacts, ViewPage} from '../../src/hubv2/viewmenu';
 
 const labels = new Proxy({
     'hubv2_viewmenu': 'View options', 'hubv2_viewmenu_back': 'Back', 'hubv2_viewmenu_context': 'Context: {$a}',
@@ -38,7 +38,8 @@ const labels = new Proxy({
     'hubv2_keys': 'Keyboard shortcuts', 'hubv2_lens_none': 'None', 'hubv2_lens_usage': 'Usage', 'hubv2_lens_rules': 'Rules',
     'managecompetencies_expandall': 'Expand all', 'managecompetencies_collapseall': 'Collapse all',
     'managecompetencies_showids': 'ID numbers', 'hubv2_restoreview': 'Restore', 'hubv2_moveroot': 'Top level',
-    'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several',
+    'hubv2_arrange': 'Map arrangement', 'hubv2_arrange_short': 'Arrangement', 'hubv2_arrange_columns': 'Columns',
+    'hubv2_arrange_board': 'Board', 'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 
 /**
@@ -49,7 +50,8 @@ const labels = new Proxy({
  * @returns {object} The facts.
  */
 const facts = (extra: Partial<ViewFacts> = {}, states: Partial<Record<ActionId, ActionState>> = {}): ViewFacts => ({
-    labels, lens: 'none', measure: 'courses', findings: 29, display: {idnumber: true, taxonomy: false, rule: true}, several: false,
+    labels, lens: 'none', measure: 'courses', arrangement: null, findings: 29,
+    display: {idnumber: true, taxonomy: false, rule: true}, several: false,
     stateOf: (id) => states[id] ?? (id === 'restoreview' || id === 'moveroot' ? 'hidden' : 'enabled'),
     context: {name: 'System', icon: 'fa-globe', locked: false}, ...extra,
 });
@@ -61,7 +63,7 @@ const facts = (extra: Partial<ViewFacts> = {}, states: Partial<Record<ActionId, 
  * @param {string} page The page.
  * @returns {Array} The words.
  */
-const words = (given: ViewFacts, page: 'top' | 'lens' | 'display' = 'top'): string[] => viewItems(given, page, [...LENSES])
+const words = (given: ViewFacts, page: ViewPage = 'top'): string[] => viewItems(given, page, [...LENSES])
     .map(({label, hint, separator}) => `${separator ? '| ' : ''}${label}${hint ? ` (${hint})` : ''}`);
 
 describe('what the view options hold', () => {
@@ -74,6 +76,15 @@ describe('what the view options hold', () => {
     it('begins with the way out of what somebody is in', () => {
         expect(words(facts({}, {restoreview: 'enabled'})).slice(0, 3)).toEqual(['Restore', '| Pick several', '| Lens (None)']);
         expect(words(facts({several: null}, {moveroot: 'enabled'})).slice(0, 2)).toEqual(['Top level', '| Lens (None)']);
+    });
+
+    it('has how the map is arranged under the lens while one is drawn, and a page of the ways without the tree\'s actions', () => {
+        expect(words(facts({arrangement: 'board'})).slice(1, 4)).toEqual(['| Lens (None)', 'Arrangement (Board)', 'Check (29)']);
+        expect(words(facts()).join()).not.toContain('Arrangement');
+        expect(words(facts({arrangement: 'board'}), 'arrange')).toEqual(['Back', '| Columns', 'Board']);
+        const ways = viewItems(facts({arrangement: 'board'}), 'arrange', []).slice(1);
+        expect(ways.map(({id, checked, radio}) => [id, checked, radio]))
+            .toEqual([['arrangecolumns', false, 'arrange'], ['arrangeboard', true, 'arrange']]);
     });
 
     it('has picking several for who may pick alone, and says whether it is on', () => {
@@ -126,8 +137,8 @@ const Holder = ({rtl = false, offered = [...LENSES]}: {rtl?: boolean, offered?: 
     const [open, setOpen] = useState(false);
     const [buttonRef] = useState(() => createRef<HTMLButtonElement>());
     return (
-        <BarMenu facts={facts()} offered={offered} open={open} rtl={rtl} mac={false} buttonRef={buttonRef} onOpen={setOpen}
-            run={run} />
+        <BarMenu facts={facts({arrangement: 'columns'})} offered={offered} open={open} rtl={rtl} mac={false}
+            buttonRef={buttonRef} onOpen={setOpen} run={run} />
     );
 };
 const button = (): HTMLElement => screen.getByRole('button', {name: 'View options'});
@@ -141,7 +152,7 @@ describe('the menu of the view options', () => {
         'goes into a page and out of it by the arrows, back to the item it came from (right to left: %s)', (rtl, into, out) => {
             render(<Holder rtl={rtl} />);
             act(() => button().focus());
-            ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'].forEach(press);
+            Array(5).fill('ArrowDown').forEach(press);
             expect(focused()).toBe('Display options');
             press(into);
             expect(screen.getByRole('menu', {name: 'Display options'})).toBeInTheDocument();
@@ -187,6 +198,7 @@ describe('the menu of the view options', () => {
         ['a lens', ['Lens None', 'Rules'], 'lens', 'rules'], ['the check', ['Check 29'], 'action', 'check'],
         ['the whole tree', ['Display options', 'Expand all'], 'action', 'expandall'],
         ['the context', ['Context: System'], 'action', 'context'],
+        ['an arrangement', ['Arrangement Columns', 'Board'], 'action', 'arrangeboard'],
         ['picking several, whose rows lie under it', ['Pick several'], 'action', 'several'],
     ] as [string, string[], keyof typeof run, string][])('closes for what is chosen, with the focus on its button first: %s', (
         what, path, kind, id
@@ -194,7 +206,9 @@ describe('the menu of the view options', () => {
         run[kind].mockImplementation(() => expect(button()).toHaveFocus());
         render(<Holder />);
         fireEvent.click(button());
-        const roles: Record<string, string> = {'Rules': 'menuitemradio', 'Pick several': 'menuitemcheckbox'};
+        const roles: Record<string, string> = {
+            'Rules': 'menuitemradio', 'Board': 'menuitemradio', 'Pick several': 'menuitemcheckbox',
+        };
         path.forEach((name) => fireEvent.click(screen.getByRole(roles[name] ?? 'menuitem', {name})));
         expect(run[kind].mock.calls).toEqual([[id]]);
         expect(screen.queryByRole('menu')).toBeNull();

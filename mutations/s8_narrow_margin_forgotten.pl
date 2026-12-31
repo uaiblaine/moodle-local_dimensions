@@ -1,1 +1,1 @@
-s/\{width, \.\.\.beside\(\)\}, margin, head\)/{width, ...beside()}, undefined, head)/;
+s/(\.\.\.beside\(\)\}, )margin(, head)/$1undefined$2/;

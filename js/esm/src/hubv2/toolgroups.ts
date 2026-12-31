@@ -15,11 +15,12 @@
 /**
  * What the map's toolbar holds, in groups, and how the map is framed over what stands at its foot.
  *
- * A group with nothing to offer is left out, and nobody draws a separator for it. What acts on the tree is here only while the
- * tree, whose head has the same buttons, is not drawn.
+ * A group with nothing to offer is left out, and nobody draws a separator for it. How the map is arranged is a menu's
+ * (ArrangeButton.tsx), which has what is done to the whole tree too.
  *
  * On a narrow workspace it is three buttons a finger can press, and the area's where there is a mouse: a pinch alone would shut out
- * who has one finger. What else a wide one has is in the view options, or has no room there.
+ * who has one finger. What else a wide one has is in the view options, or has no room there. In a low window that is not much wider
+ * than high it is one line with the current item's toolbar, and goes without the per cent and the overview map for it.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -29,7 +30,8 @@
  */
 
 import type {FitViewOptions} from '../../vendor/xyflow/xyflow.js';
-import type {ActionState} from './commands';
+import {arrangeAction, specOf} from './commands';
+import type {Arrangement} from './mapview';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
@@ -52,6 +54,21 @@ export const TOOLS_ZOOM_WIDE = 0.5;
  * what is in sight of it (visibleheight.ts).
  */
 export const LOW_PAGE = '(max-height: 30rem)';
+
+/** Under this width of a map in a low window, in pixels, two toolbars a finger can press fit one line only once both give way. */
+export const TIGHT = 750;
+
+/**
+ * Whether the map's toolbar and the current item's give way to stand on one line, in a window with no height for two.
+ *
+ * @param {boolean} low Whether the window is a low one.
+ * @param {number} width The map's width, in pixels.
+ * @returns {boolean} Whether they do.
+ */
+export const isTight = (low: boolean, width: number): boolean => low && width < TIGHT;
+
+/** Under this width of a map, in pixels, a manager's toolbar would leave it with all of its buttons as narrow as they get. */
+export const CRAMPED = 330;
 
 /** How tall that toolbar is, a finger's and a mouse's, with the gap under it, in pixels. */
 const FAR_ROOM = {coarse: 60, fine: 42};
@@ -110,13 +127,15 @@ export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean, boa
     (toolsAway(zoom, stacked, coarse, board) ? 0 : (coarse ? 48 : 32) / zoom);
 
 /** A tool of the toolbar. */
-export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'expandall' | 'collapseall' | 'relate';
+export type ToolId = 'zoomout' | 'percent' | 'zoomin' | 'fit' | 'minimap' | 'pickarea' | 'arrange' | 'relate';
 
 /** One button. */
 export type Tool = {
     id: ToolId,
     // A Font Awesome class, or the words drawn in its place.
     icon?: string,
+    // Whether the icon points to a side, which is the other one in a page written right to left.
+    turns?: boolean,
     text?: string,
     // The word beside the icon, part of the name, where there is room for it.
     word?: string,
@@ -126,6 +145,13 @@ export type Tool = {
     disabled: boolean,
     // On or off, for one that stays pressed.
     pressed?: boolean,
+    // It opens a menu (ArrangeButton.tsx).
+    opens?: 'menu',
+};
+
+/** What each arrangement is called. */
+export const ARRANGE_LABELS: Record<Arrangement, keyof Labels> = {
+    columns: 'hubv2_arrange_columns', board: 'hubv2_arrange_board',
 };
 
 /** What the toolbar is drawn from. */
@@ -136,17 +162,32 @@ export type ToolFacts = {
     minimap: boolean,
     // Picking by area: whether it is on, and whether it can be used now; absent for a reader, and where only a finger points.
     area?: {on: boolean, usable: boolean} | null,
-    // Relating by pressing two: whether it is on, whether there is anything to relate, and whether its word has room; absent for a
-    // reader.
-    relate?: {on: boolean, usable: boolean, worded: boolean} | null,
-    // Whether the tree is not drawn beside the map.
-    alone: boolean,
+    // How the map is arranged, and whether there is anything to arrange; absent where nothing is said of it.
+    arrange?: {now: Arrangement, usable: boolean} | null,
+    // Relating by pressing two: whether it is on, and whether there is anything to relate; absent for a reader.
+    relate?: {on: boolean, usable: boolean} | null,
+    // Whether the words of those two have room, whether the toolbar gives way to share its line (isTight()), and whether the map is
+    // hardly wide enough for it (CRAMPED); not when not said.
+    worded?: boolean,
+    tight?: boolean,
+    cramped?: boolean,
     // Whether the workspace is narrow, and whether the map stands over the whole tree there; neither when not said.
     stacked?: boolean,
     whole?: boolean,
-    // The registry's decision on the two actions on the whole tree.
-    expand: ActionState,
-    collapse: ActionState,
+};
+
+/**
+ * The button of how the map is arranged: the one in force, by its icon and its name.
+ *
+ * @param {object} labels The labels.
+ * @param {object} arrange It, and whether there is anything to arrange.
+ * @param {boolean} worded Whether its word has room.
+ * @returns {object} The button.
+ */
+const arrangeTool = (labels: Labels, {now, usable}: {now: Arrangement, usable: boolean}, worded: boolean): Tool => {
+    const [{icon, turns}, word] = [specOf(arrangeAction(now)), labels[ARRANGE_LABELS[now]]];
+    const name = fill(labels.hubv2_arrange_now, word);
+    return {id: 'arrange', icon, turns, name, tip: name, word: worded ? word : undefined, disabled: !usable, opens: 'menu'};
 };
 
 /**
@@ -157,12 +198,7 @@ export type ToolFacts = {
  * @returns {Array} The groups.
  */
 export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
-    const {percent, minimap, area, relate, alone, stacked, whole: framed, expand, collapse} = facts;
-    const whole: Tool[] = ([
-        {id: 'expandall', icon: 'fa-angles-down', name: labels.managecompetencies_expandall, state: expand},
-        {id: 'collapseall', icon: 'fa-angles-up', name: labels.managecompetencies_collapseall, state: collapse},
-    ] as const).filter(({state}) => alone && state !== 'hidden')
-        .map(({state, ...tool}) => ({...tool, tip: tool.name, disabled: state === 'disabled'}));
+    const {percent, minimap, area, arrange, relate, worded = false, tight = false, cramped = false, stacked, whole: framed} = facts;
     const zoom: Tool[] = [
         {id: 'zoomout', icon: 'fa-minus', name: labels.hubv2_zoomout, tip: fill(labels.hubv2_zoomtip, labels.hubv2_zoomout),
             disabled: percent <= ZOOM.min * 100},
@@ -174,7 +210,7 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
     const picks: Tool[] = area ? [{id: 'pickarea', icon: 'fa-object-group', name: labels.hubv2_area, tip: labels.hubv2_area,
         disabled: !area.usable, pressed: area.on}] : [];
     const links: Tool[] = relate ? [{id: 'relate', icon: 'fa-share-nodes', name: labels.hubv2_relate, tip: labels.hubv2_relate,
-        word: relate.worded && !stacked ? labels.hubv2_relate_short : undefined, disabled: !relate.usable,
+        word: worded && !stacked ? labels.hubv2_relate_short : undefined, disabled: !relate.usable,
         pressed: relate.on}] : [];
     if (stacked) {
         // The same button there and back: from the whole tree a name is seven presses of "+" away.
@@ -182,13 +218,17 @@ export const mapTools = (labels: Labels, facts: ToolFacts): Tool[][] => {
         return [[...zoom.filter(({id}) => id !== 'percent'),
             {id: 'fit', icon: framed ? 'fa-crosshairs' : 'fa-maximize', name, tip: name, disabled: false}, ...picks, ...links]];
     }
+    const ways: Tool[] = arrange ? [arrangeTool(labels, arrange, worded)] : [];
     const view: Tool[] = [
         {id: 'fit', icon: 'fa-maximize', name: labels.hubv2_fitview, tip: labels.hubv2_fitview, disabled: false},
         {id: 'minimap', icon: 'fa-map', name: labels.hubv2_minimap, tip: labels.hubv2_minimap, disabled: false,
             pressed: minimap},
         ...picks,
     ];
-    return [zoom, view, whole, links].filter((group) => group.length > 0);
+    // The per cent only tells, but for the way back to 100 %, and the overview map would cover a low one.
+    const gone = [...(tight || cramped ? ['percent'] : []), ...(tight ? ['minimap'] : [])];
+    return [zoom, view, [...ways, ...links]].map((group) => group.filter(({id}) => !gone.includes(id)))
+        .filter((group) => group.length > 0);
 };
 
 /** How far the cards stand from the map's sides as the whole tree is framed, and at least a relation's line, in pixels. */

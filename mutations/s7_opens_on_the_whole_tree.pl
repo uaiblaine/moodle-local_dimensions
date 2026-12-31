@@ -1,1 +1,1 @@
-s/if \(!column \|\| !measure\) \{/if (column || !measure) {/;
+s/const to = measure && column \?/const to = measure \&\& false ?/;

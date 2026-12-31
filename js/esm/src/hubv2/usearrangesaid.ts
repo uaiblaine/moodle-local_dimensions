@@ -1,0 +1,80 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Says how the map is arranged once somebody has chosen it, whatever they chose it by: the menu, a command, the view options.
+ *
+ * Its name and how many competencies there are go to the workspace's one live region, at once. What the board does not show, and
+ * why its columns are no domains, is known only when it has been read: that goes to a region of its own, or it would take the place
+ * of the first before that was heard. Each is said once for a choice, and never for the arrangement the page opened with.
+ *
+ * @module     local_dimensions/hubv2/usearrangesaid
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useEffect, useRef, useState} from 'react';
+import type {MapNote} from './boardnote';
+import type {Arrangement} from './mapview';
+import {fillCount} from './strings';
+import type {Labels} from './strings';
+import {ARRANGE_LABELS} from './toolgroups';
+
+/** What there is to say. */
+export type ArrangeFacts = {
+    // What was chosen, and how many competencies the structure has.
+    chosen: Arrangement,
+    count: number,
+    // Whether the board is still being read, and what is written on it then.
+    reading: boolean,
+    note: MapNote | null,
+};
+
+/**
+ * Announce the arrangement.
+ *
+ * @param {object} labels The labels.
+ * @param {object} facts What there is to say.
+ * @param {Function} say Says it to assistive technology.
+ * @returns {string} What a live region of its own has: what is said of a wait, else what is said after the choice; '' for nothing.
+ */
+export const useArrangeSaid = (labels: Labels, {chosen, count, reading, note}: ArrangeFacts, say: (words: string) => void
+): string => {
+    const said = useRef(chosen);
+    const latest = useRef({labels, count, say});
+    latest.current = {labels, count, say};
+    // Whether what is written on it is still to be said, and what was.
+    const [owed, setOwed] = useState(false);
+    const [after, setAfter] = useState('');
+    useEffect(() => {
+        if (chosen === said.current) {
+            return;
+        }
+        said.current = chosen;
+        const now = latest.current;
+        now.say(`${now.labels[ARRANGE_LABELS[chosen]]}. ${fillCount(now.labels, 'hubv2_competencies', now.count)}.`);
+        setAfter('');
+        setOwed(true);
+    }, [chosen]);
+    // Read once nothing is waited for any more, when it is of no wait.
+    const text = note?.text ?? '';
+    useEffect(() => {
+        if (owed && !reading) {
+            setOwed(false);
+            setAfter(text);
+        }
+    }, [owed, reading, text]);
+    return note?.waits ? note.text : after;
+};

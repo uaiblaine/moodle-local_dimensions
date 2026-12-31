@@ -73,6 +73,7 @@ const failBranch = /* @__PURE__ */ __name((tree, id) => {
   return next;
 }, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
+const knownCount = /* @__PURE__ */ __name((tree) => [ROOT, ...Object.keys(tree.nodes).map(Number)].reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0), "knownCount");
 const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   if (id === ROOT || isExpanded(tree, id) === open) {
     return tree;
@@ -202,6 +203,7 @@ export {
   isExpanded,
   isWithin,
   joinPage,
+  knownCount,
   missingBranches,
   neighbourOf,
   openParents,

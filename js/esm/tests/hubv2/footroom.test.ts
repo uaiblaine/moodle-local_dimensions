@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FAR_WIDTH, comingRoom, footHeight, wholeZoom} from '../../src/hubv2/footroom';
+import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, wholeZoom} from '../../src/hubv2/footroom';
 import type {FarFacts} from '../../src/hubv2/footroom';
 import {boxesAt} from './boxes';
 
@@ -88,6 +88,14 @@ describe('the room of the toolbar that comes to the foot', () => {
         expect([room(TALL, {opens: true}), room(far, {opens: true}), room(far, {opens: false})]).toEqual([0, 42, 0]);
         expect([room(near, {opens: true, coarse: true}), room(TALL, {opens: true, coarse: true}), room(TALL, {coarse: true})])
             .toEqual([0, 60, 0]);
+    });
+
+    it('is none in a low window where both toolbars give way to one line, and as elsewhere where they do not', () => {
+        // The map of a phone lying down beside the panel, whose own toolbar gave way: a finger's.
+        const low = (width: number, own: number, facts: Partial<FarFacts> = {}): number =>
+            comingRoom(mapOf(width, [own], 52), TALL, {...FACTS, coarse: true, low: true, opens: true, ...facts});
+        expect([low(450, 246), low(450, 246, {low: false})]).toEqual([0, 60]);
+        expect(FAR_TIGHT.coarse).toBeLessThan(FAR_WIDTH.coarse.bare);
     });
 
     it('is told alike by a second framing, once the toolbar stands there', () => {

@@ -1,0 +1,58 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * What is written on the map of what it does not show, and why (boardnote.ts).
+ *
+ * All of it where there is room. On a narrow or a low map it gives way once the current item's toolbar stands beside it: it folds
+ * to its few words, a button that unfolds it, and is called by all of it, folded or not. While the board is read it says so, which
+ * a screen reader hears from the workspace.
+ *
+ * @module     local_dimensions/hubv2/MapNote
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useState} from 'react';
+import type {ReactNode} from 'react';
+import type {MapNote as Note} from './boardnote';
+
+/**
+ * The note.
+ *
+ * @param {object} props The note, and whether it gives way.
+ * @returns {ReactNode} It.
+ */
+const MapNote = ({note, gives}: {note: Note, gives: boolean}): ReactNode => {
+    const [opened, setOpened] = useState(false);
+    if (!gives || note.brief === '') {
+        return (
+            <p className="local-dimensions-hubv2-mapnote" data-region="map-note" aria-hidden={note.waits ? true : undefined}>
+                {note.text}
+            </p>
+        );
+    }
+    return (
+        <button type="button" data-region="map-note" aria-label={note.text} aria-expanded={opened}
+            className="local-dimensions-hubv2-mapnote local-dimensions-hubv2-mapnote--folds" onClick={() => setOpened(!opened)}>
+            <span className="local-dimensions-hubv2-mapnote-words">
+                {opened ? note.text : note.brief}{' '}
+                <i className={`fa ${opened ? 'fa-chevron-down' : 'fa-chevron-up'}`} aria-hidden="true" />
+            </span>
+        </button>
+    );
+};
+
+export default MapNote;

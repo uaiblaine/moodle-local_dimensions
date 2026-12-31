@@ -87,7 +87,8 @@ const ENOUGH = 240;
 
 /**
  * Bring a pane into the window by the page, for a person who is led to something on it, where little of it is in sight: its top
- * right under the workspace's bar, or under the site's in a low window, whose height is all for the pane. A press never does this.
+ * right under the workspace's bar, or under the site's in a low window, whose height is all for the pane. A press on the pane never
+ * does this.
  *
  * @param {HTMLElement} pane The pane.
  * @returns {void}

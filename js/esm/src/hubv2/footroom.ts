@@ -28,7 +28,7 @@
 
 import {opensOnCard, stepOf} from './cardstep';
 import type {Rect} from './keynav';
-import {farRoom, fitOptions, toolsZoom} from './toolgroups';
+import {farRoom, fitOptions, isTight, toolsZoom} from './toolgroups';
 import {coveredFoot} from './useframing';
 
 /** What is known of the toolbar and of where it would stand. */
@@ -49,6 +49,9 @@ export type FarFacts = {
  * has from the zoom at which a card has none.
  */
 export const FAR_WIDTH = {fine: {bare: 216, opens: 280}, coarse: {bare: 276, opens: 352}};
+
+/** The same where it gives way to share a low window's one line with the map's own (itemtools.fewTools()), with it or without. */
+export const FAR_TIGHT = {fine: 112, coarse: 164};
 
 /** What parts two of the things at the foot, and two of its lines, in pixels. */
 const GAP = 8;
@@ -102,6 +105,19 @@ export const wholeZoom = (boxes: Rect[], map: {width: number, height: number, fo
 };
 
 /**
+ * How wide the toolbar will be.
+ *
+ * @param {boolean} tight Whether it gives way.
+ * @param {boolean} opens Whether the button that opens the children is in it.
+ * @param {boolean} coarse Whether the pointer is a finger.
+ * @returns {number} The width, in pixels.
+ */
+const farWidth = (tight: boolean, opens: boolean, coarse: boolean): number => {
+    const pointer = coarse ? 'coarse' : 'fine';
+    return tight ? FAR_TIGHT[pointer] : FAR_WIDTH[pointer][opens ? 'opens' : 'bare'];
+};
+
+/**
  * How much more of the foot will be covered.
  *
  * @param {HTMLElement|null} canvas The map's box.
@@ -123,9 +139,9 @@ export const comingRoom = (canvas: HTMLElement | null, boxes: Record<string, Rec
     if (zoom >= toolsZoom(false, coarse)) {
         return 0;
     }
-    const wide = coarse ? FAR_WIDTH.coarse : FAR_WIDTH.fine;
     const toolbar = {
-        width: opens && !opensOnCard(stepOf(zoom), coarse) ? wide.opens : wide.bare, height: farRoom(true, false, coarse) - GAP,
+        width: farWidth(isTight(low, map.width), opens && !opensOnCard(stepOf(zoom), coarse), coarse),
+        height: farRoom(true, false, coarse) - GAP,
     };
     // It stands after the map's own toolbar and before the legend (MapFoot.tsx).
     const [own, ...rest] = [...foot.children].map((part) => part.getBoundingClientRect());

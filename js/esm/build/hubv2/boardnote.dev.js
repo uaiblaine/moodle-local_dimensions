@@ -12,13 +12,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { fillObject } from "./strings";
-const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total }) => plan === null ? "" : [
-  ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
-  ...held ? [fillObject(labels.hubv2_board_some, { shown: String(shown), total: String(total) }), labels.hubv2_board_held] : []
-].join(" "), "boardNote");
+const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total }) => {
+  if (plan === null || plan.onedomain === null && !held) {
+    return null;
+  }
+  const some = { shown: String(shown), total: String(total) };
+  return {
+    text: [
+      ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
+      ...held ? [fillObject(labels.hubv2_board_some, some), labels.hubv2_board_held] : []
+    ].join(" "),
+    // What is not there is the first thing to know.
+    brief: held ? fillObject(labels.hubv2_board_some_short, some) : labels.hubv2_board_onedomain_short,
+    waits: false
+  };
+}, "boardNote");
+const waitNote = /* @__PURE__ */ __name((words) => words === "" ? null : { text: words, brief: "", waits: true }, "waitNote");
 const walkWords = /* @__PURE__ */ __name((labels, board) => board ? labels.hubv2_a11y_board : `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`, "walkWords");
 export {
   boardNote,
+  waitNote,
   walkWords
 };
 //# sourceMappingURL=boardnote.dev.js.map
