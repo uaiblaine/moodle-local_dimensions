@@ -41,6 +41,9 @@ Version `2026100584`.
 
 Version `2026100584`.
 
+- **Steps of the zoom add up, however fast they are pressed.** A press while the step before was still going cut it short: four presses on *Zoom out*
+  ended at up to 70 % and not at 48 %. *Fit everything* goes to its end as well when a key or a step is pressed on its way, and what was
+  pressed goes on from there.
 - In the dark mode of the family's theme the words on the usage lens's middle step had a contrast of 2.65 to 1; they have 7.9. With core's dark mode they
   were readable and are.
 - On a phone, a form or another window of the hub that was closed with the keyboard up left the page scrolled, with the item it was opened from out of

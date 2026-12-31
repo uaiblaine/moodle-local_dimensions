@@ -246,7 +246,7 @@ import { useExpanded, useExpandedVisit } from "./useexpanded";
 import { useEmptied, useFilling } from "./usefilling";
 import { FLOATS_PROPERTY, useFloats } from "./usefloats";
 import { stageOf, useFrameFocus } from "./useframefocus";
-import { cardAim, centreAim, measureMap, useFraming, useLowMap } from "./useframing";
+import { ZOOM_STEP, cardAim, centreAim, measureMap, useFraming, useLowMap } from "./useframing";
 import { useLastInput } from "./uselastinput";
 import { useLastPane } from "./uselastpane";
 import { useLensSaid } from "./uselenssaid";
@@ -3716,13 +3716,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const runMapTool = /* @__PURE__ */ __name((id) => {
     switch (id) {
       case "zoomin":
-        framing.zoom((duration) => flow.zoomIn({ duration }));
+        framing.zoom((zoom) => zoom * ZOOM_STEP);
         break;
       case "zoomout":
-        framing.zoom((duration) => flow.zoomOut({ duration }));
+        framing.zoom((zoom) => zoom / ZOOM_STEP);
         break;
       case "percent":
-        framing.zoom((duration) => flow.zoomTo(1, { duration }));
+        framing.zoom(() => 1);
         break;
       case "fit":
         framing.fit();

@@ -1,1 +1,1 @@
-s/await way\.move\((viewMotion\(time, latest\.current\.cards \?\? 0\))\)\.catch\(\(\) => null\);/way.move($1).catch(() => null);\n                await new Promise((over) => window.setTimeout(over, time + 50));/;
+s/const end = way\.move\((viewMotion\(time, latest\.current\.cards \?\? 0\))\)\.catch\(\(\) => null\);/way.move($1).catch(() => null);\n                const end = new Promise((over) => window.setTimeout(over, time + 50));/;

@@ -1,1 +1,1 @@
-s/if \(!framing\.current\) \{\n            return leave/if (framing) {\n            return leave/;
+s/const first = framing\.current\?\.over;/const first = undefined;/;

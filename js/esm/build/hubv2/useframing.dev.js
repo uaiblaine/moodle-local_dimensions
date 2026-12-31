@@ -19,7 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CARD } from "./graph";
 import { branchTarget, middleTarget, panTarget } from "./keynav";
 import { openingView } from "./openingview";
-import { fitOptions } from "./toolgroups";
+import { ZOOM, fitOptions } from "./toolgroups";
 import { viewMotion } from "./motion";
 import { pageShift } from "./outlinerows";
 import { pageSight } from "./scroller";
@@ -109,6 +109,7 @@ const centreAim = /* @__PURE__ */ __name((card, bare) => (from, { view, obstacle
   return box && { ...middleTarget(box, zoom, view, obstacles, void 0, bare), zoom };
 }, "centreAim");
 const AT_ONCE = { duration: 0 };
+const ZOOM_STEP = 1.2;
 const firstView = /* @__PURE__ */ __name(() => {
   let end;
   const over = new Promise((resolve) => {
@@ -127,6 +128,8 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   const waited = useRef(false);
   const framing = useRef(null);
   const placing = useRef(null);
+  const wholeway = useRef(null);
+  const waiting = useRef(null);
   const whole = useRef(null);
   const over = useRef(0);
   const fit = useCallback((motion) => {
@@ -194,7 +197,12 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       const way = plan();
       if (way) {
         placing.current = way;
-        await way.move(viewMotion(time, latest.current.cards ?? 0)).catch(() => null);
+        const end = way.move(viewMotion(time, latest.current.cards ?? 0)).catch(() => null);
+        wholeway.current = way.to ? null : end;
+        await end;
+        if (wholeway.current === end) {
+          wholeway.current = null;
+        }
         if (placing.current !== way) {
           return;
         }
@@ -202,18 +210,27 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       }
       retake.current();
     }, "leave");
-    if (!framing.current) {
+    const first = framing.current?.over;
+    if (!first && !wholeway.current) {
       return leave();
     }
-    const waits = { to: null };
+    const waits = waiting.current ?? { to: null };
+    waiting.current = waits;
     placing.current = waits;
-    return framing.current.over.then(() => {
-      if (placing.current !== waits) {
-        return void 0;
+    const leaveAfter = /* @__PURE__ */ __name(async () => {
+      await first;
+      while (wholeway.current) {
+        await wholeway.current;
       }
-      placing.current = null;
-      return leave();
-    });
+      if (waiting.current !== waits) {
+        return;
+      }
+      if (placing.current === waits) {
+        placing.current = null;
+      }
+      await leave();
+    }, "leaveAfter");
+    return leaveAfter();
   }, []);
   const staysWhole = useCallback((viewport) => {
     const { canvas, opening } = latest.current;
@@ -248,6 +265,8 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     const before = stood.current;
     if (!measure) {
       placing.current = null;
+      waiting.current = null;
+      wholeway.current = null;
       framing.current?.end();
       framing.current = null;
     }
@@ -300,6 +319,26 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       }
     };
   }, [drawn, take]);
+  const sendTo = useCallback((way, aim) => travel(PLACING[way], () => {
+    const { flow, canvas } = latest.current;
+    const measure = measureMap(canvas.current);
+    const from = placing.current?.to ?? flow.getViewport();
+    const point = measure && aim(from, measure);
+    if (!measure || !point) {
+      return null;
+    }
+    const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
+    return {
+      to,
+      /**
+       * Take it there.
+       *
+       * @param {object} motion How it goes.
+       * @returns {Promise} Resolves then.
+       */
+      move: /* @__PURE__ */ __name((motion) => flow.setViewport(to, motion), "move")
+    };
+  }), [travel]);
   return useMemo(() => ({
     /**
      * Over the whole tree, or back from there where the first view is another: on a narrow workspace, or in a low window.
@@ -312,49 +351,24 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       travel(PLACING.way, () => ({ to: null, move })).catch(() => null);
     }, "fit"),
     /**
-     * To an aim, asked of where the map will stand: on its way it only passes by.
+     * To an aim.
      *
      * @param {Function} aim The aim.
      * @param {string} way Whether it leads somebody there, or brings a card into sight.
      * @returns {Promise} Resolves once it is there; at once where it stays.
      */
-    go: /* @__PURE__ */ __name((aim, way = "card") => travel(PLACING[way], () => {
-      const { flow, canvas } = latest.current;
-      const measure = measureMap(canvas.current);
-      const from = placing.current?.to ?? flow.getViewport();
-      const point = measure && aim(from, measure);
-      if (!measure || !point) {
-        return null;
-      }
-      const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
-      return {
-        to,
-        /**
-         * Take it there.
-         *
-         * @param {object} motion How it goes.
-         * @returns {Promise} Resolves then.
-         */
-        move: /* @__PURE__ */ __name((motion) => flow.setViewport(to, motion), "move")
-      };
-    }), "go"),
+    go: /* @__PURE__ */ __name((aim, way = "card") => sendTo(way, aim), "go"),
     /**
-     * By a step of the zoom, which stays over the map's middle and is no flight on a map of any size.
+     * To another zoom, over the map's middle: of the zoom it will have, since the next press comes before the step is over.
      *
-     * @param {Function} move What takes it, given the time or none.
+     * @param {Function} by The zoom, given that one.
      * @returns {void}
      */
-    zoom: /* @__PURE__ */ __name((move) => {
-      travel(PLACING.step, () => ({
-        to: null,
-        /**
-         * Take it there.
-         *
-         * @param {object} motion How it goes.
-         * @returns {Promise} Resolves then.
-         */
-        move: /* @__PURE__ */ __name((motion) => move(motion.duration), "move")
-      })).catch(() => null);
+    zoom: /* @__PURE__ */ __name((by) => {
+      sendTo("step", (from, { view }) => {
+        const zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, by(from.zoom)));
+        return zoom === from.zoom ? null : { x: (view.width / 2 - from.x) / from.zoom, y: (view.height / 2 - from.y) / from.zoom, zoom };
+      }).catch(() => null);
     }, "zoom"),
     /**
      * Whether a view is that of the whole tree.
@@ -363,10 +377,11 @@ const useFraming = /* @__PURE__ */ __name((options) => {
      * @returns {boolean} Whether it is.
      */
     isWhole: /* @__PURE__ */ __name((view) => sameView(whole.current, view), "isWhole")
-  }), [travel, fit, show]);
+  }), [travel, sendTo, fit, show]);
 }, "useFraming");
 export {
   OVERLAYS,
+  ZOOM_STEP,
   cardAim,
   centreAim,
   coveredFoot,

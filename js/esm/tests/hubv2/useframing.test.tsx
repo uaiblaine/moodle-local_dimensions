@@ -26,7 +26,8 @@ import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
-import {OVERLAYS, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import {ZOOM} from '../../src/hubv2/toolgroups';
+import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import type {MapBack} from '../../src/hubv2/useview';
@@ -40,7 +41,7 @@ let beside: {cards: number, over: number, rtl: boolean};
 let bare: Rect | null;
 let frames: (() => void)[];
 let refit: () => void;
-let zoomed: (move: (duration: number) => Promise<unknown>) => void;
+let zoomed: Framing['zoom'];
 let isWhole: (view: Viewport) => boolean;
 let go: Framing['go'];
 // The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
@@ -124,7 +125,7 @@ const glides = (): {been: Viewport[], stop: () => void} => {
             step++;
             const part = steps === 0 ? 1 : Math.min(1, step / steps);
             const [x, y] = [from.x + (next.x - from.x) * part, from.y + (next.y - from.y) * part];
-            view = part === 1 ? next : {x, y, zoom: next.zoom};
+            view = part === 1 ? next : {x, y, zoom: from.zoom + (next.zoom - from.zoom) * part};
             been.push(view);
             if (part === 1) {
                 window.clearInterval(timer);
@@ -378,6 +379,11 @@ describe('a map on its way to a view', () => {
     afterEach(() => {
         jest.useRealTimers();
         [flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
+        flow.fitView.mockReset();
+        flow.fitView.mockImplementation(async() => {
+            view = {...FRAMED};
+            return true;
+        });
         flow.setCenter.mockImplementation(async() => true);
         flow.setViewport.mockImplementation(async(next: Viewport) => {
             view = next;
@@ -546,6 +552,92 @@ describe('a map on its way to a view', () => {
         expect(told).toHaveBeenCalledTimes(12);
         await pass(5000);
         expect([flow.setViewport.mock.calls.length, flow.setCenter.mock.calls.length]).toEqual([6, 1]);
+    });
+
+    it('has each step of the zoom whole, however fast the presses come, over the middle it had', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        glides();
+        view = {x: 100, y: 50, zoom: 1};
+        const press = async(by: (zoom: number) => number): Promise<void> => {
+            act(() => zoomed(by));
+            await pass(50);
+        };
+        for (let at = 1; at <= 4; at++) {
+            await press((zoom) => zoom / ZOOM_STEP);
+        }
+        await pass(1000);
+        const far = 1 / ZOOM_STEP ** 4;
+        expect(view.zoom).toBeCloseTo(far, 10);
+        expect([view.x, view.y].map(Math.round)).toEqual([300 - 200 * far, 250 - 200 * far].map(Math.round));
+        for (let at = 1; at <= 12; at++) {
+            await press((zoom) => zoom / ZOOM_STEP);
+        }
+        await pass(1000);
+        expect(view.zoom).toBe(ZOOM.min);
+        for (let at = 1; at <= 14; at++) {
+            await press((zoom) => zoom * ZOOM_STEP);
+        }
+        await pass(1000);
+        expect(view.zoom).toBe(ZOOM.max);
+        await press(() => 1);
+        await pass(1000);
+        expect(view.zoom).toBe(1);
+    });
+
+    it('goes over the whole tree to the end though it is sent on meanwhile, and from there by each', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        const all = {x: -40, y: -600, zoom: 0.5};
+        view = {x: 0, y: 0, zoom: 1};
+        flow.fitView.mockImplementation(((options: {duration: number}) => flow.setViewport(all, options as never)) as never);
+        act(() => refit());
+        await pass(50);
+        act(() => zoomed((zoom) => zoom / ZOOM_STEP));
+        await pass(50);
+        act(() => zoomed((zoom) => zoom / ZOOM_STEP));
+        const told = jest.fn();
+        act(() => {
+            go(() => ({x: 10, y: 20})).then(told).catch(() => null);
+        });
+        await pass(199);
+        expect([been.filter((stood) => stood === all).length, told.mock.calls.length]).toEqual([0, 0]);
+        await pass(1000);
+        expect(been).toContain(all);
+        const zoom = 0.5 / ZOOM_STEP / ZOOM_STEP;
+        expect(view).toEqual({x: 300 - 10 * zoom, y: 250 - 20 * zoom, zoom});
+        expect(told).toHaveBeenCalledTimes(1);
+        // One that is sent over the whole tree twice, and then on, is over it before that.
+        act(() => refit());
+        await pass(50);
+        act(() => refit());
+        act(() => zoomed((now) => now / ZOOM_STEP));
+        await pass(1500);
+        expect(view.zoom).toBe(0.5 / ZOOM_STEP);
+    });
+
+    it('sends nobody on once the map is gone on its way over the whole tree', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        glides();
+        let over: (is: boolean) => void = () => undefined;
+        flow.fitView.mockImplementationOnce(() => new Promise((resolve) => {
+            over = resolve;
+        }));
+        act(() => refit());
+        const told = jest.fn();
+        act(() => {
+            go(() => ({x: 0, y: 0})).then(told).catch(() => null);
+        });
+        // The next map is there by the time that way ends, and nobody asked for anything on it.
+        rerender(<Canvas room={0} />);
+        rerender(<Canvas room={40} />);
+        await settle();
+        await act(async() => over(true));
+        await pass(1000);
+        expect(told).toHaveBeenCalledTimes(1);
+        expect(flow.setViewport).not.toHaveBeenCalled();
     });
 
     it('is asked from where it stands once a hand has stopped it', async() => {
@@ -809,6 +901,7 @@ describe('the way back to the whole tree', () => {
         await settle();
         flow.fitView.mockClear();
         refit();
+        await act(async() => undefined);
         beside = {cards: 532, over: 100, rtl: false};
         refit();
         delete (HTMLElement.prototype as {clientWidth?: number}).clientWidth;
@@ -915,15 +1008,17 @@ describe('the map of a narrow workspace', () => {
         await settle();
         view = {...FRAMED};
         rerender(<Canvas room={40} shows="moved" />);
-        const step = jest.fn((duration: number) => new Promise((resolve) => {
-            window.setTimeout(resolve, duration);
-        }));
-        zoomed(step);
+        glides();
+        flow.setViewport.mockClear();
+        zoomed((zoom) => zoom);
+        expect(flow.setViewport).not.toHaveBeenCalled();
+        zoomed((zoom) => zoom / ZOOM_STEP);
         foot = 88;
         rerender(<Canvas room={88} shows="moved" />);
         await pass(149);
-        expect([step.mock.calls, flow.setCenter.mock.calls.length]).toEqual([[[150]], 0]);
+        expect(flow.setCenter).not.toHaveBeenCalled();
         await pass(1);
+        expect(view.zoom).toBe(1 / ZOOM_STEP);
         expect(flow.setCenter).toHaveBeenCalledTimes(1);
     });
 });
