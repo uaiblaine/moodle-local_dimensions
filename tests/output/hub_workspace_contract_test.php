@@ -987,4 +987,18 @@ final class hub_workspace_contract_test extends \basic_testcase {
             $this->source('js/esm/src/hubv2/bulk.ts')
         );
     }
+
+    /**
+     * A call asks for no more competencies by their ids than the service answers.
+     *
+     * Change that must make it fail: change the number at one end.
+     *
+     * @return void
+     */
+    public function test_a_call_for_competencies_has_the_services_limit(): void {
+        $this->assertStringContainsString(
+            'export const NODES_MAX = ' . \local_dimensions\external\get_structure_nodes::MAX_COMPETENCIES . ';',
+            $this->source('js/esm/src/hubv2/repository.ts')
+        );
+    }
 }

@@ -54,6 +54,7 @@ import type {Flight, MoveOutcome} from './moves';
 import type {Place} from './movesteps';
 import {track} from './pending';
 import {browse, deleteChecks, deleteCompetency, getNodes, setAppearance} from './repository';
+import type {NodeAnswer} from './repository';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
 import {ROOT, removeNode, replaceNode, settleMove} from './tree';
@@ -201,12 +202,20 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
     const anything = async(): Promise<boolean> => (await browse(frameworkid, ROOT, 0, 1)).total > 0;
 
     /**
+     * Read some competencies as they are now.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with the answers in the same order.
+     */
+    const readNodes = (ids: number[]): Promise<NodeAnswer[]> => getNodes(frameworkid, ids);
+
+    /**
      * Read some competencies again, after core refused something about them all.
      *
      * @param {Array} ids The competencies.
      * @returns {Promise} Resolves with what is left, null when that is not known.
      */
-    const look = (ids: number[]): Promise<Left> => whatIsLeft(ids, getNodes, anything).catch(() => null);
+    const look = (ids: number[]): Promise<Left> => whatIsLeft(ids, readNodes, anything).catch(() => null);
 
     /**
      * Let go of what is gone, and have the tree show where the others are.
@@ -442,7 +451,7 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
             const said = reasonOf(error) || labels.hubv2_bulk_appearance_unknown;
             const words = isRefusal(error) ? await refused(ids, one, said, isopen)
                 : await at().afterSilence(labels.hubv2_bulk_appearance_unknown, async() => {
-                    const left = await whatIsLeft(ids, getNodes, () => Promise.resolve(false));
+                    const left = await whatIsLeft(ids, readNodes, () => Promise.resolve(false));
                     at().commit((current) => (left?.fresh ?? []).reduce((next, node) =>
                         (next.nodes[node.id] ? replaceNode(next, node) : next), current));
                 });

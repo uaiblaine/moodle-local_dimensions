@@ -764,7 +764,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // What relates two competencies and undoes it (userelations.ts), and the lines that show it (usemaplines.tsx), each lent what
     // it needs further down.
     const relationsHost = useRef<RelationsHost | null>(null);
-    const relations = useRelations(labels, moves, relationsHost);
+    const relations = useRelations(labels, framework.id, moves, relationsHost);
     const messagePressed = useSecondClick();
     const linesRef = useRef<MapLines | null>(null);
     const maplinesHost = useRef<MapLinesHost | null>(null);
@@ -1375,7 +1375,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         for (let start = 0; start < missing.length; start += NAME_BATCH) {
             const batch = missing.slice(start, start + NAME_BATCH);
             batch.forEach((id) => naming.current.add(id));
-            track('names', getNodes(batch)).then((answers) => {
+            track('names', getNodes(framework.id, batch)).then((answers) => {
                 const found: Record<number, string> = {};
                 answers.forEach((answer, position) => {
                     const id = batch[position];
@@ -1387,7 +1387,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 return null;
             }).finally(() => batch.forEach((id) => naming.current.delete(id))).catch(notifyError);
         }
-    }, []);
+    }, [framework.id]);
 
     /**
      * Mark the items a change being confirmed touches, unless the same are marked already.
@@ -2036,7 +2036,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @returns {Promise} Resolves with them, null when they cannot be read.
              */
             insights: (again) => (again ? loadInsights() : ensureInsights()).then(() => indexRef.current),
-            read: getNodes,
+            /**
+             * Read some competencies.
+             *
+             * @param {Array} ids The competencies.
+             * @returns {Promise} Resolves with the answers in the same order.
+             */
+            read: (ids) => getNodes(framework.id, ids),
             open: ensureVisible,
             openBranch,
         })).then((first) => {
@@ -4090,7 +4096,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @param {Array} ids The competencies.
              * @returns {Promise} Resolves with the path of each, null for one that is gone.
              */
-            find: async(ids) => (await getNodes(ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
+            find: async(ids) => (await getNodes(framework.id, ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
         },
     };
 
@@ -4808,6 +4814,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // On a board all of them would cross every column.
     const everyline = drawsAll(pairsRead(index), lens === 'relations', linking, board);
     const lines = useMapLines({
+        frameworkid: framework.id,
         labels, rtl, tree, drawn: mapdrawn, index, related, boxes: graph.boxes, relations, current: selected,
         drawnmap: panes.map, narrow: stacked, away, stands: `${coverroom} ${footroom} ${messageroom}`,
         low: window.matchMedia(LOW_PAGE).matches, others: [sheet.open, barlayer !== null, several.mode],

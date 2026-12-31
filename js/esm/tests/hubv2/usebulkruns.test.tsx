@@ -91,7 +91,7 @@ jest.mock('../../src/hubv2/repository', () => ({
     readForMove: (frameworkid: number, wanted: ReadAsk) => core.deps.read(wanted),
     sendMoves: (id: number, calls: MoveCall[]) => core.deps.send(id, calls),
     browse: async(frameworkid: number, parent: number, from: number, count: number) => core.browse(parent, from, count),
-    getNodes: async(ids: number[]) => (await core.deps.read({nodes: ids, pages: []})).nodes,
+    getNodes: async(frameworkid: number, ids: number[]) => (await core.deps.read({nodes: ids, pages: []})).nodes,
     deleteChecks: (ids: number[]) => ask('check', ids, () => ids.map((id) => ({
         candelete: !kept.includes(id), descendants: below(id), parenthasrule: ruled, exact: true,
         templates: 0, plans: 0, courses: 1, users: 0, badges: false, blockedcompetencies: 0,

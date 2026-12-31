@@ -204,6 +204,15 @@ $functions = [
         'ajax' => true,
         'readonlysession' => true,
     ],
+    'local_dimensions_get_structure_nodes' => [
+        'classname' => 'local_dimensions\external\get_structure_nodes',
+        'methodname' => 'execute',
+        'description' => 'Fetch several competencies of one framework by id, each as get_structure_node answers for it.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:competencyview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
     'local_dimensions_list_related_competencies' => [
         'classname' => 'local_dimensions\external\list_related_competencies',
         'methodname' => 'execute',

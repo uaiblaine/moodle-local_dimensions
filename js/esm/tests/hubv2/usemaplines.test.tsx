@@ -131,7 +131,7 @@ const Stage = (start: Start): ReactNode => {
     const moveshost = useRef<MovesHost | null>(null);
     moves = useMoves(labels, 9, false, moveshost);
     const relationshost = useRef<RelationsHost | null>(null);
-    const relations = useRelations(labels, moves, relationshost);
+    const relations = useRelations(labels, 9, moves, relationshost);
     const host = useRef<MapLinesHost | null>(null);
     const drawn = drawnSet(tree);
     const {boxes} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
@@ -139,6 +139,7 @@ const Stage = (start: Start): ReactNode => {
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
     const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
+        frameworkid: 9,
         labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
         drawn, index: start.noindex ? null : index, lens, hidden: start.hidden, current: selected, related,
         boxes, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
@@ -294,7 +295,8 @@ beforeEach(() => {
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
         call: (requests: RelationCall[]) => (requests[0].methodname.includes('_related_') ? core.relate(requests)
-            : requests.map(async({args}) => (await core.deps.read({nodes: [Number(args.competencyid)], pages: []})).nodes[0])),
+            : requests.map(async({args}) => (args.frameworkid === 9
+                ? (await core.deps.read({nodes: args.competencyids as number[], pages: []})).nodes : []))),
     } : {add: async(words: string) => seen.toasts.push(words)}));
 });
 

@@ -44,6 +44,7 @@ import {track} from './pending';
 import {currentFirst, pairName, pairOf} from './relationlines';
 import type {Crowd, Pair, PlacedLine} from './relationlines';
 import {getNodes} from './repository';
+import type {NodeAnswer} from './repository';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {ROOT} from './tree';
@@ -62,6 +63,7 @@ import type {ViewportFeed} from './viewportfeed';
 /** What the lines are drawn from, and where. */
 export type MapLinesFacts = {
     labels: Labels,
+    frameworkid: number,
     rtl: boolean,
     // Whether the map is drawn, and whether the workspace is narrow, which shows one view at a time.
     drawnmap: boolean,
@@ -291,7 +293,7 @@ const useRowAfter = (drawnmap: boolean, host: RefObject<MapLinesHost | null>): (
  */
 export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost | null>): MapLines => {
     const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, first, hidden, current, related,
-        boxes, canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
+        boxes, canmanage, canvas, pressedat, read, subscribe, relations, uses, frameworkid} = facts;
     // Where no map is drawn there is no line either, but for one asked for by its two.
     const lines = useLines({
         drawnmap, tree, drawn, index, current, first, hidden, boxes, rtl, lens, out: relations.out,
@@ -394,6 +396,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
 
     const [listed, setListed] = useState<number[]>([]);
     const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
+        frameworkid,
         /**
          * A competency as the tree or the current one's list has it.
          *
@@ -481,6 +484,14 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     };
 
     /**
+     * Read some competencies as they are now.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with the answers in the same order.
+     */
+    const readNodes = (ids: number[]): Promise<NodeAnswer[]> => getNodes(frameworkid, ids);
+
+    /**
      * Go to one of the two a line joins.
      *
      * @param {number} id The competency.
@@ -489,7 +500,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     const goTo = (id: number): void => {
         const path = above(id);
         close();
-        track('reveal', (path === null ? getNodes([id]).then(([answer]) => (answer.found ? answer.pathids ?? [] : null))
+        track('reveal', (path === null ? readNodes([id]).then(([answer]) => (answer.found ? answer.pathids ?? [] : null))
             : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
     };
 
@@ -522,7 +533,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         }
         const hung = cardOf(line, at().selected(), drawn);
         leave(true);
-        track('uses', openEnds(line.pairs, {tree: at().tree, above, witness, read: getNodes, open: at().open}))
+        track('uses', openEnds(line.pairs, {tree: at().tree, above, witness, read: readNodes, open: at().open}))
             .then(({opened, gone, unread}) => {
                 askCard(hung);
                 if (gone.length > 0) {
