@@ -36,9 +36,11 @@ const viewportFeed = /* @__PURE__ */ __name(() => {
     }, "subscribe")
   };
 }, "viewportFeed");
-const ZOOM_STEPS = [1, 0.75, 0.5, 0.35, 0.25, 0.2];
-const zoomValue = /* @__PURE__ */ __name((zoom) => String(ZOOM_STEPS.find((step) => step <= zoom + 1e-4) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]), "zoomValue");
+const ZOOM_STEPS = [1, 0.75, 0.5, 0.4, 0.34, 0.25, 0.2];
+const HAIR = 1e-4;
+const zoomValue = /* @__PURE__ */ __name((zoom) => String(ZOOM_STEPS.find((step) => step <= zoom + HAIR) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]), "zoomValue");
 export {
+  HAIR,
   ZOOM_STEPS,
   viewportFeed,
   zoomValue

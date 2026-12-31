@@ -134,7 +134,10 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      waits or fails (Skeleton.tsx, Boundary.tsx, usebranches.ts, usesearch.ts), the relations'
                      lines on the map (usemaplines.tsx, LineTools.tsx, relationlines.ts), relating two, or giving one another parent,
                      by two presses, by a line drawn from one card to another and by a search (linkmode.ts, uselinkmode.ts, useconnector.ts,
-                     LinkCapsule.tsx, LinkKinds.tsx, LinkSearch.tsx); bundled into
+                     LinkCapsule.tsx, LinkKinds.tsx, LinkSearch.tsx), a map of thousands (MapCanvas.tsx, mapsize.ts,
+                     keepdrawn.ts, uselastfocus.ts, usefingers.ts,
+                     mapnodes.ts, LineCrowd.tsx), and what is left of a card from far away (cardstep.ts,
+                     cardopens.ts, footroom.ts); bundled into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
@@ -364,15 +367,17 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **Only the mode changes what a press means, never the picks** (`useBulk()`'s `mode`, `clickGesture(keys, mode)`): with some picked by their
   boxes a press goes on selecting. `clear()` ends both, a move ends it, a wide page keeps the picks alone. The dock is there with none
   picked then, so whoever asks what stands at the foot asks `peekDrawn()`.
-- **Under `TOOLS_ZOOM` (75 %) no card of a narrow map carries a toolbar** (`toolgroups.toolsAway()`): it keeps its size and would cover the
-  middle of the card above, where a press opened "Edit" of another. It stands in the map's foot. `toolgroups.test.ts` works the number out from the
-  card, the grid and the button, and a first view never goes under it (`openingview.ts`).
+- **Under `TOOLS_ZOOM` (75 %) no card of a narrow map, and none for a finger, carries a toolbar; under `TOOLS_ZOOM_WIDE` (50 %) none at all**
+  (`toolgroups.toolsAway()`): it keeps its size and would cover the middle of the card above, where a press opened "Edit" of another. It stands
+  in the map's foot. `stylesheet.test.ts` works both numbers out from the card, the grid and the button, and a first view on a column
+  (`openingview.ts`: a narrow workspace, a low window) never goes under the first.
 - **What takes the map somewhere goes through `travel()`** (`framing.go()`, `fit()`, `zoom()` of `useframing.ts`; `hub_javascript_guards_test`
   lists who does not), or what changes at its foot on the way, as the message about a move or the peek of the one just selected, ends the way
   there: a landing in *Change parent* swung and stopped at thirty-four places in forty runs. A way is over when React Flow says so and never by a
   clock, which a slow page outlasts; it leaves once the first view is there; and an aim is asked of where the map will stand, not of where it
   passes. A landing while a press links two goes by the least, elsewhere to the middle (`cardAim()`, `centreAim()`). Whoever is centred on has the
-  map from a branch opened before (`settleReveal()`). Gates: the last section of `mutations/hub_relate.conf`. What is known of its view is
+  map from a branch opened before (`settleReveal()`). How it goes is the door's to say (`viewMotion()`, straight on a large map): a `move` takes
+  what it is given and names no time of its own. Gates: the last section of `mutations/hub_relate.conf`. What is known of its view is
   asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
 - **What sticks to a narrow page's foot joins `COVERS`** (`scroller.ts`) and ends at `--local-dimensions-hubv2-footend`, short of what the
   page floats there. `usefloats.ts` measures it, whoever drew it, and no theme's class is named: a new kind of it is a small fixed box with a
@@ -504,7 +509,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   keyboard, and for the map only when somebody is led to a card on a narrow page (`showPane()`). A card is centred with
   `setViewport()` and a measured width: React Flow's `setCenter()` counts on the width it heard of last, which on opening is of
   before the panes had theirs.
-- **The card is 232 by 72 px, one number in three places**: `CARD` (`graph.ts`), the stylesheet and `GRID` (`layout.ts`), which leaves
+- **The card is 232 by 72 px, one number in three places**: `CARD` (`layout.ts`), the stylesheet and `GRID` beside it, which leaves
   68 and 28 px between cards (`test_a_card_is_the_size_the_layout_counts_on`). A state sets the card's three edge properties
   (width, style, colour), never `border`: the edge is a `::before`, so the text does not move, and the legend's swatch reads
   the same three, but draws a dashed edge at 1 px. Ring and edge are divided by the map's zoom (`usezoom.ts`), the one form the
@@ -516,6 +521,48 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   as it was by its size and by what covered it, never by an old scroll: a card left out of sight stays there. The column headings have no
   ground: the pane is clipped under them, since a ground would cover a card's toolbar. Who follows the map's view subscribes to `viewfeed`;
   React Flow takes one `onMove`.
+- **A place on the map is a box** (`graph.boxes`), and nobody adds `CARD` to one: what reads a card's size reads it there. Two cards are of one
+  column where they end at one edge (`relationline.endEdge()`), wherever each begins.
+- **Past `MANY` (200) cards the map makes only those in sight** (`mapsize.ts`, `mapnodes.ts`), so nothing finds a card by its element: it asks its
+  box, and what has to be there out of sight joins `keepDrawn()` (`keepdrawn.ts`), each with what goes on from it. It leans on two details
+  of the vendored React Flow, which `hub_workspace_contract_test` looks for in its file. Up to 200 nothing of it is passed but which cards stay:
+  the library chooses at once as one more card comes, by the cards it was told of before, and the focus went with its card.
+- **The view goes before the focus** (`beforeFocus` of `roving.ts`): a card that is asked for before the map is there would never be made. Until it is
+  made the focus stays on the card it was on, which has to stay too: a held key was heard by nobody.
+- **The card that had the focus last stays** (`uselastfocus.ts`), wherever the focus went: a dialogue gives it back to the very element, and once
+  that is gone to the selected card, on which the next Delete would act.
+- **A finger's moves go to the element it came down on** (`usefingers.ts`), and to nobody once that is gone: the map stopped under it. So its card
+  stays, and shows what it did as the finger came down (`held` of its data) until it is lifted: what asks for the step in `Nodes.tsx` asks `useStep()`.
+- **A control of a card that a step takes off leaves its focus to the card** (`useOwnFocus()` in `Nodes.tsx`), or no key is heard any more.
+- **On a large map the view goes straight** (`motion.viewMotion()`, asked by `travel()` alone): the library's own way to what is far is a flight that
+  draws back until both ends are seen, and every card was made halfway.
+- **What lies over what on the map is written once** (`maplayers.ts`), as numbers of one stacking context: nothing between the zoomed layer and
+  a line, the crowd or a card makes one of its own (`stylesheet.test.ts`).
+- **Over `LINES_MAX` (400) lines only the current one's, the first chosen's and those being written are elements**; the rest are one path
+  (`relationlines.crowdOf()`, `LineCrowd.tsx`), so whoever looks for a line asks `lines.lines` and never the edges.
+- **`MapCanvas.tsx` holds what the library measures**, or each of its reports would draw the workspace again; what only React Flow is given goes
+  there, and `Hub.tsx` wires it.
+- **What a zoom leaves of a card is `cardstep.stepOf()`'s alone**, for the cards, the map and the legend: what a step does not show is not in the page,
+  or a map of hundreds draws it for nobody. What is only another size or shape of the same parts is the stylesheet's, by `data-zoomstep`.
+- **What is read from far away is 9, 10 or 12 px divided by the zoom** (`scale_ratchet_test`): by the step under it that is up to half as large again, so
+  a new step of `ZOOM_STEPS` is for names that would be cut, and restyles every card as it is crossed.
+- **Where the button that opens a card is, is `cardstep.opensOnCard()`'s to say**, and it is in one place: on the card, or in the toolbar at the
+  foot, which has to be there by then. For a finger on a wide page it was in neither between 50 and 62 %, so `toolsAway()` asks the pointer too
+  (`toolgroups.test.ts` compares the two at every zoom).
+- **The room of the toolbar that comes to the foot is the height the foot will gain** (`footroom.comingRoom()`), its lines filled as the stylesheet
+  wraps them, by the width the toolbar has at the zoom the whole comes to. A line reserved for nothing shows as a second "Fit everything" that
+  enlarges the map.
+- **Nothing one presses is under 24 px on the screen, nor what opens a card under 44 for a finger**, but for a block, which is the card: its box is taken from the zoom, never
+  from what is drawn of it (`-open` and its `::before`; `stylesheet.test.ts` at every whole per cent).
+- **A new look of a lens brings its `reach`** (`lenses.ts`): the strip is what tells it where no word is read, on the card and in the legend. One
+  without a strip is told by its edge, which its swatch has at each step too (`swatchbox-far`, `-block`).
+- **`content-visibility` cuts what hangs out of a row that is in sight** (`tree--many`): what lets something out has it off, as a row with a toolbar.
+- **The ink on the lens's middle step is black or white by that step's own lightness**: it is dark in one dark palette and light in the other, so no
+  token serves both. The `calc()` in that colour stays, or core's right-to-left pass drops the declaration.
+- **A far name is as large as what is free round its card** (12 px over and under, 30 past its end), and has the ring of its focus itself.
+- **What puts the page back after a phone's keyboard is `keepPage()`** (`pagekept.ts`), before the focus returns, and never over a scroll of the
+  person's: Safari moves the page for a field in a layer fixed to the window. Gates of all these since "A place on the map is a box":
+  `mutations/hub_large_map.conf`.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and
   what is told and offered back comes from the two lists, since core answers a new pair and one that was there with the same `true`. The three
   answers are looked at one by one, and a later reading offers no Undo. Core's facts: `tests/fixtures/core_relation_cases.json`, which core
@@ -527,7 +574,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **An end of a relation that is not drawn is the nearest card above it** (`relationlines.endOf()`), told by the tree, else by the current
   one's list, else by the insights' `pathids`: a map just opened has read no branch.
 - **What the pointer marks on the map is a layer of its own** (`LineMarks.tsx`): with the edges or the cards drawn anew for it, a pointer that
-  crosses 5,000 lines takes the browser with it. Over 400 lines there are no dashes (`LINES_MAX`), which are what lines cost.
+  crosses 5,000 lines takes the browser with it.
 - **What stands on the map and is asked for by a key keeps the pane it was asked from** (`LineOrigin`): the canvas is the pane last acted in as
   soon as the focus is in it, and the tree's row would not have it back. `showMap()` comes first: a narrow page may have scrolled past it.
   From the outline of a narrow page the map is drawn for it (`host.draw()`), never before there is a line to show, and gives its place back

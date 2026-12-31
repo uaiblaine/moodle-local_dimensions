@@ -269,6 +269,37 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-far",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&lens=usage&competencyid=86",
+    "caption": "The whole framework from far away: the first level keeps its names, and a strip as long as its use tells each competency's",
+    "actions": [
+      {
+        "click": "button[aria-label=\"Expand the workspace\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-expanded"
+      },
+      {
+        "click": "[data-tool=\"expandall\"]"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": "[data-tool=\"fit\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-reach"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-change-parent",
     "user": "admin",
     "theme": "boost",

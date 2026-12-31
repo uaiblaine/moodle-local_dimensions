@@ -32,9 +32,9 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {Pane} from './focusreturn';
 import type {CanvasEdge} from './graph';
 import type {InsightsIndex} from './insights';
-import type {Point} from './layout';
-import {LINES_MAX, lineEdges, linesOf, loneLine, pairsShown, placeLines, relationLines} from './relationlines';
-import type {Pair, PlacedLine} from './relationlines';
+import type {Rect} from './keynav';
+import {LINES_MAX, crowdOf, lineEdges, linesOf, loneLine, pairsShown, placeLines, relationLines} from './relationlines';
+import type {Crowd, Pair, PlacedLine} from './relationlines';
 import {ancestors} from './tree';
 import type {Tree} from './tree';
 import type {PathItem} from './types';
@@ -54,7 +54,7 @@ export type LinesFacts = {
     current: number | null,
     // What the current competency is related to, null while that is not read.
     related: PathItem[] | null,
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     rtl: boolean,
     // The pairs whose write is out (relationlines.pairName()).
     out: ReadonlySet<string>,
@@ -76,8 +76,9 @@ export type OpenLine = {key: string, among: string[], from: LineOrigin | null, s
 export type Lines = {
     lines: PlacedLine[],
     edges: CanvasEdge[],
-    // Whether there are so many that they are drawn thin.
+    // Whether there are so many that they are drawn thin, and what is then drawn as one instead of being among the edges.
     crowded: boolean,
+    crowd: Crowd | null,
     // The line that is open, its place among those there are to go on to, and those with it, null for none.
     open: (OpenLine & {line: PlacedLine, index: number, round: PlacedLine[]}) | null,
     // Whether one is, as of this moment.
@@ -100,7 +101,7 @@ export type Lines = {
  * @returns {object} The lines.
  */
 export const useLines = (facts: LinesFacts): Lines => {
-    const {drawnmap, tree, drawn, index, lens, first = null, hidden = false, current, related, positions, rtl, out} = facts;
+    const {drawnmap, tree, drawn, index, lens, first = null, hidden = false, current, related, boxes, rtl, out} = facts;
     const [asked, setAsked] = useState<OpenLine | null>(null);
     const relatedpaths = useMemo(() => new Map((related ?? []).map((item) => [item.id, item.pathids])), [related]);
     // The tree is the freshest, for what it has read.
@@ -109,8 +110,11 @@ export const useLines = (facts: LinesFacts): Lines => {
     const joined = useMemo(() => relationLines(!drawnmap || hidden ? [] : pairsShown({
         all: index?.pairs ?? null, lens, first, current, related: related?.map((item) => item.id) ?? null,
     }), {drawn, above}), [drawnmap, hidden, drawn, index, lens, first, current, related, above]);
-    const lines = useMemo(() => placeLines(joined, positions, rtl), [joined, positions, rtl]);
-    const edges = useMemo(() => lineEdges(lines, {current, first, out}), [lines, current, first, out]);
+    const lines = useMemo(() => placeLines(joined, boxes, rtl), [joined, boxes, rtl]);
+    const [edges, crowd] = useMemo(() => {
+        const looks = {current, first, out};
+        return [lineEdges(lines, looks), crowdOf(lines, looks)];
+    }, [lines, current, first, out]);
 
     const lone = asked?.pair;
     const alone = useMemo(() => (lone && !drawnmap ? loneLine(lone) : undefined), [lone, drawnmap]);
@@ -131,7 +135,7 @@ export const useLines = (facts: LinesFacts): Lines => {
         }
     }, [lost]);
     return {
-        lines, edges, open, above,
+        lines, edges, crowd, open, above,
         crowded: lines.length > LINES_MAX,
         /**
          * Whether a line is open.

@@ -12,7 +12,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { CARD, competencyOf } from "./graph";
+import { competencyOf } from "./graph";
 const startsArea = /* @__PURE__ */ __name(({ pointer, button, shift, other, tool, may, onmap }) => may && onmap && pointer !== "touch" && button === 0 && !other && (tool || shift), "startsArea");
 const rectOf = /* @__PURE__ */ __name((from, to) => ({
   x: Math.min(from.x, to.x),
@@ -24,12 +24,12 @@ const heldTo = /* @__PURE__ */ __name((point, box) => ({
   x: Math.min(Math.max(point.x, box.left), box.right),
   y: Math.min(Math.max(point.y, box.top), box.bottom)
 }), "heldTo");
-const caught = /* @__PURE__ */ __name((rect, positions, viewport) => {
+const caught = /* @__PURE__ */ __name((rect, boxes, viewport) => {
   const [left, top] = [(rect.x - viewport.x) / viewport.zoom, (rect.y - viewport.y) / viewport.zoom];
   const [right, bottom] = [left + rect.width / viewport.zoom, top + rect.height / viewport.zoom];
-  return Object.entries(positions).flatMap(([key, { x, y }]) => {
+  return Object.entries(boxes).flatMap(([key, { x, y, width, height }]) => {
     const id = competencyOf(key);
-    return id !== null && x <= right && x + CARD.width >= left && y <= bottom && y + CARD.height >= top ? [id] : [];
+    return id !== null && x <= right && x + width >= left && y <= bottom && y + height >= top ? [id] : [];
   });
 }, "caught");
 export {

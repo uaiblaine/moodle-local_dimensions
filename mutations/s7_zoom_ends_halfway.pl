@@ -1,1 +1,1 @@
-s/travel\(PLACING\.step, \(\) => \(\{to: null, move\}\)\)/move(PLACING.step)/;
+s/placing\.current = way;/placing.current = time === PLACING.step ? null : way;/;

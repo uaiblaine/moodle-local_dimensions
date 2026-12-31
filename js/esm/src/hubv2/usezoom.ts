@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The map's canvas carries its zoom for the stylesheet, written past React: a move of the view draws no card again.
+ * The map's canvas carries its zoom for the stylesheet, written past React: a move of the view draws no card again. As a number to
+ * divide by, and as an attribute for what is another shape at one step than at the next (cardstep.ts).
  *
  * @module     local_dimensions/hubv2/usezoom
  * @copyright  2026 Anderson Blaine
@@ -29,6 +30,9 @@ import type {ViewportFeed} from './viewportfeed';
 
 /** The property; the stylesheet declares it on the workspace's root as 1. */
 const ZOOM_PROPERTY = '--local-dimensions-hubv2-zoom';
+
+/** The attribute, with the same value. */
+const ZOOM_ATTRIBUTE = 'data-zoomstep';
 
 /**
  * Write the zoom on the canvas while the map is drawn, only when what the stylesheet takes of it changes.
@@ -62,6 +66,7 @@ export const useZoom = (
             if (value !== written) {
                 written = value;
                 element.style.setProperty(ZOOM_PROPERTY, value);
+                element.setAttribute(ZOOM_ATTRIBUTE, value);
             }
         };
         take(read());

@@ -11,6 +11,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * counter so that Behat waits for it; not once the focus has gone elsewhere meanwhile, as to the toolbar of a line that
  * opened on the map. Where the stop goes after a change is selection.nextStop().
  *
+ * The pane is brought to the item before that is looked for: a large map makes only the cards in sight, and one that is asked for
+ * first would never come. Until it has come the focus is where it was, on an item that such a map has to keep (keepdrawn.ts).
+ *
  * @module     local_dimensions/hubv2/roving
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -49,15 +52,16 @@ const useRoving = /* @__PURE__ */ __name((options) => {
   const focusKey = useCallback((key, flag = true) => {
     makeActive(key);
     window.cancelAnimationFrame(frame.current);
+    let brought = false;
     const attempt = /* @__PURE__ */ __name(() => {
       if (activeRef.current !== key) {
         return true;
       }
+      brought = brought || (latest.current.beforeFocus?.(key, flag) ?? true);
       const element = latest.current.find(key);
       if (!element) {
         return false;
       }
-      latest.current.beforeFocus?.(key, flag);
       own.current = true;
       element.focus({ preventScroll: true });
       own.current = false;

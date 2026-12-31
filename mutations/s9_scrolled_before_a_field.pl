@@ -1,0 +1,1 @@
+s/ \|\| hand \|\| !typed/ || hand/;

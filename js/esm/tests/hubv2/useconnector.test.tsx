@@ -28,18 +28,20 @@ import {useRef} from 'react';
 import {EDGE_WAIT} from '../../src/hubv2/connector';
 import ConnectorLayer from '../../src/hubv2/ConnectorLayer';
 import {CARD, itemOf} from '../../src/hubv2/graph';
+import type {Rect} from '../../src/hubv2/keynav';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 import {useConnector} from '../../src/hubv2/useconnector';
 import {useLinkMode} from '../../src/hubv2/uselinkmode';
 import type {Link, LinkHost} from '../../src/hubv2/uselinkmode';
 import {useLinkPress} from '../../src/hubv2/uselinkpress';
+import {boxesAt} from './boxes';
 
 const labels = Object.fromEntries(KEYS.map((key) => [key, key])) as unknown as Labels;
 // The structure's card, three of a column and one far off, at half their size, 100 px from the window's corner.
-const PLACES: Record<string, {x: number, y: number}> = {
+const PLACES: Record<string, Rect> = boxesAt({
     f: {x: -300, y: 0}, c1: {x: 0, y: 0}, c2: {x: 0, y: 100}, c3: {x: 0, y: 200}, 'm-0': {x: 0, y: 300}, c9: {x: 2000, y: 0},
-};
+});
 const ZOOM = 0.5;
 const write = jest.fn();
 const selected = jest.fn();
@@ -90,7 +92,7 @@ const Stage = ({drawn = true, laid = 'wide'}: {drawn?: boolean, laid?: string}) 
         places: (id) => write(`places ${id}`),
     };
     const connector = useConnector(canvas, link.searching === 'line', {
-        positions: () => places, laid, itemOf, read: () => ({x: 300, y: 0, zoom: ZOOM}), move: moved, rtl: false,
+        boxes: () => places, laid, itemOf, read: () => ({x: 300, y: 0, zoom: ZOOM}), move: moved, rtl: false,
         verdict: link.verdict, draw: link.draw, drop: link.drop, giveUp: link.giveUp, close: link.closed, drawn,
         joins: link.kind === 'parent',
     });
@@ -108,7 +110,7 @@ const Stage = ({drawn = true, laid = 'wide'}: {drawn?: boolean, laid?: string}) 
             {connector.from === null ? null : (
                 <ConnectorLayer labels={labels} kind={link.kind ?? 'relate'} nameOf={(id) => `C${id}`} aim={connector.aim}
                     rests={link.searching === 'line'} layerRef={connector.layer} place={connector.place}
-                    subscribe={() => () => undefined} positions={places}>
+                    subscribe={() => () => undefined} boxes={places}>
                     {() => <i data-testid="search" />}
                 </ConnectorLayer>
             )}
@@ -343,7 +345,7 @@ describe('where the cards move under a pointer that does not', () => {
      * @returns {void}
      */
     const shift = (): void => {
-        places = {...PLACES, c2: PLACES.c3, c3: {x: 0, y: 400}};
+        places = {...PLACES, c2: PLACES.c3, ...boxesAt({c3: {x: 0, y: 400}})};
         redraw();
     };
     const relates = (): unknown[] => [write.mock.calls.flat(), link.first(), link.searching];
@@ -406,7 +408,7 @@ describe('where the cards move under a pointer that does not', () => {
     it('counts as ever where the same card is under it still', () => {
         drag(on('c1'), on('c3'));
         const still = on('c3');
-        places = {...PLACES, c2: {x: 0, y: 500}};
+        places = {...PLACES, ...boxesAt({c2: {x: 0, y: 500}})};
         redraw();
         send('up', still);
         expect(relates()).toEqual([['1-3'], null, null]);
@@ -444,7 +446,7 @@ describe('where the cards move under a pointer that does not', () => {
         // At the map's end, where what is seen of it moves towards c9; the map says so as it moves, which has the line placed.
         const edge = {x: 999, y: 126};
         moved.mockImplementation(() => {
-            places = {...PLACES, c9: {x: 1100, y: 0}};
+            places = {...PLACES, ...boxesAt({c9: {x: 1100, y: 0}})};
             place();
         });
         drag(on('c1'), edge);

@@ -33,10 +33,8 @@ import {ROOT, hasBranch, isExpanded, setExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 
 /**
- * The most competencies "Expand all" shows. Both panes keep every drawn item in the DOM: the map about
- * 14 elements a node, and the map stopped being smooth from about 1,500 nodes (S0.md, measure (c)).
- * At 500 the Both layout draws each one twice and stays well under that, and the walk makes at most
- * one request per parent it opens.
+ * The most competencies "Expand all" shows. The walk makes at most one request per parent it opens, and the outline keeps every
+ * row in the page; of the map, which makes only the cards in sight, it asks nothing.
  */
 export const EXPAND_ALL_BOUND = 500;
 

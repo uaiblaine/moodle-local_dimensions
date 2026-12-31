@@ -28,7 +28,7 @@
 
 import {useLayoutEffect, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
-import type {Point} from './layout';
+import type {Rect} from './keynav';
 import {aimWords} from './linkmode';
 import type {LinkKind} from './linkmode';
 import type {Labels} from './strings';
@@ -47,7 +47,7 @@ export type ConnectorLayerProps = {
     layerRef: RefObject<HTMLDivElement | null>,
     place: () => void,
     subscribe: ViewportFeed['subscribe'],
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     // The search a line opened, hung from its end; none where "Move to" has its place.
     children?: (end: HTMLElement) => ReactNode,
 };
@@ -97,11 +97,11 @@ const wordsOf = ({labels, kind, aim, nameOf}: Pick<ConnectorLayerProps, 'labels'
  * @returns {ReactNode} The layer.
  */
 const ConnectorLayer = (props: ConnectorLayerProps): ReactNode => {
-    const {aim, rests, layerRef, place, subscribe, positions, children} = props;
+    const {aim, rests, layerRef, place, subscribe, boxes, children} = props;
     const [end, setEnd] = useState<HTMLElement | null>(null);
     const [look, words] = [lookOf(aim), wordsOf(props)];
     // Before it is painted, and as what it is drawn between moves.
-    useLayoutEffect(place, [place, positions, words, rests]);
+    useLayoutEffect(place, [place, boxes, words, rests]);
     useLayoutEffect(() => subscribe(place), [subscribe, place]);
     return (
         <>

@@ -27,7 +27,9 @@ import type {ReactNode} from 'react';
 import type {LegendView} from '../../src/hubv2/legendview';
 import MapFoot, {NARROW, WORDED} from '../../src/hubv2/MapFoot';
 import {specOf} from '../../src/hubv2/commands';
+import type {ItemTools} from '../../src/hubv2/itemtools';
 import type {Labels} from '../../src/hubv2/strings';
+import type {ToolOpens} from '../../src/hubv2/Toolbar';
 
 jest.mock('../../vendor/xyflow/xyflow.js', () => ({MiniMap: () => <div data-testid="minimap" />}));
 
@@ -46,9 +48,10 @@ let resized: (() => void)[] = [];
  *     toolbar or a line's stands here.
  * @returns {ReactNode} The foot.
  */
-const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false}:
-    {drawn?: boolean, lens?: boolean, stacked?: boolean, far?: boolean, line?: boolean,
-        overview?: boolean}): ReactNode => {
+const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false, opens,
+    tools = {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}}:
+    {drawn?: boolean, lens?: boolean, stacked?: boolean, far?: boolean, line?: boolean, overview?: boolean, opens?: ToolOpens,
+        tools?: ItemTools | null}): ReactNode => {
     const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
@@ -57,8 +60,7 @@ const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line =
                 facts={{alone: false, stacked, expand: 'enabled', collapse: 'enabled', relate: {on: false, usable: true}}}
                 read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
                 onMinimap={setMinimap} onRoom={onRoom}
-                far={far ? {name: 'Resources', menuopen: false, onPress,
-                    tools: {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}} : null}
+                far={far ? {name: 'Resources', menuopen: false, onPress, tools, opens} : null}
                 line={line ? <div role="toolbar" aria-label="A line" /> : null}
                 legend={lens ? {labels, view: VIEW, onList: jest.fn(), onRetry: jest.fn(), lensRef} : null} />
         </div>
@@ -139,6 +141,15 @@ describe('the foot on a narrow workspace', () => {
         expect(onPress.mock.calls.map(([action]) => action)).toEqual(['edit']);
         rerender(<Canvas stacked />);
         expect(foot.children).toHaveLength(2);
+    });
+
+    it('has there what opens the card alone for who has no action on it', () => {
+        const run = jest.fn();
+        render(<Canvas far tools={null} opens={{label: 'Expand it', count: 2, expanded: false, icon: 'x', run}} />);
+        const bar = screen.getByRole('toolbar', {name: 'hubv2_actionsof'});
+        expect(bar.querySelectorAll('button')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', {name: 'Expand it'}));
+        expect(run).toHaveBeenCalledTimes(1);
     });
 });
 

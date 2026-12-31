@@ -25,9 +25,10 @@ import {
     EDGE_STEP, ROUND, WORDS, cardNear, edgePoint, edgeStep, jointOf, spreadOf, wordsBack, wordsOver,
 } from '../../src/hubv2/connector';
 import {CARD} from '../../src/hubv2/graph';
+import {boxesAt} from './boxes';
 
 // Two cards of a column, 28 px apart as the map has them, and one of the next.
-const CARDS = {c1: {x: 0, y: 0}, c2: {x: 0, y: CARD.height + 28}, c3: {x: CARD.width + 68, y: 0}};
+const CARDS = boxesAt({c1: {x: 0, y: 0}, c2: {x: 0, y: CARD.height + 28}, c3: {x: CARD.width + 68, y: 0}});
 
 describe('the card under a point', () => {
     it.each<[string, [number, number], string | null]>([
@@ -43,9 +44,15 @@ describe('the card under a point', () => {
     });
 
     it('is the nearer of two whose round meets', () => {
-        const close = {one: {x: 0, y: 0}, other: {x: 0, y: CARD.height + 10}};
+        const close = boxesAt({one: {x: 0, y: 0}, other: {x: 0, y: CARD.height + 10}});
         expect(cardNear({x: 5, y: CARD.height + 3}, close)).toBe('one');
         expect(cardNear({x: 5, y: CARD.height + 7}, close)).toBe('other');
+    });
+
+    it('is found by its own size', () => {
+        const small = boxesAt({low: {x: 0, y: 0, width: 100, height: 40}});
+        expect([cardNear({x: 100 + ROUND, y: 20}, small), cardNear({x: 101 + ROUND, y: 20}, small)]).toEqual(['low', null]);
+        expect([cardNear({x: 50, y: 40 + ROUND}, small), cardNear({x: 50, y: 41 + ROUND}, small)]).toEqual(['low', null]);
     });
 });
 
@@ -128,6 +135,9 @@ it('takes the cards together as the window has them', () => {
     expect(spreadOf(CARDS, {x: 10, y: 20, zoom: 0.5}, {x: 100, y: 200})).toEqual({
         left: 110, right: 110 + (2 * CARD.width + 68) / 2, top: 220, bottom: 220 + (2 * CARD.height + 28) / 2,
     });
+    // One that is larger ends further out.
+    expect(spreadOf({...CARDS, ...boxesAt({c4: {x: 0, y: 0, width: 900, height: 700}})}, {x: 0, y: 0, zoom: 1}, {x: 0, y: 0}))
+        .toEqual({left: 0, right: 900, top: 0, bottom: 700});
 });
 
 describe('what a press on a card does is told', () => {

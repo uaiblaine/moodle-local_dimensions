@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {REDUCED_MOTION, motionDuration, prefersReducedMotion} from '../../src/hubv2/motion';
+import {REDUCED_MOTION, motionDuration, prefersReducedMotion, viewMotion} from '../../src/hubv2/motion';
 
 /**
  * Make the system answer the reduced-motion query.
@@ -47,5 +47,12 @@ describe('motion', () => {
         expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
         system(false);
         expect(motionDuration(300)).toBe(300);
+    });
+
+    it('goes straight where it leads on a large map, and as the library has it on another', () => {
+        system(false);
+        expect([viewMotion(200, 201), viewMotion(200, 200)]).toEqual([{duration: 200, interpolate: 'linear'}, {duration: 200}]);
+        system(true);
+        expect(viewMotion(200, 201)).toMatchObject({duration: 0});
     });
 });

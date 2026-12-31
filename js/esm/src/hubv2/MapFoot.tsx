@@ -16,11 +16,12 @@
  * What stands at the map's foot: the toolbar at the start; at the end the overview map, while it is asked for, over the legend
  * of the lens.
  *
- * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit
- * one line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the
- * legend is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
+ * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit one
+ * line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the legend
+ * is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
  * overview map, the legend is folded whatever the map's width, and over the map's toolbar stands the current card's while the cards
- * are too small to carry it (toolgroups.toolsAway()).
+ * are too small to carry it (toolgroups.toolsAway()); on a wide one it stands beside that toolbar, and over it only where both do
+ * not fit one line.
  *
  * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
  *
@@ -38,7 +39,7 @@ import MapTools from './MapTools';
 import type {MapToolsProps} from './MapTools';
 import type {ItemTools} from './itemtools';
 import {Toolbar} from './Toolbar';
-import type {ToolPress} from './Toolbar';
+import type {ToolOpens, ToolPress} from './Toolbar';
 import type {ToolId} from './toolgroups';
 import {useRoom} from './useroom';
 
@@ -51,13 +52,17 @@ export const NARROW = 400;
 /** Under this one the word of a tool of the map's goes, and its icon stays (the Design System's canvas toolbar). */
 export const WORDED = 480;
 
+/** The toolbar of who may do nothing to a card but open it. */
+const NO_TOOLS: ItemTools = {actions: [], primary: null, replaces: false};
+
 /** The foot's props. */
 export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     facts: Omit<MapToolsProps['facts'], 'minimap' | 'relate'> & {relate?: {on: boolean, usable: boolean} | null},
     minimap: boolean,
     onMinimap: (shown: boolean) => void,
-    // The current card's toolbar while it stands here, with the card's name, null while it does not.
-    far?: {name: string, tools: ItemTools, menuopen: boolean, onPress: ToolPress} | null,
+    // The current card's toolbar while it stands here, with the card's name, null while it does not; and what opens the card's
+    // children, which is all of it for a reader.
+    far?: {name: string, tools: ItemTools | null, menuopen: boolean, onPress: ToolPress, opens?: ToolOpens | null} | null,
     // The toolbar of the relation's line that is open while it stands here, null while it does not: it has the place of the card's.
     line?: ReactNode,
     // The legend, null without a lens.
@@ -150,8 +155,8 @@ const MapFoot = (props: MapFootProps): ReactNode => {
             {line}
             {far && !line ? (
                 <div className="local-dimensions-hubv2-fartools">
-                    <Toolbar labels={labels} name={far.name} tools={far.tools} row={false} menuopen={far.menuopen} rtl={rtl}
-                        onPress={far.onPress} />
+                    <Toolbar labels={labels} name={far.name} tools={far.tools ?? NO_TOOLS} row={false} menuopen={far.menuopen}
+                        rtl={rtl} onPress={far.onPress} opens={far.opens} menu={far.tools !== null} />
                 </div>
             ) : null}
             {minimap || legend ? (

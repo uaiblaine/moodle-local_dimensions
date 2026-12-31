@@ -61,6 +61,9 @@ export const BUCKET_CLASSES: Record<Bucket, string> = {
     used: 'local-dimensions-hubv2-lens-used',
 };
 
+/** The strip of each bucket. The three steps are told apart by it; under presence counts there is one, whole. */
+export const BUCKET_REACH: Record<Bucket, Reach> = {unused: 0, low: 1, mid: 2, high: 3, used: 3};
+
 /** The legend's words for each bucket. */
 export const BUCKET_LABELS: Record<Bucket, string> = {
     unused: 'hubv2_lens_bucket_unused',
@@ -102,6 +105,9 @@ export const MARK_CLASSES = {
     related: 'local-dimensions-hubv2-lens-related',
     quiet: 'local-dimensions-hubv2-lens-quiet',
 } as const;
+
+/** The strip of each of these: whole for what the lens is about, none for what it only touches. */
+export const MARK_REACH: Record<keyof typeof MARK_CLASSES, Reach> = {ruled: 3, cannotfire: 3, counted: 0, related: 3, quiet: 0};
 
 /**
  * A count's bucket: unused at 0; under exact counts 1 to 2, 3 to 5, 6 or more; under presence counts, used.
@@ -309,6 +315,12 @@ export const relationsLegend = (index: InsightsIndex): RelationsLegend => {
 export const drawnSet = (tree: Tree): Set<number> =>
     new Set(visibleItems(tree).flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
 
+/**
+ * How long the strip along a card's foot is that tells a look from far away, where no word is read and a ground alone would have
+ * to: nothing, a third of the card, two thirds, or all of it.
+ */
+export type Reach = 0 | 1 | 2 | 3;
+
 /** What a lens puts on one competency's card and row. */
 export type ItemMark = {
     // The card's class, written whole; '' for none.
@@ -323,6 +335,8 @@ export type ItemMark = {
     meta: {text: string, icon: string, dashed: boolean} | null,
     // The icon before the card's line, the mark's shape; '' for none.
     icon: string,
+    // The strip that says it from far away.
+    reach: Reach,
 };
 
 /** What the marks are computed from besides the lens and the competency. */
@@ -365,7 +379,8 @@ export const rowMark = (meta: ItemMark['meta']): {kept: string, words: string} =
 };
 
 /** A quiet mark: the card drawn quieter, no line, no words. */
-const QUIET: ItemMark = {className: MARK_CLASSES.quiet, line: '', full: '', said: '', meta: null, icon: ''};
+const QUIET: ItemMark = {className: MARK_CLASSES.quiet, line: '', full: '', said: '', meta: null, icon: '',
+    reach: MARK_REACH.quiet};
 
 /**
  * The usage lens's mark on a competency.
@@ -385,15 +400,16 @@ const usageMark = (id: number, context: MarkContext): ItemMark | null => {
     if (bucket === 'unused') {
         return {className: BUCKET_CLASSES.unused, line: labels.hubv2_lens_bucket_unused,
             full: labels.hubv2_lens_bucket_unused, said: labels.hubv2_lens_unused_said,
-            meta: {text: '', icon: '', dashed: true}, icon: ''};
+            meta: {text: '', icon: '', dashed: true}, icon: '', reach: BUCKET_REACH.unused};
     }
     if (bucket === 'used') {
         return {className: BUCKET_CLASSES.used, line: labels.hubv2_lens_bucket_used,
-            full: labels.hubv2_lens_bucket_used, said: labels.hubv2_lens_used_said, meta: null, icon: ''};
+            full: labels.hubv2_lens_bucket_used, said: labels.hubv2_lens_used_said, meta: null, icon: '',
+            reach: BUCKET_REACH.used};
     }
     const words = fillCount(labels, COUNT_KEYS[measure], count);
     return {className: BUCKET_CLASSES[bucket], line: words, full: words, said: words,
-        meta: {text: String(count), icon: '', dashed: false}, icon: ''};
+        meta: {text: String(count), icon: '', dashed: false}, icon: '', reach: BUCKET_REACH[bucket]};
 };
 
 /** A line of a card in its two lengths: as short as it can be said, and with nothing left out. */
@@ -435,16 +451,17 @@ const givenWords = (labels: Labels, entry: {points: number, required: boolean} |
 };
 
 /**
- * The card's class, icon and row meta under a competency's own rule.
+ * The card's class, icon, strip and row meta under a competency's own rule.
  *
  * @param {object} labels The labels.
  * @param {object} rule The rule.
- * @returns {object} The three.
+ * @returns {object} The four.
  */
-const ownMark = (labels: Labels, rule: InsightRule): Pick<ItemMark, 'className' | 'icon' | 'meta'> => {
+const ownMark = (labels: Labels, rule: InsightRule): Pick<ItemMark, 'className' | 'icon' | 'meta' | 'reach'> => {
     const icon = rule.canfire ? 'fa-diagram-project' : 'fa-triangle-exclamation';
     return {
         className: rule.canfire ? MARK_CLASSES.ruled : MARK_CLASSES.cannotfire,
+        reach: rule.canfire ? MARK_REACH.ruled : MARK_REACH.cannotfire,
         icon,
         meta: {text: rule.type === 'points' ? ruleLine(labels, rule) : '', icon, dashed: false},
     };
@@ -492,6 +509,7 @@ const rulesMark = (id: number, context: MarkContext): ItemMark => {
     }
     const look = rule ? ownMark(labels, rule) : {
         className: counts ? MARK_CLASSES.counted : MARK_CLASSES.quiet,
+        reach: counts ? MARK_REACH.counted : MARK_REACH.quiet,
         icon: '',
         meta: entry ? {text: childLine(labels, entry), icon: '', dashed: false} : null,
     };
@@ -524,7 +542,7 @@ const relationsMark = (id: number, context: MarkContext): ItemMark => {
     }
     const line = away > 0 ? fillObject(labels.hubv2_lens_offmap, {away: String(away), total: String(count)}) : words;
     return {className: MARK_CLASSES.related, line, full: said.join(', '), said: said.join(', '),
-        meta: {text: String(count), icon: 'fa-share-nodes', dashed: false}, icon: 'fa-share-nodes'};
+        meta: {text: String(count), icon: 'fa-share-nodes', dashed: false}, icon: 'fa-share-nodes', reach: MARK_REACH.related};
 };
 
 /**

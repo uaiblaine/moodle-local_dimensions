@@ -24,6 +24,9 @@
  * counter so that Behat waits for it; not once the focus has gone elsewhere meanwhile, as to the toolbar of a line that
  * opened on the map. Where the stop goes after a change is selection.nextStop().
  *
+ * The pane is brought to the item before that is looked for: a large map makes only the cards in sight, and one that is asked for
+ * first would never come. Until it has come the focus is where it was, on an item that such a map has to keep (keepdrawn.ts).
+ *
  * @module     local_dimensions/hubv2/roving
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -56,8 +59,9 @@ export type RovingOptions = {
     keyOf: (element: HTMLElement) => string | undefined,
     // An item's element, or null while it is not drawn.
     find: (key: string) => HTMLElement | null,
-    // Called just before an item takes the focus, with the caller's flag (the map pans with it).
-    beforeFocus?: (key: string, flag: boolean) => void,
+    // Bring an item into sight before it is looked for, with the caller's flag (whether the map may pan). It answers whether the
+    // item has a place yet; asked again on the next frames until it has one, and no more after that.
+    beforeFocus?: (key: string, flag: boolean) => boolean,
     // Called when the keyboard brings the focus to an item from outside the pane; not for a press, nor for focusKey().
     onEnter?: (key: string) => void,
 };
@@ -111,8 +115,9 @@ export const useRoving = (options: RovingOptions): Roving => {
     const focusKey = useCallback((key: string, flag: boolean = true): void => {
         makeActive(key);
         window.cancelAnimationFrame(frame.current);
+        let brought = false;
         /**
-         * Focus the item if it is drawn and still the stop.
+         * Bring the item into sight, and focus it if it is drawn and still the stop.
          *
          * @returns {boolean} Whether there is nothing left to wait for.
          */
@@ -120,11 +125,11 @@ export const useRoving = (options: RovingOptions): Roving => {
             if (activeRef.current !== key) {
                 return true;
             }
+            brought = brought || (latest.current.beforeFocus?.(key, flag) ?? true);
             const element = latest.current.find(key);
             if (!element) {
                 return false;
             }
-            latest.current.beforeFocus?.(key, flag);
             own.current = true;
             element.focus({preventScroll: true});
             own.current = false;

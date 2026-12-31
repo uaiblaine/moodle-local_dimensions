@@ -1,1 +1,1 @@
-s/framing\.zoom\(\(duration\) => flow\.zoomTo\(1, \{duration\}\)\);/flow.zoomTo(1, {duration: 200}).catch(() => null);/;
+s/framing\.zoom\(\(zoom\) => zoom \* ZOOM_STEP\)/flow.zoomIn()/;

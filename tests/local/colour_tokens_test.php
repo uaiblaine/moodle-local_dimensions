@@ -176,10 +176,27 @@ final class colour_tokens_test extends \basic_testcase {
         'used' => ['info-edge', 'ink-strong'],
         'ruled' => ['info-edge', 'ink-strong'],
         'related' => ['info-edge', 'ink-strong'],
-        'mid' => ['lens-mid', 'ink-strong'],
+        'mid' => ['lens-mid', 'lens-mid-ink'],
         'high' => ['info-ink', 'surface'],
         'cannotfire' => ['warning-tint', 'warning-ink'],
         'quiet' => ['surface-alt', 'ink'],
+    ];
+
+    /**
+     * @var array The colours a lens is made of on a site with the family's theme, by mode, as its compiled sheet has them for the
+     *            Bootstrap names the tokens read. Its dark tones are not core's: there the middle step is a light one.
+     */
+    private const FAMILY_TONES = [
+        'light' => [
+            'surface' => '#f8f9fa',
+            'info-edge' => '#99cdd5',
+            'info-ink' => '#00343c',
+        ],
+        'dark' => [
+            'surface' => '#242525',
+            'info-edge' => '#3b6f78',
+            'info-ink' => '#ccfcff',
+        ],
     ];
 
     /** @var string The course card's root (moodle-dev/docs/course-card/CONTRACT.md): the one rule that declares its tokens. */
@@ -1163,6 +1180,23 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
+     * What the stylesheet declares for a colour mixed of two.
+     *
+     * @param string $suffix The token, one of TWO_TONES.
+     * @return string The declaration, or '' for none.
+     */
+    private function declared_mix(string $suffix): string {
+        foreach ($this->rules($this->plugin_root() . '/styles.css') as $rule) {
+            $value = $rule['selector'] === 'body' ? $this->declarations($rule['body'])[self::PREFIX . $suffix] ?? '' : '';
+            if (str_starts_with($value, 'color-mix(')) {
+                return $value;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Resolve one token to a concrete colour in one of the three resolutions.
      *
      * The declaration is read out of the stylesheet. In light and dark mode the chain's first var()
@@ -2103,6 +2137,98 @@ final class colour_tokens_test extends \basic_testcase {
                 $from = $this->contrast($ground, $this->resolve('surface', $mode));
                 $this->assertGreaterThan($off, $from, "{$mode}: {$step} is no further from a card than the step before");
                 [$before, $off] = [$ground, $from];
+            }
+        }
+    }
+
+    /**
+     * How light a colour is to the eye, as a browser reads the l of oklch(from ...).
+     *
+     * @param array $colour Four channels whose alpha is assumed to be 1.
+     * @return float The lightness in 0..1.
+     */
+    private function lightness(array $colour): float {
+        [$red, $green, $blue] = array_map(static function (float $value): float {
+            $value /= 255;
+            return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }, array_slice($colour, 0, 3));
+        $long = (0.4122214708 * $red + 0.5363325363 * $green + 0.0514459929 * $blue) ** (1 / 3);
+        $middle = (0.2119034982 * $red + 0.6806995451 * $green + 0.1073969566 * $blue) ** (1 / 3);
+        $short = (0.0883024619 * $red + 0.2817188376 * $green + 0.6299787005 * $blue) ** (1 / 3);
+
+        return 0.2104542553 * $long + 0.7936177850 * $middle - 0.0040720468 * $short;
+    }
+
+    /**
+     * What is written on a lens's ground is read, and the strip that says it from far away is seen on it, by the tones of core and
+     * by those of the family's theme, on a light page and on a dark one.
+     *
+     * The middle step is dark by one dark palette and light by the other, so its ink is black or white by its own lightness,
+     * which survives core's right to left pass. The strip has the tone's ink on the first step and the page's own surface on the
+     * two after.
+     *
+     * Changes that must make it fail: give the middle step the page's strong ink, which is 2.65:1 on the family's dark page; move
+     * the lightness at which the ink turns; give the strip on the middle step the tone's ink, which is 2.4:1 there.
+     *
+     * @return void
+     */
+    public function test_a_lens_is_read_by_the_tones_of_core_and_of_the_family(): void {
+        $path = $this->plugin_root() . '/styles.css';
+        $ink = self::PREFIX . 'lens-mid-ink';
+        $rules = $this->rules($path);
+        $declared = array_values(array_filter(array_map(
+            fn(array $rule): string => $rule['selector'] === 'body' ? $this->declarations($rule['body'])[$ink] ?? '' : '',
+            $rules
+        )));
+        $this->assertCount(2, $declared, 'an ink for every browser, and one for those that read a colour\'s lightness');
+        $this->assertSame('var(' . self::PREFIX . 'ink-strong)', $declared[0]);
+        $turn = '/^oklch\(from var\(' . preg_quote(self::PREFIX, '/')
+            . 'lens-mid\) clamp\(0, calc\(\(([\d.]+) - l\) \* \d{3,}\), 1\) 0 0\)$/';
+        $this->assertMatchesRegularExpression($turn, $declared[1]);
+        preg_match($turn, $declared[1], $found);
+        $core = (new \core_cssparser("a { color: {$declared[1]}; }"))->parse()->render();
+        $this->assertStringContainsString('calc(', $core, 'a page written right to left');
+
+        $strips = [];
+        foreach ($rules as $rule) {
+            foreach (preg_split('/,\s*/', $rule['selector']) as $selector) {
+                if (preg_match('/^\S*hubv2-(?:lens-(mid|high) > \S*hubv2-)?card-reach$/', $selector, $on)) {
+                    $strips[$on[1] ?? 'low'] ??= $this->declarations($rule['body'])['background-color'] ?? '';
+                }
+            }
+        }
+        $surface = 'var(' . self::PREFIX . 'surface)';
+        $this->assertEquals(['low' => 'var(' . self::PREFIX . 'info-ink)', 'mid' => $surface, 'high' => $surface], $strips);
+
+        preg_match('/ (\d+)%/', $this->declared_mix('lens-mid'), $share);
+        foreach (['core', 'family'] as $palette) {
+            foreach (['light', 'dark'] as $mode) {
+                $tones = $palette === 'family' ? self::FAMILY_TONES[$mode] : [
+                    'surface' => $this->resolve('surface', $mode),
+                    'info-edge' => $this->resolve('info-edge', $mode),
+                    'info-ink' => $this->resolve('info-ink', $mode),
+                ];
+                ['surface' => $page, 'info-edge' => $first, 'info-ink' => $last] = $tones;
+                $edge = $this->parse_colour($first);
+                $edge[3] = (int) $share[1] / 100;
+                $mixed = $this->composite($edge, $this->parse_colour($last));
+                $middle = vsprintf('rgb(%.3F %.3F %.3F)', $mixed);
+                $where = "{$palette}, {$mode}";
+                $this->assertGreaterThanOrEqual(
+                    4.5,
+                    $this->contrast($this->lightness($mixed) > (float) $found[1] ? 'black' : 'white', $middle),
+                    "the words on the middle step: {$where}"
+                );
+                $this->assertGreaterThanOrEqual(4.5, $this->contrast($page, $last), "on the last: {$where}");
+                foreach (
+                    [
+                        'first' => [$last, $first],
+                        'middle' => [$page, $middle],
+                        'last' => [$page, $last],
+                    ] as $step => [$strip, $ground]
+                ) {
+                    $this->assertGreaterThanOrEqual(3, $this->contrast($strip, $ground), "the strip on the {$step} step: {$where}");
+                }
             }
         }
     }
