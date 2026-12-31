@@ -56,6 +56,8 @@ describe('the zoom on the canvas', () => {
         expect(write).not.toHaveBeenCalled();
         feed.publish({x: 310, y: -40, zoom: 0.2});
         expect(style.getPropertyValue(PROPERTY)).toBe('0.2');
+        // And as what the stylesheet picks a shape by.
+        expect(getByTestId('canvas')).toHaveAttribute('data-zoomstep', '0.2');
         // Another map, after the view changed while none was drawn.
         now = {x: 0, y: 0, zoom: 1.5};
         rerender(<Canvas drawn={false} />);
@@ -70,6 +72,6 @@ describe('the zoom on the canvas', () => {
         for (let percent = 100; percent >= 20; percent--) {
             feed.publish({x: 0, y: 0, zoom: percent / 100});
         }
-        expect(write.mock.calls.map(([, value]) => value)).toEqual(['0.75', '0.5', '0.35', '0.25', '0.2']);
+        expect(write.mock.calls.map(([, value]) => value)).toEqual(['0.75', '0.5', '0.4', '0.34', '0.25', '0.2']);
     });
 });

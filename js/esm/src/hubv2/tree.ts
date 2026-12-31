@@ -439,3 +439,12 @@ export const visibleItems = (tree: Tree): VisibleItem[] => {
     walk(ROOT, 1);
     return items;
 };
+
+/**
+ * The parents something is drawn under: a child, or what stands in the place of those that are not read. Whether an item is open is
+ * asked of what is drawn, and never of what the tree has open: a drawing may show less of it, or more.
+ *
+ * @param {Array} items What is drawn.
+ * @returns {Set} The parents, ROOT among them.
+ */
+export const openParents = (items: VisibleItem[]): Set<number> => new Set(items.map(({parent}) => parent));

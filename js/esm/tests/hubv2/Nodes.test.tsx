@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
 import type {Viewport} from '../../src/hubv2/keynav';
@@ -50,8 +50,8 @@ const labels: Labels = new Proxy({
 
 const toggle = jest.fn();
 const actions: CanvasActions = {
-    labels, pagesize: 25, rtl: false, toggle, loadMore: jest.fn(), toolsFor: () => null, menuOpen: null, press: jest.fn(),
-    hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
+    labels, pagesize: 25, rtl: false, step: 'whole', coarse: false, toggle, loadMore: jest.fn(),
+    toolsFor: () => null, menuOpen: null, press: jest.fn(), hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
 };
 
 /**
@@ -88,6 +88,24 @@ const competency = (node: Partial<StructureNode> = {}, extra: Partial<Competency
 const P = '.local-dimensions-hubv2-';
 const LINE = `${P}card-text > ${P}card-sub`;
 
+describe('a card under the pointer', () => {
+    it('tells that the pointer is off it as it leaves the page from under it, and says nothing of one that is not under it', () => {
+        const hover = jest.fn();
+        const {container, unmount} = render(<CanvasContext.Provider value={{...actions, hover}}>
+            <CompetencyNode {...{data: competency(), selected: false} as never} /></CanvasContext.Provider>);
+        const card = container.firstElementChild as HTMLElement;
+        fireEvent.mouseEnter(card);
+        expect(hover.mock.calls).toEqual([[7, true]]);
+        unmount();
+        expect(hover.mock.calls).toEqual([[7, true], [7, false]]);
+        hover.mockClear();
+        const other = render(<CanvasContext.Provider value={{...actions, hover}}>
+            <CompetencyNode {...{data: competency(), selected: false} as never} /></CanvasContext.Provider>);
+        other.unmount();
+        expect(hover).not.toHaveBeenCalled();
+    });
+});
+
 describe('a competency\'s card', () => {
     it('has a band only for a colour that somebody chose', () => {
         const band = draw(CompetencyNode, competency({bgcolor: '#7b1fa2'})).querySelector<HTMLElement>(`${P}cardband`);
@@ -112,7 +130,7 @@ describe('a competency\'s card', () => {
         expect(icons(draw(CompetencyNode, competency(ruled, {relations: 2}))))
             .toEqual(['fa fa-diagram-project', 'fa fa-share-nodes']);
         const mark: ItemMark = {className: 'local-dimensions-hubv2-lens-high', line: '6 courses', full: '6 courses', said: '',
-            meta: null, icon: ''};
+            meta: null, icon: '', reach: 3};
         const card = draw(CompetencyNode, competency(ruled, {relations: 2, mark}));
         expect(icons(card)).toEqual([]);
         expect(card).toHaveClass('local-dimensions-hubv2-lens-high');
@@ -291,6 +309,156 @@ describe('the other cards', () => {
         const more = draw(MoreNode, {kind: 'more', parent: 0, words: words('more')});
         expect(more).toHaveClass('local-dimensions-hubv2-card-more');
         expect(more.querySelector(`${P}cardband`)).toBeNull();
+    });
+});
+
+describe('a card from far away', () => {
+    const colour = '#7b1fa2';
+    const node = {haschildren: true, bgcolor: colour};
+    const lens: ItemMark = {className: 'local-dimensions-hubv2-lens-mid', line: '3 courses', full: '3 courses', said: '',
+        meta: null, icon: '', reach: 2};
+    /**
+     * What is drawn of a card, by the last part of each class, and the words.
+     *
+     * @param {HTMLElement} card The card.
+     * @returns {Array} The parts, sorted, and the words.
+     */
+    const parts = (card: HTMLElement): [string[], string] => [[...card.querySelectorAll('*')].flatMap((part) =>
+        [...part.classList].filter((name) => name.startsWith('local-dimensions-hubv2-'))
+            .map((name) => name.replace('local-dimensions-hubv2-', ''))).sort(), card.textContent ?? ''];
+    const second = {depth: 2, childcount: 3};
+
+    it('is its name, its band and what opens it, with nothing of the rest in the page', () => {
+        const card = draw(CompetencyNode, competency(node, second), {step: 'names'});
+        expect(parts(card)).toEqual([['band', 'card-text', 'card-title', 'cardband', 'open'], 'Domain A3']);
+        expect(card).toHaveClass('local-dimensions-hubv2-card-names');
+        expect(card.querySelector(`${P}card-title`)).toHaveAttribute('title', 'Domain A');
+        // A finger has no button there that it can press: the current one's is at the map's foot.
+        expect(draw(CompetencyNode, competency(node, second), {step: 'names', coarse: true}).querySelector('button')).toBeNull();
+        expect(draw(CompetencyNode, competency(node, second), {coarse: true}).querySelector('button')).not.toBeNull();
+    });
+
+    it('is its colour from further off, its name in a title, and only the first level goes on being read', () => {
+        const card = draw(CompetencyNode, competency(node, second), {step: 'blocks', multiselect: true});
+        expect(parts(card)).toEqual([['band', 'cardband'], '']);
+        expect(card).toHaveAttribute('title', 'Domain A');
+        expect(card).toHaveClass('local-dimensions-hubv2-card-block', 'local-dimensions-hubv2-card-coloured');
+        expect(draw(CompetencyNode, competency({}, second), {step: 'blocks'}))
+            .not.toHaveClass('local-dimensions-hubv2-card-coloured');
+        const first = draw(CompetencyNode, competency(node), {step: 'blocks'});
+        expect(parts(first)).toEqual([['band', 'card-text', 'card-title', 'cardband'], 'Domain A']);
+        expect(first).toHaveClass('local-dimensions-hubv2-card-block', 'local-dimensions-hubv2-card-far');
+        expect(first).not.toHaveAttribute('title');
+    });
+
+    it('has no box to pick it by there but when it is picked, which is what is seen of that', () => {
+        const box = (picked: boolean): Element | null =>
+            draw(CompetencyNode, competency(node, {...second, picked}), {step: 'blocks', multiselect: true})
+                .querySelector(`${P}cardpick`);
+        expect(box(false)).toBeNull();
+        expect(box(true)).not.toBeNull();
+        expect(draw(CompetencyNode, competency(node, second), {step: 'names', multiselect: true}).querySelector(`${P}cardpick`))
+            .not.toBeNull();
+    });
+
+    it('leaves the ground to a lens, whose strip says what its words said, and has none while those are read', () => {
+        const at = (step: CanvasActions['step'], extra = {}): string[] =>
+            parts(draw(CompetencyNode, competency({bgcolor: colour}, {...second, mark: lens, ...extra}), {step}))[0];
+        expect(at('whole')).not.toContain('card-reach');
+        expect(at('names')).toEqual(['band', 'card-reach', 'card-reach-2', 'card-text', 'card-title', 'cardband']);
+        expect(at('blocks')).toEqual(['card-reach', 'card-reach-2']);
+        // The first level's has both, since its colour is a band there.
+        expect(at('blocks', {depth: 1})).toEqual(
+            ['band', 'card-reach', 'card-reach-2', 'card-text', 'card-title', 'cardband']);
+        const none = draw(CompetencyNode, competency({}, {...second, mark: {...lens, reach: 0}}), {step: 'names'});
+        expect(none.querySelector(`${P}card-reach`)).toBeNull();
+        expect(none).not.toHaveClass('local-dimensions-hubv2-card-reached');
+    });
+
+    it('has its findings as the sign alone, which is one of three sizes the zoom does not change', () => {
+        const mark = (step: CanvasActions['step']): Element | null =>
+            draw(CompetencyNode, competency({}, {...second, findings: 3}), {step}).querySelector(`${P}findmark`);
+        expect([mark('whole')?.textContent, mark('names')?.textContent, mark('blocks')?.textContent]).toEqual(['3', '', '']);
+        expect(mark('names')).toHaveClass('local-dimensions-hubv2-findmark-far');
+    });
+
+    it('is, for the structure, its name and then its colour, since the bar says which one it is', () => {
+        const data = {kind: 'framework', framework: {shortname: 'DigComp'}, count: 43, findings: 0, impact: false};
+        expect(parts(draw(FrameworkNode, data, {step: 'names'}))[1]).toBe('DigComp');
+        const block = draw(FrameworkNode, data, {step: 'blocks'});
+        expect(parts(block)).toEqual([['cardband', 'cardband-framework'], '']);
+        expect(block).toHaveAttribute('title', 'DigComp');
+    });
+
+    it('is a sign alone in the place of children that are not read, which is pressed all over as ever', () => {
+        const loadMore = jest.fn();
+        const card = draw(MoreNode, {kind: 'more', parent: 4, words: words('more')}, {step: 'blocks', loadMore});
+        expect(card).toHaveTextContent('');
+        expect(card.querySelector('.fa-ellipsis')).not.toBeNull();
+        expect(card).toHaveAttribute('title', 'ACTION');
+        fireEvent.click(card);
+        expect(loadMore.mock.calls).toEqual([[4]]);
+        expect(draw(MoreNode, {kind: 'more', parent: 4, words: words('more')}, {step: 'names'})).toHaveTextContent('ACTION');
+    });
+});
+
+describe('a card under a finger', () => {
+    it('goes on showing what it did as that came down, whatever the zoom is since', () => {
+        const [held, far] = [{held: 'whole' as const}, {step: 'blocks' as const, coarse: true, multiselect: true}];
+        const deep = competency({haschildren: true}, {depth: 2, ...held});
+        const parts = (card: HTMLElement): number => card.querySelectorAll(`${P}card-title, ${P}card-sub, button, input`).length;
+        expect([parts(draw(CompetencyNode, deep, far)), parts(draw(CompetencyNode, {...deep, held: undefined}, far))])
+            .toEqual([4, 0]);
+        const structure = {kind: 'framework', framework: {shortname: 'F'}, count: 2, findings: 0, impact: false, link: null};
+        expect([parts(draw(FrameworkNode, {...structure, ...held}, far)), parts(draw(FrameworkNode, structure, far))])
+            .toEqual([2, 0]);
+        const more = {kind: 'more', parent: 7, words: {state: 'more', line: '', action: 'Load', name: ''}};
+        expect([parts(draw(MoreNode, {...more, ...held}, far)), parts(draw(MoreNode, more, far))]).toEqual([1, 0]);
+    });
+});
+
+describe('a control of a card that goes with the focus on it', () => {
+    /**
+     * A card in the element that has the focus on the map.
+     *
+     * @param {string} step What the zoom leaves of it.
+     * @returns {ReactNode} It, beside a button.
+     */
+    const placed = (step: CanvasActions['step']): ReactNode => {
+        const Card = CompetencyNode as unknown as (props: {data: unknown}) => ReactNode;
+        return (
+            <CanvasContext.Provider value={{...actions, step, multiselect: true}}>
+                <div className="react-flow__node" tabIndex={-1} data-testid="card">
+                    <Card data={competency({haschildren: true})} />
+                </div>
+                <button type="button">Elsewhere</button>
+            </CanvasContext.Provider>
+        );
+    };
+
+    it.each(['button', 'checkbox'])('leaves it to the card, where the map stands: the %s', (role) => {
+        const {rerender} = render(placed('whole'));
+        const card = screen.getByTestId('card');
+        const focus = jest.spyOn(card, 'focus');
+        act(() => within(card).getByRole(role).focus());
+        rerender(placed('names'));
+        expect(focus).not.toHaveBeenCalled();
+        rerender(placed('blocks'));
+        expect(within(card).queryByRole(role)).toBeNull();
+        expect(card).toHaveFocus();
+        // The browser would scroll the map's box to a card that is out of sight.
+        expect(focus.mock.calls).toEqual([[{preventScroll: true}]]);
+    });
+
+    it('takes none that has gone elsewhere', () => {
+        const {rerender} = render(placed('whole'));
+        act(() => within(screen.getByTestId('card')).getByRole('button').focus());
+        act(() => screen.getByRole('button', {name: 'Elsewhere'}).focus());
+        rerender(placed('blocks'));
+        expect(screen.getByRole('button', {name: 'Elsewhere'})).toHaveFocus();
+        act(() => (document.activeElement as HTMLElement).blur());
+        rerender(placed('names'));
+        expect(document.body).toHaveFocus();
     });
 });
 

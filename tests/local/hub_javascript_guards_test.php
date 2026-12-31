@@ -1396,7 +1396,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $found = [];
         foreach ($files as $file) {
             $name = basename($file);
-            $code = str_replace('framing.zoom((duration) => flow.', '', $this->workspace_source($name));
+            $code = $this->workspace_source($name);
             if ($name !== 'useframing.ts' && preg_match_all($moves, $code, $calls)) {
                 $found[$name] = $calls[0];
             }

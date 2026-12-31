@@ -24,14 +24,15 @@ const keepKeys = /* @__PURE__ */ __name((event) => {
     event.stopPropagation();
   }
 }, "keepKeys");
-const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, menuopen, rtl, onPress }) => {
+const Toolbar = /* @__PURE__ */ __name((props) => {
+  const { labels, name, tools, row, tipbelow, menuopen, rtl, onPress, opens = null, menu = true } = props;
   const tip = `local-dimensions-hubv2-iconbtn local-dimensions-tip${tipbelow ? " local-dimensions-tip-bottom" : ""}`;
   const button = /* @__PURE__ */ __name((view) => {
     const { id, icon, label } = view.spec;
     const disabled = view.state === "disabled";
     const glyph = /* @__PURE__ */ jsxDEV("i", { className: `fa ${icon}`, "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-      lineNumber: 101,
+      lineNumber: 116,
       columnNumber: 23
     });
     if (id === tools.primary) {
@@ -46,7 +47,7 @@ const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, me
             glyph,
             /* @__PURE__ */ jsxDEV("span", { children: labels[label] }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-              lineNumber: 107,
+              lineNumber: 122,
               columnNumber: 28
             })
           ]
@@ -55,7 +56,7 @@ const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, me
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-          lineNumber: 105,
+          lineNumber: 120,
           columnNumber: 17
         }
       );
@@ -76,7 +77,7 @@ const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, me
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-        lineNumber: 112,
+        lineNumber: 127,
         columnNumber: 13
       }
     );
@@ -96,10 +97,41 @@ const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, me
         tools.actions.map(button),
         tools.actions.length > 2 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-tool-sep", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-          lineNumber: 132,
+          lineNumber: 147,
           columnNumber: 41
         }) : null,
-        /* @__PURE__ */ jsxDEV(
+        opens ? /* @__PURE__ */ jsxDEV(
+          "button",
+          {
+            type: "button",
+            className: `${tip} local-dimensions-hubv2-tool-opens`,
+            tabIndex: -1,
+            "aria-label": opens.label,
+            "aria-expanded": opens.expanded,
+            "data-dim-tip": opens.label,
+            onClick: opens.run,
+            children: [
+              opens.count === null ? null : /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: opens.count }, void 0, false, {
+                fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
+                lineNumber: 151,
+                columnNumber: 52
+              }),
+              /* @__PURE__ */ jsxDEV("i", { className: `fa ${opens.icon}`, "aria-hidden": "true" }, void 0, false, {
+                fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
+                lineNumber: 152,
+                columnNumber: 21
+              })
+            ]
+          },
+          void 0,
+          true,
+          {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
+            lineNumber: 149,
+            columnNumber: 17
+          }
+        ) : null,
+        menu ? /* @__PURE__ */ jsxDEV(
           "button",
           {
             type: "button",
@@ -112,25 +144,25 @@ const Toolbar = /* @__PURE__ */ __name(({ labels, name, tools, row, tipbelow, me
             onClick: (event) => onPress("menu", event),
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-ellipsis-vertical", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-              lineNumber: 136,
-              columnNumber: 17
+              lineNumber: 159,
+              columnNumber: 21
             })
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-            lineNumber: 133,
-            columnNumber: 13
+            lineNumber: 156,
+            columnNumber: 17
           }
-        )
+        ) : null
       ]
     },
     void 0,
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Toolbar.tsx",
-      lineNumber: 121,
+      lineNumber: 136,
       columnNumber: 9
     }
   );

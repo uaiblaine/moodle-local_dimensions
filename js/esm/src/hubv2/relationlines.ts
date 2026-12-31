@@ -22,7 +22,8 @@
  * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
- * without dashes, which is what a browser takes long for.
+ * without dashes, which is what a browser takes long for, and as one path (crowdOf()): an element for each is what it takes longest
+ * for.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -31,11 +32,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {CARD, EDGE, FRAMEWORK_ID, competencyKey} from './graph';
+import {EDGE, FRAMEWORK_ID, competencyKey} from './graph';
 import type {CanvasEdge} from './graph';
 import type {Rect} from './keynav';
 import type {Point} from './layout';
-import {curveOf, distanceTo, lanesOf} from './relationline';
+import {curveOf, distanceTo, endEdge, lanesOf} from './relationline';
 import type {Arc, Curve, Lane} from './relationline';
 
 /** Two related competencies, the lower id first, as core stores them. */
@@ -45,10 +46,10 @@ export type Pair = [number, number];
 export const LINES_MAX = 400;
 
 /**
- * With more relations than this in the structure, not all are drawn while a press relates two. Drawing the map anew, as a branch
- * opens, takes 0.06 ms more a line: a tenth of a second for these, 300 ms for the 5,000 it was measured with.
+ * With more relations than this in the structure, not all are drawn while a press relates two: where each lies is worked out again
+ * as a branch opens. Drawn as one they cost no frame of their own, for twice as many as these too.
  */
-export const LINKS_MAX = 1500;
+export const LINKS_MAX = 5000;
 
 /** How near a line a press has to be, in pixels of the screen. */
 export const REACH = 12;
@@ -194,26 +195,20 @@ export const relationLines = (pairs: Pair[], facts: EndFacts): RelationLine[] =>
 };
 
 /**
- * A card's box.
- *
- * @param {object} at Its place.
- * @returns {object} The box.
- */
-const boxAt = (at: Point): Rect => ({...at, ...CARD});
-
-/**
  * The lanes of the lines between two cards of one column, column by column.
  *
  * @param {Array} lines The lines.
- * @param {object} positions The cards' places, by key.
+ * @param {object} boxes The cards' boxes, by key.
+ * @param {boolean} rtl Whether the tree grows from right to left.
  * @returns {Map} The lanes, by the line's key.
  */
-const lanesIn = (lines: RelationLine[], positions: Record<string, Point>): Map<string, Lane> => {
+const lanesIn = (lines: RelationLine[], boxes: Record<string, Rect>, rtl: boolean): Map<string, Lane> => {
     const columns = new Map<number, Arc[]>();
     lines.forEach(({key, from, to}) => {
-        const [a, b] = [positions[from], positions[to]];
-        if (from !== to && a.x === b.x) {
-            columns.set(a.x, [...columns.get(a.x) ?? [], {key, from: a.y, to: b.y}]);
+        const [a, b] = [boxes[from], boxes[to]];
+        const edge = endEdge(a, rtl);
+        if (from !== to && edge === endEdge(b, rtl)) {
+            columns.set(edge, [...columns.get(edge) ?? [], {key, from: a.y, to: b.y}]);
         }
     });
     return new Map([...columns.values()].flatMap((arcs) => [...lanesOf(arcs)]));
@@ -223,21 +218,21 @@ const lanesIn = (lines: RelationLine[], positions: Record<string, Point>): Map<s
  * The lines with their places. One whose card has no place yet is left out.
  *
  * @param {Array} lines The lines.
- * @param {object} positions The cards' places, by key.
+ * @param {object} boxes The cards' boxes, by key.
  * @param {boolean} rtl Whether the tree grows from right to left.
  * @returns {Array} The lines.
  */
-export const placeLines = (lines: RelationLine[], positions: Record<string, Point>, rtl: boolean): PlacedLine[] => {
-    const known = lines.filter(({from, to}) => positions[from] && positions[to]);
-    // The column after each: a card whose place is the next one out.
-    const columns = [...new Set(Object.values(positions).map(({x}) => x))].sort((a, b) => (rtl ? b - a : a - b));
-    const last = columns[columns.length - 1];
-    const lanes = known.length > LINES_MAX ? null : lanesIn(known, positions);
+export const placeLines = (lines: RelationLine[], boxes: Record<string, Rect>, rtl: boolean): PlacedLine[] => {
+    const known = lines.filter(({from, to}) => boxes[from] && boxes[to]);
+    // Where the last column ends: past any other there is one more.
+    const last = Object.values(boxes).map((box) => endEdge(box, rtl))
+        .reduce((most, edge) => (rtl ? Math.min(most, edge) : Math.max(most, edge)), rtl ? Infinity : -Infinity);
+    const lanes = known.length > LINES_MAX ? null : lanesIn(known, boxes, rtl);
     return known.map((line, index) => ({
         ...line,
-        curve: curveOf(boxAt(positions[line.from]), boxAt(positions[line.to]), {
+        curve: curveOf(boxes[line.from], boxes[line.to], {
             rtl, away: line.away,
-            followed: positions[line.from].x !== last,
+            followed: endEdge(boxes[line.from], rtl) !== last,
             lane: lanes ? lanes.get(line.key) ?? 0 : (index % 3) as Lane,
         }),
     }));
@@ -248,13 +243,13 @@ export const placeLines = (lines: RelationLine[], positions: Record<string, Poin
  * Only an arc goes there, and its middle is the furthest it goes.
  *
  * @param {Array} lines The lines.
- * @param {object} positions The cards' places, by key.
+ * @param {object} boxes The cards' boxes, by key.
  * @param {boolean} rtl Whether the tree grows from right to left.
  * @returns {object} How wide the cards are, and how far the widest line goes past them, 0 for none.
  */
-export const besideCards = (lines: PlacedLine[], positions: Record<string, Point>, rtl: boolean): {cards: number, over: number} => {
+export const besideCards = (lines: PlacedLine[], boxes: Record<string, Rect>, rtl: boolean): {cards: number, over: number} => {
     // One by one: a map may have thousands of either, and a call takes only so many arguments.
-    const [from, to] = Object.values(positions).reduce(([least, most], {x}) => [Math.min(least, x), Math.max(most, x + CARD.width)],
+    const [from, to] = Object.values(boxes).reduce(([least, most], {x, width}) => [Math.min(least, x), Math.max(most, x + width)],
         [Infinity, -Infinity]);
     const over = lines.reduce((most, {curve: {middle}}) => Math.max(most, rtl ? from - middle.x : middle.x - to), 0);
     return {cards: Math.max(0, to - from), over};
@@ -316,22 +311,77 @@ export type EdgeFacts = {current: number | null, first?: number | null, out: Rea
 export const pairName = (one: number, other: number): string => pairOf(one, other).join('-');
 
 /**
- * The lines as React Flow takes them, after the tree's.
+ * Whether a line is of one of some competencies.
+ *
+ * @param {object} line The line.
+ * @param {Array} ids The competencies, null for none.
+ * @returns {boolean} Whether it is.
+ */
+const isOf = ({pairs}: RelationLine, ids: (number | null)[]): boolean =>
+    ids.some((id) => id !== null && pairs.some((pair) => pair.includes(id)));
+
+/**
+ * Whether the write of a line's relation is out.
+ *
+ * @param {object} line The line.
+ * @param {Set} out The pairs whose write is.
+ * @returns {boolean} Whether it is.
+ */
+const isOut = ({pairs}: RelationLine, out: ReadonlySet<string>): boolean => pairs.length === 1 && out.has(pairName(...pairs[0]));
+
+/** The lines of a crowd as the path that draws them, and that of those which lead to what is not drawn; '' for none. */
+export type Crowd = {drawn: string, away: string};
+
+/**
+ * Which lines keep a look of their own among so many: those of the current competency and of the one chosen, and those whose write
+ * is out. With fewer they all do.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} facts What makes one look other than the rest.
+ * @returns {Array} The lines.
+ */
+const ownLines = (lines: PlacedLine[], {current, first = null, out}: EdgeFacts): PlacedLine[] => (lines.length > LINES_MAX
+    ? lines.filter((line) => isOf(line, [current, first]) || isOut(line, out)) : lines);
+
+/**
+ * The rest of a crowd, drawn together.
+ *
+ * @param {Array} lines The lines.
+ * @param {object} facts What makes one look other than the rest.
+ * @returns {object|null} The crowd, null where the lines are none.
+ */
+export const crowdOf = (lines: PlacedLine[], facts: EdgeFacts): Crowd | null => {
+    if (lines.length <= LINES_MAX) {
+        return null;
+    }
+    const own = new Set(ownLines(lines, facts));
+    const rest = lines.filter((line) => !own.has(line));
+    /**
+     * One path for some of them.
+     *
+     * @param {boolean} away Whether they are those that lead to what is not drawn.
+     * @returns {string} The path.
+     */
+    const pathOf = (away: boolean): string => rest.filter((line) => line.away === away).map(({curve}) => curve.path).join('');
+    return {drawn: pathOf(false), away: pathOf(true)};
+};
+
+/**
+ * The lines as React Flow takes them, after the tree's: all of them, or of a crowd those that keep their own look.
  *
  * @param {Array} lines The lines.
  * @param {object} facts What makes one look other than the rest.
  * @returns {Array} The edges.
  */
-export const lineEdges = (lines: PlacedLine[], {current, first = null, out}: EdgeFacts): CanvasEdge[] => lines.map((line) => {
-    const {key, from, to, pairs, away, curve} = line;
+export const lineEdges = (lines: PlacedLine[], facts: EdgeFacts): CanvasEdge[] => ownLines(lines, facts).map((line) => {
+    const {key, from, to, away, curve} = line;
     // Each written whole, as the stylesheet has it.
     const looks: [boolean, string][] = [
         [true, 'local-dimensions-hubv2-edge-relation'],
         [away, 'local-dimensions-hubv2-edge-relation--away'],
         // In a crowd the lines of the current card, and of the one chosen, keep their look.
-        [[current, first].some((id) => id !== null && pairs.some((pair) => pair.includes(id))),
-            'local-dimensions-hubv2-edge-relation--own'],
-        [pairs.length === 1 && out.has(pairName(...pairs[0])), 'local-dimensions-hubv2-edge-relation--out'],
+        [isOf(line, [facts.current, facts.first ?? null]), 'local-dimensions-hubv2-edge-relation--own'],
+        [isOut(line, facts.out), 'local-dimensions-hubv2-edge-relation--out'],
     ];
     return {
         id: `l-${key}`, source: from, target: to, type: 'relation', data: {path: curve.path},

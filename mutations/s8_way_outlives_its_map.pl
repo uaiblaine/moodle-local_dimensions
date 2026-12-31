@@ -1,1 +1,1 @@
-s/            placing\.current = null;\n(            framing\.current\?\.end\(\);)/$1/;
+s/            placing\.current = null;\n(            waiting\.current = null;)/$1/;

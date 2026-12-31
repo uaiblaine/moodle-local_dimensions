@@ -1,1 +1,1 @@
-s/const side = rtl \? a\.x : a\.x \+ a\.width;/const side = a.x + a.width;/;
+s/endEdge = \(\{x, width\}: Rect, rtl: boolean\): number => \(rtl \? x : x \+ width\)/endEdge = ({x, width}: Rect, rtl: boolean): number => (rtl ? x + width : x + width)/;

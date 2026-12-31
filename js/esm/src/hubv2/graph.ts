@@ -32,18 +32,19 @@
  */
 
 import type {Edge, Node} from '../../vendor/xyflow/xyflow.js';
-import type {NameInfo} from './keynav';
+import type {CardStep} from './cardstep';
+import type {NameInfo, Rect} from './keynav';
 import type {ItemMark} from './lenses';
 import type {LinkLook} from './linkmode';
-import {layoutTree, mirrorLayout} from './layout';
+import {CARD, layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
+import {LAYERS} from './maplayers';
 import type {MoreWords} from './morewords';
-import {ROOT, childrenOf, isExpanded, visibleItems} from './tree';
+import {ROOT, childrenOf, openParents, visibleItems} from './tree';
 import type {Tree} from './tree';
 import type {Framework, StructureNode} from './types';
 
-/** A card's size, in pixels; the stylesheet draws it at exactly this size. */
-export const CARD = {width: 232, height: 72};
+export {CARD};
 
 /** The framework node's id. */
 export const FRAMEWORK_ID = 'f';
@@ -61,12 +62,18 @@ export const EDGE_A11Y = {ariaRole: 'presentation', ariaLabel: null, domAttribut
  */
 export const EDGE = {...EDGE_A11Y, interactionWidth: 0} as const;
 
+/** What a line of the hierarchy is besides: under every relation's. */
+const TREE_EDGE = {...EDGE, zIndex: LAYERS.tree} as const;
+
+/** What a card goes on showing while a finger is on it, at whatever zoom that has brought the map to since (usefingers.ts). */
+export type Held = {held?: CardStep};
+
 /** Data of the framework node: with its findings while the checker is open, and whether a change touches it. */
-export type FrameworkData = {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean,
+export type FrameworkData = Held & {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean,
     link: LinkLook | null, standing?: boolean};
 
 /** Data of a competency node. */
-export type CompetencyData = {
+export type CompetencyData = Held & {
     kind: 'competency',
     node: StructureNode,
     expanded: boolean,
@@ -91,8 +98,17 @@ export type CompetencyData = {
     standing?: boolean,
 };
 
+/**
+ * Whether a card keeps its name where the others are a colour alone: one of the first level.
+ *
+ * @param {object} data The node's data.
+ * @returns {boolean} Whether it does.
+ */
+export const isNamedFar = (data: FrameworkData | CompetencyData | MoreData): boolean =>
+    data.kind === 'competency' && data.depth === 1;
+
 /** Data of a node in the place of children that are not read: a page to load, on its way, or lost. */
-export type MoreData = {kind: 'more', parent: number, words: MoreWords};
+export type MoreData = Held & {kind: 'more', parent: number, words: MoreWords};
 
 /** A node of the canvas. */
 export type CanvasNode = Node<FrameworkData | CompetencyData | MoreData>;
@@ -302,8 +318,17 @@ export const withEnter = (node: CanvasNode): CanvasNode => {
     return enter ? {...node, ariaLabel: `${node.ariaLabel}, ${enter}`} : node;
 };
 
-/** The graph: nodes, edges, and every position by node id. */
-export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], positions: Record<string, Point>};
+/** The graph: nodes, edges, and every card's box by node id. */
+export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], boxes: Record<string, Rect>};
+
+/**
+ * What React Flow is told of where a card is and how large.
+ *
+ * @param {object} box The card's box.
+ * @returns {object} It.
+ */
+const placedAt = ({x, y, width, height}: Rect): {position: Point, width: number, height: number} =>
+    ({position: {x, y}, width, height});
 
 /**
  * Build the graph.
@@ -337,7 +362,9 @@ export const buildGraph = (input: GraphInput): Graph => {
         });
     });
     const placed = layoutTree(layoutinput);
-    const positions = input.rtl ? mirrorLayout(placed) : placed;
+    const boxes = input.rtl ? mirrorLayout(placed) : placed;
+    // A card is open by what is drawn of it here.
+    const open = openParents(items);
     const drawn = new Set(items.flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
     // The relations the map's lines draw are said in the related nodes' names instead.
     const relatedto = selected !== null && drawn.has(selected) ? tree.nodes[selected].shortname : null;
@@ -346,10 +373,9 @@ export const buildGraph = (input: GraphInput): Graph => {
     const nodes: CanvasNode[] = [{
         id: FRAMEWORK_ID,
         type: 'framework',
-        position: positions[FRAMEWORK_ID],
+        ...placedAt(boxes[FRAMEWORK_ID]),
         data: {kind: 'framework', framework, count: framework.competencycount, findings: findingsOf(ROOT),
             impact: !!decor.impact?.has(ROOT), link: linkOf(input, ROOT)},
-        ...CARD,
         selected: selected === null,
         ariaLabel: frameworkLabel(input, said(findingsOf(ROOT))),
         ariaRole: 'group',
@@ -366,16 +392,15 @@ export const buildGraph = (input: GraphInput): Graph => {
             nodes.push({
                 id: key,
                 type: 'more',
-                position: positions[key],
+                ...placedAt(boxes[key]),
                 data: {kind: 'more', parent: item.parent, words},
-                ...CARD,
                 selectable: false,
                 ariaLabel: words.name,
                 ariaRole: 'group',
                 domAttributes: NODE_ATTRIBUTES,
             });
             edges.push({id: `e-${key}`, source: parentKey(item.parent), target: key, type: 'smoothstep',
-                className: 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more', ...EDGE});
+                className: 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more', ...TREE_EDGE});
             return;
         }
         const node = tree.nodes[item.id];
@@ -389,7 +414,7 @@ export const buildGraph = (input: GraphInput): Graph => {
             position: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1,
             total: siblings ? siblings.total : 1,
             expandable: node.haschildren,
-            expanded: isExpanded(tree, item.id),
+            expanded: open.has(item.id),
             children: childcount,
             rule: node.ruletype ? node.rulelabel : '',
             relatedto: relatedset.has(item.id) ? relatedto : null,
@@ -411,11 +436,11 @@ export const buildGraph = (input: GraphInput): Graph => {
         nodes.push({
             id: key,
             type: 'competency',
-            position: positions[key],
+            ...placedAt(boxes[key]),
             data: {
                 kind: 'competency',
                 node,
-                expanded: isExpanded(tree, item.id),
+                expanded: open.has(item.id),
                 opening: !!input.opening?.includes(item.id),
                 childcount,
                 depth: item.depth,
@@ -424,7 +449,6 @@ export const buildGraph = (input: GraphInput): Graph => {
                 inside,
                 link,
             },
-            ...CARD,
             selected: selected === item.id,
             ariaLabel: labels.name ? labels.name(info) : node.shortname,
             ariaRole: 'group',
@@ -442,10 +466,10 @@ export const buildGraph = (input: GraphInput): Graph => {
             target: key,
             type: 'smoothstep',
             className: hasrule ? 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule' : 'local-dimensions-hubv2-edge',
-            ...EDGE,
+            ...TREE_EDGE,
         });
     });
     edges.push(...counted);
 
-    return {nodes, edges, positions};
+    return {nodes, edges, boxes};
 };

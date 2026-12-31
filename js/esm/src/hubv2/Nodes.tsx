@@ -19,6 +19,10 @@
  * A competency's card is its name, in two lines at most, one line under it (cardline.ts) and, on a parent, the button that
  * opens its children. The band at its start is the colour somebody chose for it, and is not there without one.
  *
+ * As the map goes far a card is its name alone, and then its colour, but for the first level, which keeps its name over its card
+ * (cardstep.ts). What is not shown at a step is not in the page, or a map of hundreds would be drawn for nobody to read. Its name
+ * stays whole in its title.
+ *
  * A lens's mark (lenses.ts) adds a class to a card (a stepped ground with its own ink, a dashed edge, a quieter
  * card) and gives it the line under the name; while the checker is open a card with findings carries a warning mark
  * and their count at that line's end; while a dialogue confirms a change, the cards it touches carry the impact
@@ -51,14 +55,20 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {createContext, useCallback, useContext, useState} from 'react';
-import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
+import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {Handle, NodeToolbar, Position} from '../../vendor/xyflow/xyflow.js';
 import type {NodeProps} from '../../vendor/xyflow/xyflow.js';
 import {MARK_ICONS, cardLine} from './cardline';
-import {cardCount} from './graph';
-import type {CanvasNode, CompetencyData, FrameworkData, MoreData} from './graph';
+import {chevron, opensLabel} from './cardopens';
+import {opensOnCard} from './cardstep';
+import type {CardStep} from './cardstep';
+import {cardCount, isNamedFar} from './graph';
+import type {CanvasNode, CompetencyData, FrameworkData, Held, MoreData} from './graph';
+import {useHeldFocus} from './heldfocus';
+import type {HeldFocus} from './heldfocus';
 import {isHexColour} from './html';
+import {ReachStrip} from './Legend';
 import type {ItemMark} from './lenses';
 import type {Viewport} from './keynav';
 import type {LinkKind, LinkLook} from './linkmode';
@@ -70,6 +80,7 @@ import type {ToolPress} from './Toolbar';
 import type {ItemTools} from './itemtools';
 import {halfFilled} from './Outline';
 import {ROOT} from './tree';
+import {CARD_NODE} from './usefingers';
 import {useViewValue} from './useviewvalue';
 import type {ViewportFeed} from './viewportfeed';
 
@@ -79,6 +90,9 @@ export type CanvasActions = {
     pagesize: number,
     /** Whether the tree grows right to left. */
     rtl: boolean,
+    // What the zoom leaves of a card, and whether the pointer is a finger, for which the button that opens one goes sooner.
+    step: CardStep,
+    coarse: boolean,
     toggle: (id: number) => void,
     loadMore: (parent: number) => void,
     // A card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card whose menu is
@@ -118,6 +132,33 @@ const useCanvas = (): CanvasActions => {
 };
 
 /**
+ * What there is of a card: what the zoom leaves of it, or, while a finger is on it, what it showed as that came down.
+ *
+ * @param {object} data The node's data.
+ * @returns {string} The step.
+ */
+const useStep = ({held}: Held): CardStep => {
+    const {step} = useCanvas();
+    return held ?? step;
+};
+
+/**
+ * Give a card the focus of a control of its own that goes: a zoom takes the button and the box off it, and the keys that go on from
+ * the card would be heard by nobody.
+ *
+ * @returns {object} The card's element, and what notes the focus, for it.
+ */
+const useOwnFocus = (): HeldFocus & {ref: RefObject<HTMLDivElement | null>} => {
+    const ref = useRef<HTMLDivElement>(null);
+    const held = useHeldFocus(() => {
+        // Here, since it may be out of sight: the browser would scroll the map's box to it, which only React Flow moves.
+        ref.current?.closest<HTMLElement>(CARD_NODE)?.focus({preventScroll: true});
+        return null;
+    });
+    return {ref, ...held};
+};
+
+/**
  * Keep Enter and Space on a card's own button from also selecting the node around it.
  *
  * @param {object} event The key event.
@@ -137,16 +178,31 @@ const IMPACT = 'local-dimensions-hubv2-impact';
 
 /**
  * The warning mark of a card with findings while the checker is open: a triangle and the count, hidden from
- * assistive technology (the card's name says "2 findings").
+ * assistive technology (the card's name says "2 findings"). From far away it is the triangle alone.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The mark, or nothing without findings.
  */
-const FindingMark = ({count}: {count: number}): ReactNode => (count > 0 ? (
-    <span className="local-dimensions-hubv2-findmark" aria-hidden="true">
-        <i className="fa fa-triangle-exclamation" />{count}
+const FindingMark = ({count, far = false}: {count: number, far?: boolean}): ReactNode => (count > 0 ? (
+    <span aria-hidden="true" className={far ? 'local-dimensions-hubv2-findmark local-dimensions-hubv2-findmark-far'
+        : 'local-dimensions-hubv2-findmark'}>
+        <i className="fa fa-triangle-exclamation" />{far ? null : count}
     </span>
 ) : null);
+
+/** The classes of a card at each step, written whole for the stylesheet's test; and those of a block that keeps its name. */
+const STEP_CLASSES: Record<CardStep, string[]> = {
+    whole: [],
+    names: ['local-dimensions-hubv2-card-names'],
+    blocks: ['local-dimensions-hubv2-card-block'],
+};
+const FAR_CLASSES = ['local-dimensions-hubv2-card-block', 'local-dimensions-hubv2-card-far'];
+
+/** The class of a block that is of a colour somebody chose, by which it is known without an edge. */
+const COLOURED = 'local-dimensions-hubv2-card-coloured';
+
+/** The class of a card that has a lens's strip at its foot, which the rest of it stands over. */
+const REACHED = 'local-dimensions-hubv2-card-reached';
 
 /**
  * The mark of a card a change being confirmed touches: the dialogue names the change, the card only shows it.
@@ -180,16 +236,6 @@ const Handles = ({source = true, target = true}: {source?: boolean, target?: boo
 };
 
 /**
- * The chevron of a card's expand button: towards the children to open them, back to close them.
- *
- * @param {boolean} expanded Whether the children are shown.
- * @param {boolean} rtl Whether the tree grows right to left.
- * @returns {string} The Font Awesome class.
- */
-export const chevron = (expanded: boolean, rtl: boolean): string =>
-    (expanded !== rtl ? 'fa-chevron-left' : 'fa-chevron-right');
-
-/**
  * How far a card's toolbar comes down over the card's top edge, in pixels, so the pointer finds no gap on its way.
  * It does not shrink with the card, so it is less than the card's padding: the name stays clear zoomed out too.
  */
@@ -202,7 +248,8 @@ const EMPTY_STANDS = 8;
 const TOOLBAR_LAYER = {zIndex: 5};
 
 /**
- * Whether the pointer is on a card, its toolbar included, told to the workspace too.
+ * Whether the pointer is on a card, its toolbar included, told to the workspace too. A card of a large map leaves the page as it
+ * leaves the view, from under a pointer that stays where it is, and no browser says then that the pointer left it.
  *
  * @param {number} id The card's competency, ROOT for the framework.
  * @returns {object} The state, and what turns it on and off.
@@ -210,6 +257,7 @@ const TOOLBAR_LAYER = {zIndex: 5};
 const useHover = (id: number): {hovered: boolean, turn: (on: boolean) => void} => {
     const {hover} = useCanvas();
     const [hovered, setHovered] = useState(false);
+    const over = useRef(false);
     /**
      * Take the pointer's coming or going.
      *
@@ -217,9 +265,15 @@ const useHover = (id: number): {hovered: boolean, turn: (on: boolean) => void} =
      * @returns {void}
      */
     const turn = (on: boolean): void => {
+        over.current = on;
         setHovered(on);
         hover(id, on);
     };
+    useEffect(() => () => {
+        if (over.current) {
+            hover(id, false);
+        }
+    }, [id, hover]);
     return {hovered, turn};
 };
 
@@ -380,9 +434,11 @@ const LinkWords = (props: LinkWordsProps): ReactNode => {
  */
 export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
     const {labels, rtl, empty} = useCanvas();
+    const step = useStep(data);
     const {hovered, turn} = useHover(ROOT);
     const {framework, count, findings, impact, link, standing = false} = data as FrameworkData;
-    const classes = ['local-dimensions-hubv2-card', 'local-dimensions-hubv2-card-framework'];
+    const far = step !== 'whole';
+    const classes = ['local-dimensions-hubv2-card', 'local-dimensions-hubv2-card-framework', ...STEP_CLASSES[step]];
     if (selected) {
         classes.push('local-dimensions-hubv2-selected');
     }
@@ -393,20 +449,27 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
         classes.push(LINK_LOOKS[link.look]);
     }
     return (
-        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
+        <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined} title={step === 'blocks' ? framework.shortname : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
             <CardTools id={ROOT} name={framework.shortname} hovered={hovered} />
             <LinkWords id={ROOT} link={link} hovered={hovered} standing={standing} />
             <LinkEnds link={link} whole />
-            <ImpactMark on={impact} />
+            <ImpactMark on={impact && step !== 'blocks'} />
             <span className="local-dimensions-hubv2-cardband local-dimensions-hubv2-cardband-framework" aria-hidden="true" />
-            <div className="local-dimensions-hubv2-card-text">
-                <div className="local-dimensions-hubv2-card-title" title={framework.shortname}>{framework.shortname}</div>
-                <div className="local-dimensions-hubv2-card-sub">
-                    <span className="local-dimensions-hubv2-card-words">{fillCount(labels, 'hubv2_competencies', count)}</span>
-                    <FindingMark count={findings} />
+            {step === 'blocks' ? null : (
+                <div className="local-dimensions-hubv2-card-text">
+                    <div className="local-dimensions-hubv2-card-title" title={framework.shortname}>{framework.shortname}</div>
+                    {far ? null : (
+                        <div className="local-dimensions-hubv2-card-sub">
+                            <span className="local-dimensions-hubv2-card-words">
+                                {fillCount(labels, 'hubv2_competencies', count)}
+                            </span>
+                            <FindingMark count={findings} />
+                        </div>
+                    )}
                 </div>
-            </div>
+            )}
+            {far ? <FindingMark count={findings} far /> : null}
             {/* A relation whose end is under none of the cards drawn leads here. */}
             <Handles />
             {empty ? (
@@ -483,7 +546,6 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
         return null;
     }
     const count = cardCount(node, childcount);
-    const name = fill(labels[expanded ? 'hubv2_collapse' : 'hubv2_expand'], node.shortname);
     /**
      * Open or close the children, without selecting the node.
      *
@@ -500,7 +562,7 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
             className="local-dimensions-hubv2-open nodrag nopan"
             aria-expanded={expanded}
             aria-busy={opening ? true : undefined}
-            aria-label={count === null ? name : `${name}, ${fillCount(labels, 'hubv2_children', count)}`}
+            aria-label={opensLabel(labels, data)}
             tabIndex={-1}
             onClick={onToggle}
             onKeyDown={keepKeys}
@@ -513,24 +575,75 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
 };
 
 /**
+ * What a competency's card says of it at each step: its name with the line under it, the name alone, or, but for one of the first
+ * level, nothing.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The words, or nothing.
+ */
+const CardWhat = ({data}: {data: CompetencyData}): ReactNode => {
+    const step = useStep(data);
+    return step === 'blocks' && !isNamedFar(data) ? null : (
+        <div className="local-dimensions-hubv2-card-text">
+            <div className="local-dimensions-hubv2-card-title" title={data.node.shortname}>{data.node.shortname}</div>
+            {step === 'whole' ? <CardSub data={data} /> : null}
+        </div>
+    );
+};
+
+/**
+ * A competency's colour: a band, and from furthest off the whole card, unless a lens has its ground.
+ *
+ * @param {object} data The node's data.
+ * @param {string} step What the zoom leaves of a card.
+ * @returns {string} The colour, '' for none.
+ */
+const colourOf = (data: CompetencyData, step: CardStep): string =>
+    (isHexColour(data.node.bgcolor) && (step !== 'blocks' || isNamedFar(data) || !data.mark) ? data.node.bgcolor : '');
+
+/**
+ * What a card has from far away in place of its line: the lens's strip, and the triangle of one with findings.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The two, or nothing.
+ */
+const FarSigns = ({data}: {data: CompetencyData}): ReactNode => {
+    const step = useStep(data);
+    return step === 'whole' ? null : (
+        <>
+            {data.mark ? <ReachStrip reach={data.mark.reach} /> : null}
+            <FindingMark count={data.findings} far />
+        </>
+    );
+};
+
+/**
  * A competency's card: its colour, its name, the line under it, and the button that opens its children.
  *
  * @param {object} props The node's props.
  * @returns {ReactNode} The card.
  */
 export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNode => {
-    const {labels, rtl, multiselect, pick} = useCanvas();
+    const {labels, rtl, coarse, multiselect, pick} = useCanvas();
     const {node, mark, impact, picked, inside, link, standing = false} = data as CompetencyData;
+    const step = useStep(data);
     const {hovered, turn} = useHover(node.id);
-    const classes = cardClasses(!!selected, mark, impact, picked, link);
+    const own = useOwnFocus();
+    const named = isNamedFar(data as CompetencyData);
+    const colour = colourOf(data as CompetencyData, step);
+    const classes = [...cardClasses(!!selected, mark, impact, picked, link),
+        ...(step === 'blocks' && named ? FAR_CLASSES : STEP_CLASSES[step]),
+        ...(step === 'blocks' && !named && colour ? [COLOURED] : []),
+        ...(step !== 'whole' && mark && mark.reach > 0 ? [REACHED] : [])];
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
-            onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
+            title={step === 'blocks' && !named ? node.shortname : undefined}
+            onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)} {...own}>
             <Handles />
             <CardTools id={node.id} name={node.shortname} hovered={hovered} />
             <LinkWords id={node.id} link={link} hovered={hovered} standing={standing} />
             <LinkEnds link={link} whole={false} />
-            {multiselect ? (
+            {multiselect && (step !== 'blocks' || picked) ? (
                 // The label stops its click from also selecting the node; the box's change picks it.
                 <label className="local-dimensions-hubv2-cardpick nodrag nopan"
                     onClick={(event: MouseEvent) => event.stopPropagation()}>
@@ -539,17 +652,15 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
                     <span className="visually-hidden">{fill(labels.hubv2_bulk_select, node.shortname)}</span>
                 </label>
             ) : null}
-            <ImpactMark on={impact} />
-            {isHexColour(node.bgcolor) ? (
+            <ImpactMark on={impact && step !== 'blocks'} />
+            {colour ? (
                 // The site's colour goes straight into the style, never through the stylesheet: only a hex value passes.
                 <span className="local-dimensions-hubv2-cardband local-dimensions-hubv2-band" aria-hidden="true"
-                    style={{backgroundColor: node.bgcolor}} />
+                    style={{backgroundColor: colour}} />
             ) : null}
-            <div className="local-dimensions-hubv2-card-text">
-                <div className="local-dimensions-hubv2-card-title" title={node.shortname}>{node.shortname}</div>
-                <CardSub data={data as CompetencyData} />
-            </div>
-            <OpenButton data={data as CompetencyData} />
+            <CardWhat data={data as CompetencyData} />
+            <FarSigns data={data as CompetencyData} />
+            {opensOnCard(step, coarse) ? <OpenButton data={data as CompetencyData} /> : null}
         </div>
     );
 };
@@ -566,13 +677,14 @@ const MORE_CLASSES: Record<MoreWords['state'], string> = {
  * was lost, and asks for it again.
  *
  * All of the card is pressed for it, as the tree's row is: a finger misses the button, which is a line of small text. The press
- * gives the focus to the item and not to its button, which goes while the page is on its way.
+ * gives the focus to the item and not to its button, which goes while the page is on its way. From furthest off it is a sign alone.
  *
  * @param {object} props The node's props.
  * @returns {ReactNode} The card.
  */
 export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
     const {loadMore, rtl} = useCanvas();
+    const step = useStep(data);
     const {parent, words} = data as MoreData;
     /**
      * Ask for the page.
@@ -581,24 +693,28 @@ export const MoreNode = ({data}: NodeProps<CanvasNode>): ReactNode => {
      * @returns {void}
      */
     const onAsk = (event: MouseEvent<HTMLElement>): void => {
-        event.currentTarget.closest<HTMLElement>('.react-flow__node')?.focus({preventScroll: true});
+        event.currentTarget.closest<HTMLElement>(CARD_NODE)?.focus({preventScroll: true});
         loadMore(parent);
     };
     return (
         <div dir={rtl ? 'rtl' : undefined} aria-busy={words.state === 'busy' ? true : undefined}
-            className={MORE_CLASSES[words.state]} onClick={words.action ? onAsk : undefined}>
+            className={[MORE_CLASSES[words.state], ...STEP_CLASSES[step]].join(' ')} onClick={words.action ? onAsk : undefined}
+            title={step === 'blocks' ? words.action || words.line : undefined}>
             <Handles source={false} />
+            {step === 'blocks' && words.state === 'more' ? <i className="fa fa-ellipsis" aria-hidden="true" /> : null}
             {words.state === 'busy' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : null}
             {words.state === 'failed' ? <i className="fa fa-triangle-exclamation" aria-hidden="true" /> : null}
-            <div className="local-dimensions-hubv2-card-ask">
-                {words.state === 'more' ? null : <span className="local-dimensions-hubv2-card-lines">{words.line}</span>}
-                {words.action ? (
-                    <button type="button" className={words.state === 'failed' ? 'btn btn-link btn-sm p-0 nodrag nopan'
-                        : 'btn btn-sm btn-outline-secondary nodrag nopan'} tabIndex={-1}>
-                        {words.action}
-                    </button>
-                ) : null}
-            </div>
+            {step === 'blocks' ? null : (
+                <div className="local-dimensions-hubv2-card-ask">
+                    {words.state === 'more' ? null : <span className="local-dimensions-hubv2-card-lines">{words.line}</span>}
+                    {words.action ? (
+                        <button type="button" className={words.state === 'failed' ? 'btn btn-link btn-sm p-0 nodrag nopan'
+                            : 'btn btn-sm btn-outline-secondary nodrag nopan'} tabIndex={-1}>
+                            {words.action}
+                        </button>
+                    ) : null}
+                </div>
+            )}
         </div>
     );
 };

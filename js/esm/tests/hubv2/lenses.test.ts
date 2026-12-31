@@ -22,7 +22,7 @@
  */
 
 import {indexInsights, MEASURES} from '../../src/hubv2/insights';
-import type {Measure} from '../../src/hubv2/insights';
+import type {Lens, Measure} from '../../src/hubv2/insights';
 import {buildGraph} from '../../src/hubv2/graph';
 import {nodeName} from '../../src/hubv2/keynav';
 import {
@@ -267,6 +267,20 @@ describe('the relations on the map', () => {
 });
 
 describe('each lens\'s mark', () => {
+    it('has a strip as long as what it says, for where no word is read: none where there is nothing to say', () => {
+        const reach = (lens: Lens, id: number, given: ReturnType<typeof answer> = answer()): number | undefined =>
+            itemMark(lens, id, context(given))?.reach;
+        const used = (courses: number) => answer({usage: [{competencyid: 11, courses, modules: 0, templates: 0, plans: 0}]});
+        expect([0, 1, 2, 3, 5, 6].map((courses) => reach('usage', 11, used(courses)))).toEqual([0, 1, 1, 2, 2, 3]);
+        const presence = {...used(1), usagelevel: 'presence' as const, exact: false};
+        expect([reach('usage', 11, presence), reach('usage', 12, presence)]).toEqual([3, 0]);
+        const never = answer({rules: [pointsRule({canfire: false}), answer().rules[1]]});
+        // A rule that can be met, one that cannot, a child that counts for one, and one with neither.
+        expect([reach('rules', 2, never), reach('rules', 1, never), reach('rules', 21, never), reach('rules', 31, never)])
+            .toEqual([3, 3, 0, 0]);
+        expect([reach('relations', 11), reach('relations', 31)]).toEqual([3, 0]);
+    });
+
     it('is nothing without a lens', () => {
         expect(lensMarks('none', [1, 11], context()).size).toBe(0);
         expect(itemMark('none', 1, context())).toBeNull();
@@ -274,7 +288,7 @@ describe('each lens\'s mark', () => {
 
     it('under usage: the count in words and as the row\'s counter, unused as a dashed mark', () => {
         expect(itemMark('usage', 22, context())).toEqual({className: 'local-dimensions-hubv2-lens-high', line: '6 courses',
-            full: '6 courses', said: '6 courses', meta: {text: '6', icon: '', dashed: false}, icon: ''});
+            full: '6 courses', said: '6 courses', meta: {text: '6', icon: '', dashed: false}, icon: '', reach: 3});
         expect(itemMark('usage', 11, context())?.said).toBe('1 course');
         expect(itemMark('usage', 1, context())).toMatchObject({className: 'local-dimensions-hubv2-lens-unused',
             line: 'Not used', said: 'not used', meta: {dashed: true}});
@@ -309,7 +323,8 @@ describe('each lens\'s mark', () => {
             line: 'All children', full: 'All children are complete', meta: {text: ''}});
         // The look and the line to it agree (countsChild); the row's own meta has nothing to add.
         expect(itemMark('rules', 21, context())).toEqual({className: 'local-dimensions-hubv2-lens-counted',
-            line: 'Counts for the rule', full: 'Counts for the rule', said: 'counts for the rule of C2', meta: null, icon: ''});
+            line: 'Counts for the rule', full: 'Counts for the rule', said: 'counts for the rule of C2', meta: null, icon: '',
+            reach: 0});
         // One whose parent has no rule is quiet.
         expect(itemMark('rules', 31, context()))
             .toMatchObject({className: 'local-dimensions-hubv2-lens-quiet', line: '', said: ''});

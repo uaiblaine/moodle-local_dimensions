@@ -53,7 +53,7 @@ let size = [0, 0];
 let claimed = 0;
 
 // The same at every drawing, as the workspace has them.
-const POSITIONS = {};
+const BOXES = {};
 const read = () => view;
 const subscribe = () => () => undefined;
 
@@ -74,7 +74,7 @@ const tools = (given: Case = {}): ReactNode => {
     const line = given.line ?? {key: among[0], from: 'c1', to: 'c2', pairs, away, curve: {...curve, middle: {x: 500, y: middle}}};
     const props: LineToolsProps = {
         labels, rtl, canmanage, out: new Set(out.map((pair) => pairName(...pair))),
-        foot: given.foot ?? false, stands: given.stands ?? '', low: false, canvas, positions: POSITIONS,
+        foot: given.foot ?? false, stands: given.stands ?? '', low: false, canvas, boxes: BOXES,
         open: {key: among[0], among, from: null, serial, index: 0, line, round: among.length > 1 ? [line] : []},
         names: {of: (id) => (unread.includes(id) ? null : {name: given.names?.[id] ?? `C${id}`, idnumber: `ID${id}`}), failed,
             retry: did.retry},

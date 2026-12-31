@@ -17,12 +17,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { layoutTree, mirrorLayout } from "./layout";
-import { ROOT, childrenOf, isExpanded, visibleItems } from "./tree";
-const CARD = { width: 232, height: 72 };
+import { CARD, layoutTree, mirrorLayout } from "./layout";
+import { LAYERS } from "./maplayers";
+import { ROOT, childrenOf, openParents, visibleItems } from "./tree";
 const FRAMEWORK_ID = "f";
 const EDGE_A11Y = { ariaRole: "presentation", ariaLabel: null, domAttributes: { "aria-hidden": true } };
 const EDGE = { ...EDGE_A11Y, interactionWidth: 0 };
+const TREE_EDGE = { ...EDGE, zIndex: LAYERS.tree };
+const isNamedFar = /* @__PURE__ */ __name((data) => data.kind === "competency" && data.depth === 1, "isNamedFar");
 const cardCount = /* @__PURE__ */ __name((node, childcount) => node.haschildren ? childcount : null, "cardCount");
 const competencyKey = /* @__PURE__ */ __name((id) => `c${id}`, "competencyKey");
 const parentKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "parentKey");
@@ -59,6 +61,7 @@ const withEnter = /* @__PURE__ */ __name((node) => {
   const enter = "link" in node.data ? node.data.link?.enter : void 0;
   return enter ? { ...node, ariaLabel: `${node.ariaLabel}, ${enter}` } : node;
 }, "withEnter");
+const placedAt = /* @__PURE__ */ __name(({ x, y, width, height }) => ({ position: { x, y }, width, height }), "placedAt");
 const buildGraph = /* @__PURE__ */ __name((input) => {
   const { tree, framework, selected, related, labels } = input;
   const decor = input.decor ?? {};
@@ -73,14 +76,15 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     });
   });
   const placed = layoutTree(layoutinput);
-  const positions = input.rtl ? mirrorLayout(placed) : placed;
+  const boxes = input.rtl ? mirrorLayout(placed) : placed;
+  const open = openParents(items);
   const drawn = new Set(items.flatMap((item) => item.kind === "competency" ? [item.id] : []));
   const relatedto = selected !== null && drawn.has(selected) ? tree.nodes[selected].shortname : null;
   const relatedset = new Set(relatedto !== null ? related.filter((id) => id !== selected) : []);
   const nodes = [{
     id: FRAMEWORK_ID,
     type: "framework",
-    position: positions[FRAMEWORK_ID],
+    ...placedAt(boxes[FRAMEWORK_ID]),
     data: {
       kind: "framework",
       framework,
@@ -89,7 +93,6 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       impact: !!decor.impact?.has(ROOT),
       link: linkOf(input, ROOT)
     },
-    ...CARD,
     selected: selected === null,
     ariaLabel: frameworkLabel(input, said(findingsOf(ROOT))),
     ariaRole: "group",
@@ -104,9 +107,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       nodes.push({
         id: key2,
         type: "more",
-        position: positions[key2],
+        ...placedAt(boxes[key2]),
         data: { kind: "more", parent: item.parent, words },
-        ...CARD,
         selectable: false,
         ariaLabel: words.name,
         ariaRole: "group",
@@ -118,7 +120,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         target: key2,
         type: "smoothstep",
         className: "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-more",
-        ...EDGE
+        ...TREE_EDGE
       });
       return;
     }
@@ -133,7 +135,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       position: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1,
       total: siblings ? siblings.total : 1,
       expandable: node.haschildren,
-      expanded: isExpanded(tree, item.id),
+      expanded: open.has(item.id),
       children: childcount,
       rule: node.ruletype ? node.rulelabel : "",
       relatedto: relatedset.has(item.id) ? relatedto : null
@@ -158,11 +160,11 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     nodes.push({
       id: key,
       type: "competency",
-      position: positions[key],
+      ...placedAt(boxes[key]),
       data: {
         kind: "competency",
         node,
-        expanded: isExpanded(tree, item.id),
+        expanded: open.has(item.id),
         opening: !!input.opening?.includes(item.id),
         childcount,
         depth: item.depth,
@@ -171,7 +173,6 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         inside,
         link
       },
-      ...CARD,
       selected: selected === item.id,
       ariaLabel: labels.name ? labels.name(info) : node.shortname,
       ariaRole: "group",
@@ -189,11 +190,11 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       target: key,
       type: "smoothstep",
       className: hasrule ? "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule" : "local-dimensions-hubv2-edge",
-      ...EDGE
+      ...TREE_EDGE
     });
   });
   edges.push(...counted);
-  return { nodes, edges, positions };
+  return { nodes, edges, boxes };
 }, "buildGraph");
 export {
   CARD,
@@ -204,6 +205,7 @@ export {
   cardCount,
   competencyKey,
   competencyOf,
+  isNamedFar,
   itemOf,
   moreKey,
   parentKey,

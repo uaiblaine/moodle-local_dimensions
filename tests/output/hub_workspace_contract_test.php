@@ -352,7 +352,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
     public function test_a_card_is_the_size_the_layout_counts_on(): void {
         $this->assertSame(1, preg_match(
             '/export const CARD = \{width: (\d+), height: (\d+)\};/',
-            $this->source('js/esm/src/hubv2/graph.ts'),
+            $this->source('js/esm/src/hubv2/layout.ts'),
             $card
         ));
         $this->assertSame(1, preg_match(
@@ -399,7 +399,87 @@ final class hub_workspace_contract_test extends \basic_testcase {
         );
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
         $this->assertStringContainsString('useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);', $hub);
-        $this->assertStringContainsString('onMove={(event, viewport) => viewfeed.publish(viewport)}', $hub);
+        $this->assertStringContainsString('publish={viewfeed.publish}', $hub);
+        $this->assertStringContainsString('onMove={onMove}', $this->source('js/esm/src/hubv2/MapCanvas.tsx'));
+    }
+
+    /**
+     * The map is told of every card that has to stay in the page while it is out of sight, and goes straight to where it is led.
+     *
+     * keepdrawn.test.ts and MapCanvas.test.tsx hold what comes of it; that the workspace says it is held here alone.
+     *
+     * Changes that must make it fail: say null for one of them in Hub.tsx; take the map somewhere by a duration of its own and not
+     * as the framing says, which on a map of thousands is a flight that has every card made halfway.
+     *
+     * @return void
+     */
+    public function test_a_large_map_is_told_what_stays(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/<MapCanvas\s([^>]*)\/>/', $hub, $map));
+        $facts = ['stop={mapStop.active}', 'current={selected}', 'menu={mapMenu}', 'first={link.chosen}'];
+        foreach ($facts as $told) {
+            $this->assertStringContainsString($told, $map[1]);
+        }
+        $this->assertStringContainsString('cards: graph.nodes.length', $hub);
+        foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
+            $calls = '/\.(setCenter|fitView|setViewport)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/';
+            preg_match_all($calls, file_get_contents($file), $moves, PREG_SET_ORDER);
+            foreach ($moves as [$move, $by]) {
+                $this->assertStringNotContainsString('duration', $move, basename($file));
+                if ($by !== 'setViewport') {
+                    $this->assertStringContainsString('...motion', $move, basename($file));
+                }
+            }
+        }
+    }
+
+    /**
+     * What the zoom leaves of a card is one answer, given to the cards, to the map and to the legend; and the map is framed over
+     * the room of the toolbar that comes to its foot.
+     *
+     * cardstep.test.ts, Nodes.test.tsx, Legend.test.tsx and footroom.test.ts hold what comes of it; that the workspace hands it on
+     * is held here alone.
+     *
+     * Changes that must make it fail: give one of the three a step of its own, or none; frame the map with no room for the toolbar,
+     * or as if every card had children to open.
+     *
+     * @return void
+     */
+    public function test_the_zoom_reaches_everything_that_changes_with_it(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('const step = useViewValue(readViewport, viewfeed.subscribe, stepAt);', $hub);
+        $given = '/const canvasActions: CanvasActions = useMemo\(\s*\(\) => \(\{([^}]*)\}\)/';
+        $this->assertSame(1, preg_match($given, $hub, $cards));
+        $this->assertMatchesRegularExpression('/\bstep, coarse: rowroom\.coarse,/', $cards[1]);
+        $this->assertSame(1, preg_match('/<MapCanvas\s([^>]*)\/>/', $hub, $map));
+        $this->assertStringContainsString('step={step}', $map[1]);
+        $this->assertStringContainsString('view: legend, step,', $hub);
+        $this->assertStringContainsString('reserve: comingTools,', $hub);
+        $this->assertStringContainsString('opens: !!tree.nodes[selected ?? ROOT]?.haschildren,', $hub);
+    }
+
+    /**
+     * The library that ships makes a card that is out of sight when it is said to be dragged, and takes from a card's own
+     * `handles` where its lines end: a large map has only the cards in sight in the page, and what stays leans on both
+     * (mapnodes.ts).
+     *
+     * They are details of the version vendored in js/esm/vendor/xyflow, and nothing the library promises.
+     *
+     * Changes that must make it fail: vendor a version that decides on what is in sight in another way.
+     *
+     * @return void
+     */
+    public function test_the_library_keeps_a_card_that_is_said_to_be_dragged(): void {
+        $library = $this->source('js/esm/vendor/xyflow/xyflow.js');
+        // The function that says which cards are in sight: one never measured, one in sight, or one that is dragged.
+        $this->assertSame(1, preg_match_all(
+            '/\(!(\w+)\.internals\.handleBounds\|\|\w+\|\|\w+>=\w+\|\|\1\.dragging\)&&\w+\.push\(\1\)/',
+            $library
+        ));
+        $this->assertSame(1, preg_match_all(
+            '/if\(!(\w+)\.handles\)return \1\.measured\?\w+\?\.internals\.handleBounds:void 0;/',
+            $library
+        ));
     }
 
     /**
@@ -437,6 +517,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("        onEnter: panTo,\n", $hub);
         foreach (['<Controls', '<MiniMap', '<Panel position'] as $library) {
             $this->assertStringNotContainsString($library, $hub);
+            $this->assertStringNotContainsString($library, $this->source('js/esm/src/hubv2/MapCanvas.tsx'));
         }
         $css = $this->source('styles.css');
         $this->assertSame(1, preg_match('/\n\.local-dimensions-hubv2-colheads \{[^}]*\n    height: ([\d.]+rem);/', $css, $strip));
@@ -502,7 +583,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("const FOOT_PROPERTY = '--local-dimensions-hubv2-mapfoot';", $hub);
         $this->assertMatchesRegularExpression('/\[FOOT_PROPERTY\]: \W\$\{footroom\}px/', $hub);
         $this->assertMatchesRegularExpression('/useFraming\(\{\s+flow, canvas: canvasRef, foot: footroom, dock: coverroom,/', $hub);
-        $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $hub, 'React Flow would frame it unmeasured.');
+        $map = $this->source('js/esm/src/hubv2/MapCanvas.tsx');
+        $this->assertStringContainsString('<ReactFlow<', $map);
+        $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $map, 'React Flow would frame it unmeasured.');
         $slot = strstr($hub, '<div className="local-dimensions-hubv2-mapslot">');
         $this->assertNotFalse($slot);
         $this->assertLessThan(strpos($slot, '</div>'), strpos($slot, '<MapFoot'));

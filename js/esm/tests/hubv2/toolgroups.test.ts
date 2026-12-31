@@ -21,7 +21,8 @@
  */
 
 import type {Labels} from '../../src/hubv2/strings';
-import {TOOLS_ZOOM, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway} from '../../src/hubv2/toolgroups';
+import {WHOLE_FROM, opensOnCard, stepOf} from '../../src/hubv2/cardstep';
+import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, mapTools, toolbarRoom, toolsAway} from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
 const labels = new Proxy({'hubv2_zoomnow': '{$a}%. Back to 100%', 'hubv2_zoomtip': '{$a} (wheel)'} as Labels,
@@ -114,19 +115,29 @@ describe('the map\'s tools on a narrow workspace', () => {
     });
 });
 
-describe('an item\'s toolbar on a narrow workspace', () => {
-    it('leaves its card where the cards are too small to carry it, and never on a wide one', () => {
-        expect([TOOLS_ZOOM - 0.01, TOOLS_ZOOM, 1].map((zoom) => toolsAway(zoom, true))).toEqual([true, false, false]);
-        expect(toolsAway(ZOOM.min, false)).toBe(false);
+describe('an item\'s toolbar on a map drawn small', () => {
+    it('leaves its card where the cards are too small to carry it, sooner on a narrow map than on a wide one', () => {
+        expect([TOOLS_ZOOM - 0.01, TOOLS_ZOOM, 1].map((zoom) => toolsAway(zoom, true, false))).toEqual([true, false, false]);
+        expect([TOOLS_ZOOM_WIDE - 0.01, TOOLS_ZOOM_WIDE, TOOLS_ZOOM - 0.01].map((zoom) => toolsAway(zoom, false, false)))
+            .toEqual([true, false, false]);
+    });
+
+    it('is at the foot, on a wide map too, wherever a finger has no button on the card to open it by', () => {
+        const zooms = Array.from({length: 81}, (none, index) => (index + 20) / 100);
+        const without = zooms.filter((zoom) => !opensOnCard(stepOf(zoom), true));
+        expect(without[without.length - 1]).toBeCloseTo(WHOLE_FROM - 0.01);
+        expect(without.filter((zoom) => !toolsAway(zoom, false, true))).toEqual([]);
+        expect([toolsAway(TOOLS_ZOOM, false, true), toolsAway(0.55, false, false)]).toEqual([false, false]);
     });
 
     it('has its room over the card, at the size it keeps, and none once it has left it', () => {
         expect([toolbarRoom(1, true, true), toolbarRoom(1, false, false), toolbarRoom(0.5, false, false)]).toEqual([48, 32, 64]);
-        expect(toolbarRoom(TOOLS_ZOOM - 0.01, true, true)).toBe(0);
+        expect([toolbarRoom(TOOLS_ZOOM - 0.01, true, true), toolbarRoom(TOOLS_ZOOM_WIDE - 0.01, false, false)]).toEqual([0, 0]);
     });
 
-    it('is given its room before it comes, but for a low window, where it stands beside the map\'s own', () => {
+    it('is given its room before it comes, but where it stands beside the map\'s own, and a mouse\'s takes less', () => {
         expect([farRoom(true, false), farRoom(true, true), farRoom(false, false)]).toEqual([60, 0, 0]);
+        expect(farRoom(true, false, false)).toBe(42);
     });
 });
 

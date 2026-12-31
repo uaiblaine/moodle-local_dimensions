@@ -5,11 +5,12 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * What stands at the map's foot: the toolbar at the start; at the end the overview map, while it is asked for, over the legend
  * of the lens.
  *
- * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit
- * one line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the
- * legend is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
+ * Outside React Flow, whose own box is written left to right whatever the page is. Where the toolbar and the legend do not fit one
+ * line the legend goes over the toolbar (styles.css), so nothing here covers anything else at any width. On a narrow map the legend
+ * is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
  * overview map, the legend is folded whatever the map's width, and over the map's toolbar stands the current card's while the cards
- * are too small to carry it (toolgroups.toolsAway()).
+ * are too small to carry it (toolgroups.toolsAway()); on a wide one it stands beside that toolbar, and over it only where both do
+ * not fit one line.
  *
  * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
  *
@@ -26,6 +27,7 @@ import { useRoom } from "./useroom";
 const MINIMAP = { width: 140, height: 96 };
 const NARROW = 400;
 const WORDED = 480;
+const NO_TOOLS = { actions: [], primary: null, replaces: false };
 const useNarrow = /* @__PURE__ */ __name((foot) => {
   const [narrow, setNarrow] = useState(false);
   const [worded, setWorded] = useState(false);
@@ -86,7 +88,7 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 147,
+        lineNumber: 152,
         columnNumber: 13
       }
     ),
@@ -96,43 +98,45 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       {
         labels,
         name: far.name,
-        tools: far.tools,
+        tools: far.tools ?? NO_TOOLS,
         row: false,
         menuopen: far.menuopen,
         rtl,
-        onPress: far.onPress
+        onPress: far.onPress,
+        opens: far.opens,
+        menu: far.tools !== null
       },
       void 0,
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 153,
+        lineNumber: 158,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 152,
+      lineNumber: 157,
       columnNumber: 17
     }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 159,
+        lineNumber: 164,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 160,
+        lineNumber: 165,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 158,
+      lineNumber: 163,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 146,
+    lineNumber: 151,
     columnNumber: 9
   });
 }, "MapFoot");

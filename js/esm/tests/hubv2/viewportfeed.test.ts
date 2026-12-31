@@ -21,6 +21,7 @@
  */
 
 import {ZOOM} from '../../src/hubv2/toolgroups';
+import {NAMES_FROM} from '../../src/hubv2/cardstep';
 import {ZOOM_STEPS, viewportFeed, zoomValue} from '../../src/hubv2/viewportfeed';
 
 describe('the feed of the map\'s view', () => {
@@ -38,11 +39,13 @@ describe('the feed of the map\'s view', () => {
 
 describe('the zoom the stylesheet divides by', () => {
     it('is one of a few steps, rounded down', () => {
-        expect([0.2, 0.24, 0.25, 0.49, 0.5, 0.74, 0.996, 1].map(zoomValue)).toEqual(
-            ['0.2', '0.2', '0.25', '0.35', '0.5', '0.5', '0.75', '1']);
+        expect([0.2, 0.24, 0.25, 0.33, 0.34, 0.39, 0.4, 0.49, 0.5, 0.74, 0.996, 1].map(zoomValue)).toEqual(
+            ['0.2', '0.2', '0.25', '0.25', '0.34', '0.34', '0.4', '0.4', '0.5', '0.5', '0.75', '1']);
         // What the library fits at 100 % is a hair under it.
         expect(zoomValue(0.99995)).toBe('1');
         expect(ZOOM_STEPS[ZOOM_STEPS.length - 1]).toBe(ZOOM.min);
+        // A name's size and whether there is one change at the same zoom, or it would be drawn for one frame at another's.
+        expect(ZOOM_STEPS).toContain(NAMES_FROM);
     });
 
     it('draws two pixels no thinner than at 100 % and less than half as wide again, whatever the zoom', () => {

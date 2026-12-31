@@ -36,9 +36,10 @@ import {branchTarget, middleTarget, panTarget} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
 import type {Opening} from './openingview';
-import {fitOptions} from './toolgroups';
+import {ZOOM, fitOptions} from './toolgroups';
 import type {Beside} from './toolgroups';
-import {motionDuration} from './motion';
+import {viewMotion} from './motion';
+import type {ViewMotion} from './motion';
 import {pageShift} from './outlinerows';
 import {pageSight} from './scroller';
 import {useHand} from './usehand';
@@ -191,13 +192,15 @@ export type FramingOptions = {
     shows: unknown,
     // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
     settled: boolean,
+    // How many cards the map has, by which it goes somewhere (motion.viewMotion()); a small one when not said.
+    cards?: number,
     // Where the first view stands when it is not that of the whole tree; null for that one.
     first?: () => MapBack | null,
-    // The column a first view of a narrow workspace's own stands over, null for the whole tree; and which way the tree grows.
+    // The column the first view stands over (openingview.opensOnColumn()), null for the whole tree; and which way the tree grows.
     opening?: () => Opening | null,
     rtl?: boolean,
-    // What more of the foot will be covered once the whole tree is framed, in pixels, for what comes with a small zoom.
-    reserve?: number,
+    // What more of the foot will be covered once the whole tree is framed, in pixels: what comes with a small zoom (footroom.ts).
+    reserve?: () => number,
     // How much stands on the map under its headings, in pixels; none when not said.
     head?: number,
     // The box of the current card, in the map's coordinates, null while it is not drawn; and without the room of its toolbar, for a
@@ -288,15 +291,21 @@ export const centreAim = (card: CardAt, bare: Rect | null): Aim => (from, {view,
 /** The ways of taking the map somewhere, and what tells whether it still stands over the whole tree. */
 export type Framing = {
     // Over the whole tree, and from there on a narrow workspace to its first view; to an aim, which resolves once it is there or
-    // stays; and by a step of the zoom, which `move` takes.
+    // stays; and to another zoom over the map's middle, by the one it will have.
     fit: () => void,
     go: (aim: Aim, way?: 'way' | 'card') => Promise<void>,
-    zoom: (move: (duration: number) => Promise<unknown>) => void,
+    zoom: (by: (zoom: number) => number) => void,
     isWhole: (view: Viewport) => boolean,
 };
 
-/** A way the map goes: where that ends, null where only React Flow knows, and what takes it, given the time or none. */
-type Way = {to: Viewport | null, move: (duration: number) => Promise<unknown>};
+/** How it goes to a view it opens with. */
+const AT_ONCE: ViewMotion = {duration: 0};
+
+/** What a step of the zoom makes of it: React Flow's own. */
+export const ZOOM_STEP = 1.2;
+
+/** A way the map goes: where that ends, null where only React Flow knows, and what takes it, given how it goes. */
+type Way = {to: Viewport | null, move: (motion: ViewMotion) => Promise<unknown>};
 
 /** A first view on its way: what resolves once it is there, or will never be, and what says so. */
 type FirstView = {over: Promise<void>, end: () => void};
@@ -348,36 +357,40 @@ export const useFraming = (options: FramingOptions): Framing => {
     const framing = useRef<FirstView | null>(null);
     // The way the map is on, null for none.
     const placing = useRef<Pick<Way, 'to'> | null>(null);
+    // The end of a way over the whole tree, null for none: only React Flow knows where that is, so who is to go on from there
+    // waits for it. And what those who wait have in common, null once their map is gone.
+    const wholeway = useRef<Promise<unknown> | null>(null);
+    const waiting = useRef<Pick<Way, 'to'> | null>(null);
 
     // The view of the whole tree as it was framed last, and how much of the foot it was framed over.
     const whole = useRef<Viewport | null>(null);
     const over = useRef(0);
 
-    const fit = useCallback((duration: number): Promise<void> => {
-        const {flow, canvas, opening, reserve = 0, head = 0, beside, onView} = latest.current;
-        over.current = coveredFoot(canvas.current) + reserve;
+    const fit = useCallback((motion: ViewMotion): Promise<void> => {
+        const {flow, canvas, opening, reserve, head = 0, beside, onView} = latest.current;
+        over.current = coveredFoot(canvas.current) + (reserve?.() ?? 0);
         const width = canvas.current?.clientWidth ?? 0;
         const margin = opening?.() ? NARROW_MARGIN : undefined;
-        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), duration}).then(() => {
+        return flow.fitView({...fitOptions(over.current, {width, ...beside()}, margin, head), ...motion}).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });
     }, []);
 
     /**
-     * Take the map to its first view: over one column on a narrow workspace, over the whole tree elsewhere.
+     * Take the map to its first view: over one column where it opens on one, over the whole tree elsewhere.
      *
-     * @param {number} duration How long it takes, in milliseconds.
+     * @param {object} motion How it goes.
      * @returns {Promise} Resolves once it is there.
      */
-    const show = useCallback((duration: number): Promise<void> => {
+    const show = useCallback((motion: ViewMotion): Promise<void> => {
         const {flow, canvas, opening, rtl = false, onView} = latest.current;
         const column = opening?.() ?? null;
         const measure = column && measureMap(canvas.current);
         if (!column || !measure) {
-            return fit(duration);
+            return fit(motion);
         }
-        return flow.setViewport(openingView(column, measure, rtl), {duration}).then(() => onView(flow.getViewport()));
+        return flow.setViewport(openingView(column, measure, rtl), motion).then(() => onView(flow.getViewport()));
     }, [fit]);
 
     /**
@@ -392,7 +405,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         framing.current = null;
         waited.current = !settled;
         if (stood.current !== null && placing.current === null && sameView(early.current, flow.getViewport())) {
-            show(0).then(() => {
+            show(AT_ONCE).then(() => {
                 early.current = flow.getViewport();
                 return null;
             }).catch(() => null);
@@ -432,7 +445,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         }
         const begun = firstView();
         framing.current = begun;
-        show(0).then(() => {
+        show(AT_ONCE).then(() => {
             early.current = latest.current.flow.getViewport();
             window.requestAnimationFrame(reframe);
             return begun.end();
@@ -450,7 +463,10 @@ export const useFraming = (options: FramingOptions): Framing => {
 
     /**
      * Take the map somewhere, what changes at its foot meanwhile waiting until it is there. It is there when React Flow says so, or
-     * that somebody stopped it: a slow page is not there when the time for it is over. It leaves once a first view is there.
+     * that somebody stopped it: a slow page is not there when the time for it is over. It leaves once a first view is there, and
+     * goes straight on a large map, whoever sends it.
+     *
+     * Whoever is sent elsewhere on a way over the whole tree leaves once that is at its end, one after the other.
      *
      * @param {number} time How long it takes, in milliseconds.
      * @param {Function} plan What takes it, asked as it leaves; null to stay.
@@ -466,7 +482,12 @@ export const useFraming = (options: FramingOptions): Framing => {
             const way = plan();
             if (way) {
                 placing.current = way;
-                await way.move(motionDuration(time)).catch(() => null);
+                const end = way.move(viewMotion(time, latest.current.cards ?? 0)).catch(() => null);
+                wholeway.current = way.to ? null : end;
+                await end;
+                if (wholeway.current === end) {
+                    wholeway.current = null;
+                }
                 if (placing.current !== way) {
                     return;
                 }
@@ -474,18 +495,32 @@ export const useFraming = (options: FramingOptions): Framing => {
             }
             retake.current();
         };
-        if (!framing.current) {
+        const first = framing.current?.over;
+        if (!first && !wholeway.current) {
             return leave();
         }
-        const waits = {to: null};
+        const waits = waiting.current ?? {to: null};
+        waiting.current = waits;
         placing.current = waits;
-        return framing.current.over.then(() => {
-            if (placing.current !== waits) {
-                return undefined;
+        /**
+         * Wait, and leave.
+         *
+         * @returns {Promise} Resolves once it is there, or the map is gone.
+         */
+        const leaveAfter = async(): Promise<void> => {
+            await first;
+            while (wholeway.current) {
+                await wholeway.current;
             }
-            placing.current = null;
-            return leave();
-        });
+            if (waiting.current !== waits) {
+                return;
+            }
+            if (placing.current === waits) {
+                placing.current = null;
+            }
+            await leave();
+        };
+        return leaveAfter();
     }, []);
 
     /**
@@ -524,10 +559,10 @@ export const useFraming = (options: FramingOptions): Framing => {
                 /**
                  * Take it there.
                  *
-                 * @param {number} duration The time.
+                 * @param {object} motion How it goes.
                  * @returns {Promise} Resolves then.
                  */
-                move: (duration) => latest.current.flow.setCenter(x, y, {zoom: viewport.zoom, duration}),
+                move: (motion) => latest.current.flow.setCenter(x, y, {zoom: viewport.zoom, ...motion}),
             })).catch(() => null);
         }
     }, [seenBefore, travel]);
@@ -547,6 +582,8 @@ export const useFraming = (options: FramingOptions): Framing => {
         if (!measure) {
             // The next map drawn is on no way of this one's.
             placing.current = null;
+            waiting.current = null;
+            wholeway.current = null;
             framing.current?.end();
             framing.current = null;
         }
@@ -609,9 +646,37 @@ export const useFraming = (options: FramingOptions): Framing => {
         };
     }, [drawn, take]);
 
+    /**
+     * Take the map to an aim, asked of where it will stand: on its way it only passes by.
+     *
+     * @param {string} way Whether it leads somebody there, brings a card into sight or is a step of the zoom.
+     * @param {Function} aim The aim.
+     * @returns {Promise} Resolves once it is there; at once where it stays.
+     */
+    const sendTo = useCallback((way: keyof typeof PLACING, aim: Aim): Promise<void> => travel(PLACING[way], () => {
+        const {flow, canvas} = latest.current;
+        const measure = measureMap(canvas.current);
+        const from = placing.current?.to ?? flow.getViewport();
+        const point = measure && aim(from, measure);
+        if (!measure || !point) {
+            return null;
+        }
+        const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
+        return {
+            to,
+            /**
+             * Take it there.
+             *
+             * @param {object} motion How it goes.
+             * @returns {Promise} Resolves then.
+             */
+            move: (motion) => flow.setViewport(to, motion),
+        };
+    }), [travel]);
+
     return useMemo(() => ({
         /**
-         * Over the whole tree, or back from there where the first view is another: on a narrow workspace.
+         * Over the whole tree, or back from there where the first view is another: on a narrow workspace, or in a low window.
          *
          * @returns {void}
          */
@@ -621,40 +686,25 @@ export const useFraming = (options: FramingOptions): Framing => {
             travel(PLACING.way, () => ({to: null, move})).catch(() => null);
         },
         /**
-         * To an aim, asked of where the map will stand: on its way it only passes by.
+         * To an aim.
          *
          * @param {Function} aim The aim.
          * @param {string} way Whether it leads somebody there, or brings a card into sight.
          * @returns {Promise} Resolves once it is there; at once where it stays.
          */
-        go: (aim, way = 'card') => travel(PLACING[way], () => {
-            const {flow, canvas} = latest.current;
-            const measure = measureMap(canvas.current);
-            const from = placing.current?.to ?? flow.getViewport();
-            const point = measure && aim(from, measure);
-            if (!measure || !point) {
-                return null;
-            }
-            const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
-            return {
-                to,
-                /**
-                 * Take it there.
-                 *
-                 * @param {number} duration The time.
-                 * @returns {Promise} Resolves then.
-                 */
-                move: (duration) => flow.setViewport(to, {duration}),
-            };
-        }),
+        go: (aim, way = 'card') => sendTo(way, aim),
         /**
-         * By a step of the zoom.
+         * To another zoom, over the map's middle: of the zoom it will have, since the next press comes before the step is over.
          *
-         * @param {Function} move What takes it.
+         * @param {Function} by The zoom, given that one.
          * @returns {void}
          */
-        zoom: (move) => {
-            travel(PLACING.step, () => ({to: null, move})).catch(() => null);
+        zoom: (by) => {
+            sendTo('step', (from, {view}) => {
+                const zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, by(from.zoom)));
+                return zoom === from.zoom ? null
+                    : {x: (view.width / 2 - from.x) / from.zoom, y: (view.height / 2 - from.y) / from.zoom, zoom};
+            }).catch(() => null);
         },
         /**
          * Whether a view is that of the whole tree.
@@ -663,5 +713,5 @@ export const useFraming = (options: FramingOptions): Framing => {
          * @returns {boolean} Whether it is.
          */
         isWhole: (view) => sameView(whole.current, view),
-    }), [travel, fit, show]);
+    }), [travel, sendTo, fit, show]);
 };
