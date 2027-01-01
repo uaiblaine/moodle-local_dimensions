@@ -132,6 +132,7 @@ class competency_usage extends external_api {
      * @param int $limitnum Page size; zero or less for as many rows as an answer holds.
      * @param int $coursefrom Activities only: how many of the courses were read already.
      * @return array Keys: courses, activities, templates (lists of display rows) and summary (by kind).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $competencyid,
@@ -151,6 +152,7 @@ class competency_usage extends external_api {
             'limitnum' => $limitnum,
             'coursefrom' => $coursefrom,
         ]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
         $kind = $params['kind'];
         if ($kind !== '' && !in_array($kind, usage_access::KINDS, true)) {

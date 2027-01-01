@@ -514,7 +514,7 @@ sheet last: 120 of 1,366 related, of 1,800, open with no task of 50 ms in produc
 - For the owner to know: the network is not remembered (A-3), 120 cards at the most (A-13), *Change parent* leaves it (A-14), no picking there (A-15).
 - For S10: marks go by id on the network too, where no line of the hierarchy is there to paint and a card has no button: its end is free. A card that is not in the tree is read by `onceThere()` before
   anything is done to it. A press that proposes a relation there draws the network anew around the same centre.
-- The three older reading services of the tree admit a guest who was given the right, as core's own do and as the hub's category page does; they were left so (`guest_reads_test`).
+- The three older reading services of the tree admit a guest who was given the right, as core's own do and as the hub's category page does; they were left so. Changed in `2026100589`: the owner decided that the hub is not for guests, and its page, tabs and reading services refuse them.
 - Weak: a star of thirty is two columns of fifteen, whole at 37 %; with the root text at 32 px a card of the network cuts the top of its name, as one in Columns does; at 20 % the names of those that are related
   have six letters; the cards do not glide from Columns to the network; a guest finds "The relations could not be read" there, since the insights refuse them.
 - Not looked at: Safari, a real finger, a screen reader, forced colours, real numbers of relations on a real site. `hub-network` and `hub-branch` are in `shots.json`, to be taken on the demo site.

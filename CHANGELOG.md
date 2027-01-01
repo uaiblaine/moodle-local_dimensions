@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the hub is not for guests
+
+Version `2026100589`.
+
+- The Competency hub refuses the guest account, whatever the site lets its guests read. Its page answered a guest to whom somebody had given the right to
+  view competencies or learning plan templates in a course category, by its address alone: no menu leads there without the right to manage. The page, its two
+  tabs and every service that reads for them now refuse a guest first. No site gives guests those rights unless an administrator does, so most see no change.
+- Core's own pages of competency frameworks and templates still go by the right alone.
+
 ### Fixed: the hub on a phone
 
 Version `2026100588`.
