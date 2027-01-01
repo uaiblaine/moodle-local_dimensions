@@ -148,7 +148,7 @@ const Map = ({count, selected}: {count: number, selected: number | null}): React
                     stop.focusKey(action.key);
                 }
             }}>
-                <CanvasContext.Provider value={{labels, rtl: false, step, coarse: true, multiselect: true, toolsFor: () => null,
+                <CanvasContext.Provider value={{labels, rtl: false, step, coarse: true, multiselect: true,
                     hover: () => undefined, toggle: () => undefined, pick: () => undefined} as unknown as CanvasActions}>
                     <MapCanvas name="F" aria={{}} rtl={false} step={step} canvas={canvas} graph={graph} glide={glide}
                         stop={stop.active}

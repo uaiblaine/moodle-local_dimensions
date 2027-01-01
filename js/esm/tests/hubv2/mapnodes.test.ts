@@ -23,7 +23,7 @@
 import type {CardStep} from '../../src/hubv2/cardstep';
 import {CARD} from '../../src/hubv2/graph';
 import type {CanvasNode} from '../../src/hubv2/graph';
-import {farNodes, sizedNodes, toldNodes} from '../../src/hubv2/mapnodes';
+import {farNodes, sameNodes, sizedNodes, toldNodes} from '../../src/hubv2/mapnodes';
 import {MANY} from '../../src/hubv2/mapsize';
 
 /**
@@ -40,6 +40,32 @@ const cards = (count: number): CanvasNode[] => Array.from({length: count}, (noth
 
 const NONE = new Set<string>();
 const LIFTED: ReadonlyMap<string, CardStep> = new Map();
+
+describe('cards that are built anew', () => {
+    it('are the very objects they were where they say the same, and the same array where all do', () => {
+        const before = sizedNodes(cards(3), {}, false);
+        expect(sameNodes(cards(3), before)).toBe(before);
+        const now = cards(3);
+        now[1] = {...now[1], data: {...now[1].data, mark: {line: 'six'}}} as unknown as CanvasNode;
+        const next = sameNodes(now, before);
+        expect(next.map((node, at) => node === before[at])).toEqual([true, false, true]);
+        // What is further down in it counts as well, and what is there no more.
+        const again = cards(3);
+        again[1] = {...again[1], data: {...again[1].data, mark: {line: 'six'}}} as unknown as CanvasNode;
+        expect(sameNodes(again, next)).toBe(next);
+        again[1] = {...again[1], data: {...again[1].data, mark: {line: 'two'}}} as unknown as CanvasNode;
+        expect(sameNodes(again, next)[1]).toBe(again[1]);
+        expect(sameNodes(cards(3), next)[1]).not.toBe(next[1]);
+    });
+
+    it('are as they are now where one came, left or moved', () => {
+        const before = cards(3);
+        expect(sameNodes(cards(3).slice(1), before)).toEqual(before.slice(1));
+        const moved = cards(3).map((node) => (node.id === 'c0' ? {...node, position: {x: 9, y: 0}} : node));
+        expect(sameNodes(moved, before)[0].position.x).toBe(9);
+        expect(sameNodes([before[1], before[0], before[2]], before).map(({id}) => id)).toEqual(['c1', 'c0', 'c2']);
+    });
+});
 
 describe('a map of two hundred cards', () => {
     const few = cards(MANY);

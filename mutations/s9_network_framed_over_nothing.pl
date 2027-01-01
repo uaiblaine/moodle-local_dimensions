@@ -1,1 +1,1 @@
-s/if \(framed\) \{\s*last\.current = shape;\s*\}/last.current = shape;/;
+s/return framed \|\| first\.current === shape \? shape : null;/return shape;/;

@@ -29,6 +29,7 @@
  */
 
 import {competencyKey} from './graph';
+import {survivorKey} from './keynav';
 import type {NavItem, Rect} from './keynav';
 import {networkLayout} from './network';
 import type {NetworkItems} from './network';
@@ -87,6 +88,60 @@ const NAMED = 3;
  */
 const aboveOf = (id: number, {tree, paths}: Pick<DrawingFacts, 'tree' | 'paths'>): number[] =>
     (tree.nodes[id] ? ancestors(tree, id) : paths.get(id) ?? []);
+
+/** What tells where a competency is. */
+export type PlaceFacts = Pick<DrawingFacts, 'tree' | 'of' | 'paths'>;
+
+/**
+ * Whether a competency is another, or under it: as the tree has it, else as it was read beside the tree, else as the relations were
+ * told with.
+ *
+ * @param {number} id The competency.
+ * @param {number} other The other.
+ * @param {object} facts What tells.
+ * @returns {boolean} Whether it is.
+ */
+export const isUnder = (id: number, other: number, {tree, of, paths}: PlaceFacts): boolean => {
+    const read = tree.nodes[id] ? null : of(id);
+    return id === other || (read?.status === 'read' ? read.pathids : aboveOf(id, {tree, paths})).includes(other);
+};
+
+/**
+ * Who is gone with some competencies that are not there any more: they, and the related ones that are under them.
+ *
+ * @param {Array} ids Those that are not there.
+ * @param {object} facts What tells who is under whom.
+ * @returns {Array} All of them.
+ */
+export const goneWith = (ids: number[], facts: PlaceFacts): number[] =>
+    [...ids, ...[...facts.paths.keys()].filter((id) => ids.some((other) => isUnder(id, other, facts)))];
+
+/**
+ * The relations that are left once some competencies are gone.
+ *
+ * @param {Array} pairs The relations.
+ * @param {Set} gone Who is.
+ * @returns {Array} Those between two that are there; the same ones where all are.
+ */
+export const pairsLeft = (pairs: Pair[], gone: ReadonlySet<number>): Pair[] => {
+    const left = pairs.filter((pair) => !pair.some((id) => gone.has(id)));
+    return left.length === pairs.length ? pairs : left;
+};
+
+/**
+ * Who takes the focus of a card that is about to leave the network: the nearest it is related to that stays, else the first.
+ *
+ * @param {object} drawing The network.
+ * @param {number} id Whose card it is.
+ * @param {Set} gone Who leaves. Whoever is related to nobody else leaves with them.
+ * @returns {string|null} The card, null where none stays.
+ */
+export const successorOf = ({order, pairs}: Pick<NetworkDrawing, 'order' | 'pairs'>, id: number, gone: ReadonlySet<number>
+): string | null => {
+    const stay = new Set(pairsLeft(pairs, gone).flat());
+    const walk = order.filter((item) => stay.has(item.id));
+    return walk.length > 0 ? survivorKey(order, walk, competencyKey(id)) : null;
+};
 
 /**
  * Whom the network has to know of besides those on it: the first-level ones they are under.

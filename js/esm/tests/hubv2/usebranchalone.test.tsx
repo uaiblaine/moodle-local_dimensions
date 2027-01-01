@@ -203,6 +203,18 @@ describe('the way back', () => {
         expect([now().view, now().alone.left, now().alone.owed.current, now().alone.said]).toEqual([board, null, 'c1', 'only C1']);
     });
 
+    it('gives the focus to the current one where that is in it, and a branch that is entered to its own card', () => {
+        const owes = (selected: number): (string | null)[] => {
+            const {now} = mount({tree: treeOf(ALL), selected});
+            act(() => now().alone.enter(1));
+            const entered = now().alone.owed.current;
+            act(() => now().alone.leave('stays'));
+            act(() => now().alone.again());
+            return [entered, now().alone.owed.current];
+        };
+        expect([owes(11), owes(2)]).toEqual([['c1', 'c11'], ['c1', 'c1']]);
+    });
+
     it('is closed by the person, and goes as another branch is chosen', () => {
         const {now} = mount({tree: treeOf(ALL), view: ALONE});
         act(() => now().alone.leave('card'));
@@ -327,6 +339,51 @@ it('gives the focus it owes once the map has the card, and once', () => {
     rerender({drawn: true, boxes: {c1: {}}});
     rerender({drawn: true, boxes: {c1: {}}});
     expect(focus.mock.calls).toEqual([['c1']]);
+});
+
+describe('the focus that is owed while its card is waited for', () => {
+    const wait = () => {
+        document.body.innerHTML = '<button id="asked">Show</button><input id="search">';
+        const at = (id: string): void => act(() => document.getElementById(id)?.focus());
+        at('asked');
+        const owed = {current: null as string | null};
+        const focus = jest.fn();
+        const hook = renderHook(({boxes}) => useOwedFocus(owed, true, boxes, focus),
+            {initialProps: {boxes: {} as Record<string, unknown>}});
+        owed.current = 'c1';
+        hook.rerender({boxes: {}});
+        return {owed, focus, at, draw: () => hook.rerender({boxes: {c1: {}}})};
+    };
+
+    it('is given to who is still where they asked, or on nothing since that went', () => {
+        const still = wait();
+        // As the window has the focus again.
+        act(() => document.getElementById('asked')?.blur());
+        still.at('asked');
+        still.draw();
+        expect(still.focus.mock.calls).toEqual([['c1']]);
+        const {focus, draw} = wait();
+        document.getElementById('asked')?.remove();
+        draw();
+        expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('is given to nobody who went on, not even once they are on nothing again', () => {
+        const {owed, focus, at, draw} = wait();
+        document.getElementById('asked')?.remove();
+        at('search');
+        expect(owed.current).toBeNull();
+        act(() => document.getElementById('search')?.blur());
+        draw();
+        expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('goes to who stands for a card that is not to come', () => {
+        const focus = jest.fn();
+        const owed = {current: 'c11' as string | null};
+        renderHook(() => useOwedFocus(owed, true, {c1: {}}, focus, (key) => (key === 'c11' ? 'c1' : null)));
+        expect([focus.mock.calls, owed.current]).toEqual([[['c1']], null]);
+    });
 });
 
 describe('the network it stands on', () => {

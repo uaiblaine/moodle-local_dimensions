@@ -29,7 +29,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {memo, useCallback, useEffect, useMemo, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {Background, BackgroundVariant, ReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset, NodeProps} from '../../vendor/xyflow/xyflow.js';
@@ -42,7 +42,7 @@ import type {Kept} from './keepdrawn';
 import type {Viewport} from './keynav';
 import LineCrowd from './LineCrowd';
 import LineMarks from './LineMarks';
-import {farNodes, sizedNodes, toldNodes} from './mapnodes';
+import {farNodes, sameNodes, sizedNodes, toldNodes} from './mapnodes';
 import type {Measured} from './mapnodes';
 import {isMany} from './mapsize';
 import {CompetencyNode, FrameworkNode, MoreNode} from './Nodes';
@@ -112,7 +112,9 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
         onNodesChange} = props;
     // Handing each measure back to the library keeps a card from being measured, and hidden for a frame, at every drawing.
     const [measured, setMeasured] = useState<Measured>({});
-    const sized = useMemo(() => sizedNodes(graph.nodes, measured, rtl), [graph, measured, rtl]);
+    const were = useRef<CanvasNode[]>([]);
+    const sized = useMemo(() => sameNodes(sizedNodes(graph.nodes, measured, rtl), were.current), [graph, measured, rtl]);
+    were.current = sized;
     const fingers = useFingers(canvas, step);
     const last = useLastFocus(canvas);
     const kept = useMemo(() => keepDrawn({stop, last, fingers, current, menu, first}),

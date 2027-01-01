@@ -620,9 +620,16 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What the network read is not the tree's** (`usenetwork.ts`): `maptree` has those nodes for the cards' names, and its `ancestors()` stop short for them. Whatever is done to a
   card goes by `onceThere()` while `isUnread()` says that the tree lacks it, or its menu, its form and its panel find nothing.
 - **"None" is said of an answer** (`NetworkMap.stage`): the relations unread, lost, or a competency that could not be read are each another stage.
-- **A map with no card is no view**: the map is framed by the new shape once there is one (`useFramedShape()`), or the first view would be that of nothing.
+- **A map with no card is no view**: it has no shape until there is one (`useFramedShape()`), so that no drag of it is kept as the last arrangement's, and the next one goes to its own.
+- **A view is known by what it was drawn of** (`mapOf()` in `Hub.tsx`, `MapLeft.of`): whom a network is round, who is on it and where the current card stands. Left over another, or with
+  that card elsewhere since, it is moved by the least that shows the current one. The shape alone took the last network's view for the next one's.
+- **Who is known to be gone is told to the branch and to the network at once** (`branchGone()`), and who is under them is asked of the network (`under()`), never of the tree alone.
+- **A focus that is owed is dropped for good as the person takes it elsewhere** (`useWentOn()`, for `useOwedFocus()` and for who is led while the network is read), and what opens over a card not read yet is for who is still on it
+  (`onceThere(..., 'here')`). A card that is not to come has another in its place, or the focus stays owed until it is stolen.
+- **A layout effect that runs at every drawing measures nothing** (`useBarFit()`, `useWords()`): each measure has the browser work out the whole page's styles, six or eight times a
+  press. It compares words first; sizes are the observer's. What changes with each press for the cards' toolbars is in `ToolsContext`, or every card is drawn again.
 - **Where cards have no room between them for a toolbar is `arranged.footed`**, the board and the network, and not `board`: the board's own things (reading, heads, frames) ask that.
-- **The network is not mirrored right to left, and its side keys are the screen's** (`useSides()`), unlike the tree's. Gates of these seven: `mutations/hub_network.conf`.
+- **The network is not mirrored right to left, and its side keys are the screen's** (`useSides()`), unlike the tree's. Gates of these: `mutations/hub_network.conf`.
 - **The tree's three reading services admit a guest who was given the right, and the two that read the whole structure do not** (`guest_reads_test`): the hub's category page lets
   that guest in, as core's own services do, and would stop at its first branch.
 - **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before

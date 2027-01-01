@@ -26,13 +26,15 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useEffect, useMemo, useRef} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {withRelations} from './insights';
 import type {InsightsState} from './insights';
 import type {MapView} from './mapview';
 import {networkItems} from './network';
 import type {NetworkItems} from './network';
-import {centreAfter, drawNetwork, knownOf, wantedOf} from './networkview';
+import {
+    centreAfter, drawNetwork, goneWith, isUnder, knownOf, pairsLeft, successorOf, wantedOf,
+} from './networkview';
 import type {NetworkDrawing} from './networkview';
 import type {Missing, NetworkStage} from './networkwords';
 import type {Pair} from './relationlines';
@@ -43,19 +45,19 @@ import type {PathItem, StructureNode} from './types';
 import {useNetwork} from './usenetwork';
 
 /**
- * The shape the map is framed by (mapview.shapeOf()): another one is taken once it has a card to be framed over, since what is seen
- * of a map without one is no view of it.
+ * The shape the map is framed by (mapview.shapeOf()), none while it has no card to be framed over: what is seen of it then is no
+ * view of it, nor of the shape there was before. A page that opens on such a map has the shape from the start.
  *
  * @param {string} shape The shape it was given.
  * @param {boolean} framed Whether there is a card.
- * @returns {string} The shape: the one there was before until then.
+ * @returns {string|null} The shape, null for none.
  */
-export const useFramedShape = (shape: string, framed: boolean): string => {
-    const last = useRef(shape);
+export const useFramedShape = (shape: string, framed: boolean): string | null => {
+    const first = useRef<string | null>(shape);
     if (framed) {
-        last.current = shape;
+        first.current = null;
     }
-    return last.current;
+    return framed || first.current === shape ? shape : null;
 };
 
 /** What it needs of the workspace. */
@@ -85,8 +87,10 @@ export type NetworkMap = {
     pairs: Pair[] | null,
     // What the graph is built from, with no card while there is none to draw; null on another map.
     graph: Pick<NetworkDrawing, 'boxes' | 'cards' | 'beside'> | null,
-    // Whether the map has a card to be framed over, as another map always has.
+    // Whether the map has a card to be framed over, as another map always has; and what tells this network from another: whom it is
+    // drawn round and who is on it, '' for none.
     framed: boolean,
+    of: string,
     // How many are drawn of how many, and whom they are the nearest to, null where they are all there.
     shown: number,
     total: number,
@@ -100,10 +104,21 @@ export type NetworkMap = {
     retry: (() => void) | null,
     // Whether a competency would be on the network of a view, null while the relations are unread.
     shows: (view: MapView, id: number) => boolean | null,
+    // Whether one that is on it has no card and will have none, since whom it is related to could not be read.
+    lacks: (id: number) => boolean,
+    // Some competencies are not there any more, asked before they leave the tree: neither is what was under them.
+    gone: (ids: number[]) => void,
+    // Whether one is another, or under it, by what is known of either; and who takes the focus of a card that leaves with one that
+    // is deleted, null where nobody is left.
+    under: (id: number, other: number) => boolean,
+    after: (id: number, other: number) => string | null,
 };
 
 /** The relations of a network that has no card. */
 const NO_PAIRS: Pair[] = [];
+
+/** What is above whom, before the relations are read. */
+const NO_PATHS: ReadonlyMap<number, number[]> = new Map();
 
 /** A network with no card. */
 const NO_CARDS: Pick<NetworkDrawing, 'boxes' | 'cards' | 'beside'> = {boxes: {}, cards: new Map(), beside: new Map()};
@@ -124,27 +139,30 @@ export const useNetworkMap = (facts: NetworkMapFacts): NetworkMap => {
     latest.current = facts;
     const {index: told, status} = insights;
     const above = current === null || !tree.nodes[current] ? null : ancestors(tree, current).join();
+    // Those that are known to be gone, before the relations are read again, or where they cannot be.
+    const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
     const index = useMemo(() => (on && told && current !== null && above !== null && listed
         ? withRelations(told, current, above.split(',').filter((id) => id !== '').map(Number), listed) : told),
     [on, told, current, above, listed]);
     const {only, centre: fixed = null} = view;
     const was = useRef<NetworkItems | null>(null);
-    const items = useMemo(() => (on && index
-        ? networkItems(index.pairs, index.paths, {only, centre: centreAfter(fixed, index.pairs, was.current)}) : NOBODY),
-    [on, index, only, fixed]);
+    const pairs = useMemo(() => index && pairsLeft(index.pairs, left), [index, left]);
+    const paths = index?.paths;
+    const items = useMemo(() => (on && pairs && paths
+        ? networkItems(pairs, paths, {only, centre: centreAfter(fixed, pairs, was.current)}) : NOBODY),
+    [on, pairs, paths, only, fixed]);
     useEffect(() => {
-        was.current = on && index ? items : null;
-    }, [on, index, items]);
+        was.current = items;
+    }, [items]);
     // Whoever it is drawn round stays so, whoever is pressed or related since.
     const round = items.centre;
     useEffect(() => {
         const {view: now, show} = latest.current;
-        if (on && round !== null && now.arrangement === 'network' && now.centre !== round) {
+        if (on && round !== null && now.centre !== round) {
             show({...now, centre: round});
         }
     }, [on, round]);
 
-    const paths = index?.paths;
     const wanted = useMemo(() => (paths ? wantedOf(items.ids, {tree, paths}) : []), [items, tree, paths]);
     const reads = useNetwork({
         active: on, frameworkid, ids: wanted,
@@ -176,18 +194,37 @@ export const useNetworkMap = (facts: NetworkMapFacts): NetworkMap => {
         ? drawNetwork(items, known.ids, {labels, tree, of, paths, counts}) : null),
     [draws, items, known, labels, tree, of, paths, counts]);
 
-    const shows = useCallback((one: MapView, id: number): boolean | null => (index === null ? null
-        : networkItems(index.pairs, index.paths, {only: one.only, centre: one.centre ?? null}).ids.includes(id)), [index]);
+    const shows = useCallback((one: MapView, id: number): boolean | null => (!pairs || !paths ? null
+        : networkItems(pairs, paths, {only: one.only, centre: one.centre ?? null}).ids.includes(id)), [pairs, paths]);
+    const lacks = useCallback((id: number): boolean => on && !waits && items.ids.includes(id) && !known.ids.includes(id),
+        [on, waits, items, known]);
+    const ofRef = useRef(of);
+    ofRef.current = of;
+    /**
+     * What tells where a competency is.
+     *
+     * @returns {object} It.
+     */
+    const placed = useCallback(() => ({
+        tree: latest.current.tree, of: ofRef.current, paths: latest.current.insights.index?.paths ?? NO_PATHS,
+    }), []);
+    const gone = useCallback((ids: number[]): void => {
+        const under = goneWith(ids, placed());
+        setLeft((now) => new Set([...now, ...under]));
+    }, [placed]);
+    const under = useCallback((id: number, other: number): boolean => isUnder(id, other, placed()), [placed]);
+    const after = useCallback((id: number, other: number): string | null =>
+        (drawing ? successorOf(drawing, id, new Set(goneWith([other], placed()))) : null), [drawing, placed]);
     const missing = useCallback((id: number): Missing | null => {
-        if (!on || index === null || items.ids.includes(id)) {
+        if (!on || !pairs || !paths || items.ids.includes(id)) {
             return null;
         }
-        if (!index.pairs.some((pair) => pair.includes(id))) {
+        if (!pairs.some((pair) => pair.includes(id))) {
             return 'unrelated';
         }
-        const isInside = only === null || index.paths.get(id)?.includes(only) || isWithin(tree, id, only);
+        const isInside = only === null || paths.get(id)?.includes(only) || isWithin(tree, id, only);
         return isInside ? 'far' : 'outside';
-    }, [on, index, items, only, tree]);
+    }, [on, pairs, paths, items, only, tree]);
     const nodeOf = useCallback((id: number): StructureNode | undefined => drawing?.tree.nodes[id], [drawing]);
     /**
      * How it is.
@@ -206,11 +243,13 @@ export const useNetworkMap = (facts: NetworkMapFacts): NetworkMap => {
         }
         return index === null || known.lost ? 'lost' : 'none';
     };
+    const mark = useMemo(() => (drawing ? `${items.centre}:${known.ids.join()}` : ''), [drawing, items.centre, known]);
     const reread = index === null ? facts.reread : again;
     const isLost = index === null ? status === 'failed' : known.lost;
     return {
         on, stage: stage(), drawing, pairs: on ? drawing?.pairs ?? NO_PAIRS : null,
-        graph: on ? drawing ?? NO_CARDS : null, framed: !on || drawing !== null, shown: known.ids.length, total: items.total,
-        centre: items.centre, nodeOf, missing, waits, shows, retry: on && isLost ? reread : null,
+        graph: on ? drawing ?? NO_CARDS : null, framed: !on || drawing !== null, of: mark,
+        shown: known.ids.length, total: items.total, centre: items.centre, nodeOf,
+        missing, waits, shows, lacks, gone, under, after, retry: on && isLost ? reread : null,
     };
 };

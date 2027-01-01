@@ -23,7 +23,9 @@
 import {competencyKey} from '../../src/hubv2/graph';
 import type {Rect} from '../../src/hubv2/keynav';
 import {NETWORK_MAX, networkItems} from '../../src/hubv2/network';
-import {centreAfter, drawNetwork, knownOf, relatedWords, sideOf, wantedOf} from '../../src/hubv2/networkview';
+import {
+    centreAfter, drawNetwork, goneWith, knownOf, pairsLeft, relatedWords, sideOf, successorOf, wantedOf,
+} from '../../src/hubv2/networkview';
 import type {DrawingFacts} from '../../src/hubv2/networkview';
 import type {Pair} from '../../src/hubv2/relationlines';
 import type {Labels} from '../../src/hubv2/strings';
@@ -82,6 +84,30 @@ describe('who is drawn', () => {
     });
 });
 
+describe('who is gone with one that was deleted', () => {
+    it('is whoever is under it by the tree, else as it was read, else as the relations were told with', () => {
+        const facts = factsOf([], [0, 1]);
+        const moved: DrawingFacts = {...facts, of: (id) => (id === 111 ? {status: 'read', node: nodeOf(ALL, id, 3), pathids: [3]}
+            : {status: 'unread'})};
+        expect([goneWith([1], facts).sort(), goneWith([1], moved).sort(), goneWith([2], moved)])
+            .toEqual([[1, 1, 11, 111, 12], [1, 1, 11, 12], [2, 21]]);
+        // As the tree has it, whatever the relations were told with.
+        expect(goneWith([2], {...facts, paths: new Map([[11, [2]]])})).toEqual([2]);
+    });
+
+    it('takes its relations along, and nothing is another where none is gone', () => {
+        const pairs: Pair[] = [[1, 2], [2, 3]];
+        expect(pairsLeft(pairs, new Set([9]))).toBe(pairs);
+        expect(pairsLeft(pairs, new Set([1, 9]))).toEqual([[2, 3]]);
+    });
+
+    it('leaves the focus to one it was related to that stays, which one that loses its last relation does not', () => {
+        const map = draw([[1, 11], [1, 12], [12, 21]]);
+        expect([successorOf(map, 1, new Set([1])), successorOf(map, 1, new Set([1, 12])), successorOf(map, 11, new Set([1, 11]))])
+            .toEqual(['c12', null, map.order.find(({id}) => id === 12 || id === 21)?.key]);
+    });
+});
+
 describe('what a card says', () => {
     it('is whom it is related to, three by their names and then how many more', () => {
         expect([['A'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D']].map((names) => relatedWords(labels, names, names.length)))
@@ -89,6 +115,13 @@ describe('what a card says', () => {
         // Of those that are not drawn it knows the number.
         expect([relatedWords(labels, ['A'], 9), relatedWords(labels, [], 2), relatedWords(labels, [], 0)])
             .toEqual(['related to A and 8 more', '2 related', '']);
+    });
+
+    it('names them by their place on the map, whatever order the relations came in', () => {
+        const names = (pairs: Pair[]) => draw(pairs).cards.get(1)?.related;
+        expect(names([[1, 31], [1, 21], [1, 11]])).toBe(names([[1, 11], [1, 21], [1, 31]]));
+        const {order, beside} = draw([[1, 31], [1, 21], [1, 11]]);
+        expect(beside.get(1)).toEqual(order.map(({id}) => id).filter((id) => id !== 1));
     });
 
     it('is its domain, its group, and that it is outside the branch that stands alone', () => {

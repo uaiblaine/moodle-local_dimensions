@@ -34,11 +34,12 @@ const ALL: Structure = {'0': [1, 2], '1': [11, 12], '11': [111]};
 const COLUMNS: MapView = {arrangement: 'columns', only: null};
 const BOARD: MapView = {arrangement: 'board', only: null};
 const show = jest.fn();
+const untold = jest.fn();
 const mount = (tree: Tree, view: MapView, treeRef: {current: Tree} = {current: tree}) =>
     renderHook((now: {tree: Tree}) => useMapView({tree: now.tree, treeRef, view, show, adrift: new Set(), rtl: false}),
         {initialProps: {tree}});
 
-beforeEach(() => show.mockClear());
+beforeEach(() => [show, untold].forEach((mock) => mock.mockClear()));
 
 it('is in Columns what the tree beside has open, to the very set, and no board', () => {
     const {result: {current}} = mount(setExpanded(treeOf(ALL), 1, true), COLUMNS);
@@ -130,7 +131,7 @@ describe('the network', () => {
         const network = {on: true, drawing: {tree, order, items: [{kind: 'competency', id: 12, parent: 1, depth: 2}]}, shows,
             ...extra} as unknown as NetworkMap;
         return renderHook(() => useMapView({tree, treeRef: {current: tree}, view, show, adrift: new Set(), rtl: false, network,
-            kept: 'board'})).result.current;
+            kept: 'board', untold})).result.current;
     };
 
     it('is what has a card, with its own walk, whatever the tree has', () => {
@@ -157,5 +158,13 @@ describe('the network', () => {
 
     it('takes nobody away while it is not known who is related', () => {
         expect([over({shows: () => null}).lead(1), show.mock.calls]).toEqual([true, []]);
+    });
+
+    it('has nobody wait where that could not be read, and tells it; the structure has its card all the same', () => {
+        const lost = {shows: () => null, stage: 'lost' as const};
+        expect([over(lost).lead(1), show.mock.calls, untold.mock.calls.length]).toEqual([false, [], 1]);
+        expect([over(lost).lead(0), show.mock.calls[0]?.[0], untold.mock.calls.length])
+            .toEqual([true, {arrangement: 'board', only: null}, 1]);
+        expect([over({shows: () => null, stage: 'reading'}).lead(0), untold.mock.calls.length]).toEqual([true, 1]);
     });
 });

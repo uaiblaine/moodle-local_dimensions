@@ -249,6 +249,17 @@ describe('the words of the tools', () => {
         rerender(<Canvas now="columns" />);
         expect(worded()).toBe(true);
     });
+
+    it('are not measured for a drawing that changes none of them, and are as soon as one does', () => {
+        width = 900;
+        const {rerender} = render(<Canvas now="board" />);
+        const placed = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+        placed.mockClear();
+        rerender(<Canvas now="board" />);
+        expect(placed).not.toHaveBeenCalled();
+        rerender(<Canvas now="columns" />);
+        expect(placed).toHaveBeenCalled();
+    });
 });
 
 describe('the foot of a low window', () => {

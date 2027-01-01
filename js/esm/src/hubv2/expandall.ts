@@ -59,6 +59,17 @@ export const visibleCount = (tree: Tree, from: number = ROOT): number =>
     visibleItems(tree, {from}).filter((item) => item.kind === 'competency').length;
 
 /**
+ * The tree with the branch that stands alone open, where it was read: a walk from there opens what is under it, and nothing of that
+ * would show in the tree beside the map while it is closed itself.
+ *
+ * @param {object} tree The tree.
+ * @param {number} from The competency whose branch stands alone, ROOT for the whole structure.
+ * @returns {object} The tree, the same one where there is nothing to open.
+ */
+export const rootOpened = (tree: Tree, from: number): Tree =>
+    (from !== ROOT && hasBranch(tree, from) ? setExpanded(tree, from, true) : tree);
+
+/**
  * The next round of "Expand all".
  *
  * Every closed parent at the shallowest depth that has one is taken in the order the panes draw

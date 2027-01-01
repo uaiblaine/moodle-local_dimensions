@@ -332,7 +332,11 @@ What was built departs from what follows in these points, each the smallest that
 - **A third line for a lens's words**: a card of 88 px has room for the name, the domain and the lens. Its strip takes the name's second line under 50 %.
 - **A card outside the branch** has a dotted edge as well as `surface-alt`, which is the same colour as `surface` in the light of the family's theme, and says so by ear.
 - **The cards are drawn together the first time**, and from then on each as it is known: a relation made brings its card a moment later, with no wait over the others.
-- **The map is framed as a network once it has a card**: until then it stands where it was, so the cards appear and do not glide from Columns.
+- **The map is framed as a network once it has a card**: until then it stands where it was, so the cards appear and do not glide from Columns. Where it is dragged meanwhile is
+  nobody's view.
+- **It comes back exactly where it was left only as the same network**: round the same centre, with the same ones on it and the current one in its place. Else it moves by the least
+  that shows the current one.
+- **Who is deleted leaves it at once**, with what was under them, before the relations are read again. Whoever is led while the relations could not be read stays, and is told.
 - **Entering the network ends *Change parent***, and beginning that leaves it: whichever came last is what the person wants.
 - **Who selects a competency with *Relations on the map* that is not among the nearest** has the network drawn round it: that is how one asks for another centre.
 
@@ -393,6 +397,8 @@ The words of the ways back, and of the notes that are written on the map, are gi
 | being led out | who was led to, by `mayLand()` |
 | the card that had it leaves the network | the nearest related one that stays, else the first; with none, *Relate competencies* |
 | the same while somebody is being led out, as by F8 | who was led to: the map gave it on, and not the person (`Handed`) |
+| a card that is waited for | that card, unless the person has gone elsewhere; where its parent is closed, the nearest above it |
+| a menu whose card the map has no more | the nearest above it that is drawn, else the first |
 
 ## 14. What S10 finds ready
 
