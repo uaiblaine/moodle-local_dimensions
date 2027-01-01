@@ -345,6 +345,7 @@ export {
   middleTarget,
   navOrder,
   nodeName,
+  overlaps,
   panTarget,
   roomTop,
   survivorKey,

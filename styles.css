@@ -17316,8 +17316,10 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-movedialog .form-control,
     .local-dimensions-hubv2-movedialog .form-select,
     .local-dimensions-hubv2-usagewin .form-control,
+    .local-dimensions-hubv2-linkswin .form-select,
     .local-dimensions-hubv2-lookfield .form-control,
-    .local-dimensions-hubv2-lookfield .form-select {
+    .local-dimensions-hubv2-lookfield .form-select,
+    .local-dimensions-hubv2-ruletable .form-control {
         font-size: 1rem;
     }
 

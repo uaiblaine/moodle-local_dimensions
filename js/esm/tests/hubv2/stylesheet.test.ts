@@ -205,7 +205,7 @@ describe('the window of a rule', () => {
     });
 
     it('gives a finger 44 pixels of every control, the way on from what could not be read among them', () => {
-        const [selectors] = under('pointer: coarse').split('\n\n').filter((one) => one.includes(`${P}ruletable`));
+        const [selectors] = under('pointer: coarse').split('\n\n').filter((one) => one.includes(`${P}ruleneeded`));
         [`${P}ruleneeded`, `${P}ruletable .form-control`, `${P}rulefields .form-select`, `${P}rulefailed .btn`, `${P}rulecheck`]
             .forEach((one) => expect(selectors).toContain(one));
         expect(selectors).toContain('min-height: 2.75rem;');
@@ -703,10 +703,46 @@ describe('a narrow workspace', () => {
         expect(pressed(selector)).toMatch(/(^|\s)(min-)?height: 2\.75rem;/);
     });
 
-    it('is not moved into a field by a phone\'s browser, which does it under 16 pixels of text', () => {
-        [`${P}search-field`, `${P}palette-input`, `:root ${P}popsearch input`, `${P}oeditor .form-control`,
-            `${P}movedialog .form-control`, `${P}usagewin .form-control`]
-            .forEach((field) => expect([field, pressed(field).includes('font-size: 1rem;')]).toEqual([field, true]));
+    describe('is not moved into a field by a phone\'s browser, which does it under 16 pixels of text', () => {
+        // Each field that a file draws to be written in or chosen from, in its order: as the sheet names it in each of its places.
+        const list = [`${P}usagewin .form-control`];
+        const outcome = [`${P}linkswin .form-select`];
+        const look = (kind: 'control' | 'select'): string[] => [`${P}lookfield .form-${kind}`];
+        const FIELDS: Record<string, string[][]> = {
+            'AppearanceWindow.tsx': [look('control'), look('select'), look('select')],
+            'ContextPicker.tsx': [[`:root ${P}popsearch input`]],
+            'CourseActivities.tsx': [list],
+            'Editor.tsx': [[`${P}oeditor .form-control`], [`${P}oeditor .form-control`]],
+            'ListParts.tsx': [list],
+            'MoveDialog.tsx': [[`${P}movedialog .form-control`]],
+            'OutcomeSelect.tsx': [outcome],
+            'Palette.tsx': [[`${P}palette-input`]],
+            'PositionField.tsx': [[`${P}movedialog .form-control`], [`${P}movedialog .form-select`]],
+            'RuleWindow.tsx': [[`${P}ruletable .form-control`], look('control'), look('select'), look('select')],
+            'Search.tsx': [[`${P}search-field`]],
+            'StructurePicker.tsx': [[`:root ${P}popsearch input`]],
+            'UsageWindow.tsx': [list],
+        };
+        const folder = join(__dirname, '../../src/hubv2');
+        // What is pressed and not written in. Any other kind counts, one that is not said as well.
+        const PRESSED = /\btype="(?:checkbox|radio|color|range|file|hidden|button|submit)"/;
+        const drawn = Object.fromEntries(readdirSync(folder, {recursive: true}).map(String).filter((name) => name.endsWith('.tsx'))
+            .map((name): [string, string[]] => [name, readFileSync(join(folder, name), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+                .split(/(?=<\/?[A-Za-z])/).filter((tag) => /^<(?:input|select|textarea)\b/.test(tag) && !PRESSED.test(tag))])
+            .filter(([, tags]) => tags.length > 0));
+
+        it('in any file that draws one', () => {
+            expect(Object.fromEntries(Object.entries(drawn).map(([name, tags]) => [name, tags.length])))
+                .toEqual(Object.fromEntries(Object.entries(FIELDS).map(([name, fields]) => [name, fields.length])));
+        });
+
+        it.each(Object.entries(FIELDS))('%s', (name, fields) => {
+            fields.forEach((selectors, index) => selectors.forEach((selector) => {
+                const last = selector.split(' ').at(-1) as string;
+                expect([selector, drawn[name][index]]).toEqual([selector, expect.stringContaining(last.replace('.', ''))]);
+                expect([selector, pressed(selector).includes('font-size: 1rem;')]).toEqual([selector, true]);
+            }));
+        });
     });
 
     it('has the inline editor\'s two buttons go to another line together, half of it each', () => {
